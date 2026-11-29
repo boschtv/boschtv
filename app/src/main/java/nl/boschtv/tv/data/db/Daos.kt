@@ -9,7 +9,7 @@ import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
 
 const val ROW_COLUMNS =
-    "`key`, kind, name, year, COALESCE(NULLIF(tPoster, ''), poster) AS poster, COALESCE(dBackdrop, pBackdrop, tBackdrop) AS backdrop, rating, genres, services, " +
+    "`key`, kind, name, year, COALESCE(NULLIF(tPoster, ''), poster) AS poster, COALESCE(tBackdrop, dBackdrop, pBackdrop) AS backdrop, rating, genres, services, " +
         "flags, lang, addedTs, substr(COALESCE(lPlot, dPlot, pPlot), 1, 360) AS plot"
 
 data class EnrichTarget(val key: String, val sourceId: Long)
