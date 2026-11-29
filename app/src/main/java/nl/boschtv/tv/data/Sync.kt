@@ -416,9 +416,8 @@ class SyncManager(
 
 /**
  * Keeps the catalog fresh in the background, also when the app is closed. Same rule as on app start
- * ([catalogUpdate]): nothing while something plays or in the first minute after the app opens (it tries
- * again a quarter of an hour later), it stops as soon as a film or channel starts, and a catalog that is
- * days old is updated anyway.
+ * ([catalogUpdate]): it does not start while something plays or in the first minute after the app opens
+ * (it tries again a quarter of an hour later), and a catalog that is days old is updated anyway.
  */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -432,9 +431,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val busy = Watching.active || Watching.justOpened()
         var ok = true
         if (plan != CatalogUpdate.NOT_DUE) {
-            val result = c.sync.sync(src, interruptible = plan != CatalogUpdate.NOW_ANYWAY)
-            if (result.exceptionOrNull() is Watching.Started) return Result.retry()
-            ok = result.isSuccess
+            // Once started it is finished, also when something starts playing meanwhile: see refreshIfStale.
+            ok = c.sync.sync(src).isSuccess
             if (ok) runCatching { c.library.refreshNextUp() }
         }
         // The rest downloads too: only while nothing plays and the app did not just open; otherwise the
