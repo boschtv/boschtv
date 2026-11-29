@@ -128,13 +128,14 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         if (!landOnEpisode || !runCatching { episodeFocus.requestFocus() }.getOrDefault(false)) runCatching { playFocus.requestFocus() }
     }
     val t = title
-    Box(Modifier.fillMaxSize().background(Ink.Bg)) {
+    val bg = rememberTint(title?.let { it.backdrop() ?: it.poster }, Ink.Bg)
+    Box(Modifier.fillMaxSize().background(bg)) {
         if (t == null) return@Box
         val backdrop = t.backdrop() ?: t.poster
         if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(0.66f))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.32f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.66f to Ink.Bg)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.32f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.66f to bg)))
 
         // The header never scrolls; only the episodes / "more like this" area underneath does.
         Column(Modifier.fillMaxSize()) {
@@ -147,8 +148,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 Column(Modifier.padding(start = EDGE, top = 40.dp).fillMaxWidth(0.52f).wrapContentHeight(Alignment.Top, unbounded = true), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val eyebrow = (listOf(stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series).uppercase()) + Service.of(t.services).take(2).map { it.label.uppercase() }).joinToString(" · ")
                     Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
-                    Text(t.name, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { titleLines = it.lineCount })
+                    TitleOrLogo(t.name, t.tLogo?.ifEmpty { null }, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = if (it == 0) 2 else it })
                     val seasons = episodes.map { it.season }.distinct().size
                     MetaLine(listOfNotNull(
                         t.year?.toString(),

@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.moshi)
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
+    implementation(libs.palette.ktx)
     implementation(libs.datastore.preferences)
     implementation(libs.workmanager)
     implementation(libs.tvprovider)

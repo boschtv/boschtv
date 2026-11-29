@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,8 +81,17 @@ fun rememberContainer(): AppContainer {
     return remember { (ctx.applicationContext as App).container }
 }
 
-/** Keeps the focused item at a fixed spot, so lists glide under a stationary selection like on a real TV app. */
+/**
+ * Keeps the focused item at a fixed spot, so lists glide under a stationary selection like on a real TV app.
+ * The glide is an even, unhurried ease without overshoot (a soft, fully damped spring): the default is quick
+ * and abrupt, and a held button then moves the list in jolts. A spring keeps its speed when the next press
+ * comes in, so holding a button gives one smooth run.
+ */
 class PivotSpec(private val pivotPx: Float) : BringIntoViewSpec {
+    @Suppress("DEPRECATION")
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f)
+
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val d = offset - pivotPx
         return if (abs(d) < 1f) 0f else d
@@ -89,6 +103,27 @@ fun WithPivot(pivot: Dp, content: @Composable () -> Unit) {
     val px = with(LocalDensity.current) { pivot.toPx() }
     val spec = remember(px) { PivotSpec(px) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/**
+ * The selection ring outside a tile, with a small gap, so the picture keeps its full size: it fades in on the
+ * tile the remote lands on. [on] false: the tile shows no ring of its own (a row draws one fixed ring).
+ */
+@Composable
+fun Modifier.focusRing(on: Boolean): Modifier {
+    if (!on) return this
+    var focused by remember { mutableStateOf(false) }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (focused) 1f else 0f, tween(120), label = "ring")
+    return onFocusChanged { focused = it.isFocused || it.hasFocus }.drawWithContent {
+        drawContent()
+        if (alpha > 0f) {
+            val o = (RING_GAP + RING_W / 2).toPx()
+            drawRoundRect(Ink.Text.copy(alpha = alpha), topLeft = androidx.compose.ui.geometry.Offset(-o, -o),
+                size = androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx() + o),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(RING_W.toPx()))
+        }
+    }
 }
 
 /** Any focusable tile: grows slightly and gets a white ring when the remote lands on it. */
@@ -268,7 +303,7 @@ val POSTER_W = 118.dp
 val POSTER_H = 177.dp
 
 @Composable
-fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, rank: Int = 0, badge: Boolean = true) {
+fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, rank: Int = 0, badge: Boolean = true, framed: Boolean = false) {
     // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
     var poster = card.poster
     if (poster.isNullOrBlank()) {
@@ -277,7 +312,9 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
         val found by prefetch.posters.collectAsState()
         poster = found[card.key]
     }
-    Tile(onClick, modifier.size(POSTER_W, POSTER_H), onFocus = onFocus, scale = 1.12f) {
+    // In a row the row draws one fixed ring and the tiles slide under it ([framed]); in a grid the tile carries
+    // its own ring, outside the picture. Tiles never grow: calmer, and the picture keeps its place.
+    Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(!framed), onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
             Art(poster, card.title, Modifier.fillMaxSize())
             if (rank > 0) {
@@ -294,11 +331,12 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
 }
 
 val WIDE_W = 236.dp
+val WIDE_H = 133.dp
 
 @Composable
-fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null) {
+fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false) {
     Column(Modifier.width(WIDE_W)) {
-        Tile(onClick, modifier.size(WIDE_W, 133.dp), onFocus = onFocus, onLongClick = onLongClick, scale = 1.05f) {
+        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed), onFocus = onFocus, onLongClick = onLongClick, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
                 card.progress?.let { p ->
@@ -371,7 +409,13 @@ fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = 
     }
 }
 
-const val ROW_TITLE_H = 36
+const val ROW_TITLE_H = 32
+/** Room above and below the tiles of a row: just enough for the selection ring around the tile. */
+const val ROW_PAD_TOP = 10
+const val ROW_PAD_BOTTOM = 10
+/** The selection ring sits outside the tile, with a little gap, so the picture itself keeps its full size. */
+val RING_GAP = 3.dp
+val RING_W = 3.dp
 
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
 @Composable
@@ -402,11 +446,32 @@ fun CardRow(
         val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
             row.cards.size >= if (row.style == RowStyle.WIDE) 5 else 8
         val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
+        // One fixed frame, as on Prime: it stays at the left while the tiles slide under it. Only where the
+        // row cannot scroll further (its end, a short row) does it move along to the tile.
+        val framed = row.style != RowStyle.SERVICES
+        val wide = row.style == RowStyle.WIDE
+        var rowFocused by remember { mutableStateOf(false) }
+        var focusPos by remember { mutableStateOf(0) }
+        var viewport by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
+        val tileW = if (wide) WIDE_W else POSTER_W
+        val tileH = if (wide) WIDE_H else POSTER_H
+        val frameTarget = if (loops) EDGE else {
+            val step = tileW + 12.dp
+            val needed = step * focusPos
+            val content = EDGE * 2 + tileW * cycle + 12.dp * (cycle - 1).coerceAtLeast(0)
+            val maxScroll = (content - viewport).coerceAtLeast(0.dp)
+            EDGE + needed - needed.coerceIn(0.dp, maxScroll)
+        }
+        val frameX by androidx.compose.animation.core.animateDpAsState(frameTarget,
+            androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f), label = "frame")
+        val frameAlpha by androidx.compose.animation.core.animateFloatAsState(if (rowFocused) 1f else 0f, tween(120), label = "frameAlpha")
+        Box(Modifier.fillMaxWidth().onSizeChanged { viewport = with(density) { it.width.toDp() } }.onFocusChanged { rowFocused = it.hasFocus }) {
         WithPivot(EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
             LazyRow(
                 state = androidx.compose.foundation.lazy.rememberLazyListState(),
-                contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 14.dp),
+                contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (row.style == RowStyle.SERVICES) {
@@ -421,9 +486,9 @@ fun CardRow(
                     val more = onMore != null && row.cards.size >= 12
                     val n = row.cards.size + if (more) 1 else 0
                     @Composable
-                    fun Slot(i: Int, m: Modifier) {
+                    fun Slot(i: Int, m: Modifier, pos: Int = i) {
                         if (i == row.cards.size) {
-                            Tile(onMore ?: {}, m.size(POSTER_W, POSTER_H), onFocus = { onFocus(null) }) {
+                            Tile(onMore ?: {}, m.size(POSTER_W, POSTER_H), onFocus = { focusPos = pos; onFocus(null) }) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(stringResource(R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                                 }
@@ -433,11 +498,11 @@ fun CardRow(
                         val c = row.cards[i]
                         val id = "${row.id}/${c.key}"
                         val mm = m.then(if (restore != null && id == restoreId) Modifier.focusRequester(restore) else Modifier)
-                        val focused = { onFocus(c); onFocusId?.invoke(id); Unit }
+                        val focused = { focusPos = pos; onFocus(c); onFocusId?.invoke(id); Unit }
                         when (row.style) {
-                            RowStyle.WIDE -> WideCard(c, { onClick(c) }, mm, onFocus = focused, onLongClick = onLongClick?.let { { it(c) } })
-                            RowStyle.TOP -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, rank = i + 1)
-                            else -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, badge = showNew)
+                            RowStyle.WIDE -> WideCard(c, { onClick(c) }, mm, onFocus = focused, onLongClick = onLongClick?.let { { it(c) } }, framed = framed)
+                            RowStyle.TOP -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, rank = i + 1, framed = framed)
+                            else -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, badge = showNew, framed = framed)
                         }
                     }
                     if (loops) {
@@ -445,7 +510,7 @@ fun CardRow(
                         items(n * LOOP_ROUNDS, key = { idx -> (if (idx % n == row.cards.size) "more" else row.cards[idx % n].key) + "#" + idx / n },
                             contentType = { idx -> if (idx % n == row.cards.size) "more" else row.style }) { idx ->
                             Slot(idx % n, (if (idx == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
-                                .then(if (idx == 0) Modifier.railEdge(0, 2) else Modifier))
+                                .then(if (idx == 0) Modifier.railEdge(0, 2) else Modifier), pos = idx)
                         }
                     } else {
                         items(n, key = { i -> if (i == row.cards.size) "more" else row.cards[i].key }, contentType = { i -> if (i == row.cards.size) "more" else row.style }) { i ->
@@ -455,6 +520,12 @@ fun CardRow(
                 }
             }
             }
+        }
+        if (framed && frameAlpha > 0f) {
+            val out = RING_GAP + RING_W
+            Box(Modifier.offset(x = frameX - out, y = ROW_PAD_TOP.dp - out).size(tileW + out * 2, tileH + out * 2).alpha(frameAlpha)
+                .border(RING_W, Ink.Text, RoundedCornerShape(10.dp + out)))
+        }
         }
     }
 }

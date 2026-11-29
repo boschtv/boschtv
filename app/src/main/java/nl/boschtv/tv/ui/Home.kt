@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.alpha
+import coil.imageLoader
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,30 +75,37 @@ class Nav(
 fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false) {
     // Compact (further down the rows, menu bar out of the way): everything moves up into the bar's place and
     // the picture fades out a little sooner, so the rows can come up without running into the text.
-    val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.62f, tween(250), label = "fade")
+    val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.65f, tween(250), label = "fade")
     val top by androidx.compose.animation.core.animateDpAsState(if (compact) 26.dp else 84.dp, tween(250), label = "top")
     // Text follows focus immediately; the big image waits a beat so fast scrolling stays smooth.
     // What was fetched for this tile after its row was built (description, picture, genres): see Prefetch.
     val filled by rememberContainer().prefetch.filled.collectAsState()
     val card = tile?.let { base -> filled[base.key]?.let { f ->
-        base.copy(plot = f.plot ?: base.plot, backdrop = f.backdrop ?: base.backdrop, genres = base.genres or f.genres)
+        base.copy(plot = f.plot ?: base.plot, backdrop = f.backdrop ?: base.backdrop, genres = base.genres or f.genres, logo = f.logo ?: base.logo)
     } ?: base }
     var shown by remember { mutableStateOf(card) }
     LaunchedEffect(card?.key) { if (shown != null) delay(280); shown = card }
-    // The same tile, completed while it is on screen: the picture comes in without waiting again.
-    LaunchedEffect(card?.backdrop) { if (shown?.key == card?.key) shown = card }
+    // The same tile, completed while it is on screen (picture, logo, description): in without waiting again.
+    LaunchedEffect(card) { if (shown?.key == card?.key) shown = card }
 
-    Box(modifier.fillMaxSize().background(Ink.Bg)) {
+    // The whole screen takes on the colour of the picture, kept dark (see rememberTint).
+    val bg = rememberTint(shown?.backdrop ?: shown?.poster, Ink.Bg)
+    Box(modifier.fillMaxSize().background(bg)) {
         Crossfade(shown?.backdrop ?: shown?.poster, animationSpec = tween(350), label = "backdrop",
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.62f)) { url ->
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.65f)) { url ->
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
         }
         val previews by rememberContainer().prefs.previews.collectAsState(true to true)
-        if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.62f))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg)))
+        if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.65f))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.34f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to bg)))
 
-        if (card != null) Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // While you move along a row the text fades out, and the title you stop on fades in with its
+        // picture: never the previous title next to the new tile.
+        val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (card?.key == shown?.key) 1f else 0f,
+            tween(if (card?.key == shown?.key) 220 else 120), label = "heroText")
+        val card = shown
+        if (card != null) Column(Modifier.alpha(textAlpha).padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val eyebrow = buildList {
                 if (card.isNew) add(Texts.get(R.string.label_new))
                 val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
@@ -106,8 +115,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
             Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
             // A title that needs two lines leaves room for less description, so nothing runs into the rows below.
             var titleLines by remember(card.key) { mutableStateOf(1) }
-            Text(card.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                onTextLayout = { titleLines = it.lineCount })
+            TitleOrLogo(card.title, card.logo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = it })
             MetaLine(listOfNotNull(
                 card.year?.toString(),
                 card.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
@@ -115,7 +123,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
                 card.label,
             ))
             card.plot?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (titleLines > 1) 1 else if (compact) 2 else 3, overflow = TextOverflow.Ellipsis,
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { titleLines == 0 -> if (compact) 1 else 2; titleLines > 1 -> 1; compact -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp))
             }
         }
@@ -125,6 +133,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
 @Composable
 fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, kids: Boolean = false, active: Boolean = true, onDeep: (Boolean) -> Unit = {}) {
     val c = rememberContainer()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val catalogVersion by c.sync.version.collectAsState()
     val libraryVersion by c.library.version.collectAsState()
@@ -156,7 +165,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     LaunchedEffect(deep) { onDeep(deep) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
-    val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.62f else 0.52f, tween(250), label = "rows")
+    val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.60f else 0.50f, tween(250), label = "rows")
     LaunchedEffect(loaded, kind, service) {
         if (loaded) { delay(60); runCatching { first.requestFocus() } }
     }
@@ -164,13 +173,13 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val list = rows
         Hero(focused ?: list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep)
-        val railsHeight = maxHeight * 0.52f
+        val railsHeight = maxHeight * 0.50f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
                 list == null -> Unit   // the logo animation below covers the first load
                 list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
                     style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
-                else -> WithPivot((ROW_TITLE_H + 8).dp) {
+                else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
                     val target = lastId
                     val stillThere = target != null && list.any { r ->
                         target.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == target } || r.services.any { "${r.id}/${it.name}" == target })
@@ -187,7 +196,13 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onFocus = { card ->
                                     focused = card ?: focused
                                     // Its description and picture, and those of the next few, just before they show.
-                                    if (card != null) c.prefetch.want(row.cards.dropWhile { it.key != card.key }.take(4).map { it.key })
+                                    if (card != null) {
+                                        val next = row.cards.dropWhile { it.key != card.key }.take(4)
+                                        c.prefetch.want(next.map { it.key })
+                                        // Their big picture and logo into the image cache, so they are there when you stop.
+                                        next.forEach { n -> listOfNotNull(n.backdrop ?: n.poster, n.logo).forEach { url ->
+                                            ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(url).build()) } }
+                                    }
                                 },
                                 // "Continue watching" carries on right away; every other tile opens its page.
                                 onClick = { if (row.id == "continue") nav.resumeTitle(it.key) else nav.openTitle(it.key) },

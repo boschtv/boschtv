@@ -27,14 +27,17 @@ data class Card(
     val key: String, val kind: Int, val title: String, val year: Int?, val poster: String?, val backdrop: String?,
     val rating: Double, val genres: Long, val services: Long, val flags: Int, val lang: Int, val addedTs: Long,
     val plot: String?, val progress: Float? = null, val label: String? = null, val wideImage: String? = null,
+    /** TMDB's title logo, shown instead of the name in text at the top of the screen. */
+    val logo: String? = null,
 ) {
     val isNew get() = addedTs > 0 && System.currentTimeMillis() / 1000 - addedTs < 10 * 86400 &&
         (year == null || year >= java.time.Year.now().value - 1)
 }
 
-fun TitleRow.toCard() = Card(key, kind, name, year, poster, backdrop, rating, genres, services, flags, lang, addedTs, plot)
+fun TitleRow.toCard() = Card(key, kind, name, year, poster, backdrop, rating, genres, services, flags, lang, addedTs, plot, logo = logo)
 fun TitleEntity.toCard() = Card(
     key, kind, name, year, tPoster?.ifEmpty { null } ?: poster, backdrop(), rating, genres, services, flags, lang, addedTs, lPlot ?: dPlot ?: pPlot,
+    logo = tLogo?.ifEmpty { null },
 )
 
 /** The big picture: the provider's (from the title's own page, then its list), else TMDB's. */

@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteQuery
 
 const val ROW_COLUMNS =
     "`key`, kind, name, year, COALESCE(NULLIF(tPoster, ''), poster) AS poster, COALESCE(tBackdrop, dBackdrop, pBackdrop) AS backdrop, rating, genres, services, " +
-        "flags, lang, addedTs, substr(COALESCE(lPlot, dPlot, pPlot), 1, 360) AS plot"
+        "flags, lang, addedTs, substr(COALESCE(lPlot, dPlot, pPlot), 1, 360) AS plot, NULLIF(tLogo, '') AS logo"
 
 data class EnrichTarget(val key: String, val sourceId: Long)
 
@@ -76,9 +76,9 @@ interface CatalogDao {
      */
     @Query(
         "UPDATE titles SET tPoster = :poster, tBackdrop = :backdrop, tGenres = :genres, genres = pGenres | dGenres | :genres, " +
-            "lPlot = :plot, lPlotLocale = :locale, dPlot = COALESCE(dPlot, :english), tRuntime = :runtime, tmdbAt = :at WHERE `key` = :key"
+            "lPlot = :plot, lPlotLocale = :locale, dPlot = COALESCE(dPlot, :english), tRuntime = :runtime, tLogo = :logo, tmdbAt = :at WHERE `key` = :key"
     )
-    suspend fun setTmdb(key: String, poster: String, backdrop: String?, genres: Long, plot: String?, locale: String, english: String?, runtime: Int, at: Long)
+    suspend fun setTmdb(key: String, poster: String, backdrop: String?, genres: Long, plot: String?, locale: String, english: String?, runtime: Int, logo: String, at: Long)
 
     @RawQuery suspend fun rows(query: SupportSQLiteQuery): List<TitleRow>
     @RawQuery suspend fun count(query: SupportSQLiteQuery): Int

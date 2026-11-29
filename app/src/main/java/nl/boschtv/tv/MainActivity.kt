@@ -253,8 +253,9 @@ private fun Modifier.gate(open: Boolean): Modifier =
 private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.db.ProfileEntity, enabled: Boolean, updateWaiting: Boolean, onScope: () -> Unit, onProfile: () -> Unit, onSelect: (Tab) -> Unit) {
     val current = remember { FocusRequester() }
     fun at(t: Tab) = if (selected == t) Modifier.focusRequester(current) else Modifier
-    // A soft shade behind the bar keeps it readable over bright artwork.
-    Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.verticalGradient(listOf(Ink.Bg.copy(alpha = 0.92f), Ink.Bg.copy(alpha = 0.55f), Color.Transparent))))
+    // A soft shade behind the bar keeps it readable over bright artwork. Neutral, not blue: the page
+    // underneath takes on the colour of its picture.
+    Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.3f), Color.Transparent))))
     Row(
         Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 20.dp)
             // Coming up from the page: land on the page's own menu item, not on whatever sits above the tile.

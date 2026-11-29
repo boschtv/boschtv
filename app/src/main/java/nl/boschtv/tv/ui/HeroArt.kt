@@ -1,0 +1,101 @@
+package nl.boschtv.tv.ui
+
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.tv.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
+import androidx.palette.graphics.Palette
+import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Height of the title logo: between one and two lines of the title in text. */
+val LOGO_H = 64.dp
+
+/**
+ * The title as its logo (TMDB's word mark) when there is one, else as text. A logo that turns out too dark
+ * to read on the dark background, or that does not load, falls back to the text. [onLines] says how many
+ * lines of text the title takes, 0 for a logo, for whoever fits the description around it.
+ */
+@Composable
+fun TitleOrLogo(title: String, logo: String?, style: TextStyle, color: Color, maxLines: Int = 2, onLines: (Int) -> Unit = {}) {
+    var useLogo by remember(logo) { mutableStateOf(logo != null) }
+    var loaded by remember(logo) { mutableStateOf(false) }
+    if (logo != null && useLogo) {
+        LaunchedEffect(logo) { onLines(0) }
+        val ctx = LocalContext.current
+        val request = remember(logo) { ImageRequest.Builder(ctx).data(logo).allowHardware(false).crossfade(200).build() }
+        Box(Modifier.height(LOGO_H).widthIn(max = 460.dp), contentAlignment = Alignment.BottomStart) {
+            AsyncImage(request, contentDescription = title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                onSuccess = { s ->
+                    val bmp = (s.result.drawable as? BitmapDrawable)?.bitmap
+                    if (bmp != null && tooDark(bmp)) useLogo = false else loaded = true
+                },
+                onError = { useLogo = false },
+                modifier = Modifier.height(LOGO_H).widthIn(max = 460.dp))
+        }
+    } else {
+        Text(title, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, onTextLayout = { onLines(it.lineCount) })
+    }
+}
+
+/** A logo in black or dark colours disappears on the dark background: average brightness of its visible pixels. */
+private fun tooDark(bmp: Bitmap): Boolean {
+    var sum = 0.0
+    var n = 0
+    val stepX = maxOf(1, bmp.width / 60)
+    val stepY = maxOf(1, bmp.height / 20)
+    for (y in 0 until bmp.height step stepY) for (x in 0 until bmp.width step stepX) {
+        val c = bmp.getPixel(x, y)
+        if (android.graphics.Color.alpha(c) < 128) continue
+        sum += ColorUtils.calculateLuminance(c); n++
+    }
+    return n > 0 && sum / n < 0.18
+}
+
+/**
+ * A dark background in the colour of [image] (its most telling colour, kept dark enough for white text),
+ * changing smoothly from one picture to the next. [fallback] until the picture is in, or when it has none.
+ */
+@Composable
+fun rememberTint(image: String?, fallback: Color): Color {
+    val ctx = LocalContext.current
+    var tint by remember { mutableStateOf(fallback) }
+    LaunchedEffect(image) {
+        if (image == null) { tint = fallback; return@LaunchedEffect }
+        val request = ImageRequest.Builder(ctx).data(sized(image, "w300")).allowHardware(false).size(300, 169).build()
+        val bmp = ((ctx.imageLoader.execute(request) as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
+        tint = withContext(Dispatchers.Default) { darkTint(Palette.from(bmp).maximumColorCount(16).generate()) } ?: fallback
+    }
+    return animateColorAsState(tint, tween(600), label = "tint").value
+}
+
+private fun darkTint(p: Palette): Color? {
+    val swatch = p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.mutedSwatch ?: p.dominantSwatch ?: return null
+    val hsl = swatch.hsl.copyOf()
+    hsl[1] = hsl[1].coerceAtMost(0.6f)   // not garish
+    hsl[2] = 0.11f                       // dark enough for white text on top
+    return Color(ColorUtils.HSLToColor(hsl))
+}
