@@ -85,6 +85,11 @@ class MainActivity : ComponentActivity() {
         setContent { BoschTheme { Root(deepLink) { deepLink = null } } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        nl.boschtv.tv.data.Watching.opened()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         deepLink = intent.data

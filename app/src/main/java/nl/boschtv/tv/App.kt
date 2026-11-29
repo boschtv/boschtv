@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import nl.boschtv.tv.data.Catalog
+import nl.boschtv.tv.data.CatalogUpdate
 import nl.boschtv.tv.data.Enricher
 import nl.boschtv.tv.data.Epg
 import nl.boschtv.tv.data.Library
@@ -144,23 +145,22 @@ class AppContainer(private val app: Application) {
         val src = prefs.source()
         if (!src.isConfigured) return@launch
         val urgent = force || catalog.isEmpty()
-        if (!urgent) delay(START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
-        // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.
-        val age = System.currentTimeMillis() - prefs.lastSync()
-        // An update of the app that reads the provider's names differently, or an update that was cut off.
-        val due = urgent || age > 6 * 3600_000L || prefs.catalogFormat() != nl.boschtv.tv.data.CATALOG_FORMAT || prefs.syncUnfinished()
-        if (due) {
-            // Days old: done now, even while something plays (still slowly, in the background).
-            val interruptible = !urgent && age < 3 * 24 * 3600_000L
+        if (urgent) {
+            if (sync.sync(src).isSuccess) runCatching { library.refreshNextUp() }
+        } else {
+            delay(nl.boschtv.tv.data.Watching.START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
             while (true) {
-                if (interruptible) nl.boschtv.tv.data.Watching.awaitIdle()
-                val r = sync.sync(src, interruptible)
+                // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.
+                val plan = catalogUpdate()
+                if (plan == CatalogUpdate.NOT_DUE) break
+                if (plan != CatalogUpdate.NOW_ANYWAY) nl.boschtv.tv.data.Watching.awaitIdle()
+                val r = sync.sync(src, interruptible = plan != CatalogUpdate.NOW_ANYWAY)
                 if (r.exceptionOrNull() !is nl.boschtv.tv.data.Watching.Started) {
                     if (r.isSuccess) runCatching { library.refreshNextUp() }
                     break
                 }
                 nl.boschtv.tv.data.Watching.awaitIdle()
-                delay(START_GRACE_MS)   // between two episodes or channels: do not start right away
+                delay(nl.boschtv.tv.data.Watching.START_GRACE_MS)   // between two episodes or channels: do not start right away
             }
         }
         nl.boschtv.tv.data.Watching.awaitIdle()
@@ -177,9 +177,17 @@ class AppContainer(private val app: Application) {
         runCatching { watchNext.publish() }
     }
 
-    private companion object {
-        const val START_GRACE_MS = 60_000L
-    }
+    /**
+     * Whether the catalog should be updated now ([nl.boschtv.tv.data.catalogUpdate]). Ignoring that the app
+     * just opened: the caller waited for that already, or ([SyncWorker]) asks with [startGrace].
+     */
+    suspend fun catalogUpdate(startGrace: Boolean = false): CatalogUpdate = nl.boschtv.tv.data.catalogUpdate(
+        ageMs = System.currentTimeMillis() - prefs.lastSync(),
+        reformat = prefs.catalogFormat() != nl.boschtv.tv.data.CATALOG_FORMAT,
+        unfinished = prefs.syncUnfinished(),
+        watching = nl.boschtv.tv.data.Watching.active,
+        justOpened = startGrace && nl.boschtv.tv.data.Watching.justOpened(),
+    )
 }
 
 class App : Application(), ImageLoaderFactory {

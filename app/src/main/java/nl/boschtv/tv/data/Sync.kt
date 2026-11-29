@@ -415,21 +415,31 @@ class SyncManager(
 }
 
 /**
- * Keeps the catalog fresh in the background, also when the app is closed. While something plays it
- * waits: it tries again a little later, and stops as soon as a film or channel starts.
+ * Keeps the catalog fresh in the background, also when the app is closed. Same rule as on app start
+ * ([catalogUpdate]): nothing while something plays or in the first minute after the app opens (it tries
+ * again a quarter of an hour later), it stops as soon as a film or channel starts, and a catalog that is
+ * days old is updated anyway.
  */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = (applicationContext as App).container
         val src = c.prefs.source()
         if (!src.isConfigured) return Result.success()
-        if (Watching.active) return Result.retry()
-        val result = c.sync.sync(src, interruptible = true)
-        if (result.exceptionOrNull() is Watching.Started) return Result.retry()
-        val ok = result.isSuccess
-        if (ok) {
-            runCatching { c.library.refreshNextUp() }
-            if (Watching.active) return Result.success()   // the rest follows at the next run or app start
+        // The TV just woke up and the app opened, or something plays: not now. A job postponed during
+        // standby runs the moment the TV is switched on, which is exactly when the app is opened.
+        val plan = c.catalogUpdate(startGrace = true)
+        if (plan == CatalogUpdate.LATER) return Result.retry()
+        val busy = Watching.active || Watching.justOpened()
+        var ok = true
+        if (plan != CatalogUpdate.NOT_DUE) {
+            val result = c.sync.sync(src, interruptible = plan != CatalogUpdate.NOW_ANYWAY)
+            if (result.exceptionOrNull() is Watching.Started) return Result.retry()
+            ok = result.isSuccess
+            if (ok) runCatching { c.library.refreshNextUp() }
+        }
+        // The rest downloads too: only while nothing plays and the app did not just open; otherwise the
+        // next run or app start does it.
+        if (ok && !busy && !Watching.active) {
             runCatching { c.trends.refresh() }
             runCatching { c.refreshGuide() }
             runCatching { c.enricher.run(maxItems = 150) }
