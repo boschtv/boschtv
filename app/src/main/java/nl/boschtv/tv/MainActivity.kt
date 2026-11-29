@@ -85,6 +85,11 @@ class MainActivity : ComponentActivity() {
         setContent { BoschTheme { Root(deepLink) { deepLink = null } } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        nl.boschtv.tv.data.Watching.opened()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         deepLink = intent.data
@@ -399,12 +404,15 @@ private fun MyList(nav: Nav, focus: FocusRequester) {
     cards?.let { BrowseScreen(BrowseArgs(stringResource(R.string.tab_my_list), TitleQuery()), nav, focus, fixed = it) }
 }
 
-/** Small, unobtrusive note while the catalog refreshes in the background. */
+/**
+ * Small note while an update asked for in Settings runs. Background updates show nothing: they also run
+ * while the TV is off, and Settings shows when the catalog was last updated.
+ */
 @Composable
 private fun SyncBadge(modifier: Modifier) {
     val c = rememberContainer()
     val state by c.sync.state.collectAsState()
-    val s = state as? SyncState.Running ?: return
+    val s = (state as? SyncState.Running)?.takeIf { it.shown } ?: return
     Text(stringResource(R.string.catalog_updating, (s.progress * 100).toInt()), style = MaterialTheme.typography.labelLarge, color = Ink.Soft,
         modifier = modifier.padding(20.dp).background(Ink.Surface.copy(alpha = 0.9f), nl.boschtv.tv.ui.PillShape).padding(horizontal = 14.dp, vertical = 8.dp))
 }

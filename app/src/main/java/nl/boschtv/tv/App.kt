@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import nl.boschtv.tv.data.Catalog
+import nl.boschtv.tv.data.CatalogUpdate
 import nl.boschtv.tv.data.Enricher
 import nl.boschtv.tv.data.Epg
 import nl.boschtv.tv.data.Library
@@ -134,40 +135,38 @@ class AppContainer(private val app: Application) {
     /**
      * Refresh on launch when the catalog is older than a few hours; never blocks the UI. Only what has to
      * happen before anything can be shown (no catalog yet, or asked for in Settings) starts straight away.
-     * Everything else waits a moment after the app opens and while something plays, and a catalog update
-     * stops when a film or channel starts, to carry on when it ends: downloads never compete with what
-     * is being watched. The background job ([SyncWorker]) does the same while the app is closed.
+     * Everything else waits a minute after the app opens and until nothing plays. A catalog update that
+     * has started is finished, in the background at low priority: since only what changed is written it is
+     * mostly a download, and starting it over would only cost more. Descriptions, pictures and details do
+     * not wait for it. The background job ([SyncWorker]) follows the same rule.
      */
     fun refreshIfStale(force: Boolean = false) = scope.launch {
         launch { runCatching { updater.check() } }   // independent of the catalog: never waits behind it
         launch { runCatching { trends.loadLogos() } }
         val src = prefs.source()
         if (!src.isConfigured) return@launch
-        val urgent = force || catalog.isEmpty()
-        if (!urgent) delay(START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
-        // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.
-        val age = System.currentTimeMillis() - prefs.lastSync()
-        // An update of the app that reads the provider's names differently, or an update that was cut off.
-        val due = urgent || age > 6 * 3600_000L || prefs.catalogFormat() != nl.boschtv.tv.data.CATALOG_FORMAT || prefs.syncUnfinished()
-        if (due) {
-            // Days old: done now, even while something plays (still slowly, in the background).
-            val interruptible = !urgent && age < 3 * 24 * 3600_000L
-            while (true) {
-                if (interruptible) nl.boschtv.tv.data.Watching.awaitIdle()
-                val r = sync.sync(src, interruptible)
-                if (r.exceptionOrNull() !is nl.boschtv.tv.data.Watching.Started) {
-                    if (r.isSuccess) runCatching { library.refreshNextUp() }
-                    break
-                }
-                nl.boschtv.tv.data.Watching.awaitIdle()
-                delay(START_GRACE_MS)   // between two episodes or channels: do not start right away
+        if (force || catalog.isEmpty()) {
+            // Asked for in Settings: its progress shows on every screen. A first catalog has its own screen.
+            if (sync.sync(src, shown = force).isSuccess) runCatching { library.refreshNextUp() }
+        } else {
+            delay(nl.boschtv.tv.data.Watching.START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
+            // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.
+            var plan = catalogUpdate()
+            if (plan == CatalogUpdate.LATER) { nl.boschtv.tv.data.Watching.awaitIdle(); plan = catalogUpdate() }
+            if (plan != CatalogUpdate.NOT_DUE) {
+                if (sync.sync(src).isSuccess) runCatching { library.refreshNextUp() }
             }
         }
+        refreshExtras(force)
+    }
+
+    /** Trending lists, the guide, details and TMDB lookups: each waits while something plays. */
+    private fun refreshExtras(force: Boolean) = scope.launch {
         nl.boschtv.tv.data.Watching.awaitIdle()
         // New trending lists: tell the screens to rebuild their rows.
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
         launch { runCatching { refreshGuide() } }   // a large download: nothing else waits for it
-        runCatching { enricher.run(maxItems = 200) }
+        launch { runCatching { enricher.run(maxItems = 200) } }
         // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
         launch {
             var batches = 0
@@ -177,9 +176,17 @@ class AppContainer(private val app: Application) {
         runCatching { watchNext.publish() }
     }
 
-    private companion object {
-        const val START_GRACE_MS = 60_000L
-    }
+    /**
+     * Whether the catalog should be updated now ([nl.boschtv.tv.data.catalogUpdate]). Ignoring that the app
+     * just opened: the caller waited for that already, or ([SyncWorker]) asks with [startGrace].
+     */
+    suspend fun catalogUpdate(startGrace: Boolean = false): CatalogUpdate = nl.boschtv.tv.data.catalogUpdate(
+        ageMs = System.currentTimeMillis() - prefs.lastSync(),
+        reformat = prefs.catalogFormat() != nl.boschtv.tv.data.CATALOG_FORMAT,
+        unfinished = prefs.syncUnfinished(),
+        watching = nl.boschtv.tv.data.Watching.active,
+        justOpened = startGrace && nl.boschtv.tv.data.Watching.justOpened(),
+    )
 }
 
 class App : Application(), ImageLoaderFactory {

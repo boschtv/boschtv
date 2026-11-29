@@ -1,7 +1,9 @@
 package nl.boschtv.tv
 
 import nl.boschtv.tv.core.Genre
+import nl.boschtv.tv.data.CatalogUpdate
 import nl.boschtv.tv.data.Watching
+import nl.boschtv.tv.data.catalogUpdate
 import nl.boschtv.tv.data.db.TitleCore
 import nl.boschtv.tv.data.tmdbGenres
 import org.junit.Assert.assertEquals
@@ -68,5 +70,32 @@ class LighterSyncTest {
         Watching.interruptIfActive()  // nothing plays: no-op
         Watching.started()
         try { Watching.interruptIfActive() } finally { Watching.stopped() }
+    }
+
+    private val hour = 3600_000L
+    private fun plan(ageH: Long, reformat: Boolean = false, unfinished: Boolean = false, watching: Boolean = false, justOpened: Boolean = false) =
+        catalogUpdate(ageH * hour, reformat, unfinished, watching, justOpened)
+
+    @Test fun freshCatalogIsLeftAlone() {
+        assertEquals(CatalogUpdate.NOT_DUE, plan(1))
+        assertEquals(CatalogUpdate.NOT_DUE, plan(5, justOpened = true))
+        assertEquals(CatalogUpdate.NOT_DUE, plan(5, watching = true))
+    }
+
+    @Test fun dueCatalogWaitsForWatchingAndStart() {
+        assertEquals(CatalogUpdate.NOW, plan(7))
+        assertEquals(CatalogUpdate.LATER, plan(7, watching = true))
+        // The background job that was postponed in standby runs when the TV wakes, as the app opens.
+        assertEquals(CatalogUpdate.LATER, plan(7, justOpened = true))
+        assertEquals(CatalogUpdate.LATER, plan(1, reformat = true, justOpened = true))
+        assertEquals(CatalogUpdate.NOW, plan(1, reformat = true))
+        assertEquals(CatalogUpdate.NOW, plan(1, unfinished = true))
+    }
+
+    @Test fun daysOldCatalogIsUpdatedAnyway() {
+        // Live TV on for days without the app restarting: the catalog still gets updated.
+        assertEquals(CatalogUpdate.NOW_ANYWAY, plan(72, watching = true))
+        assertEquals(CatalogUpdate.NOW_ANYWAY, plan(100, justOpened = true))
+        assertEquals(CatalogUpdate.LATER, plan(71, watching = true))
     }
 }

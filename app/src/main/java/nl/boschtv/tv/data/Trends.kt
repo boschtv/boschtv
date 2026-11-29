@@ -213,7 +213,8 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         store(listOf(found)) > 0
     }
 
-    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String)
+    /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null)
 
     /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
     private suspend fun fetch(key: String): Found? {
@@ -223,20 +224,30 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale") }
         if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") Found(key, "", null, 0, null, locale) else null
         val o = r.getOrNull() ?: return Found(key, "", null, 0, null, locale)
+        // No description in the viewer's language and none from the provider: TMDB's English one.
+        val plot = o.str("overview")?.takeIf { it.isNotBlank() }
+        var english: String? = null
+        if (plot == null && !locale.startsWith("en")) {
+            val t = db.catalog().title(key)
+            if (t != null && (t.dPlot ?: t.pPlot).isNullOrBlank()) {
+                english = runCatching { item("$type/${m.groupValues[2]}?language=en-US")?.str("overview") }.getOrNull()?.takeIf { it.isNotBlank() }
+            }
+        }
         return Found(
             key = key,
             poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty(),
             backdrop = o.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w1280$it" },
             genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
-            plot = o.str("overview")?.takeIf { it.isNotBlank() }?.take(1200),
+            plot = plot?.take(1200),
             locale = locale,
+            english = english?.take(1200),
         )
     }
 
     private suspend fun store(found: List<Found>): Int {
         if (found.isEmpty()) return 0
         val at = System.currentTimeMillis()
-        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, at) } }
+        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, at) } }
         return found.size
     }
 
@@ -266,12 +277,13 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     /**
-     * Some providers list episodes as "Episodio 3" without a picture. For those, TMDB's name, picture and
-     * description of that episode are used; what the provider did give stays. One request per season that
-     * needs it (two when TMDB has no names in the viewer's language).
+     * Providers often leave out an episode's description, or list it as "Episodio 3" without a picture.
+     * For those, TMDB's name, picture and description of that episode are used; what the provider did give
+     * stays. One request per season that needs it, and one more in English when TMDB has no name or
+     * description in the viewer's language (common for episodes that just came out).
      */
     suspend fun completeEpisodes(eps: List<EpisodeEntity>): List<EpisodeEntity> = withContext(Dispatchers.IO) {
-        fun lacking(e: EpisodeEntity) = e.image.isNullOrBlank() || Titles.isPlaceholderEpisodeName(e.name)
+        fun lacking(e: EpisodeEntity) = e.image.isNullOrBlank() || Titles.isPlaceholderEpisodeName(e.name) || e.plot.isNullOrBlank()
         if (!enabled || eps.none(::lacking)) return@withContext eps
         val id = tmdbKey.find(eps.first().titleKey)?.takeIf { it.groupValues[1] == "s" }?.groupValues?.get(2) ?: return@withContext eps
         val home = prefs.content().home.locale
@@ -280,15 +292,21 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val seasons = eps.filter(::lacking).map { it.season }.distinct().take(40).map { n ->
             async {
                 val own = season(n, home)
-                // TMDB answers "Aflevering 3" itself when it has no name in that language: then English.
-                val english = if (home != "en-US" && own.values.any { Titles.isPlaceholderEpisodeName(it.str("name").orEmpty()) }) season(n, "en-US") else emptyMap()
+                // TMDB answers "Aflevering 3" itself when it has no name in that language, and an empty
+                // description when it has none: then English, for the episodes that still lack it.
+                val needs = eps.filter { it.season == n && lacking(it) }
+                val noText = needs.any { e ->
+                    val o = own[e.number]
+                    o == null || Titles.isPlaceholderEpisodeName(o.str("name").orEmpty()) || (e.plot.isNullOrBlank() && o.str("overview").isNullOrBlank())
+                }
+                val english = if (home != "en-US" && noText) season(n, "en-US") else emptyMap()
                 n to (own to english)
             }
         }.awaitAll().toMap()
         eps.map { e ->
             if (!lacking(e)) return@map e
             val (own, english) = seasons[e.season] ?: return@map e
-            val o = own[e.number] ?: return@map e
+            val o = own[e.number] ?: english[e.number] ?: return@map e
             val name = listOf(o.str("name"), english[e.number]?.str("name")).firstOrNull { !it.isNullOrBlank() && !Titles.isPlaceholderEpisodeName(it) }
             e.copy(
                 name = if (Titles.isPlaceholderEpisodeName(e.name) && name != null) name.take(120) else e.name,

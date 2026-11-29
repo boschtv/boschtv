@@ -24,4 +24,42 @@ object Watching {
     class Started : RuntimeException("Something started playing")
 
     fun interruptIfActive() { if (active) throw Started() }
+
+    /** When the app last came to the screen (device clock since boot); 0 = not since it started. */
+    @Volatile var openedAt = 0L
+        private set
+
+    fun opened() { openedAt = android.os.SystemClock.elapsedRealtime() }
+
+    /** Opened less than [START_GRACE_MS] ago: most likely something is about to be chosen. */
+    fun justOpened(now: Long = android.os.SystemClock.elapsedRealtime()) = openedAt != 0L && now - openedAt < START_GRACE_MS
+
+    const val START_GRACE_MS = 60_000L
+}
+
+/** What a background update should do with the catalog now. */
+enum class CatalogUpdate {
+    /** Fresh enough: leave it. */
+    NOT_DUE,
+    /** Due, but something plays or the app just opened: try again a little later. */
+    LATER,
+    /** Due: update now, and stop if something starts playing. */
+    NOW,
+    /** Days old: update now even while something plays (slowly, in the background). */
+    NOW_ANYWAY,
+}
+
+const val CATALOG_DUE_MS = 6 * 3600_000L
+const val CATALOG_OVERDUE_MS = 3 * 24 * 3600_000L
+
+/**
+ * The one rule for when the catalog is updated in the background, by the app on start and by the
+ * background job alike. [ageMs]: since the last complete update. [reformat]: the app reads provider names
+ * differently than when the catalog was made. [unfinished]: the last update was cut off.
+ */
+fun catalogUpdate(ageMs: Long, reformat: Boolean, unfinished: Boolean, watching: Boolean, justOpened: Boolean): CatalogUpdate = when {
+    ageMs < CATALOG_DUE_MS && !reformat && !unfinished -> CatalogUpdate.NOT_DUE
+    ageMs >= CATALOG_OVERDUE_MS -> CatalogUpdate.NOW_ANYWAY
+    watching || justOpened -> CatalogUpdate.LATER
+    else -> CatalogUpdate.NOW
 }
