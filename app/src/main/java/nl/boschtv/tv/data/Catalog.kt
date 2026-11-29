@@ -34,8 +34,11 @@ data class Card(
 
 fun TitleRow.toCard() = Card(key, kind, name, year, poster, backdrop, rating, genres, services, flags, lang, addedTs, plot)
 fun TitleEntity.toCard() = Card(
-    key, kind, name, year, tPoster?.ifEmpty { null } ?: poster, dBackdrop ?: pBackdrop, rating, genres, services, flags, lang, addedTs, lPlot ?: dPlot ?: pPlot,
+    key, kind, name, year, tPoster?.ifEmpty { null } ?: poster, backdrop(), rating, genres, services, flags, lang, addedTs, lPlot ?: dPlot ?: pPlot,
 )
+
+/** The big picture: the provider's (from the title's own page, then its list), else TMDB's. */
+fun TitleEntity.backdrop(): String? = dBackdrop ?: pBackdrop ?: tBackdrop
 
 enum class Sort { NEW, RATING, YEAR, AZ, TOP }
 
@@ -284,7 +287,11 @@ class Catalog(
     suspend fun episode(id: String): EpisodeEntity? = withContext(Dispatchers.IO) { dao.episode(id) }
 }
 
-/** Fills in genre/plot/backdrop for films in the background (the film list itself carries none). Newest Dutch titles first. */
+/**
+ * Fills in genre/plot/backdrop/cast for films in the background (the film list itself carries none), once
+ * per film: those still missing a description or picture first. Waits while something plays. A tile that
+ * is selected before its turn gets it right then ([Prefetch]).
+ */
 class Enricher(private val db: AppDatabase, private val catalog: Catalog) {
     @Volatile private var running = false
 
@@ -303,6 +310,7 @@ class Enricher(private val db: AppDatabase, private val catalog: Catalog) {
                 val batch = db.catalog().toEnrich(10)
                 if (batch.isEmpty()) break
                 for (target in batch) {
+                    Watching.awaitIdle()
                     val t = db.catalog().title(target.key) ?: continue
                     if (runCatching { catalog.fetchMovie(t) }.isSuccess) failures = 0 else failures++
                     done++

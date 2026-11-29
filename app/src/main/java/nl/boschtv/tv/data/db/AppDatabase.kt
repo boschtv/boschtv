@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -49,6 +49,14 @@ abstract class AppDatabase : RoomDatabase() {
                 }, object : androidx.room.migration.Migration(8, 9) {
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `tPoster` TEXT")
+                    }
+                }, object : androidx.room.migration.Migration(9, 10) {
+                    // Nothing is thrown away: the new columns fill in on the next catalog update and TMDB lookups.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tGenres` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tBackdrop` TEXT")
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tmdbAt` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `coreHash` INTEGER NOT NULL DEFAULT 0")
                     }
                 })
                 .fallbackToDestructiveMigration()

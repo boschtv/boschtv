@@ -57,6 +57,12 @@ data class TitleEntity(
     // ---- TMDB's own poster: providers often paint a language ribbon ("NEDERLANDS", "MULTI") on theirs.
     // Null = not looked up yet, "" = TMDB has none, so the provider's stays.
     val tPoster: String? = null,
+    // ---- the rest of that same TMDB answer: genres and big picture, and when it was asked (0 = not yet) ----
+    @ColumnInfo(defaultValue = "0") val tGenres: Long = 0,
+    val tBackdrop: String? = null,
+    @ColumnInfo(defaultValue = "0") val tmdbAt: Long = 0,
+    /** Fingerprint of the [TitleCore] columns: a catalog update only writes the titles whose fingerprint changed. */
+    @ColumnInfo(defaultValue = "0") val coreHash: Long = 0,
 )
 
 /** The columns a catalog sync owns. Upserting this leaves the detail columns of [TitleEntity] alone. */
@@ -80,7 +86,17 @@ data class TitleCore(
     val pPlot: String?,
     val pBackdrop: String?,
     val gen: Long,
-)
+    val coreHash: Long = 0,
+) {
+    /** Everything the provider said about this title, without when it was said: equal when nothing changed. Never 0. */
+    fun fingerprint(): Long {
+        var h = -0x340d631b7bdddcdbL   // FNV-1a, 64 bit
+        for (ch in copy(gen = 0, coreHash = 0).toString()) { h = h xor ch.code.toLong(); h *= 0x100000001b3L }
+        return if (h == 0L) 1L else h
+    }
+}
+
+data class KeyHash(val key: String, val coreHash: Long)
 
 /** Light projection used for every row, grid and hero. */
 data class TitleRow(

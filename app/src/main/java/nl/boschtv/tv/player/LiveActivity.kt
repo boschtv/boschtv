@@ -152,6 +152,7 @@ class LiveActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        countAsWatching()
         player = Playback.player(this, live = true)
         keepScreenOnWhilePlaying(player)
         frameRate = FrameRateMatch(this, player)

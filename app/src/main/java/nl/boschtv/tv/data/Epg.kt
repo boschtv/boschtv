@@ -42,7 +42,8 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
      * to a day and a half ahead. This is what lets the guide be searched across channels; a provider
      * without such a file keeps working per channel as before. Returns how many programmes were stored.
      */
-    suspend fun fillAll(): Int = withContext(Dispatchers.IO) {
+    /** [interruptible]: stops (with [Watching.Started]) the moment something starts playing; what came in stays. */
+    suspend fun fillAll(interruptible: Boolean = false): Int = withContext(Dispatchers.IO) {
         val src = prefs.source()
         if (!src.isConfigured) return@withContext 0
         // Several copies of a channel (HD, 4K) share one guide id: each gets the programmes.
@@ -66,7 +67,9 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         }
         client.xmltv(src) { stream ->
             kotlinx.coroutines.runBlocking {
+                var n = 0
                 nl.boschtv.tv.core.XmlTv.read(stream, wanted = { byGuideId.containsKey(it.lowercase()) }) { p ->
+                    if (interruptible && ++n % 500 == 0) Watching.interruptIfActive()
                     if (p.stop < from || p.start > to) return@read
                     for (id in byGuideId.getValue(p.channel.lowercase())) batch += ProgrammeEntity(id, p.start, p.stop, p.title.take(160), p.description?.take(400))
                     if (batch.size >= 2000) kotlinx.coroutines.runBlocking { flush() }

@@ -56,6 +56,7 @@ class TrailerActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        countAsWatching()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val id = intent.getStringExtra(VIDEO)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) } ?: return finish()
         val name = intent.getStringExtra(NAME)

@@ -9,7 +9,7 @@ import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
 
 const val ROW_COLUMNS =
-    "`key`, kind, name, year, COALESCE(NULLIF(tPoster, ''), poster) AS poster, COALESCE(dBackdrop, pBackdrop) AS backdrop, rating, genres, services, " +
+    "`key`, kind, name, year, COALESCE(NULLIF(tPoster, ''), poster) AS poster, COALESCE(dBackdrop, pBackdrop, tBackdrop) AS backdrop, rating, genres, services, " +
         "flags, lang, addedTs, substr(COALESCE(lPlot, dPlot, pPlot), 1, 360) AS plot"
 
 data class EnrichTarget(val key: String, val sourceId: Long)
@@ -22,20 +22,29 @@ interface CatalogDao {
     suspend fun movedTitles(keys: List<String>, now: List<String>): List<String>
     @Query("DELETE FROM episodes WHERE titleKey IN (:keys)") suspend fun deleteEpisodesOf(keys: List<String>)
     @Query("UPDATE titles SET detailAt = 0 WHERE `key` IN (:keys)") suspend fun expireDetail(keys: List<String>)
-    @Query("DELETE FROM titles WHERE gen != :gen") suspend fun pruneTitles(gen: Long)
-    @Query("UPDATE titles SET genres = pGenres | dGenres") suspend fun refreshGenres()
+    /** What is stored, by fingerprint: what a catalog update compares against. */
+    @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
+    @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
+    /** Only rows whose genres are out of date are written. */
+    @Query("UPDATE titles SET genres = pGenres | dGenres | tGenres WHERE genres != (pGenres | dGenres | tGenres)") suspend fun refreshGenres()
     @Query("SELECT COUNT(*) FROM titles") suspend fun titleCount(): Int
-    @Query("SELECT COUNT(DISTINCT gen) FROM titles") suspend fun generations(): Int
     @Query("UPDATE titles SET lPlot = :plot, lPlotLocale = :locale WHERE `key` = :key")
     suspend fun setLocalPlot(key: String, plot: String?, locale: String)
     /** Share of stored titles of [kind] without a poster, in percent; null when there are none yet. */
     @Query("SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(CASE WHEN poster IS NULL OR poster = '' THEN 1 ELSE 0 END) * 100 / COUNT(*) END FROM titles WHERE kind = :kind")
     suspend fun missingPosterPercent(kind: Int): Int?
 
-    /** Titles with a TMDB id whose TMDB poster was not looked up yet: the provider's top list first, then the newest. */
-    @Query("SELECT `key` FROM titles WHERE tPoster IS NULL AND (`key` LIKE 'm:t%' OR `key` LIKE 's:t%') ORDER BY topRank = 0, topRank, addedTs DESC LIMIT :limit")
-    suspend fun withoutTmdbPoster(limit: Int): List<String>
+    /** Titles with a TMDB id not looked up at TMDB yet: the provider's top list first, then home language, then the newest. */
+    @Query("SELECT `key` FROM titles WHERE tmdbAt = 0 AND (`key` LIKE 'm:t%' OR `key` LIKE 's:t%') ORDER BY topRank = 0, topRank, lang, addedTs DESC LIMIT :limit")
+    suspend fun withoutTmdb(limit: Int): List<String>
+    /** A poster from a TMDB list; the full lookup ([setTmdb]) still follows for the rest. */
     @Query("UPDATE titles SET tPoster = :url WHERE `key` = :key") suspend fun setTmdbPoster(key: String, url: String)
+    /** TMDB's answer for one title. [plot] null: TMDB has no description in [locale], the provider's stays. */
+    @Query(
+        "UPDATE titles SET tPoster = :poster, tBackdrop = :backdrop, tGenres = :genres, genres = pGenres | dGenres | :genres, " +
+            "lPlot = :plot, lPlotLocale = :locale, tmdbAt = :at WHERE `key` = :key"
+    )
+    suspend fun setTmdb(key: String, poster: String, backdrop: String?, genres: Long, plot: String?, locale: String, at: Long)
 
     @RawQuery suspend fun rows(query: SupportSQLiteQuery): List<TitleRow>
     @RawQuery suspend fun count(query: SupportSQLiteQuery): Int
@@ -44,12 +53,19 @@ interface CatalogDao {
     @Query("SELECT $ROW_COLUMNS FROM titles WHERE `key` IN (:keys)") suspend fun rowsByKeys(keys: List<String>): List<TitleRow>
     @Query("SELECT services FROM titles WHERE services != 0") suspend fun serviceMasks(): List<Long>
 
-    @Query("SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 ORDER BY lang, addedTs DESC LIMIT :limit")
+    /**
+     * Films whose page at the provider was not asked for yet: first those still missing a description or a
+     * picture (TMDB had none, or was not asked yet), then home language before English, newest first.
+     */
+    @Query(
+        "SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 " +
+            "ORDER BY (COALESCE(lPlot, dPlot, pPlot) IS NOT NULL AND COALESCE(dBackdrop, pBackdrop, tBackdrop) IS NOT NULL), lang, addedTs DESC LIMIT :limit"
+    )
     suspend fun toEnrich(limit: Int): List<EnrichTarget>
 
     @Query(
         "UPDATE titles SET dPlot = COALESCE(:plot, dPlot), dBackdrop = COALESCE(:backdrop, dBackdrop), dGenres = :genres, " +
-            "genres = pGenres | :genres, durationSecs = :durationSecs, actors = :actors, director = :director, " +
+            "genres = pGenres | :genres | tGenres, durationSecs = :durationSecs, actors = :actors, director = :director, " +
             "trailer = :trailer, enriched = 1, detailAt = :at WHERE `key` = :key"
     )
     suspend fun setDetail(

@@ -114,6 +114,14 @@ fun clock(ms: Long): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+/** Counts this screen as watching from the moment it shows until it is left: see [nl.boschtv.tv.data.Watching]. */
+fun androidx.activity.ComponentActivity.countAsWatching() {
+    lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+        override fun onStart(owner: androidx.lifecycle.LifecycleOwner) = nl.boschtv.tv.data.Watching.started()
+        override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = nl.boschtv.tv.data.Watching.stopped()
+    })
+}
+
 /**
  * Keeps the screen on only while something plays (or is loading to play). Paused, stopped or at the
  * end, the TV's own timer runs again, so its screensaver or ambient mode can start as in any other app.

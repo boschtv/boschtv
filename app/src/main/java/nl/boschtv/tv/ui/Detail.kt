@@ -70,6 +70,7 @@ import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.data.toCard
+import nl.boschtv.tv.data.backdrop
 import nl.boschtv.tv.player.Playback
 
 @Composable
@@ -106,8 +107,9 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         episodes = c.catalog.episodes(key)
         if (attempt == 0 && !atEpisode) { delay(80); runCatching { playFocus.requestFocus() } }
         title = c.catalog.detail(key) ?: title          // then plot, cast and a fresh episode list
-        // The provider's description is often English only: TMDB may have it in the viewer's language.
-        if (title?.lPlotLocale != c.prefs.content().home.locale && c.trends.localizePlot(key)) title = c.catalog.title(key) ?: title
+        // The provider's description is often English only: TMDB may have it in the viewer's language
+        // (and the poster, genres and picture), when that was not looked up yet.
+        if (c.trends.lookUpOne(key)) title = c.catalog.title(key) ?: title
         episodes = c.catalog.episodes(key)
         loading = false
         title?.let { similar = c.recommender.similar(it.toCard()) }
@@ -128,7 +130,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     val t = title
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         if (t == null) return@Box
-        val backdrop = t.dBackdrop ?: t.pBackdrop ?: t.poster
+        val backdrop = t.backdrop() ?: t.poster
         if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(0.66f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.32f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
@@ -194,7 +196,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         }
                         // Only when there is one: from the provider, or TMDB's official trailer.
                         trailer?.let { id ->
-                            IconAction(Icons.Rounded.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.dBackdrop ?: t.pBackdrop ?: t.poster) })
+                            IconAction(Icons.Rounded.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.backdrop() ?: t.poster) })
                         }
                         IconAction(if (inList) Icons.Rounded.Check else Icons.Rounded.Add, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
                         IconAction(Icons.Rounded.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)

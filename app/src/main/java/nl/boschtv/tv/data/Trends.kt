@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.core.Titles
@@ -173,63 +174,76 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     /**
-     * Swaps the provider's posters for TMDB's official ones, at most [max] titles per call; the rest
-     * follow on later calls. Providers often paint a language ribbon ("NEDERLANDS", "MULTI") across
-     * their own artwork, which TMDB's posters do not have. The poster is asked in the viewer's
-     * language, so a Dutch viewer gets the Dutch poster where TMDB has one. [onBatch] runs after each
-     * batch that changed something, so screens can show the new posters. Returns how many were stored.
+     * Looks titles up at TMDB, at most [max] per call; the rest follow on later calls. One request per title
+     * gives everything at once: the official poster (providers often paint a language ribbon such as
+     * "NEDERLANDS" or "MULTI" across theirs), the genres, the big picture and the description, asked in the
+     * viewer's language. Waits while something plays. [onBatch] runs after each batch, so screens can show
+     * what came in. Returns how many titles were looked up.
      */
-    suspend fun cleanPosters(max: Int, onBatch: suspend () -> Unit = {}): Int = withContext(Dispatchers.IO) {
+    suspend fun lookUp(max: Int, onBatch: suspend () -> Unit = {}): Int = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext 0
-        val locale = prefs.content().home.locale
-        var stored = 0
+        var done = 0
         var left = max
         while (left > 0) {
-            val keys = db.catalog().withoutTmdbPoster(minOf(left, 300))
+            val keys = db.catalog().withoutTmdb(minOf(left, 300))
             if (keys.isEmpty()) break
             left -= keys.size
             var limited = false
             for (part in keys.chunked(6)) {
-                val got = part.map { key ->
-                    async {
-                        val m = tmdbKey.find(key) ?: return@async key to ""
-                        val type = if (m.groupValues[1] == "m") "movie" else "tv"
-                        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale") }
-                        // Too many requests or no network: stop here, without marking anything.
-                        if (r.isFailure && r.exceptionOrNull()?.message != "TMDB 404") return@async null
-                        key to r.getOrNull()?.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty()
-                    }
-                }.awaitAll()
-                got.filterNotNull().forEach { (k, url) -> db.catalog().setTmdbPoster(k, url); if (url.isNotEmpty()) stored++ }
-                if (got.any { it == null }) { limited = true; break }
+                Watching.awaitIdle()
+                val got = part.map { key -> async { fetch(key) } }.awaitAll()
+                // Too many requests or no network: stop here, without marking anything.
+                if (got.any { it == null }) { limited = true }
+                done += store(got.filterNotNull())
+                if (limited) break
                 delay(150)
             }
             onBatch()
             if (limited) break
         }
-        stored
+        done
+    }
+
+    /** Looks one title up when it was not yet (or in another language). True when something new was stored. */
+    suspend fun lookUpOne(key: String): Boolean = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext false
+        val t = db.catalog().title(key) ?: return@withContext false
+        if (t.tmdbAt != 0L && t.lPlotLocale == prefs.content().home.locale) return@withContext false
+        val found = fetch(key) ?: return@withContext false
+        store(listOf(found)) > 0
+    }
+
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String)
+
+    /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
+    private suspend fun fetch(key: String): Found? {
+        val locale = prefs.content().home.locale
+        val m = tmdbKey.find(key) ?: return Found(key, "", null, 0, null, locale)
+        val type = if (m.groupValues[1] == "m") "movie" else "tv"
+        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale") }
+        if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") Found(key, "", null, 0, null, locale) else null
+        val o = r.getOrNull() ?: return Found(key, "", null, 0, null, locale)
+        return Found(
+            key = key,
+            poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty(),
+            backdrop = o.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
+            plot = o.str("overview")?.takeIf { it.isNotBlank() }?.take(1200),
+            locale = locale,
+        )
+    }
+
+    private suspend fun store(found: List<Found>): Int {
+        if (found.isEmpty()) return 0
+        val at = System.currentTimeMillis()
+        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, at) } }
+        return found.size
     }
 
     private suspend fun store(listId: String, keys: List<String>) {
         val rows = keys.distinct().mapIndexed { i, k -> TrendEntity(listId, i, k) }
         if (rows.isEmpty()) return
         db.withTransaction { db.trends().clear(listId); db.trends().insert(rows) }
-    }
-
-    /**
-     * Stores the title's description in the viewer's language from TMDB (when that is not English and
-     * TMDB has a translation). Returns true when a description was stored. Remembers the language
-     * asked, also when TMDB has none, so a title is looked up once per language.
-     */
-    suspend fun localizePlot(key: String): Boolean = withContext(Dispatchers.IO) {
-        if (!enabled) return@withContext false
-        val home = prefs.content().home
-        if (home == nl.boschtv.tv.core.Language.ENGLISH) return@withContext false
-        val m = tmdbKey.find(key) ?: return@withContext false
-        val type = if (m.groupValues[1] == "m") "movie" else "tv"
-        val text = runCatching { item("$type/${m.groupValues[2]}?language=${home.locale}")?.str("overview") }.getOrNull()?.takeIf { it.isNotBlank() }
-        db.catalog().setLocalPlot(key, text, home.locale)
-        text != null
     }
 
     /**
@@ -302,6 +316,40 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             return root.list("results").mapNotNull { it.asObj() }
         }
     }
+}
+
+/**
+ * Our genres for TMDB's genre ids, which are the same in every language. Films and series have partly
+ * different ids. TMDB's "Kids", "News", "Talk" and "TV Movie" are left out: kids' titles are decided by
+ * the provider's own categories, as before.
+ */
+internal fun tmdbGenres(ids: List<Long>): Long {
+    var m = 0L
+    for (id in ids) m = m or when (id) {
+        28L -> Genre.ACTION.bit
+        12L -> Genre.ADVENTURE.bit
+        10759L -> Genre.ACTION.bit or Genre.ADVENTURE.bit
+        16L -> Genre.ANIMATION.bit
+        35L -> Genre.COMEDY.bit
+        80L -> Genre.CRIME.bit
+        99L -> Genre.DOCUMENTARY.bit
+        18L, 10766L -> Genre.DRAMA.bit
+        10751L -> Genre.FAMILY.bit
+        14L -> Genre.FANTASY.bit
+        10765L -> Genre.SCIFI.bit or Genre.FANTASY.bit
+        36L -> Genre.HISTORY.bit
+        27L -> Genre.HORROR.bit
+        10402L -> Genre.MUSIC.bit
+        9648L -> Genre.MYSTERY.bit
+        10749L -> Genre.ROMANCE.bit
+        878L -> Genre.SCIFI.bit
+        53L -> Genre.THRILLER.bit
+        10752L, 10768L -> Genre.WAR.bit
+        37L -> Genre.WESTERN.bit
+        10764L -> Genre.REALITY.bit
+        else -> 0L
+    }
+    return m
 }
 
 /** A YouTube video id from what providers put in their trailer field: the bare id or any YouTube link. */

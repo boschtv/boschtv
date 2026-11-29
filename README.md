@@ -52,7 +52,7 @@ New versions are offered by the app itself (Settings → Check for updates).
 - **More than one subscription.** Add a second line in Settings and switch between them; your history
   and list go along.
 - **Private.** Your history, list and progress stay on the TV. The app talks only to your provider,
-  to TMDB (posters, trending lists), to TheIntroDB and IntroDB (skip times) and to GitHub (update check).
+  to TMDB (posters, genres, descriptions, trending lists), to TheIntroDB and IntroDB (skip times) and to GitHub (update check).
 
 The app's own texts are in English, Dutch, German, French, Spanish and Turkish, following the TV's language.
 
