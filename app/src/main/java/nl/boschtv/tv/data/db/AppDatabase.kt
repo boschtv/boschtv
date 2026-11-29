@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,6 +45,10 @@ abstract class AppDatabase : RoomDatabase() {
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("DELETE FROM episodes")
                         db.execSQL("UPDATE titles SET detailAt = 0")
+                    }
+                }, object : androidx.room.migration.Migration(8, 9) {
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tPoster` TEXT")
                     }
                 })
                 .fallbackToDestructiveMigration()

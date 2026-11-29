@@ -9,7 +9,7 @@ import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
 
 const val ROW_COLUMNS =
-    "`key`, kind, name, year, poster, COALESCE(dBackdrop, pBackdrop) AS backdrop, rating, genres, services, " +
+    "`key`, kind, name, year, COALESCE(NULLIF(tPoster, ''), poster) AS poster, COALESCE(dBackdrop, pBackdrop) AS backdrop, rating, genres, services, " +
         "flags, lang, addedTs, substr(COALESCE(lPlot, dPlot, pPlot), 1, 360) AS plot"
 
 data class EnrichTarget(val key: String, val sourceId: Long)
@@ -31,6 +31,11 @@ interface CatalogDao {
     /** Share of stored titles of [kind] without a poster, in percent; null when there are none yet. */
     @Query("SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(CASE WHEN poster IS NULL OR poster = '' THEN 1 ELSE 0 END) * 100 / COUNT(*) END FROM titles WHERE kind = :kind")
     suspend fun missingPosterPercent(kind: Int): Int?
+
+    /** Titles with a TMDB id whose TMDB poster was not looked up yet: the provider's top list first, then the newest. */
+    @Query("SELECT `key` FROM titles WHERE tPoster IS NULL AND (`key` LIKE 'm:t%' OR `key` LIKE 's:t%') ORDER BY topRank = 0, topRank, addedTs DESC LIMIT :limit")
+    suspend fun withoutTmdbPoster(limit: Int): List<String>
+    @Query("UPDATE titles SET tPoster = :url WHERE `key` = :key") suspend fun setTmdbPoster(key: String, url: String)
 
     @RawQuery suspend fun rows(query: SupportSQLiteQuery): List<TitleRow>
     @RawQuery suspend fun count(query: SupportSQLiteQuery): Int

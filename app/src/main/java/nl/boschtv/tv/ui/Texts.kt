@@ -48,6 +48,20 @@ fun Genre.title(): String = Texts.get(when (this) {
     Genre.SPORT -> R.string.genre_SPORT
 })
 
+fun nl.boschtv.tv.core.Mix.title(): String = Texts.get(when (this) {
+    nl.boschtv.tv.core.Mix.ROMCOM -> R.string.mix_ROMCOM
+    nl.boschtv.tv.core.Mix.ACTION_COMEDY -> R.string.mix_ACTION_COMEDY
+    nl.boschtv.tv.core.Mix.CRIME_THRILLER -> R.string.mix_CRIME_THRILLER
+    nl.boschtv.tv.core.Mix.SCIFI_ACTION -> R.string.mix_SCIFI_ACTION
+    nl.boschtv.tv.core.Mix.ROMANTIC_DRAMA -> R.string.mix_ROMANTIC_DRAMA
+    nl.boschtv.tv.core.Mix.HORROR_COMEDY -> R.string.mix_HORROR_COMEDY
+    nl.boschtv.tv.core.Mix.CRIME_DRAMA -> R.string.mix_CRIME_DRAMA
+    nl.boschtv.tv.core.Mix.WAR_DRAMA -> R.string.mix_WAR_DRAMA
+    nl.boschtv.tv.core.Mix.FANTASY_ADVENTURE -> R.string.mix_FANTASY_ADVENTURE
+    nl.boschtv.tv.core.Mix.FAMILY_ANIMATION -> R.string.mix_FAMILY_ANIMATION
+    nl.boschtv.tv.core.Mix.MYSTERY_THRILLER -> R.string.mix_MYSTERY_THRILLER
+})
+
 /** "Comedy, Romance": the first few genres of a title. */
 fun genreLine(mask: Long, max: Int = 3): String = Genre.of(mask).take(max).joinToString(", ") { it.title() }
 

@@ -140,6 +140,12 @@ class AppContainer(private val app: Application) {
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
         launch { runCatching { refreshGuide() } }   // a large download: nothing else waits for it
         runCatching { enricher.run(maxItems = 200) }
+        // Clean posters: the first batch holds what the home rows show, so the screens rebuild after it.
+        launch {
+            var batches = 0
+            val stored = runCatching { trends.cleanPosters(4000) { if (++batches == 1) sync.version.value++ } }.getOrDefault(0)
+            if (stored > 0 && batches > 1) sync.version.value++
+        }
         runCatching { watchNext.publish() }
     }
 }

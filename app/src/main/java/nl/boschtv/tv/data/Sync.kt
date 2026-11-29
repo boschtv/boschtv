@@ -382,6 +382,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             runCatching { c.trends.refresh() }
             runCatching { c.refreshGuide() }
             runCatching { c.enricher.run(maxItems = 150) }
+            runCatching { c.trends.cleanPosters(3000) }
             runCatching { c.watchNext.publish() }
         }
         return if (ok || c.sync.state.value.let { it is SyncState.Failed && runAttemptCount > 2 }) Result.success() else Result.retry()

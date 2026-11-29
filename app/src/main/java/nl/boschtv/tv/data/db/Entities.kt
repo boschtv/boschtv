@@ -54,6 +54,9 @@ data class TitleEntity(
     val trailer: String? = null,
     @ColumnInfo(defaultValue = "0") val enriched: Int = 0,
     @ColumnInfo(defaultValue = "0") val detailAt: Long = 0,
+    // ---- TMDB's own poster: providers often paint a language ribbon ("NEDERLANDS", "MULTI") on theirs.
+    // Null = not looked up yet, "" = TMDB has none, so the provider's stays.
+    val tPoster: String? = null,
 )
 
 /** The columns a catalog sync owns. Upserting this leaves the detail columns of [TitleEntity] alone. */
