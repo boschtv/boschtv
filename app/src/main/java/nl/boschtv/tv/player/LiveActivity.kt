@@ -5,7 +5,6 @@ import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -153,8 +152,8 @@ class LiveActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         player = Playback.player(this, live = true)
+        keepScreenOnWhilePlaying(player)
         frameRate = FrameRateMatch(this, player)
         // Lets the TV and a voice assistant ("pause the TV") steer live TV. Pause and play go through our own
         // pause and resume, which keep track of how far behind live the picture is.
@@ -532,7 +531,7 @@ class LiveActivity : ComponentActivity() {
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; keepScreenOn = true; isFocusable = false }.also { frameRate.view = it } },
+                factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false }.also { frameRate.view = it } },
                 modifier = Modifier.fillMaxSize(),
             )
             if (ui.buffering && ui.problem == null && !ui.guide && !ui.timeline) Spinner(Modifier.align(Alignment.Center))
