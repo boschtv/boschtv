@@ -150,7 +150,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
 
     private fun remaining(p: ProgressEntity): String? {
         val left = (p.durationMs - p.positionMs) / 60_000
-        return if (p.durationMs > 0 && left > 0) Texts.get(R.string.min_left_short, left.toInt()) else null
+        return if (p.durationMs > 0 && left > 0) Texts.get(R.string.min_left_short, nl.boschtv.tv.ui.duration(left * 60)) else null
     }
 
     suspend fun rawContinue(limit: Int): List<ProgressEntity> = withContext(Dispatchers.IO) {

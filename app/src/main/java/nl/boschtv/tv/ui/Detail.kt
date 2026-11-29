@@ -172,7 +172,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         if (t.kind == KIND_MOVIE) {
                             val p = progress["m:${t.key}"]?.takeIf { !it.finished && it.positionMs > 0 }
                             val left = p?.let { (it.durationMs - it.positionMs) / 60_000 }
-                            MainButton(if (p != null) stringResource(R.string.continue_left, left!!.toInt()) else stringResource(R.string.play), { Playback.title(ctx, t.key) },
+                            MainButton(if (p != null) stringResource(R.string.continue_left, duration(left!! * 60)) else stringResource(R.string.play), { Playback.title(ctx, t.key) },
                                 Modifier.focusRequester(playFocus), icon = Icons.Rounded.PlayArrow)
                             if (p != null) IconAction(Icons.Rounded.Replay, stringResource(R.string.from_start), { Playback.title(ctx, t.key, restart = true) })
                             c.catalog.versions(t).drop(1).forEach { v ->

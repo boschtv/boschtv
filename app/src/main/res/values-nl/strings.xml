@@ -55,7 +55,7 @@
     <string name="kind_series">Serie</string>
     <string name="no_description">Geen beschrijving beschikbaar.</string>
     <string name="with_cast">Met %1$s</string>
-    <string name="continue_left">Verder kijken · nog %1$d min</string>
+    <string name="continue_left">Verder kijken · nog %1$s</string>
     <string name="play">Afspelen</string>
     <string name="from_start">Vanaf begin</string>
     <string name="loading">Laden…</string>
@@ -159,8 +159,8 @@
     <string name="guide_keys">OK kijken  ·  OK ingedrukt houden: favoriet</string>
     <string name="tomorrow">Morgen </string>
     <string name="yesterday">Gisteren </string>
-    <string name="programme_time">%1$s%2$s – %3$s  ·  %4$d min</string>
-    <string name="min_left">  ·  nog %1$d min</string>
+    <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
+    <string name="min_left">  ·  nog %1$s</string>
     <string name="guide_loading">Gids laden…</string>
     <string name="no_guide_now">Geen gids voor dit moment</string>
     <string name="ok_watch">OK  kijken</string>
@@ -197,7 +197,7 @@
     <string name="row_summer">Zomeravondfilms</string>
     <string name="row_halloween">Griezelen rond Halloween</string>
     <string name="new_episode">Nieuwe aflevering · S%1$d A%2$d</string>
-    <string name="min_left_short">Nog %1$d min</string>
+    <string name="min_left_short">Nog %1$s</string>
     <string name="sync_failed">Synchroniseren mislukt</string>
     <string name="incomplete_list">De aanbieder gaf een onvolledige lijst; later opnieuw.</string>
     <string name="step_connect">Verbinden…</string>

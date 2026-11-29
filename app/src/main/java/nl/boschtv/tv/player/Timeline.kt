@@ -185,7 +185,7 @@ fun Timeline(
                     val live = sel.start <= now && sel.stop > now
                     Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val mins = (sel.stop - sel.start) / 60_000
-                    Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), mins.toInt()) + if (live) stringResource(R.string.min_left, ((sel.stop - now) / 60_000).toInt()) else "",
+                    Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), nl.boschtv.tv.ui.duration(mins * 60)) + if (live) stringResource(R.string.min_left, nl.boschtv.tv.ui.duration((sel.stop - now) / 60_000 * 60)) else "",
                         style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
                     if (live) {
                         val f = ((now - sel.start).toFloat() / (sel.stop - sel.start).coerceAtLeast(1)).coerceIn(0f, 1f)

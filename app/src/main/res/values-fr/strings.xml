@@ -55,7 +55,7 @@
     <string name="kind_series">Série</string>
     <string name="no_description">Aucune description disponible.</string>
     <string name="with_cast">Avec %1$s</string>
-    <string name="continue_left">Reprendre · %1$d min restantes</string>
+    <string name="continue_left">Reprendre · %1$s restantes</string>
     <string name="play">Lire</string>
     <string name="from_start">Depuis le début</string>
     <string name="loading">Chargement…</string>
@@ -159,8 +159,8 @@
     <string name="guide_keys">OK regarder  ·  maintenir OK : favori</string>
     <string name="tomorrow">Demain </string>
     <string name="yesterday">Hier </string>
-    <string name="programme_time">%1$s%2$s – %3$s  ·  %4$d min</string>
-    <string name="min_left">  ·  %1$d min restantes</string>
+    <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
+    <string name="min_left">  ·  %1$s restantes</string>
     <string name="guide_loading">Chargement du guide…</string>
     <string name="no_guide_now">Pas de guide pour ce moment</string>
     <string name="ok_watch">OK  regarder</string>
@@ -197,7 +197,7 @@
     <string name="row_summer">Films pour les soirs d\'été</string>
     <string name="row_halloween">Films d\'horreur pour Halloween</string>
     <string name="new_episode">Nouvel épisode · S%1$d E%2$d</string>
-    <string name="min_left_short">%1$d min restantes</string>
+    <string name="min_left_short">%1$s restantes</string>
     <string name="sync_failed">Échec de la synchronisation</string>
     <string name="incomplete_list">Le fournisseur a envoyé une liste incomplète ; nouvel essai plus tard.</string>
     <string name="step_connect">Connexion…</string>
