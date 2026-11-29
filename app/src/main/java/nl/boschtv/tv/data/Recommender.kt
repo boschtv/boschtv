@@ -99,11 +99,13 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                     .filter { if (kids) it.genres and Genre.KIDS.bit != 0L else it.genres and Genre.KIDS.bit == 0L }
                     .take(limit).toList()
             }
+            val inTop10 = HashSet<String>()
             if (trending.isNotEmpty()) {
                 // Films and series each get their own top 10 (one list on the Films / Series tabs).
                 for ((k, word) in listOf(KIND_MOVIE to "films", KIND_SERIES to "series")) {
                     if (kind != null && kind != k) continue
                     val top = ranked(trending, 10, only = k) { service == 0L || it.services and service != 0L }
+                    top.mapTo(inTop10) { it.key }
                     if (top.size >= 5) rows += HomeRow("top10-$word", if (svcName != null) Texts.get(if (k == KIND_MOVIE) R.string.row_top_movies_on else R.string.row_top_series_on, top.size, svcName) else Texts.get(if (k == KIND_MOVIE) R.string.row_top_movies else R.string.row_top_series, top.size), top, RowStyle.TOP)
                 }
             }
@@ -140,7 +142,12 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
 
             // A general row: not repeated inside a streaming service's own page or the kids tab.
             if (kind != KIND_SERIES && !hub) add("cinema", Texts.get(R.string.row_cinema), base.copy(kind = KIND_MOVIE, flags = Flags.CINEMA, minYear = now.year - 1, sort = Sort.YEAR, limit = 40), min = 4)
-            add("top", if (svcName != null) Texts.get(R.string.row_popular_on, svcName) else Texts.get(R.string.row_popular), base.copy(sort = Sort.TOP, dutchFirst = false, limit = 30), RowStyle.TOP, min = 6)
+            // What people watch this week (TMDB), after what the top 10 rows already show. Without TMDB, the
+            // provider's own "Top" / "Trending" categories. Not numbered: neither is a ranking to count down.
+            val popularTitle = if (svcName != null) Texts.get(R.string.row_popular_on, svcName) else Texts.get(R.string.row_popular)
+            val popular = ranked(trending, 30) { it.key !in inTop10 && (service == 0L || it.services and service != 0L) }
+            if (popular.size >= 6) rows += HomeRow("top", popularTitle, popular)
+            else add("top", popularTitle, base.copy(sort = Sort.TOP, dutchFirst = false, limit = 30), min = 6)
             add("year", Texts.get(R.string.row_best_of, now.year), base.copy(year = now.year, sort = Sort.RATING, minRating = 6.5, limit = 40))
 
             for ((i, seed) in taste.recent.take(2).withIndex()) {
