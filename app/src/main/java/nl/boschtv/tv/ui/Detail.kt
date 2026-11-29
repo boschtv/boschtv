@@ -152,7 +152,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                     val seasons = episodes.map { it.season }.distinct().size
                     MetaLine(listOfNotNull(
                         t.year?.toString(),
-                        duration(t.durationSecs).ifBlank { null },
+                        duration(if (t.kind == KIND_MOVIE) nl.boschtv.tv.data.filmLength(t.durationSecs, t.tRuntime, progress["m:${t.key}"]?.durationMs) else t.durationSecs).ifBlank { null },
                         if (seasons > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.n_seasons, seasons, seasons) else null,
                         t.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
                         genreLine(t.genres).ifBlank { null },

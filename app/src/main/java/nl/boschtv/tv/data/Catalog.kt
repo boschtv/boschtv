@@ -40,6 +40,21 @@ fun TitleEntity.toCard() = Card(
 /** The big picture: the provider's (from the title's own page, then its list), else TMDB's. */
 fun TitleEntity.backdrop(): String? = dBackdrop ?: pBackdrop ?: tBackdrop
 
+/**
+ * How long a film is, in seconds, as shown on its page. Providers sometimes give the length of a trailer
+ * or a wrong number for a full film, so: what the player measured when it was played; else TMDB's running
+ * time when the provider's is less than half of it; else the provider's; else TMDB's. 0 when nobody says.
+ */
+fun filmLength(providerSecs: Long, tmdbMinutes: Int?, playedMs: Long?): Long {
+    val tmdb = (tmdbMinutes ?: 0) * 60L
+    return when {
+        playedMs != null && playedMs >= 60_000 -> playedMs / 1000
+        tmdb > 0 && providerSecs < tmdb / 2 -> tmdb
+        providerSecs > 0 -> providerSecs
+        else -> tmdb
+    }
+}
+
 enum class Sort { NEW, RATING, YEAR, AZ, TOP }
 
 /** Declarative catalog filter; the single place SQL for title lists is built. */

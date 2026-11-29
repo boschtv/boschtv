@@ -15,6 +15,7 @@ import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.core.asObj
 import nl.boschtv.tv.data.db.AppDatabase
+import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.TrendEntity
 import okhttp3.OkHttpClient
@@ -208,13 +209,14 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     suspend fun lookUpOne(key: String): Boolean = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext false
         val t = db.catalog().title(key) ?: return@withContext false
-        if (t.tmdbAt != 0L && t.lPlotLocale == prefs.content().home.locale) return@withContext false
+        // Asked before, in this language, and (for a film) with its running time: nothing new to get.
+        if (t.tmdbAt != 0L && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null)) return@withContext false
         val found = fetch(key) ?: return@withContext false
         store(listOf(found)) > 0
     }
 
     /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
-    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null)
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0)
 
     /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
     private suspend fun fetch(key: String): Found? {
@@ -241,13 +243,14 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             plot = plot?.take(1200),
             locale = locale,
             english = english?.take(1200),
+            runtime = o.int("runtime")?.takeIf { it > 0 } ?: 0,
         )
     }
 
     private suspend fun store(found: List<Found>): Int {
         if (found.isEmpty()) return 0
         val at = System.currentTimeMillis()
-        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, at) } }
+        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, at) } }
         return found.size
     }
 

@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -57,6 +57,11 @@ abstract class AppDatabase : RoomDatabase() {
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `tBackdrop` TEXT")
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `tmdbAt` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `coreHash` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }, object : androidx.room.migration.Migration(10, 11) {
+                    // A film's running time at TMDB: asked for when its page is opened, or with the next lookup.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tRuntime` INTEGER")
                     }
                 })
                 .fallbackToDestructiveMigration()

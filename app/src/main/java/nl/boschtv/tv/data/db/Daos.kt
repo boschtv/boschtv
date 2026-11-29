@@ -76,9 +76,9 @@ interface CatalogDao {
      */
     @Query(
         "UPDATE titles SET tPoster = :poster, tBackdrop = :backdrop, tGenres = :genres, genres = pGenres | dGenres | :genres, " +
-            "lPlot = :plot, lPlotLocale = :locale, dPlot = COALESCE(dPlot, :english), tmdbAt = :at WHERE `key` = :key"
+            "lPlot = :plot, lPlotLocale = :locale, dPlot = COALESCE(dPlot, :english), tRuntime = :runtime, tmdbAt = :at WHERE `key` = :key"
     )
-    suspend fun setTmdb(key: String, poster: String, backdrop: String?, genres: Long, plot: String?, locale: String, english: String?, at: Long)
+    suspend fun setTmdb(key: String, poster: String, backdrop: String?, genres: Long, plot: String?, locale: String, english: String?, runtime: Int, at: Long)
 
     @RawQuery suspend fun rows(query: SupportSQLiteQuery): List<TitleRow>
     @RawQuery suspend fun count(query: SupportSQLiteQuery): Int
