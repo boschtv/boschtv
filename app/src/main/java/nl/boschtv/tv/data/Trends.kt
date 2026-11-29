@@ -223,10 +223,23 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
      * The title logo to show instead of the name: a wide one (a word mark, not an emblem), in the viewer's
      * language first, then English, then one without language; within that TMDB's order by votes. "" = none.
      */
-    private fun titleLogo(logos: List<JsonObj>, lang: String): String {
+    private fun titleLogo(logos: List<JsonObj>, lang: String, englishOk: Boolean): String {
         val wide = logos.filter { (it.double("aspect_ratio") ?: 0.0) >= 1.6 && it.str("file_path")?.endsWith(".png") == true }
-        val pick = listOf(lang, "en", null).firstNotNullOfOrNull { l -> wide.firstOrNull { it.str("iso_639_1") == l } }
+        val order = if (englishOk) listOf(lang, "en", null) else listOf(lang, null)
+        val pick = order.distinct().firstNotNullOfOrNull { l -> wide.firstOrNull { it.str("iso_639_1") == l } }
         return pick?.str("file_path")?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
+    }
+
+    /**
+     * Whether the title goes by the same name in the viewer's language as in the original: most films and
+     * series keep their English name in the Netherlands, but a children's film is "Vaiana", not "Moana",
+     * and an English logo would then name another title than the one shown.
+     */
+    private fun sameName(o: JsonObj, lang: String): Boolean {
+        if (lang == "en") return true
+        val local = o.str("title") ?: o.str("name") ?: return true
+        val original = o.str("original_title") ?: o.str("original_name") ?: return true
+        return (o.str("original_language") ?: "en") != "en" || Titles.fold(local) == Titles.fold(original)
     }
 
     /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
@@ -258,7 +271,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             backdrop = (o.obj("images")?.list("backdrops")?.mapNotNull { it.asObj() }
                 ?.firstNotNullOfOrNull { b -> b.str("file_path")?.takeIf { b.str("iso_639_1") == null && it.isNotBlank() } }
                 ?: o.str("backdrop_path")?.takeIf { it.isNotBlank() })?.let { "https://image.tmdb.org/t/p/w1280$it" },
-            logo = titleLogo(o.obj("images")?.list("logos").orEmpty().mapNotNull { it.asObj() }, lang),
+            logo = titleLogo(o.obj("images")?.list("logos").orEmpty().mapNotNull { it.asObj() }, lang, englishOk = sameName(o, lang)),
             genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
             plot = plot?.take(1200),
             locale = locale,
