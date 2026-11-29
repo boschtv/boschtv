@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.alpha
+import coil.imageLoader
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,8 +85,8 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
     } ?: base }
     var shown by remember { mutableStateOf(card) }
     LaunchedEffect(card?.key) { if (shown != null) delay(280); shown = card }
-    // The same tile, completed while it is on screen: the picture comes in without waiting again.
-    LaunchedEffect(card?.backdrop) { if (shown?.key == card?.key) shown = card }
+    // The same tile, completed while it is on screen (picture, logo, description): in without waiting again.
+    LaunchedEffect(card) { if (shown?.key == card?.key) shown = card }
 
     // The whole screen takes on the colour of the picture, kept dark (see rememberTint).
     val bg = rememberTint(shown?.backdrop ?: shown?.poster, Ink.Bg)
@@ -98,7 +100,12 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.34f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to bg)))
 
-        if (card != null) Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // While you move along a row the text fades out, and the title you stop on fades in with its
+        // picture: never the previous title next to the new tile.
+        val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (card?.key == shown?.key) 1f else 0f,
+            tween(if (card?.key == shown?.key) 220 else 120), label = "heroText")
+        val card = shown
+        if (card != null) Column(Modifier.alpha(textAlpha).padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val eyebrow = buildList {
                 if (card.isNew) add(Texts.get(R.string.label_new))
                 val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
@@ -126,6 +133,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
 @Composable
 fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, kids: Boolean = false, active: Boolean = true, onDeep: (Boolean) -> Unit = {}) {
     val c = rememberContainer()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val catalogVersion by c.sync.version.collectAsState()
     val libraryVersion by c.library.version.collectAsState()
@@ -188,7 +196,13 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onFocus = { card ->
                                     focused = card ?: focused
                                     // Its description and picture, and those of the next few, just before they show.
-                                    if (card != null) c.prefetch.want(row.cards.dropWhile { it.key != card.key }.take(4).map { it.key })
+                                    if (card != null) {
+                                        val next = row.cards.dropWhile { it.key != card.key }.take(4)
+                                        c.prefetch.want(next.map { it.key })
+                                        // Their big picture and logo into the image cache, so they are there when you stop.
+                                        next.forEach { n -> listOfNotNull(n.backdrop ?: n.poster, n.logo).forEach { url ->
+                                            ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(url).build()) } }
+                                    }
                                 },
                                 // "Continue watching" carries on right away; every other tile opens its page.
                                 onClick = { if (row.id == "continue") nav.resumeTitle(it.key) else nav.openTitle(it.key) },
