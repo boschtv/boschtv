@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -293,9 +294,13 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
                 card.progress?.let { p ->
                     if (p >= 0.999f) {
-                        // Seen to the end: a tick in the corner says it at a glance, no bar needed.
-                        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).background(Color(0xB3000000), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Ink.Text, modifier = Modifier.size(15.dp))
+                        // Seen to the end: the picture steps back a little, so what is still to watch stands out,
+                        // and a solid tick in the corner says it at a glance on any image.
+                        Box(Modifier.fillMaxSize().background(Color(0x59000000)))
+                        Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
+                            .border(1.5.dp, Color(0x40000000), CircleShape).padding(1.5.dp)
+                            .background(Ink.Accent, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
                     } else {
                         // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
