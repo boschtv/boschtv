@@ -56,7 +56,7 @@
     <string name="kind_series">Series</string>
     <string name="no_description">No description available.</string>
     <string name="with_cast">With %1$s</string>
-    <string name="continue_left">Continue · %1$d min left</string>
+    <string name="continue_left">Continue · %1$s left</string>
     <string name="play">Play</string>
     <string name="from_start">Start over</string>
     <string name="loading">Loading…</string>
@@ -160,8 +160,8 @@
     <string name="guide_keys">OK watch  ·  hold OK: favorite</string>
     <string name="tomorrow">Tomorrow </string>
     <string name="yesterday">Yesterday </string>
-    <string name="programme_time">%1$s%2$s – %3$s  ·  %4$d min</string>
-    <string name="min_left">  ·  %1$d min left</string>
+    <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
+    <string name="min_left">  ·  %1$s left</string>
     <string name="guide_loading">Loading guide…</string>
     <string name="no_guide_now">No guide for this moment</string>
     <string name="ok_watch">OK  watch</string>
@@ -198,7 +198,7 @@
     <string name="row_summer">Summer evening movies</string>
     <string name="row_halloween">Scary films for Halloween</string>
     <string name="new_episode">New episode · S%1$d E%2$d</string>
-    <string name="min_left_short">%1$d min left</string>
+    <string name="min_left_short">%1$s left</string>
     <string name="sync_failed">Sync failed</string>
     <string name="incomplete_list">The provider sent an incomplete list; trying again later.</string>
     <string name="step_connect">Connecting…</string>
