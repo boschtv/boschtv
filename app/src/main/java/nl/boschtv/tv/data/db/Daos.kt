@@ -14,6 +14,9 @@ const val ROW_COLUMNS =
 
 data class EnrichTarget(val key: String, val sourceId: Long)
 
+/** A stored title known by its TMDB number, with what it is recognised by when a list leaves that number out. */
+data class KnownTitle(val key: String, val search: String, val year: Int?)
+
 /** What the provider sent earlier for a title: kept when a later list leaves it out. */
 data class ProviderArt(val key: String, val poster: String?, val pBackdrop: String?, val pPlot: String?)
 
@@ -28,6 +31,7 @@ interface CatalogDao {
     /** What is stored, by fingerprint: what a catalog update compares against. */
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
+    @Query("SELECT `key`, search, year FROM titles WHERE `key` LIKE 'm:t%' OR `key` LIKE 's:t%'") suspend fun withTmdbKey(): List<KnownTitle>
     @Query("SELECT `key`, poster, pBackdrop, pPlot FROM titles WHERE `key` IN (:keys)") suspend fun providerArt(keys: List<String>): List<ProviderArt>
     @Query("SELECT * FROM titles WHERE `key` IN (:keys)") suspend fun titles(keys: List<String>): List<TitleEntity>
     /**

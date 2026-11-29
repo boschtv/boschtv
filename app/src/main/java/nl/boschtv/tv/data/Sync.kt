@@ -173,6 +173,13 @@ class SyncManager(
         // What is stored now, by fingerprint: unchanged titles are not written again.
         val stored = db.catalog().hashes().associate { it.key to it.coreHash }
         val seen = HashSet<String>(stored.size + 1024)
+        // Titles stored under their TMDB number, by kind, name and year: a list that leaves the number out
+        // (providers do, now and then) keeps them under the same key instead of making them new titles.
+        val known = HashMap<String, String>()
+        db.catalog().withTmdbKey().forEach { t ->
+            val id = "${t.key[0]}|${t.search}|${t.year ?: 0}"
+            known[id] = if (id in known) "" else t.key   // two titles alike: not guessed
+        }
         var changed = 0
 
         step(0.06f, Texts.get(R.string.step_categories))
@@ -186,13 +193,13 @@ class SyncManager(
         val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
 
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, known)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, known)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen)
@@ -231,7 +238,7 @@ class SyncManager(
         }.joinToString(" · ")
     }
 
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs): Collection<Candidate> {
+    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, known: Map<String, String>): Collection<Candidate> {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
@@ -261,7 +268,8 @@ class SyncManager(
             val shownYear = if (kind == KIND_SERIES && year != null && released != null && released in 1900..year) released else year
             val tmdb = Titles.tmdbId(o.str("tmdb")) ?: Titles.tmdbId(o.str("tmdb_id"))
             val seriesDub = kind == KIND_SERIES && clean.dubbed
-            val key = buildString {
+            val name = if (seriesDub) "${clean.name} (NL gesproken)" else clean.name
+            val key = (if (tmdb == null) known["$prefix|${Titles.fold(name)}|${shownYear ?: 0}"]?.takeIf { it.isNotEmpty() } else null) ?: buildString {
                 append(prefix).append(':')
                 if (tmdb != null) append('t').append(tmdb) else append("n:").append(Titles.fold(clean.name)).append(':').append(year ?: 0)
                 if (seriesDub) append(":nl")
@@ -274,7 +282,7 @@ class SyncManager(
             }
             val cand = Candidate(
                 key = key, kind = kind, sourceId = id,
-                name = if (seriesDub) "${clean.name} (NL gesproken)" else clean.name,
+                name = name,
                 year = shownYear,
                 poster = o.str("stream_icon") ?: o.str("cover"),
                 container = o.str("container_extension"),
