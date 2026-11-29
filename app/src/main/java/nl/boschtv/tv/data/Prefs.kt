@@ -32,6 +32,7 @@ class Prefs(private val context: Context) {
         val SYNCED_BY = longPreferencesKey("synced_by")
         val CATALOG_FORMAT = longPreferencesKey("catalog_format")
         val SYNC_UNFINISHED = booleanPreferencesKey("sync_unfinished")
+        val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_2_at")
         val LAST_TRENDS = longPreferencesKey("last_trends")
         val LAST_GUIDE = longPreferencesKey("last_guide")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
@@ -153,6 +154,16 @@ class Prefs(private val context: Context) {
     /** A catalog update started and did not get to the end (cut off, app closed): it is done again. */
     suspend fun syncUnfinished(): Boolean = context.store.data.first()[K.SYNC_UNFINISHED] ?: false
     suspend fun markSyncStarted() = context.store.edit { it[K.SYNC_UNFINISHED] = true }
+    /**
+     * Since when TMDB answers are stored the current way (backdrops without text): a title looked up before
+     * that is asked again when it is shown. Set the first time this version runs.
+     */
+    suspend fun tmdbRulesAt(): Long {
+        context.store.data.first()[K.TMDB_RULES_AT]?.let { return it }
+        val now = System.currentTimeMillis()
+        context.store.edit { if (it[K.TMDB_RULES_AT] == null) it[K.TMDB_RULES_AT] = now }
+        return context.store.data.first()[K.TMDB_RULES_AT] ?: now
+    }
 
     suspend fun saveSource(s: Source) = context.store.edit {
         // First login on this TV: start from the TV's own language (changeable in Settings).

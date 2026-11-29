@@ -210,7 +210,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         if (!enabled) return@withContext false
         val t = db.catalog().title(key) ?: return@withContext false
         // Asked before, in this language, and (for a film) with its running time: nothing new to get.
-        if (t.tmdbAt != 0L && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null)) return@withContext false
+        if (t.tmdbAt >= prefs.tmdbRulesAt() && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null)) return@withContext false
         val found = fetch(key) ?: return@withContext false
         store(listOf(found)) > 0
     }
@@ -223,7 +223,8 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val locale = prefs.content().home.locale
         val m = tmdbKey.find(key) ?: return Found(key, "", null, 0, null, locale)
         val type = if (m.groupValues[1] == "m") "movie" else "tv"
-        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale") }
+        // With the images that carry no text (no title burned in), in TMDB's own order by votes: same request.
+        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale&append_to_response=images&include_image_language=null") }
         if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") Found(key, "", null, 0, null, locale) else null
         val o = r.getOrNull() ?: return Found(key, "", null, 0, null, locale)
         // No description in the viewer's language and none from the provider: TMDB's English one.
@@ -238,7 +239,8 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         return Found(
             key = key,
             poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty(),
-            backdrop = o.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            backdrop = (o.obj("images")?.list("backdrops")?.firstNotNullOfOrNull { it.asObj()?.str("file_path")?.takeIf { p -> p.isNotBlank() } }
+                ?: o.str("backdrop_path")?.takeIf { it.isNotBlank() })?.let { "https://image.tmdb.org/t/p/w1280$it" },
             genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
             plot = plot?.take(1200),
             locale = locale,

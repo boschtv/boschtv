@@ -38,7 +38,8 @@ fun TitleEntity.toCard() = Card(
 )
 
 /** The big picture: the provider's (from the title's own page, then its list), else TMDB's. */
-fun TitleEntity.backdrop(): String? = dBackdrop ?: pBackdrop ?: tBackdrop
+/** TMDB's picture first (no text on it, voted best); the provider's only when TMDB has none. */
+fun TitleEntity.backdrop(): String? = tBackdrop ?: dBackdrop ?: pBackdrop
 
 /**
  * How long a film is, in seconds, as shown on its page. Providers sometimes give the length of a trailer
