@@ -34,8 +34,14 @@ interface CatalogDao {
     @Query("SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(CASE WHEN poster IS NULL OR poster = '' THEN 1 ELSE 0 END) * 100 / COUNT(*) END FROM titles WHERE kind = :kind")
     suspend fun missingPosterPercent(kind: Int): Int?
 
-    /** Titles with a TMDB id not looked up at TMDB yet: the provider's top list first, then home language, then the newest. */
-    @Query("SELECT `key` FROM titles WHERE tmdbAt = 0 AND (`key` LIKE 'm:t%' OR `key` LIKE 's:t%') ORDER BY topRank = 0, topRank, lang, addedTs DESC LIMIT :limit")
+    /**
+     * Titles with a TMDB id not looked up at TMDB yet: first those with no poster at all (they show as a
+     * blank tile), then the provider's top list, then the newest, then home language.
+     */
+    @Query(
+        "SELECT `key` FROM titles WHERE tmdbAt = 0 AND (`key` LIKE 'm:t%' OR `key` LIKE 's:t%') " +
+            "ORDER BY COALESCE(NULLIF(tPoster, ''), NULLIF(poster, '')) IS NOT NULL, topRank = 0, topRank, addedTs DESC, lang LIMIT :limit"
+    )
     suspend fun withoutTmdb(limit: Int): List<String>
     /** A poster from a TMDB list; the full lookup ([setTmdb]) still follows for the rest. */
     @Query("UPDATE titles SET tPoster = :url WHERE `key` = :key") suspend fun setTmdbPoster(key: String, url: String)
