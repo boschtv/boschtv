@@ -205,12 +205,16 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         done
     }
 
-    /** Looks one title up when it was not yet (or in another language). True when something new was stored. */
+    private val TMDB_FRESH_MS = 30L * 24 * 3600_000
+
+    /** Looks one title up when it was not yet, in another language, or over a month ago. True when something new was stored. */
     suspend fun lookUpOne(key: String): Boolean = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext false
         val t = db.catalog().title(key) ?: return@withContext false
         // Asked before, in this language, and (for a film) with its running time: nothing new to get.
-        if (t.tmdbAt >= prefs.tmdbRulesAt() && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null)) return@withContext false
+        // Asked again after a month: TMDB's best voted picture (and description, poster) can change.
+        val fresh = maxOf(prefs.tmdbRulesAt(), System.currentTimeMillis() - TMDB_FRESH_MS)
+        if (t.tmdbAt >= fresh && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null)) return@withContext false
         val found = fetch(key) ?: return@withContext false
         store(listOf(found)) > 0
     }
