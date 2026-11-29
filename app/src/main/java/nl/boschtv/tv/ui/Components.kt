@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -268,9 +269,17 @@ val POSTER_H = 177.dp
 
 @Composable
 fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, rank: Int = 0, badge: Boolean = true) {
+    // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
+    var poster = card.poster
+    if (poster.isNullOrBlank()) {
+        val prefetch = rememberContainer().prefetch
+        LaunchedEffect(card.key) { prefetch.needPosters(listOf(card.key)) }
+        val found by prefetch.posters.collectAsState()
+        poster = found[card.key]
+    }
     Tile(onClick, modifier.size(POSTER_W, POSTER_H), onFocus = onFocus, scale = 1.12f) {
         Box(Modifier.fillMaxSize()) {
-            Art(card.poster, card.title, Modifier.fillMaxSize())
+            Art(poster, card.title, Modifier.fillMaxSize())
             if (rank > 0) {
                 Box(Modifier.fillMaxWidth().height(64.dp).align(Alignment.BottomStart)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE60A0A24)))))

@@ -2,6 +2,7 @@ package nl.boschtv.tv.data
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +32,29 @@ class Prefetch(
     /** [keys]: the selected tile first, then the ones after it. Replaces what was wanted before. */
     fun want(keys: List<String>) { wanted.value = keys }
 
+    private val _posters = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Posters found for tiles that had none, by key: kept until the rows are built again with them. */
+    val posters: StateFlow<Map<String, String>> = _posters
+
+    private val posterless = Channel<List<String>>(Channel.UNLIMITED)
+    private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Tiles on screen without a poster: looked up at TMDB right away, each once, so they do not stay blank. */
+    fun needPosters(keys: List<String>) {
+        val fresh = keys.filter { asked.add(it) }
+        if (fresh.isNotEmpty()) posterless.trySend(fresh)
+    }
+
     init {
+        scope.launch(Dispatchers.IO) {
+            for (keys in posterless) for (key in keys) {
+                Watching.awaitIdle()
+                // Also when it was looked up already, after its row was built: the poster is stored then.
+                runCatching { trends.lookUpOne(key) }
+                val poster = runCatching { catalog.title(key)?.toCard()?.poster }.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
+                _posters.update { it + (key to poster) }
+            }
+        }
         scope.launch(Dispatchers.IO) {
             wanted.collectLatest { keys ->
                 delay(350)   // still moving through the row: nothing yet
