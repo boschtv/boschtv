@@ -386,7 +386,13 @@ fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = 
     }
 }
 
-const val ROW_TITLE_H = 36
+const val ROW_TITLE_H = 32
+/** Room above and below the tiles of a row: just enough for the selection ring around the tile. */
+const val ROW_PAD_TOP = 10
+const val ROW_PAD_BOTTOM = 10
+/** The selection ring sits outside the tile, with a little gap, so the picture itself keeps its full size. */
+val RING_GAP = 3.dp
+val RING_W = 3.dp
 
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
 @Composable
@@ -442,7 +448,7 @@ fun CardRow(
             androidx.compose.runtime.key(loops, cycle) {
             LazyRow(
                 state = androidx.compose.foundation.lazy.rememberLazyListState(),
-                contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 14.dp),
+                contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (row.style == RowStyle.SERVICES) {
@@ -492,8 +498,11 @@ fun CardRow(
             }
             }
         }
-        if (framed && frameAlpha > 0f) Box(Modifier.offset(x = frameX, y = 12.dp).size(tileW, tileH).alpha(frameAlpha)
-            .border(2.5.dp, Ink.Text, Shape))
+        if (framed && frameAlpha > 0f) {
+            val out = RING_GAP + RING_W
+            Box(Modifier.offset(x = frameX - out, y = ROW_PAD_TOP.dp - out).size(tileW + out * 2, tileH + out * 2).alpha(frameAlpha)
+                .border(RING_W, Ink.Text, RoundedCornerShape(10.dp + out)))
+        }
         }
     }
 }
