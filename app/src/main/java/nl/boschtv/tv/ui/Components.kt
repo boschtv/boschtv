@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -102,6 +103,27 @@ fun WithPivot(pivot: Dp, content: @Composable () -> Unit) {
     val px = with(LocalDensity.current) { pivot.toPx() }
     val spec = remember(px) { PivotSpec(px) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/**
+ * The selection ring outside a tile, with a small gap, so the picture keeps its full size: it fades in on the
+ * tile the remote lands on. [on] false: the tile shows no ring of its own (a row draws one fixed ring).
+ */
+@Composable
+fun Modifier.focusRing(on: Boolean): Modifier {
+    if (!on) return this
+    var focused by remember { mutableStateOf(false) }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (focused) 1f else 0f, tween(120), label = "ring")
+    return onFocusChanged { focused = it.isFocused || it.hasFocus }.drawWithContent {
+        drawContent()
+        if (alpha > 0f) {
+            val o = (RING_GAP + RING_W / 2).toPx()
+            drawRoundRect(Ink.Text.copy(alpha = alpha), topLeft = androidx.compose.ui.geometry.Offset(-o, -o),
+                size = androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx() + o),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(RING_W.toPx()))
+        }
+    }
 }
 
 /** Any focusable tile: grows slightly and gets a white ring when the remote lands on it. */
@@ -290,8 +312,9 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
         val found by prefetch.posters.collectAsState()
         poster = found[card.key]
     }
-    // In a row the row draws one fixed frame and the tiles slide under it ([framed]); in a grid the tile marks itself.
-    Tile(onClick, modifier.size(POSTER_W, POSTER_H), onFocus = onFocus, scale = if (framed) 1f else 1.12f, ring = !framed) {
+    // In a row the row draws one fixed ring and the tiles slide under it ([framed]); in a grid the tile carries
+    // its own ring, outside the picture. Tiles never grow: calmer, and the picture keeps its place.
+    Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(!framed), onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
             Art(poster, card.title, Modifier.fillMaxSize())
             if (rank > 0) {
@@ -313,7 +336,7 @@ val WIDE_H = 133.dp
 @Composable
 fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false) {
     Column(Modifier.width(WIDE_W)) {
-        Tile(onClick, modifier.size(WIDE_W, WIDE_H), onFocus = onFocus, onLongClick = onLongClick, scale = if (framed) 1f else 1.05f, ring = !framed) {
+        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed), onFocus = onFocus, onLongClick = onLongClick, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
                 card.progress?.let { p ->
