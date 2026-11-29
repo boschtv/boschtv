@@ -29,6 +29,7 @@
     <string name="filter_sort">Sorteren</string>
     <string name="filter_year">Jaar</string>
     <string name="filter_genres">Genres</string>
+    <string name="filter_mixes">Combinaties</string>
     <string name="n_chosen">%1$d gekozen</string>
     <string name="all_genres">Alle genres</string>
     <string name="nothing_found_filter">Niets gevonden met deze keuze.</string>
@@ -254,6 +255,17 @@
     <string name="genre_MUSIC">Muziek</string>
     <string name="genre_REALITY">Reality</string>
     <string name="genre_SPORT">Sport</string>
+    <string name="mix_ROMCOM">Romantische komedies</string>
+    <string name="mix_ACTION_COMEDY">Actiekomedies</string>
+    <string name="mix_CRIME_THRILLER">Misdaadthrillers</string>
+    <string name="mix_SCIFI_ACTION">Sciencefiction-actie</string>
+    <string name="mix_ROMANTIC_DRAMA">Romantische drama\'s</string>
+    <string name="mix_HORROR_COMEDY">Horrorkomedies</string>
+    <string name="mix_CRIME_DRAMA">Misdaaddrama\'s</string>
+    <string name="mix_WAR_DRAMA">Oorlogsdrama\'s</string>
+    <string name="mix_FANTASY_ADVENTURE">Fantasy-avonturen</string>
+    <string name="mix_FAMILY_ANIMATION">Animatie voor het hele gezin</string>
+    <string name="mix_MYSTERY_THRILLER">Mysterythrillers</string>
     <string name="lang_DUTCH">Nederlands</string>
     <string name="lang_FLEMISH">Vlaams (België)</string>
     <string name="lang_ENGLISH">Engels</string>

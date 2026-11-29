@@ -8,7 +8,6 @@ import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -185,6 +184,8 @@ class PlayerActivity : ComponentActivity() {
     // The line allows one stream. A player that is not on screen must hold no connection, and must never
     // reconnect by itself: otherwise it steals the stream from whatever is being watched now.
     private var released = false
+    /** Whether it was playing when the screen was left (Home, the TV's screensaver): only then does it play on return. */
+    private var wasPlaying = true
     private var onScreen = false
     private var scrubJob: kotlinx.coroutines.Job? = null
     private var scrubStreak = 0
@@ -222,8 +223,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         player = Playback.player(this, live = false)
+        keepScreenOnWhilePlaying(player)
         frameRate = FrameRateMatch(this, player)
         // Lets the TV and a voice assistant ("pause the TV") see and steer what is playing.
         session = androidx.media3.session.MediaSession.Builder(this, player).setId("film").build()
@@ -631,7 +632,9 @@ class PlayerActivity : ComponentActivity() {
         onScreen = true
         // Coming back to a player that was stopped in the background: pick the stream up again.
         if (!released && title != null && player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
-            player.prepare(); player.play()
+            // Paused when the screensaver came on: back on the same frame, still paused.
+            player.playWhenReady = wasPlaying
+            player.prepare()
         }
     }
 
@@ -644,7 +647,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         onScreen = false
-        if (!released) { save(); player.stop() }   // stop, not pause: pause keeps the connection open
+        if (!released) { wasPlaying = player.playWhenReady; save(); player.stop() }   // stop, not pause: pause keeps the connection open
         c.scope.launch { delay(600); c.watchNext.publish() }
     }
 
@@ -665,7 +668,7 @@ private fun VodScreen(
     val floatFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; keepScreenOn = true; isFocusable = false }.also(onView) },
+            factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false }.also(onView) },
             modifier = Modifier.fillMaxSize(),
         )
         if (ui.buffering && ui.error == null) Spinner(Modifier.align(Alignment.Center))

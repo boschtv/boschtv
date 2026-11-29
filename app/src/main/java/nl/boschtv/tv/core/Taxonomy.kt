@@ -47,6 +47,31 @@ enum class Genre(val label: String, pattern: String) {
     }
 }
 
+/**
+ * Two genres that together make a genre of their own: a romantic comedy is a title that is both a
+ * comedy and a romance. Nothing extra is stored; a mix is simply both genres at once.
+ */
+enum class Mix(val a: Genre, val b: Genre) {
+    ROMCOM(Genre.COMEDY, Genre.ROMANCE),
+    ACTION_COMEDY(Genre.ACTION, Genre.COMEDY),
+    CRIME_THRILLER(Genre.CRIME, Genre.THRILLER),
+    SCIFI_ACTION(Genre.SCIFI, Genre.ACTION),
+    ROMANTIC_DRAMA(Genre.ROMANCE, Genre.DRAMA),
+    HORROR_COMEDY(Genre.HORROR, Genre.COMEDY),
+    CRIME_DRAMA(Genre.CRIME, Genre.DRAMA),
+    WAR_DRAMA(Genre.WAR, Genre.DRAMA),
+    FANTASY_ADVENTURE(Genre.FANTASY, Genre.ADVENTURE),
+    FAMILY_ANIMATION(Genre.ANIMATION, Genre.FAMILY),
+    MYSTERY_THRILLER(Genre.MYSTERY, Genre.THRILLER);
+
+    val bits: Long get() = a.bit or b.bit
+
+    companion object {
+        /** The mix that is exactly these genres, if any. */
+        fun of(mask: Long): Mix? = entries.firstOrNull { it.bits == mask }
+    }
+}
+
 /** Streaming services, recognised from provider category names. Order = display priority. */
 enum class Service(val label: String, pattern: String, val color: Long) {
     NETFLIX("Netflix", "netflix", 0xFFE50914),

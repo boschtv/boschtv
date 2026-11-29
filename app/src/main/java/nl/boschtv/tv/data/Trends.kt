@@ -111,6 +111,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
                 delay(120)
             }
             store("trend", trend)
+            savePosters()
 
             // Per service: released in the last year and a half, available on that service in the viewer's country, most popular first.
             val since = LocalDate.now().minusMonths(18)
@@ -126,6 +127,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
                 for (i in 0 until maxOf(tv.size, movies.size)) { tv.getOrNull(i)?.let(mixed::add); movies.getOrNull(i)?.let(mixed::add) }
                 store("svc:${service.name}", mixed)
             }
+            savePosters()
             prefs.markTrends()
         }.isSuccess
         ok
@@ -147,12 +149,65 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             (1..2).flatMap { page -> results("$type/${m.groupValues[2]}/recommendations?language=${prefs.content().home.locale}&page=$page") }.mapNotNull { key(it, type) }
         }.getOrDefault(emptyList())
         store(listId, keys)
+        savePosters()
         keys
     }
 
     private fun key(o: JsonObj, type: String?): String? {
         val id = o.long("id") ?: return null
-        return when (type) { "movie" -> "m:t$id"; "tv" -> "s:t$id"; else -> null }
+        val key = when (type) { "movie" -> "m:t$id"; "tv" -> "s:t$id"; else -> null } ?: return null
+        // Every TMDB list already carries the poster: the titles on the busiest rows get theirs for free.
+        o.str("poster_path")?.takeIf { it.isNotBlank() }?.let { listed[key] = posterUrl(it) }
+        return key
+    }
+
+    /** Posters seen in TMDB lists since the last [savePosters]. */
+    private val listed = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun posterUrl(path: String) = "https://image.tmdb.org/t/p/w342$path"
+
+    private suspend fun savePosters() {
+        val found = HashMap(listed); listed.clear()
+        if (found.isEmpty()) return
+        db.withTransaction { found.forEach { (k, url) -> db.catalog().setTmdbPoster(k, url) } }
+    }
+
+    /**
+     * Swaps the provider's posters for TMDB's official ones, at most [max] titles per call; the rest
+     * follow on later calls. Providers often paint a language ribbon ("NEDERLANDS", "MULTI") across
+     * their own artwork, which TMDB's posters do not have. The poster is asked in the viewer's
+     * language, so a Dutch viewer gets the Dutch poster where TMDB has one. [onBatch] runs after each
+     * batch that changed something, so screens can show the new posters. Returns how many were stored.
+     */
+    suspend fun cleanPosters(max: Int, onBatch: suspend () -> Unit = {}): Int = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext 0
+        val locale = prefs.content().home.locale
+        var stored = 0
+        var left = max
+        while (left > 0) {
+            val keys = db.catalog().withoutTmdbPoster(minOf(left, 300))
+            if (keys.isEmpty()) break
+            left -= keys.size
+            var limited = false
+            for (part in keys.chunked(6)) {
+                val got = part.map { key ->
+                    async {
+                        val m = tmdbKey.find(key) ?: return@async key to ""
+                        val type = if (m.groupValues[1] == "m") "movie" else "tv"
+                        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale") }
+                        // Too many requests or no network: stop here, without marking anything.
+                        if (r.isFailure && r.exceptionOrNull()?.message != "TMDB 404") return@async null
+                        key to r.getOrNull()?.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty()
+                    }
+                }.awaitAll()
+                got.filterNotNull().forEach { (k, url) -> db.catalog().setTmdbPoster(k, url); if (url.isNotEmpty()) stored++ }
+                if (got.any { it == null }) { limited = true; break }
+                delay(150)
+            }
+            onBatch()
+            if (limited) break
+        }
+        stored
     }
 
     private suspend fun store(listId: String, keys: List<String>) {

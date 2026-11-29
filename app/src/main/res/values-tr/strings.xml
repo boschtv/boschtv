@@ -29,6 +29,7 @@
     <string name="filter_sort">Sırala</string>
     <string name="filter_year">Yıl</string>
     <string name="filter_genres">Türler</string>
+    <string name="filter_mixes">Karışımlar</string>
     <string name="n_chosen">%1$d seçildi</string>
     <string name="all_genres">Tüm türler</string>
     <string name="nothing_found_filter">Bu seçimlerle sonuç bulunamadı.</string>
@@ -254,6 +255,17 @@
     <string name="genre_MUSIC">Müzik</string>
     <string name="genre_REALITY">Reality</string>
     <string name="genre_SPORT">Spor</string>
+    <string name="mix_ROMCOM">Romantik komediler</string>
+    <string name="mix_ACTION_COMEDY">Aksiyon komedileri</string>
+    <string name="mix_CRIME_THRILLER">Suç gerilimleri</string>
+    <string name="mix_SCIFI_ACTION">Bilim kurgu aksiyon</string>
+    <string name="mix_ROMANTIC_DRAMA">Romantik dramlar</string>
+    <string name="mix_HORROR_COMEDY">Korku komedileri</string>
+    <string name="mix_CRIME_DRAMA">Suç dramları</string>
+    <string name="mix_WAR_DRAMA">Savaş dramları</string>
+    <string name="mix_FANTASY_ADVENTURE">Fantastik maceralar</string>
+    <string name="mix_FAMILY_ANIMATION">Aile animasyonları</string>
+    <string name="mix_MYSTERY_THRILLER">Gizem gerilimleri</string>
     <string name="lang_DUTCH">Felemenkçe</string>
     <string name="lang_FLEMISH">Flamanca (Belçika)</string>
     <string name="lang_ENGLISH">İngilizce</string>

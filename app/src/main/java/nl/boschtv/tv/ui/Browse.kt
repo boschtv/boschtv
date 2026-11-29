@@ -40,6 +40,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import nl.boschtv.tv.core.Genre
+import nl.boschtv.tv.core.Mix
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.Sort
@@ -90,10 +91,22 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
         items.addAll(page.filter { it.key !in known })
         exhausted = page.size < PAGE
     }
-    LaunchedEffect(args) { delay(150); runCatching { if (args.filters) firstFilter.requestFocus() else firstCard.requestFocus() } }
+    LaunchedEffect(args) { if (args.filters) { delay(150); runCatching { firstFilter.requestFocus() } } }
+    // Without a filter rail the remote goes to the first card, which only exists once the titles have
+    // loaded and the grid has laid them out. Asking earlier fails silently, and the remote would stay
+    // behind on the screen underneath: nothing here could be chosen or scrolled, only Back worked.
+    val hasItems = items.isNotEmpty()
+    var landed by remember(args) { mutableStateOf(false) }
+    LaunchedEffect(args, hasItems) {
+        if (args.filters || landed || !hasItems) return@LaunchedEffect
+        repeat(40) {
+            if (runCatching { firstCard.requestFocus() }.getOrDefault(false)) { landed = true; return@LaunchedEffect }
+            delay(50)
+        }
+    }
 
     var open by remember(args) { mutableStateOf<String?>("genres") }
-    val heads = remember { listOf("kind", "sort", "year", "genres").associateWith { FocusRequester() } }
+    val heads = remember { listOf("kind", "sort", "year", "genres", "mixes").associateWith { FocusRequester() } }
     val toggle = { id: String -> open = if (open == id) null else id }
     // Choosing a value closes the section again; focus goes to its header first, so it is never lost.
     val pick = { id: String, change: (nl.boschtv.tv.data.TitleQuery) -> nl.boschtv.tv.data.TitleQuery ->
@@ -135,9 +148,16 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
                 Pill(g.title(), { query = query.copy(genresAll = query.genresAll xor g.bit, offset = 0) },
                     if (i == 0) Modifier.fillMaxWidth().focusRequester(firstFilter) else Modifier.fillMaxWidth(), selected = on)
             }
+            // Ready-made pairs of genres: one choice instead of two (the genres above combine the same way).
+            item {
+                FilterHeader(stringResource(R.string.filter_mixes), Mix.of(query.genresAll)?.title() ?: "–", open == "mixes", Modifier.focusRequester(heads.getValue("mixes"))) { toggle("mixes") }
+            }
+            if (open == "mixes") items(Mix.entries) { m ->
+                Pill(m.title(), { pick("mixes") { it.copy(genresAll = if (it.genresAll == m.bits) 0L else m.bits) } }, Modifier.fillMaxWidth(), selected = query.genresAll == m.bits)
+            }
         }
         Column(Modifier.fillMaxSize()) {
-            val genres = Genre.of(query.genresAll).joinToString(" + ") { it.label }
+            val genres = Mix.of(query.genresAll)?.title() ?: Genre.of(query.genresAll).joinToString(" + ") { it.title() }
             val service = Service.of(query.services).firstOrNull()?.label
             val years = yearChoices.firstOrNull { it.second == query.minYear && it.third == query.maxYear && (it.second != null || it.third != null) }?.first?.let { yearText(it) }
             val heading = if (args.filters) listOfNotNull(genres.ifBlank { stringResource(R.string.all_genres) }, years, service).joinToString(" · ") else args.title

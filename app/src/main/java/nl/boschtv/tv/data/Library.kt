@@ -214,6 +214,14 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         else if (ch.search.isNotBlank()) dao.addFavorite(FavoriteEntity(profile, ch.search, ch.epgId?.takeIf { it.isNotBlank() }, System.currentTimeMillis()))
     }
 
+    /** Titles never to suggest: anything this profile started or finished, and every thumbs down. */
+    suspend fun hidden(): Set<String> = withContext(Dispatchers.IO) {
+        val profile = pid()
+        val keys = dao.recentProgress(profile, 400).mapTo(HashSet()) { it.titleKey }
+        dao.ratings(profile).forEach { if (!it.liked) keys += it.titleKey }
+        keys
+    }
+
     suspend fun taste(): Taste = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val profile = pid()

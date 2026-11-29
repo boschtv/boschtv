@@ -113,3 +113,21 @@ fun clock(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
+
+/**
+ * Keeps the screen on only while something plays (or is loading to play). Paused, stopped or at the
+ * end, the TV's own timer runs again, so its screensaver or ambient mode can start as in any other app.
+ */
+fun android.app.Activity.keepScreenOnWhilePlaying(player: androidx.media3.common.Player) {
+    fun apply() {
+        val on = player.playWhenReady && (player.playbackState == androidx.media3.common.Player.STATE_READY ||
+            player.playbackState == androidx.media3.common.Player.STATE_BUFFERING)
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
+    }
+    player.addListener(object : androidx.media3.common.Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = apply()
+        override fun onPlaybackStateChanged(playbackState: Int) = apply()
+    })
+    apply()
+}

@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.Flags
 import nl.boschtv.tv.core.Genre
+import nl.boschtv.tv.core.Mix
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.KIND_SERIES
@@ -71,11 +72,14 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             val hub = service != 0L || kids
             val svcName = Service.of(service).firstOrNull()?.label
             val rows = ArrayList<HomeRow>()
-            suspend fun add(id: String, title: String, q: TitleQuery, style: RowStyle = RowStyle.POSTER, min: Int = 5, hideWatched: Boolean = false, personal: Boolean = false) {
+            // Category rows (new, in cinemas, popular, genres) show everything they hold, also what you
+            // already saw; only the recommendation rows ("For you", "Because you watched", "More like
+            // this") leave that out.
+            suspend fun add(id: String, title: String, q: TitleQuery, style: RowStyle = RowStyle.POSTER, min: Int = 5, personal: Boolean = false) {
                 // Personal rows take a wider pool and order it by what this household tends to watch.
-                var cards = if (personal) rank(catalog.cards(q.copy(limit = q.limit * 3)), taste, now).take(q.limit) else catalog.cards(q)
-                if (hideWatched) cards = cards.filter { it.key !in taste.watched }
-                cards = cards.filter { it.key !in taste.disliked }
+                val pool = catalog.cards(if (personal) q.copy(limit = q.limit * 3) else q)
+                val cards = (if (personal) rank(pool, taste, now) else pool)
+                    .filter { it.key !in taste.disliked }.take(q.limit)
                 if (cards.size >= min) rows += HomeRow(id, title, cards, style, more = q.copy(limit = 60))
             }
 
@@ -137,7 +141,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             // A general row: not repeated inside a streaming service's own page or the kids tab.
             if (kind != KIND_SERIES && !hub) add("cinema", Texts.get(R.string.row_cinema), base.copy(kind = KIND_MOVIE, flags = Flags.CINEMA, minYear = now.year - 1, sort = Sort.YEAR, limit = 40), min = 4)
             add("top", if (svcName != null) Texts.get(R.string.row_popular_on, svcName) else Texts.get(R.string.row_popular), base.copy(sort = Sort.TOP, dutchFirst = false, limit = 30), RowStyle.TOP, min = 6)
-            add("year", Texts.get(R.string.row_best_of, now.year), base.copy(year = now.year, sort = Sort.RATING, minRating = 6.5, limit = 40), hideWatched = true)
+            add("year", Texts.get(R.string.row_best_of, now.year), base.copy(year = now.year, sort = Sort.RATING, minRating = 6.5, limit = 40))
 
             for ((i, seed) in taste.recent.take(2).withIndex()) {
                 val cards = similar(seed, kind, service).filter { it.key !in taste.watched && it.key !in taste.disliked }
@@ -156,14 +160,25 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             // Genre rows: taste first, nudged by the hour and day of the week.
             val weekendDay = now.dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) && now.hour in 7..17
             val late = now.hour >= 21 || now.hour < 3
-            val ranked = Genre.entries.filter { it != Genre.SPORT }.sortedByDescending { g ->
+            fun appeal(g: Genre): Float {
                 var s = (genrePrior[g] ?: 0f) + taste.genre[g.ordinal] * 1.2f
                 if (late && g in setOf(Genre.THRILLER, Genre.HORROR, Genre.CRIME)) s += .2f
                 if (weekendDay && g in setOf(Genre.FAMILY, Genre.KIDS, Genre.ANIMATION)) s += .3f
-                s
+                return s
             }
-            for (g in ranked) if (g != Genre.KIDS) add("genre-${g.name}", g.title(), base.copy(genresAll = must or g.bit, limit = 40), personal = true)
-            add("acclaimed", Texts.get(R.string.row_acclaimed), base.copy(sort = Sort.RATING, minRating = 7.8, limit = 40), hideWatched = true)
+            val ranked = Genre.entries.filter { it != Genre.SPORT && it != Genre.KIDS }.sortedByDescending(::appeal)
+            // Mixes (romantic comedies, crime thrillers): the few that fit this household best, one
+            // after every few genre rows, so they read as part of the genres rather than a block apart.
+            val mixes = Mix.entries.sortedByDescending { (appeal(it.a) + appeal(it.b)) / 2f }.take(4)
+            var nextMix = 0
+            for ((i, g) in ranked.withIndex()) {
+                add("genre-${g.name}", g.title(), base.copy(genresAll = must or g.bit, limit = 40), personal = true)
+                if (i % 3 == 1 && nextMix < mixes.size) {
+                    val m = mixes[nextMix++]
+                    add("mix-${m.name}", m.title(), base.copy(genresAll = must or m.bits, limit = 40), personal = true)
+                }
+            }
+            add("acclaimed", Texts.get(R.string.row_acclaimed), base.copy(sort = Sort.RATING, minRating = 7.8, limit = 40))
             if (!kids) add("genre-SPORT", Genre.SPORT.title(), base.copy(genresAll = Genre.SPORT.bit, limit = 30))
             rows.distinctBy { it.id }
         }
@@ -191,7 +206,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
 
     /** Orders a pool by taste, rating and freshness, with a small daily shuffle so rows do not go stale. */
     private fun rank(cards: List<Card>, taste: Taste, now: LocalDateTime): List<Card> =
-        cards.filter { it.key !in taste.watched }.sortedByDescending { score(it, taste, now) }
+        cards.sortedByDescending { score(it, taste, now) }
 
     private fun inSeason(d: LocalDate, s: Season): Boolean {
         val md = MonthDay.from(d)
@@ -229,15 +244,17 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
      */
     suspend fun similar(seed: Card, kind: Int? = null, service: Long = 0): List<Card> {
         val seedIsKids = seed.genres and Genre.KIDS.bit != 0L
+        // Already seen or thumbed down: not suggested again, not even on another title's page.
+        val hidden = library.hidden()
         val keys = trends.recommendations(seed.key)
         val found = catalog.byKeys(keys)
         val fromTmdb = keys.mapNotNull { found[it] }.filter {
             (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) &&
-                (seedIsKids || it.genres and Genre.KIDS.bit == 0L)
+                (seedIsKids || it.genres and Genre.KIDS.bit == 0L) && it.key !in hidden
         }
         if (fromTmdb.size >= 12) return fromTmdb.take(30)
         val seen = fromTmdb.mapTo(HashSet()) { it.key }
-        return (fromTmdb + ownSimilar(seed, kind, service).filter { it.key !in seen }).take(30)
+        return (fromTmdb + ownSimilar(seed, kind, service).filter { it.key !in seen && it.key !in hidden }).take(30)
     }
 
     /** Our own fallback: titles sharing the most genres with [seed], from the same era. */
@@ -256,6 +273,6 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 c to (shared * 2f - extra * 0.5f + era + sameService + (if (c.kind == seed.kind) 1f else 0f) +
                     (c.rating / 10).toFloat() + (if (c.lang == 0) .5f else 0f))
             }
-            .sortedByDescending { it.second }.map { it.first }.take(30).toList()
+            .sortedByDescending { it.second }.map { it.first }.take(60).toList()
     }
 }
