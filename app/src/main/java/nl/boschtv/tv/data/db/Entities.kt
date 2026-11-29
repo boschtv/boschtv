@@ -61,6 +61,8 @@ data class TitleEntity(
     @ColumnInfo(defaultValue = "0") val tGenres: Long = 0,
     val tBackdrop: String? = null,
     @ColumnInfo(defaultValue = "0") val tmdbAt: Long = 0,
+    /** A film's running time at TMDB in minutes; null = not asked yet, 0 = TMDB does not say. */
+    val tRuntime: Int? = null,
     /** Fingerprint of the [TitleCore] columns: a catalog update only writes the titles whose fingerprint changed. */
     @ColumnInfo(defaultValue = "0") val coreHash: Long = 0,
 )
