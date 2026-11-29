@@ -146,7 +146,8 @@ class AppContainer(private val app: Application) {
         val src = prefs.source()
         if (!src.isConfigured) return@launch
         if (force || catalog.isEmpty()) {
-            if (sync.sync(src).isSuccess) runCatching { library.refreshNextUp() }
+            // Asked for in Settings: its progress shows on every screen. A first catalog has its own screen.
+            if (sync.sync(src, shown = force).isSuccess) runCatching { library.refreshNextUp() }
         } else {
             delay(nl.boschtv.tv.data.Watching.START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
             // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.

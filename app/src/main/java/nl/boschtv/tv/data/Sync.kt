@@ -49,7 +49,8 @@ const val CATALOG_FORMAT = 1L
 
 sealed interface SyncState {
     data object Idle : SyncState
-    data class Running(val progress: Float, val message: String) : SyncState
+    /** [shown]: asked for by the viewer (Settings), so its progress shows on every screen; a background update shows nowhere but Settings. */
+    data class Running(val progress: Float, val message: String, val shown: Boolean = false) : SyncState
     data class Failed(val message: String) : SyncState
 }
 
@@ -121,13 +122,15 @@ class SyncManager(
 
     /**
      * Full refresh. The old catalog stays usable until the new one is completely in; only titles that
-     * changed are written. [interruptible]: stops the moment something starts playing (failing with
-     * [Watching.Started]); the update is then done again later, the catalog stays as it was.
+     * changed are written. Once started it is finished, also when something starts playing: it runs at
+     * low priority and is mostly a download, so starting it over later would only cost more. [shown]:
+     * the viewer asked for it, so its progress shows on every screen.
      */
-    suspend fun sync(src: Source, interruptible: Boolean = false): Result<Unit> = withContext(background) {
+    suspend fun sync(src: Source, shown: Boolean = false): Result<Unit> = withContext(background) {
         if (mutex.isLocked) return@withContext Result.success(Unit)
         mutex.withLock {
-            val result = runCatching { run(src, interruptible) }
+            this@SyncManager.shown = shown
+            val result = runCatching { run(src) }
             result.onSuccess { changed ->
                 state.value = SyncState.Idle
                 // Nothing new: the screens keep what they show, nothing rebuilds.
@@ -135,7 +138,7 @@ class SyncManager(
             }
             result.onFailure { e ->
                 if (e is AuthException) prefs.setProblem(e.message)
-                state.value = if (e is Watching.Started) SyncState.Idle else SyncState.Failed(e.message ?: Texts.get(R.string.sync_failed))
+                state.value = SyncState.Failed(e.message ?: Texts.get(R.string.sync_failed))
             }
             result.map { }
         }
@@ -154,18 +157,17 @@ class SyncManager(
         if (now > before + 25) throw IllegalStateException(Texts.get(R.string.incomplete_list))
     }
 
-    private fun step(p: Float, msg: String) { state.value = SyncState.Running(p, msg) }
+    @Volatile private var shown = false
+    private fun step(p: Float, msg: String) { state.value = SyncState.Running(p, msg, shown) }
 
     /** @return whether anything in the catalog changed. */
-    private suspend fun run(src: Source, interruptible: Boolean): Boolean {
-        val check: () -> Unit = if (interruptible) { { Watching.interruptIfActive() } } else { {} }
+    private suspend fun run(src: Source): Boolean {
         step(0.02f, Texts.get(R.string.step_connect))
         val account = client.account(src)
         prefs.saveAccount(account)
         if (!account.active) throw AuthException(account.message)
         val content = prefs.content()
         val gen = System.currentTimeMillis()
-        check()
         prefs.markSyncStarted()
         // What is stored now, by fingerprint: unchanged titles are not written again.
         val stored = db.catalog().hashes().associate { it.key to it.coreHash }
@@ -183,21 +185,19 @@ class SyncManager(
         val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
 
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, check)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        check()
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, check)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen)
 
         step(0.86f, Texts.get(R.string.step_channels))
-        check()
-        val (channelCount, channelsChanged) = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, check)
+        val (channelCount, channelsChanged) = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content)
 
         step(0.97f, Texts.get(R.string.step_finish))
         // Gone from the provider: no longer shown. Only now, with both lists completely in.
@@ -229,15 +229,13 @@ class SyncManager(
         }.joinToString(" · ")
     }
 
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, check: () -> Unit): Collection<Candidate> {
+    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs): Collection<Candidate> {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
         // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
         val catQuality = HashMap<String, String?>()
-        var n = 0
         client.forEach(src, action) { o ->
-            if (++n % 500 == 0) check()
             val catId = o.str("category_id") ?: return@forEach
             val cat = cats[catId] ?: return@forEach
             var catLang = cat.lang ?: return@forEach
@@ -367,11 +365,9 @@ class SyncManager(
     }
 
     /** @return the number of channels kept, and whether anything about them changed. */
-    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, CategoryInfo>, gen: Long, content: ContentPrefs, check: () -> Unit): Pair<Int, Boolean> {
+    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, CategoryInfo>, gen: Long, content: ContentPrefs): Pair<Int, Boolean> {
         val byGroup = LinkedHashMap<String, MutableList<JsonObj>>()
-        var n = 0
         client.forEach(src, "get_live_streams") { o ->
-            if (++n % 500 == 0) check()
             val catId = o.str("category_id") ?: return@forEach
             val info = cats[catId] ?: return@forEach
             if (info.lang == null) return@forEach
