@@ -72,13 +72,14 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             val hub = service != 0L || kids
             val svcName = Service.of(service).firstOrNull()?.label
             val rows = ArrayList<HomeRow>()
-            // What you already saw (or are watching, which "Continue watching" holds) is never suggested
-            // again: a wider pool is fetched so the row stays full without it.
+            // Category rows (new, in cinemas, popular, genres) show everything they hold, also what you
+            // already saw; only the recommendation rows ("For you", "Because you watched", "More like
+            // this") leave that out.
             suspend fun add(id: String, title: String, q: TitleQuery, style: RowStyle = RowStyle.POSTER, min: Int = 5, personal: Boolean = false) {
                 // Personal rows take a wider pool and order it by what this household tends to watch.
-                val pool = catalog.cards(q.copy(limit = q.limit * if (personal) 3 else 2))
+                val pool = catalog.cards(if (personal) q.copy(limit = q.limit * 3) else q)
                 val cards = (if (personal) rank(pool, taste, now) else pool)
-                    .filter { it.key !in taste.watched && it.key !in taste.disliked }.take(q.limit)
+                    .filter { it.key !in taste.disliked }.take(q.limit)
                 if (cards.size >= min) rows += HomeRow(id, title, cards, style, more = q.copy(limit = 60))
             }
 
@@ -91,11 +92,10 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             // ---- what is hot right now (TMDB), matched against what this line actually has
             val trending = trends.keys("trend")
             hot = trending.withIndex().associate { (i, k) -> k to i }
-            // A ranking (Top 10) keeps what you saw, so its numbers stay true; other lists leave it out.
-            suspend fun ranked(keys: List<String>, limit: Int, only: Int? = kind, keepWatched: Boolean = false, filter: (Card) -> Boolean = { true }): List<Card> {
+            suspend fun ranked(keys: List<String>, limit: Int, only: Int? = kind, filter: (Card) -> Boolean = { true }): List<Card> {
                 val cards = catalog.byKeys(keys.take(400))
                 return keys.asSequence().mapNotNull { cards[it] }
-                    .filter { (only == null || it.kind == only) && it.key !in taste.disliked && (keepWatched || it.key !in taste.watched) && filter(it) }
+                    .filter { (only == null || it.kind == only) && it.key !in taste.disliked && filter(it) }
                     .filter { if (kids) it.genres and Genre.KIDS.bit != 0L else it.genres and Genre.KIDS.bit == 0L }
                     .take(limit).toList()
             }
@@ -103,7 +103,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 // Films and series each get their own top 10 (one list on the Films / Series tabs).
                 for ((k, word) in listOf(KIND_MOVIE to "films", KIND_SERIES to "series")) {
                     if (kind != null && kind != k) continue
-                    val top = ranked(trending, 10, only = k, keepWatched = true) { service == 0L || it.services and service != 0L }
+                    val top = ranked(trending, 10, only = k) { service == 0L || it.services and service != 0L }
                     if (top.size >= 5) rows += HomeRow("top10-$word", if (svcName != null) Texts.get(if (k == KIND_MOVIE) R.string.row_top_movies_on else R.string.row_top_series_on, top.size, svcName) else Texts.get(if (k == KIND_MOVIE) R.string.row_top_movies else R.string.row_top_series, top.size), top, RowStyle.TOP)
                 }
             }
@@ -206,7 +206,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
 
     /** Orders a pool by taste, rating and freshness, with a small daily shuffle so rows do not go stale. */
     private fun rank(cards: List<Card>, taste: Taste, now: LocalDateTime): List<Card> =
-        cards.filter { it.key !in taste.watched }.sortedByDescending { score(it, taste, now) }
+        cards.sortedByDescending { score(it, taste, now) }
 
     private fun inSeason(d: LocalDate, s: Season): Boolean {
         val md = MonthDay.from(d)
