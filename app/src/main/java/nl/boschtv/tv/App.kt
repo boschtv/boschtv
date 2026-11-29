@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -55,7 +56,8 @@ class AppContainer(private val app: Application) {
     init { catalog.completeEpisodes = trends::completeEpisodes }
     val epg = Epg(db, client, prefs)
     val sync = SyncManager(db, client, prefs) { catalog.invalidate() }
-    val enricher = Enricher(db, catalog)
+    val enricher = Enricher(db, catalog, tmdb = trends.enabled)
+    val prefetch = nl.boschtv.tv.data.Prefetch(scope, db, catalog, trends)
     val watchNext = WatchNext(app, catalog, library)
     val updater = nl.boschtv.tv.system.Updater(app, http)
     val skips = nl.boschtv.tv.data.SkipTimes(http, BuildConfig.TMDB_TOKEN)
@@ -116,37 +118,67 @@ class AppContainer(private val app: Application) {
         Runtime.getRuntime().exit(0)
     }
 
-    /** The whole programme guide, twice a day at most: it is one large download. */
+    /** The whole programme guide, twice a day at most: it is one large download. Stops when something starts playing. */
     suspend fun refreshGuide() {
         if (System.currentTimeMillis() - prefs.lastGuide() < 12 * 3600_000L) return
+        nl.boschtv.tv.data.Watching.awaitIdle()
         prefs.markGuide()   // also when it fails: a provider without a guide file is not asked again and again
-        epg.fillAll()
+        try {
+            epg.fillAll(interruptible = true)
+        } catch (e: nl.boschtv.tv.data.Watching.Started) {
+            prefs.unmarkGuide()   // cut off, not failed: due again
+            throw e
+        }
     }
 
-    /** Refresh on launch when the catalog is older than a few hours; never blocks the UI. */
+    /**
+     * Refresh on launch when the catalog is older than a few hours; never blocks the UI. Only what has to
+     * happen before anything can be shown (no catalog yet, or asked for in Settings) starts straight away.
+     * Everything else waits a moment after the app opens and while something plays, and a catalog update
+     * stops when a film or channel starts, to carry on when it ends: downloads never compete with what
+     * is being watched. The background job ([SyncWorker]) does the same while the app is closed.
+     */
     fun refreshIfStale(force: Boolean = false) = scope.launch {
         launch { runCatching { updater.check() } }   // independent of the catalog: never waits behind it
         launch { runCatching { trends.loadLogos() } }
         val src = prefs.source()
         if (!src.isConfigured) return@launch
-        // An update can read the provider's names differently (labels, languages): the catalog is redone with it.
-        val stale = System.currentTimeMillis() - prefs.lastSync() > 6 * 3600_000L || prefs.syncedBy() != BuildConfig.VERSION_CODE.toLong()
-        // More than one generation means an update was cut off halfway: finish the job.
-        val halfDone = runCatching { db.catalog().generations() > 1 }.getOrDefault(false)
-        if (force || stale || halfDone || catalog.isEmpty()) {
-            if (sync.sync(src).isSuccess) runCatching { library.refreshNextUp() }
+        val urgent = force || catalog.isEmpty()
+        if (!urgent) delay(START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
+        // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.
+        val age = System.currentTimeMillis() - prefs.lastSync()
+        // An update of the app that reads the provider's names differently, or an update that was cut off.
+        val due = urgent || age > 6 * 3600_000L || prefs.catalogFormat() != nl.boschtv.tv.data.CATALOG_FORMAT || prefs.syncUnfinished()
+        if (due) {
+            // Days old: done now, even while something plays (still slowly, in the background).
+            val interruptible = !urgent && age < 3 * 24 * 3600_000L
+            while (true) {
+                if (interruptible) nl.boschtv.tv.data.Watching.awaitIdle()
+                val r = sync.sync(src, interruptible)
+                if (r.exceptionOrNull() !is nl.boschtv.tv.data.Watching.Started) {
+                    if (r.isSuccess) runCatching { library.refreshNextUp() }
+                    break
+                }
+                nl.boschtv.tv.data.Watching.awaitIdle()
+                delay(START_GRACE_MS)   // between two episodes or channels: do not start right away
+            }
         }
+        nl.boschtv.tv.data.Watching.awaitIdle()
         // New trending lists: tell the screens to rebuild their rows.
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
         launch { runCatching { refreshGuide() } }   // a large download: nothing else waits for it
         runCatching { enricher.run(maxItems = 200) }
-        // Clean posters: the first batch holds what the home rows show, so the screens rebuild after it.
+        // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
         launch {
             var batches = 0
-            val stored = runCatching { trends.cleanPosters(4000) { if (++batches == 1) sync.version.value++ } }.getOrDefault(0)
-            if (stored > 0 && batches > 1) sync.version.value++
+            val done = runCatching { trends.lookUp(4000) { if (++batches == 1) sync.version.value++ } }.getOrDefault(0)
+            if (done > 0 && batches > 1) sync.version.value++
         }
         runCatching { watchNext.publish() }
+    }
+
+    private companion object {
+        const val START_GRACE_MS = 60_000L
     }
 }
 

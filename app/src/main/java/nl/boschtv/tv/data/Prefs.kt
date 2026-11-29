@@ -30,6 +30,8 @@ class Prefs(private val context: Context) {
         val ENGLISH_LIVE = booleanPreferencesKey("english_live")
         val LAST_SYNC = longPreferencesKey("last_sync")
         val SYNCED_BY = longPreferencesKey("synced_by")
+        val CATALOG_FORMAT = longPreferencesKey("catalog_format")
+        val SYNC_UNFINISHED = booleanPreferencesKey("sync_unfinished")
         val LAST_TRENDS = longPreferencesKey("last_trends")
         val LAST_GUIDE = longPreferencesKey("last_guide")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
@@ -51,7 +53,7 @@ class Prefs(private val context: Context) {
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
         /** Everything learned about one provider: forgotten when another subscription takes over. */
-        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, LAST_TRENDS, LAST_GUIDE, SYNC_REPORT, LAST_CHANNEL, LAST_GROUP)
+        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, SYNC_REPORT, LAST_CHANNEL, LAST_GROUP)
     }
 
     /** The profile that is watching; null before one was ever chosen. */
@@ -140,8 +142,17 @@ class Prefs(private val context: Context) {
     suspend fun source(): Source = source.first()
     suspend fun content(): ContentPrefs = content.first()
     suspend fun lastSync(): Long = lastSync.first()
-    /** The app version that made the stored catalog; another version may read the provider's names differently. */
-    suspend fun syncedBy(): Long = context.store.data.first()[K.SYNCED_BY] ?: 0L
+    /**
+     * How the stored catalog was read ([CATALOG_FORMAT]). Catalogs from before the number existed count
+     * as format 1 when 2.8.0 (versionCode 28) or later made them: that is how 2.8.0 reads names.
+     */
+    suspend fun catalogFormat(): Long {
+        val p = context.store.data.first()
+        return p[K.CATALOG_FORMAT] ?: if ((p[K.SYNCED_BY] ?: 0L) >= 28L) 1L else 0L
+    }
+    /** A catalog update started and did not get to the end (cut off, app closed): it is done again. */
+    suspend fun syncUnfinished(): Boolean = context.store.data.first()[K.SYNC_UNFINISHED] ?: false
+    suspend fun markSyncStarted() = context.store.edit { it[K.SYNC_UNFINISHED] = true }
 
     suspend fun saveSource(s: Source) = context.store.edit {
         // First login on this TV: start from the TV's own language (changeable in Settings).
@@ -175,10 +186,14 @@ class Prefs(private val context: Context) {
 
     suspend fun lastGuide(): Long = context.store.data.first()[K.LAST_GUIDE] ?: 0L
     suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
+    /** The guide download was cut off because something started playing: it is due again. */
+    suspend fun unmarkGuide() = context.store.edit { it.remove(K.LAST_GUIDE) }
 
     suspend fun markSynced() = context.store.edit {
         it[K.LAST_SYNC] = System.currentTimeMillis()
         it[K.SYNCED_BY] = nl.boschtv.tv.BuildConfig.VERSION_CODE.toLong()
+        it[K.CATALOG_FORMAT] = CATALOG_FORMAT
+        it[K.SYNC_UNFINISHED] = false
     }
 
     suspend fun liveExt(): String = context.store.data.first()[K.LIVE_EXT] ?: "m3u8"

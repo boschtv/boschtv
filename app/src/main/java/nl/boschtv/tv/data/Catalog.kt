@@ -34,8 +34,11 @@ data class Card(
 
 fun TitleRow.toCard() = Card(key, kind, name, year, poster, backdrop, rating, genres, services, flags, lang, addedTs, plot)
 fun TitleEntity.toCard() = Card(
-    key, kind, name, year, tPoster?.ifEmpty { null } ?: poster, dBackdrop ?: pBackdrop, rating, genres, services, flags, lang, addedTs, lPlot ?: dPlot ?: pPlot,
+    key, kind, name, year, tPoster?.ifEmpty { null } ?: poster, backdrop(), rating, genres, services, flags, lang, addedTs, lPlot ?: dPlot ?: pPlot,
 )
+
+/** The big picture: the provider's (from the title's own page, then its list), else TMDB's. */
+fun TitleEntity.backdrop(): String? = dBackdrop ?: pBackdrop ?: tBackdrop
 
 enum class Sort { NEW, RATING, YEAR, AZ, TOP }
 
@@ -284,8 +287,12 @@ class Catalog(
     suspend fun episode(id: String): EpisodeEntity? = withContext(Dispatchers.IO) { dao.episode(id) }
 }
 
-/** Fills in genre/plot/backdrop for films in the background (the film list itself carries none). Newest Dutch titles first. */
-class Enricher(private val db: AppDatabase, private val catalog: Catalog) {
+/**
+ * Fills in genre/plot/backdrop for films in the background (the film list itself carries none). Newest
+ * home-language titles first. With TMDB on, only films without a TMDB id: TMDB tells about the others
+ * ([Trends.lookUp]), and what a tile shows is fetched just before it is selected ([Prefetch]).
+ */
+class Enricher(private val db: AppDatabase, private val catalog: Catalog, private val tmdb: Boolean) {
     @Volatile private var running = false
 
     /**
@@ -300,9 +307,10 @@ class Enricher(private val db: AppDatabase, private val catalog: Catalog) {
             var done = 0
             var failures = 0
             while (done < maxItems && failures < 3) {
-                val batch = db.catalog().toEnrich(10)
+                val batch = db.catalog().toEnrich(10, all = !tmdb)
                 if (batch.isEmpty()) break
                 for (target in batch) {
+                    Watching.awaitIdle()
                     val t = db.catalog().title(target.key) ?: continue
                     if (runCatching { catalog.fetchMovie(t) }.isSuccess) failures = 0 else failures++
                     done++

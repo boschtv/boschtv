@@ -68,7 +68,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     suspend fun saveMovie(t: TitleEntity, streamId: Long, container: String?, positionMs: Long, durationMs: Long) =
         save(ProgressEntity(
             profileId = pid(), contentId = ContentIds.movie(t.key), titleKey = t.key, season = null, number = null, label = null,
-            image = t.dBackdrop ?: t.pBackdrop, streamId = streamId, container = container,
+            image = t.backdrop(), streamId = streamId, container = container,
             positionMs = positionMs, durationMs = durationMs, finished = false, updatedAt = 0,
         ))
 

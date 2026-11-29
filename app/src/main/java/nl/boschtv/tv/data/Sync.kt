@@ -39,6 +39,14 @@ import nl.boschtv.tv.data.xtream.Source
 import nl.boschtv.tv.data.xtream.XtreamClient
 import java.util.concurrent.TimeUnit
 
+/**
+ * How the catalog update reads the provider's lists: names, labels, languages, genres, versions. Raise it
+ * when a change makes the same list come out differently, so every TV redoes its catalog right after
+ * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
+ * when the reading changes and this number did not.
+ */
+const val CATALOG_FORMAT = 1L
+
 sealed interface SyncState {
     data object Idle : SyncState
     data class Running(val progress: Float, val message: String) : SyncState
@@ -111,17 +119,25 @@ class SyncManager(
         Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "catalog-sync")
     }.asCoroutineDispatcher()
 
-    /** Full refresh. The old catalog stays usable until the new one is completely in. */
-    suspend fun sync(src: Source): Result<Unit> = withContext(background) {
+    /**
+     * Full refresh. The old catalog stays usable until the new one is completely in; only titles that
+     * changed are written. [interruptible]: stops the moment something starts playing (failing with
+     * [Watching.Started]); the update is then done again later, the catalog stays as it was.
+     */
+    suspend fun sync(src: Source, interruptible: Boolean = false): Result<Unit> = withContext(background) {
         if (mutex.isLocked) return@withContext Result.success(Unit)
         mutex.withLock {
-            val result = runCatching { run(src) }
-            result.onSuccess { state.value = SyncState.Idle; onChanged(); version.value++ }
+            val result = runCatching { run(src, interruptible) }
+            result.onSuccess { changed ->
+                state.value = SyncState.Idle
+                // Nothing new: the screens keep what they show, nothing rebuilds.
+                if (changed) { onChanged(); version.value++ }
+            }
             result.onFailure { e ->
                 if (e is AuthException) prefs.setProblem(e.message)
-                state.value = SyncState.Failed(e.message ?: Texts.get(R.string.sync_failed))
+                state.value = if (e is Watching.Started) SyncState.Idle else SyncState.Failed(e.message ?: Texts.get(R.string.sync_failed))
             }
-            result
+            result.map { }
         }
     }
 
@@ -140,13 +156,21 @@ class SyncManager(
 
     private fun step(p: Float, msg: String) { state.value = SyncState.Running(p, msg) }
 
-    private suspend fun run(src: Source) {
+    /** @return whether anything in the catalog changed. */
+    private suspend fun run(src: Source, interruptible: Boolean): Boolean {
+        val check: () -> Unit = if (interruptible) { { Watching.interruptIfActive() } } else { {} }
         step(0.02f, Texts.get(R.string.step_connect))
         val account = client.account(src)
         prefs.saveAccount(account)
         if (!account.active) throw AuthException(account.message)
         val content = prefs.content()
         val gen = System.currentTimeMillis()
+        check()
+        prefs.markSyncStarted()
+        // What is stored now, by fingerprint: unchanged titles are not written again.
+        val stored = db.catalog().hashes().associate { it.key to it.coreHash }
+        val seen = HashSet<String>(stored.size + 1024)
+        var changed = 0
 
         step(0.06f, Texts.get(R.string.step_categories))
         val vodCats = client.categories(src, "get_vod_categories")
@@ -159,29 +183,34 @@ class SyncManager(
         val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
 
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, check)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
-        store(movies, gen)
+        changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content)
+        check()
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, check)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
-        store(series, gen)
+        changed += store(series, gen, stored, seen)
 
         step(0.86f, Texts.get(R.string.step_channels))
-        val channelCount = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content)
+        check()
+        val (channelCount, channelsChanged) = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, check)
 
         step(0.97f, Texts.get(R.string.step_finish))
+        // Gone from the provider: no longer shown. Only now, with both lists completely in.
+        val gone = stored.keys.filter { it !in seen }
         db.withTransaction {
-            db.catalog().pruneTitles(gen)
+            gone.chunked(500).forEach { db.catalog().deleteTitles(it); db.catalog().deleteEpisodesOf(it) }
             db.catalog().refreshGenres()
-            db.channels().pruneChannels(gen)
+            if (channelsChanged) db.channels().pruneChannels(gen)
             db.channels().pruneProgrammes(System.currentTimeMillis() - 6 * 3600_000L)
         }
         prefs.markSynced()
         prefs.saveSyncReport(report(profile, vodInfo.values + seriesInfo.values, liveInfo.values, movies + series, channelCount))
+        return changed > 0 || gone.isNotEmpty() || channelsChanged
     }
 
     /** "1,204 of 1,402 categories used · 92% with a genre · …" for Settings. */
@@ -200,13 +229,15 @@ class SyncManager(
         }.joinToString(" · ")
     }
 
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs): Collection<Candidate> {
+    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, check: () -> Unit): Collection<Candidate> {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
         // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
         val catQuality = HashMap<String, String?>()
+        var n = 0
         client.forEach(src, action) { o ->
+            if (++n % 500 == 0) check()
             val catId = o.str("category_id") ?: return@forEach
             val cat = cats[catId] ?: return@forEach
             var catLang = cat.lang ?: return@forEach
@@ -305,7 +336,12 @@ class SyncManager(
         if (a.backdrop == null) a.backdrop = b.backdrop
     }
 
-    private suspend fun store(items: Collection<Candidate>, gen: Long) {
+    /**
+     * Writes the titles that are new or changed since [stored] and adds every key to [seen].
+     * @return how many were written.
+     */
+    private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>): Int {
+        var written = 0
         items.asSequence().map { c ->
             TitleCore(
                 key = c.key, kind = c.kind, sourceId = c.sourceId, name = c.name, search = Titles.fold(c.name),
@@ -316,8 +352,9 @@ class SyncManager(
                     else seriesAlts(c.listing(), c.copies, MAX_COPIES))
                     .takeIf { it.isNotEmpty() }?.joinToString("\n"),
                 pPlot = c.plot, pBackdrop = c.backdrop, gen = gen,
-            )
-        }.chunked(400).forEach { chunk ->
+            ).let { it.copy(coreHash = it.fingerprint()) }
+        }.filter { core -> seen += core.key; stored[core.key] != core.coreHash }.chunked(400).forEach { chunk ->
+            written += chunk.size
             db.withTransaction {
                 // A title that now points at another entry of the provider (another language version, a
                 // re-upload): its stored episode list belongs to the old entry and must not be used again.
@@ -326,12 +363,15 @@ class SyncManager(
                 if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
             }
         }
+        return written
     }
 
-    /** @return the number of channels kept. */
-    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, CategoryInfo>, gen: Long, content: ContentPrefs): Int {
+    /** @return the number of channels kept, and whether anything about them changed. */
+    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, CategoryInfo>, gen: Long, content: ContentPrefs, check: () -> Unit): Pair<Int, Boolean> {
         val byGroup = LinkedHashMap<String, MutableList<JsonObj>>()
+        var n = 0
         client.forEach(src, "get_live_streams") { o ->
+            if (++n % 500 == 0) check()
             val catId = o.str("category_id") ?: return@forEach
             val info = cats[catId] ?: return@forEach
             if (info.lang == null) return@forEach
@@ -361,28 +401,39 @@ class SyncManager(
                 )
             }
         }
+        // The same channels in the same groups and order as stored: nothing is written.
+        val same = db.channels().groups() == groups &&
+            db.channels().all().map { it.copy(gen = 0) } == channels.map { it.copy(gen = 0) }
+        if (same) return channels.size to false
         db.withTransaction {
             db.channels().clearGroups()
             db.channels().insertGroups(groups)
             channels.chunked(500).forEach { db.channels().insertChannels(it) }
         }
-        return channels.size
+        return channels.size to true
     }
 }
 
-/** Keeps the catalog fresh in the background, also when the app is closed. */
+/**
+ * Keeps the catalog fresh in the background, also when the app is closed. While something plays it
+ * waits: it tries again a little later, and stops as soon as a film or channel starts.
+ */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = (applicationContext as App).container
         val src = c.prefs.source()
         if (!src.isConfigured) return Result.success()
-        val ok = c.sync.sync(src).isSuccess
+        if (Watching.active) return Result.retry()
+        val result = c.sync.sync(src, interruptible = true)
+        if (result.exceptionOrNull() is Watching.Started) return Result.retry()
+        val ok = result.isSuccess
         if (ok) {
             runCatching { c.library.refreshNextUp() }
+            if (Watching.active) return Result.success()   // the rest follows at the next run or app start
             runCatching { c.trends.refresh() }
             runCatching { c.refreshGuide() }
             runCatching { c.enricher.run(maxItems = 150) }
-            runCatching { c.trends.cleanPosters(3000) }
+            runCatching { c.trends.lookUp(3000) }
             runCatching { c.watchNext.publish() }
         }
         return if (ok || c.sync.state.value.let { it is SyncState.Failed && runAttemptCount > 2 }) Result.success() else Result.retry()
@@ -392,9 +443,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<SyncWorker>(8, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                // Postponed while something plays: try again a quarter of an hour later, not hours.
+                .setBackoffCriteria(androidx.work.BackoffPolicy.LINEAR, 15, TimeUnit.MINUTES)
                 .build()
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork("catalog-sync", ExistingPeriodicWorkPolicy.KEEP, request)
+                // UPDATE: an existing schedule keeps its timing and takes on the settings above.
+                .enqueueUniquePeriodicWork("catalog-sync", ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }

@@ -70,14 +70,21 @@ class Nav(
 
 /** Full-bleed artwork plus the essentials of whatever tile has focus. Purely local data: instant. */
 @Composable
-fun Hero(card: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false) {
+fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false) {
     // Compact (further down the rows, menu bar out of the way): everything moves up into the bar's place and
     // the picture fades out a little sooner, so the rows can come up without running into the text.
     val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.62f, tween(250), label = "fade")
     val top by androidx.compose.animation.core.animateDpAsState(if (compact) 26.dp else 84.dp, tween(250), label = "top")
     // Text follows focus immediately; the big image waits a beat so fast scrolling stays smooth.
+    // What was fetched for this tile after its row was built (description, picture, genres): see Prefetch.
+    val filled by rememberContainer().prefetch.filled.collectAsState()
+    val card = tile?.let { base -> filled[base.key]?.let { f ->
+        base.copy(plot = f.plot ?: base.plot, backdrop = f.backdrop ?: base.backdrop, genres = base.genres or f.genres)
+    } ?: base }
     var shown by remember { mutableStateOf(card) }
     LaunchedEffect(card?.key) { if (shown != null) delay(280); shown = card }
+    // The same tile, completed while it is on screen: the picture comes in without waiting again.
+    LaunchedEffect(card?.backdrop) { if (shown?.key == card?.key) shown = card }
 
     Box(modifier.fillMaxSize().background(Ink.Bg)) {
         Crossfade(shown?.backdrop ?: shown?.poster, animationSpec = tween(350), label = "backdrop",
@@ -177,7 +184,11 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                         itemsIndexed(list, key = { _, r -> r.id }, contentType = { _, r -> r.style }) { i, row ->
                             CardRow(
                                 row = row,
-                                onFocus = { focused = it ?: focused },
+                                onFocus = { card ->
+                                    focused = card ?: focused
+                                    // Its description and picture, and those of the next few, just before they show.
+                                    if (card != null) c.prefetch.want(row.cards.dropWhile { it.key != card.key }.take(4).map { it.key })
+                                },
                                 // "Continue watching" carries on right away; every other tile opens its page.
                                 onClick = { if (row.id == "continue") nav.resumeTitle(it.key) else nav.openTitle(it.key) },
                                 firstFocus = if (i == 0) first else null,

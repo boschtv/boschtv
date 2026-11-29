@@ -80,8 +80,11 @@ app/src/main/java/nl/boschtv/tv/
 The flow: **Sync** downloads the provider's category lists and stream lists, decides per category
 what it means (language, genres, streaming service, flags), merges duplicates into one title per film
 or series, and stores everything in a local database. Every screen reads only that database, which is
-why it is fast. Details (plot, episodes, genres for titles without one) are fetched later, a few at a
-time, because providers throttle.
+why it is fast. Each title carries a fingerprint of what the provider said about it, so an update only
+writes the titles that changed and removes the ones that are gone. Details are filled in later and
+only as needed: TMDB is asked once per title (poster, genres, picture, description in the viewer's
+language), and the provider's own page of a film is asked for just before its tile is selected, because
+providers throttle. Downloads wait while something plays.
 
 ## 5. Teaching it a provider
 
@@ -106,7 +109,9 @@ they read a given provider.
    - a streaming service → `Service` in `Taxonomy.kt`
    - cinema, top lists, Christmas → `Flags` in `Taxonomy.kt`
 4. **Add the category names to `CoreTest.kt`** with what they should become, so the fix stays fixed.
-5. Run `./gradlew :app:testDebugUnitTest` and the report again.
+5. Run `./gradlew :app:testDebugUnitTest` and the report again. If `CatalogFormatTest` fails, the
+   fix changes how existing catalogs read: raise `CATALOG_FORMAT` in `Sync.kt` and put the new number
+   and fingerprint in the test, so TVs redo their catalog right after updating.
 
 How languages are decided, so you know what to change:
 
