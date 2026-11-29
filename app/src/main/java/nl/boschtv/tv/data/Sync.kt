@@ -34,6 +34,7 @@ import nl.boschtv.tv.data.db.ChannelGroupEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.KIND_SERIES
 import nl.boschtv.tv.data.db.TitleCore
+import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.data.xtream.AuthException
 import nl.boschtv.tv.data.xtream.Source
 import nl.boschtv.tv.data.xtream.XtreamClient
@@ -202,6 +203,7 @@ class SyncManager(
         step(0.97f, Texts.get(R.string.step_finish))
         // Gone from the provider: no longer shown. Only now, with both lists completely in.
         val gone = stored.keys.filter { it !in seen }
+        if (gone.isNotEmpty()) carryOver(gone, seen.filter { it !in stored })
         db.withTransaction {
             gone.chunked(500).forEach { db.catalog().deleteTitles(it); db.catalog().deleteEpisodesOf(it) }
             db.catalog().refreshGenres()
@@ -357,11 +359,46 @@ class SyncManager(
                 // A title that now points at another entry of the provider (another language version, a
                 // re-upload): its stored episode list belongs to the old entry and must not be used again.
                 val moved = db.catalog().movedTitles(chunk.map { it.key }, chunk.map { "${it.key}|${it.sourceId}" })
-                db.catalog().upsertTitles(chunk)
+                db.catalog().upsertTitles(keepProviderArt(chunk))
                 if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
             }
         }
         return written
+    }
+
+    /**
+     * A list that leaves out a title's poster, picture or description does not blank what an earlier list
+     * gave. Its fingerprint stays the provider's own, so an unchanged title is still not written again.
+     */
+    private suspend fun keepProviderArt(chunk: List<TitleCore>): List<TitleCore> {
+        val lacking = chunk.filter { it.poster.isNullOrBlank() || it.pBackdrop == null || it.pPlot == null }.map { it.key }
+        if (lacking.isEmpty()) return chunk
+        val had = db.catalog().providerArt(lacking).associateBy { it.key }
+        return chunk.map { c ->
+            val h = had[c.key] ?: return@map c
+            c.copy(poster = c.poster?.takeIf { it.isNotBlank() } ?: h.poster, pBackdrop = c.pBackdrop ?: h.pBackdrop, pPlot = c.pPlot ?: h.pPlot)
+        }
+    }
+
+    /**
+     * Titles about to be removed that came back under another key (same kind, name and year): typically a
+     * new film the provider first listed without its TMDB number. Their pictures and descriptions move to the
+     * new entry, so it does not show as a blank tile until TMDB is asked again.
+     */
+    private suspend fun carryOver(gone: List<String>, added: List<String>) {
+        if (added.isEmpty()) return
+        fun id(t: TitleEntity) = "${t.kind}|${t.search}|${t.year ?: 0}"
+        val fresh = HashMap<String, String>()
+        added.chunked(500).forEach { part -> db.catalog().titles(part).forEach { fresh[id(it)] = it.key } }
+        val old = ArrayList<Pair<String, TitleEntity>>()
+        gone.chunked(500).forEach { part -> db.catalog().titles(part).forEach { t -> fresh[id(t)]?.let { old += it to t } } }
+        if (old.isEmpty()) return
+        db.withTransaction {
+            old.forEach { (key, t) ->
+                db.catalog().carryOver(key, t.poster, t.pBackdrop, t.pPlot, t.tPoster?.takeIf { it.isNotEmpty() }, t.tBackdrop, t.tGenres,
+                    t.dPlot, t.dBackdrop, t.lPlot, t.lPlotLocale)
+            }
+        }
     }
 
     /** @return the number of channels kept, and whether anything about them changed. */
