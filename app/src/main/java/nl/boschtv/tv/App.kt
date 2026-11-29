@@ -56,7 +56,7 @@ class AppContainer(private val app: Application) {
     init { catalog.completeEpisodes = trends::completeEpisodes }
     val epg = Epg(db, client, prefs)
     val sync = SyncManager(db, client, prefs) { catalog.invalidate() }
-    val enricher = Enricher(db, catalog, tmdb = trends.enabled)
+    val enricher = Enricher(db, catalog)
     val prefetch = nl.boschtv.tv.data.Prefetch(scope, db, catalog, trends)
     val watchNext = WatchNext(app, catalog, library)
     val updater = nl.boschtv.tv.system.Updater(app, http)

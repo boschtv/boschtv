@@ -83,8 +83,9 @@ or series, and stores everything in a local database. Every screen reads only th
 why it is fast. Each title carries a fingerprint of what the provider said about it, so an update only
 writes the titles that changed and removes the ones that are gone. Details are filled in later and
 only as needed: TMDB is asked once per title (poster, genres, picture, description in the viewer's
-language), and the provider's own page of a film is asked for just before its tile is selected, because
-providers throttle. Downloads wait while something plays.
+language), and the provider's own page of each film is asked for once, one at a time in the background
+(and right away when its tile is selected first), because providers throttle. Downloads wait while
+something plays.
 
 ## 5. Teaching it a provider
 

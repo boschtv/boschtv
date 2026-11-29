@@ -288,11 +288,11 @@ class Catalog(
 }
 
 /**
- * Fills in genre/plot/backdrop for films in the background (the film list itself carries none). Newest
- * home-language titles first. With TMDB on, only films without a TMDB id: TMDB tells about the others
- * ([Trends.lookUp]), and what a tile shows is fetched just before it is selected ([Prefetch]).
+ * Fills in genre/plot/backdrop/cast for films in the background (the film list itself carries none), once
+ * per film: those still missing a description or picture first. Waits while something plays. A tile that
+ * is selected before its turn gets it right then ([Prefetch]).
  */
-class Enricher(private val db: AppDatabase, private val catalog: Catalog, private val tmdb: Boolean) {
+class Enricher(private val db: AppDatabase, private val catalog: Catalog) {
     @Volatile private var running = false
 
     /**
@@ -307,7 +307,7 @@ class Enricher(private val db: AppDatabase, private val catalog: Catalog, privat
             var done = 0
             var failures = 0
             while (done < maxItems && failures < 3) {
-                val batch = db.catalog().toEnrich(10, all = !tmdb)
+                val batch = db.catalog().toEnrich(10)
                 if (batch.isEmpty()) break
                 for (target in batch) {
                     Watching.awaitIdle()

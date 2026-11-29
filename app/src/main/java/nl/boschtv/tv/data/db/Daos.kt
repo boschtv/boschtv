@@ -53,9 +53,15 @@ interface CatalogDao {
     @Query("SELECT $ROW_COLUMNS FROM titles WHERE `key` IN (:keys)") suspend fun rowsByKeys(keys: List<String>): List<TitleRow>
     @Query("SELECT services FROM titles WHERE services != 0") suspend fun serviceMasks(): List<Long>
 
-    /** Films not asked about yet. [all] false: only those TMDB cannot tell about (no TMDB id). */
-    @Query("SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 AND (:all OR `key` NOT LIKE 'm:t%') ORDER BY lang, addedTs DESC LIMIT :limit")
-    suspend fun toEnrich(limit: Int, all: Boolean): List<EnrichTarget>
+    /**
+     * Films whose page at the provider was not asked for yet: first those still missing a description or a
+     * picture (TMDB had none, or was not asked yet), then home language before English, newest first.
+     */
+    @Query(
+        "SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 " +
+            "ORDER BY (COALESCE(lPlot, dPlot, pPlot) IS NOT NULL AND COALESCE(dBackdrop, pBackdrop, tBackdrop) IS NOT NULL), lang, addedTs DESC LIMIT :limit"
+    )
+    suspend fun toEnrich(limit: Int): List<EnrichTarget>
 
     @Query(
         "UPDATE titles SET dPlot = COALESCE(:plot, dPlot), dBackdrop = COALESCE(:backdrop, dBackdrop), dGenres = :genres, " +
