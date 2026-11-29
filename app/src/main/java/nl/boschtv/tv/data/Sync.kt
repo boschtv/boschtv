@@ -34,6 +34,7 @@ import nl.boschtv.tv.data.db.ChannelGroupEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.KIND_SERIES
 import nl.boschtv.tv.data.db.TitleCore
+import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.data.xtream.AuthException
 import nl.boschtv.tv.data.xtream.Source
 import nl.boschtv.tv.data.xtream.XtreamClient
@@ -172,6 +173,13 @@ class SyncManager(
         // What is stored now, by fingerprint: unchanged titles are not written again.
         val stored = db.catalog().hashes().associate { it.key to it.coreHash }
         val seen = HashSet<String>(stored.size + 1024)
+        // Titles stored under their TMDB number, by kind, name and year: a list that leaves the number out
+        // (providers do, now and then) keeps them under the same key instead of making them new titles.
+        val known = HashMap<String, String>()
+        db.catalog().withTmdbKey().forEach { t ->
+            val id = "${t.key[0]}|${t.search}|${t.year ?: 0}"
+            known[id] = if (id in known) "" else t.key   // two titles alike: not guessed
+        }
         var changed = 0
 
         step(0.06f, Texts.get(R.string.step_categories))
@@ -185,13 +193,13 @@ class SyncManager(
         val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
 
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, known)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, known)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen)
@@ -202,6 +210,7 @@ class SyncManager(
         step(0.97f, Texts.get(R.string.step_finish))
         // Gone from the provider: no longer shown. Only now, with both lists completely in.
         val gone = stored.keys.filter { it !in seen }
+        if (gone.isNotEmpty()) carryOver(gone, seen.filter { it !in stored })
         db.withTransaction {
             gone.chunked(500).forEach { db.catalog().deleteTitles(it); db.catalog().deleteEpisodesOf(it) }
             db.catalog().refreshGenres()
@@ -229,7 +238,7 @@ class SyncManager(
         }.joinToString(" · ")
     }
 
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs): Collection<Candidate> {
+    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, known: Map<String, String>): Collection<Candidate> {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
@@ -259,7 +268,8 @@ class SyncManager(
             val shownYear = if (kind == KIND_SERIES && year != null && released != null && released in 1900..year) released else year
             val tmdb = Titles.tmdbId(o.str("tmdb")) ?: Titles.tmdbId(o.str("tmdb_id"))
             val seriesDub = kind == KIND_SERIES && clean.dubbed
-            val key = buildString {
+            val name = if (seriesDub) "${clean.name} (NL gesproken)" else clean.name
+            val key = (if (tmdb == null) known["$prefix|${Titles.fold(name)}|${shownYear ?: 0}"]?.takeIf { it.isNotEmpty() } else null) ?: buildString {
                 append(prefix).append(':')
                 if (tmdb != null) append('t').append(tmdb) else append("n:").append(Titles.fold(clean.name)).append(':').append(year ?: 0)
                 if (seriesDub) append(":nl")
@@ -272,7 +282,7 @@ class SyncManager(
             }
             val cand = Candidate(
                 key = key, kind = kind, sourceId = id,
-                name = if (seriesDub) "${clean.name} (NL gesproken)" else clean.name,
+                name = name,
                 year = shownYear,
                 poster = o.str("stream_icon") ?: o.str("cover"),
                 container = o.str("container_extension"),
@@ -357,11 +367,46 @@ class SyncManager(
                 // A title that now points at another entry of the provider (another language version, a
                 // re-upload): its stored episode list belongs to the old entry and must not be used again.
                 val moved = db.catalog().movedTitles(chunk.map { it.key }, chunk.map { "${it.key}|${it.sourceId}" })
-                db.catalog().upsertTitles(chunk)
+                db.catalog().upsertTitles(keepProviderArt(chunk))
                 if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
             }
         }
         return written
+    }
+
+    /**
+     * A list that leaves out a title's poster, picture or description does not blank what an earlier list
+     * gave. Its fingerprint stays the provider's own, so an unchanged title is still not written again.
+     */
+    private suspend fun keepProviderArt(chunk: List<TitleCore>): List<TitleCore> {
+        val lacking = chunk.filter { it.poster.isNullOrBlank() || it.pBackdrop == null || it.pPlot == null }.map { it.key }
+        if (lacking.isEmpty()) return chunk
+        val had = db.catalog().providerArt(lacking).associateBy { it.key }
+        return chunk.map { c ->
+            val h = had[c.key] ?: return@map c
+            c.copy(poster = c.poster?.takeIf { it.isNotBlank() } ?: h.poster, pBackdrop = c.pBackdrop ?: h.pBackdrop, pPlot = c.pPlot ?: h.pPlot)
+        }
+    }
+
+    /**
+     * Titles about to be removed that came back under another key (same kind, name and year): typically a
+     * new film the provider first listed without its TMDB number. Their pictures and descriptions move to the
+     * new entry, so it does not show as a blank tile until TMDB is asked again.
+     */
+    private suspend fun carryOver(gone: List<String>, added: List<String>) {
+        if (added.isEmpty()) return
+        fun id(t: TitleEntity) = "${t.kind}|${t.search}|${t.year ?: 0}"
+        val fresh = HashMap<String, String>()
+        added.chunked(500).forEach { part -> db.catalog().titles(part).forEach { fresh[id(it)] = it.key } }
+        val old = ArrayList<Pair<String, TitleEntity>>()
+        gone.chunked(500).forEach { part -> db.catalog().titles(part).forEach { t -> fresh[id(t)]?.let { old += it to t } } }
+        if (old.isEmpty()) return
+        db.withTransaction {
+            old.forEach { (key, t) ->
+                db.catalog().carryOver(key, t.poster, t.pBackdrop, t.pPlot, t.tPoster?.takeIf { it.isNotEmpty() }, t.tBackdrop, t.tGenres,
+                    t.dPlot, t.dBackdrop, t.lPlot, t.lPlotLocale)
+            }
+        }
     }
 
     /** @return the number of channels kept, and whether anything about them changed. */

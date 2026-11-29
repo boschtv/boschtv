@@ -14,6 +14,12 @@ const val ROW_COLUMNS =
 
 data class EnrichTarget(val key: String, val sourceId: Long)
 
+/** A stored title known by its TMDB number, with what it is recognised by when a list leaves that number out. */
+data class KnownTitle(val key: String, val search: String, val year: Int?)
+
+/** What the provider sent earlier for a title: kept when a later list leaves it out. */
+data class ProviderArt(val key: String, val poster: String?, val pBackdrop: String?, val pPlot: String?)
+
 @Dao
 interface CatalogDao {
     @Upsert(entity = TitleEntity::class) suspend fun upsertTitles(items: List<TitleCore>)
@@ -25,6 +31,24 @@ interface CatalogDao {
     /** What is stored, by fingerprint: what a catalog update compares against. */
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
+    @Query("SELECT `key`, search, year FROM titles WHERE `key` LIKE 'm:t%' OR `key` LIKE 's:t%'") suspend fun withTmdbKey(): List<KnownTitle>
+    @Query("SELECT `key`, poster, pBackdrop, pPlot FROM titles WHERE `key` IN (:keys)") suspend fun providerArt(keys: List<String>): List<ProviderArt>
+    @Query("SELECT * FROM titles WHERE `key` IN (:keys)") suspend fun titles(keys: List<String>): List<TitleEntity>
+    /**
+     * The same title stored under a new key (it got its TMDB number, or lost it): what was gathered under
+     * the old key fills in what the new entry lacks, so its poster and description do not go blank. TMDB
+     * is still asked for the new entry ([TitleEntity.tmdbAt] stays as it is).
+     */
+    @Query(
+        "UPDATE titles SET poster = COALESCE(NULLIF(poster, ''), :poster), pBackdrop = COALESCE(pBackdrop, :pBackdrop), " +
+            "pPlot = COALESCE(pPlot, :pPlot), tPoster = COALESCE(NULLIF(tPoster, ''), :tPoster), tBackdrop = COALESCE(tBackdrop, :tBackdrop), " +
+            "tGenres = tGenres | :tGenres, genres = genres | :tGenres, dPlot = COALESCE(dPlot, :dPlot), dBackdrop = COALESCE(dBackdrop, :dBackdrop), " +
+            "lPlotLocale = CASE WHEN lPlot IS NULL THEN :lPlotLocale ELSE lPlotLocale END, lPlot = COALESCE(lPlot, :lPlot) WHERE `key` = :key"
+    )
+    suspend fun carryOver(
+        key: String, poster: String?, pBackdrop: String?, pPlot: String?, tPoster: String?, tBackdrop: String?, tGenres: Long,
+        dPlot: String?, dBackdrop: String?, lPlot: String?, lPlotLocale: String?,
+    )
     /** Only rows whose genres are out of date are written. */
     @Query("UPDATE titles SET genres = pGenres | dGenres | tGenres WHERE genres != (pGenres | dGenres | tGenres)") suspend fun refreshGenres()
     @Query("SELECT COUNT(*) FROM titles") suspend fun titleCount(): Int
