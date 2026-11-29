@@ -79,22 +79,24 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
     // What was fetched for this tile after its row was built (description, picture, genres): see Prefetch.
     val filled by rememberContainer().prefetch.filled.collectAsState()
     val card = tile?.let { base -> filled[base.key]?.let { f ->
-        base.copy(plot = f.plot ?: base.plot, backdrop = f.backdrop ?: base.backdrop, genres = base.genres or f.genres)
+        base.copy(plot = f.plot ?: base.plot, backdrop = f.backdrop ?: base.backdrop, genres = base.genres or f.genres, logo = f.logo ?: base.logo)
     } ?: base }
     var shown by remember { mutableStateOf(card) }
     LaunchedEffect(card?.key) { if (shown != null) delay(280); shown = card }
     // The same tile, completed while it is on screen: the picture comes in without waiting again.
     LaunchedEffect(card?.backdrop) { if (shown?.key == card?.key) shown = card }
 
-    Box(modifier.fillMaxSize().background(Ink.Bg)) {
+    // The whole screen takes on the colour of the picture, kept dark (see rememberTint).
+    val bg = rememberTint(shown?.backdrop ?: shown?.poster, Ink.Bg)
+    Box(modifier.fillMaxSize().background(bg)) {
         Crossfade(shown?.backdrop ?: shown?.poster, animationSpec = tween(350), label = "backdrop",
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.62f)) { url ->
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
         }
         val previews by rememberContainer().prefs.previews.collectAsState(true to true)
         if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.62f))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.34f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to bg)))
 
         if (card != null) Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val eyebrow = buildList {
@@ -106,8 +108,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
             Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
             // A title that needs two lines leaves room for less description, so nothing runs into the rows below.
             var titleLines by remember(card.key) { mutableStateOf(1) }
-            Text(card.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                onTextLayout = { titleLines = it.lineCount })
+            TitleOrLogo(card.title, card.logo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = it })
             MetaLine(listOfNotNull(
                 card.year?.toString(),
                 card.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
@@ -115,7 +116,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
                 card.label,
             ))
             card.plot?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (titleLines > 1) 1 else if (compact) 2 else 3, overflow = TextOverflow.Ellipsis,
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { titleLines == 0 -> if (compact) 1 else 2; titleLines > 1 -> 1; compact -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp))
             }
         }

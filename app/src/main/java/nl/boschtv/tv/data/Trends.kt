@@ -219,16 +219,28 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         store(listOf(found)) > 0
     }
 
+    /**
+     * The title logo to show instead of the name: a wide one (a word mark, not an emblem), in the viewer's
+     * language first, then English, then one without language; within that TMDB's order by votes. "" = none.
+     */
+    private fun titleLogo(logos: List<JsonObj>, lang: String): String {
+        val wide = logos.filter { (it.double("aspect_ratio") ?: 0.0) >= 1.6 && it.str("file_path")?.endsWith(".png") == true }
+        val pick = listOf(lang, "en", null).firstNotNullOfOrNull { l -> wide.firstOrNull { it.str("iso_639_1") == l } }
+        return pick?.str("file_path")?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
+    }
+
     /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
-    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0)
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "")
 
     /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
     private suspend fun fetch(key: String): Found? {
         val locale = prefs.content().home.locale
         val m = tmdbKey.find(key) ?: return Found(key, "", null, 0, null, locale)
         val type = if (m.groupValues[1] == "m") "movie" else "tv"
-        // With the images that carry no text (no title burned in), in TMDB's own order by votes: same request.
-        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale&append_to_response=images&include_image_language=null") }
+        // With the images in the same request, in TMDB's own order by votes: backdrops without text, and the
+        // title logos in the viewer's language or English.
+        val lang = locale.substringBefore('-')
+        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale&append_to_response=images&include_image_language=null,$lang,en") }
         if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") Found(key, "", null, 0, null, locale) else null
         val o = r.getOrNull() ?: return Found(key, "", null, 0, null, locale)
         // No description in the viewer's language and none from the provider: TMDB's English one.
@@ -243,8 +255,10 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         return Found(
             key = key,
             poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty(),
-            backdrop = (o.obj("images")?.list("backdrops")?.firstNotNullOfOrNull { it.asObj()?.str("file_path")?.takeIf { p -> p.isNotBlank() } }
+            backdrop = (o.obj("images")?.list("backdrops")?.mapNotNull { it.asObj() }
+                ?.firstNotNullOfOrNull { b -> b.str("file_path")?.takeIf { b.str("iso_639_1") == null && it.isNotBlank() } }
                 ?: o.str("backdrop_path")?.takeIf { it.isNotBlank() })?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            logo = titleLogo(o.obj("images")?.list("logos").orEmpty().mapNotNull { it.asObj() }, lang),
             genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
             plot = plot?.take(1200),
             locale = locale,
@@ -256,7 +270,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     private suspend fun store(found: List<Found>): Int {
         if (found.isEmpty()) return 0
         val at = System.currentTimeMillis()
-        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, at) } }
+        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, f.logo, at) } }
         return found.size
     }
 
