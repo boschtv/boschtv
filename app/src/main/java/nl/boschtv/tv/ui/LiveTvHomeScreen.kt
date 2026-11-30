@@ -35,9 +35,10 @@ private data class LiveHomeRail(
     val title: Int,
     val channels: List<ChannelEntity> = emptyList(),
     val events: List<LiveHighlight> = emptyList(),
+    val actionIds: Set<String> = emptySet(),
 ) {
     fun contains(key: String?): Boolean = key != null && when (id) {
-        "guide" -> key.startsWith("guide/")
+        "guide" -> key.startsWith("guide/") && key.substringAfter('/') in actionIds
         else -> channels.any { key == "$id/${it.id}" } || events.any { key == "$id/${it.id}" }
     }
 }
@@ -59,25 +60,40 @@ fun LiveTvHomeScreen(focus: FocusRequester, active: Boolean = true, onDeep: (Boo
     var rowsFocused by remember(state) { mutableStateOf(false) }
     val rowFocus = remember(state) { mutableMapOf<String, FocusRequester>() }
     val rails = remember(state.continuations, state.favorites, state.dutch, state.sports, state.recent,
-        state.now, state.topNow, state.upcoming, state.genres, state.scores, state.clockMs) {
-        val allEvents = state.now + state.upcoming
-        val football = liveTopicEvents(allEvents, state.scores, LiveSportTopic.FOOTBALL, state.clockMs)
-        val formulaOne = liveTopicEvents(allEvents, state.scores, LiveSportTopic.FORMULA_ONE, state.clockMs)
+        state.now, state.topNow, state.upcoming, state.genres, state.sportSchedules, state.sportProgrammes, state.clockMs) {
+        val football = state.sportSchedules[LiveSportTopic.FOOTBALL]
+        val formulaOne = state.sportSchedules[LiveSportTopic.FORMULA_ONE]
+        val scheduledSports = (football?.upcoming.orEmpty() + formulaOne?.upcoming.orEmpty())
+            .mapTo(HashSet()) { it.channel.id to it.programme.stop }
+        val upcoming = (state.upcoming + state.genres.flatMap { it.events })
+            .filter { it.programme.start > state.clockMs && (it.channel.id to it.programme.stop) !in scheduledSports }
+            .distinctBy { it.id }.sortedBy { it.programme.start }.take(24)
         val currentIds = state.continuations.mapTo(HashSet()) { it.channel.id }
         val favoriteIds = state.favorites.mapTo(HashSet()) { it.id }
         val history = state.recent.filter { it.id !in currentIds && it.id !in favoriteIds }
         buildList {
             if (state.continuations.isNotEmpty()) add(LiveHomeRail("continue", R.string.live_continue,
                 channels = state.continuations.sortedByDescending { it.watchedAt }.take(8).map { it.channel }))
-            add(LiveHomeRail("guide", R.string.tv_guide))
             if (state.favorites.isNotEmpty()) add(LiveHomeRail("favorites", R.string.live_favorite_channels, channels = state.favorites))
+            add(LiveHomeRail("guide", R.string.tv_guide, actionIds = buildSet {
+                addAll(listOf("all", "dutch", "yours"))
+                if (!football?.live.isNullOrEmpty() || !football?.upcoming.isNullOrEmpty()) add("football")
+                if (!formulaOne?.live.isNullOrEmpty() || !formulaOne?.upcoming.isNullOrEmpty()) add("f1")
+                if (state.sports.isNotEmpty()) add("sports")
+            }))
+            if (!football?.live.isNullOrEmpty()) add(LiveHomeRail("football", R.string.live_football_now, events = football!!.live))
+            if (!formulaOne?.live.isNullOrEmpty()) add(LiveHomeRail("f1", R.string.live_f1_now, events = formulaOne!!.live))
             if (state.dutch.isNotEmpty()) add(LiveHomeRail("dutch", R.string.live_dutch, channels = state.dutch))
             if (state.topNow.isNotEmpty()) add(LiveHomeRail("recommended", R.string.live_recommended, events = state.topNow))
             if (state.sports.isNotEmpty()) add(LiveHomeRail("sports", R.string.live_sports_channels, channels = state.sports))
-            if (football.isNotEmpty()) add(LiveHomeRail("football", R.string.live_football_row, events = football))
-            if (formulaOne.isNotEmpty()) add(LiveHomeRail("f1", R.string.live_f1_row, events = formulaOne))
-            state.genres.forEach { row -> if (row.events.isNotEmpty()) add(LiveHomeRail("genre-${row.genre}", row.genre.label(), events = row.events.take(24))) }
-            if (state.upcoming.isNotEmpty()) add(LiveHomeRail("upcoming", R.string.live_upcoming, events = state.upcoming))
+            if (state.sportProgrammes.isNotEmpty()) add(LiveHomeRail("sports-programmes", R.string.live_sports_programmes, events = state.sportProgrammes))
+            state.genres.forEach { row ->
+                val current = row.events.filter { it.programme.start <= state.clockMs && it.programme.stop > state.clockMs }.take(24)
+                if (current.isNotEmpty()) add(LiveHomeRail("genre-${row.genre}", row.genre.label(), events = current))
+            }
+            if (!football?.upcoming.isNullOrEmpty()) add(LiveHomeRail("football-upcoming", R.string.live_football_upcoming, events = football!!.upcoming))
+            if (!formulaOne?.upcoming.isNullOrEmpty()) add(LiveHomeRail("f1-upcoming", R.string.live_f1_upcoming, events = formulaOne!!.upcoming))
+            if (upcoming.isNotEmpty()) add(LiveHomeRail("upcoming", R.string.live_upcoming, events = upcoming))
             if (history.isNotEmpty()) add(LiveHomeRail("history", R.string.live_history, channels = history))
         }
     }
@@ -141,6 +157,7 @@ fun LiveTvHomeScreen(focus: FocusRequester, active: Boolean = true, onDeep: (Boo
                                 Box(Modifier.focusRequester(rowFirst).focusGroup()) {
                                     when {
                                         rail.id == "guide" -> LiveGuideShortcuts(
+                                            availableRows = rails.mapTo(HashSet()) { it.id },
                                             first = if (index == 0) first else null, restore = rowRestore,
                                             onFocus = { id -> lastRow = rail.id; lastId[0] = "guide/$id"; event.value = null; channel.value = null },
                                             onJump = { id ->
@@ -180,8 +197,9 @@ fun LiveTvHomeScreen(focus: FocusRequester, active: Boolean = true, onDeep: (Boo
 private fun LiveScreenHero(state: LiveHomeState, channel: State<ChannelEntity?>, event: State<LiveHighlight?>, active: Boolean, deep: Boolean) {
     val selected = event.value
     val refreshed = selected?.let { previous ->
-        val latest = sequenceOf(state.now, state.upcoming, state.topNow).flatMap { it.asSequence() }
+        val latest = sequenceOf(state.now, state.upcoming, state.topNow, state.sportProgrammes).flatMap { it.asSequence() }
             .firstOrNull { it.id == previous.id }
+            ?: state.sportSchedules.values.asSequence().flatMap { (it.live + it.upcoming).asSequence() }.firstOrNull { it.id == previous.id }
             ?: state.genres.asSequence().flatMap { it.events.asSequence() }.firstOrNull { it.id == previous.id }
             ?: previous
         val programme = state.programmes[latest.channel.id]?.firstOrNull { it.start == latest.programme.start } ?: latest.programme
@@ -191,19 +209,23 @@ private fun LiveScreenHero(state: LiveHomeState, channel: State<ChannelEntity?>,
         ?: state.dutch.firstOrNull() ?: state.sports.firstOrNull(), refreshed, active, deep)
 }
 
-private data class GuideShortcut(val id: String, val title: Int, val filter: String? = null, val target: String? = null)
-private val guideShortcuts = listOf(
-    GuideShortcut("all", R.string.tv_guide),
-    GuideShortcut("yours", R.string.live_your_channels, "yours"),
-    GuideShortcut("dutch", R.string.live_dutch, "dutch"),
-    GuideShortcut("sports", R.string.live_sports, "sports"),
-    GuideShortcut("football", R.string.live_football, "sports", "football"),
-    GuideShortcut("f1", R.string.live_f1, "sports", "f1"),
-)
+private data class GuideShortcut(val id: String, val title: Int, val filter: String? = null, val target: String? = null, val upcoming: Boolean = false)
 
 @Composable
-private fun LiveGuideShortcuts(first: FocusRequester?, restore: FocusRequester?, onFocus: (String) -> Unit, onJump: (String) -> Boolean) {
+private fun LiveGuideShortcuts(availableRows: Set<String>, first: FocusRequester?, restore: FocusRequester?, onFocus: (String) -> Unit, onJump: (String) -> Boolean) {
     val context = LocalContext.current
+    val guideShortcuts = remember(availableRows) {
+        buildList {
+            add(GuideShortcut("all", R.string.tv_guide))
+            if ("football" in availableRows) add(GuideShortcut("football", R.string.live_football_now, target = "football"))
+            else if ("football-upcoming" in availableRows) add(GuideShortcut("football", R.string.live_football_upcoming, target = "football-upcoming", upcoming = true))
+            if ("f1" in availableRows) add(GuideShortcut("f1", R.string.live_f1_now, target = "f1"))
+            else if ("f1-upcoming" in availableRows) add(GuideShortcut("f1", R.string.live_f1_upcoming, target = "f1-upcoming", upcoming = true))
+            if ("sports" in availableRows) add(GuideShortcut("sports", R.string.live_sports_channels, target = "sports"))
+            add(GuideShortcut("dutch", R.string.live_dutch, filter = "dutch"))
+            add(GuideShortcut("yours", R.string.live_your_channels, filter = "yours"))
+        }
+    }
     Column(Modifier.fillMaxWidth()) {
         LiveRowTitle(R.string.tv_guide)
         RingRow(guideShortcuts.size, false, WIDE_W, 84.dp, ROW_PAD_TOP.dp) { ring ->
@@ -213,7 +235,8 @@ private fun LiveGuideShortcuts(first: FocusRequester?, restore: FocusRequester?,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     itemsIndexed(guideShortcuts, key = { _, item -> item.id }) { index, item ->
                         Tile(onClick = {
-                            if (item.target == null || !onJump(item.target)) Playback.live(context, guide = true, guideFilter = item.filter)
+                            if (item.target != null) onJump(item.target)
+                            else Playback.live(context, guide = true, guideFilter = item.filter)
                         }, modifier = (if (index == 0 && first != null) Modifier.focusRequester(first) else Modifier)
                             .ringEntry(ring, index, restore).railEdge(index, guideShortcuts.size).width(WIDE_W).height(84.dp),
                             onFocus = { ring.pos = index; onFocus(item.id) }, scale = 1f, ring = false) {
@@ -222,7 +245,11 @@ private fun LiveGuideShortcuts(first: FocusRequester?, restore: FocusRequester?,
                                 Icon(Icons.Rounded.DateRange, null, Modifier.size(30.dp), tint = Ink.AccentSoft)
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(stringResource(item.title), color = Ink.Text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                                    Text(stringResource(if (item.target == null) R.string.live_guide_hint else R.string.live_topic_hint),
+                                    Text(stringResource(when {
+                                        item.target == null -> R.string.live_guide_hint
+                                        item.upcoming -> R.string.live_remind
+                                        else -> R.string.live_watch_now
+                                    }),
                                         color = Ink.Soft, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                 }
                             }

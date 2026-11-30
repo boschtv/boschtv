@@ -31,19 +31,33 @@ private val otherSport = Regex("\\b(?:rugby|cricket|darts|tennis|basketball|bask
 private val football = Regex("\\b(?:voetbal|football|soccer|eredivisie|eerste divisie|keuken kampioen divisie|premier league|champions league|europa league|conference league|uefa|fifa|bundesliga|la liga|laliga|serie a|ligue 1|fa cup|carabao cup|knvb)\\b")
 
 /** Each Home sport rail contains playable broadcasts now and reminders for the coming day. */
+data class LiveTopicSchedule(val live: List<LiveHighlight>, val upcoming: List<LiveHighlight>)
+
+fun liveTopicSchedule(
+    events: List<LiveHighlight>, scores: List<SportScore>, topic: LiveSportTopic, now: Long,
+): LiveTopicSchedule {
+    val matcher = sportsScoreMatcher(scores)
+    val live = ArrayList<LiveHighlight>()
+    val upcoming = ArrayList<LiveHighlight>()
+    events.distinctBy { it.id }.forEach { event ->
+        val score = matcher.match(event.programme)
+        if (!topic.accepts(event.programme, score)) return@forEach
+        when (sportsEventStatus(event.programme, score, now)) {
+            SportsEventStatus.LIVE -> live.add(event)
+            SportsEventStatus.UPCOMING -> upcoming.add(if (score != null && score.starts > event.programme.start)
+                event.copy(programme = event.programme.copy(start = score.starts)) else event)
+            null -> Unit
+        }
+    }
+    return LiveTopicSchedule(live.sortedByDescending { it.priority }, upcoming.sortedBy { it.programme.start })
+}
+
 fun liveTopicEvents(
     events: List<LiveHighlight>,
     scores: List<SportScore>,
     topic: LiveSportTopic,
     now: Long,
 ): List<LiveHighlight> {
-    val matcher = sportsScoreMatcher(scores)
-    return events.asSequence()
-        .filter { it.programme.stop > now && it.programme.start <= now + 24 * 3600_000L }
-        .filter { topic.accepts(it.programme, matcher.match(it.programme)) }
-        .distinctBy { it.id }
-        .sortedWith(compareBy<LiveHighlight> { it.programme.start > now }
-            .thenBy { if (it.programme.start <= now) -it.priority.toLong() else it.programme.start }
-            .thenBy { it.programme.start })
-        .toList()
+    val schedule = liveTopicSchedule(events, scores, topic, now)
+    return schedule.live + schedule.upcoming
 }

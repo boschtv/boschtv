@@ -10,7 +10,7 @@ import org.junit.Test
 class LiveHighlightSourcesTest {
     private fun channel(id: Long, name: String, guide: String? = null) =
         ChannelEntity(id, name, "", null, "sports", guide, id.toInt(), id.toInt(), false, 1)
-    private fun programme(id: Long, start: Long = 1000) = ProgrammeEntity(id, start, 5000, "Champions League: Ajax - PSV", null)
+    private fun programme(id: Long, start: Long = 1000) = ProgrammeEntity(id, start, 5000, "Live Champions League: Ajax - PSV", null)
 
     @Test fun familiarDutchCoverageWinsOverProviderOrderAndPropagatesAcrossQualities() {
         val channels = listOf(channel(1, "Ziggo Sport 1", "ziggo1.nl"), channel(2, "ESPN 1 HD", "espn1.nl"), channel(3, "ESPN 1 4K", "espn1.nl"))

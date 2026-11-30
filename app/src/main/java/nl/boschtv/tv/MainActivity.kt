@@ -62,6 +62,7 @@ import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.HomeDestination
 import nl.boschtv.tv.data.homeDestination
 import nl.boschtv.tv.data.isHomeTabVisible
+import nl.boschtv.tv.data.orderedHomeTabs
 import nl.boschtv.tv.ui.LiveTvHomeScreen
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.SyncState
@@ -277,7 +278,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             }
             } }
             androidx.compose.animation.AnimatedVisibility(!barHidden, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-                Box { TopBar(tab, if (tab == Tab.LIVE) null else scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> tab = t; if (t == Tab.LIVE) scope = null } }
+                Box { TopBar(tab, if (tab == Tab.LIVE) null else scope, profile, content, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> tab = t; if (t == Tab.LIVE) scope = null } }
             }
         }
         layers.forEachIndexed { i, layer ->
@@ -313,15 +314,17 @@ private fun Modifier.gate(open: Boolean): Modifier =
     focusProperties { enter = { if (open) FocusRequester.Default else FocusRequester.Cancel } }.focusGroup()
 
 @Composable
-private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.db.ProfileEntity, enabled: Boolean, updateWaiting: Boolean, onScope: () -> Unit, onProfile: () -> Unit, onSelect: (Tab) -> Unit) {
+private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.db.ProfileEntity, content: FocusRequester, enabled: Boolean, updateWaiting: Boolean, onScope: () -> Unit, onProfile: () -> Unit, onSelect: (Tab) -> Unit) {
     val tabFocus = remember { Tab.entries.associateWith { FocusRequester() } }
     val firstItem = remember { FocusRequester() }
     val lastItem = remember { FocusRequester() }
-    val homes = if (profile.homeDestination == HomeDestination.LIVE) listOf(Tab.LIVE, Tab.HOME) else listOf(Tab.HOME, Tab.LIVE)
-    val optional = listOf(Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.KIDS, Tab.MYLIST)
-        .filter { profile.isHomeTabVisible(it.name.lowercase()) }
-    val menu = listOf(Tab.SEARCH) + homes + optional + Tab.SETTINGS
-    val current = tabFocus.getValue(selected.takeIf { it in menu } ?: homes.first())
+    val rootTab = if (profile.homeDestination == HomeDestination.LIVE) Tab.LIVE else Tab.HOME
+    val destinations = profile.orderedHomeTabs.mapNotNull { key -> when (key) {
+        "vod" -> Tab.HOME; "live" -> Tab.LIVE; "movies" -> Tab.MOVIES; "series" -> Tab.SERIES
+        "genres" -> Tab.GENRES; "kids" -> Tab.KIDS; "mylist" -> Tab.MYLIST; else -> null
+    } }
+    val menu = listOf(Tab.SEARCH) + destinations + Tab.SETTINGS
+    val current = tabFocus.getValue(selected.takeIf { it in menu } ?: rootTab)
     // Geometry alone can jump to pinned Settings before an off-screen tab. Explicit neighbors keep
     // every tab reachable; horizontalScroll brings the requested tab into view as focus moves.
     fun at(t: Tab): Modifier {
@@ -336,6 +339,14 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
     Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.3f), Color.Transparent))))
     Row(
         Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 20.dp)
+            .onPreviewKeyEvent { event ->
+                val key = event.nativeKeyEvent
+                if (key.action == android.view.KeyEvent.ACTION_DOWN && key.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                    // Rows may still be loading; stay on the menu until their requester is attached.
+                    runCatching { content.requestFocus() }
+                    true
+                } else false
+            }
             // Coming up from the page: land on the page's own menu item, not on whatever sits above the tile.
             .focusProperties { enter = { if (enabled) current else FocusRequester.Cancel } }.focusGroup(),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -347,9 +358,9 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         // Long translated labels remain reachable with the remote; Settings and profile stay pinned.
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (t in homes + optional) {
+            for (t in destinations) {
                 androidx.compose.runtime.key(t) {
-                    NavItem(stringResource(t.label), selected == t, modifier = at(t)) { onSelect(t) }
+                    NavItem(stringResource(if (t == rootTab) R.string.tab_home else t.label), selected == t, modifier = at(t)) { onSelect(t) }
                 }
             }
         }

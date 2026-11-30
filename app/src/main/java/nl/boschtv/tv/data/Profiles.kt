@@ -65,6 +65,14 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
         }
     }
 
+    suspend fun moveHomeTab(profileId: Long, key: String, direction: Int) = withContext(Dispatchers.IO) {
+        if (direction !in listOf(-1, 1) || key !in ProfileHome.menuTabs) return@withContext
+        db.withTransaction {
+            val profile = dao.get(profileId) ?: return@withTransaction
+            dao.setMenuOrder(profileId, ProfileHome.moveTab(profile.menuOrder, profile.homeDestination, key, direction))
+        }
+    }
+
     /** Removes a profile and everything it watched, saved and rated. The last profile cannot go. */
     suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
         if (dao.count() <= 1) return@withContext

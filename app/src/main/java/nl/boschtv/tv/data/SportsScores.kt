@@ -69,7 +69,7 @@ class SportsScores {
 /** Index one feed snapshot by broadcast time and memoize identical listings across quality copies. */
 internal class SportsScoreMatcher(scores: List<SportScore>) {
     private val ordered = scores.sortedBy { it.starts }
-    private data class Key(val title: String, val description: String?, val start: Long, val stop: Long)
+    private data class Key(val title: String, val description: String?, val start: Long, val stop: Long, val categories: String?)
     private data class Result(val score: SportScore?)
     private val results = ConcurrentHashMap<Key, Result>()
     private val folded = ConcurrentHashMap<String, String>()
@@ -90,7 +90,7 @@ internal class SportsScoreMatcher(scores: List<SportScore>) {
 
     fun match(programme: ProgrammeEntity): SportScore? {
         if (ordered.isEmpty()) return null
-        val key = Key(programme.title, programme.description, programme.start, programme.stop)
+        val key = Key(programme.title, programme.description, programme.start, programme.stop, programme.categories)
         results[key]?.let { return it.score }
         val from = lowerBound(programme.start - 30 * 60_000L)
         val to = lowerBound(programme.stop)
@@ -103,7 +103,7 @@ internal class SportsScoreMatcher(scores: List<SportScore>) {
     private fun find(programme: ProgrammeEntity, candidates: List<SportScore>): SportScore? {
         val title = fold(programme.title)
         val description = fold(programme.description.orEmpty())
-        if (isSportsRecapFolded(title) || isSportsRecapFolded(description)) return null
+        if (isSportsEventExcluded(programme)) return null
         val titleMatches = candidates.filter { matchesScoreFolded(it, title, programme.start, programme.stop) }
         if (titleMatches.isNotEmpty()) return titleMatches.singleOrNull()
         if (description.isBlank()) return null
@@ -132,7 +132,7 @@ fun matchesScore(score: SportScore, title: String, start: Long, stop: Long): Boo
 }
 
 private fun matchesScoreFolded(score: SportScore, folded: String, start: Long, stop: Long): Boolean {
-    if (isSportsRecapFolded(folded)) return false
+    if (isSportsRecapFolded(folded) || isSportsStudioFolded(folded)) return false
     if (score.starts < start - 30 * 60_000L || score.starts >= stop) return false
     if (score.session != null) {
         val type = f1SessionFolded(folded) ?: return false
@@ -143,7 +143,8 @@ private fun matchesScoreFolded(score: SportScore, folded: String, start: Long, s
     return score.matchTeams.all { aliases -> aliases.any { alias -> alias in text } }
 }
 
-private val f1Words = Regex("\\b(f1|formula 1|formule 1|grand prix)\\b")
+private val f1Words = Regex("\\b(f1|formula ?1|formule ?1|formula one)\\b")
+private val otherRacingWords = Regex("\\b(?:motogp|moto ?[23e]|superbike|wsbk|formula ?[234e]|formule ?[234e]|indycar|nascar)\\b")
 private val practice1 = Regex("\\b(fp1|vt1)\\b|(?:practice|training) ?1")
 private val practice2 = Regex("\\b(fp2|vt2)\\b|(?:practice|training) ?2")
 private val practice3 = Regex("\\b(fp3|vt3)\\b|(?:practice|training) ?3")
@@ -152,7 +153,7 @@ private val raceWords = Regex("\\b(race|wedstrijd)\\b")
 /** Session type plus a narrow start window prevents qualifying scores appearing on a race replay. */
 fun f1Session(title: String): String? = f1SessionFolded(Titles.fold(title))
 private fun f1SessionFolded(s: String): String? {
-    if (eventPriorityFolded(s) == 0 || !f1Words.containsMatchIn(s)) return null
+    if (isSportsRecapFolded(s) || isSportsStudioFolded(s) || otherRacingWords.containsMatchIn(s) || !f1Words.containsMatchIn(s)) return null
     return when {
         "sprint" in s && ("qual" in s || "kwal" in s || "shootout" in s) -> "SQ"
         "sprint" in s -> "Sprint"
