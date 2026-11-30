@@ -142,6 +142,9 @@ interface ChannelDao {
     @Query("DELETE FROM programmes WHERE channelId IN (:ids)") suspend fun clearProgrammesOf(ids: List<Long>)
     @Query("DELETE FROM programmes WHERE stop < :before") suspend fun pruneProgrammes(before: Long)
 
+    @Query("SELECT * FROM programmes WHERE stop > :now AND start < :until ORDER BY start LIMIT 15000")
+    suspend fun window(now: Long, until: Long): List<ProgrammeEntity>
+
     /** Programmes whose title contains [q] and that have not ended yet, soonest first. */
     @Query("SELECT p.channelId AS channelId, c.name AS channelName, c.logo AS logo, p.start AS start, p.stop AS stop, p.title AS title " +
         "FROM programmes p JOIN channels c ON c.id = p.channelId " +

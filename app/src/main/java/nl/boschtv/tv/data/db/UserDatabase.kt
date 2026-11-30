@@ -2,6 +2,7 @@ package nl.boschtv.tv.data.db
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
@@ -87,9 +88,24 @@ object ContentIds {
     }
 }
 
+@Entity(tableName = "recent_channels", primaryKeys = ["profileId", "channel"])
+data class RecentChannelEntity(
+    val profileId: Long,
+    val channel: String,
+    val epgId: String?,
+    val watchedAt: Long,
+    @ColumnInfo(defaultValue = "0") val watchedMs: Long = 0,
+)
+
 /** Everything here belongs to one profile: every query takes its id. */
 @Dao
 interface LibraryDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun watchedChannel(row: RecentChannelEntity)
+    @Query("SELECT * FROM recent_channels WHERE profileId = :profile ORDER BY watchedAt DESC LIMIT 20") suspend fun recentChannels(profile: Long): List<RecentChannelEntity>
+    @Query("DELETE FROM recent_channels WHERE profileId = :profile") suspend fun clearRecentChannels(profile: Long)
+    @Query("DELETE FROM recent_channels WHERE profileId = :profile AND channel = :channel") suspend fun removeRecentChannel(profile: Long, channel: String)
+    @Query("DELETE FROM recent_channels WHERE profileId = :profile AND channel NOT IN (SELECT channel FROM recent_channels WHERE profileId = :profile ORDER BY watchedAt DESC LIMIT 20)") suspend fun trimRecentChannels(profile: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(p: ProgressEntity)
     @Query("SELECT * FROM progress WHERE profileId = :profile AND contentId = :id") suspend fun progress(profile: Long, id: String): ProgressEntity?
     @Query("SELECT * FROM progress WHERE profileId = :profile AND titleKey = :key") suspend fun progressOf(profile: Long, key: String): List<ProgressEntity>
@@ -134,8 +150,8 @@ interface ProfileDao {
  * version is in `app/schemas`), and nothing here is tied to the IPTV provider or cleared on logging out.
  */
 @Database(
-    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class],
-    version = 1,
+    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, RecentChannelEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -147,6 +163,16 @@ abstract class UserDatabase : RoomDatabase() {
 
         fun create(context: Context): UserDatabase =
             Room.databaseBuilder(context, UserDatabase::class.java, NAME)
+                .addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `recent_channels` (`profileId` INTEGER NOT NULL, `channel` TEXT NOT NULL, `epgId` TEXT, `watchedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `channel`))")
+                    }
+                }, object : androidx.room.migration.Migration(2, 3) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        // Old records prove only that a channel was opened, not how long it played.
+                        db.execSQL("ALTER TABLE `recent_channels` ADD COLUMN `watchedMs` INTEGER NOT NULL DEFAULT 0")
+                    }
+                })
                 .addCallback(object : Callback() {
                     // The very first time: bring along what earlier versions kept in the catalog database.
                     override fun onCreate(db: SupportSQLiteDatabase) {

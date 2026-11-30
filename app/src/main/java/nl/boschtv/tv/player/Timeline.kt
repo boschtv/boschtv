@@ -4,6 +4,7 @@ import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,6 +52,7 @@ import kotlinx.coroutines.delay
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.ui.Ink
+import nl.boschtv.tv.ui.rememberContainer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -65,12 +67,19 @@ const val SPAN = 150 * 60_000L
 
 fun floorHalfHour(ms: Long) = ms - Math.floorMod(ms, HALF_HOUR)
 
+enum class GuideFilter(val label: Int) {
+    YOURS(R.string.live_your_channels), DUTCH(R.string.live_dutch), SPORTS(R.string.live_sports), ALL(R.string.all_channels)
+}
+
 /**
  * State of the timeline guide. The remote never moves between the programme blocks themselves:
  * the selection is a channel row plus a moment in time, and the blocks are drawn from that. Moving
  * up and down keeps the moment, so you land on whatever is on at the same time on the next channel.
  */
 class TimelineUi {
+    var filter by mutableStateOf(GuideFilter.YOURS)
+    var filterCursor by mutableIntStateOf(0)
+    var filtersFocused by mutableStateOf(false)
     var row by mutableIntStateOf(0)
     var cursor by mutableLongStateOf(0L)
     var windowStart by mutableLongStateOf(0L)
@@ -84,6 +93,7 @@ class TimelineUi {
         windowStart = floorHalfHour(now - 15 * 60_000L)   // a little of what just ended stays in view
         earliest = floorHalfHour(now - 60 * 60_000L)   // the guide keeps the last hour
         note = null
+        filtersFocused = false
         programmes.clear()
     }
 
@@ -155,7 +165,7 @@ private fun segments(list: List<ProgrammeEntity>): List<Segment> {
     return out
 }
 
-/** Channels down the side, time along the top, a line at "now". The live picture keeps playing top right. */
+/** Channels down the side, time along the top; artwork always describes the selected programme. */
 @Composable
 fun Timeline(
     t: TimelineUi,
@@ -163,27 +173,35 @@ fun Timeline(
     listName: String,
     playing: Long?,
     load: suspend (ChannelEntity) -> List<ProgrammeEntity>,
+    onFilter: (GuideFilter) -> Unit,
 ) {
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(20_000); value = System.currentTimeMillis() } }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (t.row - 2).coerceAtLeast(0))
-    LaunchedEffect(t.row) {
+    LaunchedEffect(t.row, t.filter) {
         val target = (t.row - 2).coerceAtLeast(0)
         if (abs(listState.firstVisibleItemIndex - target) > 6) listState.scrollToItem(target) else listState.animateScrollToItem(target)
     }
     val ch = channels.getOrNull(t.row)
     val sel = t.selected(channels)
+    val artwork = nl.boschtv.tv.ui.rememberProgrammeImage(ch?.id, sel)
 
-    Column(Modifier.fillMaxSize()) {
-        // ---- the selected programme, over the live picture
+    Column(Modifier.fillMaxSize().background(Ink.Bg)) {
+        // ---- the selected programme. Browsing an upcoming show never tunes its channel.
         Box(
-            Modifier.fillMaxWidth().weight(0.4f)
-                .background(Brush.horizontalGradient(0f to Ink.Bg, 0.42f to Ink.Bg.copy(alpha = 0.92f), 0.72f to Color.Transparent)),
+            Modifier.fillMaxWidth().weight(0.38f),
         ) {
-            Column(Modifier.fillMaxWidth(0.56f).padding(start = 48.dp, top = 30.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (ch != null) Text("${t.row + 1}   ${ch.name}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.46f).fillMaxHeight().background(Ink.Surface)) {
+                if (artwork != null) AsyncImage(artwork, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else if (!ch?.logo.isNullOrBlank()) AsyncImage(ch?.logo, null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.45f).fillMaxHeight(0.5f))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Ink.Bg, Color.Transparent))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Ink.Bg))))
+            }
+            Column(Modifier.fillMaxWidth(0.6f).padding(start = 48.dp, top = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (ch != null) Text("${t.row + 1}   ${nl.boschtv.tv.data.LiveChannels.name(ch.name)}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (sel != null) {
                     val live = sel.start <= now && sel.stop > now
-                    Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val mins = (sel.stop - sel.start) / 60_000
                     Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), nl.boschtv.tv.ui.duration(mins * 60)) + if (live) stringResource(R.string.min_left, nl.boschtv.tv.ui.duration((sel.stop - now) / 60_000 * 60)) else "",
                         style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
@@ -191,7 +209,7 @@ fun Timeline(
                         val f = ((now - sel.start).toFloat() / (sel.stop - sel.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                         Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
                     }
-                    sel.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                    sel.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 } else if (ch != null) {
                     Text(stringResource(if (ch.id !in t.programmes) R.string.guide_loading else R.string.no_guide_now), style = MaterialTheme.typography.headlineSmall, color = Ink.Soft)
                 }
@@ -207,8 +225,23 @@ fun Timeline(
             }
         }
 
+        Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 28.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            GuideFilter.entries.forEach { filter ->
+                val focused = t.filtersFocused && t.filterCursor == filter.ordinal
+                val selected = t.filter == filter
+                Box(Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (focused) Ink.Text else if (selected) Ink.Accent else Ink.Surface)
+                    .clickable { onFilter(filter); t.filtersFocused = false }
+                    .padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Text(stringResource(filter.label), style = MaterialTheme.typography.titleSmall,
+                        color = if (focused) Ink.Bg else Ink.Text)
+                }
+            }
+            Text("${channels.size}", style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
+        }
+
         // ---- the grid
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(0.6f).background(Ink.Bg).padding(start = 40.dp, end = 28.dp, top = 6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(0.62f).background(Ink.Bg).padding(start = 40.dp, end = 28.dp, top = 6.dp)) {
             val chW = 214.dp
             val perMin: Dp = (maxWidth - chW) / (SPAN / 60_000f)
             fun x(ms: Long): Dp = perMin * ((ms - t.windowStart) / 60_000f)
@@ -232,8 +265,10 @@ fun Timeline(
                     contentPadding = PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     itemsIndexed(channels, key = { _, c -> c.id }) { i, c ->
-                        ChannelRow(t, c, i + 1, i == t.row, c.id == playing, chW, perMin, now, load)
+                        ChannelRow(t, c, i + 1, i == t.row && !t.filtersFocused, c.id == playing, chW, perMin, now, load)
                     }
+                    if (channels.isEmpty()) item { Text(stringResource(R.string.no_channels), color = Ink.Muted,
+                        style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 24.dp)) }
                 }
             }
             // now line, over the blocks
@@ -261,7 +296,7 @@ private fun ChannelRow(
         ) {
             Text("$number", style = MaterialTheme.typography.titleSmall, color = if (playing) Ink.AccentSoft else Ink.Muted, modifier = Modifier.width(34.dp), maxLines = 1)
             if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(40.dp, 26.dp))
-            Text(ch.name, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(nl.boschtv.tv.data.LiveChannels.name(ch.name), style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {

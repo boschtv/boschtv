@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ class Prefs(private val context: Context) {
         val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_4_at")
         val LAST_TRENDS = longPreferencesKey("last_trends")
         val LAST_GUIDE = longPreferencesKey("last_guide")
+        val GUIDE_FORMAT = intPreferencesKey("guide_format")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
         val LAST_GROUP = stringPreferencesKey("last_group")
         val LIVE_EXT = stringPreferencesKey("live_ext")
@@ -47,6 +49,7 @@ class Prefs(private val context: Context) {
         val SERVER_ZONE = stringPreferencesKey("server_zone")
         val PREVIEWS = booleanPreferencesKey("previews")
         val PREVIEW_SOUND = booleanPreferencesKey("preview_sound")
+        val HOME_ORDER = stringPreferencesKey("home_order")
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
@@ -133,6 +136,15 @@ class Prefs(private val context: Context) {
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
 
+    /** Home's row order. Shared across subscriptions; mixed is the default for existing installs too. */
+    val homeOrder: Flow<String> = context.store.data.map {
+        it[K.HOME_ORDER]?.takeIf { order -> order in listOf("mixed", "live", "movies") } ?: "mixed"
+    }.distinctUntilChanged()
+    suspend fun setHomeOrder(order: String) = context.store.edit {
+        require(order in listOf("mixed", "live", "movies"))
+        it[K.HOME_ORDER] = order
+    }
+
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()
     suspend fun setSleepCheck(on: Boolean) = context.store.edit { it[K.SLEEP_CHECK] = on }
@@ -195,8 +207,11 @@ class Prefs(private val context: Context) {
     suspend fun lastTrends(): Long = context.store.data.first()[K.LAST_TRENDS] ?: 0L
     suspend fun markTrends() = context.store.edit { it[K.LAST_TRENDS] = System.currentTimeMillis() }
 
-    suspend fun lastGuide(): Long = context.store.data.first()[K.LAST_GUIDE] ?: 0L
-    suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
+    suspend fun lastGuide(): Long = context.store.data.first().let { if (it[K.GUIDE_FORMAT] == 1) it[K.LAST_GUIDE] ?: 0L else 0L }
+    suspend fun markGuide() = context.store.edit {
+        it[K.LAST_GUIDE] = System.currentTimeMillis()
+        it[K.GUIDE_FORMAT] = 1 // Programme artwork is imported; older cached guides refresh once.
+    }
     /** The guide download was cut off because something started playing: it is due again. */
     suspend fun unmarkGuide() = context.store.edit { it.remove(K.LAST_GUIDE) }
 
