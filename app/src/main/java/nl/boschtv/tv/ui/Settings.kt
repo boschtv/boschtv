@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -38,7 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
@@ -267,13 +271,22 @@ private fun ProfileMenuSettings(profile: nl.boschtv.tv.data.db.ProfileEntity) {
                 for (direction in listOf(-1, 1)) {
                     val enabled = if (direction < 0) index > 1 else index < order.lastIndex
                     val requester = if (direction < 0) movers.getValue(key).first else movers.getValue(key).second
-                    Pill(stringResource(if (direction < 0) R.string.profile_menu_move_up else R.string.profile_menu_move_down), {
+                    Tile({
                         if (enabled) {
                             moved = key to direction
                             scope.launch { c.profiles.moveHomeTab(profile.id, key, direction) }
                         }
-                    }, Modifier.width(104.dp).focusRequester(requester).focusProperties { canFocus = enabled }.alpha(if (enabled) 1f else 0.35f),
-                        selected = true)
+                    }, Modifier.size(40.dp).focusRequester(requester).focusProperties { canFocus = enabled }
+                        .semantics { if (!enabled) disabled() }.alpha(if (enabled) 1f else 0.35f),
+                        scale = 1f, color = Ink.SurfaceHi) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (direction < 0) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = stringResource(if (direction < 0) R.string.profile_menu_move_up else R.string.profile_menu_move_down),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -22,8 +22,8 @@
     <string name="profile_home_scope">Home settings for %1$s</string>
     <string name="profile_home_default">Start page</string>
     <string name="profile_home_default_hint">Choose what opens as Home for this profile. Home stays first in the menu.</string>
-    <string name="profile_live_top10">Top 10 Live on Movies &amp; series</string>
-    <string name="profile_live_top10_hint">Add a live programme row to the movies and series home.</string>
+    <string name="profile_live_top10">Live TV picks on Movies &amp; series</string>
+    <string name="profile_live_top10_hint">Show live events and programmes from your favourites and viewing history.</string>
     <string name="profile_menu_title">Menu tabs</string>
     <string name="profile_menu_hint">Move tabs up to place them earlier in the menu, or down to place them later. Catalog tabs can be hidden. Both homes, Search and Settings remain available.</string>
     <string name="profile_menu_fixed_home">%1$s · Always first</string>
@@ -411,7 +411,7 @@
     <string name="live_sports_channels">Sports channels</string>
     <string name="live_recommended">Recommended now</string>
     <string name="live_continue">Continue watching</string>
-    <string name="live_top_picks">Top 10 Live TV now</string>
-    <string name="live_top_picks_hint">Selected from your guide and viewing history</string>
+    <string name="live_top_picks">Live TV picks</string>
+    <string name="live_top_picks_hint">Live events and picks from your favourites and viewing history</string>
     <string name="live_reality">Reality TV</string>
 </resources>

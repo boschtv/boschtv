@@ -82,7 +82,10 @@ private data class HomeLiveChannels(
     val familiarIds: Set<Long>,
 ) {
     // Build the guide index on the background enrichment path, after initial channels are visible.
-    val discovery by lazy { LiveProgrammeDiscovery(all, familiarIds, groups) }
+    val discovery by lazy {
+        val watched = recent.map { it.id } // Qualified history is already newest first.
+        LiveProgrammeDiscovery(all, favoriteIds + watched, groups, recentIds = watched, favoriteIds = favoriteIds)
+    }
 }
 
 @Composable
