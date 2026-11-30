@@ -341,4 +341,6 @@
     <string name="track_forced">yalnızca yabancı diyaloglar</string>
     <string name="more_languages">Diğer diller (%1$d)</string>
     <string name="cast">Oyuncular</string>
+    <string name="row_because_liked">%1$s hoşunuza gittiği için</string>
+    <string name="row_watch_again">Yeniden izle</string>
 </resources>

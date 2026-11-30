@@ -26,24 +26,56 @@ import nl.boschtv.tv.data.db.UserDatabase
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-/** What we have learned about one profile's taste from what was watched, liked and saved. */
+/** A title the profile liked, to suggest more like it: how much, and whether with a thumbs up. */
+class Seed(val card: Card, val weight: Float, val liked: Boolean)
+
+/**
+ * What we have learned about one profile's taste from what was watched, liked, saved and left alone.
+ * [genre] and [service] run from -1 (avoids) to 1 (favourite); see [genreAffinity] for how genres are
+ * measured against the catalog.
+ */
 class Taste(
     val genre: FloatArray,
     val service: FloatArray,
+    /** Everything started or finished: left out of the recommendation rows. */
     val watched: Set<String>,
     val disliked: Set<String>,
-    val recent: List<Card>,
+    /** What was liked most and most recently, best first: the titles "Because you watched" starts from. */
+    val seeds: List<Seed> = emptyList(),
+    /** Started and left alone, or thumbs down: what they point to counts against a title. */
+    val dropped: List<Pair<String, Float>> = emptyList(),
+    /** Films against series: 1 only films, -1 only series, 0 both alike or too little to tell. */
+    val kind: Float = 0f,
+    /** The release year liked titles centre on, and how far they spread around it; null with too little to tell. */
+    val era: Pair<Float, Float>? = null,
+    /** [genre] for what is watched in one part of the week ([daypart]); null where there is too little of it. */
+    val parts: List<FloatArray?> = List(DAYPARTS) { null },
+    /** Seen to the end a good while ago and liked: worth offering again. */
+    val again: List<String> = emptyList(),
 ) {
-    val hasHistory get() = watched.isNotEmpty()
-    fun genreScore(mask: Long): Float {
+    val hasHistory get() = watched.isNotEmpty() || seeds.isNotEmpty()
+
+    /** [part]: the part of the week it is now; taste then leans a little towards what is watched at such times. */
+    fun genreScore(mask: Long, part: Int = -1): Float {
+        val now = parts.getOrNull(part)
         var s = 0f; var n = 0
-        for (g in Genre.entries) if (mask and g.bit != 0L) { s += genre[g.ordinal]; n++ }
+        for (g in Genre.entries) if (mask and g.bit != 0L) {
+            s += if (now != null) 0.7f * genre[g.ordinal] + 0.3f * now[g.ordinal] else genre[g.ordinal]
+            n++
+        }
         return if (n == 0) 0f else s / sqrt(n.toFloat())
     }
     fun serviceScore(mask: Long): Float {
         var s = 0f
         for (v in Service.entries) if (mask and v.bit != 0L) s = maxOf(s, service[v.ordinal])
         return s
+    }
+    /** Between -1 and 1: how well a title's release year fits the years this profile watches. */
+    fun eraScore(year: Int?): Float {
+        val (mean, sd) = era ?: return 0f
+        year ?: return 0f
+        val z = (year - mean) / sd
+        return (exp(-0.5 * z * z).toFloat() * 2f - 1f).coerceIn(-1f, 1f)
     }
 }
 
@@ -230,34 +262,69 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     suspend fun taste(): Taste = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val profile = pid()
+        val zone = java.time.ZoneId.systemDefault()
+        // Per title: how much it was liked ([engagement]), when it was last watched, and whether it was finished.
+        val byTitle = LinkedHashMap<String, MutableList<ProgressEntity>>()
+        for (p in dao.recentProgress(profile, 600)) byTitle.getOrPut(p.titleKey) { ArrayList() } += p
         val weight = HashMap<String, Float>()
-        val order = ArrayList<String>()
-        for (p in dao.recentProgress(profile, 400)) {
-            val seen = if (p.finished) 1f else if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0.15f, 1f) else 0.15f
-            val recency = exp(-((now - p.updatedAt) / 86_400_000.0) / 90.0).toFloat()
-            if (p.titleKey !in weight) order += p.titleKey
-            weight[p.titleKey] = maxOf(weight[p.titleKey] ?: 0f, seen * recency)
-        }
+        byTitle.forEach { (key, rows) -> weight[key] = engagement(rows, now) }
         val ratings = dao.ratings(profile)
-        ratings.forEach { weight[it.titleKey] = if (it.liked) 2f else -1.2f }
-        dao.myList(profile).forEach { if (it !in weight) weight[it] = 0.6f }
+        // A thumb says it outright, whatever was or was not watched of it.
+        ratings.forEach { weight[it.titleKey] = if (it.liked) maxOf(weight[it.titleKey] ?: 0f, 0f) + 1.6f else -1.5f }
+        dao.myList(profile).forEach { if (it !in weight) weight[it] = 0.5f }
 
         val cards = catalog.byKeys(weight.keys.toList())
-        val g = FloatArray(Genre.entries.size)
+        val n = Genre.entries.size
+        val pos = FloatArray(n); val neg = FloatArray(n)
+        val partPos = List(DAYPARTS) { FloatArray(n) }; val partCount = IntArray(DAYPARTS)
         val s = FloatArray(Service.entries.size)
+        var films = 0f; var series = 0f
+        val years = ArrayList<Pair<Int, Float>>()
         for ((key, w) in weight) {
             val c = cards[key] ?: continue
             val gs = Genre.of(c.genres)
-            gs.forEach { g[it.ordinal] += w / sqrt(gs.size.toFloat()) }
-            if (w > 0) Service.of(c.services).forEach { s[it.ordinal] += w }
+            val share = kotlin.math.abs(w) / sqrt(gs.size.coerceAtLeast(1).toFloat())
+            gs.forEach { if (w > 0) pos[it.ordinal] += share else neg[it.ordinal] += share }
+            if (w <= 0) continue
+            Service.of(c.services).forEach { s[it.ordinal] += w }
+            if (c.kind == KIND_MOVIE) films += w else series += w
+            c.year?.let { years += it to w }
+            byTitle[key]?.maxOfOrNull { it.updatedAt }?.let { at ->
+                val part = daypart(java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime())
+                gs.forEach { partPos[part][it.ordinal] += share }
+                partCount[part]++
+            }
         }
-        fun normalise(a: FloatArray) { val m = a.maxOrNull() ?: 0f; if (m > 0f) for (i in a.indices) a[i] = (a[i] / m).coerceAtLeast(-1f) }
-        normalise(g); normalise(s)
+        val base = runCatching { catalog.genreShares() }.getOrNull()
+        val sMax = s.maxOrNull() ?: 0f
+        if (sMax > 0f) for (i in s.indices) s[i] /= sMax
+        val total = films + series
+        val yearWeight = years.sumOf { it.second.toDouble() }.toFloat()
+        val era = if (years.size >= 4 && yearWeight > 0f) {
+            val mean = years.sumOf { (it.first * it.second).toDouble() }.toFloat() / yearWeight
+            val variance = years.sumOf { ((it.first - mean) * (it.first - mean) * it.second).toDouble() }.toFloat() / yearWeight
+            mean to sqrt(variance).coerceIn(4f, 25f)
+        } else null
+        val liked = ratings.filter { it.liked }.mapTo(HashSet()) { it.titleKey }
+        val lastAt = byTitle.mapValues { (_, rows) -> rows.maxOf { it.updatedAt } }
         Taste(
-            genre = g, service = s,
-            watched = order.toSet(),
+            genre = genreAffinity(pos, neg, base), service = s,
+            watched = byTitle.keys.toSet(),
             disliked = ratings.filter { !it.liked }.map { it.titleKey }.toSet(),
-            recent = order.mapNotNull { cards[it] }.filter { it.genres != 0L && (weight[it.key] ?: 0f) > 0.3f }.take(6),
+            // Best first: how much it was liked, with what was watched in the last weeks ahead of older favourites.
+            seeds = weight.filter { it.value > 0.45f }.mapNotNull { (k, w) -> cards[k]?.takeIf { it.genres != 0L }?.let { Seed(it, w, k in liked) } }
+                .sortedByDescending { it.weight + if (now - (lastAt[it.card.key] ?: 0L) < 21 * 86_400_000L) 0.5f else 0f },
+            dropped = weight.filter { it.value < 0f }.map { it.key to it.value },
+            // With little to go on this stays near 0: three films in a row do not make someone a film-only viewer.
+            kind = if (total > 0f) (films - series) / total * (total / (total + 4f)) else 0f,
+            era = era,
+            parts = partPos.mapIndexed { i, p -> if (partCount[i] >= 4) genreAffinity(p, FloatArray(n), base) else null },
+            again = byTitle.filter { (k, rows) ->
+                val w = weight[k] ?: 0f
+                val idle = now - rows.maxOf { it.updatedAt }
+                val done = if (rows.any { it.isEpisode }) rows.count { it.finished } >= 4 else rows.any { it.finished }
+                done && w > 0f && k !in ratings.filter { !it.liked }.map { it.titleKey } && idle > (if (k in liked) 60 else 120) * 86_400_000L
+            }.keys.toList(),
         )
     }
 }

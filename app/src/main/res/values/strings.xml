@@ -342,4 +342,6 @@
     <string name="track_forced">foreign dialogue only</string>
     <string name="more_languages">More languages (%1$d)</string>
     <string name="cast">Cast</string>
+    <string name="row_because_liked">Because you liked %1$s</string>
+    <string name="row_watch_again">Watch again</string>
 </resources>

@@ -106,6 +106,17 @@ fun rememberContainer(): AppContainer {
 }
 
 /**
+ * A list that builds the tiles (or rows) just outside the screen while nothing moves, and keeps the ones
+ * that just left, so a step only has to slide them in: building a tile is the bulk of the work of a step,
+ * and done at the moment of the step it is what makes a list stutter.
+ */
+@Composable
+fun rememberAheadListState(ahead: Dp, behind: Dp = ahead, index: Int = 0): androidx.compose.foundation.lazy.LazyListState {
+    val window = remember(ahead, behind) { androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(ahead = ahead, behind = behind) }
+    return androidx.compose.foundation.lazy.rememberLazyListState(cacheWindow = window, initialFirstVisibleItemIndex = index)
+}
+
+/**
  * Keeps the focused item at a fixed spot, so lists glide under a stationary selection like on a real TV app.
  * Each step starts at full speed and settles within a fifth of a second: crisp, with no long drift at the end.
  * A held button steps at a steady pace (see [HOLD_STEP_MS]), so every tile is seen for a moment.
@@ -450,13 +461,12 @@ val RANK_W = POSTER_W + RANK_INSET
 fun RankNumeral(rank: Int, modifier: Modifier = Modifier) {
     val two = rank >= 10
     val style = MaterialTheme.typography.displayLarge.copy(
-        fontSize = if (two) 112.sp else 132.sp, lineHeight = 132.sp, letterSpacing = if (two) (-14).sp else 0.sp,
+        fontSize = if (two) 92.sp else 132.sp, lineHeight = 132.sp, letterSpacing = if (two) (-9).sp else 0.sp,
         fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
         brush = Brush.verticalGradient(0f to Ink.Text, 0.55f to Ink.Text.copy(alpha = 0.8f), 1f to Ink.Text.copy(alpha = 0.12f)),
-        shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 6f), 18f),
     )
     Text("$rank", style = style, maxLines = 1, softWrap = false,
-        modifier = modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset(x = if (two) (-6).dp else (-2).dp, y = 18.dp))
+        modifier = modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset(x = if (two) (-10).dp else (-2).dp, y = if (two) 6.dp else 18.dp))
 }
 
 val WIDE_W = 236.dp
@@ -663,7 +673,8 @@ fun CardRow(
         WithPivot(if (top) EDGE + RANK_INSET else EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
             LazyRow(
-                state = androidx.compose.foundation.lazy.rememberLazyListState(),
+                // Three tiles ahead and two behind are ready before they are needed.
+                state = rememberAheadListState(ahead = if (wide) 520.dp else 400.dp, behind = 270.dp),
                 contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {

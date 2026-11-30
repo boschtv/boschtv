@@ -53,7 +53,7 @@ class AppContainer(private val app: Application) {
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    val recommender = Recommender(catalog, library, trends)
+    val recommender = Recommender(catalog, library, trends, scope)
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()

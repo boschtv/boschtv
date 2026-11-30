@@ -5,6 +5,7 @@ import nl.boschtv.tv.R
 import nl.boschtv.tv.ui.Texts
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.Flags
 import nl.boschtv.tv.core.Genre
@@ -37,7 +38,29 @@ private data class Season(val id: String, @androidx.annotation.StringRes val tit
  * Decides what the home screen shows and in which order. Signals: what was watched, liked and saved;
  * the time of year; day and hour; what is new, in cinemas and in the provider's top list.
  */
-class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends) {
+class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends, private val scope: kotlinx.coroutines.CoroutineScope) {
+
+    /** Everything a title is scored against: the profile's taste, what its favourites point to, and the moment. */
+    private class Ctx(val taste: Taste, val near: Map<String, Float>, val part: Int, val now: LocalDateTime)
+
+    /**
+     * What the titles this profile liked point to ([neighbours]), from TMDB's lists as far as they are stored;
+     * the lists still missing are fetched afterwards, for the next time the rows are built.
+     */
+    private suspend fun near(taste: Taste): Map<String, Float> {
+        val lists = ArrayList<Pair<Float, List<String>>>()
+        val missing = ArrayList<String>()
+        for (s in taste.seeds.take(14)) {
+            val keys = trends.knownRecommendations(s.card.key)
+            if (keys.isEmpty()) missing += s.card.key else lists += s.weight to keys.take(40)
+        }
+        for ((key, w) in taste.dropped.sortedBy { it.second }.take(10)) lists += w * 0.7f to trends.knownRecommendations(key).take(25)
+        if (missing.isNotEmpty()) scope.launch {
+            for (key in missing.take(6)) { Watching.awaitIdle(); runCatching { trends.recommendations(key) } }
+        }
+        return neighbours(lists)
+    }
+
 
     /** This week's trending titles and their position, refreshed whenever the home rows are built. */
     @Volatile private var hot: Map<String, Int> = emptyMap()
@@ -66,6 +89,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
     suspend fun home(kind: Int?, service: Long, kids: Boolean = false, now: LocalDateTime = LocalDateTime.now()): List<HomeRow> =
         withContext(Dispatchers.Default) {
             val taste = library.taste()
+            val x = Ctx(taste, near(taste), daypart(now), now)
             // Kids mode: everything is restricted to titles from children's categories; elsewhere those are left out.
             val must = if (kids) Genre.KIDS.bit else 0L
             val base = TitleQuery(kind = kind, services = service, genresAll = must)
@@ -78,7 +102,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             suspend fun add(id: String, title: String, q: TitleQuery, style: RowStyle = RowStyle.POSTER, min: Int = 5, personal: Boolean = false) {
                 // Personal rows take a wider pool and order it by what this household tends to watch.
                 val pool = catalog.cards(if (personal) q.copy(limit = q.limit * 3) else q)
-                val cards = (if (personal) rank(pool, taste, now) else pool)
+                val cards = (if (personal) rank(pool, x) else pool)
                     .filter { it.key !in taste.disliked }.take(q.limit)
                 if (cards.size >= min) rows += HomeRow(id, title, cards, style, more = q.copy(limit = 60))
             }
@@ -110,7 +134,20 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 }
             }
 
-            recommended(taste, base, now)?.let { rows += it }
+            recommended(x, base)?.let { rows += it }
+
+            // "Because you watched …": the title liked most lately always, two more that change from day to
+            // day among the other favourites, so these rows are not the same three for weeks.
+            val favourites = taste.seeds.take(6)
+            val chosen = if (favourites.size <= 3) favourites
+                else listOf(favourites[0]) + (1..2).map { favourites[1 + (now.dayOfYear + it) % (favourites.size - 1)] }
+            val because = chosen.mapIndexedNotNull { i, seed ->
+                val cards = similar(seed.card, kind, service).filter { it.key !in taste.watched && it.key !in taste.disliked }
+                if (cards.size < 6) null
+                else HomeRow("because$i", Texts.get(if (seed.liked) R.string.row_because_liked else R.string.row_because, seed.card.title), cards.take(30))
+            }
+            // The first one right under the recommendations; the others further down, between the general rows.
+            because.firstOrNull()?.let { rows += it }
 
             if (!hub) {
                 val mine = library.myList().filter { kind == null || it.kind == kind }
@@ -150,10 +187,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             else add("top", popularTitle, base.copy(sort = Sort.TOP, dutchFirst = false, limit = 30), min = 6)
             add("year", Texts.get(R.string.row_best_of, now.year), base.copy(year = now.year, sort = Sort.RATING, minRating = 6.5, limit = 40))
 
-            for ((i, seed) in taste.recent.take(2).withIndex()) {
-                val cards = similar(seed, kind, service).filter { it.key !in taste.watched && it.key !in taste.disliked }
-                if (cards.size >= 6) rows += HomeRow("because$i", Texts.get(R.string.row_because, seed.title), cards.take(30))
-            }
+            rows += because.drop(1)
 
             if (!hub) {
                 val services = catalog.services().sortedByDescending { taste.service[it.ordinal] * 2f - it.ordinal * 0.05f }.take(5)
@@ -168,7 +202,9 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             val weekendDay = now.dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY) && now.hour in 7..17
             val late = now.hour >= 21 || now.hour < 3
             fun appeal(g: Genre): Float {
-                var s = (genrePrior[g] ?: 0f) + taste.genre[g.ordinal] * 1.2f
+                // What this profile watches at this time of the week when that is known; general habits otherwise.
+                var s = (genrePrior[g] ?: 0f) + taste.genreScore(g.bit, x.part) * 1.2f
+                if (taste.parts[x.part] != null) return s
                 if (late && g in setOf(Genre.THRILLER, Genre.HORROR, Genre.CRIME)) s += .2f
                 if (weekendDay && g in setOf(Genre.FAMILY, Genre.KIDS, Genre.ANIMATION)) s += .3f
                 return s
@@ -185,19 +221,35 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                     add("mix-${m.name}", m.title(), base.copy(genresAll = must or m.bits, limit = 40), personal = true)
                 }
             }
+            // Seen to the end a good while ago and liked: the films and series people come back to.
+            if (!kids && taste.again.isNotEmpty()) {
+                val found = catalog.byKeys(taste.again)
+                val cards = taste.again.mapNotNull { found[it] }.filter { (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) }.take(30)
+                if (cards.size >= 4) rows += HomeRow("again", Texts.get(R.string.row_watch_again), cards)
+            }
             add("acclaimed", Texts.get(R.string.row_acclaimed), base.copy(sort = Sort.RATING, minRating = 7.8, limit = 40))
             if (!kids) add("genre-SPORT", Genre.SPORT.title(), base.copy(genresAll = Genre.SPORT.bit, limit = 30))
             rows.distinctBy { it.id }
         }
 
-    private fun score(c: Card, taste: Taste, now: LocalDateTime): Float {
-        val jitter = ((c.key.hashCode() * 31 + now.dayOfYear) and 0xFF) / 255f * 0.3f
-        return taste.genreScore(c.genres) * 1.4f + taste.serviceScore(c.services) * 0.4f +
-            (c.rating / 10.0).toFloat() * 0.7f + fresh(c, now) * 0.9f +
-            // Trending this week counts most, more the higher it stands.
-            (hot[c.key]?.let { 1.0f - it / 200f } ?: 0f) +
+    /**
+     * One score for every personal row. What says something about this profile: its genres (leaning to what
+     * it watches at this time of the week), what its favourites point to, its streaming services, films or
+     * series, and the years it watches. What says something about the title: how good it is, how new, and
+     * whether people are watching it right now. A small daily shuffle keeps equal titles from standing in
+     * the same order for ever.
+     */
+    private fun score(c: Card, x: Ctx): Float {
+        val t = x.taste
+        val jitter = ((c.key.hashCode() * 31 + x.now.dayOfYear) and 0xFF) / 255f * 0.2f
+        val kind = if (c.kind == KIND_MOVIE) t.kind else -t.kind
+        return t.genreScore(c.genres, x.part) * 1.3f + (x.near[c.key] ?: 0f) * 1.8f +
+            t.serviceScore(c.services) * 0.35f + kind * 0.3f + t.eraScore(c.year) * 0.25f +
+            quality(c.rating) * 0.8f + fresh(c, x.now) * 0.6f +
+            // Trending this week, more the higher it stands.
+            (hot[c.key]?.let { 0.8f - it / 250f } ?: 0f) +
             // In the provider's current top list or in cinemas now: popular at this moment, not all-time.
-            (if (c.flags and Flags.TOP != 0) 0.6f else 0f) + (if (c.flags and Flags.CINEMA != 0) 0.3f else 0f) +
+            (if (c.flags and Flags.TOP != 0) 0.4f else 0f) + (if (c.flags and Flags.CINEMA != 0) 0.25f else 0f) +
             (if (c.lang == 0) 0.3f else 0f) + jitter
     }
 
@@ -212,36 +264,43 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
     }
 
     /** Orders a pool by taste, rating and freshness, with a small daily shuffle so rows do not go stale. */
-    private fun rank(cards: List<Card>, taste: Taste, now: LocalDateTime): List<Card> =
-        cards.sortedByDescending { score(it, taste, now) }
+    private fun rank(cards: List<Card>, x: Ctx): List<Card> =
+        cards.sortedByDescending { score(it, x) }
 
     private fun inSeason(d: LocalDate, s: Season): Boolean {
         val md = MonthDay.from(d)
         return !md.isBefore(s.from) && !md.isAfter(s.to)
     }
 
-    /** Personal row: scored on taste, freshness, rating and a daily shuffle so it never looks stale. */
-    private suspend fun recommended(taste: Taste, base: TitleQuery, now: LocalDateTime): HomeRow? {
+    /**
+     * "Recommended for you". Candidates come from three sides: what the titles this profile liked point to
+     * (TMDB's "people who liked this also liked", the strongest sign there is without other viewers of our
+     * own), the best and newest of its favourite genres, and what is popular right now. All are scored the
+     * same way ([score]), what was already started or thumbed down is left out, and the result is spread
+     * out ([spread]) so the row shows the breadth of someone's taste instead of one genre eight times.
+     */
+    private suspend fun recommended(x: Ctx, base: TitleQuery): HomeRow? {
+        val taste = x.taste
         if (!taste.hasHistory) return null
-        val top = Genre.entries.sortedByDescending { taste.genre[it.ordinal] }.filter { taste.genre[it.ordinal] > 0.15f && it != Genre.KIDS }.take(4)
-        if (top.isEmpty()) return null
+        fun fits(c: Card) = (base.kind == null || c.kind == base.kind) && (base.services == 0L || c.services and base.services != 0L) &&
+            c.genres and base.genresAll == base.genresAll
         val pool = LinkedHashMap<String, Card>()
+        val named = x.near.entries.filter { it.value > 0f }.sortedByDescending { it.value }.take(240).map { it.key }
+        catalog.byKeys(named).values.filter(::fits).forEach { pool[it.key] = it }
+        val top = Genre.entries.filter { it != Genre.KIDS && taste.genre[it.ordinal] > 0.1f }.sortedByDescending { taste.genre[it.ordinal] }.take(4)
         for (g in top) {
             catalog.cards(base.copy(genresAll = base.genresAll or g.bit, limit = 70)).forEach { pool[it.key] = it }
             catalog.cards(base.copy(genresAll = base.genresAll or g.bit, sort = Sort.RATING, minRating = 6.5, limit = 70)).forEach { pool[it.key] = it }
         }
+        catalog.byKeys(hot.entries.sortedBy { it.value }.take(120).map { it.key }).values.filter(::fits).forEach { pool[it.key] = it }
         catalog.cards(base.copy(limit = 80)).forEach { pool[it.key] = it }
-        val day = now.dayOfYear
-        val picks = pool.values
-            .filter { it.key !in taste.watched && it.key !in taste.disliked }
-            .map { c ->
-                val jitter = ((c.key.hashCode() * 31 + day) and 0xFF) / 255f * 0.3f
-                val score = taste.genreScore(c.genres) * 1.4f + taste.serviceScore(c.services) * 0.4f +
-                    (c.rating / 10.0).toFloat() * 0.7f + fresh(c, now) * 0.5f +
-                    (if (c.lang == 0) 0.3f else 0f) + jitter
-                c to score
-            }
-            .sortedByDescending { it.second }.take(36).map { it.first }
+        // Kids' titles only on the kids page: one cartoon watched with a child should not fill the row.
+        val kidsPage = base.genresAll and Genre.KIDS.bit != 0L
+        val scored = pool.values
+            .filter { it.key !in taste.watched && it.key !in taste.disliked && (kidsPage || it.genres and Genre.KIDS.bit == 0L || taste.genre[Genre.KIDS.ordinal] > 0.3f) }
+            .map { it to score(it, x) }
+            .sortedByDescending { it.second }.take(90)
+        val picks = spread(scored, 36, { it.genres }, { it.kind })
         return if (picks.size >= 6) HomeRow("foryou", Texts.get(R.string.row_for_you), picks) else null
     }
 

@@ -136,6 +136,7 @@ private fun darkTint(p: Palette): Color? {
 private const val DRIFT = 0.07f
 private const val DRIFT_MS = 26_000L
 private const val DRIFT_WAIT_MS = 700L
+private const val DRIFT_STEP_MS = 100L
 
 /** When each picture started to move (on the device's running clock): the most recent hundred. */
 private val driftStart = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
@@ -151,21 +152,24 @@ private val driftStart = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
 @Composable
 fun Modifier.drift(url: String?): Modifier {
     if (url == null) return this
-    val scale = remember(url) { androidx.compose.animation.core.Animatable(1f) }
+    val scale = remember(url) { androidx.compose.runtime.mutableFloatStateOf(1f) }
     LaunchedEffect(url) {
         val now = android.os.SystemClock.uptimeMillis()
         val start = synchronized(driftStart) {
             val known = driftStart[url]
             if (known != null && now - known < DRIFT_MS + 20_000) known else (now + DRIFT_WAIT_MS).also { driftStart[url] = it }
         }
-        val done = ((now - start).toFloat() / DRIFT_MS).coerceIn(0f, 1f)
-        scale.snapTo(1f + DRIFT * done)
-        if (now < start) kotlinx.coroutines.delay(start - now)
-        val left = (DRIFT_MS * (1f - done)).toInt()
-        if (left > 0) scale.animateTo(1f + DRIFT, tween(left, easing = androidx.compose.animation.core.LinearEasing))
+        // Moved a few times a second, not on every frame: each step is a fraction of a pixel, so it looks
+        // just as even, and the TV is not kept drawing the whole screen sixty times a second for it.
+        while (true) {
+            val done = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / DRIFT_MS).coerceIn(0f, 1f)
+            scale.floatValue = 1f + DRIFT * done
+            if (done >= 1f) break
+            kotlinx.coroutines.delay(DRIFT_STEP_MS)
+        }
     }
     return graphicsLayer {
-        scaleX = scale.value; scaleY = scale.value
+        scaleX = scale.floatValue; scaleY = scale.floatValue
         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
     }
 }

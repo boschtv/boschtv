@@ -159,7 +159,13 @@ class Catalog(
 
     /** Services that actually have content on this line, most titles first. */
     @Volatile private var serviceCache: List<Service>? = null
-    fun invalidate() { serviceCache = null }
+    @Volatile private var genreCache: FloatArray? = null
+    fun invalidate() { serviceCache = null; genreCache = null }
+
+    /** How much of this catalog each genre takes up ([genreBase]): what taste is measured against. */
+    suspend fun genreShares(): FloatArray = genreCache ?: withContext(Dispatchers.IO) {
+        genreBase(dao.genreMasks()).also { genreCache = it }
+    }
 
     suspend fun services(): List<Service> = serviceCache ?: withContext(Dispatchers.IO) {
         val counts = IntArray(Service.entries.size)

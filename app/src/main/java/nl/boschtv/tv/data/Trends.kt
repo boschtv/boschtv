@@ -155,6 +155,9 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         keys
     }
 
+    /** [recommendations] as far as they were fetched before: nothing is asked of TMDB. */
+    suspend fun knownRecommendations(titleKey: String): List<String> = withContext(Dispatchers.IO) { db.trends().keys("rec:$titleKey") }
+
     private fun key(o: JsonObj, type: String?): String? {
         val id = o.long("id") ?: return null
         val key = when (type) { "movie" -> "m:t$id"; "tv" -> "s:t$id"; else -> null } ?: return null

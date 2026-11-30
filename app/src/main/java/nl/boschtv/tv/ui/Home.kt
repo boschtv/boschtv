@@ -149,7 +149,9 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     // Read only where it is shown (FocusedHero): moving along a row does not rebuild this screen or its rows.
     val focused = remember(kind, service) { mutableStateOf<Card?>(null) }
     val first = remember { FocusRequester() }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The row below the screen and the one that just left above are kept ready: moving down or back up
+    // does not have to build a whole row of tiles at that moment.
+    val listState = rememberAheadListState(ahead = 260.dp, behind = 260.dp)
     // Back deep inside the rows returns to the top row first, as the big streaming apps do. Focus goes
     // to the first tile explicitly: the tile that had it scrolls out of view and would take focus along.
     androidx.activity.compose.BackHandler(enabled = active && listState.firstVisibleItemIndex > 0) {
