@@ -56,7 +56,7 @@ class LiveSportTopicTest {
 
     @Test fun railKeepsLiveThenUpcomingWithinOneDayAndRemovesDuplicates() {
         val channel = ChannelEntity(1, "ESPN", "", null, "sports", null, 1, 1, false, 1)
-        fun event(start: Long, title: String = "Voetbal") = LiveHighlight(channel, programme(title, start = start), 70)
+        fun event(start: Long, title: String = "Live voetbal: Ajax – PSV") = LiveHighlight(channel, programme(title, start = start), 70)
         val live = event(now - 60_000)
         val soon = event(now + 60_000)
         val later = event(now + 120_000)

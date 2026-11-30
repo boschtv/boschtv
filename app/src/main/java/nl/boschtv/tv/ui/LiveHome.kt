@@ -60,6 +60,8 @@ class LiveHomeState {
     var recent by mutableStateOf<List<ChannelEntity>>(emptyList())
     var now by mutableStateOf<List<LiveHighlight>>(emptyList())
     var topNow by mutableStateOf<List<LiveHighlight>>(emptyList())
+    var sportSchedules by mutableStateOf<Map<LiveSportTopic, LiveTopicSchedule>>(emptyMap())
+    var sportProgrammes by mutableStateOf<List<LiveHighlight>>(emptyList())
     var upcoming by mutableStateOf<List<LiveHighlight>>(emptyList())
     var scores by mutableStateOf<List<SportScore>>(emptyList())
     var loaded by mutableStateOf(false)
@@ -151,7 +153,20 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
                 state.genres = withContext(Dispatchers.Default) {
                     data.discovery.genreRows(programmes, now)
                 }
-                state.topNow = withContext(Dispatchers.Default) { data.discovery.topNow(programmes, now) }
+                val topNow = withContext(Dispatchers.Default) { data.discovery.topNow(programmes, now, scores = state.scores) }
+                state.topNow = topNow
+                val sportEvents = (highlights + topNow).distinctBy { it.id }
+                val schedules = withContext(Dispatchers.Default) {
+                    LiveSportTopic.entries.associateWith { topic -> liveTopicSchedule(sportEvents, state.scores, topic, now) }
+                }
+                state.sportSchedules = schedules
+                state.sportProgrammes = withContext(Dispatchers.Default) {
+                    sportEvents.filter { event ->
+                        event.programme.start <= now && event.programme.stop > now &&
+                            (LiveChannels.hasSportsIdentity(event.channel) || LiveSportTopic.entries.any { it.accepts(event.programme) }) &&
+                            sportsEventStatus(event.programme, matchedScore(state.scores, event.programme), now) == null
+                    }.distinctBy { LiveChannels.key(it.channel) }.take(16)
+                }
                 state.highlightsLoaded = true
                 delay(30_000)
             }
@@ -256,7 +271,10 @@ fun LiveHomeHero(state: LiveHomeState, channel: ChannelEntity?, event: LiveHighl
     }
     val artwork = rememberProgrammeImage(station?.id, programme)
     val previews by rememberContainer().prefs.previews.collectAsState(true to true)
-    val playing = station != null && programme?.let { it.start <= state.clockMs && it.stop > state.clockMs } != false
+    val scheduledEvent = event?.let {
+        sportsEventStatus(it.programme, matchedScore(state.scores, it.programme), state.clockMs) == SportsEventStatus.UPCOMING
+    } == true
+    val playing = !scheduledEvent && station != null && programme?.let { it.start <= state.clockMs && it.stop > state.clockMs } != false
     val fadeEnd = if (compact) .52f else .665f
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.66f).fillMaxHeight(.665f).clipToBounds(), contentAlignment = Alignment.Center) {

@@ -68,6 +68,7 @@ class LiveProgrammeDiscovery(
     groups: List<ChannelGroupEntity> = emptyList(),
 ) {
     private val channelsById = channels.associateBy { it.id }
+    private val stationNames = channels.associate { it.id to LiveChannels.key(it) }
     private val languages = LiveChannelLanguage(groups)
     private val languageRanks = channels.associate { it.id to languages.rank(it) }
     private val stations = LiveChannels.bundles(channels).flatMap { copies ->
@@ -76,15 +77,18 @@ class LiveProgrammeDiscovery(
     }.toMap()
     private val familiarStations = familiarIds.mapNotNullTo(HashSet()) { stations[it] }
 
-    private fun candidates(programmes: List<ProgrammeEntity>, now: Long, currentOnly: Boolean): List<LiveHighlight> {
+    private fun candidates(programmes: List<ProgrammeEntity>, now: Long, currentOnly: Boolean, scores: List<SportScore> = emptyList()): List<LiveHighlight> {
         val priorities = HashMap<String, Int>()
+        val matcher = sportsScoreMatcher(scores)
         return programmes.mapNotNull { programme ->
             val channel = channelsById[programme.channelId] ?: return@mapNotNull null
             if (languageRanks.getValue(channel.id) == 3 || programme.stop <= now ||
                 programme.start > (if (currentOnly) now else now + 24 * 3600_000L)) return@mapNotNull null
             val familiar = stations[channel.id] in familiarStations
             if (languageRanks.getValue(channel.id) == 2 && !familiar) return@mapNotNull null
-            val importance = priorities.getOrPut(programme.title) { eventPriority(programme.title) }
+            val editorial = priorities.getOrPut(programme.title) { eventPriority(programme.title) }
+            val score = matcher.match(programme)
+            val importance = if ((editorial > 0 || score != null) && sportsEventStatus(programme, score, now) != null) maxOf(editorial, if (score != null) 100 else 0) else 0
             LiveHighlight(channel, programme, importance + if (familiar) 40 else 0)
         }
     }
@@ -92,9 +96,10 @@ class LiveProgrammeDiscovery(
     private fun preferred() = compareBy<LiveHighlight> { languageRanks.getValue(it.channel.id) }
         .thenByDescending { it.priority }.thenBy { it.channel.sort }
 
-    /** Collapse overlapping listings for one station/programme, preserving later repeats and other shows. */
+    /** Conflicting provider guide IDs can still carry the same broadcast. Merge only matching
+     * station names and programme titles with overlapping times; playback station identities stay intact. */
     private fun deduplicate(events: List<LiveHighlight>): List<LiveHighlight> = events.groupBy {
-        stations.getValue(it.channel.id) to Titles.fold(it.programme.title)
+        stationNames.getValue(it.channel.id) to Titles.fold(it.programme.title)
     }.values.flatMap { copies ->
         val clusters = mutableListOf<MutableList<LiveHighlight>>()
         var stop = Long.MIN_VALUE
@@ -128,16 +133,19 @@ class LiveProgrammeDiscovery(
     }
 
     /** Editorial picks from this guide and viewing history; these are not audience measurements. */
-    fun topNow(programmes: List<ProgrammeEntity>, now: Long, limit: Int = 10): List<LiveHighlight> =
-        candidates(programmes, now, currentOnly = true)
+    fun topNow(programmes: List<ProgrammeEntity>, now: Long, limit: Int = 10, scores: List<SportScore> = emptyList()): List<LiveHighlight> {
+        val matcher = sportsScoreMatcher(scores)
+        val eligible = candidates(programmes, now, currentOnly = true, scores = scores)
             // This guide-only ranking has no matched-score evidence. A bare league/sport label
             // cannot identify a current event, just as in the main highlights selection.
-            .filterNot { isGenericSportsTitle(it.programme.title) }
+            .filterNot { isGenericSportsTitle(it.programme.title) && !confirmedLiveSport(it.programme, matcher.match(it.programme), now) }
+        return deduplicate(eligible)
             .groupBy { stations.getValue(it.channel.id) }.values
             .map { copies -> copies.minWith(preferred().thenByDescending { it.programme.start }) }
             .sortedWith(compareByDescending<LiveHighlight> { it.priority }
                 .thenBy { languageRanks.getValue(it.channel.id) }.thenBy { it.channel.sort })
             .take(limit.coerceIn(0, 10))
+    }
 }
 
 fun liveGenreHighlights(channels: List<ChannelEntity>, programmes: List<ProgrammeEntity>, now: Long,
@@ -145,5 +153,5 @@ fun liveGenreHighlights(channels: List<ChannelEntity>, programmes: List<Programm
     LiveProgrammeDiscovery(channels, familiarIds, groups).genreRows(programmes, now)
 
 fun topLiveHighlights(channels: List<ChannelEntity>, programmes: List<ProgrammeEntity>, now: Long,
-    familiarIds: Set<Long> = emptySet(), groups: List<ChannelGroupEntity> = emptyList(), limit: Int = 10): List<LiveHighlight> =
-    LiveProgrammeDiscovery(channels, familiarIds, groups).topNow(programmes, now, limit)
+    familiarIds: Set<Long> = emptySet(), groups: List<ChannelGroupEntity> = emptyList(), limit: Int = 10, scores: List<SportScore> = emptyList()): List<LiveHighlight> =
+    LiveProgrammeDiscovery(channels, familiarIds, groups).topNow(programmes, now, limit, scores)

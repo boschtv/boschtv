@@ -15,7 +15,7 @@ private val otherEvent = Regex("\\b(?:voetbal|football|soccer|tennis|motogp|bask
 /** Editorial importance, not audience measurements. No generic 'live' substring boost. */
 fun eventPriority(title: String): Int = eventPriorityFolded(Titles.fold(title))
 internal fun eventPriorityFolded(s: String): Int = when {
-    isSportsRecapFolded(s) -> 0
+    isSportsRecapFolded(s) || isSportsStudioFolded(s) -> 0
     majorEvent.containsMatchIn(s) -> 100
     leagueEvent.containsMatchIn(s) -> 90
     otherEvent.containsMatchIn(s) -> 70
@@ -98,9 +98,9 @@ fun selectHighlights(
         }
         if (isSportsRecapFolded(title) || importance > 0 && isSportsRecap(p.description.orEmpty())) return@mapNotNull null
         val score = matcher.match(p)
-        val generic = genericEventTitle.matches(title)
-        if (generic && score == null && (p.start <= now || !describesUpcomingEvent(p))) return@mapNotNull null
-        val priority = maxOf(importance, if (score != null) 100 else 0) + if (ch.id in familiarIds) 40 else 0
+        val status = sportsEventStatus(p, score, now)
+        if ((importance > 0 || score != null) && status == null) return@mapNotNull null
+        val priority = (if (status != null) maxOf(importance, 100) else 0) + if (ch.id in familiarIds) 40 else 0
         if (priority == 0) return@mapNotNull null
         matched[p] = score
         LiveHighlight(ch, p, priority)

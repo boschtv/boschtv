@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
@@ -45,7 +46,9 @@ import kotlinx.coroutines.launch
 import nl.boschtv.tv.core.ContentPrefs
 import nl.boschtv.tv.data.AccountState
 import nl.boschtv.tv.data.HomeDestination
+import nl.boschtv.tv.data.ProfileHome
 import nl.boschtv.tv.data.SyncState
+import nl.boschtv.tv.data.allHomeTabs
 import nl.boschtv.tv.data.homeDestination
 import nl.boschtv.tv.data.isHomeTabVisible
 import nl.boschtv.tv.data.xtream.Source
@@ -144,11 +147,7 @@ fun SettingsScreen(focus: FocusRequester) {
                     }
                     Heading(stringResource(R.string.profile_menu_title))
                     Text(stringResource(R.string.profile_menu_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
-                    for ((key, label) in listOf("movies" to R.string.tab_movies, "series" to R.string.tab_series, "genres" to R.string.tab_genres, "kids" to R.string.tab_kids, "mylist" to R.string.tab_my_list)) {
-                        Toggle(stringResource(label), "", p.isHomeTabVisible(key)) {
-                            scope.launch { c.profiles.setHomeTabVisible(p.id, key, !p.isHomeTabVisible(key)) }
-                        }
-                    }
+                    ProfileMenuSettings(p)
                 }
                 Section.CONTENT -> {
                     Heading(stringResource(R.string.content_language))
@@ -220,6 +219,61 @@ fun SettingsScreen(focus: FocusRequester) {
                             Text(status, style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Reordering keeps focus on the same destination, including when its button reaches an edge. */
+@Composable
+private fun ProfileMenuSettings(profile: nl.boschtv.tv.data.db.ProfileEntity) {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val order = profile.allHomeTabs
+    val movers = remember(profile.id) { ProfileHome.menuTabs.associateWith { FocusRequester() to FocusRequester() } }
+    var moved by remember(profile.id) { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(profile.menuOrder) {
+        val (key, direction) = moved ?: return@LaunchedEffect
+        val index = order.indexOf(key)
+        val up = if (direction < 0) index > 1 else index == order.lastIndex
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { (if (up) movers.getValue(key).first else movers.getValue(key).second).requestFocus() }
+        moved = null
+    }
+    for ((index, key) in order.withIndex()) androidx.compose.runtime.key(key) {
+        val destination = when (key) {
+            "vod" -> R.string.home_vod
+            "live" -> R.string.home_live
+            "movies" -> R.string.tab_movies
+            "series" -> R.string.tab_series
+            "genres" -> R.string.tab_genres
+            "kids" -> R.string.tab_kids
+            else -> R.string.tab_my_list
+        }
+        val root = key == profile.homeDestination.key
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(if (root) R.string.tab_home else destination), style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1)
+                if (root) Text(stringResource(R.string.profile_menu_fixed_home, stringResource(destination)), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+            }
+            if (!root) {
+                if (key in ProfileHome.optionalTabs) {
+                    val shown = profile.isHomeTabVisible(key)
+                    Pill(stringResource(if (shown) R.string.on else R.string.off), {
+                        scope.launch { c.profiles.setHomeTabVisible(profile.id, key, !shown) }
+                    }, Modifier.width(72.dp), selected = true, primary = shown)
+                } else Box(Modifier.width(72.dp))
+                for (direction in listOf(-1, 1)) {
+                    val enabled = if (direction < 0) index > 1 else index < order.lastIndex
+                    val requester = if (direction < 0) movers.getValue(key).first else movers.getValue(key).second
+                    Pill(stringResource(if (direction < 0) R.string.profile_menu_move_up else R.string.profile_menu_move_down), {
+                        if (enabled) {
+                            moved = key to direction
+                            scope.launch { c.profiles.moveHomeTab(profile.id, key, direction) }
+                        }
+                    }, Modifier.width(104.dp).focusRequester(requester).focusProperties { canFocus = enabled }.alpha(if (enabled) 1f else 0.35f),
+                        selected = true)
                 }
             }
         }

@@ -143,7 +143,7 @@ class LiveChannelsTest {
         val programmes = listOf(
             ProgrammeEntity(1, now - 100, now + 100, "Live shopping", null),
             ProgrammeEntity(1, now - 1000, now - 10, "Formula 1", null),
-            ProgrammeEntity(1, now + 100, now + 1000, "Champions League: Ajax - PSV", null))
+            ProgrammeEntity(1, now + 100, now + 1000, "Live Champions League: Ajax - PSV", null))
         assertEquals(1, selectHighlights(listOf(ch), programmes, emptySet(), now).size)
         assertEquals(2, selectHighlights(listOf(ch), programmes, setOf(1), now).size)
         assertEquals(0, eventPriority("Formula 1 highlights"))
@@ -177,7 +177,7 @@ class LiveChannelsTest {
     @Test fun frenchStationsDoNotBecomeDutchBecauseTheyShareABelgianFolder() {
         val channels = listOf(channel(1, "TIPIK", "tipik.be", "be"), channel(2, "PLAY SPORTS 3", "playsports3.be", "be"), channel(3, "Sky Sports F1", "sky.uk", "uk"))
         val groups = listOf(ChannelGroupEntity("be", "Belgium", 0), ChannelGroupEntity("uk", "English Sports", 1))
-        val programmes = channels.map { ProgrammeEntity(it.id, 900, 4000, "Formula 1 Race", null) }
+        val programmes = channels.map { ProgrammeEntity(it.id, 900, 4000, "Live Formula 1 Race", null) }
         val cards = selectHighlights(channels, programmes, setOf(1), 1500, groups = groups)
         assertEquals(listOf(2L), cards.map { it.channel.id })
         assertTrue(selectHighlights(channels.take(1), programmes.take(1), setOf(1), 1500, groups = groups).isEmpty())
@@ -186,7 +186,7 @@ class LiveChannelsTest {
     @Test fun englishCoverageWinsOverUnknownEvenWhenProviderOrdersItLast() {
         val channels = listOf(channel(1, "Mystery Sports", group = "other"), channel(2, "Race Channel", group = "uk"))
         val groups = listOf(ChannelGroupEntity("uk", "English Sport", 9))
-        val programmes = channels.map { ProgrammeEntity(it.id, 900, 4000, "Formula 1 Race", null) }
+        val programmes = channels.map { ProgrammeEntity(it.id, 900, 4000, "Live Formula 1 Race", null) }
         assertEquals(2L, selectHighlights(channels, programmes, emptySet(), 1500, groups = groups).single().channel.id)
     }
 
@@ -201,17 +201,17 @@ class LiveChannelsTest {
     @Test fun overlappingGenericGuideUpdatesCollapseButDifferentMatchesSurvive() {
         val channels = listOf(channel(1, "PLAY SPORTS 3", "play3.be"), channel(2, "PLAY SPORTS 3 HD", "play3.be"), channel(3, "ESPN 2", "espn2.nl"))
         val programmes = listOf(
-            ProgrammeEntity(1, 1000, 5000, "Eredivisie", "Ajax - PSV"),
-            ProgrammeEntity(1, 1100, 5100, "Eredivisie", "Verslag: Ajax - PSV"),
-            ProgrammeEntity(2, 1200, 5200, "Eredivisie", "Ajax - PSV"),
-            ProgrammeEntity(3, 1000, 5000, "Eredivisie", "AZ - Utrecht"),
-            ProgrammeEntity(1, 6000, 9000, "Eredivisie", "Ajax - PSV"),
+            ProgrammeEntity(1, 1000, 5000, "Eredivisie", "Live: Ajax - PSV"),
+            ProgrammeEntity(1, 1100, 5100, "Eredivisie", "Rechtstreeks verslag: Ajax - PSV"),
+            ProgrammeEntity(2, 1200, 5200, "Eredivisie", "Live: Ajax - PSV"),
+            ProgrammeEntity(3, 1000, 5000, "Eredivisie", "Live: AZ - Utrecht"),
+            ProgrammeEntity(1, 6000, 9000, "Eredivisie", "Live: Ajax - PSV"),
         )
         val cards = selectHighlights(channels, programmes, emptySet(), 900)
         assertEquals(3, cards.size)
         val merged = cards.single { it.channel.id == 1L && it.programme.start == 1000L }
         assertEquals(5200L, merged.programme.stop)
-        assertTrue(cards.any { it.programme.description == "AZ - Utrecht" })
+        assertTrue(cards.any { it.programme.description == "Live: AZ - Utrecht" })
         assertTrue(cards.any { it.programme.start == 6000L })
     }
 
@@ -241,7 +241,7 @@ class LiveChannelsTest {
 
     @Test fun upcomingExplicitMatchRemainsUsefulWithoutScoreFeedCoverage() {
         val ch = channel(1, "ESPN 1", "espn.nl")
-        val programme = ProgrammeEntity(1, 2000, 4000, "Eredivisie", "Verslag van de wedstrijd N.E.C. - PSV uit de 14e speelronde.")
+        val programme = ProgrammeEntity(1, 2000, 4000, "Eredivisie", "Rechtstreeks verslag van de wedstrijd N.E.C. - PSV uit de 14e speelronde.")
         assertEquals("N.E.C. – PSV", displayEventTitle(programme))
         assertEquals(1, selectHighlights(listOf(ch), listOf(programme), emptySet(), 1500).size)
         assertTrue(selectHighlights(listOf(ch), listOf(programme.copy(description = null)), emptySet(), 1500).isEmpty())

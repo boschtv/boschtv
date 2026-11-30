@@ -47,10 +47,12 @@ New versions are offered by the app itself (Settings → Check for updates).
 - **Two Homes, one profile.** Movies & series keeps its own Continue Watching, Top 10 and discovery rows.
   Live TV has its own Continue Watching, favourites, Dutch and sports channels, Football/F1 events,
   programme categories, upcoming broadcasts and previously watched channels, using the same cinematic
-  previews and fixed focus rings. The guide has direct personal/Dutch/Sports shortcuts. Programme
+  previews and fixed focus rings. The guide has direct personal/Dutch/Sports shortcuts. Current live matches/races and upcoming events
+  have separate rows. Ordinary broadcasts say ON NOW; a pulsing LIVE badge requires event evidence. Programme
   genre rows require explicit guide metadata; unavailable categories are omitted.
 - **Your start page and menu.** Settings → Home & menu chooses the default Home per profile; the other
-  Home is the second menu item. Movies, Series, Genres, Kids and My List can be hidden independently.
+  Home starts as the second menu item; every item after Home can be reordered per profile.
+  The chosen start page is labeled Home. Movies, Series, Genres, Kids and My List can be hidden independently.
   Search, Settings, profile switching and both Homes stay available. An optional Top 10 Live TV row
   on Movies & series is off by default and uses guide relevance and viewing history, not audience counts.
 - **Live viewing history.** Live Continue Watching includes channels played for at least two minutes

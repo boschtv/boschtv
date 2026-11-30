@@ -133,4 +133,21 @@ class LiveProgrammeDiscoveryTest {
         assertEquals(1L, topLiveHighlights(listOf(unknown, known), programmes, now, setOf(1)).first().channel.id)
         assertTrue(topLiveHighlights(listOf(known), listOf(programme(2, "Eredivisie")), now, setOf(2)).isEmpty())
     }
+
+    @Test fun sameBroadcastCollapsesAcrossConflictingProviderGuideIds() {
+        val channels = listOf(channel(1, "ZIGGO SPORT 3", "ziggo3.provider-a.nl"), channel(2, "Ziggo Sport 3 HD", "ziggo3.provider-b.nl"))
+        val programmes = channels.map { programme(it.id, "Ziggo Sport Race Café: Na de GP") }
+        assertEquals(1, topLiveHighlights(channels, programmes, now).size)
+        val movies = programmes.map { it.copy(title = "The same action film", categories = "Movie\nAction") }
+        val genres = liveGenreHighlights(channels, movies, now)
+        assertTrue(genres.isNotEmpty())
+        assertTrue(genres.all { it.events.size == 1 })
+    }
+
+    @Test fun conflictingRegionalProgrammesStayDistinctDespiteSameStationName() {
+        val channels = listOf(channel(1, "Regional TV", "regional.north.nl"), channel(2, "REGIONAL TV HD", "regional.south.nl"))
+        val programmes = listOf(programme(1, "Northern movie", "Movie\nAction"), programme(2, "Southern movie", "Movie\nAction"))
+        assertEquals(2, topLiveHighlights(channels, programmes, now).size)
+        assertEquals(2, liveGenreHighlights(channels, programmes, now).single { it.genre == LiveProgrammeGenre.ACTION_MOVIES }.events.size)
+    }
 }

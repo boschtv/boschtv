@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.LiveChannels
 import nl.boschtv.tv.data.SportScore
+import nl.boschtv.tv.data.confirmedLiveSport
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import java.time.Instant
@@ -35,8 +36,9 @@ fun LiveProgrammeCard(channel: ChannelEntity, programme: ProgrammeEntity?, title
     onFocus: () -> Unit, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val artwork = rememberProgrammeImage(channel.id, programme)
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(15_000); value = System.currentTimeMillis() } }
-    val live = programme == null || programme.start <= now && programme.stop > now
-    val fresh = score?.takeIf { it.state == "in" && now - it.fetchedAt < 90_000 }
+    val onAir = programme != null && programme.start <= now && programme.stop > now
+    val liveEvent = programme?.let { confirmedLiveSport(it, score, now) } == true
+    val fresh = score?.takeIf { liveEvent && it.state == "in" && now - it.fetchedAt in 0L..89_999L }
     Tile(onClick, modifier.size(WIDE_W, WIDE_H), onFocus = onFocus, onLongClick = onLongClick, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize().background(Ink.Bg)) {
             if (artwork != null) AsyncImage(artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -46,24 +48,29 @@ fun LiveProgrammeCard(channel: ChannelEntity, programme: ProgrammeEntity?, title
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.65f), .3f to Color.Transparent, .55f to Color.Black.copy(alpha=.25f), 1f to Color.Black.copy(alpha=.94f))))
             Row(Modifier.align(Alignment.TopStart).padding(9.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text((if (favorite) "★ " else "") + LiveChannels.name(channel.name), color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end=8.dp))
-                if (live) LiveBadge() else Text(if (reminder) stringResource(R.string.live_reminded) else programme?.let { DateTimeFormatter.ofPattern("EEE HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it.start)) }.orEmpty(), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                if (liveEvent) LiveBadge()
+                else if (onAir || programme == null) Text(stringResource(if (onAir) R.string.live_on_now else R.string.live_channel_badge),
+                    color = Color.White, style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.background(Color.Black.copy(alpha = .55f), CircleShape).padding(horizontal = 6.dp, vertical = 3.dp))
+                else Text(if (reminder) stringResource(R.string.live_reminded) else programme?.let { DateTimeFormatter.ofPattern("EEE HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it.start)) }.orEmpty(), color = Color.White, style = MaterialTheme.typography.labelSmall)
             }
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start=10.dp, end=10.dp, bottom=10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val status = when {
                     fresh != null -> fresh.detail
-                    score?.state == "in" -> stringResource(R.string.live_score_delayed)
-                    live && programme != null -> {
+                    onAir && score?.state == "in" -> stringResource(R.string.live_score_delayed)
+                    onAir -> {
                         val f = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
-                        f.format(Instant.ofEpochMilli(programme.start)) + " – " + f.format(Instant.ofEpochMilli(programme.stop))
+                        f.format(Instant.ofEpochMilli(programme!!.start)) + " – " + f.format(Instant.ofEpochMilli(programme.stop))
                     }
-                    live -> stringResource(R.string.live_watch_now)
+                    programme == null -> stringResource(R.string.live_watch_now)
+                    programme.stop <= now -> stringResource(R.string.already_aired)
                     reminder -> stringResource(R.string.live_reminded)
                     else -> stringResource(R.string.live_remind)
                 }
                 Text(status, color=Color.White.copy(alpha=.85f), style=MaterialTheme.typography.labelSmall, maxLines=1, overflow=TextOverflow.Ellipsis)
             }
-            if (live && programme != null) {
+            if (onAir && programme != null) {
                 val progress = ((now-programme.start).toFloat()/(programme.stop-programme.start).coerceAtLeast(1)).coerceIn(0f,1f)
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha=.25f))) {
                     Box(Modifier.fillMaxWidth(progress).height(3.dp).background(Ink.Accent))

@@ -30,6 +30,7 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "'vod'") val homeMode: String = "vod",
     @ColumnInfo(defaultValue = "0") val showLiveHighlights: Boolean = false,
     @ColumnInfo(defaultValue = "''") val hiddenTabs: String = "",
+    @ColumnInfo(defaultValue = "''") val menuOrder: String = "",
 )
 
 /**
@@ -147,6 +148,7 @@ interface ProfileDao {
     @Query("UPDATE profiles SET homeMode = :mode WHERE id = :id") suspend fun setHomeMode(id: Long, mode: String)
     @Query("UPDATE profiles SET showLiveHighlights = :show WHERE id = :id") suspend fun setShowLiveHighlights(id: Long, show: Boolean)
     @Query("UPDATE profiles SET hiddenTabs = :tabs WHERE id = :id") suspend fun setHiddenTabs(id: Long, tabs: String)
+    @Query("UPDATE profiles SET menuOrder = :tabs WHERE id = :id") suspend fun setMenuOrder(id: Long, tabs: String)
     @Query("DELETE FROM profiles WHERE id = :id") suspend fun delete(id: Long)
 }
 
@@ -159,7 +161,7 @@ interface ProfileDao {
  */
 @Database(
     entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, RecentChannelEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -185,6 +187,10 @@ abstract class UserDatabase : RoomDatabase() {
                         db.execSQL("ALTER TABLE `profiles` ADD COLUMN `homeMode` TEXT NOT NULL DEFAULT 'vod'")
                         db.execSQL("ALTER TABLE `profiles` ADD COLUMN `showLiveHighlights` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("ALTER TABLE `profiles` ADD COLUMN `hiddenTabs` TEXT NOT NULL DEFAULT ''")
+                    }
+                }, object : androidx.room.migration.Migration(4, 5) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `menuOrder` TEXT NOT NULL DEFAULT ''")
                     }
                 })
                 .addCallback(object : Callback() {
