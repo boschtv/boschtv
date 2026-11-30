@@ -346,7 +346,12 @@ class LiveActivity : ComponentActivity() {
         ui.zapGroup = group
         ui.zapList = channelsOf(group)
         tune(first, immediate = true)
-        if (intent.getBooleanExtra("guide", false)) openTimeline()
+        if (intent.getBooleanExtra("guide", false)) openTimeline(when (intent.getStringExtra(Playback.GUIDE_FILTER)) {
+            "yours" -> GuideFilter.YOURS
+            "dutch" -> GuideFilter.DUTCH
+            "sports" -> GuideFilter.SPORTS
+            else -> null
+        })
     }
 
     private suspend fun channelsOf(group: String): List<ChannelEntity> = when (group) {
@@ -380,14 +385,16 @@ class LiveActivity : ComponentActivity() {
         return out.filter { it.stop > it.start }
     }
 
-    private fun openTimeline() {
+    private fun openTimeline() = openTimeline(null)
+
+    private fun openTimeline(requestedFilter: GuideFilter?) {
         lifecycleScope.launch {
             val starred = c.library.favoriteChannels()
             guidePersonal = (c.library.recentChannels() + starred).map(::canonical).distinctBy { it.id }
             val familiar = (c.library.recentLiveContinuations().map { it.channel } + starred)
                 .flatMap { copies(it).ifEmpty { listOf(it) } }.mapTo(HashSet()) { it.id }
             guideSports = withContext(Dispatchers.Default) { LiveChannels.sportsGuide(rawChannels, providerGroups, familiar) }
-            val initial = when {
+            val initial = requestedFilter ?: when {
                 guidePersonal.isNotEmpty() -> GuideFilter.YOURS
                 !sections[LiveChannels.Category.DUTCH].isNullOrEmpty() -> GuideFilter.DUTCH
                 else -> GuideFilter.ALL

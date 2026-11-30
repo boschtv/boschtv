@@ -85,7 +85,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
                 nl.boschtv.tv.core.XmlTv.read(stream, wanted = { byGuideId.containsKey(it.lowercase()) }) { p ->
                     if (interruptible && ++n % 500 == 0) Watching.interruptIfActive()
                     if (p.stop < from || p.start > to) return@read
-                    for (id in byGuideId.getValue(p.channel.lowercase())) batch += ProgrammeEntity(id, p.start, p.stop, p.title.take(160), p.description?.take(400), p.image)
+                    for (id in byGuideId.getValue(p.channel.lowercase())) batch += ProgrammeEntity(id, p.start, p.stop, p.title.take(160), p.description?.take(400), p.image, p.categories)
                     if (batch.size >= 2000) kotlinx.coroutines.runBlocking { flush() }
                 }
                 flush()
@@ -119,14 +119,19 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val src = prefs.source()
         val root = client.obj(src, "get_simple_data_table", "stream_id" to channelId.toString()) ?: return
         val cutoff = System.currentTimeMillis() - 3600_000L
+        val existing = db.channels().programmes(channelId, cutoff, Int.MAX_VALUE).associateBy { it.start }
         val items = root.list("epg_listings").mapNotNull { raw ->
             val o = (raw as? Map<*, *>)?.let { @Suppress("UNCHECKED_CAST") nl.boschtv.tv.core.JsonObj(it as Map<String, Any?>) } ?: return@mapNotNull null
             val start = (o.long("start_timestamp") ?: return@mapNotNull null) * 1000
             val stop = (o.long("stop_timestamp") ?: return@mapNotNull null) * 1000
             if (stop < cutoff) return@mapNotNull null
+            val title = decode(o.str("title")) ?: return@mapNotNull null
+            val previous = existing[start]?.takeIf { it.title.equals(title, ignoreCase = true) }
             val image = listOf("backdrop", "image", "programme_image", "program_image", "icon", "cover")
-                .firstNotNullOfOrNull { nl.boschtv.tv.core.programmeImageUrl(o.str(it)) }
-            ProgrammeEntity(channelId, start, stop, decode(o.str("title")) ?: return@mapNotNull null, decode(o.str("description"))?.take(400), image)
+                .firstNotNullOfOrNull { nl.boschtv.tv.core.programmeImageUrl(o.str(it)) } ?: previous?.image
+            // The simple table often omits fields supplied by XMLTV. Keep that metadata only when
+            // both the programme identity and start time still agree.
+            ProgrammeEntity(channelId, start, stop, title, decode(o.str("description"))?.take(400), image, xtreamProgrammeCategories(o) ?: previous?.categories)
         }
         if (items.isEmpty()) return
         db.withTransaction {

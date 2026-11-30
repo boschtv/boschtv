@@ -25,6 +25,7 @@ object Playback {
     const val RESTART = "restart"
     const val LISTING = "listing"
     const val CHANNEL = "channel"
+    const val GUIDE_FILTER = "guideFilter"
 
     /**
      * Seasons whose episodes arrived too slowly: the listing the player fell back on and until when
@@ -50,8 +51,12 @@ object Playback {
         fade(ctx)
     }
 
-    fun live(ctx: Context, channelId: Long? = null, guide: Boolean = false) {
-        ctx.startActivity(Intent(ctx, LiveActivity::class.java).putExtra("guide", guide).apply { if (channelId != null) putExtra(CHANNEL, channelId) })
+    /** Guide shortcuts accept only the focused public sections; null keeps the usual personal default. */
+    fun live(ctx: Context, channelId: Long? = null, guide: Boolean = false, guideFilter: String? = null) {
+        ctx.startActivity(Intent(ctx, LiveActivity::class.java).putExtra("guide", guide).apply {
+            if (channelId != null) putExtra(CHANNEL, channelId)
+            if (guideFilter != null && guideFilter in setOf("yours", "dutch", "sports")) putExtra(GUIDE_FILTER, guideFilter)
+        })
     }
 
     /** A player fades in over the page it was started from, instead of the system's slide. */

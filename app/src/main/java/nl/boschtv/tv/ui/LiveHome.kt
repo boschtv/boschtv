@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
@@ -18,12 +16,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -48,17 +46,20 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class LiveHomeState {
+    var clockMs by mutableStateOf(System.currentTimeMillis())
     var programmes by mutableStateOf<Map<Long, List<ProgrammeEntity>>>(emptyMap())
-    fun current(ch: ChannelEntity): ProgrammeEntity? = programmes[ch.id]?.firstOrNull { it.start <= System.currentTimeMillis() && it.stop > System.currentTimeMillis() }
-    fun next(ch: ChannelEntity): ProgrammeEntity? = programmes[ch.id]?.firstOrNull { it.start >= (current(ch)?.stop ?: System.currentTimeMillis()) }
+    fun current(ch: ChannelEntity): ProgrammeEntity? = programmes[ch.id]?.firstOrNull { it.start <= clockMs && it.stop > clockMs }
+    fun next(ch: ChannelEntity): ProgrammeEntity? = programmes[ch.id]?.firstOrNull { it.start >= (current(ch)?.stop ?: clockMs) }
 
     var favoriteIds by mutableStateOf<Set<Long>>(emptySet())
     var continuations by mutableStateOf<List<LiveContinuation>>(emptyList())
-    var vodTimes by mutableStateOf<Map<String, Long>>(emptyMap())
     var dutch by mutableStateOf<List<ChannelEntity>>(emptyList())
+    var sports by mutableStateOf<List<ChannelEntity>>(emptyList())
+    var genres by mutableStateOf<List<LiveGenreRow>>(emptyList())
     var favorites by mutableStateOf<List<ChannelEntity>>(emptyList())
     var recent by mutableStateOf<List<ChannelEntity>>(emptyList())
     var now by mutableStateOf<List<LiveHighlight>>(emptyList())
+    var topNow by mutableStateOf<List<LiveHighlight>>(emptyList())
     var upcoming by mutableStateOf<List<LiveHighlight>>(emptyList())
     var scores by mutableStateOf<List<SportScore>>(emptyList())
     var loaded by mutableStateOf(false)
@@ -74,10 +75,13 @@ private data class HomeLiveChannels(
     val continuations: List<LiveContinuation>,
     val favorites: List<ChannelEntity>,
     val dutch: List<ChannelEntity>,
+    val sports: List<ChannelEntity>,
     val favoriteIds: Set<Long>,
     val familiarIds: Set<Long>,
-    val vodTimes: Map<String, Long>,
-)
+) {
+    // Build the guide index on the background enrichment path, after initial channels are visible.
+    val discovery by lazy { LiveProgrammeDiscovery(all, familiarIds, groups) }
+}
 
 @Composable
 fun rememberLiveHome(active: Boolean): LiveHomeState {
@@ -97,28 +101,30 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
             val data = withContext(Dispatchers.IO) {
                 val all = c.db.channels().all()
                 val groups = c.db.channels().groups()
-                val recent = c.library.recentChannels(all)
+                val history = c.library.recentQualifiedLiveHistory(all)
+                val recent = history.map { it.channel }
                 val favoriteChannels = c.library.favoriteChannels()
                 val familiar = (favoriteChannels + recent).map { LiveChannels.key(it) }.toSet()
+                val familiarIds = all.filter { LiveChannels.key(it) in familiar }.mapTo(HashSet()) { it.id }
                 val mainStations = listOf("npo1", "npo2", "npo3", "rtl4", "rtl5", "sbs6", "rtl7", "rtl8", "net5", "veronica", "sbs9", "comedycentral")
                 val dutch = LiveChannels.grouped(all, groups)[LiveChannels.Category.DUTCH].orEmpty()
                     .sortedWith(compareBy<ChannelEntity> {
                         mainStations.indexOf(LiveChannels.key(it).replace(" ", "")).takeIf { n -> n >= 0 } ?: 100
                     }.thenBy { it.sort }).take(24)
-                HomeLiveChannels(all, groups, recent, c.library.recentLiveContinuations(all),
-                    LiveChannels.distinct(favoriteChannels), dutch,
+                val now = System.currentTimeMillis()
+                HomeLiveChannels(all, groups, recent, history.filter { it.watchedAt > now - LiveContinuationPolicy.MAX_AGE_MS },
+                    LiveChannels.distinct(favoriteChannels), dutch, LiveChannels.sportsGuide(all, groups, familiarIds).take(24),
                     LiveChannels.homeFavoriteIds(favoriteChannels, recent) + favoriteChannels.map { it.id },
-                    all.filter { LiveChannels.key(it) in familiar }.mapTo(HashSet()) { it.id },
-                    c.library.continueUpdatedAt())
+                    familiarIds)
             }
             state.profile = c.profiles.id()
             state.hasChannels = data.all.isNotEmpty()
             state.recent = data.recent
             state.continuations = data.continuations
-            state.vodTimes = data.vodTimes
             state.favorites = data.favorites
             state.favoriteIds = data.favoriteIds
             state.dutch = data.dutch
+            state.sports = data.sports
             channels = data
             state.loaded = true
         }
@@ -130,9 +136,10 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val now = System.currentTimeMillis()
+                state.clockMs = now
                 val programmes = withContext(Dispatchers.IO) { c.db.channels().window(now, now + 24 * 3600_000L) }
                 val byChannel = withContext(Dispatchers.Default) { programmes.groupBy { it.channelId } }
-                val visible = (data.recent + data.dutch + data.favorites + data.continuations.map { it.channel }).distinctBy { it.id }
+                val visible = (data.recent + data.dutch + data.favorites + data.sports + data.continuations.map { it.channel }).distinctBy { it.id }
                 state.programmes = visible.associate { ch ->
                     ch.id to byChannel[ch.id].orEmpty().ifEmpty { state.programmes[ch.id].orEmpty().filter { it.stop > now } }
                 }
@@ -141,6 +148,10 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
                 }
                 state.now = highlights.filter { it.programme.start <= now }
                 state.upcoming = highlights.filter { it.programme.start > now }
+                state.genres = withContext(Dispatchers.Default) {
+                    data.discovery.genreRows(programmes, now)
+                }
+                state.topNow = withContext(Dispatchers.Default) { data.discovery.topNow(programmes, now) }
                 state.highlightsLoaded = true
                 delay(30_000)
             }
@@ -153,7 +164,7 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
             // hold up every following channel, and cached listings stay visible during refresh.
             coroutineScope {
                 val requests = Semaphore(2)
-                (data.recent.take(4) + data.dutch.take(6) + data.favorites.take(4)).distinctBy { it.id }.forEach { channel ->
+                (data.recent.take(4) + data.dutch.take(6) + data.favorites.take(4) + data.sports.take(4)).distinctBy { it.id }.forEach { channel ->
                     launch {
                         val listing = requests.withPermit { withTimeoutOrNull(8_000) { c.epg.upcoming(channel, 8) } }
                         if (!listing.isNullOrEmpty()) state.programmes = state.programmes + (channel.id to listing)
@@ -173,6 +184,7 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
         if (active) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val now = System.currentTimeMillis()
+                state.clockMs = now
                 val keep = state.continuations.filter { it.watchedAt <= now && it.watchedAt > now - LiveContinuationPolicy.MAX_AGE_MS }
                 if (keep.size != state.continuations.size) state.continuations = keep
                 val nextExpiry = keep.minOfOrNull { it.watchedAt + LiveContinuationPolicy.MAX_AGE_MS }
@@ -182,27 +194,6 @@ fun rememberLiveHome(active: Boolean): LiveHomeState {
         }
     }
     return state
-}
-
-@Composable
-fun LiveQuickRow(state: LiveHomeState, first: FocusRequester, onFocus: () -> Unit) {
-    val ctx = LocalContext.current
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text(stringResource(R.string.live_home), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(horizontal = EDGE))
-        LazyRow(contentPadding = PaddingValues(horizontal = EDGE, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            item("guide") {
-                Tile(onClick = { Playback.live(ctx, guide = true) }, modifier = Modifier.width(320.dp).height(84.dp).focusRequester(first).onFocusChanged { if (it.isFocused) onFocus() }) {
-                    Row(Modifier.fillMaxSize().background(Ink.Accent.copy(alpha = .2f)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.DateRange, contentDescription = null, modifier = Modifier.size(32.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.tv_guide), style = MaterialTheme.typography.titleLarge)
-                            Text(stringResource(R.string.live_guide_hint), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -219,22 +210,34 @@ private fun programmeTime(p: ProgrammeEntity): String {
 }
 
 @Composable
-fun LiveChannelRow(state: LiveHomeState, channels: List<ChannelEntity>, title: Int, onFocus: (ChannelEntity) -> Unit) {
+fun LiveChannelRow(
+    state: LiveHomeState, channels: List<ChannelEntity>, title: Int, onFocus: (ChannelEntity) -> Unit,
+    first: FocusRequester? = null, restore: FocusRequester? = null,
+    onFocusId: ((Long) -> Unit)? = null, onLongClick: ((ChannelEntity) -> Unit)? = null,
+) {
     val ctx = LocalContext.current
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(horizontal = EDGE))
-        RingRow(channels.size, false, WIDE_W, WIDE_H, 12.dp) { ring ->
+    Column(Modifier.fillMaxWidth()) {
+        LiveRowTitle(title)
+        RingRow(channels.size, false, WIDE_W, WIDE_H, ROW_PAD_TOP.dp) { ring ->
         WithPivot(EDGE) {
-        LazyRow(state = rememberAheadListState(ahead = 520.dp, behind = 280.dp), contentPadding = PaddingValues(horizontal = EDGE, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(state = rememberAheadListState(ahead = 520.dp, behind = 280.dp), contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, ch -> ch.id }) { index, ch ->
                 val programme = state.current(ch)
                 LiveProgrammeCard(ch, programme, programme?.title ?: stringResource(R.string.live_no_guide), programme?.let { matchedScore(state.scores, it) }, favorite = ch.id in state.favoriteIds,
-                    modifier = Modifier.ringEntry(ring, index).railEdge(index, channels.size),
-                    onFocus = { ring.pos = index; onFocus(ch) }, onClick = { Playback.live(ctx, ch.id) })
+                    modifier = (if (index == 0 && first != null) Modifier.focusRequester(first) else Modifier).ringEntry(ring, index, restore).railEdge(index, channels.size),
+                    onFocus = { ring.pos = index; onFocus(ch); onFocusId?.invoke(ch.id) }, onClick = { Playback.live(ctx, ch.id) },
+                    onLongClick = onLongClick?.let { action -> { action(ch) } })
             }
         }
         }
         }
+    }
+}
+
+@Composable
+internal fun LiveRowTitle(title: Int) {
+    Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
     }
 }
 
@@ -246,13 +249,14 @@ fun LiveHomeHero(state: LiveHomeState, channel: ChannelEntity?, event: LiveHighl
     val c = rememberContainer()
     LaunchedEffect(station?.id, active) {
         if (active && station != null) {
-            val listing = c.epg.upcoming(station, 8)
-            if (listing.isNotEmpty()) state.programmes = state.programmes + (station.id to listing)
+            delay(300)
+            val listing = withTimeoutOrNull(8_000) { c.epg.upcoming(station, 8) }
+            if (!listing.isNullOrEmpty()) state.programmes = state.programmes + (station.id to listing)
         }
     }
     val artwork = rememberProgrammeImage(station?.id, programme)
     val previews by rememberContainer().prefs.previews.collectAsState(true to true)
-    val playing = station != null && programme?.let { it.start <= System.currentTimeMillis() && it.stop > System.currentTimeMillis() } != false
+    val playing = station != null && programme?.let { it.start <= state.clockMs && it.stop > state.clockMs } != false
     val fadeEnd = if (compact) .52f else .665f
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.66f).fillMaxHeight(.665f).clipToBounds(), contentAlignment = Alignment.Center) {
@@ -271,7 +275,7 @@ fun LiveHomeHero(state: LiveHomeState, channel: ChannelEntity?, event: LiveHighl
             Text(programme?.let(::programmeTime) ?: stringResource(R.string.live_explore_hint), color = Ink.Soft, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
             if (programme != null) {
                 if (playing) ProgrammeProgress(programme, Modifier.width(300.dp))
-                val next = station?.let(state::next)
+                val next = if (playing) station?.let(state::next) else null
                 Text(next?.let { stringResource(R.string.live_next_title, it.title) } ?: programme.description.orEmpty(), color = Ink.Soft, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -279,7 +283,10 @@ fun LiveHomeHero(state: LiveHomeState, channel: ChannelEntity?, event: LiveHighl
 }
 
 @Composable
-fun LiveEventRow(title: Int, events: List<LiveHighlight>, state: LiveHomeState, onFocus: (LiveHighlight) -> Unit) {
+fun LiveEventRow(
+    title: Int, events: List<LiveHighlight>, state: LiveHomeState, onFocus: (LiveHighlight) -> Unit,
+    first: FocusRequester? = null, restore: FocusRequester? = null, onFocusId: ((String) -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     var pending by remember { mutableStateOf<LiveHighlight?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
@@ -287,24 +294,23 @@ fun LiveEventRow(title: Int, events: List<LiveHighlight>, state: LiveHomeState, 
         if (granted) pending?.let { LiveReminder.set(ctx, state.profile, it) } else permissionDenied = true
         pending = null
     }
-    Column(Modifier.padding(vertical = 10.dp)) {
-        Text(stringResource(title), color = Ink.Text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = EDGE))
+    Column(Modifier.fillMaxWidth()) {
+        LiveRowTitle(title)
         if (permissionDenied) Text(stringResource(R.string.live_reminder_permission), color = Ink.Soft, modifier = Modifier.padding(horizontal = EDGE))
-        RingRow(events.size, false, WIDE_W, WIDE_H, 12.dp) { ring ->
+        RingRow(events.size, false, WIDE_W, WIDE_H, ROW_PAD_TOP.dp) { ring ->
         WithPivot(EDGE) {
-        LazyRow(state = rememberAheadListState(ahead = 520.dp, behind = 280.dp), contentPadding = PaddingValues(horizontal = EDGE, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(state = rememberAheadListState(ahead = 520.dp, behind = 280.dp), contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(events, key = { _, event -> event.id }) { index, event ->
                 val workName = LiveReminder.id(state.profile, event)
                 val work by remember(workName) { WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(workName) }.collectAsState(emptyList())
                 val reminder = work.any { !it.state.isFinished }
-                val now = System.currentTimeMillis()
-                val live = event.programme.start <= now
                 val score = matchedScore(state.scores, event.programme)
                 LiveProgrammeCard(event.channel, event.programme, displayEventTitle(event.programme, state.scores), score,
                     favorite = event.channel.id in state.favoriteIds, reminder = reminder,
-                    modifier = Modifier.ringEntry(ring, index).railEdge(index, events.size),
-                    onFocus = { ring.pos = index; onFocus(event) }, onClick = {
-                    if (live) Playback.live(ctx, event.channel.id)
+                    modifier = (if (index == 0 && first != null) Modifier.focusRequester(first) else Modifier).ringEntry(ring, index, restore).railEdge(index, events.size),
+                    onFocus = { ring.pos = index; onFocus(event); onFocusId?.invoke(event.id) }, onClick = {
+                    if (event.programme.start <= System.currentTimeMillis() && event.programme.stop > System.currentTimeMillis()) Playback.live(ctx, event.channel.id)
+                    else if (event.programme.stop <= System.currentTimeMillis()) Playback.live(ctx, event.channel.id, guide = true)
                     else if (reminder) WorkManager.getInstance(ctx).cancelUniqueWork(workName)
                     else if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         pending = event; permission.launch(Manifest.permission.POST_NOTIFICATIONS)

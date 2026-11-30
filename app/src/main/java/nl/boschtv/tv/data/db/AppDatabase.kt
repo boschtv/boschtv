@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -71,6 +71,10 @@ abstract class AppDatabase : RoomDatabase() {
                 }, object : androidx.room.migration.Migration(12, 13) {
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `programmes` ADD COLUMN `image` TEXT")
+                    }
+                }, object : androidx.room.migration.Migration(13, 14) {
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `programmes` ADD COLUMN `categories` TEXT")
                     }
                 })
                 .fallbackToDestructiveMigration()

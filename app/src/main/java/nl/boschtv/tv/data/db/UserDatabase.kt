@@ -27,6 +27,9 @@ data class ProfileEntity(
     val avatar: String,
     val color: Int,
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'vod'") val homeMode: String = "vod",
+    @ColumnInfo(defaultValue = "0") val showLiveHighlights: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val hiddenTabs: String = "",
 )
 
 /**
@@ -135,10 +138,15 @@ interface LibraryDao {
 @Dao
 interface ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY createdAt, id") fun observe(): Flow<List<ProfileEntity>>
+    @Query("SELECT * FROM profiles WHERE id = :id") suspend fun get(id: Long): ProfileEntity?
     @Query("SELECT id FROM profiles") suspend fun ids(): List<Long>
     @Query("SELECT COUNT(*) FROM profiles") suspend fun count(): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(p: ProfileEntity): Long
     @androidx.room.Update suspend fun update(p: ProfileEntity)
+    @Query("UPDATE profiles SET name = :name, avatar = :avatar, color = :color WHERE id = :id") suspend fun updateAppearance(id: Long, name: String, avatar: String, color: Int)
+    @Query("UPDATE profiles SET homeMode = :mode WHERE id = :id") suspend fun setHomeMode(id: Long, mode: String)
+    @Query("UPDATE profiles SET showLiveHighlights = :show WHERE id = :id") suspend fun setShowLiveHighlights(id: Long, show: Boolean)
+    @Query("UPDATE profiles SET hiddenTabs = :tabs WHERE id = :id") suspend fun setHiddenTabs(id: Long, tabs: String)
     @Query("DELETE FROM profiles WHERE id = :id") suspend fun delete(id: Long)
 }
 
@@ -151,7 +159,7 @@ interface ProfileDao {
  */
 @Database(
     entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, RecentChannelEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -171,6 +179,12 @@ abstract class UserDatabase : RoomDatabase() {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         // Old records prove only that a channel was opened, not how long it played.
                         db.execSQL("ALTER TABLE `recent_channels` ADD COLUMN `watchedMs` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }, object : androidx.room.migration.Migration(3, 4) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `homeMode` TEXT NOT NULL DEFAULT 'vod'")
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `showLiveHighlights` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `hiddenTabs` TEXT NOT NULL DEFAULT ''")
                     }
                 })
                 .addCallback(object : Callback() {

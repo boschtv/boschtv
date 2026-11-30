@@ -36,6 +36,7 @@ private val matchContext = Regex("""(?i)\s+(?:uit de|in de|in het|van het|from t
 private val matchSeparator = Regex("""(?i)\s+(?:[-–—]|vs\.?|v\.?|tegen|versus)\s+""")
 
 private val genericEventTitle = Regex("(?:live )?(?:vriendenloterij )?(?:eredivisie|premier league|uefa champions league|champions league|europa league|conference league|formula 1|formule 1|f1|football|voetbal|soccer|tennis|nba|nfl)(?: live)?")
+internal fun isGenericSportsTitle(title: String): Boolean = genericEventTitle.matches(Titles.fold(title))
 
 /** Only an explicit pair of opponents is a fixture; a league name alone tells us very little. */
 private fun describedMatch(programme: ProgrammeEntity): String? {
@@ -72,12 +73,25 @@ fun selectHighlights(
     val lookup = channels.associateBy { it.id }
     val languages = LiveChannelLanguage(groups)
     val languageRanks = channels.associate { it.id to languages.rank(it) }
+    val familiarIds = HashSet<Long>()
+    val stationIds = HashMap<Long, Long>(channels.size)
+    for (copies in LiveChannels.bundles(channels)) {
+        val familiar = copies.any { it.id in favorites }
+        for (channel in copies) {
+            stationIds[channel.id] = copies.first().id
+            if (familiar) familiarIds.add(channel.id)
+        }
+    }
+    val focusedSports = channels.filter { languageRanks.getValue(it.id) <= 1 && LiveChannels.hasSportsIdentity(it) }.mapTo(HashSet()) { it.id }
     val matcher = sportsScoreMatcher(scores)
     val titleAnalysis = HashMap<String, Pair<String, Int>>()
     val matched = HashMap<ProgrammeEntity, SportScore?>()
     val candidates = programmes.mapNotNull { p ->
         val ch = lookup[p.channelId] ?: return@mapNotNull null
         if (languageRanks.getValue(ch.id) == 3 || p.stop <= now || p.start > now + 24 * 3600_000L) return@mapNotNull null
+        // A sports keyword or score match identifies an event, not an anonymous feed's language.
+        // Keep unlabelled coverage only when this profile already chose that station.
+        if (languageRanks.getValue(ch.id) == 2 && ch.id !in familiarIds) return@mapNotNull null
         val (title, importance) = titleAnalysis.getOrPut(p.title) {
             val folded = Titles.fold(p.title)
             folded to eventPriorityFolded(folded)
@@ -86,7 +100,7 @@ fun selectHighlights(
         val score = matcher.match(p)
         val generic = genericEventTitle.matches(title)
         if (generic && score == null && (p.start <= now || !describesUpcomingEvent(p))) return@mapNotNull null
-        val priority = maxOf(importance, if (score != null) 100 else 0) + if (ch.id in favorites) 40 else 0
+        val priority = maxOf(importance, if (score != null) 100 else 0) + if (ch.id in familiarIds) 40 else 0
         if (priority == 0) return@mapNotNull null
         matched[p] = score
         LiveHighlight(ch, p, priority)
@@ -120,8 +134,12 @@ fun selectHighlights(
         }
         clusters.map { copies ->
             // The score feed never chooses the broadcaster; the provider's actual coverage does.
-            val chosen = copies.minWith(compareBy<LiveHighlight> { languageRanks.getValue(it.channel.id) }.thenBy { it.channel.sort }.thenBy { it.programme.start })
-            val sameStation = copies.filter { LiveChannels.key(it.channel) == LiveChannels.key(chosen.channel) }
+            val chosen = copies.minWith(compareBy<LiveHighlight> { it.programme.start > now }
+                .thenBy { languageRanks.getValue(it.channel.id) }
+                .thenByDescending { it.channel.id in familiarIds }
+                .thenByDescending { it.channel.id in focusedSports }
+                .thenBy { it.channel.sort }.thenBy { it.programme.start })
+            val sameStation = copies.filter { stationIds[it.channel.id] == stationIds[chosen.channel.id] }
             chosen.copy(
                 priority = copies.maxOf { it.priority },
                 programme = chosen.programme.copy(start = sameStation.minOf { it.programme.start }, stop = sameStation.maxOf { it.programme.stop }),

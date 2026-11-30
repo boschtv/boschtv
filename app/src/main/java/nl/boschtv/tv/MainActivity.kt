@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +59,10 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.core.Service
+import nl.boschtv.tv.data.HomeDestination
+import nl.boschtv.tv.data.homeDestination
+import nl.boschtv.tv.data.isHomeTabVisible
+import nl.boschtv.tv.ui.LiveTvHomeScreen
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.SyncState
 import nl.boschtv.tv.data.TitleQuery
@@ -108,7 +114,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.tab_home), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), GENRES(R.string.tab_genres), KIDS(R.string.tab_kids), MYLIST(R.string.tab_my_list), LIVE(R.string.tab_live), SETTINGS(R.string.settings) }
+private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.home_vod), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), GENRES(R.string.tab_genres), KIDS(R.string.tab_kids), MYLIST(R.string.tab_my_list), LIVE(R.string.home_live), SETTINGS(R.string.settings) }
 
 /** Screens stacked on top of the current tab. */
 private const val LAYER_FADE_IN = 260
@@ -154,7 +160,11 @@ private fun Root(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit) {
 private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, profile: nl.boschtv.tv.data.db.ProfileEntity, covered: Boolean, onProfiles: () -> Unit) {
     val c = rememberContainer()
     val ctx = LocalContext.current
-    var tab by remember { mutableStateOf(Tab.HOME) }
+    val rootTab = if (profile.homeDestination == HomeDestination.LIVE) Tab.LIVE else Tab.HOME
+    var tab by remember { mutableStateOf(rootTab) }
+    LaunchedEffect(profile.hiddenTabs) {
+        if (!profile.isHomeTabVisible(tab.name.lowercase())) tab = rootTab
+    }
     val layers = remember { mutableStateListOf<Layer>() }
     /** Words to search for that came from outside the app (the Assistant), filled into the search screen. */
     var searchFor by remember { mutableStateOf<String?>(null) }
@@ -164,7 +174,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         val link = deepLink ?: return@LaunchedEffect
         when (link.host) {
             "play" -> link.getQueryParameter("key")?.let { Playback.title(ctx, it) }
-            "live" -> Playback.live(ctx)
+            "live" -> { layers.clear(); tab = Tab.LIVE }
             "search" -> { searchFor = link.getQueryParameter("q"); layers.clear(); tab = Tab.SEARCH }
         }
         onDeepLinkHandled()
@@ -181,7 +191,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     var promptAllowed by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(45_000); promptAllowed = false }
     val offered = (update as? nl.boschtv.tv.system.Updater.State.Available)?.versionName
-    LaunchedEffect(layers.size, tab) { if (layers.isNotEmpty() || tab != Tab.HOME) promptAllowed = false }
+    LaunchedEffect(layers.size, tab) { if (layers.isNotEmpty() || tab != rootTab) promptAllowed = false }
     val updating = update is nl.boschtv.tv.system.Updater.State.Downloading ||
         (offered != null && promptAllowed && offered != skipped && offered != snoozed)
     val later = { offered?.let { v -> skipped = v; c.scope.launch { c.prefs.snoozeUpdate(v) } }; Unit }
@@ -210,12 +220,12 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     var closing by remember { mutableStateOf(false) }
     LaunchedEffect(closing) { if (closing) { delay(3000); closing = false } }
     BackHandler(!covered) { if (closing) (ctx as? android.app.Activity)?.finish() else closing = true }
-    BackHandler(!covered && (updating || picker || layers.isNotEmpty() || tab != Tab.HOME || scope != null)) {
+    BackHandler(!covered && (updating || picker || layers.isNotEmpty() || tab != rootTab || scope != null)) {
         when {
             updating -> later()
             picker -> picker = false
             layers.isNotEmpty() -> if (leaving == null) leaving = layers.last()
-            tab != Tab.HOME -> tab = Tab.HOME
+            tab != rootTab -> { tab = rootTab; scope = null }
             else -> scope = null   // Back on a service's home page returns to everything
         }
     }
@@ -263,11 +273,11 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Tab.MYLIST -> MyList(nav, content)
                 Tab.SEARCH -> SearchScreen(nav, content, scope, initial = searchFor)
                 Tab.SETTINGS -> SettingsScreen(content)
-                Tab.LIVE -> Unit
+                Tab.LIVE -> LiveTvHomeScreen(content, active = front, onDeep = { barHidden = it })
             }
             } }
             androidx.compose.animation.AnimatedVisibility(!barHidden, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-                Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> if (t == Tab.LIVE) Playback.live(ctx) else tab = t } }
+                Box { TopBar(tab, if (tab == Tab.LIVE) null else scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> tab = t; if (t == Tab.LIVE) scope = null } }
             }
         }
         layers.forEachIndexed { i, layer ->
@@ -304,8 +314,23 @@ private fun Modifier.gate(open: Boolean): Modifier =
 
 @Composable
 private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.db.ProfileEntity, enabled: Boolean, updateWaiting: Boolean, onScope: () -> Unit, onProfile: () -> Unit, onSelect: (Tab) -> Unit) {
-    val current = remember { FocusRequester() }
-    fun at(t: Tab) = if (selected == t) Modifier.focusRequester(current) else Modifier
+    val tabFocus = remember { Tab.entries.associateWith { FocusRequester() } }
+    val firstItem = remember { FocusRequester() }
+    val lastItem = remember { FocusRequester() }
+    val homes = if (profile.homeDestination == HomeDestination.LIVE) listOf(Tab.LIVE, Tab.HOME) else listOf(Tab.HOME, Tab.LIVE)
+    val optional = listOf(Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.KIDS, Tab.MYLIST)
+        .filter { profile.isHomeTabVisible(it.name.lowercase()) }
+    val menu = listOf(Tab.SEARCH) + homes + optional + Tab.SETTINGS
+    val current = tabFocus.getValue(selected.takeIf { it in menu } ?: homes.first())
+    // Geometry alone can jump to pinned Settings before an off-screen tab. Explicit neighbors keep
+    // every tab reachable; horizontalScroll brings the requested tab into view as focus moves.
+    fun at(t: Tab): Modifier {
+        val index = menu.indexOf(t)
+        return Modifier.focusRequester(tabFocus.getValue(t)).focusProperties {
+            left = menu.getOrNull(index - 1)?.let(tabFocus::getValue) ?: firstItem
+            right = menu.getOrNull(index + 1)?.let(tabFocus::getValue) ?: lastItem
+        }
+    }
     // A soft shade behind the bar keeps it readable over bright artwork. Neutral, not blue: the page
     // underneath takes on the colour of its picture.
     Box(Modifier.fillMaxWidth().height(104.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.3f), Color.Transparent))))
@@ -316,23 +341,24 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // The bar goes round: left from the first item lands on the last, right from the last on the first.
-        val firstItem = remember { FocusRequester() }
-        val lastItem = remember { FocusRequester() }
-        ScopeButton(scope, onScope, Modifier.focusRequester(firstItem).focusProperties { left = lastItem })
+        ScopeButton(scope, onScope, Modifier.focusRequester(firstItem).focusProperties { left = lastItem; right = tabFocus.getValue(Tab.SEARCH) })
         Spacer(Modifier.width(8.dp))
         NavItem("", selected == Tab.SEARCH, Icons.Rounded.Search, stringResource(R.string.search), at(Tab.SEARCH)) { onSelect(Tab.SEARCH) }
-        for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.KIDS, Tab.MYLIST)) {
-            NavItem(stringResource(t.label), selected == t, modifier = at(t)) { onSelect(t) }
+        // Long translated labels remain reachable with the remote; Settings and profile stay pinned.
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (t in homes + optional) {
+                androidx.compose.runtime.key(t) {
+                    NavItem(stringResource(t.label), selected == t, modifier = at(t)) { onSelect(t) }
+                }
+            }
         }
-        Spacer(Modifier.weight(1f))
-        // Live TV is a different mode, so it sits apart on the right, but it is an ordinary item.
-        NavItem(stringResource(Tab.LIVE.label), false, Icons.Rounded.LiveTv) { onSelect(Tab.LIVE) }
         // A new version waiting: a small dot on the settings icon, nothing that interrupts.
         Box {
             NavItem("", selected == Tab.SETTINGS, Icons.Rounded.Settings, stringResource(R.string.settings), at(Tab.SETTINGS)) { onSelect(Tab.SETTINGS) }
             if (updateWaiting) Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp).size(9.dp).background(Ink.Accent, CircleShape))
         }
-        ProfileButton(profile, onProfile, Modifier.focusRequester(lastItem).focusProperties { right = firstItem })
+        ProfileButton(profile, onProfile, Modifier.focusRequester(lastItem).focusProperties { left = tabFocus.getValue(Tab.SETTINGS); right = firstItem })
     }
 }
 
