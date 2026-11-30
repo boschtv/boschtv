@@ -2,7 +2,6 @@ package nl.boschtv.tv.ui
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -82,14 +81,31 @@ private fun tooDark(bmp: Bitmap): Boolean {
 @Composable
 fun rememberTint(image: String?, fallback: Color): Color {
     val ctx = LocalContext.current
-    var tint by remember { mutableStateOf(fallback) }
+    // A picture seen before (the same title on the home screen and its own page) has its colour at once,
+    // without a fade from the default colour: the page then opens in the colour it already had.
+    val tint = remember { androidx.compose.animation.Animatable(image?.let { synchronized(tints) { tints[it] } } ?: fallback) }
+    var settled by remember { mutableStateOf(false) }
     LaunchedEffect(image) {
-        if (image == null) { tint = fallback; return@LaunchedEffect }
+        if (image == null) { if (settled) tint.animateTo(fallback, tween(600)); return@LaunchedEffect }
+        val known = synchronized(tints) { tints[image] }
+        if (known != null) {
+            if (settled) tint.animateTo(known, tween(600)) else tint.snapTo(known)
+            settled = true
+            return@LaunchedEffect
+        }
+        settled = true
         val request = ImageRequest.Builder(ctx).data(sized(image, "w300")).allowHardware(false).size(300, 169).build()
         val bmp = ((ctx.imageLoader.execute(request) as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap ?: return@LaunchedEffect
-        tint = withContext(Dispatchers.Default) { darkTint(Palette.from(bmp).maximumColorCount(16).generate()) } ?: fallback
+        val c = withContext(Dispatchers.Default) { darkTint(Palette.from(bmp).maximumColorCount(16).generate()) }
+            ?.also { synchronized(tints) { tints[image] = it } } ?: fallback
+        tint.animateTo(c, tween(600))
     }
-    return animateColorAsState(tint, tween(600), label = "tint").value
+    return tint.value
+}
+
+/** Colours worked out before, by picture: the most recent few hundred. */
+private val tints = object : LinkedHashMap<String, Color>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Color>?) = size > 300
 }
 
 private fun darkTint(p: Palette): Color? {

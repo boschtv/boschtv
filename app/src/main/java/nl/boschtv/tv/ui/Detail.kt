@@ -129,11 +129,12 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     }
     val t = title
     val bg = rememberTint(title?.let { it.backdrop() ?: it.poster }, Ink.Bg)
-    Box(Modifier.fillMaxSize().background(bg)) {
+    // Nothing painted until the title is read (a moment): the page fades in over the one underneath.
+    Box(Modifier.fillMaxSize().then(if (t != null) Modifier.background(bg) else Modifier)) {
         if (t == null) return@Box
         val backdrop = t.backdrop() ?: t.poster
         if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(0.66f))
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.65f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.32f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.66f to bg)))
 

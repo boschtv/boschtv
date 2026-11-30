@@ -72,7 +72,7 @@ class Nav(
 
 /** Full-bleed artwork plus the essentials of whatever tile has focus. Purely local data: instant. */
 @Composable
-fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false) {
+fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false, textShown: Boolean = true) {
     // Compact (further down the rows, menu bar out of the way): everything moves up into the bar's place and
     // the picture fades out a little sooner, so the rows can come up without running into the text.
     val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.65f, tween(250), label = "fade")
@@ -102,8 +102,10 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
 
         // While you move along a row the text fades out, and the title you stop on fades in with its
         // picture: never the previous title next to the new tile.
-        val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (card?.key == shown?.key) 1f else 0f,
-            tween(if (card?.key == shown?.key) 220 else 120), label = "heroText")
+        // A page opening on top (a title's own page) takes the text away at once: only the picture carries over.
+        val visible = card?.key == shown?.key && textShown
+        val textAlpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
+            tween(if (visible) 220 else 120), label = "heroText")
         val card = shown
         if (card != null) Column(Modifier.alpha(textAlpha).padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val eyebrow = buildList {
@@ -156,7 +158,18 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     var lastId by remember(kind, service) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(kind, service, catalogVersion, libraryVersion) {
-        rows = c.recommender.home(kind, service?.bit ?: 0L, kids)
+        // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
+        val name = "s${c.subscription}-p${c.profiles.id()}-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
+        var fromCache = false
+        if (rows == null) c.homeCache.load(name)?.takeIf { it.isNotEmpty() }?.let { rows = it; fromCache = true }
+        val fresh = c.recommender.home(kind, service?.bit ?: 0L, kids)
+        val was = lastId
+        rows = fresh
+        c.homeCache.save(name, fresh)
+        // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
+        // the stored rows): onto the first tile of the fresh ones, so it is never lost.
+        val gone = was != null && fresh.none { r -> was.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == was } || r.services.any { "${r.id}/${it.name}" == was }) }
+        if (active && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
     }
     val loaded = rows != null
     // Past the first row the menu bar steps aside and the title moves up into its place: the rows get that
@@ -172,7 +185,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val list = rows
-        Hero(focused ?: list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep)
+        Hero(focused ?: list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active)
         val railsHeight = maxHeight * 0.50f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {

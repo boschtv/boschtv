@@ -48,9 +48,9 @@ import nl.boschtv.tv.data.Card
 /** On-screen keyboard on the left, live results on the right: far quicker with a remote than the system keyboard. */
 /** Search over the whole catalog, or with [service] only within that streaming service. */
 @Composable
-fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Service? = null) {
+fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Service? = null, initial: String? = null) {
     val c = rememberContainer()
-    var text by remember { mutableStateOf("") }
+    var text by remember(initial) { mutableStateOf(initial.orEmpty()) }
     var titles by remember { mutableStateOf<List<Card>>(emptyList()) }
     // What the programme guide has under this name, today and tomorrow, across all channels.
     var onTv by remember { mutableStateOf<List<nl.boschtv.tv.data.db.GuideHit>>(emptyList()) }

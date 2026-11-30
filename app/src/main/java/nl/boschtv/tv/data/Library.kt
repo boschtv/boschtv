@@ -139,11 +139,16 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     suspend fun continueWatching(): List<Card> = withContext(Dispatchers.IO) {
         val rows = dao.recentProgress(pid(), 300).filter { !it.finished }.distinctBy { it.titleKey }.take(30)
         val cards = catalog.byKeys(rows.map { it.titleKey })
+        // An episode shows its own still, as in the episode list: the one stored now, which TMDB may have
+        // filled in after the tile was made (the "next episode" tile is made before its still is known).
+        val stills = rows.filter { it.isEpisode }.map { it.titleKey }.distinct()
+            .associateWith { k -> catalog.episodes(k).associate { (it.season to it.number) to it.image } }
         rows.mapNotNull { p ->
             val c = cards[p.titleKey] ?: return@mapNotNull null
+            val still = if (p.isEpisode) stills[p.titleKey]?.get(p.season to p.number)?.takeIf { !it.isNullOrBlank() } else null
             c.copy(
                 progress = if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f,
-                label = p.label ?: remaining(p), wideImage = p.image ?: c.backdrop,
+                label = p.label ?: remaining(p), wideImage = still ?: p.image ?: c.backdrop,
             )
         }
     }

@@ -54,6 +54,7 @@ class AppContainer(private val app: Application) {
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
     val recommender = Recommender(catalog, library, trends)
+    val homeCache = nl.boschtv.tv.data.HomeCache(app)
     init { catalog.completeEpisodes = trends::completeEpisodes }
     val epg = Epg(db, client, prefs)
     val sync = SyncManager(db, client, prefs) { catalog.invalidate() }
