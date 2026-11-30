@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.App
+import nl.boschtv.tv.data.backdrop
 import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
@@ -118,6 +119,9 @@ class VodUi {
     var stayInCredits by mutableStateOf(false)
     /** What the film or episode is about; shown while paused. */
     var plot by mutableStateOf<String?>(null)
+    /** The title's own picture, in front of the black screen until the film's first picture is there. */
+    var image by mutableStateOf<String?>(null)
+    var curtain by mutableStateOf(true)
     /** Playing an episode of a series (not a film): the player offers its episode list. */
     var episodes by mutableStateOf(false)
     /** Several episodes went by without anyone touching the remote: ask before starting another. */
@@ -243,7 +247,7 @@ class PlayerActivity : ComponentActivity() {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) settled = false
             }
             override fun onTracksChanged(tracks: Tracks) = readTracks(tracks)
-            override fun onRenderedFirstFrame() { awaitingFrame = false }
+            override fun onRenderedFirstFrame() { awaitingFrame = false; ui.curtain = false }
             override fun onPlayerError(error: PlaybackException) {
                 // Network hiccups are common on IPTV lines: retry from where we were a few times before giving up.
                 if (!onScreen || released) return
@@ -312,6 +316,7 @@ class PlayerActivity : ComponentActivity() {
         val key = intent.getStringExtra(Playback.KEY) ?: return finish()
         val t = c.catalog.title(key) ?: return finish()
         title = t
+        ui.image = t.backdrop() ?: t.poster
         val restart = intent.getBooleanExtra(Playback.RESTART, false)
         chosen = intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L }
         if (t.kind == KIND_MOVIE) {
@@ -672,6 +677,15 @@ private fun VodScreen(
             factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false }.also(onView) },
             modifier = Modifier.fillMaxSize(),
         )
+        // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
+        androidx.compose.runtime.LaunchedEffect(ui.playing) { if (ui.playing) { kotlinx.coroutines.delay(4000); ui.curtain = false } }
+        // Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black.
+        AnimatedVisibility(ui.curtain && ui.error == null, enter = fadeIn(androidx.compose.animation.core.tween(0)), exit = fadeOut(androidx.compose.animation.core.tween(450))) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                ui.image?.let { coil.compose.AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = 0.5f) }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xD9000000))))
+            }
+        }
         if (ui.buffering && ui.error == null) Spinner(Modifier.align(Alignment.Center))
         ui.notice?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1,

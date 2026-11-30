@@ -77,6 +77,7 @@ import nl.boschtv.tv.ui.Pill
 import nl.boschtv.tv.ui.SearchScreen
 import nl.boschtv.tv.ui.SettingsScreen
 import nl.boschtv.tv.ui.rememberContainer
+import nl.boschtv.tv.ui.focusRing
 
 class MainActivity : ComponentActivity() {
     private var deepLink by mutableStateOf<android.net.Uri?>(null)
@@ -112,6 +113,7 @@ private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R
 /** Screens stacked on top of the current tab. */
 private const val LAYER_FADE_IN = 260
 private const val LAYER_FADE_OUT = 180
+private const val TAB_FADE = 180
 
 private sealed interface Layer {
     /** [atEpisode]: opened under the player from "Continue watching", so Back lands on the episode being watched. */
@@ -234,6 +236,8 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     var lastStep by remember { mutableStateOf(0L) }
     Box(Modifier.fillMaxSize().background(Ink.Bg).onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
+        // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
+        nl.boschtv.tv.ui.Holding.active = k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount > 0
         if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount == 0) return@onPreviewKeyEvent false
         val gap = when (k.keyCode) {
             android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> nl.boschtv.tv.ui.HOLD_STEP_MS
@@ -245,6 +249,11 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         // The tab stays composed underneath so its scroll position and focus survive.
         val front = layers.isEmpty() && !picker && !updating && !covered
         Box(Modifier.fillMaxSize().gate(front)) {
+            // Another tab comes in with a short fade, like a page opening, instead of a hard cut.
+            androidx.compose.runtime.key(tab) {
+            val seen = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) { seen.animateTo(1f, tween(TAB_FADE)) }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }) {
             when (tab) {
                 Tab.HOME -> HomeScreen(null, scope, nav, content, active = front, onDeep = { barHidden = it })
                 Tab.MOVIES -> HomeScreen(KIND_MOVIE, scope, nav, content, active = front, onDeep = { barHidden = it })
@@ -256,6 +265,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Tab.SETTINGS -> SettingsScreen(content)
                 Tab.LIVE -> Unit
             }
+            } }
             androidx.compose.animation.AnimatedVisibility(!barHidden, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
                 Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> if (t == Tab.LIVE) Playback.live(ctx) else tab = t } }
             }
@@ -273,7 +283,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 val own = remember(layer) { FocusRequester() }
                 when (layer) {
                     is Layer.Detail -> DetailScreen(layer.key, nav, atEpisode = layer.atEpisode)
-                    is Layer.Browse -> BrowseScreen(layer.args, nav, own)
+                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own) else BrowseScreen(layer.args, nav, own)
                 }
             }
         }
@@ -329,8 +339,8 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
 /** Who is watching, at the end of the bar; opens "Who's watching?" to switch. */
 @Composable
 private fun ProfileButton(profile: nl.boschtv.tv.data.db.ProfileEntity, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    nl.boschtv.tv.ui.Tile(onClick, Modifier.padding(start = 6.dp).then(modifier).size(40.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-        scale = 1.12f, color = Color.Transparent, focusedColor = Color.Transparent) {
+    nl.boschtv.tv.ui.Tile(onClick, Modifier.padding(start = 6.dp).then(modifier).size(40.dp).focusRing(true, 12.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        scale = 1f, ring = false, color = Color.Transparent, focusedColor = Color.Transparent) {
         val label = "${profile.name}, ${stringResource(R.string.switch_profile)}"
         nl.boschtv.tv.ui.Avatar(profile.avatar, profile.color, 40.dp,
             Modifier.semantics { contentDescription = label }, name = profile.name)
@@ -419,8 +429,8 @@ private fun ScopePicker(current: Service?, onPick: (Service?) -> Unit) {
             ) {
                 item {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        nl.boschtv.tv.ui.Tile({ onPick(null) }, (if (current == null) Modifier.focusRequester(start) else Modifier).size(88.dp),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(23.dp), scale = 1.08f, color = Ink.Accent, focusedColor = Ink.Accent) {
+                        nl.boschtv.tv.ui.Tile({ onPick(null) }, (if (current == null) Modifier.focusRequester(start) else Modifier).size(88.dp).focusRing(true, 23.dp),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(23.dp), scale = 1f, ring = false, color = Ink.Accent, focusedColor = Ink.Accent) {
                             Image(painterResource(R.drawable.ic_logo), stringResource(R.string.everything), Modifier.fillMaxSize())
                         }
                         Text(stringResource(R.string.everything), style = MaterialTheme.typography.labelMedium, color = if (current == null) Ink.Text else Ink.Muted, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
@@ -437,6 +447,19 @@ private fun ScopePicker(current: Service?, onPick: (Service?) -> Unit) {
             }
         }
     }
+}
+
+/** What is in the catalog with one actor, opened from the cast on a title's page. */
+@Composable
+private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester) {
+    val c = rememberContainer()
+    var cards by remember(args) { mutableStateOf<List<Card>?>(null) }
+    LaunchedEffect(args) {
+        val keys = runCatching { c.trends.personTitles(args.person ?: 0) }.getOrDefault(emptyList())
+        val found = c.catalog.byKeys(keys)
+        cards = keys.mapNotNull { found[it] }
+    }
+    cards?.let { BrowseScreen(args, nav, focus, fixed = it) }
 }
 
 @Composable

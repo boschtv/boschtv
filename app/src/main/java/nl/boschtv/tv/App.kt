@@ -199,8 +199,9 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         nl.boschtv.tv.ui.Texts.init(resources)
-        deleteDatabase("boschtv.db")
         container = AppContainer(this)
+        // The database of versions before 2.0: gone on nearly every TV, so not something to wait for at start.
+        container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
     }
 

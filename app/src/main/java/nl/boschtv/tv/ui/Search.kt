@@ -79,6 +79,9 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Se
     }
     LaunchedEffect(Unit) { delay(120); runCatching { firstKey.requestFocus() } }
 
+    // The page takes on the colour of the poster the remote is on, as the home screen does with its picture.
+    val art = remember { mutableStateOf<String?>(null) }
+    PageTint(art)
     Row(Modifier.fillMaxSize().padding(top = 84.dp)) {
         Column(Modifier.width(300.dp).padding(start = EDGE).focusRequester(focus).focusRestorer { firstKey }) {
             Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterStart) {
@@ -96,17 +99,17 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Se
                             line.lastIndex -> Modifier.focusRequester(rowEnds[r])
                             else -> Modifier
                         }
-                        Tile({ text += k }, Modifier.size(38.dp).then(if (r == 0 && i == 0) Modifier.focusRequester(firstKey) else Modifier).then(wrap), scale = 1.12f) {
+                        Tile({ text += k }, Modifier.size(38.dp).then(if (r == 0 && i == 0) Modifier.focusRequester(firstKey) else Modifier).then(wrap), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(k.uppercase(), style = MaterialTheme.typography.titleMedium) }
                         }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Tile(speak, Modifier.size(59.dp, 38.dp), scale = 1.06f, color = Ink.Accent, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, stringResource(R.string.key_speak)) } }
-                Tile({ text += " " }, Modifier.size(59.dp, 38.dp), scale = 1.06f) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SpaceBar, stringResource(R.string.key_space)) } }
-                Tile({ text = text.dropLast(1) }, Modifier.size(59.dp, 38.dp), scale = 1.06f) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.key_delete)) } }
-                Tile({ text = "" }, Modifier.size(59.dp, 38.dp), scale = 1.06f) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.key_clear), style = MaterialTheme.typography.labelLarge) } }
+                Tile(speak, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, color = Ink.Accent, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, stringResource(R.string.key_speak)) } }
+                Tile({ text += " " }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SpaceBar, stringResource(R.string.key_space)) } }
+                Tile({ text = text.dropLast(1) }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.Backspace, stringResource(R.string.key_delete)) } }
+                Tile({ text = "" }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.key_clear), style = MaterialTheme.typography.labelLarge) } }
             }
         }
         RingHostBox(Modifier.fillMaxSize()) {
@@ -133,7 +136,7 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Se
                     }
                     if (titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.films_and_series), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 8.dp)) }
                 }
-                items(titles, key = { it.key }) { card -> PosterCard(card, { nav.openTitle(card.key) }) }
+                items(titles, key = { it.key }) { card -> PosterCard(card, { nav.openTitle(card.key) }, onFocus = { art.value = card.poster }) }
                 if (text.trim().length >= 2 && titles.isEmpty() && onTv.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(stringResource(R.string.nothing_found_for, text), style = MaterialTheme.typography.titleLarge, color = Ink.Muted)
                 }

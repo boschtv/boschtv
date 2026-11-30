@@ -56,6 +56,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
@@ -89,6 +91,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     var liked by remember(key) { mutableStateOf<Boolean?>(null) }
     var similar by remember(key) { mutableStateOf<List<Card>>(emptyList()) }
     var trailer by remember(key) { mutableStateOf<String?>(null) }
+    var cast by remember(key) { mutableStateOf<List<nl.boschtv.tv.data.Trends.Person>>(emptyList()) }
     var season by remember(key) { mutableIntStateOf(-1) }
     val playFocus = remember { FocusRequester() }
     /** The episode being watched, for landing on it when coming back from the player. */
@@ -114,6 +117,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         loading = false
         title?.let { similar = c.recommender.similar(it.toCard()) }
         trailer = runCatching { c.trends.trailer(key) }.getOrNull()
+        cast = runCatching { c.trends.cast(key) }.getOrDefault(emptyList())
     }
     LaunchedEffect(key, libraryVersion, episodes.size) {
         progress = c.library.progressOf(key).associateBy { it.contentId }
@@ -136,7 +140,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         if (t == null) return@Box
         val backdrop = t.backdrop() ?: t.poster
         if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f))
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).clipToBounds().drift(backdrop))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.32f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.66f to bg)))
 
@@ -259,6 +263,29 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             // The episodes did not come (the provider did not answer): say so in words; Play tries again.
             if (t.kind != KIND_MOVIE && episodes.isEmpty() && !loading) item("failed") {
                 Text(stringResource(R.string.episodes_failed), style = MaterialTheme.typography.titleMedium, color = Ink.Soft, modifier = Modifier.padding(start = EDGE, top = 4.dp, bottom = 12.dp))
+            }
+            // Who is in it, with their photo: OK shows what else the catalog has with them.
+            if (cast.size >= 3) item("cast") {
+                Column(Modifier.padding(top = 6.dp)) {
+                    Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
+                        Text(stringResource(R.string.cast), style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
+                    }
+                    WithPivot(EDGE) {
+                        LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(cast.size, key = { cast[it].id }) { i ->
+                                val p = cast[i]
+                                Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Tile({ nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
+                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, cast.size), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
+                                        AsyncImage(p.photo, p.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                                    }
+                                    Text(p.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                                    p.role?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (similar.size >= 5) item("similar") {
                 Box(Modifier.padding(top = 6.dp)) {

@@ -1,0 +1,4 @@
+# Compiled ahead of time when the app is installed (via androidx.profileinstaller), instead of only after
+# the app has been used for a while: the app's own code, so scrolling is smooth from the first run.
+HSPLnl/boschtv/tv/**->**(**)**
+Lnl/boschtv/tv/**;

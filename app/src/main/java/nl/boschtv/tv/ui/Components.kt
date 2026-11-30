@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.imageLoader
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -80,11 +81,21 @@ import kotlin.math.abs
 
 val Shape = RoundedCornerShape(10.dp)
 
-/** One step of a list: how long the slide to the next tile or row takes. */
-const val SCROLL_MS = 200
-/** A held arrow button: the time between steps, sideways and up/down (faster than pressing, never a blur). */
-const val HOLD_STEP_MS = 140L
-const val HOLD_ROW_MS = 200L
+/** One step of a list on a press: how long the slide to the next tile or row takes. */
+const val SCROLL_MS = 180
+/** The same step while an arrow button is held: quicker, so the list still comes to rest on every tile. */
+const val HOLD_SCROLL_MS = 120
+/**
+ * A held arrow button: the time between steps, sideways and up/down. A little longer than a held step
+ * takes, so the list stops on every tile for a moment; far quicker than pressing by hand.
+ */
+const val HOLD_STEP_MS = 150L
+const val HOLD_ROW_MS = 220L
+
+/** Whether an arrow button is being held right now (set where the keys come in, in MainActivity). */
+object Holding {
+    @Volatile var active = false
+}
 val PillShape = RoundedCornerShape(50)
 val EDGE = 48.dp
 
@@ -101,8 +112,11 @@ fun rememberContainer(): AppContainer {
  */
 class PivotSpec(private val pivotPx: Float) : BringIntoViewSpec {
     @Suppress("DEPRECATION")
-    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
-        tween(SCROLL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
+        get() = if (Holding.active) heldStep else step
+
+    private val step = tween<Float>(SCROLL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+    private val heldStep = tween<Float>(HOLD_SCROLL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val d = offset - pivotPx
@@ -122,7 +136,7 @@ fun WithPivot(pivot: Dp, content: @Composable () -> Unit) {
  * tile the remote lands on. [on] false: the tile shows no ring of its own (a row draws one fixed ring).
  */
 @Composable
-fun Modifier.focusRing(on: Boolean): Modifier {
+fun Modifier.focusRing(on: Boolean, radius: Dp = 10.dp): Modifier {
     if (!on) return this
     // In a grid with a ring host: one ring that slides from tile to tile (see RingHostBox).
     LocalRingHost.current?.let { host -> return hostedRing(host) }
@@ -134,7 +148,7 @@ fun Modifier.focusRing(on: Boolean): Modifier {
             val o = (RING_GAP + RING_W / 2).toPx()
             drawRoundRect(Ink.Text.copy(alpha = alpha), topLeft = androidx.compose.ui.geometry.Offset(-o, -o),
                 size = androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx() + o),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx() + o),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(RING_W.toPx()))
         }
     }
@@ -394,7 +408,7 @@ fun Art(url: String?, title: String, modifier: Modifier = Modifier, scale: Conte
                 maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
         }
     } else {
-        AsyncImage(model = sized(url, size), contentDescription = title, contentScale = scale, modifier = modifier.background(Ink.Surface))
+        AsyncImage(model = remember(url, size) { sized(url, size) }, contentDescription = title, contentScale = scale, modifier = modifier.background(Ink.Surface))
     }
 }
 
@@ -402,7 +416,7 @@ val POSTER_W = 118.dp
 val POSTER_H = 177.dp
 
 @Composable
-fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, rank: Int = 0, badge: Boolean = true, framed: Boolean = false) {
+fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true, framed: Boolean = false) {
     // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
     var poster = card.poster
     if (poster.isNullOrBlank()) {
@@ -416,17 +430,33 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(!framed), onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
             Art(poster, card.title, Modifier.fillMaxSize())
-            if (rank > 0) {
-                Box(Modifier.fillMaxWidth().height(64.dp).align(Alignment.BottomStart)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE60A0A24)))))
-                Text("$rank", style = MaterialTheme.typography.displayMedium, color = Ink.Text,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 2.dp))
-            } else if (badge && card.isNew) {
+            if (badge && card.isNew) {
                 Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
     }
+}
+
+/** A Top 10 tile: the numeral takes this much room left of its poster, which covers the numeral's right edge. */
+val RANK_INSET = 64.dp
+val RANK_W = POSTER_W + RANK_INSET
+
+/**
+ * The place in a Top 10: a very large numeral standing behind the left edge of its poster, bright at the
+ * top and running out towards the bottom, as the big streaming services show their charts.
+ */
+@Composable
+fun RankNumeral(rank: Int, modifier: Modifier = Modifier) {
+    val two = rank >= 10
+    val style = MaterialTheme.typography.displayLarge.copy(
+        fontSize = if (two) 112.sp else 132.sp, lineHeight = 132.sp, letterSpacing = if (two) (-14).sp else 0.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+        brush = Brush.verticalGradient(0f to Ink.Text, 0.55f to Ink.Text.copy(alpha = 0.8f), 1f to Ink.Text.copy(alpha = 0.12f)),
+        shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 6f), 18f),
+    )
+    Text("$rank", style = style, maxLines = 1, softWrap = false,
+        modifier = modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset(x = if (two) (-6).dp else (-2).dp, y = 18.dp))
 }
 
 val WIDE_W = 236.dp
@@ -500,7 +530,8 @@ fun serviceLogo(service: Service?, width: String = "w300"): String? {
 fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     val logo = serviceLogo(service)
     val shape = RoundedCornerShape(27.dp)   // squircle: a quarter of the side, like app icons on a phone
-    Tile(onClick, modifier.size(104.dp), onFocus = onFocus, scale = 1.08f, shape = shape, color = Color(service.color), focusedColor = Color(service.color)) {
+    // The same ring outside the picture as a poster gets; it does not grow either.
+    Tile(onClick, modifier.size(104.dp).focusRing(true, 27.dp), onFocus = onFocus, scale = 1f, ring = false, shape = shape, color = Color(service.color), focusedColor = Color(service.color)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(service.label, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(8.dp))
             if (logo != null) AsyncImage(logo, service.label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -515,7 +546,7 @@ const val ROW_TITLE_SP = 15
 const val ROW_PAD_TOP = 8
 const val ROW_PAD_BOTTOM = 10
 /** The selection ring sits outside the tile, with a little gap, so the picture itself keeps its full size. */
-val RING_GAP = 3.dp
+val RING_GAP = 1.5.dp
 val RING_W = 3.dp
 
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
@@ -547,7 +578,7 @@ class RingRowState {
  * tile happens to be.
  */
 @Composable
-fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, content: @Composable (RingRowState) -> Unit) {
+fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, /** Part of the tile left of what the ring goes round (a Top 10 numeral). */ inset: Dp = 0.dp, content: @Composable (RingRowState) -> Unit) {
     val s = remember { RingRowState() }
     val density = LocalDensity.current
     val target = if (loops) EDGE else {
@@ -567,17 +598,18 @@ fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: B
         .drawWithContent {
             drawContent()
             if (framed) {
-                // The tile that slid out to the left of the ring: faded into the page.
+                // The tile that slid out to the left of the ring: its outer edge fades into the page, the part
+                // next to the ring stays visible.
                 val end = (EDGE - 8.dp).toPx()
                 val c = tint.value
-                drawRect(Brush.horizontalGradient(0f to c.copy(alpha = 0.85f), end to c.copy(alpha = 0.35f), startX = 0f, endX = end),
+                drawRect(Brush.horizontalGradient(0f to c.copy(alpha = 0.9f), 1f to c.copy(alpha = 0f), startX = 0f, endX = end),
                     size = androidx.compose.ui.geometry.Size(end, size.height))
             }
         }) {
         content(s)
         if (framed && alpha > 0f) {
             val out = RING_GAP + RING_W
-            Box(Modifier.offset(x = x - out, y = top - out).size(tileW + out * 2, tileH + out * 2).alpha(alpha)
+            Box(Modifier.offset(x = x + inset - out, y = top - out).size(tileW - inset + out * 2, tileH + out * 2).alpha(alpha)
                 .border(RING_W, Ink.Text, RoundedCornerShape(10.dp + out)))
         }
     }
@@ -585,10 +617,12 @@ fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: B
 
 /** Marks the tile at [pos] as the one to come back to in its [RingRow]. */
 @Composable
-fun Modifier.ringEntry(s: RingRowState, pos: Int): Modifier {
-    if (pos != s.pos) return this
+fun Modifier.ringEntry(s: RingRowState, pos: Int, restore: FocusRequester? = null): Modifier {
+    // Only the tile the ring leaves and the one it lands on are rebuilt when it moves, not the whole row.
+    val mine by remember(s, pos) { androidx.compose.runtime.derivedStateOf { s.pos == pos } }
+    if (!mine) return this
     androidx.compose.runtime.DisposableEffect(s) { s.enterHeld++; onDispose { s.enterHeld-- } }
-    return focusRequester(s.enter)
+    return focusRequester(s.enter).then(if (restore != null) Modifier.focusRequester(restore) else Modifier)
 }
 
 @Composable
@@ -601,8 +635,7 @@ fun CardRow(
     onService: (Service) -> Unit = {},
     onMore: (() -> Unit)? = null,
     onLongClick: ((Card) -> Unit)? = null,
-    /** "rowId/key" of the tile to come back to, and the requester that tile should answer to. */
-    restoreId: String? = null,
+    /** Set on the row the remote was last in: the tile it was on there answers to it. */
     restore: FocusRequester? = null,
     onFocusId: ((String) -> Unit)? = null,
 ) {
@@ -621,8 +654,13 @@ fun CardRow(
         val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
         val framed = row.style != RowStyle.SERVICES
         val wide = row.style == RowStyle.WIDE
-        RingRow(cycle, loops, if (wide) WIDE_W else POSTER_W, if (wide) WIDE_H else POSTER_H, ROW_PAD_TOP.dp, framed) { ring ->
-        WithPivot(EDGE) {
+        val top = row.style == RowStyle.TOP
+        RingRow(cycle, loops, when { wide -> WIDE_W; top -> RANK_W; else -> POSTER_W }, if (wide) WIDE_H else POSTER_H, ROW_PAD_TOP.dp, framed, inset = if (top) RANK_INSET else 0.dp) { ring ->
+        // The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles
+        // whose pictures are only asked for when they come on screen.
+        FetchAhead(ring, row, wide)
+        // The poster of a Top 10 tile stops at the ring; its numeral stands left of it.
+        WithPivot(if (top) EDGE + RANK_INSET else EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
             LazyRow(
                 state = androidx.compose.foundation.lazy.rememberLazyListState(),
@@ -632,17 +670,16 @@ fun CardRow(
                 if (row.style == RowStyle.SERVICES) {
                     itemsIndexed(row.services, key = { _, s -> s.name }) { i, s ->
                         val id = "${row.id}/${s.name}"
-                        ServiceCard(s, { onService(s) }, onFocus = { onFocus(null); onFocusId?.invoke(id) },
+                        ServiceCard(s, { onService(s) }, onFocus = { ring.pos = i; onFocus(null); onFocusId?.invoke(id) },
                             modifier = (if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
-                                .then(if (restore != null && id == restoreId) Modifier.focusRequester(restore) else Modifier)
-                                .railEdge(i, row.services.size))
+                                .ringEntry(ring, i, restore).railEdge(i, row.services.size))
                     }
                 } else {
                     val more = onMore != null && row.cards.size >= 12
                     val n = row.cards.size + if (more) 1 else 0
                     @Composable
                     fun Slot(i: Int, m: Modifier, pos: Int = i) {
-                        val entry = m.ringEntry(ring, pos)
+                        val entry = m.ringEntry(ring, pos, restore)
                         if (i == row.cards.size) {
                             Tile(onMore ?: {}, entry.size(POSTER_W, POSTER_H).focusRing(false), onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -653,17 +690,19 @@ fun CardRow(
                         }
                         val c = row.cards[i]
                         val id = "${row.id}/${c.key}"
-                        val mm = entry.then(if (restore != null && id == restoreId) Modifier.focusRequester(restore) else Modifier)
                         val focused = { ring.pos = pos; onFocus(c); onFocusId?.invoke(id); Unit }
                         when (row.style) {
-                            RowStyle.WIDE -> WideCard(c, { onClick(c) }, mm, onFocus = focused, onLongClick = onLongClick?.let { { it(c) } }, framed = framed)
-                            RowStyle.TOP -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, rank = i + 1, framed = framed)
-                            else -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, badge = showNew, framed = framed)
+                            RowStyle.WIDE -> WideCard(c, { onClick(c) }, entry, onFocus = focused, onLongClick = onLongClick?.let { { it(c) } }, framed = framed)
+                            RowStyle.TOP -> Box(Modifier.size(RANK_W, POSTER_H)) {
+                                RankNumeral(i + 1, Modifier.align(Alignment.BottomStart))
+                                PosterCard(c, { onClick(c) }, Modifier.align(Alignment.CenterEnd).then(entry), onFocus = focused, framed = framed)
+                            }
+                            else -> PosterCard(c, { onClick(c) }, entry, onFocus = focused, badge = showNew, framed = framed)
                         }
                     }
                     if (loops) {
                         // Endless to the right: the cards repeat; the very first card is the row's only end.
-                        items(n * LOOP_ROUNDS, key = { idx -> (if (idx % n == row.cards.size) "more" else row.cards[idx % n].key) + "#" + idx / n },
+                        items(n * LOOP_ROUNDS, key = { idx -> idx },   // the place itself: no text is put together for every tile on every pass
                             contentType = { idx -> if (idx % n == row.cards.size) "more" else row.style }) { idx ->
                             Slot(idx % n, (if (idx == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                                 .then(if (idx == 0) Modifier.railEdge(0, 2) else Modifier), pos = idx)
@@ -679,6 +718,34 @@ fun CardRow(
         }
         }
     }
+}
+
+/** Reads where the ring is by itself, so the row around it is not rebuilt on every step. */
+@Composable
+private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean) {
+    val ctx = LocalContext.current
+    LaunchedEffect(ring.pos, ring.focused) {
+        if (!ring.focused || row.cards.isEmpty()) return@LaunchedEffect
+        val n = row.cards.size
+        for (step in 1..AHEAD) {
+            val c = row.cards[(ring.pos + step) % n]
+            val url = if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster
+            val data = sized(url, if (wide) "w500" else "w342") ?: continue
+            if (Ahead.seen(data)) ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(data).build())
+        }
+    }
+}
+
+/** How many tiles ahead of the selection a row fetches pictures for. */
+private const val AHEAD = 12
+
+/** Pictures already fetched ahead (most recent few hundred): each is asked for once. */
+private object Ahead {
+    private val urls = object : LinkedHashMap<String, Unit>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 600
+    }
+    /** True the first time [url] comes by. */
+    fun seen(url: String): Boolean = synchronized(urls) { urls.put(url, Unit) == null }
 }
 
 /** How many times an endless row repeats its cards: far more than anyone scrolls right in one go. */

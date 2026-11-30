@@ -226,7 +226,13 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     private fun titleLogo(logos: List<JsonObj>, lang: String, englishOk: Boolean): String {
         val wide = logos.filter { (it.double("aspect_ratio") ?: 0.0) >= 1.6 && it.str("file_path")?.endsWith(".png") == true }
         val order = if (englishOk) listOf(lang, "en", null) else listOf(lang, null)
-        val pick = order.distinct().firstNotNullOfOrNull { l -> wide.firstOrNull { it.str("iso_639_1") == l } }
+        // Sharp at the size it is shown (64 dp, 128 pixels high on a TV): a logo much lower than that turns
+        // blurry when scaled up, so within a language a high enough one goes before TMDB's own order.
+        fun sharp(o: JsonObj) = (o.long("height") ?: 0L) >= 120
+        val pick = order.distinct().firstNotNullOfOrNull { l ->
+            val inLang = wide.filter { it.str("iso_639_1") == l }
+            inLang.firstOrNull(::sharp) ?: inLang.maxByOrNull { it.long("height") ?: 0L }
+        }
         return pick?.str("file_path")?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty()
     }
 
@@ -291,6 +297,44 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val rows = keys.distinct().mapIndexed { i, k -> TrendEntity(listId, i, k) }
         if (rows.isEmpty()) return
         db.withTransaction { db.trends().clear(listId); db.trends().insert(rows) }
+    }
+
+    /** Someone in a title's cast: TMDB's number for them, their name, who they play, and their photo. */
+    data class Person(val id: Long, val name: String, val role: String?, val photo: String)
+
+    private val casts = java.util.concurrent.ConcurrentHashMap<String, List<Person>>()
+
+    /**
+     * The main cast of a title, in TMDB's order (most prominent first), those with a photo only. Asked for
+     * when a title's page is opened and kept while the app runs. Empty without TMDB or for a title TMDB
+     * does not know.
+     */
+    suspend fun cast(key: String): List<Person> = withContext(Dispatchers.IO) {
+        casts[key]?.let { return@withContext it }
+        if (!enabled) return@withContext emptyList()
+        val m = tmdbKey.find(key) ?: return@withContext emptyList()
+        // A series: everyone over all its seasons, with the part they played most.
+        val path = if (m.groupValues[1] == "m") "movie/${m.groupValues[2]}/credits" else "tv/${m.groupValues[2]}/aggregate_credits"
+        val people = runCatching { item("$path?language=${prefs.content().home.locale}") }.getOrNull()
+            ?.list("cast").orEmpty().mapNotNull { it.asObj() }.mapNotNull { o ->
+                val id = o.long("id") ?: return@mapNotNull null
+                val name = o.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val photo = o.str("profile_path")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val role = o.str("character")?.takeIf { it.isNotBlank() }
+                    ?: o.list("roles").firstNotNullOfOrNull { r -> r.asObj()?.str("character")?.takeIf { it.isNotBlank() } }
+                Person(id, name, role, "https://image.tmdb.org/t/p/w185$photo")
+            }?.take(14) ?: return@withContext emptyList()
+        casts[key] = people
+        people
+    }
+
+    /** Everything TMDB lists someone as acting in, as catalog keys, best known first: the catalog decides what of it exists here. */
+    suspend fun personTitles(person: Long): List<String> = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext emptyList()
+        item("person/$person/combined_credits?language=${prefs.content().home.locale}")
+            ?.list("cast").orEmpty().mapNotNull { it.asObj() }
+            .sortedByDescending { it.double("popularity") ?: 0.0 }
+            .mapNotNull { key(it, it.str("media_type")) }.distinct()
     }
 
     /**
