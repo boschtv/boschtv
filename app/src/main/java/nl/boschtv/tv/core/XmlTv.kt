@@ -10,7 +10,12 @@ import java.time.format.DateTimeFormatter
 import javax.xml.parsers.SAXParserFactory
 
 /** One programme from an XMLTV guide file. [channel] is the guide's own channel id ("npo1.nl"). */
-data class XmlTvProgramme(val channel: String, val start: Long, val stop: Long, val title: String, val description: String?, val image: String? = null)
+data class XmlTvProgramme(val channel: String, val start: Long, val stop: Long, val title: String, val description: String?, val image: String? = null, val categories: String? = null)
+
+/** Keeps explicit guide category labels together, bounded and independent of provider channel folders. */
+fun programmeCategories(values: Iterable<String>): String? = values.asSequence()
+    .map { it.trim().take(160) }.filter { it.isNotBlank() && !it.equals("null", true) }
+    .distinctBy { it.lowercase(java.util.Locale.ROOT) }.take(24).joinToString("\n").ifBlank { null }
 
 /** Provider artwork must be an absolute web URL, never a local path or executable/data scheme. */
 fun programmeImageUrl(raw: String?): String? {
@@ -51,6 +56,7 @@ object XmlTv {
             private var description: String? = null
             private var image: String? = null
             private var imageRank = 0
+            private val categories = ArrayList<String>()
             private var depth = 0
             private var programmeDepth = -1
             private var text: StringBuilder? = null
@@ -78,7 +84,7 @@ object XmlTv {
                     val from = time(a.getValue("start")); val to = time(a.getValue("stop"))
                     channel = if (ch != null && from != null && to != null && to > from) ch else null
                     start = from ?: 0; stop = to ?: 0; title = null; description = null
-                    image = null; imageRank = 0; text = null; textElement = null; programmeDepth = depth
+                    image = null; imageRank = 0; categories.clear(); text = null; textElement = null; programmeDepth = depth
                     return
                 }
                 // Icons also occur under channels and ratings, and images under credits. Only a
@@ -87,6 +93,7 @@ object XmlTv {
                 when (qName) {
                     "title" -> if (title == null) capture(qName)
                     "desc" -> if (description == null) capture(qName)
+                    "category" -> if (categories.size < 24) capture(qName, 160)
                     "icon" -> offerImage(a.getValue("src"), 1)
                     "image" -> {
                         val type = a.getValue("type")?.lowercase()
@@ -115,13 +122,14 @@ object XmlTv {
                     when (qName) {
                         "title" -> title = value
                         "desc" -> description = value
+                        "category" -> value?.let(categories::add)
                         "image" -> if (!textOverflow) offerImage(value, textImageRank)
                     }
                     text = null; textElement = null
                 }
                 if (qName == "programme" && depth == programmeDepth) {
                     val ch = channel; val name = title
-                    if (ch != null && name != null) onProgramme(XmlTvProgramme(ch, start, stop, name, description, image))
+                    if (ch != null && name != null) onProgramme(XmlTvProgramme(ch, start, stop, name, description, image, programmeCategories(categories)))
                     channel = null; text = null; textElement = null; programmeDepth = -1
                 }
                 depth--

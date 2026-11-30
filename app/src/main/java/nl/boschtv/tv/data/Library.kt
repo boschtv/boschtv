@@ -263,8 +263,8 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         dao.recentChannels(pid()).mapNotNull(resolve).distinctBy { it.id }
     }
 
-    /** A live station means "return to this channel", never resuming an old broadcast or seeking it. */
-    suspend fun recentLiveContinuations(available: List<ChannelEntity>? = null): List<LiveContinuation> = withContext(Dispatchers.IO) {
+    /** Deliberately watched stations, including older history that no longer belongs in Continue. */
+    suspend fun recentQualifiedLiveHistory(available: List<ChannelEntity>? = null): List<LiveContinuation> = withContext(Dispatchers.IO) {
         val all = available ?: channels.all()
         val resolve = recentResolver(all)
         val logical = LiveChannels.bundles(all).flatMap { copies ->
@@ -272,9 +272,16 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             copies.map { it.id to station }
         }.toMap()
         val now = System.currentTimeMillis()
-        dao.recentChannels(pid()).filter { LiveContinuationPolicy.eligible(it.watchedMs, it.watchedAt, now) }
+        dao.recentChannels(pid()).filter { LiveContinuationPolicy.qualifies(it.watchedMs) && it.watchedAt in 0..now }
             .mapNotNull { saved -> resolve(saved)?.let { LiveContinuation(logical[it.id] ?: it, saved.watchedAt) } }
+            .sortedByDescending { it.watchedAt }
             .distinctBy { it.channel.id }
+    }
+
+    /** A live station means "return to this channel", never resuming an old broadcast or seeking it. */
+    suspend fun recentLiveContinuations(available: List<ChannelEntity>? = null): List<LiveContinuation> {
+        val now = System.currentTimeMillis()
+        return recentQualifiedLiveHistory(available).filter { it.watchedAt > now - LiveContinuationPolicy.MAX_AGE_MS }
     }
 
     /** Removes this station's live history across quality variants, without changing its favorite star. */
@@ -315,22 +322,6 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             }
             LiveChannels.variants(matching).firstOrNull()
         }
-    }
-
-    /** A profile's recent actual viewing, shared across providers, for a stable Home ordering. */
-    suspend fun homeSignals(nowMillis: Long = System.currentTimeMillis()): HomeSignals = withContext(Dispatchers.IO) {
-        val profile = pid()
-        val history = dao.recentProgress(profile, 600)
-        val ratings = dao.ratings(profile)
-        val positive = history.filter { it.positionMs >= 60_000 }.groupBy { it.titleKey }
-            .filterValues { engagement(it, nowMillis) > .45f }.keys.toMutableSet()
-        positive += ratings.filter { it.liked }.map { it.titleKey }
-        positive -= ratings.filterNot { it.liked }.map { it.titleKey }.toSet()
-        val supported = catalog.byKeys(positive.toList()).values.fold(0L) { mask, card -> mask or card.genres }
-        val taste = if (supported != 0L) taste() else null
-        val genres = Genre.entries.filter { supported and it.bit != 0L && (taste?.genre?.get(it.ordinal) ?: 0f) >= .3f }
-            .associate { it.bit to taste!!.genre[it.ordinal] }
-        deriveHomeSignals(history, dao.recentChannels(profile), nowMillis).copy(genres = genres)
     }
 
     /* ---------- favourite channels ---------- */

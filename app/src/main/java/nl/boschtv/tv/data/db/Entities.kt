@@ -158,6 +158,7 @@ data class ProgrammeEntity(
     val title: String,
     val description: String?,
     val image: String? = null,
+    val categories: String? = null,
 )
 
 /** A programme found in the guide, with the channel it is on. */

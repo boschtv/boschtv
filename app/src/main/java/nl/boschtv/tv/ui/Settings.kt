@@ -44,7 +44,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.core.ContentPrefs
 import nl.boschtv.tv.data.AccountState
+import nl.boschtv.tv.data.HomeDestination
 import nl.boschtv.tv.data.SyncState
+import nl.boschtv.tv.data.homeDestination
+import nl.boschtv.tv.data.isHomeTabVisible
 import nl.boschtv.tv.data.xtream.Source
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,6 +64,7 @@ fun SettingsScreen(focus: FocusRequester) {
     val lastSync by c.prefs.lastSync.collectAsState(0L)
     val sync by c.sync.state.collectAsState()
     val homeRow by c.watchNext.status.collectAsState()
+    val profile by c.profiles.active.collectAsState()
     LaunchedEffect(Unit) { c.watchNext.publish() }
     var note by remember { mutableStateOf<String?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
@@ -126,15 +130,27 @@ fun SettingsScreen(focus: FocusRequester) {
                     Info(stringResource(R.string.continue_watching), homeRow)
                     Text(stringResource(R.string.gtv_note), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                 }
-                Section.CONTENT -> {
-                    Heading(stringResource(R.string.home_order_title))
-                    Text(stringResource(R.string.home_order_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
-                    val homeOrder by c.prefs.homeOrder.collectAsState("mixed")
+                Section.HOME -> profile?.let { p ->
+                    Text(stringResource(R.string.profile_home_scope, p.name), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                    Heading(stringResource(R.string.profile_home_default))
+                    Text(stringResource(R.string.profile_home_default_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for ((value, label) in listOf("mixed" to R.string.home_order_mixed, "live" to R.string.home_order_live, "movies" to R.string.home_order_movies)) {
-                            Pill(stringResource(label), { scope.launch { c.prefs.setHomeOrder(value) } }, selected = homeOrder == value, primary = homeOrder == value)
+                        for ((value, label) in listOf(HomeDestination.VOD to R.string.home_vod, HomeDestination.LIVE to R.string.home_live)) {
+                            Pill(stringResource(label), { scope.launch { c.profiles.setHomeDestination(p.id, value) } }, selected = p.homeDestination == value, primary = p.homeDestination == value)
                         }
                     }
+                    Toggle(stringResource(R.string.profile_live_top10), stringResource(R.string.profile_live_top10_hint), p.showLiveHighlights) {
+                        scope.launch { c.profiles.setShowLiveHighlights(p.id, !p.showLiveHighlights) }
+                    }
+                    Heading(stringResource(R.string.profile_menu_title))
+                    Text(stringResource(R.string.profile_menu_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                    for ((key, label) in listOf("movies" to R.string.tab_movies, "series" to R.string.tab_series, "genres" to R.string.tab_genres, "kids" to R.string.tab_kids, "mylist" to R.string.tab_my_list)) {
+                        Toggle(stringResource(label), "", p.isHomeTabVisible(key)) {
+                            scope.launch { c.profiles.setHomeTabVisible(p.id, key, !p.isHomeTabVisible(key)) }
+                        }
+                    }
+                }
+                Section.CONTENT -> {
                     Heading(stringResource(R.string.content_language))
                     // Your language: kept, with English as fallback; every other language is left out.
                     var choosing by remember { mutableStateOf(false) }
@@ -212,7 +228,7 @@ fun SettingsScreen(focus: FocusRequester) {
 
 /** The subjects of the settings page, in the order of the list. */
 private enum class Section(@androidx.annotation.StringRes val title: Int) {
-    SUBSCRIPTION(R.string.subscription), CATALOG(R.string.catalog), CONTENT(R.string.what_to_see),
+    SUBSCRIPTION(R.string.subscription), CATALOG(R.string.catalog), HOME(R.string.profile_home_settings), CONTENT(R.string.what_to_see),
     PLAYBACK(R.string.playback), DATA(R.string.data), APP(R.string.app),
 }
 

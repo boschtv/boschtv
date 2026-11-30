@@ -42,10 +42,27 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
 
     suspend fun select(id: Long) = prefs.saveProfile(id)
 
-    /** Saves [p] (a new one when its id is 0) and returns its id. */
+    /** Saves the profile's appearance (a new one when its id is 0), keeping its home settings. */
     suspend fun save(p: ProfileEntity): Long = withContext(Dispatchers.IO) {
         val clean = p.copy(name = p.name.trim().take(MAX_NAME))
-        if (clean.id == 0L) dao.insert(clean) else { dao.update(clean); clean.id }
+        if (clean.id == 0L) dao.insert(clean) else { dao.updateAppearance(clean.id, clean.name, clean.avatar, clean.color); clean.id }
+    }
+
+    /** Field-specific writes preserve other profile settings while Room notifies the active flow. */
+    suspend fun setHomeDestination(profileId: Long, destination: HomeDestination) = withContext(Dispatchers.IO) {
+        dao.setHomeMode(profileId, destination.key)
+    }
+
+    suspend fun setShowLiveHighlights(profileId: Long, show: Boolean) = withContext(Dispatchers.IO) {
+        dao.setShowLiveHighlights(profileId, show)
+    }
+
+    suspend fun setHomeTabVisible(profileId: Long, key: String, visible: Boolean) = withContext(Dispatchers.IO) {
+        if (key !in ProfileHome.optionalTabs) return@withContext
+        db.withTransaction {
+            val profile = dao.get(profileId) ?: return@withTransaction
+            dao.setHiddenTabs(profileId, ProfileHome.withTabVisibility(profile.hiddenTabs, key, visible))
+        }
     }
 
     /** Removes a profile and everything it watched, saved and rated. The last profile cannot go. */

@@ -8,6 +8,16 @@
     <string name="tab_kids">Kids</string>
     <string name="tab_my_list">Mijn lijst</string>
     <string name="tab_live">Live TV</string>
+    <string name="home_vod">Films en series</string>
+    <string name="home_live">Live TV</string>
+    <string name="profile_home_settings">Home en menu</string>
+    <string name="profile_home_scope">Home-instellingen voor %1$s</string>
+    <string name="profile_home_default">Startpagina</string>
+    <string name="profile_home_default_hint">Kies welke home opent wanneer dit profiel gaat kijken.</string>
+    <string name="profile_live_top10">Top 10 Live bij Films en series</string>
+    <string name="profile_live_top10_hint">Toon een rij met liveprogramma’s op de home voor films en series.</string>
+    <string name="profile_menu_title">Menutabs</string>
+    <string name="profile_menu_hint">Kies welke catalogustabbladen dit profiel ziet. Beide homes, Zoeken en Instellingen blijven beschikbaar.</string>
     <string name="search">Zoeken</string>
     <string name="settings">Instellingen</string>
     <string name="everything">Alles</string>
@@ -365,11 +375,6 @@
     <string name="live_watch_now">Nu kijken</string>
     <string name="live_home">Live TV</string>
     <string name="live_score_delayed">Score-update vertraagd</string>
-    <string name="home_order_title">Indeling van Home</string>
-    <string name="home_order_hint">Verder kijken en Top 10 blijven bovenaan. Kies hoe de overige rijen worden ingedeeld.</string>
-    <string name="home_order_mixed">Gemengd</string>
-    <string name="home_order_live">Live TV eerst</string>
-    <string name="home_order_movies">Films en series eerst</string>
     <string name="live_all">Alle highlights</string>
     <string name="live_football">Voetbal</string>
     <string name="live_f1">Formule 1</string>
@@ -387,4 +392,15 @@
     <string name="live_favorite_channels">Favoriete tv-zenders</string>
     <string name="live_football_row">Voetbal op live-tv</string>
     <string name="live_f1_row">Formule 1 op live-tv</string>
+    <string name="live_action_movies">Actiefilms op tv</string>
+    <string name="live_comedy_movies">Komedies op tv</string>
+    <string name="live_drama_movies">Dramafilms op tv</string>
+    <string name="live_movies_on_tv">Films op tv</string>
+    <string name="live_history">Eerder bekeken zenders</string>
+    <string name="live_sports_channels">Sportzenders</string>
+    <string name="live_recommended">Nu aanbevolen</string>
+    <string name="live_continue">Verder kijken</string>
+    <string name="live_top_picks">Top 10 live-tv van nu</string>
+    <string name="live_top_picks_hint">Geselecteerd uit je tv-gids en kijkgeschiedenis</string>
+    <string name="live_reality">Reality-tv</string>
 </resources>
