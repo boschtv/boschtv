@@ -56,6 +56,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -72,6 +79,12 @@ import nl.boschtv.tv.data.RowStyle
 import kotlin.math.abs
 
 val Shape = RoundedCornerShape(10.dp)
+
+/** One step of a list: how long the slide to the next tile or row takes. */
+const val SCROLL_MS = 200
+/** A held arrow button: the time between steps, sideways and up/down (faster than pressing, never a blur). */
+const val HOLD_STEP_MS = 140L
+const val HOLD_ROW_MS = 200L
 val PillShape = RoundedCornerShape(50)
 val EDGE = 48.dp
 
@@ -83,14 +96,13 @@ fun rememberContainer(): AppContainer {
 
 /**
  * Keeps the focused item at a fixed spot, so lists glide under a stationary selection like on a real TV app.
- * The glide is an even, unhurried ease without overshoot (a soft, fully damped spring): the default is quick
- * and abrupt, and a held button then moves the list in jolts. A spring keeps its speed when the next press
- * comes in, so holding a button gives one smooth run.
+ * Each step starts at full speed and settles within a fifth of a second: crisp, with no long drift at the end.
+ * A held button steps at a steady pace (see [HOLD_STEP_MS]), so every tile is seen for a moment.
  */
 class PivotSpec(private val pivotPx: Float) : BringIntoViewSpec {
     @Suppress("DEPRECATION")
     override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
-        androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f)
+        tween(SCROLL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val d = offset - pivotPx
@@ -112,6 +124,8 @@ fun WithPivot(pivot: Dp, content: @Composable () -> Unit) {
 @Composable
 fun Modifier.focusRing(on: Boolean): Modifier {
     if (!on) return this
+    // In a grid with a ring host: one ring that slides from tile to tile (see RingHostBox).
+    LocalRingHost.current?.let { host -> return hostedRing(host) }
     var focused by remember { mutableStateOf(false) }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (focused) 1f else 0f, tween(120), label = "ring")
     return onFocusChanged { focused = it.isFocused || it.hasFocus }.drawWithContent {
@@ -123,6 +137,91 @@ fun Modifier.focusRing(on: Boolean): Modifier {
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx() + o),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(RING_W.toPx()))
         }
+    }
+}
+
+/**
+ * One selection ring for a whole grid: it slides from the tile you leave to the tile you land on, and
+ * stays on that tile while the grid scrolls, instead of one ring going out and another coming on.
+ */
+class RingHost {
+    val x = androidx.compose.animation.core.Animatable(0f)
+    val y = androidx.compose.animation.core.Animatable(0f)
+    val w = androidx.compose.animation.core.Animatable(0f)
+    val h = androidx.compose.animation.core.Animatable(0f)
+    var owner: Any? = null
+    var visible by mutableStateOf(false)
+    var origin = androidx.compose.ui.geometry.Offset.Zero
+    private var moving = false
+    private var job: kotlinx.coroutines.Job? = null
+
+    fun report(who: Any, at: androidx.compose.ui.geometry.Offset, size: androidx.compose.ui.unit.IntSize, scope: kotlinx.coroutines.CoroutineScope) {
+        val fresh = who !== owner || !visible
+        val first = !visible
+        owner = who
+        visible = true
+        val tx = at.x - origin.x; val ty = at.y - origin.y
+        val tw = size.width.toFloat(); val th = size.height.toFloat()
+        if (first) {
+            job?.cancel()
+            job = scope.launch { x.snapTo(tx); y.snapTo(ty); w.snapTo(tw); h.snapTo(th) }
+            return
+        }
+        if (fresh || moving) {
+            moving = true
+            job?.cancel()
+            job = scope.launch {
+                val spec = tween<Float>(RING_MOVE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                kotlinx.coroutines.coroutineScope {
+                    launch { x.animateTo(tx, spec) }; launch { y.animateTo(ty, spec) }
+                    launch { w.animateTo(tw, spec) }; launch { h.animateTo(th, spec) }
+                }
+                moving = false
+            }
+        } else {
+            job?.cancel()
+            job = scope.launch { x.snapTo(tx); y.snapTo(ty); w.snapTo(tw); h.snapTo(th) }
+        }
+    }
+
+    fun left(who: Any) { if (owner === who) visible = false }
+}
+
+val LocalRingHost = androidx.compose.runtime.staticCompositionLocalOf<RingHost?> { null }
+
+/** A grid (or any area) whose tiles share one sliding selection ring. */
+@Composable
+fun RingHostBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val host = remember { RingHost() }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (host.visible) 1f else 0f, tween(120), label = "hostRing")
+    Box(modifier.onGloballyPositioned { host.origin = it.positionInRoot() }) {
+        CompositionLocalProvider(LocalRingHost provides host) { content() }
+        Box(Modifier.matchParentSize().clipToBounds().drawBehind {
+            if (alpha <= 0f) return@drawBehind
+            val o = (RING_GAP + RING_W / 2).toPx()
+            drawRoundRect(Ink.Text.copy(alpha = alpha), topLeft = androidx.compose.ui.geometry.Offset(host.x.value - o, host.y.value - o),
+                size = androidx.compose.ui.geometry.Size(host.w.value + 2 * o, host.h.value + 2 * o),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx() + o),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(RING_W.toPx()))
+        })
+    }
+}
+
+@Composable
+private fun Modifier.hostedRing(host: RingHost): Modifier {
+    val scope = rememberCoroutineScope()
+    val me = remember { Any() }
+    var focused by remember { mutableStateOf(false) }
+    var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { host.left(me) } }
+    return onFocusChanged { f ->
+        val now = f.isFocused || f.hasFocus
+        if (now && !focused) coords?.takeIf { it.isAttached }?.let { host.report(me, it.positionInRoot(), it.size, scope) }
+        if (!now && focused) host.left(me)
+        focused = now
+    }.onGloballyPositioned { c ->
+        coords = c
+        if (focused) host.report(me, c.positionInRoot(), c.size, scope)
     }
 }
 
@@ -409,15 +508,89 @@ fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = 
     }
 }
 
-const val ROW_TITLE_H = 32
+const val ROW_TITLE_H = 26
+/** Row names a little smaller than other titles: they label the row, the pictures are what counts. */
+const val ROW_TITLE_SP = 15
 /** Room above and below the tiles of a row: just enough for the selection ring around the tile. */
-const val ROW_PAD_TOP = 10
+const val ROW_PAD_TOP = 8
 const val ROW_PAD_BOTTOM = 10
 /** The selection ring sits outside the tile, with a little gap, so the picture itself keeps its full size. */
 val RING_GAP = 3.dp
 val RING_W = 3.dp
 
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
+/**
+ * The colour of the page behind the rows (the colour of its picture), as a state that is read while
+ * drawing only: the rows fade the tile left of the ring into it without being rebuilt when it changes.
+ */
+val LocalPageTint = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.State<Color>> { mutableStateOf(Ink.Bg) }
+
+/** How long the ring takes to move to another tile, where a row cannot scroll under it. */
+private const val RING_MOVE_MS = 160
+
+/** Where the remote is in a row with one fixed ring ([RingRow]). */
+class RingRowState {
+    var focused by mutableStateOf(false)
+    /** Position of the selected tile in the row (in an endless row: among all its repeats). */
+    var pos by mutableStateOf(0)
+    var viewport by mutableStateOf(0.dp)
+    /** The tile to land on when the remote comes into this row from above or below: where it was. */
+    val enter = FocusRequester()
+    var enterHeld by mutableStateOf(0)
+}
+
+/**
+ * A row with one fixed selection ring, as on Prime: the ring stays at the left while the tiles slide under
+ * it; only where the row cannot scroll further (its end, a short row) does it move along to the tile. The
+ * tile left of the ring fades into the page. Coming into the row from above or below lands on the tile it
+ * was on before (the first one the first time), so the ring is where it was, never wherever the nearest
+ * tile happens to be.
+ */
+@Composable
+fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, content: @Composable (RingRowState) -> Unit) {
+    val s = remember { RingRowState() }
+    val density = LocalDensity.current
+    val target = if (loops) EDGE else {
+        val step = tileW + 12.dp
+        val needed = step * s.pos
+        val total = EDGE * 2 + tileW * count + 12.dp * (count - 1).coerceAtLeast(0)
+        val maxScroll = (total - s.viewport).coerceAtLeast(0.dp)
+        EDGE + needed - needed.coerceIn(0.dp, maxScroll)
+    }
+    val x by androidx.compose.animation.core.animateDpAsState(target,
+        tween(RING_MOVE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "ring")
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (s.focused) 1f else 0f, tween(120), label = "ringAlpha")
+    val tint = LocalPageTint.current
+    Box(Modifier.fillMaxWidth().onSizeChanged { s.viewport = with(density) { it.width.toDp() } }
+        .onFocusChanged { s.focused = it.hasFocus }
+        .focusProperties { enter = { if (s.enterHeld > 0) s.enter else FocusRequester.Default } }
+        .drawWithContent {
+            drawContent()
+            if (framed) {
+                // The tile that slid out to the left of the ring: faded into the page.
+                val end = (EDGE - 8.dp).toPx()
+                val c = tint.value
+                drawRect(Brush.horizontalGradient(0f to c.copy(alpha = 0.85f), end to c.copy(alpha = 0.35f), startX = 0f, endX = end),
+                    size = androidx.compose.ui.geometry.Size(end, size.height))
+            }
+        }) {
+        content(s)
+        if (framed && alpha > 0f) {
+            val out = RING_GAP + RING_W
+            Box(Modifier.offset(x = x - out, y = top - out).size(tileW + out * 2, tileH + out * 2).alpha(alpha)
+                .border(RING_W, Ink.Text, RoundedCornerShape(10.dp + out)))
+        }
+    }
+}
+
+/** Marks the tile at [pos] as the one to come back to in its [RingRow]. */
+@Composable
+fun Modifier.ringEntry(s: RingRowState, pos: Int): Modifier {
+    if (pos != s.pos) return this
+    androidx.compose.runtime.DisposableEffect(s) { s.enterHeld++; onDispose { s.enterHeld-- } }
+    return focusRequester(s.enter)
+}
+
 @Composable
 fun CardRow(
     row: HomeRow,
@@ -437,7 +610,7 @@ fun CardRow(
     val showNew = !(row.id.startsWith("new") || row.id.startsWith("svc"))
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
-            Text(row.title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1)
+            Text(row.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
         }
         // Rows longer than the screen go round one way, as on the big streaming services: they start on the first card with
         // nothing to its left, and past the last card comes the first again; once round, left goes back
@@ -446,27 +619,9 @@ fun CardRow(
         val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
             row.cards.size >= if (row.style == RowStyle.WIDE) 5 else 8
         val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
-        // One fixed frame, as on Prime: it stays at the left while the tiles slide under it. Only where the
-        // row cannot scroll further (its end, a short row) does it move along to the tile.
         val framed = row.style != RowStyle.SERVICES
         val wide = row.style == RowStyle.WIDE
-        var rowFocused by remember { mutableStateOf(false) }
-        var focusPos by remember { mutableStateOf(0) }
-        var viewport by remember { mutableStateOf(0.dp) }
-        val density = LocalDensity.current
-        val tileW = if (wide) WIDE_W else POSTER_W
-        val tileH = if (wide) WIDE_H else POSTER_H
-        val frameTarget = if (loops) EDGE else {
-            val step = tileW + 12.dp
-            val needed = step * focusPos
-            val content = EDGE * 2 + tileW * cycle + 12.dp * (cycle - 1).coerceAtLeast(0)
-            val maxScroll = (content - viewport).coerceAtLeast(0.dp)
-            EDGE + needed - needed.coerceIn(0.dp, maxScroll)
-        }
-        val frameX by androidx.compose.animation.core.animateDpAsState(frameTarget,
-            androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f), label = "frame")
-        val frameAlpha by androidx.compose.animation.core.animateFloatAsState(if (rowFocused) 1f else 0f, tween(120), label = "frameAlpha")
-        Box(Modifier.fillMaxWidth().onSizeChanged { viewport = with(density) { it.width.toDp() } }.onFocusChanged { rowFocused = it.hasFocus }) {
+        RingRow(cycle, loops, if (wide) WIDE_W else POSTER_W, if (wide) WIDE_H else POSTER_H, ROW_PAD_TOP.dp, framed) { ring ->
         WithPivot(EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
             LazyRow(
@@ -487,8 +642,9 @@ fun CardRow(
                     val n = row.cards.size + if (more) 1 else 0
                     @Composable
                     fun Slot(i: Int, m: Modifier, pos: Int = i) {
+                        val entry = m.ringEntry(ring, pos)
                         if (i == row.cards.size) {
-                            Tile(onMore ?: {}, m.size(POSTER_W, POSTER_H), onFocus = { focusPos = pos; onFocus(null) }) {
+                            Tile(onMore ?: {}, entry.size(POSTER_W, POSTER_H).focusRing(false), onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(stringResource(R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                                 }
@@ -497,8 +653,8 @@ fun CardRow(
                         }
                         val c = row.cards[i]
                         val id = "${row.id}/${c.key}"
-                        val mm = m.then(if (restore != null && id == restoreId) Modifier.focusRequester(restore) else Modifier)
-                        val focused = { focusPos = pos; onFocus(c); onFocusId?.invoke(id); Unit }
+                        val mm = entry.then(if (restore != null && id == restoreId) Modifier.focusRequester(restore) else Modifier)
+                        val focused = { ring.pos = pos; onFocus(c); onFocusId?.invoke(id); Unit }
                         when (row.style) {
                             RowStyle.WIDE -> WideCard(c, { onClick(c) }, mm, onFocus = focused, onLongClick = onLongClick?.let { { it(c) } }, framed = framed)
                             RowStyle.TOP -> PosterCard(c, { onClick(c) }, mm, onFocus = focused, rank = i + 1, framed = framed)
@@ -520,11 +676,6 @@ fun CardRow(
                 }
             }
             }
-        }
-        if (framed && frameAlpha > 0f) {
-            val out = RING_GAP + RING_W
-            Box(Modifier.offset(x = frameX - out, y = ROW_PAD_TOP.dp - out).size(tileW + out * 2, tileH + out * 2).alpha(frameAlpha)
-                .border(RING_W, Ink.Text, RoundedCornerShape(10.dp + out)))
         }
         }
     }
