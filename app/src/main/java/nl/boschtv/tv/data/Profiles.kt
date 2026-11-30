@@ -53,7 +53,7 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
         if (dao.count() <= 1) return@withContext
         db.withTransaction {
             val lib = db.library()
-            lib.clearAllProgress(id); lib.clearList(id); lib.clearRatings(id); lib.clearFavorites(id)
+            lib.clearRecentChannels(id); lib.clearAllProgress(id); lib.clearList(id); lib.clearRatings(id); lib.clearFavorites(id)
             dao.delete(id)
         }
     }

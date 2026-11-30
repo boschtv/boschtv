@@ -114,7 +114,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
                 if (card.isNew) add(Texts.get(R.string.label_new))
                 val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
                 if (inCinema) add(Texts.get(R.string.label_cinema)) else if (showService) Service.of(card.services).firstOrNull()?.let { add(it.label.uppercase()) }
-                add(card.kindLabel.uppercase())
+                add(if (card.key.startsWith("__live")) Texts.get(R.string.live_home).uppercase() else card.kindLabel.uppercase())
             }.joinToString(" · ")
             Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
             // A title that needs two lines leaves room for less description, so nothing runs into the rows below.
@@ -142,6 +142,14 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val catalogVersion by c.sync.version.collectAsState()
     val libraryVersion by c.library.version.collectAsState()
     val profileId = c.profiles.active.collectAsState().value?.id
+    val liveHome = if (kind == null && service == null && !kids) rememberLiveHome(active) else null
+    var homeSignals by remember(profileId) { mutableStateOf<nl.boschtv.tv.data.HomeSignals?>(null) }
+    val homeDay = remember(profileId) { java.time.LocalDate.now(java.time.ZoneId.of("Europe/Amsterdam")).toEpochDay() }
+    LaunchedEffect(profileId) { homeSignals = c.library.homeSignals() }
+    val homeOrder by c.prefs.homeOrder.collectAsState("mixed")
+    var liveChannel by remember { mutableStateOf<nl.boschtv.tv.data.db.ChannelEntity?>(null) }
+    var liveEvent by remember { mutableStateOf<nl.boschtv.tv.data.LiveHighlight?>(null) }
+    val liveFirst = remember { FocusRequester() }
     val cacheName = "s${c.subscription}-p$profileId-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
     // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
     var rows by remember(kind, service) { mutableStateOf(c.homeRows[cacheName]) }
@@ -164,6 +172,8 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     // Where to land when focus comes back into the rows (from the top bar, a detail page, the player):
     // the tile you were on if it is still there, otherwise the first one.
     val restore = remember { FocusRequester() }
+    val continueStart = remember { FocusRequester() }
+    var pendingRemoval by remember { mutableStateOf<String?>(null) }
     // The tile itself ("rowId/key") is only looked at when focus comes back or the rows are rebuilt, so it is
     // not state; the row it is in is, and changes only when the remote moves to another row.
     val lastId = remember(kind, service) { arrayOfNulls<String>(1) }
@@ -182,44 +192,131 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         c.homeCache.save(name, built)
         // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
         // the stored rows): onto the first tile of the fresh ones, so it is never lost.
-        val gone = was != null && !holds(built, was)
-        if (active && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
+        val gone = was != null && !holds(built, was, liveHome?.continuations.orEmpty())
+        if (active && pendingRemoval == null && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
     }
-    val loaded = rows != null
+    LaunchedEffect(homeOrder) {
+        listState.scrollToItem(0)
+        delay(80)
+        if (active) runCatching { first.requestFocus() }
+    }
+    val loaded = (rows != null || liveHome?.hasChannels == true) && (liveHome == null || liveHome.loaded)
+    LaunchedEffect(liveHome?.continuations) {
+        val old = lastId[0]
+        if (pendingRemoval == null && old?.startsWith("continue/live:") == true &&
+            !holds(rows.orEmpty(), old, liveHome?.continuations.orEmpty())) pendingRemoval = old
+    }
+    LaunchedEffect(pendingRemoval, rows, liveHome?.continuations) {
+        val removed = pendingRemoval ?: return@LaunchedEffect
+        if (!holds(rows.orEmpty(), removed, liveHome?.continuations.orEmpty())) {
+            lastId[0] = null; lastRow = null
+            focused.value = null
+            androidx.compose.runtime.withFrameNanos { }
+            if (active) {
+                val hasContinue = rows.orEmpty().any { it.id == "continue" && it.cards.isNotEmpty() } || liveHome?.continuations?.isNotEmpty() == true
+                if (hasContinue) runCatching { continueStart.requestFocus() }
+                else { listState.scrollToItem(0); androidx.compose.runtime.withFrameNanos { }; runCatching { first.requestFocus() } }
+            }
+            pendingRemoval = null
+        }
+    }
     // Past the first row the menu bar steps aside and the title moves up into its place: the rows get that
     // room, so the top of the next one already shows. The picture and its preview stay as large as they
     // were. Up to the first row (or Back) brings the bar back.
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     LaunchedEffect(deep) { onDeep(deep) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
+    val liveFocused = focused.value?.key?.startsWith("__live") == true
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
     LaunchedEffect(loaded, kind, service) {
-        if (loaded) { delay(60); runCatching { first.requestFocus() } }
+        if (loaded && active) { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() } }
     }
 
     // The page colour, for the rows to fade the tile left of their ring into.
     val pageTint = remember { mutableStateOf(Ink.Bg) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val list = rows
-        FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
+        val list = (rows ?: if (liveHome?.loaded == true) emptyList() else null)?.let { original ->
+            if (liveHome?.continuations?.isNotEmpty() == true && original.none { it.id == "continue" })
+                listOf(HomeRow("continue", Texts.get(R.string.continue_watching), emptyList(), nl.boschtv.tv.data.RowStyle.WIDE)) + original
+            else original
+        }
+        if (liveFocused && liveHome != null) LiveHomeHero(liveHome, liveChannel, liveEvent, active, deep)
+        else FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active && focused.value?.key?.startsWith("__live") != true, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
+        val football = remember(liveHome?.now, liveHome?.upcoming, liveHome?.scores) {
+            nl.boschtv.tv.data.liveTopicEvents(liveHome?.let { it.now + it.upcoming }.orEmpty(), liveHome?.scores.orEmpty(), nl.boschtv.tv.data.LiveSportTopic.FOOTBALL, System.currentTimeMillis())
+        }
+        val formulaOne = remember(liveHome?.now, liveHome?.upcoming, liveHome?.scores) {
+            nl.boschtv.tv.data.liveTopicEvents(liveHome?.let { it.now + it.upcoming }.orEmpty(), liveHome?.scores.orEmpty(), nl.boschtv.tv.data.LiveSportTopic.FORMULA_ONE, System.currentTimeMillis())
+        }
+        val sportIds = (football + formulaOne).mapTo(HashSet()) { it.id }
+        val otherLive = liveHome?.now.orEmpty().filterNot { it.id in sportIds }
+        val otherUpcoming = liveHome?.upcoming.orEmpty().filterNot { it.id in sportIds }
+        val liveKeys = if (liveHome?.hasChannels == true) buildList {
+            add("__live-quick")
+            if (liveHome.dutch.isNotEmpty()) add("__live-dutch")
+            if (liveHome.favorites.isNotEmpty()) add("__live-favorites")
+            if (football.isNotEmpty()) add("__live-football")
+            if (formulaOne.isNotEmpty()) add("__live-f1")
+            if (otherLive.isNotEmpty()) add("__live-now")
+            if (otherUpcoming.isNotEmpty()) add("__live-next")
+            if (liveHome.highlightsLoaded && liveHome.now.isEmpty() && liveHome.upcoming.isEmpty()) add("__live-empty")
+        } else emptyList()
+        val order = nl.boschtv.tv.data.orderHomeRows(list.orEmpty(), liveKeys, homeOrder, profileId ?: 0L, homeDay, homeSignals ?: nl.boschtv.tv.data.HomeSignals())
         val railsHeight = maxHeight * 0.485f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
             when {
-                list == null -> Unit   // the logo animation below covers the first load
-                list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
+                list == null || liveHome?.loaded == false -> Unit   // only the local channel list gates initial layout
+                list.isEmpty() && liveHome?.hasChannels != true -> Text(stringResource(R.string.nothing_yet),
                     style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().focusRequester(focus)
-                            .focusProperties { enter = { if (lastRow != null && holds(list, lastId[0])) restore else first } }.focusGroup(),
+                            .focusProperties { enter = { if (lastRow != null && holds(list, lastId[0], liveHome?.continuations.orEmpty())) restore else first } }.focusGroup(),
                         contentPadding = PaddingValues(bottom = railsHeight - 60.dp),
                     ) {
-                        itemsIndexed(list, key = { _, r -> r.id }, contentType = { _, r -> r.style }) { i, row ->
+                        order.forEachIndexed { i, key ->
+                            if (key == "continue" && liveHome != null) item(key) {
+                                UnifiedContinueRow(list!!.firstOrNull { it.id == "continue" }?.cards.orEmpty(), liveHome.continuations, liveHome, liveHome.vodTimes,
+                                    first = if (i == 0) first else null,
+                                    onVodFocus = { card -> focused.value = card; lastRow = "continue"; lastId[0] = "continue/${card.key}" },
+                                    onLiveFocus = { channel ->
+                                        liveChannel = channel; liveEvent = null; lastRow = "continue"; lastId[0] = "continue/live:${channel.id}"
+                                        focused.value = Card("__live:continue:${channel.id}", -1, nl.boschtv.tv.data.LiveChannels.name(channel.name), null, null, null, 0.0, 0, 0, 0, 0, 0, null)
+                                    },
+                                    onVodClick = { nav.resumeTitle(it.key) },
+                                    onRemove = { card, channel ->
+                                        pendingRemoval = card?.let { "continue/${it.key}" } ?: channel?.let { "continue/live:${it.id}" }
+                                        scope.launch {
+                                            card?.let { c.library.removeFromContinue(it.key) }
+                                            channel?.let { c.library.removeRecentChannel(it) }
+                                        }
+                                    }, start = continueStart,
+                                    restore = if (lastRow == "continue") restore else null)
+                            } else if (key.startsWith("__live") && liveHome != null) item(key) {
+                                fun focusLive(channel: nl.boschtv.tv.data.db.ChannelEntity? = null, event: nl.boschtv.tv.data.LiveHighlight? = null) {
+                                    // The shared focus pivot handles vertical movement. Horizontal focus must not scroll the column.
+                                    liveChannel = channel; liveEvent = event
+                                    lastId[0] = null; lastRow = null
+                                    focused.value = Card("__live:$key:${channel?.id}:${event?.id}", -1, Texts.get(R.string.live_home), null, null, null, 0.0, 0, 0, 0, 0, 0, null)
+                                }
+                                when (key) {
+                                    "__live-quick" -> LiveQuickRow(liveHome, if (i == 0) first else liveFirst) { focusLive() }
+                                    "__live-dutch" -> LiveChannelRow(liveHome, liveHome.dutch, R.string.live_dutch) { focusLive(channel = it) }
+                                    "__live-favorites" -> LiveChannelRow(liveHome, liveHome.favorites, R.string.live_favorite_channels) { focusLive(channel = it) }
+                                    "__live-football" -> LiveEventRow(R.string.live_football_row, football.take(15), liveHome) { focusLive(event = it) }
+                                    "__live-f1" -> LiveEventRow(R.string.live_f1_row, formulaOne.take(15), liveHome) { focusLive(event = it) }
+                                    "__live-now" -> LiveEventRow(R.string.live_picks, otherLive.take(15), liveHome) { focusLive(event = it) }
+                                    "__live-next" -> LiveEventRow(R.string.live_upcoming, otherUpcoming.take(15), liveHome) { focusLive(event = it) }
+                                    else -> Text(stringResource(R.string.live_empty_schedule), color = Ink.Soft, modifier = Modifier.padding(horizontal = EDGE, vertical = 16.dp))
+                                }
+                            } else {
+                                val row = list!!.first { it.id == key }
+                                item(row.id, contentType = row.style) {
                             CardRow(
                                 row = row,
                                 onFocus = { card ->
-                                    if (card != null) focused.value = card
+                                    focused.value = card
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
@@ -240,6 +337,8 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onLongClick = if (row.id == "continue") { card -> scope.launch { c.library.removeFromContinue(card.key) }; Unit } else null,
                                 restore = if (row.id == lastRow) restore else null, onFocusId = { lastId[0] = it; lastRow = row.id },
                             )
+                                }
+                            }
                         }
                     }
                 }
@@ -252,9 +351,10 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
 }
 
 /** Whether the tile "rowId/key" is (still) in [rows]. */
-private fun holds(rows: List<HomeRow>, id: String?): Boolean = id != null && rows.any { r ->
+private fun holds(rows: List<HomeRow>, id: String?, live: List<nl.boschtv.tv.data.LiveContinuation> = emptyList()): Boolean =
+    id != null && (live.any { "continue/live:${it.channel.id}" == id } || rows.any { r ->
     id.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == id } || r.services.any { "${r.id}/${it.name}" == id })
-}
+})
 
 /** The big area for the tile the remote is on ([fallback] before it has been on any). */
 @Composable

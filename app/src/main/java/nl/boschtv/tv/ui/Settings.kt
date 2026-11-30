@@ -53,6 +53,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(focus: FocusRequester) {
     val c = rememberContainer()
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val source by c.prefs.source.collectAsState(Source())
     val content by c.prefs.content.collectAsState(ContentPrefs())
@@ -126,6 +127,15 @@ fun SettingsScreen(focus: FocusRequester) {
                     Text(stringResource(R.string.gtv_note), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                 }
                 Section.CONTENT -> {
+                    Heading(stringResource(R.string.home_order_title))
+                    Text(stringResource(R.string.home_order_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                    val homeOrder by c.prefs.homeOrder.collectAsState("mixed")
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((value, label) in listOf("mixed" to R.string.home_order_mixed, "live" to R.string.home_order_live, "movies" to R.string.home_order_movies)) {
+                            Pill(stringResource(label), { scope.launch { c.prefs.setHomeOrder(value) } }, selected = homeOrder == value, primary = homeOrder == value)
+                        }
+                    }
+                    Heading(stringResource(R.string.content_language))
                     // Your language: kept, with English as fallback; every other language is left out.
                     var choosing by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -172,6 +182,11 @@ fun SettingsScreen(focus: FocusRequester) {
                     // Required by TMDB's API terms.
                     Text(stringResource(R.string.tmdb_credit),
                         style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+                    Text(stringResource(R.string.tvmaze_credit), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("TVmaze.com", { runCatching { uriHandler.openUri("https://www.tvmaze.com") } }, selected = true)
+                        Pill("CC BY-SA", { runCatching { uriHandler.openUri("https://creativecommons.org/licenses/by-sa/4.0/") } }, selected = true)
+                    }
                     Text(stringResource(R.string.avatar_credit), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
                     if (c.updater.enabled) {
                         val up by c.updater.state.collectAsState()
