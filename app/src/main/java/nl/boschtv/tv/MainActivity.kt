@@ -29,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        deepLink = intent?.data
+        deepLink = link(intent)
         (application as App).container.refreshIfStale()
         setContent { BoschTheme { Root(deepLink) { deepLink = null } } }
     }
@@ -92,13 +94,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        deepLink = intent.data
+        deepLink = link(intent)
+    }
+
+    /** A spoken search from the Assistant ("search for Dune on BoschTV") becomes boschtv://search?q=Dune. */
+    private fun link(intent: Intent?): android.net.Uri? {
+        val query = intent?.getStringExtra(android.app.SearchManager.QUERY)?.trim()
+        if (intent?.action in setOf(Intent.ACTION_SEARCH, "com.google.android.gms.actions.SEARCH_ACTION") && !query.isNullOrEmpty())
+            return android.net.Uri.Builder().scheme("boschtv").authority("search").appendQueryParameter("q", query).build()
+        return intent?.data
     }
 }
 
 private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.tab_home), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), GENRES(R.string.tab_genres), KIDS(R.string.tab_kids), MYLIST(R.string.tab_my_list), LIVE(R.string.tab_live), SETTINGS(R.string.settings) }
 
 /** Screens stacked on top of the current tab. */
+private const val LAYER_FADE_IN = 260
+private const val LAYER_FADE_OUT = 180
+
 private sealed interface Layer {
     /** [atEpisode]: opened under the player from "Continue watching", so Back lands on the episode being watched. */
     data class Detail(val key: String, val atEpisode: Boolean = false) : Layer
@@ -139,6 +152,9 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     val c = rememberContainer()
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(Tab.HOME) }
+    val layers = remember { mutableStateListOf<Layer>() }
+    /** Words to search for that came from outside the app (the Assistant), filled into the search screen. */
+    var searchFor by remember { mutableStateOf<String?>(null) }
     // boschtv://play?key=… (a tile on the Google TV home screen) resumes straight into the player;
     // boschtv://live and boschtv://search open those screens, e.g. from a launcher shortcut.
     LaunchedEffect(deepLink) {
@@ -146,11 +162,10 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         when (link.host) {
             "play" -> link.getQueryParameter("key")?.let { Playback.title(ctx, it) }
             "live" -> Playback.live(ctx)
-            "search" -> tab = Tab.SEARCH
+            "search" -> { searchFor = link.getQueryParameter("q"); layers.clear(); tab = Tab.SEARCH }
         }
         onDeepLinkHandled()
     }
-    val layers = remember { mutableStateListOf<Layer>() }
     // The streaming service the whole app is limited to; null is everything. Chosen from the logo.
     var scope by remember { mutableStateOf<Service?>(null) }
     var picker by remember { mutableStateOf(false) }
@@ -178,6 +193,14 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             openLive = { Playback.live(ctx, it) },
         )
     }
+    // A page that is closed fades out first (see the layers below), then goes.
+    var leaving by remember { mutableStateOf<Layer?>(null) }
+    LaunchedEffect(leaving) {
+        val l = leaving ?: return@LaunchedEffect
+        delay(LAYER_FADE_OUT.toLong())
+        if (layers.lastOrNull() === l) layers.removeAt(layers.lastIndex)
+        leaving = null
+    }
     // Back with nothing left to go back to would close the app, which happens by accident after a few
     // Backs in a row. The first one only says so; a second one within a few seconds really closes it.
     // Declared before the other Back handlers, so it is the last to get a turn.
@@ -188,7 +211,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         when {
             updating -> later()
             picker -> picker = false
-            layers.isNotEmpty() -> layers.removeAt(layers.lastIndex)
+            layers.isNotEmpty() -> if (leaving == null) leaving = layers.last()
             tab != Tab.HOME -> tab = Tab.HOME
             else -> scope = null   // Back on a service's home page returns to everything
         }
@@ -216,7 +239,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Tab.GENRES -> BrowseScreen(BrowseArgs(stringResource(R.string.tab_genres), TitleQuery(services = scope?.bit ?: 0L), filters = true), nav, content)
                 Tab.KIDS -> HomeScreen(null, scope, nav, content, kids = true, active = front, onDeep = { barHidden = it })
                 Tab.MYLIST -> MyList(nav, content)
-                Tab.SEARCH -> SearchScreen(nav, content, scope)
+                Tab.SEARCH -> SearchScreen(nav, content, scope, initial = searchFor)
                 Tab.SETTINGS -> SettingsScreen(content)
                 Tab.LIVE -> Unit
             }
@@ -225,8 +248,15 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             }
         }
         layers.forEachIndexed { i, layer ->
-            val top = i == layers.lastIndex && !picker && !updating && !covered
-            Box(Modifier.fillMaxSize().background(Ink.Bg).gate(top)) {
+            val top = i == layers.lastIndex && !picker && !updating && !covered && leaving !== layer
+            // A page fades in over the one underneath, and out again on Back. The big picture sits at the same
+            // spot on both, so it seems to stay while the rest changes around it.
+            val shown = remember(layer) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(layer, leaving === layer) {
+                shown.animateTo(if (leaving === layer) 0f else 1f, tween(if (leaving === layer) LAYER_FADE_OUT else LAYER_FADE_IN))
+            }
+            // A title's page paints its own background, in the colour of its picture; a grid page gets the usual one.
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier).gate(top)) {
                 val own = remember(layer) { FocusRequester() }
                 when (layer) {
                     is Layer.Detail -> DetailScreen(layer.key, nav, atEpisode = layer.atEpisode)
