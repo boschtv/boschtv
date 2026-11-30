@@ -59,6 +59,7 @@ class AppContainer(private val app: Application) {
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
     init { catalog.completeEpisodes = trends::completeEpisodes }
     val epg = Epg(db, client, prefs)
+    val programmeArt = nl.boschtv.tv.data.LiveProgrammeArt(db, http, prefs, BuildConfig.TMDB_TOKEN, scope)
     val sync = SyncManager(db, client, prefs) { catalog.invalidate() }
     val enricher = Enricher(db, catalog)
     val prefetch = nl.boschtv.tv.data.Prefetch(scope, db, catalog, trends)

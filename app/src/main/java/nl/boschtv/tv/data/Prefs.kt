@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ class Prefs(private val context: Context) {
         val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_4_at")
         val LAST_TRENDS = longPreferencesKey("last_trends")
         val LAST_GUIDE = longPreferencesKey("last_guide")
+        val GUIDE_FORMAT = intPreferencesKey("guide_format")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
         val LAST_GROUP = stringPreferencesKey("last_group")
         val LIVE_EXT = stringPreferencesKey("live_ext")
@@ -195,8 +197,11 @@ class Prefs(private val context: Context) {
     suspend fun lastTrends(): Long = context.store.data.first()[K.LAST_TRENDS] ?: 0L
     suspend fun markTrends() = context.store.edit { it[K.LAST_TRENDS] = System.currentTimeMillis() }
 
-    suspend fun lastGuide(): Long = context.store.data.first()[K.LAST_GUIDE] ?: 0L
-    suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
+    suspend fun lastGuide(): Long = context.store.data.first().let { if (it[K.GUIDE_FORMAT] == 2) it[K.LAST_GUIDE] ?: 0L else 0L }
+    suspend fun markGuide() = context.store.edit {
+        it[K.LAST_GUIDE] = System.currentTimeMillis()
+        it[K.GUIDE_FORMAT] = 2 // Programme artwork and categories are imported; older guides refresh once.
+    }
     /** The guide download was cut off because something started playing: it is due again. */
     suspend fun unmarkGuide() = context.store.edit { it.remove(K.LAST_GUIDE) }
 

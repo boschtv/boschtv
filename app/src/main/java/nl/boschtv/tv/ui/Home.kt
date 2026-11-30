@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
@@ -114,7 +115,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
                 if (card.isNew) add(Texts.get(R.string.label_new))
                 val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
                 if (inCinema) add(Texts.get(R.string.label_cinema)) else if (showService) Service.of(card.services).firstOrNull()?.let { add(it.label.uppercase()) }
-                add(card.kindLabel.uppercase())
+                add(if (card.key.startsWith("__live")) Texts.get(R.string.live_home).uppercase() else card.kindLabel.uppercase())
             }.joinToString(" · ")
             Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
             // A title that needs two lines leaves room for less description, so nothing runs into the rows below.
@@ -141,7 +142,12 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val scope = rememberCoroutineScope()
     val catalogVersion by c.sync.version.collectAsState()
     val libraryVersion by c.library.version.collectAsState()
-    val profileId = c.profiles.active.collectAsState().value?.id
+    val profile by c.profiles.active.collectAsState()
+    val profileId = profile?.id
+    // The two Homes are independent. No live catalogue/EPG work on VOD unless explicitly enabled.
+    val liveHome = if (kind == null && service == null && !kids && profile?.showLiveHighlights == true) rememberLiveHome(active) else null
+    val livePicks = liveHome?.topNow.orEmpty()
+    var liveEvent by remember { mutableStateOf<nl.boschtv.tv.data.LiveHighlight?>(null) }
     val cacheName = "s${c.subscription}-p$profileId-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
     // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
     var rows by remember(kind, service) { mutableStateOf(c.homeRows[cacheName]) }
@@ -164,6 +170,8 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     // Where to land when focus comes back into the rows (from the top bar, a detail page, the player):
     // the tile you were on if it is still there, otherwise the first one.
     val restore = remember { FocusRequester() }
+    var pendingRemoval by remember { mutableStateOf<String?>(null) }
+    var rowsFocused by remember { mutableStateOf(false) }
     // The tile itself ("rowId/key") is only looked at when focus comes back or the rows are rebuilt, so it is
     // not state; the row it is in is, and changes only when the remote moves to another row.
     val lastId = remember(kind, service) { arrayOfNulls<String>(1) }
@@ -182,8 +190,31 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         c.homeCache.save(name, built)
         // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
         // the stored rows): onto the first tile of the fresh ones, so it is never lost.
-        val gone = was != null && !holds(built, was)
-        if (active && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
+        val gone = was != null && lastRow != "__live-top" && !holds(built, was)
+        if (active && pendingRemoval == null && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
+    }
+    LaunchedEffect(livePicks) {
+        val previous = liveEvent ?: return@LaunchedEffect
+        liveEvent = livePicks.firstOrNull { it.id == previous.id }
+        if (liveEvent == null && lastRow == "__live-top") {
+            val restoreFocus = rowsFocused
+            lastId[0] = null; lastRow = null
+            if (active && restoreFocus) {
+                listState.scrollToItem(0)
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { first.requestFocus() }
+            }
+        }
+    }
+    // A removed Continue tile returns to the remaining row instead of losing D-pad focus.
+    LaunchedEffect(rows, pendingRemoval) {
+        val removed = pendingRemoval ?: return@LaunchedEffect
+        if (!holds(rows.orEmpty(), removed)) {
+            lastId[0] = null; lastRow = null; focused.value = null
+            androidx.compose.runtime.withFrameNanos { }
+            if (active) { listState.scrollToItem(0); runCatching { first.requestFocus() } }
+            pendingRemoval = null
+        }
     }
     val loaded = rows != null
     // Past the first row the menu bar steps aside and the title moves up into its place: the rows get that
@@ -194,32 +225,49 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
     LaunchedEffect(loaded, kind, service) {
-        if (loaded) { delay(60); runCatching { first.requestFocus() } }
+        if (loaded && active) { delay(60); runCatching { first.requestFocus() } }
     }
 
     // The page colour, for the rows to fade the tile left of their ring into.
     val pageTint = remember { mutableStateOf(Ink.Bg) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val list = rows
-        FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
+        if (liveEvent != null && liveHome != null) LiveHomeHero(liveHome, null, liveEvent, active, deep)
+        else FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
+        // Keep Continue and both VOD Top 10 rows high. The optional live row has one predictable place.
+        val pinned = list.orEmpty().filter { it.id == "continue" || it.style == nl.boschtv.tv.data.RowStyle.TOP }
+        val vodOrder = (pinned + list.orEmpty().filterNot { it in pinned }).distinctBy { it.id }
+        val order = vodOrder.map { it.id }.toMutableList().apply {
+            if (livePicks.isNotEmpty()) add(pinned.size.coerceAtMost(size), "__live-top")
+        }
         val railsHeight = maxHeight * 0.485f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
             when {
                 list == null -> Unit   // the logo animation below covers the first load
-                list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
+                list.isEmpty() && livePicks.isEmpty() -> Text(stringResource(R.string.nothing_yet),
                     style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRequester(focus)
-                            .focusProperties { enter = { if (lastRow != null && holds(list, lastId[0])) restore else first } }.focusGroup(),
+                        modifier = Modifier.fillMaxSize().focusRequester(focus).onFocusChanged { rowsFocused = it.hasFocus }
+                            .focusProperties { enter = { if (lastRow == "__live-top" && livePicks.any { it.id == lastId[0] } || lastRow != null && holds(list, lastId[0])) restore else first } }.focusGroup(),
                         contentPadding = PaddingValues(bottom = railsHeight - 60.dp),
                     ) {
-                        itemsIndexed(list, key = { _, r -> r.id }, contentType = { _, r -> r.style }) { i, row ->
+                        order.forEachIndexed { i, key ->
+                            if (key == "__live-top" && liveHome != null) item(key) {
+                                LiveEventRow(R.string.live_top_picks, livePicks, liveHome,
+                                    onFocus = { liveEvent = it; focused.value = null; lastRow = key },
+                                    first = if (i == 0) first else null,
+                                    restore = if (lastRow == key) restore else null,
+                                    onFocusId = { lastId[0] = it; lastRow = key })
+                            } else {
+                            val row = list.first { it.id == key }
+                            item(row.id, contentType = row.style) {
                             CardRow(
                                 row = row,
                                 onFocus = { card ->
-                                    if (card != null) focused.value = card
+                                    liveEvent = null
+                                    focused.value = card
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
@@ -237,9 +285,14 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 firstFocus = if (i == 0) first else null,
                                 onService = nav.openService,
                                 onMore = row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
-                                onLongClick = if (row.id == "continue") { card -> scope.launch { c.library.removeFromContinue(card.key) }; Unit } else null,
+                                onLongClick = if (row.id == "continue") { card ->
+                                    pendingRemoval = "continue/${card.key}"
+                                    scope.launch { c.library.removeFromContinue(card.key) }; Unit
+                                } else null,
                                 restore = if (row.id == lastRow) restore else null, onFocusId = { lastId[0] = it; lastRow = row.id },
                             )
+                            }
+                            }
                         }
                     }
                 }

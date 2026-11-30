@@ -2,6 +2,7 @@ package nl.boschtv.tv.data.db
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
@@ -26,6 +27,10 @@ data class ProfileEntity(
     val avatar: String,
     val color: Int,
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'vod'") val homeMode: String = "vod",
+    @ColumnInfo(defaultValue = "0") val showLiveHighlights: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val hiddenTabs: String = "",
+    @ColumnInfo(defaultValue = "''") val menuOrder: String = "",
 )
 
 /**
@@ -87,9 +92,24 @@ object ContentIds {
     }
 }
 
+@Entity(tableName = "recent_channels", primaryKeys = ["profileId", "channel"])
+data class RecentChannelEntity(
+    val profileId: Long,
+    val channel: String,
+    val epgId: String?,
+    val watchedAt: Long,
+    @ColumnInfo(defaultValue = "0") val watchedMs: Long = 0,
+)
+
 /** Everything here belongs to one profile: every query takes its id. */
 @Dao
 interface LibraryDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun watchedChannel(row: RecentChannelEntity)
+    @Query("SELECT * FROM recent_channels WHERE profileId = :profile ORDER BY watchedAt DESC LIMIT 20") suspend fun recentChannels(profile: Long): List<RecentChannelEntity>
+    @Query("DELETE FROM recent_channels WHERE profileId = :profile") suspend fun clearRecentChannels(profile: Long)
+    @Query("DELETE FROM recent_channels WHERE profileId = :profile AND channel = :channel") suspend fun removeRecentChannel(profile: Long, channel: String)
+    @Query("DELETE FROM recent_channels WHERE profileId = :profile AND channel NOT IN (SELECT channel FROM recent_channels WHERE profileId = :profile ORDER BY watchedAt DESC LIMIT 20)") suspend fun trimRecentChannels(profile: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(p: ProgressEntity)
     @Query("SELECT * FROM progress WHERE profileId = :profile AND contentId = :id") suspend fun progress(profile: Long, id: String): ProgressEntity?
     @Query("SELECT * FROM progress WHERE profileId = :profile AND titleKey = :key") suspend fun progressOf(profile: Long, key: String): List<ProgressEntity>
@@ -119,10 +139,16 @@ interface LibraryDao {
 @Dao
 interface ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY createdAt, id") fun observe(): Flow<List<ProfileEntity>>
+    @Query("SELECT * FROM profiles WHERE id = :id") suspend fun get(id: Long): ProfileEntity?
     @Query("SELECT id FROM profiles") suspend fun ids(): List<Long>
     @Query("SELECT COUNT(*) FROM profiles") suspend fun count(): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(p: ProfileEntity): Long
     @androidx.room.Update suspend fun update(p: ProfileEntity)
+    @Query("UPDATE profiles SET name = :name, avatar = :avatar, color = :color WHERE id = :id") suspend fun updateAppearance(id: Long, name: String, avatar: String, color: Int)
+    @Query("UPDATE profiles SET homeMode = :mode WHERE id = :id") suspend fun setHomeMode(id: Long, mode: String)
+    @Query("UPDATE profiles SET showLiveHighlights = :show WHERE id = :id") suspend fun setShowLiveHighlights(id: Long, show: Boolean)
+    @Query("UPDATE profiles SET hiddenTabs = :tabs WHERE id = :id") suspend fun setHiddenTabs(id: Long, tabs: String)
+    @Query("UPDATE profiles SET menuOrder = :tabs WHERE id = :id") suspend fun setMenuOrder(id: Long, tabs: String)
     @Query("DELETE FROM profiles WHERE id = :id") suspend fun delete(id: Long)
 }
 
@@ -134,8 +160,8 @@ interface ProfileDao {
  * version is in `app/schemas`), and nothing here is tied to the IPTV provider or cleared on logging out.
  */
 @Database(
-    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class],
-    version = 1,
+    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, RecentChannelEntity::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -147,6 +173,26 @@ abstract class UserDatabase : RoomDatabase() {
 
         fun create(context: Context): UserDatabase =
             Room.databaseBuilder(context, UserDatabase::class.java, NAME)
+                .addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `recent_channels` (`profileId` INTEGER NOT NULL, `channel` TEXT NOT NULL, `epgId` TEXT, `watchedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `channel`))")
+                    }
+                }, object : androidx.room.migration.Migration(2, 3) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        // Old records prove only that a channel was opened, not how long it played.
+                        db.execSQL("ALTER TABLE `recent_channels` ADD COLUMN `watchedMs` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }, object : androidx.room.migration.Migration(3, 4) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `homeMode` TEXT NOT NULL DEFAULT 'vod'")
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `showLiveHighlights` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `hiddenTabs` TEXT NOT NULL DEFAULT ''")
+                    }
+                }, object : androidx.room.migration.Migration(4, 5) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `menuOrder` TEXT NOT NULL DEFAULT ''")
+                    }
+                })
                 .addCallback(object : Callback() {
                     // The very first time: bring along what earlier versions kept in the catalog database.
                     override fun onCreate(db: SupportSQLiteDatabase) {

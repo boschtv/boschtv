@@ -21,6 +21,7 @@ import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.MyListEntity
 import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.db.RatingEntity
+import nl.boschtv.tv.data.db.RecentChannelEntity
 import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.data.db.UserDatabase
 import kotlin.math.exp
@@ -28,6 +29,9 @@ import kotlin.math.sqrt
 
 /** A title the profile liked, to suggest more like it: how much, and whether with a thumbs up. */
 class Seed(val card: Card, val weight: Float, val liked: Boolean)
+
+/** A recently watched station that can be reopened from the combined Continue Watching row. */
+data class LiveContinuation(val channel: ChannelEntity, val watchedAt: Long)
 
 /**
  * What we have learned about one profile's taste from what was watched, liked, saved and left alone.
@@ -194,6 +198,12 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         dao.recentProgress(pid(), 300).filter { !it.finished }.distinctBy { it.titleKey }.take(limit)
     }
 
+    /** Actual viewing time orders live and VOD together; merely queuing the next episode is not a watch. */
+    suspend fun continueUpdatedAt(): Map<String, Long> = withContext(Dispatchers.IO) {
+        dao.recentProgress(pid(), 600).filter { it.positionMs >= 60_000 }
+            .distinctBy { it.titleKey }.associate { it.titleKey to it.updatedAt }
+    }
+
     /** Where "Play" on a series should start: the unfinished episode, else the one after the last watched. */
     suspend fun resumePoint(titleKey: String): Pair<EpisodeEntity, Long>? = withContext(Dispatchers.IO) {
         val eps = catalog.episodes(titleKey)
@@ -207,7 +217,12 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     }
 
     suspend fun removeFromContinue(titleKey: String) = withContext(Dispatchers.IO) { dao.clearProgress(pid(), titleKey); changed() }
-    suspend fun clearHistory() = withContext(Dispatchers.IO) { dao.clearAllProgress(pid()); changed() }
+    suspend fun clearHistory() = withContext(Dispatchers.IO) {
+        val profile = pid()
+        dao.clearAllProgress(profile)
+        dao.clearRecentChannels(profile)
+        changed()
+    }
 
     suspend fun inList(key: String) = withContext(Dispatchers.IO) { dao.inList(pid(), key) }
     suspend fun toggleList(key: String): Boolean = withContext(Dispatchers.IO) {
@@ -227,6 +242,86 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val profile = pid()
         if (liked == null) dao.unrate(profile, key) else dao.rate(RatingEntity(profile, key, liked, System.currentTimeMillis()))
         changed()
+    }
+
+    suspend fun watchedChannel(
+        ch: ChannelEntity,
+        watchedMs: Long,
+        profileId: Long? = null,
+        watchedAt: Long = System.currentTimeMillis(),
+    ) = withContext(Dispatchers.IO) {
+        // Brief returns neither create a continuation nor renew a previous qualifying watch.
+        if (!LiveContinuationPolicy.qualifies(watchedMs)) return@withContext
+        val profile = profileId ?: pid()
+        dao.watchedChannel(RecentChannelEntity(profile, LiveChannels.key(ch) + "|" + ch.epgId.orEmpty(), ch.epgId, watchedAt, watchedMs))
+        dao.trimRecentChannels(profile)
+        changed()
+    }
+
+    suspend fun recentChannels(available: List<ChannelEntity>? = null): List<ChannelEntity> = withContext(Dispatchers.IO) {
+        val resolve = recentResolver(available ?: channels.all())
+        dao.recentChannels(pid()).mapNotNull(resolve).distinctBy { it.id }
+    }
+
+    /** Deliberately watched stations, including older history that no longer belongs in Continue. */
+    suspend fun recentQualifiedLiveHistory(available: List<ChannelEntity>? = null): List<LiveContinuation> = withContext(Dispatchers.IO) {
+        val all = available ?: channels.all()
+        val resolve = recentResolver(all)
+        val logical = LiveChannels.bundles(all).flatMap { copies ->
+            val station = LiveChannels.station(copies)
+            copies.map { it.id to station }
+        }.toMap()
+        val now = System.currentTimeMillis()
+        dao.recentChannels(pid()).filter { LiveContinuationPolicy.qualifies(it.watchedMs) && it.watchedAt in 0..now }
+            .mapNotNull { saved -> resolve(saved)?.let { LiveContinuation(logical[it.id] ?: it, saved.watchedAt) } }
+            .sortedByDescending { it.watchedAt }
+            .distinctBy { it.channel.id }
+    }
+
+    /** A live station means "return to this channel", never resuming an old broadcast or seeking it. */
+    suspend fun recentLiveContinuations(available: List<ChannelEntity>? = null): List<LiveContinuation> {
+        val now = System.currentTimeMillis()
+        return recentQualifiedLiveHistory(available).filter { it.watchedAt > now - LiveContinuationPolicy.MAX_AGE_MS }
+    }
+
+    /** Removes this station's live history across quality variants, without changing its favorite star. */
+    suspend fun removeRecentChannel(ch: ChannelEntity) = withContext(Dispatchers.IO) {
+        val profile = pid()
+        val available = channels.all()
+        val copies = LiveChannels.bundles((available + ch).distinctBy { it.id })
+            .firstOrNull { variants -> variants.any { it.id == ch.id } }.orEmpty()
+        val ids = copies.mapTo(HashSet()) { it.id }
+        val guides = copies.mapNotNull { it.epgId?.takeIf(String::isNotBlank)?.let(LiveChannels::guideKey) }.toSet()
+        for (saved in dao.recentChannels(profile)) {
+            val sameGuide = saved.epgId?.takeIf(String::isNotBlank)?.let { LiveChannels.guideKey(it) in guides } == true
+            val resolved = resolveRecent(saved, available)
+            if (sameGuide || resolved != null && resolved.id in ids) dao.removeRecentChannel(profile, saved.channel)
+        }
+        changed()
+    }
+
+    private fun resolveRecent(saved: RecentChannelEntity, available: List<ChannelEntity>): ChannelEntity? {
+        val matching = available.filter { !saved.epgId.isNullOrBlank() && it.epgId == saved.epgId }
+            .ifEmpty {
+                val matches = LiveChannels.bundles(available.filter { LiveChannels.key(it) == recentKey(saved) })
+                if (matches.size == 1) matches.first() else emptyList()
+            }
+        return LiveChannels.variants(matching).firstOrNull()
+    }
+
+    /** Normalize the catalogue once per refresh, rather than once for every history entry. */
+    private fun recentKey(saved: RecentChannelEntity): String =
+        nl.boschtv.tv.core.Titles.fold(LiveChannels.name(saved.channel.substringBefore('|')))
+
+    private fun recentResolver(available: List<ChannelEntity>): (RecentChannelEntity) -> ChannelEntity? {
+        val byGuide = available.filter { !it.epgId.isNullOrBlank() }.groupBy { it.epgId }
+        val byName = available.groupBy(LiveChannels::key)
+        return { saved ->
+            val matching = byGuide[saved.epgId].orEmpty().ifEmpty {
+                LiveChannels.bundles(byName[recentKey(saved)].orEmpty()).singleOrNull().orEmpty()
+            }
+            LiveChannels.variants(matching).firstOrNull()
+        }
     }
 
     /* ---------- favourite channels ---------- */
@@ -249,6 +344,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val starred = found(dao.favorites(profile)).entries.firstOrNull { (_, list) -> list.any { it.id == ch.id } }?.key
         if (starred != null) dao.removeFavorite(profile, starred.channel)
         else if (ch.search.isNotBlank()) dao.addFavorite(FavoriteEntity(profile, ch.search, ch.epgId?.takeIf { it.isNotBlank() }, System.currentTimeMillis()))
+        changed()
     }
 
     /** Titles never to suggest: anything this profile started or finished, and every thumbs down. */

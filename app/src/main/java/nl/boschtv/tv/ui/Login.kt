@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,10 +76,13 @@ fun LoginScreen(add: Boolean = false) {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     fun login(src: Source) {
         if (busy) return
         if (!src.isConfigured) { status = Texts.get(R.string.fill_in); return }
+        first.requestFocus()
+        keyboard?.hide()
         busy = true; status = Texts.get(R.string.logging_in)
         scope.launch {
             if (add) {
@@ -94,7 +98,12 @@ fun LoginScreen(add: Boolean = false) {
         }
     }
 
-    val server = remember { SetupServer { src -> host = src.host; user = src.username; pass = src.password; login(src) } }
+    val server = remember { SetupServer { src ->
+        scope.launch {
+            host = src.host; user = src.username; pass = src.password
+            login(src)
+        }
+    } }
     DisposableEffect(Unit) { server.start(); onDispose { server.stop() } }
     LaunchedEffect(Unit) { delay(200); runCatching { first.requestFocus() } }
     val sync by c.sync.state.collectAsState()

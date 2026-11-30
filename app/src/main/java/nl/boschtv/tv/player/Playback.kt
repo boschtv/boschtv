@@ -25,6 +25,7 @@ object Playback {
     const val RESTART = "restart"
     const val LISTING = "listing"
     const val CHANNEL = "channel"
+    const val GUIDE_FILTER = "guideFilter"
 
     /**
      * Seasons whose episodes arrived too slowly: the listing the player fell back on and until when
@@ -50,8 +51,12 @@ object Playback {
         fade(ctx)
     }
 
-    fun live(ctx: Context, channelId: Long? = null) {
-        ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { if (channelId != null) putExtra(CHANNEL, channelId) })
+    /** Guide shortcuts accept only the focused public sections; null keeps the usual personal default. */
+    fun live(ctx: Context, channelId: Long? = null, guide: Boolean = false, guideFilter: String? = null) {
+        ctx.startActivity(Intent(ctx, LiveActivity::class.java).putExtra("guide", guide).apply {
+            if (channelId != null) putExtra(CHANNEL, channelId)
+            if (guideFilter != null && guideFilter in setOf("yours", "dutch", "sports")) putExtra(GUIDE_FILTER, guideFilter)
+        })
     }
 
     /** A player fades in over the page it was started from, instead of the system's slide. */
@@ -115,6 +120,14 @@ object Playback {
         if (url.substringBefore('?').endsWith(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
         return b.build()
     }
+}
+
+/** Deterministic retry order: the requested feed first, both containers, then every other copy once. */
+fun liveSourceAttempts(sourceIds: List<Long>, first: Long, extension: String): List<Pair<Long, String>> {
+    val format = if (extension == "ts") "ts" else "m3u8"
+    val other = if (format == "ts") "m3u8" else "ts"
+    val ids = sourceIds.distinct()
+    return (ids.filter { it == first } + ids.filter { it != first }).flatMap { listOf(it to format, it to other) }
 }
 
 fun clock(ms: Long): String {

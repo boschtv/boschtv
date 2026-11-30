@@ -3,6 +3,7 @@ package nl.boschtv.tv.data
 import android.util.Base64
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -30,8 +31,21 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val last = fetchedAt[channel.id] ?: 0L
         val stale = list.isEmpty() || list.last().stop < now + 3 * 3600_000L
         if (stale && now - last > 30 * 60_000L || now - last > 6 * 3600_000L && last != 0L) {
-            fetchedAt[channel.id] = now
-            runCatching { gate.withPermit { fetch(channel.id) } }
+            try {
+                gate.withPermit {
+                    // A cancelled request waiting its turn must not hide this channel's guide for
+                    // half an hour. Recheck after admission to combine overlapping requests.
+                    if (fetchedAt[channel.id] == last || fetchedAt[channel.id] == null) {
+                        fetch(channel.id)
+                        fetchedAt[channel.id] = System.currentTimeMillis()
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Brief retry backoff for provider failures, rather than treating them as fresh data.
+                fetchedAt[channel.id] = System.currentTimeMillis() - 29 * 60_000L
+            }
             list = db.channels().programmes(channel.id, from, limit)
         }
         list
@@ -71,7 +85,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
                 nl.boschtv.tv.core.XmlTv.read(stream, wanted = { byGuideId.containsKey(it.lowercase()) }) { p ->
                     if (interruptible && ++n % 500 == 0) Watching.interruptIfActive()
                     if (p.stop < from || p.start > to) return@read
-                    for (id in byGuideId.getValue(p.channel.lowercase())) batch += ProgrammeEntity(id, p.start, p.stop, p.title.take(160), p.description?.take(400))
+                    for (id in byGuideId.getValue(p.channel.lowercase())) batch += ProgrammeEntity(id, p.start, p.stop, p.title.take(160), p.description?.take(400), p.image, p.categories)
                     if (batch.size >= 2000) kotlinx.coroutines.runBlocking { flush() }
                 }
                 flush()
@@ -91,26 +105,33 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
             .distinctBy { it.title.lowercase() to it.start }.take(limit)
     }
 
-    private val quality = Regex("""\b(8k|4k|uhd|fhd|hd|sd|hevc|50fps|raw|dolby)\b""")
-    private val spaces = Regex("""\s+""")
-    private fun baseName(search: String) = spaces.replace(quality.replace(search, " "), " ").trim()
-
     private suspend fun twinWithGuide(channel: ChannelEntity): ChannelEntity? {
-        val base = baseName(channel.search)
+        val base = LiveChannels.key(channel)
         if (base.length < 3) return null
-        return db.channels().search(base, 40).firstOrNull { !it.epgId.isNullOrBlank() && baseName(it.search) == base }
+        // Do not truncate possible twins: a conflicting regional guide after the first page still
+        // makes a guide-less copy ambiguous. Quality normalization matches the channel list's rules.
+        val candidates = db.channels().search(base, Int.MAX_VALUE).filter { LiveChannels.key(it) == base }
+        val copies = LiveChannels.bundles((candidates + channel).distinctBy { it.id }).singleOrNull() ?: return null
+        return LiveChannels.variants(copies).firstOrNull { !it.epgId.isNullOrBlank() }
     }
 
     private suspend fun fetch(channelId: Long) {
         val src = prefs.source()
         val root = client.obj(src, "get_simple_data_table", "stream_id" to channelId.toString()) ?: return
         val cutoff = System.currentTimeMillis() - 3600_000L
+        val existing = db.channels().programmes(channelId, cutoff, Int.MAX_VALUE).associateBy { it.start }
         val items = root.list("epg_listings").mapNotNull { raw ->
             val o = (raw as? Map<*, *>)?.let { @Suppress("UNCHECKED_CAST") nl.boschtv.tv.core.JsonObj(it as Map<String, Any?>) } ?: return@mapNotNull null
             val start = (o.long("start_timestamp") ?: return@mapNotNull null) * 1000
             val stop = (o.long("stop_timestamp") ?: return@mapNotNull null) * 1000
             if (stop < cutoff) return@mapNotNull null
-            ProgrammeEntity(channelId, start, stop, decode(o.str("title")) ?: return@mapNotNull null, decode(o.str("description"))?.take(400))
+            val title = decode(o.str("title")) ?: return@mapNotNull null
+            val previous = existing[start]?.takeIf { it.title.equals(title, ignoreCase = true) }
+            val image = listOf("backdrop", "image", "programme_image", "program_image", "icon", "cover")
+                .firstNotNullOfOrNull { nl.boschtv.tv.core.programmeImageUrl(o.str(it)) } ?: previous?.image
+            // The simple table often omits fields supplied by XMLTV. Keep that metadata only when
+            // both the programme identity and start time still agree.
+            ProgrammeEntity(channelId, start, stop, title, decode(o.str("description"))?.take(400), image, xtreamProgrammeCategories(o) ?: previous?.categories)
         }
         if (items.isEmpty()) return
         db.withTransaction {

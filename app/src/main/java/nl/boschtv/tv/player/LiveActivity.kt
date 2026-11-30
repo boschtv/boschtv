@@ -2,8 +2,10 @@ package nl.boschtv.tv.player
 
 import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.R
+import nl.boschtv.tv.data.LiveChannels
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +15,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,10 +75,12 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nl.boschtv.tv.App
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ProgrammeEntity
@@ -93,6 +99,7 @@ const val GROUP_ALL = "__all"
 data class LiveGroup(val id: String, val name: String)
 
 class LiveUi {
+    var qualityPicker by mutableStateOf(false)
     var groups by mutableStateOf<List<LiveGroup>>(emptyList())
     /** The list you zap through with up/down. */
     var zapGroup by mutableStateOf(GROUP_ALL)
@@ -103,6 +110,7 @@ class LiveUi {
     var guide by mutableStateOf(false)
     /** The full timeline guide (all channels of the list, time along the top). */
     var timeline by mutableStateOf(false)
+    var gridChannels by mutableStateOf<List<ChannelEntity>>(emptyList())
     val grid = TimelineUi()
     var digits by mutableStateOf("")
     var buffering by mutableStateOf(true)
@@ -135,6 +143,11 @@ class LiveActivity : ComponentActivity() {
     private var bannerJob: Job? = null
     private var digitJob: Job? = null
     private var attempt = 0
+    private var retryJob: Job? = null
+    private var stallJob: Job? = null
+    private var streamPlan = emptyList<Pair<Long, String>>()
+    private var streamStep = 0
+    private var activeSource: Long? = null
     private var released = false
     private var onScreen = false
     private var ext = "m3u8"
@@ -167,17 +180,35 @@ class LiveActivity : ComponentActivity() {
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 ui.buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) { attempt = 0; ui.problem = null }
+                if (state == Player.STATE_READY) { stallJob?.cancel(); ui.problem = null }
+                if (state == Player.STATE_BUFFERING && ui.replay == null && !ui.behind) watchForStall()
                 if (state == Player.STATE_ENDED) retry()
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                updateWatchProgress(forceSave = !isPlaying)
+                healthySourceJob?.cancel()
+                if (isPlaying) ui.current?.let { channel ->
+                    healthySourceJob = lifecycleScope.launch {
+                        delay(10_000)
+                        if (player.isPlaying && ui.current?.id == channel.id) {
+                            // READY alone may be a bad feed producing one frame then failing. Only a
+                            // sustained picture resets retries and remembers this working source.
+                            attempt = 0
+                            activeSource?.let { workingSources[channel.id] = it }
+                            preferredSources.remove(channel.id)
+                        }
+                    }
+                }
             }
             override fun onPlayerError(error: PlaybackException) = retry()
         })
         setContent { BoschTheme { LiveScreen(player, ui, ::channelsOf, ::pick, ::toggleFavorite, ::schedule, ::replay, ::openTimeline, ::gridSchedule) } }
-        lifecycleScope.launch { c.library.favoriteChannelIds().collect { ui.favorites = it } }
+        lifecycleScope.launch { c.library.favoriteChannelIds().collect { ids -> ui.favorites = ids.map { id -> catalog.canonicalById[id]?.id ?: id }.toSet() } }
         lifecycleScope.launch { init() }
         lifecycleScope.launch {
             while (true) {
                 delay(1000)
+                updateWatchProgress()
                 if (ui.behind && ui.replay == null) ui.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (onScreen && c.sleep.due()) finishAffinity()
@@ -186,25 +217,149 @@ class LiveActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ui.timeline = false
+        ui.guide = false
+        ui.qualityPicker = false
+        lifecycleScope.launch { init() }
+    }
+
+    private var healthySourceJob: Job? = null
+    private data class WatchVisit(val channel: ChannelEntity, val profileId: Long, val elapsed: LiveWatchSession = LiveWatchSession())
+    private var watchVisit: WatchVisit? = null
+    private var watchForeground = false
+    private var watchSourceOpened = false
+    private var playbackProfileId: Long? = null
+    private var watchSaveJob: Job? = null
+
+    /** A new station/visit must earn its own two minutes; quality fallback keeps the same visit. */
+    private fun beginWatchVisit(channel: ChannelEntity) {
+        watchSourceOpened = false
+        updateWatchProgress(forceSave = true)
+        val profileId = c.profiles.active.value?.id ?: playbackProfileId ?: return
+        if (watchVisit?.channel?.id != channel.id || watchVisit?.profileId != profileId) watchVisit = WatchVisit(channel, profileId)
+    }
+
+    private fun updateWatchProgress(forceSave: Boolean = false) {
+        val visit = watchVisit ?: return
+        val now = SystemClock.elapsedRealtime()
+        visit.elapsed.setPlaying(watchForeground && onScreen && !released && watchSourceOpened && player.isPlaying, now)
+        val watchedMs = visit.elapsed.checkpoint(now, forceSave) ?: return
+        val watchedAt = System.currentTimeMillis()
+        val previous = watchSaveJob
+        val library = c.library
+        // The final save must survive Activity destruction, and an older checkpoint must not win a race.
+        watchSaveJob = c.scope.launch {
+            previous?.join()
+            library.watchedChannel(visit.channel, watchedMs, profileId = visit.profileId, watchedAt = watchedAt)
+        }
+    }
+
+    private fun endWatchVisit() {
+        watchSourceOpened = false
+        updateWatchProgress(forceSave = true)
+        watchVisit = null
+    }
+
+    private data class LiveCatalog(
+        val copiesById: Map<Long, List<ChannelEntity>> = emptyMap(),
+        val canonicalById: Map<Long, ChannelEntity> = emptyMap(),
+        val sections: Map<LiveChannels.Category, List<ChannelEntity>> = emptyMap(),
+        val channels: List<ChannelEntity> = emptyList(),
+    )
+    private var catalog = LiveCatalog()
+    private val sections get() = catalog.sections
+    private var guidePersonal = emptyList<ChannelEntity>()
+    private var guideSports = emptyList<ChannelEntity>()
+    private var rawChannels = emptyList<ChannelEntity>()
+    private var providerGroups = emptyList<nl.boschtv.tv.data.db.ChannelGroupEntity>()
+    private val selectedSources = mutableMapOf<Long, Long>()
+    private val preferredSources = mutableMapOf<Long, Long>()
+    private val workingSources = mutableMapOf<Long, Long>()
+    private fun copies(ch: ChannelEntity) = catalog.copiesById[ch.id].orEmpty()
+    private fun canonical(ch: ChannelEntity) = catalog.canonicalById[ch.id] ?: ch
+    private fun choose(ch: ChannelEntity): ChannelEntity {
+        val list = LiveChannels.variants(copies(ch))
+        val id = canonical(ch).id
+        return list.firstOrNull { it.id == selectedSources[id] }
+            ?: list.firstOrNull { it.id == preferredSources[id] }
+            ?: list.firstOrNull { it.id == workingSources[id] }
+            ?: list.firstOrNull() ?: ch
+    }
+
     private suspend fun init() {
         ext = c.prefs.liveExt()
+        playbackProfileId = c.profiles.id()
         val dao = c.db.channels()
-        ui.groups = listOf(LiveGroup(GROUP_FAVORITES, Texts.get(R.string.favorites))) + dao.groups().map { LiveGroup(it.id, it.name) } + LiveGroup(GROUP_ALL, Texts.get(R.string.all_channels))
+        val all = dao.all()
+        val groups = dao.groups()
+        rawChannels = all
+        providerGroups = groups
+        // Provider catalogs can contain thousands of quality copies. Build their identities once,
+        // away from the UI/player thread, then publish all lookups together.
+        catalog = withContext(Dispatchers.Default) {
+            val names = groups.associate { it.id to it.name }
+            val copiesById = HashMap<Long, List<ChannelEntity>>(all.size)
+            val canonicalById = HashMap<Long, ChannelEntity>(all.size)
+            val grouped = linkedMapOf<LiveChannels.Category, MutableList<ChannelEntity>>()
+            val channels = ArrayList<ChannelEntity>()
+            for (copies in LiveChannels.bundles(all)) {
+                val station = LiveChannels.station(copies)
+                val preferred = copies.first { it.id == station.id }
+                val category = LiveChannels.category(names[preferred.groupId].orEmpty(), preferred.name)
+                grouped.getOrPut(category) { mutableListOf() }.add(station)
+                channels.add(station)
+                for (source in copies) {
+                    copiesById[source.id] = copies
+                    canonicalById[source.id] = station
+                }
+            }
+            LiveCatalog(copiesById, canonicalById, grouped.mapValues { (_, list) -> list.sortedBy { it.sort } }, channels.sortedBy { it.sort })
+        }
+        val starred = c.library.favoriteChannels()
+        val familiar = (c.library.recentLiveContinuations().map { it.channel } + starred)
+            .flatMap { copies(it).ifEmpty { listOf(it) } }.mapTo(HashSet()) { it.id }
+        guideSports = withContext(Dispatchers.Default) { LiveChannels.sportsGuide(all, groups, familiar) }
+        ui.groups = listOf(LiveGroup("__recent", Texts.get(R.string.live_recent)), LiveGroup(GROUP_FAVORITES, Texts.get(R.string.favorites))) +
+            LiveChannels.Category.entries.filter { if (it == LiveChannels.Category.SPORTS) guideSports.isNotEmpty() else !sections[it].isNullOrEmpty() }
+                .map { LiveGroup(it.name, Texts.get(it.label)) } + LiveGroup(GROUP_ALL, Texts.get(R.string.all_channels))
+        ui.favorites = starred.map { canonical(it).id }.toSet()
         val (lastId, lastGroup) = c.prefs.lastChannel()
         val wantedId = intent.getLongExtra(Playback.CHANNEL, 0).takeIf { it != 0L }
-        val wanted = (wantedId ?: lastId)?.let { dao.channel(it) }
-        val first = wanted ?: dao.all().firstOrNull()
+        val stationName = intent.getStringExtra("stationName")
+        val stationGuide = intent.getStringExtra("stationGuide")
+        val stationMatches = withContext(Dispatchers.Default) {
+            if (stationName != null) all.filter { !stationGuide.isNullOrBlank() && it.epgId == stationGuide }
+                .ifEmpty { all.filter { LiveChannels.key(it) == stationName } } else emptyList()
+        }
+        if (stationName != null && withContext(Dispatchers.Default) { LiveChannels.bundles(stationMatches).size } != 1) { ui.problem = Texts.get(R.string.no_channels); return }
+        val wanted = if (stationName != null) stationMatches.firstOrNull() else (wantedId ?: lastId)?.let { dao.channel(it) }
+        val first = (wanted ?: all.firstOrNull())?.let(::canonical)
         if (first == null) { ui.problem = Texts.get(R.string.no_channels); return }
-        val group = if (wantedId == null && lastGroup != null && channelsOf(lastGroup).any { it.id == first.id }) lastGroup else first.groupId
+        // A highlight points at the feed whose guide contains this event. Try that exact feed first,
+        // retaining automatic fallback to its other qualities if it is unavailable.
+        if (wantedId != null && wanted != null) preferredSources[first.id] = wanted.id
+        val suggestedGroup = if (wantedId == null && lastGroup != null && channelsOf(lastGroup).any { it.id == first.id }) lastGroup else sections.entries.firstOrNull { (_, list) -> list.any { it.id == first.id } }?.key?.name ?: GROUP_ALL
+        val group = if (suggestedGroup == LiveChannels.Category.SPORTS.name && guideSports.none { it.id == first.id }) GROUP_ALL else suggestedGroup
         ui.zapGroup = group
         ui.zapList = channelsOf(group)
         tune(first, immediate = true)
+        if (intent.getBooleanExtra("guide", false)) openTimeline(when (intent.getStringExtra(Playback.GUIDE_FILTER)) {
+            "yours" -> GuideFilter.YOURS
+            "dutch" -> GuideFilter.DUTCH
+            "sports" -> GuideFilter.SPORTS
+            else -> null
+        })
     }
 
     private suspend fun channelsOf(group: String): List<ChannelEntity> = when (group) {
-        GROUP_FAVORITES -> c.library.favoriteChannels()
-        GROUP_ALL -> c.db.channels().all()
-        else -> c.db.channels().byGroup(group)
+        "__recent" -> c.library.recentChannels().map(::canonical).distinctBy { it.id }
+        GROUP_FAVORITES -> c.library.favoriteChannels().map(::canonical).distinctBy { it.id }
+        GROUP_ALL -> catalog.channels
+        LiveChannels.Category.SPORTS.name -> guideSports
+        else -> sections.entries.firstOrNull { it.key.name == group }?.value.orEmpty()
     }
 
     private suspend fun schedule(ch: ChannelEntity): List<ProgrammeEntity> {
@@ -230,21 +385,50 @@ class LiveActivity : ComponentActivity() {
         return out.filter { it.stop > it.start }
     }
 
-    private fun openTimeline() {
-        ui.grid.open(ui.zapList.indexOfFirst { it.id == ui.current?.id }.coerceAtLeast(0))
-        ui.guide = false; ui.banner = false; ui.timeline = true
+    private fun openTimeline() = openTimeline(null)
+
+    private fun openTimeline(requestedFilter: GuideFilter?) {
+        lifecycleScope.launch {
+            val starred = c.library.favoriteChannels()
+            guidePersonal = (c.library.recentChannels() + starred).map(::canonical).distinctBy { it.id }
+            val familiar = (c.library.recentLiveContinuations().map { it.channel } + starred)
+                .flatMap { copies(it).ifEmpty { listOf(it) } }.mapTo(HashSet()) { it.id }
+            guideSports = withContext(Dispatchers.Default) { LiveChannels.sportsGuide(rawChannels, providerGroups, familiar) }
+            val initial = requestedFilter ?: when {
+                guidePersonal.isNotEmpty() -> GuideFilter.YOURS
+                !sections[LiveChannels.Category.DUTCH].isNullOrEmpty() -> GuideFilter.DUTCH
+                else -> GuideFilter.ALL
+            }
+            applyGuideFilter(initial)
+            ui.grid.open(ui.gridChannels.indexOfFirst { it.id == ui.current?.id }.coerceAtLeast(0))
+            ui.guide = false; ui.banner = false; ui.timeline = true
+        }
+    }
+
+    private fun applyGuideFilter(filter: GuideFilter) {
+        val selected = ui.gridChannels.getOrNull(ui.grid.row)?.id ?: ui.current?.id
+        ui.gridChannels = when (filter) {
+            GuideFilter.YOURS -> guidePersonal
+            GuideFilter.DUTCH -> sections[LiveChannels.Category.DUTCH].orEmpty()
+            GuideFilter.SPORTS -> guideSports
+            GuideFilter.ALL -> catalog.channels
+        }
+        ui.grid.filter = filter
+        ui.grid.filterCursor = filter.ordinal
+        ui.grid.row = ui.gridChannels.indexOfFirst { it.id == selected }.coerceAtLeast(0)
+        ui.grid.note = null
     }
 
     /** OK in the timeline: watch what is on now, or start a past programme from its beginning. */
     private fun timelineOk() {
         val g = ui.grid
-        val ch = ui.zapList.getOrNull(g.row) ?: return
-        val p = g.selected(ui.zapList)
+        val ch = ui.gridChannels.getOrNull(g.row) ?: return
+        val p = g.selected(ui.gridChannels)
         val now = System.currentTimeMillis()
         when {
             p == null || p.start <= now && p.stop > now -> {
                 ui.timeline = false
-                if (ch.id != ui.current?.id || ui.replay != null) pick(ui.zapGroup, ui.zapList, ch)
+                if (ch.id != ui.current?.id || ui.replay != null) pick(GROUP_ALL, ui.gridChannels, ch)
             }
             p.stop <= now && ch.archive -> { ui.timeline = false; replay(ch, p) }
             p.stop <= now -> g.note = Texts.get(R.string.no_catchup)
@@ -262,12 +446,16 @@ class LiveActivity : ComponentActivity() {
 
     /** Watch a programme from its start through the provider's catch-up. Left/right skip, Back returns to live. */
     private fun replay(ch: ChannelEntity, p: ProgrammeEntity) {
+        cancelReconnects()
+        beginWatchVisit(canonical(ch))
         ui.guide = false; ui.current = ch; ui.replay = p; ui.problem = null; ui.buffering = true
         tuneJob?.cancel()
         tuneJob = lifecycleScope.launch {
             val minutes = ((p.stop - p.start) / 60_000).toInt().coerceIn(5, 360) + 5
             player.setMediaItem(Playback.item(c.prefs.source().timeshift(ch.id, p.start, minutes, c.prefs.serverZone())))
             player.prepare(); player.playWhenReady = true
+            watchSourceOpened = true
+            updateWatchProgress()
         }
         showBanner()
     }
@@ -309,6 +497,7 @@ class LiveActivity : ComponentActivity() {
 
     /** Goes on from the provider's archive at [fromMs] (clock time): after a long pause, or when rewinding live TV. */
     private fun openShift(ch: ChannelEntity, fromMs: Long) {
+        cancelReconnects()
         val start = fromMs - fromMs % 60_000   // catch-up addresses count in whole minutes
         val minutes = ((System.currentTimeMillis() - start) / 60_000).toInt().coerceIn(2, 360) + 3
         shiftStart = start; lag = 0; ui.behind = true; ui.paused = false; ui.problem = null; ui.buffering = true
@@ -348,40 +537,67 @@ class LiveActivity : ComponentActivity() {
     }
 
     private fun tune(ch: ChannelEntity, immediate: Boolean = false) {
+        cancelReconnects()
+        val station = canonical(ch)
+        beginWatchVisit(station)
         ui.replay = null; toLive()
-        ui.current = ch; ui.programmes = emptyList(); ui.problem = null; ui.buffering = true
+        ui.current = station; ui.programmes = emptyList(); ui.problem = null; ui.buffering = true
         showBanner()
         tuneJob?.cancel()
         tuneJob = lifecycleScope.launch {
             if (!immediate) delay(280)      // holding up/down flips through the list without opening every stream
             attempt = 0
-            open(ch)
+            val first = choose(ch)
+            val candidates = if (selectedSources[canonical(ch).id] != null) listOf(first) else LiveChannels.variants(copies(ch)).ifEmpty { listOf(first) }
+            streamPlan = liveSourceAttempts(candidates.map { it.id }, first.id, ext)
+            streamStep = 0
+            open(first, streamPlan.first().second)
             c.prefs.saveLastChannel(ch.id, ui.zapGroup)
             ui.programmes = c.epg.upcoming(ch, 2)
+
         }
     }
 
-    private suspend fun open(ch: ChannelEntity) {
+    private suspend fun open(ch: ChannelEntity, extension: String = ext) {
         if (released || !onScreen) return
         toLive()
-        player.setMediaItem(Playback.item(c.prefs.source().live(ch.id, ext), ch.name))
+        activeSource = ch.id
+        player.setMediaItem(Playback.item(c.prefs.source().live(ch.id, extension), ch.name))
         player.prepare()
         player.playWhenReady = true
+        watchSourceOpened = true
+        updateWatchProgress()
     }
 
-    /** Streams drop; a TV just keeps trying. Second attempt switches container format, later ones back off. */
+    private fun cancelReconnects() { retryJob?.cancel(); stallJob?.cancel() }
+
+    private fun watchForStall() {
+        stallJob?.cancel()
+        val stationId = ui.current?.id
+        stallJob = lifecycleScope.launch {
+            delay(15_000)
+            if (onScreen && !released && ui.current?.id == stationId && player.playbackState == Player.STATE_BUFFERING && !ui.paused) retry()
+        }
+    }
+
+    /** Try both containers for every copy, staying within the same logical station. */
     private fun retry() {
         val ch = ui.current ?: return
         if (!onScreen || released) return      // never reconnect from the background: it would steal the single stream
         if (ui.replay != null) { ui.problem = Texts.get(R.string.replay_failed); return }
         // The archive piece ran out (caught up with live) or failed, or the memory of a pause is used up: live again.
-        if (ui.behind) { attempt = 0; lifecycleScope.launch { if (onScreen && !released && ui.current?.id == ch.id) open(ch) }; return }
+        if (ui.behind) { tune(ch, immediate = true); return }
+        cancelReconnects()
         attempt++
-        if (attempt == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
-        if (attempt > 6) ui.problem = Texts.get(R.string.channel_down)
-        lifecycleScope.launch {
-            delay(minOf(8000L, 900L * attempt))
-            if (onScreen && !released && ui.current?.id == ch.id) open(ch)
+        if (streamPlan.isEmpty()) streamPlan = liveSourceAttempts(listOf(ch.id), ch.id, ext)
+        streamStep = (streamStep + 1) % streamPlan.size
+        val (sourceId, extension) = streamPlan[streamStep]
+        val source = copies(ch).firstOrNull { it.id == sourceId } ?: ch
+        if (attempt >= streamPlan.size) ui.problem = Texts.get(R.string.channel_down)
+        player.stop() // close the old connection before opening its replacement
+        retryJob = lifecycleScope.launch {
+            delay(if (attempt >= streamPlan.size) 8_000 else 900)
+            if (onScreen && !released && ui.current?.id == ch.id) open(source, extension)
         }
     }
 
@@ -425,6 +641,7 @@ class LiveActivity : ComponentActivity() {
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (ui.qualityPicker) return super.dispatchKeyEvent(event)
         val code = event.keyCode
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
         // Watching, nothing on screen: OK brings up the options bar (pause, skip, channels, guide). The channel
@@ -434,12 +651,24 @@ class LiveActivity : ComponentActivity() {
             return true
         }
         if (ok && opening) { if (event.action == KeyEvent.ACTION_UP) opening = false; return true }
-        if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        if (event.action != KeyEvent.ACTION_DOWN) return if (ui.timeline) true else super.dispatchKeyEvent(event)
         if (ui.timeline) {
             val g = ui.grid
-            val list = ui.zapList
+            val list = ui.gridChannels
+            if (g.filtersFocused) {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> g.filterCursor = (g.filterCursor - 1).coerceAtLeast(0)
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> g.filterCursor = (g.filterCursor + 1).coerceAtMost(GuideFilter.entries.lastIndex)
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                        applyGuideFilter(GuideFilter.entries[g.filterCursor]); g.filtersFocused = false
+                    }
+                    KeyEvent.KEYCODE_BACK -> g.filtersFocused = false
+                    KeyEvent.KEYCODE_GUIDE -> ui.timeline = false
+                }
+                return true
+            }
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> g.move(list, 0, -1)
+                KeyEvent.KEYCODE_DPAD_UP -> if (g.row == 0) { g.filterCursor = g.filter.ordinal; g.filtersFocused = true } else g.move(list, 0, -1)
                 KeyEvent.KEYCODE_DPAD_DOWN -> g.move(list, 0, 1)
                 KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.move(list, 0, 6)
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP -> g.move(list, 0, -6)
@@ -495,8 +724,10 @@ class LiveActivity : ComponentActivity() {
 
     private fun releasePlayer() {
         if (released) return
+        endWatchVisit()
         released = true
         tuneJob?.cancel()
+        cancelReconnects()
         session?.release(); session = null
         player.release()
     }
@@ -506,14 +737,27 @@ class LiveActivity : ComponentActivity() {
         val wasAway = !onScreen
         onScreen = true
         val ch = ui.current
-        if (wasAway && ch != null && !released) lifecycleScope.launch { attempt = 0; open(ch) }
+        if (wasAway && ch != null && !released) tune(ch, immediate = true)
     }
 
-    override fun onPause() { super.onPause(); if (isFinishing) releasePlayer() }
+    override fun onResume() {
+        super.onResume()
+        watchForeground = true
+        updateWatchProgress()
+    }
+
+    override fun onPause() {
+        watchForeground = false
+        updateWatchProgress(forceSave = true)
+        super.onPause()
+        if (isFinishing) releasePlayer()
+    }
 
     override fun onStop() {
         super.onStop()
         onScreen = false
+        endWatchVisit()
+        cancelReconnects()
         if (!released) player.stop()   // closes the connection; pausing would keep the stream slot occupied
     }
 
@@ -564,6 +808,7 @@ class LiveActivity : ComponentActivity() {
                     IconAction(Icons.Rounded.Replay30, stringResource(R.string.back_30), { skip(-30_000) }, plain = true)
                     if (shifted) IconAction(Icons.Rounded.Forward30, stringResource(R.string.forward_30), { skip(30_000) }, plain = true)
                     if (shifted) IconAction(Icons.Rounded.LiveTv, stringResource(R.string.to_live), { ui.bar = false; ui.current?.let { tune(it, immediate = true) } }, plain = true)
+                    nl.boschtv.tv.ui.Pill(stringResource(R.string.live_quality), { ui.qualityPicker = true }, selected = true)
                     Box(Modifier.weight(1f))
                     IconAction(Icons.AutoMirrored.Rounded.List, stringResource(R.string.channels), { ui.bar = false; ui.banner = false; ui.guide = true }, plain = true)
                     IconAction(Icons.Rounded.DateRange, stringResource(R.string.tv_guide), { ui.bar = false; openTimeline() }, plain = true)
@@ -571,8 +816,28 @@ class LiveActivity : ComponentActivity() {
                         { c.sleep.cycle(); ui.sleepLeft = c.sleep.minutesLeft() }, active = ui.sleepLeft > 0, pinned = ui.sleepLeft > 0, plain = true)
                 }
             }
+            if (ui.qualityPicker) androidx.compose.ui.window.Dialog(onDismissRequest = { ui.qualityPicker = false }) {
+                val firstQuality = remember { FocusRequester() }
+                LaunchedEffect(Unit) { firstQuality.requestFocus() }
+                Column(Modifier.width(420.dp).height(420.dp).background(Ink.Bg, RoundedCornerShape(16.dp)).padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.live_quality), color = Ink.Text, style = MaterialTheme.typography.titleLarge)
+                    val current = ui.current
+                    if (current != null) {
+                        nl.boschtv.tv.ui.Pill(stringResource(R.string.live_auto), {
+                            val id = canonical(current).id
+                            selectedSources.remove(id); preferredSources.remove(id); workingSources.remove(id)
+                            ui.qualityPicker = false; ui.bar = false; tune(canonical(current), true)
+                        }, Modifier.focusRequester(firstQuality), selected = selectedSources[canonical(current).id] == null)
+                        LiveChannels.variants(copies(current)).forEachIndexed { index, source ->
+                            nl.boschtv.tv.ui.Pill("${source.name} · ${index + 1}", {
+                                selectedSources[canonical(current).id] = source.id; ui.qualityPicker = false; ui.bar = false; tune(canonical(current), true)
+                            }, selected = selectedSources[canonical(current).id] == source.id)
+                        }
+                    }
+                }
+            }
             AnimatedVisibility(ui.timeline, enter = fadeIn(), exit = fadeOut()) {
-                Timeline(ui.grid, ui.zapList, ui.groups.firstOrNull { it.id == ui.zapGroup }?.name ?: "", ui.current?.id, gridSchedule)
+                Timeline(ui.grid, ui.gridChannels, stringResource(ui.grid.filter.label), ui.current?.id, gridSchedule, ::applyGuideFilter)
             }
         }
     }
@@ -585,7 +850,7 @@ private fun Banner(ch: ChannelEntity, number: Int, programmes: List<ProgrammeEnt
             Text(if (number > 0) "$number" else "", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)
             if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp, 48.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(ch.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(LiveChannels.name(ch.name), style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val now = programmes.getOrNull(0)
                 if (replay != null) {
                     Text(stringResource(R.string.from_start_banner, hhmm(replay.start), replay.title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -672,7 +937,7 @@ private fun Guide(
                         Text("${i + 1}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(38.dp), maxLines = 1)
                         if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(44.dp, 30.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(ch.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(LiveChannels.name(ch.name), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val now by produceState<ProgrammeEntity?>(null, ch.id) { delay(350); value = schedule(ch).firstOrNull() }
                             now?.let { Text(it.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
@@ -684,7 +949,7 @@ private fun Guide(
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 20.dp, end = 40.dp, top = 40.dp)) {
             val ch = focused
             if (ch != null) {
-                Text(ch.name, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(LiveChannels.name(ch.name), style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val list by produceState<List<ProgrammeEntity>?>(null, ch.id) { value = null; delay(300); value = schedule(ch) }
                 when {
                     list == null -> Unit
