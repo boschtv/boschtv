@@ -118,7 +118,7 @@ class LiveProgrammeDiscoveryTest {
     @Test fun topPicksAreCurrentDistinctStationsCappedAtTenAndUseHistory() {
         val channels = (1L..12L).map { channel(it) } + channel(13, "NPO 1 4K", "npo1.nl")
         val programmes = channels.map { programme(it.id) } + programme(2, "Upcoming match", start = now + 60_000)
-        val top = topLiveHighlights(channels, programmes, now, setOf(12), limit = 99)
+        val top = topLiveHighlights(channels, programmes, now, channels.map { it.id }.toSet(), limit = 99, recentIds = listOf(12))
         assertEquals(10, top.size)
         assertEquals(12L, top.first().channel.id)
         assertEquals(1, top.count { it.channel.epgId == "npo1.nl" })
@@ -129,7 +129,7 @@ class LiveProgrammeDiscoveryTest {
         val unknown = channel(1, "EnjoyTV 001").copy(epgId = null)
         val known = channel(2)
         val programmes = listOf(programme(1, "Champions League: Ajax - PSV"), programme(2, "News"))
-        assertEquals(listOf(2L), topLiveHighlights(listOf(unknown, known), programmes, now).map { it.channel.id })
+        assertTrue(topLiveHighlights(listOf(unknown, known), programmes, now).isEmpty())
         assertEquals(1L, topLiveHighlights(listOf(unknown, known), programmes, now, setOf(1)).first().channel.id)
         assertTrue(topLiveHighlights(listOf(known), listOf(programme(2, "Eredivisie")), now, setOf(2)).isEmpty())
     }
@@ -137,7 +137,7 @@ class LiveProgrammeDiscoveryTest {
     @Test fun sameBroadcastCollapsesAcrossConflictingProviderGuideIds() {
         val channels = listOf(channel(1, "ZIGGO SPORT 3", "ziggo3.provider-a.nl"), channel(2, "Ziggo Sport 3 HD", "ziggo3.provider-b.nl"))
         val programmes = channels.map { programme(it.id, "Ziggo Sport Race Café: Na de GP") }
-        assertEquals(1, topLiveHighlights(channels, programmes, now).size)
+        assertEquals(1, topLiveHighlights(channels, programmes, now, setOf(1, 2)).size)
         val movies = programmes.map { it.copy(title = "The same action film", categories = "Movie\nAction") }
         val genres = liveGenreHighlights(channels, movies, now)
         assertTrue(genres.isNotEmpty())
@@ -147,7 +147,36 @@ class LiveProgrammeDiscoveryTest {
     @Test fun conflictingRegionalProgrammesStayDistinctDespiteSameStationName() {
         val channels = listOf(channel(1, "Regional TV", "regional.north.nl"), channel(2, "REGIONAL TV HD", "regional.south.nl"))
         val programmes = listOf(programme(1, "Northern movie", "Movie\nAction"), programme(2, "Southern movie", "Movie\nAction"))
-        assertEquals(2, topLiveHighlights(channels, programmes, now).size)
+        assertEquals(2, topLiveHighlights(channels, programmes, now, setOf(1, 2)).size)
         assertEquals(2, liveGenreHighlights(channels, programmes, now).single { it.genre == LiveProgrammeGenre.ACTION_MOVIES }.events.size)
+    }
+
+    @Test fun recommendationsNeverFillEmptySlotsFromProviderOrder() {
+        val channels = (1L..12L).map { channel(it) }
+        val programmes = channels.map { programme(it.id) }
+        assertTrue(topLiveHighlights(channels, programmes, now).isEmpty())
+        assertEquals(listOf(12L), topLiveHighlights(channels, programmes, now, favoriteIds = setOf(12)).map { it.channel.id })
+    }
+
+    @Test fun recommendationsFollowRecentViewingOrderThenFavoritesRatherThanChannelNumbers() {
+        val channels = (1L..5L).map { channel(it) }
+        val programmes = channels.map { programme(it.id) }
+        val picks = topLiveHighlights(channels, programmes, now, familiarIds = setOf(1), recentIds = listOf(5, 3), favoriteIds = setOf(4))
+        assertEquals(listOf(5L, 3L, 4L, 1L), picks.map { it.channel.id })
+    }
+
+    @Test fun confirmedCurrentEventCanBeRecommendedWithoutHistory() {
+        val channels = listOf(channel(1), channel(2))
+        val programmes = listOf(programme(1, "Ordinary show"), programme(2, "Live Formule 1 GP Qatar: race"))
+        assertEquals(listOf(2L), topLiveHighlights(channels, programmes, now).map { it.channel.id })
+    }
+
+    @Test fun duplicateBroadcastRepresentativePreservesRecencyAndFavoriteEvidence() {
+        val channels = listOf(channel(1, "ZIGGO SPORT 3", "ziggo3.provider-a.nl"), channel(2, "Ziggo Sport 3 HD", "ziggo3.provider-b.nl"))
+        val programmes = channels.map { programme(it.id, "Ziggo Sport Race Café: Na de GP") }
+        val recent = topLiveHighlights(channels, programmes, now, familiarIds = setOf(1, 2), recentIds = listOf(2), favoriteIds = setOf(1))
+        assertEquals(listOf(2L), recent.map { it.channel.id })
+        val favorite = topLiveHighlights(channels, programmes, now, familiarIds = setOf(1, 2), favoriteIds = setOf(2))
+        assertEquals(listOf(2L), favorite.map { it.channel.id })
     }
 }

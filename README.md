@@ -51,10 +51,11 @@ New versions are offered by the app itself (Settings → Check for updates).
   have separate rows. Ordinary broadcasts say ON NOW; a pulsing LIVE badge requires event evidence. Programme
   genre rows require explicit guide metadata; unavailable categories are omitted.
 - **Your start page and menu.** Settings → Home & menu chooses the default Home per profile; the other
-  Home starts as the second menu item; every item after Home can be reordered per profile.
+  Home starts as the second menu item; every item after Home can be reordered per profile with up/down chevrons.
   The chosen start page is labeled Home. Movies, Series, Genres, Kids and My List can be hidden independently.
-  Search, Settings, profile switching and both Homes stay available. An optional Top 10 Live TV row
-  on Movies & series is off by default and uses guide relevance and viewing history, not audience counts.
+  Search, Settings, profile switching and both Homes stay available. An optional Live TV picks row
+  on Movies & series is off by default. Picks require live event evidence, favourites or qualifying viewing
+  history; the row is never padded with channels in provider order and does not claim audience rankings.
 - **Live viewing history.** Live Continue Watching includes channels played for at least two minutes
   within the last 24 hours, newest first. Quick zaps, buffering, pauses and previews do not count.
   Older qualifying channels move to Previously watched; long-press removes a channel from history.

@@ -21,8 +21,8 @@
     <string name="profile_home_scope">Home-instellingen voor %1$s</string>
     <string name="profile_home_default">Startpagina</string>
     <string name="profile_home_default_hint">Kies wat voor dit profiel als Home opent. Home blijft vooraan in het menu.</string>
-    <string name="profile_live_top10">Top 10 Live bij Films en series</string>
-    <string name="profile_live_top10_hint">Toon een rij met liveprogramma’s op de home voor films en series.</string>
+    <string name="profile_live_top10">Live-tv-kijktips bij Films en series</string>
+    <string name="profile_live_top10_hint">Toon live-evenementen en programma’s uit je favorieten en kijkgeschiedenis.</string>
     <string name="profile_menu_title">Menutabs</string>
     <string name="profile_menu_hint">Verplaats tabs omhoog om ze eerder in het menu te zetten, of omlaag voor later. Catalogustabs kun je verbergen. Beide homes, Zoeken en Instellingen blijven beschikbaar.</string>
     <string name="profile_menu_fixed_home">%1$s · Altijd vooraan</string>
@@ -410,7 +410,7 @@
     <string name="live_sports_channels">Sportzenders</string>
     <string name="live_recommended">Nu aanbevolen</string>
     <string name="live_continue">Verder kijken</string>
-    <string name="live_top_picks">Top 10 live-tv van nu</string>
-    <string name="live_top_picks_hint">Geselecteerd uit je tv-gids en kijkgeschiedenis</string>
+    <string name="live_top_picks">Kijktips voor live-tv</string>
+    <string name="live_top_picks_hint">Live-evenementen en kijktips uit je favorieten en kijkgeschiedenis</string>
     <string name="live_reality">Reality-tv</string>
 </resources>
