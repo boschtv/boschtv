@@ -138,11 +138,12 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
 
             // "Because you watched …": the title liked most lately always, two more that change from day to
             // day among the other favourites, so these rows are not the same three for weeks.
-            val favourites = taste.seeds.take(6)
+            // On the kids page only from children's titles, and only to children's titles.
+            val favourites = taste.seeds.filter { !kids || it.card.genres and Genre.KIDS.bit != 0L }.take(6)
             val chosen = if (favourites.size <= 3) favourites
                 else listOf(favourites[0]) + (1..2).map { favourites[1 + (now.dayOfYear + it) % (favourites.size - 1)] }
             val because = chosen.mapIndexedNotNull { i, seed ->
-                val cards = similar(seed.card, kind, service).filter { it.key !in taste.watched && it.key !in taste.disliked }
+                val cards = similar(seed.card, kind, service).filter { it.key !in taste.watched && it.key !in taste.disliked && (!kids || it.genres and Genre.KIDS.bit != 0L) }
                 if (cards.size < 6) null
                 else HomeRow("because$i", Texts.get(if (seed.liked) R.string.row_because_liked else R.string.row_because, seed.card.title), cards.take(30))
             }
