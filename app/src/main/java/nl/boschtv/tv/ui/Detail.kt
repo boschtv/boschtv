@@ -129,16 +129,19 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     }
     val t = title
     val bg = rememberTint(title?.let { it.backdrop() ?: it.poster }, Ink.Bg)
+    val pageTint = remember { mutableStateOf(Ink.Bg) }
+    androidx.compose.runtime.SideEffect { pageTint.value = bg }
     // Nothing painted until the title is read (a moment): the page fades in over the one underneath.
     Box(Modifier.fillMaxSize().then(if (t != null) Modifier.background(bg) else Modifier)) {
         if (t == null) return@Box
         val backdrop = t.backdrop() ?: t.poster
         if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.65f))
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.32f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.66f to bg)))
 
         // The header never scrolls; only the episodes / "more like this" area underneath does.
+        androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
         Column(Modifier.fillMaxSize()) {
             // Full header while you are on its buttons; once you move down into seasons and episodes it
             // collapses to the title line so the list gets the room. Going back up expands it again.
@@ -149,7 +152,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 Column(Modifier.padding(start = EDGE, top = 40.dp).fillMaxWidth(0.52f).wrapContentHeight(Alignment.Top, unbounded = true), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val eyebrow = (listOf(stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series).uppercase()) + Service.of(t.services).take(2).map { it.label.uppercase() }).joinToString(" · ")
                     Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
-                    TitleOrLogo(t.name, t.tLogo?.ifEmpty { null }, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = if (it == 0) 2 else it })
+                    TitleOrLogo(t.name, t.tLogo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = if (it == 0) 2 else it })
                     val seasons = episodes.map { it.season }.distinct().size
                     MetaLine(listOfNotNull(
                         t.year?.toString(),
@@ -232,6 +235,8 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         val i = shown.indexOfFirst { it.id == current }
                         if (atEpisode && i >= 0) rowState.scrollToItem(i)
                     }
+                    // The same fixed ring as the rows on the home screen: the episodes slide under it.
+                    RingRow(shown.size, loops = false, tileW = WIDE_W, tileH = WIDE_H, top = 12.dp) { ring ->
                     WithPivot(EDGE) {
                         LazyRow(state = rowState, contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -243,10 +248,11 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                                     progress = frac, label = listOfNotNull(duration(e.durationSecs).ifBlank { null }, if (p?.finished == true) stringResource(R.string.watched) else null).joinToString(" · ").ifBlank { null },
                                     wideImage = e.image ?: backdrop)
                                 WideCard(card, { Playback.title(ctx, t.key, episodeId = e.id) },
-                                    Modifier.railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier),
-                                    description = e.plot)
+                                    Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier),
+                                    onFocus = { ring.pos = index }, description = e.plot, framed = true)
                             }
                         }
+                    }
                     }
                 }
             }
@@ -260,6 +266,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 }
             }
             } }
+        }
         }
     }
 }

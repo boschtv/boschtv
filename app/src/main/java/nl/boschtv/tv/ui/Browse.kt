@@ -167,19 +167,21 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
             }
             if (total == 0) Text(stringResource(R.string.nothing_found_filter), style = MaterialTheme.typography.titleLarge, color = Ink.Muted,
                 modifier = Modifier.padding(start = if (args.filters) 12.dp else EDGE))
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(POSTER_W),
-                state = grid,
-                modifier = Modifier.fillMaxSize().focusRequester(focus),
-                contentPadding = PaddingValues(start = if (args.filters) 16.dp else EDGE, end = EDGE, top = 22.dp, bottom = 64.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                itemsIndexed(items, key = { _, it -> it.key }) { i, card ->
-                    if (!exhausted && i >= items.size - 14) LaunchedEffect(items.size) {
-                        if (query.offset + PAGE <= items.size) query = query.copy(offset = query.offset + PAGE)
+            RingHostBox(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(POSTER_W),
+                    state = grid,
+                    modifier = Modifier.fillMaxSize().focusRequester(focus),
+                    contentPadding = PaddingValues(start = if (args.filters) 16.dp else EDGE, end = EDGE, top = 22.dp, bottom = 64.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    itemsIndexed(items, key = { _, it -> it.key }) { i, card ->
+                        if (!exhausted && i >= items.size - 14) LaunchedEffect(items.size) {
+                            if (query.offset + PAGE <= items.size) query = query.copy(offset = query.offset + PAGE)
+                        }
+                        PosterCard(card, { nav.openTitle(card.key) }, if (i == 0) Modifier.focusRequester(firstCard) else Modifier)
                     }
-                    PosterCard(card, { nav.openTitle(card.key) }, if (i == 0) Modifier.focusRequester(firstCard) else Modifier)
                 }
             }
         }

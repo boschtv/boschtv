@@ -32,6 +32,8 @@ import kotlinx.coroutines.withContext
 
 /** Height of the title logo: between one and two lines of the title in text. */
 val LOGO_H = 64.dp
+/** How long a title waits for word on its logo before it shows its name in text. */
+private const val LOGO_WAIT_MS = 900L
 
 /**
  * The title as its logo (TMDB's word mark) when there is one, else as text. A logo that turns out too dark
@@ -40,12 +42,22 @@ val LOGO_H = 64.dp
  */
 @Composable
 fun TitleOrLogo(title: String, logo: String?, style: TextStyle, color: Color, maxLines: Int = 2, onLines: (Int) -> Unit = {}) {
-    var useLogo by remember(logo) { mutableStateOf(logo != null) }
-    var loaded by remember(logo) { mutableStateOf(false) }
-    if (logo != null && useLogo) {
-        LaunchedEffect(logo) { onLines(0) }
+    // [logo] null: not known yet whether there is one (it is being looked up). A moment of nothing rather
+    // than the name in text that is then swapped for the logo; after that wait, the text after all.
+    var waited by remember(title) { mutableStateOf(false) }
+    if (logo == null && !waited) {
+        LaunchedEffect(title) { onLines(0); kotlinx.coroutines.delay(LOGO_WAIT_MS); waited = true }
+        Box(Modifier.height(LOGO_H))
+        return
+    }
+    val url = logo?.takeIf { it.isNotBlank() }
+    var useLogo by remember(url) { mutableStateOf(url != null) }
+    var loaded by remember(url) { mutableStateOf(false) }
+    if (url != null && useLogo) {
+        LaunchedEffect(url) { onLines(0) }
         val ctx = LocalContext.current
-        val request = remember(logo) { ImageRequest.Builder(ctx).data(logo).allowHardware(false).crossfade(200).build() }
+        // At full size: a wide logo is shown up to 920 pixels wide, sharper than TMDB's 500-pixel copy.
+        val request = remember(url) { ImageRequest.Builder(ctx).data(sized(url, "original")).allowHardware(false).crossfade(200).build() }
         Box(Modifier.height(LOGO_H).widthIn(max = 460.dp), contentAlignment = Alignment.BottomStart) {
             AsyncImage(request, contentDescription = title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                 onSuccess = { s ->

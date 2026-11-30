@@ -67,6 +67,6 @@ class HomeCache(context: Context) {
         services = o.getLong("services"), flags = o.getInt("flags"), lang = o.getInt("lang"), addedTs = o.getLong("addedTs"),
         plot = o.optString("plot").ifEmpty { null }, progress = if (o.has("progress")) o.getDouble("progress").toFloat() else null,
         label = o.optString("label").ifEmpty { null }, wideImage = o.optString("wideImage").ifEmpty { null },
-        logo = o.optString("logo").ifEmpty { null },
+        logo = if (o.has("logo")) o.getString("logo") else null,
     )
 }

@@ -72,10 +72,10 @@ class Nav(
 
 /** Full-bleed artwork plus the essentials of whatever tile has focus. Purely local data: instant. */
 @Composable
-fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false, textShown: Boolean = true) {
+fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, showService: Boolean = true, compact: Boolean = false, textShown: Boolean = true, tintOut: androidx.compose.runtime.MutableState<Color>? = null) {
     // Compact (further down the rows, menu bar out of the way): everything moves up into the bar's place and
     // the picture fades out a little sooner, so the rows can come up without running into the text.
-    val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.65f, tween(250), label = "fade")
+    val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.665f, tween(250), label = "fade")
     val top by androidx.compose.animation.core.animateDpAsState(if (compact) 26.dp else 84.dp, tween(250), label = "top")
     // Text follows focus immediately; the big image waits a beat so fast scrolling stays smooth.
     // What was fetched for this tile after its row was built (description, picture, genres): see Prefetch.
@@ -90,13 +90,14 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
 
     // The whole screen takes on the colour of the picture, kept dark (see rememberTint).
     val bg = rememberTint(shown?.backdrop ?: shown?.poster, Ink.Bg)
+    androidx.compose.runtime.SideEffect { tintOut?.value = bg }
     Box(modifier.fillMaxSize().background(bg)) {
         Crossfade(shown?.backdrop ?: shown?.poster, animationSpec = tween(350), label = "backdrop",
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.65f)) { url ->
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) { url ->
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
         }
         val previews by rememberContainer().prefs.previews.collectAsState(true to true)
-        if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.65f))
+        if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.34f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to bg)))
 
@@ -139,7 +140,11 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val scope = rememberCoroutineScope()
     val catalogVersion by c.sync.version.collectAsState()
     val libraryVersion by c.library.version.collectAsState()
-    var rows by remember(kind, service) { mutableStateOf<List<HomeRow>?>(null) }
+    val profileId = c.profiles.active.collectAsState().value?.id
+    val cacheName = "s${c.subscription}-p$profileId-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
+    // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
+    var rows by remember(kind, service) { mutableStateOf(c.homeRows[cacheName]) }
+    var fresh by remember(kind, service) { mutableStateOf(false) }
     var focused by remember(kind, service) { mutableStateOf<Card?>(null) }
     val first = remember { FocusRequester() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -160,15 +165,17 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     LaunchedEffect(kind, service, catalogVersion, libraryVersion) {
         // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
         val name = "s${c.subscription}-p${c.profiles.id()}-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
-        var fromCache = false
-        if (rows == null) c.homeCache.load(name)?.takeIf { it.isNotEmpty() }?.let { rows = it; fromCache = true }
-        val fresh = c.recommender.home(kind, service?.bit ?: 0L, kids)
+        if (rows == null) c.homeCache.load(name)?.takeIf { it.isNotEmpty() }?.let { rows = it }
+        val fromCache = !fresh && rows != null
+        val built = c.recommender.home(kind, service?.bit ?: 0L, kids)
         val was = lastId
-        rows = fresh
-        c.homeCache.save(name, fresh)
+        rows = built
+        fresh = true
+        c.homeRows[name] = built
+        c.homeCache.save(name, built)
         // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
         // the stored rows): onto the first tile of the fresh ones, so it is never lost.
-        val gone = was != null && fresh.none { r -> was.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == was } || r.services.any { "${r.id}/${it.name}" == was }) }
+        val gone = was != null && built.none { r -> was.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == was } || r.services.any { "${r.id}/${it.name}" == was }) }
         if (active && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
     }
     val loaded = rows != null
@@ -178,16 +185,18 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     LaunchedEffect(deep) { onDeep(deep) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
-    val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.60f else 0.50f, tween(250), label = "rows")
+    val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
     LaunchedEffect(loaded, kind, service) {
         if (loaded) { delay(60); runCatching { first.requestFocus() } }
     }
 
+    // The page colour, for the rows to fade the tile left of their ring into.
+    val pageTint = remember { mutableStateOf(Ink.Bg) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val list = rows
-        Hero(focused ?: list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active)
-        val railsHeight = maxHeight * 0.50f
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
+        Hero(focused ?: list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
+        val railsHeight = maxHeight * 0.485f
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
             when {
                 list == null -> Unit   // the logo animation below covers the first load
                 list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
@@ -213,7 +222,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
                                         c.prefetch.want(next.map { it.key })
                                         // Their big picture and logo into the image cache, so they are there when you stop.
-                                        next.forEach { n -> listOfNotNull(n.backdrop ?: n.poster, n.logo).forEach { url ->
+                                        next.forEach { n -> listOfNotNull(n.backdrop ?: n.poster, n.logo?.takeIf { it.isNotBlank() }?.let { sized(it, "original") }).forEach { url ->
                                             ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(url).build()) } }
                                     }
                                 },
@@ -229,8 +238,10 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                     }
                 }
             }
-        }
-        if (list == null) Splash(Modifier.align(Alignment.Center))
+        } }
+        // The logo only while the very first rows of this session are being made; a page switched to later
+        // shows its own rows at once (above), or simply comes in when they are ready.
+        if (list == null && c.homeRows.isEmpty()) Splash(Modifier.align(Alignment.Center))
     }
 }
 

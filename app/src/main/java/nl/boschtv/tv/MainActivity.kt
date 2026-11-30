@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -228,7 +229,19 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
     var barHidden by remember { mutableStateOf(false) }
     LaunchedEffect(tab) { barHidden = false }
-    Box(Modifier.fillMaxSize().background(Ink.Bg)) {
+    // A held arrow button repeats far faster than a list can show; steps beyond a steady pace are dropped, so
+    // the list moves tile by tile, quicker than pressing yourself, instead of racing past in a blur.
+    var lastStep by remember { mutableStateOf(0L) }
+    Box(Modifier.fillMaxSize().background(Ink.Bg).onPreviewKeyEvent { e ->
+        val k = e.nativeKeyEvent
+        if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount == 0) return@onPreviewKeyEvent false
+        val gap = when (k.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> nl.boschtv.tv.ui.HOLD_STEP_MS
+            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> nl.boschtv.tv.ui.HOLD_ROW_MS
+            else -> return@onPreviewKeyEvent false
+        }
+        if (k.eventTime - lastStep < gap) true else { lastStep = k.eventTime; false }
+    }) {
         // The tab stays composed underneath so its scroll position and focus survive.
         val front = layers.isEmpty() && !picker && !updating && !covered
         Box(Modifier.fillMaxSize().gate(front)) {
