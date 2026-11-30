@@ -86,6 +86,7 @@ interface CatalogDao {
     @Query("SELECT * FROM titles WHERE `key` = :key") suspend fun title(key: String): TitleEntity?
     @Query("SELECT $ROW_COLUMNS FROM titles WHERE `key` IN (:keys)") suspend fun rowsByKeys(keys: List<String>): List<TitleRow>
     @Query("SELECT services FROM titles WHERE services != 0") suspend fun serviceMasks(): List<Long>
+    @Query("SELECT genres FROM titles WHERE genres != 0") suspend fun genreMasks(): List<Long>
 
     /**
      * Films whose page at the provider was not asked for yet: first those still missing a description or a

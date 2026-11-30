@@ -27,6 +27,9 @@
         android:theme="@style/Theme.BoschTV"
         android:usesCleartextTraffic="true">
 
+        <!-- Lets a developer measure where time goes (adb shell simpleperf) on a release build. Nothing else changes. -->
+        <profileable android:shell="true" tools:targetApi="29" />
+
         <activity
             android:name=".MainActivity"
             android:label="@string/app_name"

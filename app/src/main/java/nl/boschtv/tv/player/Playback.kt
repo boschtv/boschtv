@@ -37,6 +37,7 @@ object Playback {
     fun trailer(ctx: Context, youtubeId: String, name: String? = null, image: String? = null) {
         ctx.startActivity(Intent(ctx, TrailerActivity::class.java).putExtra(TrailerActivity.VIDEO, youtubeId)
             .putExtra(TrailerActivity.NAME, name).putExtra(TrailerActivity.IMAGE, image))
+        fade(ctx)
     }
 
     /** [listing]: a series played from another of its listings (a sharper one), for as long as the player is open. */
@@ -46,10 +47,17 @@ object Playback {
             if (listing != null) putExtra(LISTING, listing)
             if (streamId != null) { putExtra(STREAM, streamId); putExtra(CONTAINER, container) }
         })
+        fade(ctx)
     }
 
     fun live(ctx: Context, channelId: Long? = null) {
         ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { if (channelId != null) putExtra(CHANNEL, channelId) })
+    }
+
+    /** A player fades in over the page it was started from, instead of the system's slide. */
+    @Suppress("DEPRECATION")
+    private fun fade(ctx: Context) {
+        (ctx as? android.app.Activity)?.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
     fun player(ctx: Context, live: Boolean): ExoPlayer {

@@ -116,6 +116,9 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
     val kindLabel = stringResource(when (query.kind) { KIND_MOVIE -> R.string.tab_movies; KIND_SERIES -> R.string.tab_series; else -> R.string.everything })
     val yearLabel = yearText(yearChoices.firstOrNull { it.second == query.minYear && it.third == query.maxYear }?.first ?: R.string.all_years)
 
+    // The page takes on the colour of the poster the remote is on, as the home screen does with its picture.
+    val art = remember(args) { mutableStateOf<String?>(null) }
+    PageTint(art)
     Row(Modifier.fillMaxSize().padding(top = 84.dp)) {
         if (args.filters) LazyColumn(
             Modifier.width(232.dp).fillMaxHeight(),
@@ -180,7 +183,7 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
                         if (!exhausted && i >= items.size - 14) LaunchedEffect(items.size) {
                             if (query.offset + PAGE <= items.size) query = query.copy(offset = query.offset + PAGE)
                         }
-                        PosterCard(card, { nav.openTitle(card.key) }, if (i == 0) Modifier.focusRequester(firstCard) else Modifier)
+                        PosterCard(card, { nav.openTitle(card.key) }, if (i == 0) Modifier.focusRequester(firstCard) else Modifier, onFocus = { art.value = card.poster })
                     }
                 }
             }

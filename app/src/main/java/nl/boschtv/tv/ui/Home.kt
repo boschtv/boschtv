@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import coil.imageLoader
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +61,7 @@ import nl.boschtv.tv.data.TitleQuery
 import nl.boschtv.tv.data.kindLabel
 
 @Immutable
-data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false)
+data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null)
 
 class Nav(
     val openTitle: (String) -> Unit,
@@ -93,8 +94,8 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
     androidx.compose.runtime.SideEffect { tintOut?.value = bg }
     Box(modifier.fillMaxSize().background(bg)) {
         Crossfade(shown?.backdrop ?: shown?.poster, animationSpec = tween(350), label = "backdrop",
-            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) { url ->
-            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).clipToBounds()) { url ->
+            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize().drift(url))
         }
         val previews by rememberContainer().prefs.previews.collectAsState(true to true)
         if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f))
@@ -145,9 +146,12 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
     var rows by remember(kind, service) { mutableStateOf(c.homeRows[cacheName]) }
     var fresh by remember(kind, service) { mutableStateOf(false) }
-    var focused by remember(kind, service) { mutableStateOf<Card?>(null) }
+    // Read only where it is shown (FocusedHero): moving along a row does not rebuild this screen or its rows.
+    val focused = remember(kind, service) { mutableStateOf<Card?>(null) }
     val first = remember { FocusRequester() }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The row below the screen and the one that just left above are kept ready: moving down or back up
+    // does not have to build a whole row of tiles at that moment.
+    val listState = rememberAheadListState(ahead = 260.dp, behind = 260.dp)
     // Back deep inside the rows returns to the top row first, as the big streaming apps do. Focus goes
     // to the first tile explicitly: the tile that had it scrolls out of view and would take focus along.
     androidx.activity.compose.BackHandler(enabled = active && listState.firstVisibleItemIndex > 0) {
@@ -160,7 +164,10 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     // Where to land when focus comes back into the rows (from the top bar, a detail page, the player):
     // the tile you were on if it is still there, otherwise the first one.
     val restore = remember { FocusRequester() }
-    var lastId by remember(kind, service) { mutableStateOf<String?>(null) }
+    // The tile itself ("rowId/key") is only looked at when focus comes back or the rows are rebuilt, so it is
+    // not state; the row it is in is, and changes only when the remote moves to another row.
+    val lastId = remember(kind, service) { arrayOfNulls<String>(1) }
+    var lastRow by remember(kind, service) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(kind, service, catalogVersion, libraryVersion) {
         // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
@@ -168,14 +175,14 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         if (rows == null) c.homeCache.load(name)?.takeIf { it.isNotEmpty() }?.let { rows = it }
         val fromCache = !fresh && rows != null
         val built = c.recommender.home(kind, service?.bit ?: 0L, kids)
-        val was = lastId
+        val was = lastId[0]
         rows = built
         fresh = true
         c.homeRows[name] = built
         c.homeCache.save(name, built)
         // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
         // the stored rows): onto the first tile of the fresh ones, so it is never lost.
-        val gone = was != null && built.none { r -> was.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == was } || r.services.any { "${r.id}/${it.name}" == was }) }
+        val gone = was != null && !holds(built, was)
         if (active && (gone || fromCache && was == null)) { delay(60); runCatching { first.requestFocus() } }
     }
     val loaded = rows != null
@@ -194,7 +201,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val pageTint = remember { mutableStateOf(Ink.Bg) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val list = rows
-        Hero(focused ?: list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
+        FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
         val railsHeight = maxHeight * 0.485f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
             when {
@@ -202,28 +209,27 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                 list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
                     style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
-                    val target = lastId
-                    val stillThere = target != null && list.any { r ->
-                        target.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == target } || r.services.any { "${r.id}/${it.name}" == target })
-                    }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize().focusRequester(focus)
-                            .focusProperties { enter = { if (stillThere) restore else first } }.focusGroup(),
+                            .focusProperties { enter = { if (lastRow != null && holds(list, lastId[0])) restore else first } }.focusGroup(),
                         contentPadding = PaddingValues(bottom = railsHeight - 60.dp),
                     ) {
                         itemsIndexed(list, key = { _, r -> r.id }, contentType = { _, r -> r.style }) { i, row ->
                             CardRow(
                                 row = row,
                                 onFocus = { card ->
-                                    focused = card ?: focused
+                                    if (card != null) focused.value = card
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
                                         c.prefetch.want(next.map { it.key })
                                         // Their big picture and logo into the image cache, so they are there when you stop.
-                                        next.forEach { n -> listOfNotNull(n.backdrop ?: n.poster, n.logo?.takeIf { it.isNotBlank() }?.let { sized(it, "original") }).forEach { url ->
-                                            ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(url).build()) } }
+                                        next.forEach { n ->
+                                            (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
+                                            // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+                                            n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+                                        }
                                     }
                                 },
                                 // "Continue watching" carries on right away; every other tile opens its page.
@@ -232,7 +238,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onService = nav.openService,
                                 onMore = row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
                                 onLongClick = if (row.id == "continue") { card -> scope.launch { c.library.removeFromContinue(card.key) }; Unit } else null,
-                                restoreId = if (stillThere) target else null, restore = restore, onFocusId = { lastId = it },
+                                restore = if (row.id == lastRow) restore else null, onFocusId = { lastId[0] = it; lastRow = row.id },
                             )
                         }
                     }
@@ -243,6 +249,17 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         // shows its own rows at once (above), or simply comes in when they are ready.
         if (list == null && c.homeRows.isEmpty()) Splash(Modifier.align(Alignment.Center))
     }
+}
+
+/** Whether the tile "rowId/key" is (still) in [rows]. */
+private fun holds(rows: List<HomeRow>, id: String?): Boolean = id != null && rows.any { r ->
+    id.startsWith(r.id + "/") && (r.cards.any { "${r.id}/${it.key}" == id } || r.services.any { "${r.id}/${it.name}" == id })
+}
+
+/** The big area for the tile the remote is on ([fallback] before it has been on any). */
+@Composable
+private fun FocusedHero(focused: androidx.compose.runtime.State<Card?>, fallback: Card?, preview: Boolean, showService: Boolean, compact: Boolean, textShown: Boolean, tintOut: androidx.compose.runtime.MutableState<Color>) {
+    Hero(focused.value ?: fallback, preview = preview, showService = showService, compact = compact, textShown = textShown, tintOut = tintOut)
 }
 
 /** Shown for the moment the first rows load: the mark eases in and the wordmark follows. */
@@ -294,18 +311,22 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
     }
     // One stream at a time on this kind of line: the preview's connection is closed synchronously the
     // moment the screen is left, before the real player opens its own.
+    // The player itself is kept from one preview to the next (making one takes a moment); between previews
+    // it is stopped, which closes its connection. It is let go when the previews leave the screen.
     val holder = remember { arrayOfNulls<androidx.media3.exoplayer.ExoPlayer>(1) }
     fun kill() { holder[0]?.release(); holder[0] = null; url = null }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { kill() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { holder[0]?.release(); holder[0] = null } }
     val stream = url ?: return
     var showing by remember(stream) { mutableStateOf(false) }
     val player = remember(stream) {
-        nl.boschtv.tv.player.Playback.player(ctx, live = false).apply {
-            volume = if (sound) 0.5f else 0f   // half volume, or silent when switched off in Settings
+        (holder[0] ?: nl.boschtv.tv.player.Playback.player(ctx, live = false).apply {
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
+        }.also { holder[0] = it }).apply {
+            volume = if (sound) 0.5f else 0f   // half volume, or silent when switched off in Settings
             setMediaItem(nl.boschtv.tv.player.Playback.item(stream), startMs)
             prepare(); playWhenReady = true
-        }.also { holder[0] = it }
+        }
     }
     androidx.compose.runtime.DisposableEffect(stream) {
         val listener = object : androidx.media3.common.Player.Listener {
@@ -313,19 +334,84 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) { url = null }
         }
         player.addListener(listener)
-        onDispose { if (holder[0] === player) { player.release(); holder[0] = null } }
+        onDispose {
+            player.removeListener(listener)
+            // Stop, not pause: stopping closes the connection, and the line allows only one.
+            if (holder[0] === player) { player.stop(); player.clearMediaItems() }
+        }
     }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (showing) 1f else 0f, tween(500), label = "preview")
+    // Drawn on a TextureView so its picture can be looked at: many films carry black bars in the picture
+    // itself (a wide cinema image inside a 16:9 frame), and those are zoomed out of view like the
+    // backdrops fill the area. The picture always fills the area, cropping what falls outside.
+    var bars by remember(stream) { mutableStateOf(0f) }
+    var videoW by remember(stream) { mutableStateOf(0f) }
+    var videoH by remember(stream) { mutableStateOf(0f) }
+    val view = remember(stream) { arrayOfNulls<android.view.TextureView>(1) }
+    androidx.compose.runtime.DisposableEffect(stream) {
+        val sizes = object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
+                if (size.width > 0 && size.height > 0) { videoW = size.width * size.pixelWidthHeightRatio; videoH = size.height.toFloat() }
+            }
+        }
+        player.addListener(sizes)
+        onDispose { player.removeListener(sizes) }
+    }
+    LaunchedEffect(stream, showing) {
+        if (!showing) return@LaunchedEffect
+        for (wait in listOf(1_500L, 3_500L, 5_000L)) {
+            delay(wait)
+            val bmp = view[0]?.getBitmap(96, 54) ?: continue
+            letterbox(bmp)?.let { if (it > bars) bars = it }
+            bmp.recycle()
+        }
+    }
+    // Fill the area (crop), and past the bars when there are any; again whenever the view or video changes size.
+    fun fit(tv: android.view.TextureView) {
+        val w = tv.width.toFloat(); val h = tv.height.toFloat()
+        if (w <= 0 || h <= 0 || videoW <= 0 || videoH <= 0) return
+        val scale = maxOf(w / videoW, h / (videoH * (1 - 2 * bars)))
+        tv.setTransform(android.graphics.Matrix().apply { setScale(videoW * scale / w, videoH * scale / h, w / 2, h / 2) })
+    }
+    val fitNow = remember { arrayOf<(android.view.TextureView) -> Unit>({}) }
+    fitNow[0] = ::fit
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { context ->
-            androidx.media3.ui.PlayerView(context).apply {
-                useController = false; isFocusable = false
-                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                this.player = player
+            android.view.TextureView(context).also { tv ->
+                view[0] = tv
+                player.setVideoTextureView(tv)
+                tv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> fitNow[0](v as android.view.TextureView) }
             }
         },
-        update = { it.player = player },
-        modifier = modifier.graphicsLayer { this.alpha = alpha },
+        update = { tv ->
+            // The same view can carry on for the next title's preview: it then shows that player.
+            if (view[0] !== tv) { view[0] = tv; player.setVideoTextureView(tv) }
+            fit(tv)
+        },
+        modifier = modifier.graphicsLayer { this.alpha = alpha }.clipToBounds(),
     )
+}
+
+/**
+ * The share of the picture's height taken by black bars at the top (and as much at the bottom), from a
+ * small copy of a frame; null when there are none. A dark scene is not taken for bars: they have to be
+ * equal at top and bottom, end sharply, and leave a picture with something in it between them.
+ */
+private fun letterbox(bmp: android.graphics.Bitmap): Float? {
+    fun dark(y: Int): Boolean {
+        var max = 0
+        for (x in 0 until bmp.width step 2) {
+            val c = bmp.getPixel(x, y)
+            max = maxOf(max, (android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c)) / 3)
+        }
+        return max < 28
+    }
+    val h = bmp.height
+    var top = 0
+    while (top < h / 3 && dark(top)) top++
+    var bottom = 0
+    while (bottom < h / 3 && dark(h - 1 - bottom)) bottom++
+    if (top < 3 || bottom < 3 || kotlin.math.abs(top - bottom) > 2) return null
+    if (dark(top + 1) || dark(h / 2)) return null   // no sharp edge, or the whole picture is dark
+    return (minOf(top, bottom) / h.toFloat()).coerceAtMost(0.2f)
 }

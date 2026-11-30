@@ -340,4 +340,7 @@
     <string name="track_sdh">für Hörgeschädigte</string>
     <string name="track_forced">nur fremdsprachige Dialoge</string>
     <string name="more_languages">Weitere Sprachen (%1$d)</string>
+    <string name="cast">Besetzung</string>
+    <string name="row_because_liked">Weil dir %1$s gefallen hat</string>
+    <string name="row_watch_again">Noch einmal ansehen</string>
 </resources>

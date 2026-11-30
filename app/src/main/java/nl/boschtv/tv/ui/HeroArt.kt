@@ -3,7 +3,9 @@ package nl.boschtv.tv.ui
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.tv.material3.Text
@@ -16,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -56,10 +59,11 @@ fun TitleOrLogo(title: String, logo: String?, style: TextStyle, color: Color, ma
     if (url != null && useLogo) {
         LaunchedEffect(url) { onLines(0) }
         val ctx = LocalContext.current
-        // At full size: a wide logo is shown up to 920 pixels wide, sharper than TMDB's 500-pixel copy.
+        // At full size: a wide logo is shown up to 920 pixels wide, sharper than TMDB's 500-pixel copy. Never
+        // scaled up beyond its own size (Inside): a small logo stays small and sharp rather than blurry.
         val request = remember(url) { ImageRequest.Builder(ctx).data(sized(url, "original")).allowHardware(false).crossfade(200).build() }
         Box(Modifier.height(LOGO_H).widthIn(max = 460.dp), contentAlignment = Alignment.BottomStart) {
-            AsyncImage(request, contentDescription = title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+            AsyncImage(request, contentDescription = title, contentScale = ContentScale.Inside, alignment = Alignment.BottomStart,
                 onSuccess = { s ->
                     val bmp = (s.result.drawable as? BitmapDrawable)?.bitmap
                     if (bmp != null && tooDark(bmp)) useLogo = false else loaded = true
@@ -126,4 +130,56 @@ private fun darkTint(p: Palette): Color? {
     hsl[1] = hsl[1].coerceAtMost(0.6f)   // not garish
     hsl[2] = 0.11f                       // dark enough for white text on top
     return Color(ColorUtils.HSLToColor(hsl))
+}
+
+/** How far the big picture grows while you rest on a title, and how long that takes: slow enough to feel, not to see. */
+private const val DRIFT = 0.07f
+private const val DRIFT_MS = 26_000L
+private const val DRIFT_WAIT_MS = 700L
+private const val DRIFT_STEP_MS = 100L
+
+/** When each picture started to move (on the device's running clock): the most recent hundred. */
+private val driftStart = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 100
+}
+
+/**
+ * The big picture is never quite still: it grows very slowly from its top right corner while you rest on a
+ * title, then stays. How far it has come is kept per picture, so the same picture on the home screen and on
+ * the title's own page is at the same size and one fades into the other without a jump. A picture you come
+ * back to later starts again.
+ */
+@Composable
+fun Modifier.drift(url: String?): Modifier {
+    if (url == null) return this
+    val scale = remember(url) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    LaunchedEffect(url) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val start = synchronized(driftStart) {
+            val known = driftStart[url]
+            if (known != null && now - known < DRIFT_MS + 20_000) known else (now + DRIFT_WAIT_MS).also { driftStart[url] = it }
+        }
+        // Moved a few times a second, not on every frame: each step is a fraction of a pixel, so it looks
+        // just as even, and the TV is not kept drawing the whole screen sixty times a second for it.
+        while (true) {
+            val done = ((android.os.SystemClock.uptimeMillis() - start).toFloat() / DRIFT_MS).coerceIn(0f, 1f)
+            scale.floatValue = 1f + DRIFT * done
+            if (done >= 1f) break
+            kotlinx.coroutines.delay(DRIFT_STEP_MS)
+        }
+    }
+    return graphicsLayer {
+        scaleX = scale.floatValue; scaleY = scale.floatValue
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+    }
+}
+
+/**
+ * The background of a page of posters (search, genres, See all, My List): the colour of the poster the
+ * remote is on at the top, running out into the usual night blue, so these pages belong with the home screen.
+ */
+@Composable
+fun PageTint(art: androidx.compose.runtime.State<String?>) {
+    val c = rememberTint(art.value, Ink.Bg)
+    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to c, 1f to Ink.Bg)))
 }
