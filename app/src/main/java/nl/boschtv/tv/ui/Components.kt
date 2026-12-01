@@ -62,6 +62,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.tv.material3.Border
@@ -595,29 +597,54 @@ fun glowOf(tint: Color): Color {
     androidx.core.graphics.ColorUtils.colorToHSL(tint.toArgb(), hsl)
     // A grey picture has no colour worth showing: then the app's own soft blue.
     if (hsl[1] < 0.18f) return Ink.AccentSoft
-    hsl[1] = hsl[1].coerceIn(0.5f, 0.85f)
-    hsl[2] = 0.62f
+    hsl[1] = hsl[1].coerceIn(0.6f, 0.95f)
+    hsl[2] = 0.6f
     return Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
 }
 
 /**
- * A soft glow around a tile, fading out over about 22 dp: rounded rectangles of falling strength, one
- * around the other. Cheap (ten shapes, only for the tile with focus) and the same on every Android version.
+ * A glow around a tile, as a real blur: a bright light close around it (about 34 dp, a little lower than
+ * the tile, as if lit from above) and a wide faint halo (about 70 dp). The tile itself covers the middle.
+ * Android draws the blurred shape once and keeps it, so only the colour changes cost anything. Before
+ * Android 9 blurred shapes are not drawn on the graphics chip: there, rounded shapes of falling strength.
  */
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(
     topLeft: androidx.compose.ui.geometry.Offset, tile: androidx.compose.ui.geometry.Size, radius: Float, color: Color, alpha: Float,
 ) {
-    val step = 2.2.dp.toPx()
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
+        drawIntoCanvas { canvas ->
+            fun layer(spread: Float, blur: Float, strength: Float, down: Float) {
+                val paint = Glow.paint(blur)
+                paint.color = color.copy(alpha = (alpha * strength).coerceIn(0f, 1f)).toArgb()
+                canvas.nativeCanvas.drawRoundRect(topLeft.x - spread, topLeft.y - spread + down,
+                    topLeft.x + tile.width + spread, topLeft.y + tile.height + spread + down, radius + spread, radius + spread, paint)
+            }
+            layer(12.dp.toPx(), 80.dp.toPx(), 0.5f, 0f)
+            layer(5.dp.toPx(), 36.dp.toPx(), 1f, 6.dp.toPx())
+        }
+        return
+    }
+    val step = 2.6.dp.toPx()
     for (i in 1..GLOW_STEPS) {
         val o = step * i
-        drawRoundRect(color.copy(alpha = alpha * 0.1f * (1f - (i - 1).toFloat() / GLOW_STEPS)),
+        drawRoundRect(color.copy(alpha = alpha * 0.09f * (1f - (i - 1).toFloat() / GLOW_STEPS)),
             topLeft = androidx.compose.ui.geometry.Offset(topLeft.x - o, topLeft.y - o),
             size = androidx.compose.ui.geometry.Size(tile.width + 2 * o, tile.height + 2 * o),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius + o))
     }
 }
 
-private const val GLOW_STEPS = 10
+private const val GLOW_STEPS = 16
+
+/** One paint per blur size, made once: drawing the glow allocates nothing. */
+private object Glow {
+    private val paints = HashMap<Int, android.graphics.Paint>()
+    fun paint(blur: Float): android.graphics.Paint = paints.getOrPut(blur.toInt()) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+    }
+}
 
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
 /**

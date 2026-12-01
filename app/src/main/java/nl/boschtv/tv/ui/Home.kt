@@ -109,14 +109,13 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
             tween(if (visible) 220 else 120), label = "heroText")
         val card = shown
         if (card != null) Column(Modifier.alpha(textAlpha).padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Small labels: what it is and where from in one ("Movie · Netflix"), then In cinemas and New.
-            val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
-            val service = if (!inCinema && showService) Service.of(card.services).firstOrNull()?.label else null
-            Labels(buildList {
-                add(kindAndService(card.kindLabel, listOfNotNull(service)))
-                if (inCinema) add(LabelSpec(Texts.get(R.string.label_cinema)))
-                if (card.isNew) add(LabelSpec(Texts.get(R.string.label_new), LabelKind.NEW))
-            }, Modifier.padding(bottom = 2.dp))
+            val eyebrow = buildList {
+                if (card.isNew) add(Texts.get(R.string.label_new))
+                val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
+                if (inCinema) add(Texts.get(R.string.label_cinema)) else if (showService) Service.of(card.services).firstOrNull()?.let { add(it.label.uppercase()) }
+                add(card.kindLabel.uppercase())
+            }.joinToString(" · ")
+            Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
             // A title that needs two lines leaves room for less description, so nothing runs into the rows below.
             var titleLines by remember(card.key) { mutableStateOf(1) }
             TitleOrLogo(card.title, card.logo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = it })
@@ -127,7 +126,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
                 card.label,
             ))
             card.plot?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { titleLines == 0 -> if (compact) 1 else 2; titleLines > 1 -> 1; compact -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis,
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { titleLines > 1 -> if (compact) 1 else 2; compact -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp))
             }
         }

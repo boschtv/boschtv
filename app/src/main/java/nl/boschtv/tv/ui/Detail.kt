@@ -146,18 +146,8 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 when { inRows && titleLines > 1 -> 174.dp; inRows -> 134.dp; titleLines > 1 -> 344.dp; else -> 304.dp }, label = "header")
             Box(Modifier.fillMaxWidth().height(headerHeight).clipToBounds()) {
                 Column(Modifier.padding(start = EDGE, top = 40.dp).fillMaxWidth(0.52f).wrapContentHeight(Alignment.Top, unbounded = true), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Small labels: what it is and where from in one ("Series · Videoland"), the picture
-                    // qualities the provider has it in (4K, Dolby Vision), and New.
-                    val kind = stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series)
-                    val newLabel = stringResource(R.string.label_new)
-                    val labels = remember(t) {
-                        buildList {
-                            add(kindAndService(kind, Service.of(t.services).take(2).map { it.label }))
-                            addAll(qualityLabels(c.catalog.versions(t).map { it.label }))
-                            if (t.toCard().isNew) add(LabelSpec(newLabel, LabelKind.NEW))
-                        }
-                    }
-                    Labels(labels, Modifier.padding(bottom = 2.dp))
+                    val eyebrow = (listOf(stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series).uppercase()) + Service.of(t.services).take(2).map { it.label.uppercase() }).joinToString(" · ")
+                    Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
                     TitleOrLogo(t.name, t.tLogo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = if (it == 0) 2 else it })
                     val seasons = episodes.map { it.season }.distinct().size
                     MetaLine(listOfNotNull(
