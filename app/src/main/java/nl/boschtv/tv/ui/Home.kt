@@ -202,7 +202,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         val list = rows
         FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
         val railsHeight = maxHeight * 0.485f
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) { GlowLayer(Modifier.fillMaxSize()) {
             when {
                 list == null -> Unit   // the logo animation below covers the first load
                 list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
@@ -243,7 +243,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                     }
                 }
             }
-        } }
+        } } }
         // The logo only while the very first rows of this session are being made; a page switched to later
         // shows its own rows at once (above), or simply comes in when they are ready.
         if (list == null && c.homeRows.isEmpty()) Splash(Modifier.align(Alignment.Center))

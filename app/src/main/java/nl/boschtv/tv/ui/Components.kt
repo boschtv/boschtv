@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.positionInRoot
@@ -604,7 +605,7 @@ fun glowOf(tint: Color): Color {
 
 /**
  * A glow around a tile, as a real blur: a bright light close around it (about 34 dp, a little lower than
- * the tile, as if lit from above) and a wide faint halo (about 70 dp). The tile itself covers the middle.
+ * the tile, as if lit from above) and a wide faint halo (about 90 dp). The tile itself covers the middle.
  * Android draws the blurred shape once and keeps it, so only the colour changes cost anything. Before
  * Android 9 blurred shapes are not drawn on the graphics chip: there, rounded shapes of falling strength.
  */
@@ -635,6 +636,33 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(
 }
 
 private const val GLOW_STEPS = 16
+
+/** Where the glow of a list of rows goes: the focused row's ring, in screen coordinates. */
+class GlowSpot {
+    var rect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var alpha by mutableStateOf(0f)
+    var owner: Any? = null
+}
+
+val LocalGlowSpot = androidx.compose.runtime.staticCompositionLocalOf<GlowSpot?> { null }
+
+/**
+ * Draws the glow of the rows inside it on a layer behind them all. A scrolling list cuts off whatever is
+ * drawn past its edges, so a row cannot draw its own glow above itself; this layer sits outside the list,
+ * and the light spreads over row titles and neighbouring rows, under their tiles.
+ */
+@Composable
+fun GlowLayer(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val spot = remember { GlowSpot() }
+    val tint = LocalPageTint.current
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
+        val r = spot.rect ?: return@drawBehind
+        if (spot.alpha > 0f) drawGlow(r.topLeft - origin, r.size, CORNER.toPx(), glowOf(tint.value), spot.alpha)
+    }) {
+        CompositionLocalProvider(LocalGlowSpot provides spot) { content() }
+    }
+}
 
 /** One paint per blur size, made once: drawing the glow allocates nothing. */
 private object Glow {
@@ -699,12 +727,26 @@ fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: B
                 // next to the ring stays visible.
                 val end = (EDGE - 8.dp).toPx()
                 val c = tint.value
+                // Only as tall as the tiles: above and below them the glow of the ring may show.
                 drawRect(Brush.horizontalGradient(0f to c.copy(alpha = 0.9f), 1f to c.copy(alpha = 0f), startX = 0f, endX = end),
-                    size = androidx.compose.ui.geometry.Size(end, size.height))
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, top.toPx()),
+                    size = androidx.compose.ui.geometry.Size(end, tileH.toPx()))
             }
         }) {
-        // Under the tiles: the glow around the place of the ring; the tile itself covers its middle.
-        if (framed && alpha > 0f) Box(Modifier.offset(x = x + inset, y = top).size(tileW - inset, tileH).drawBehind {
+        // Under the tiles: the glow around the place of the ring; the tile itself covers its middle. With a
+        // GlowLayer around the rows the layer draws it (it may reach past the list's edges); without, here.
+        val spot = LocalGlowSpot.current
+        if (spot != null && framed) {
+            var mine by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            androidx.compose.runtime.SideEffect {
+                if (s.focused) spot.owner = s
+                if (spot.owner === s) { spot.alpha = alpha; mine?.let { spot.rect = it } }
+            }
+            Box(Modifier.offset(x = x + inset, y = top).size(tileW - inset, tileH).onGloballyPositioned { c ->
+                mine = androidx.compose.ui.geometry.Rect(c.positionInRoot(), c.size.toSize())
+                if (spot.owner === s) spot.rect = mine
+            })
+        } else if (framed && alpha > 0f) Box(Modifier.offset(x = x + inset, y = top).size(tileW - inset, tileH).drawBehind {
             drawGlow(androidx.compose.ui.geometry.Offset.Zero, size, CORNER.toPx(), glowOf(tint.value), alpha)
         })
         content(s)
