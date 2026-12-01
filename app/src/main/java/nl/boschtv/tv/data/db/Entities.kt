@@ -65,6 +65,11 @@ data class TitleEntity(
     val tRuntime: Int? = null,
     /** TMDB's title logo (transparent image) to show instead of the name in text; "" = TMDB has none. */
     val tLogo: String? = null,
+    /**
+     * TMDB's backdrop with the title in it (key art, as streaming services show on a wide tile), in the
+     * viewer's language or English; "" = TMDB has none, null = not asked yet.
+     */
+    val tCard: String? = null,
     /** Fingerprint of the [TitleCore] columns: a catalog update only writes the titles whose fingerprint changed. */
     @ColumnInfo(defaultValue = "0") val coreHash: Long = 0,
 )
@@ -118,6 +123,7 @@ data class TitleRow(
     val addedTs: Long,
     val plot: String?,
     val logo: String? = null,
+    val keyArt: String? = null,
 )
 
 @Entity(tableName = "episodes", indices = [Index("titleKey")])

@@ -84,7 +84,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         deepLink = link(intent)
         (application as App).container.refreshIfStale()
-        setContent { BoschTheme { Root(deepLink) { deepLink = null } } }
+        setContent {
+            BoschTheme {
+                val look by rememberContainer().prefs.look.collectAsState(nl.boschtv.tv.data.Look())
+                androidx.compose.runtime.CompositionLocalProvider(nl.boschtv.tv.ui.LocalLook provides look) { Root(deepLink) { deepLink = null } }
+            }
+        }
     }
 
     override fun onStart() {

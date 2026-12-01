@@ -285,6 +285,10 @@
     <string name="previews">Önizlemeler</string>
     <string name="previews_on">Bir içeriğin üzerinde durunca önizleme oynat</string>
     <string name="previews_sound">Sesli önizlemeler</string>
+    <string name="look">Görünüm</string>
+    <string name="look_glow">Seçili kutunun etrafında parıltı</string>
+    <string name="look_wide">Seçili kutu genişler (deneme)</string>
+    <string name="look_wide_hint">Afiş sıralarında üzerinde durduğun kutu, başlığın yazdığı geniş görselini gösterir.</string>
     <string name="skip_intro">Girişi atla</string>
     <string name="skip_recap">Özeti atla</string>
     <!-- Profiller -->

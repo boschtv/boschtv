@@ -152,6 +152,11 @@ fun SettingsScreen(focus: FocusRequester) {
                     val previews by c.prefs.previews.collectAsState(true to true)
                     Toggle(stringResource(R.string.previews_on), "", previews.first) { scope.launch { c.prefs.setPreviews(!previews.first, previews.second) } }
                     if (previews.first) Toggle(stringResource(R.string.previews_sound), "", previews.second) { scope.launch { c.prefs.setPreviews(true, !previews.second) } }
+
+                    Heading(stringResource(R.string.look))
+                    val look by c.prefs.look.collectAsState(nl.boschtv.tv.data.Look())
+                    Toggle(stringResource(R.string.look_glow), "", look.glow) { scope.launch { c.prefs.setLook(look.copy(glow = !look.glow)) } }
+                    Toggle(stringResource(R.string.look_wide), stringResource(R.string.look_wide_hint), look.wideFocus) { scope.launch { c.prefs.setLook(look.copy(wideFocus = !look.wideFocus)) } }
                 }
                 Section.DATA -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

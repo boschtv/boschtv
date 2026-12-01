@@ -217,7 +217,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         // Asked before, in this language, and (for a film) with its running time: nothing new to get.
         // Asked again after a month: TMDB's best voted picture (and description, poster) can change.
         val fresh = maxOf(prefs.tmdbRulesAt(), System.currentTimeMillis() - TMDB_FRESH_MS)
-        if (t.tmdbAt >= fresh && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null)) return@withContext false
+        if (t.tmdbAt >= fresh && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null) && t.tCard != null) return@withContext false
         val found = fetch(key) ?: return@withContext false
         store(listOf(found)) > 0
     }
@@ -240,6 +240,18 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     /**
+     * Key art for a wide tile: a backdrop with the title written in it, as the streaming services make them,
+     * in the viewer's language first, then English (only when the title has the same name there); within
+     * that TMDB's order by votes. Wide enough for a 16:9 tile and sharp at its size. "" = none.
+     */
+    private fun keyArt(backdrops: List<JsonObj>, lang: String, englishOk: Boolean): String {
+        val good = backdrops.filter { (it.double("aspect_ratio") ?: 0.0) in 1.7..1.8 && (it.long("width") ?: 0L) >= 1280 }
+        val order = if (englishOk) listOf(lang, "en") else listOf(lang)
+        val pick = order.distinct().firstNotNullOfOrNull { l -> good.firstOrNull { it.str("iso_639_1") == l } }
+        return pick?.str("file_path")?.let { "https://image.tmdb.org/t/p/w780$it" }.orEmpty()
+    }
+
+    /**
      * Whether the title goes by the same name in the viewer's language as in the original: most films and
      * series keep their English name in the Netherlands, but a children's film is "Vaiana", not "Moana",
      * and an English logo would then name another title than the one shown.
@@ -252,7 +264,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
-    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "")
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "", val keyArt: String = "")
 
     /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
     private suspend fun fetch(key: String): Found? {
@@ -281,6 +293,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
                 ?.firstNotNullOfOrNull { b -> b.str("file_path")?.takeIf { b.str("iso_639_1") == null && it.isNotBlank() } }
                 ?: o.str("backdrop_path")?.takeIf { it.isNotBlank() })?.let { "https://image.tmdb.org/t/p/w1280$it" },
             logo = titleLogo(o.obj("images")?.list("logos").orEmpty().mapNotNull { it.asObj() }, lang, englishOk = sameName(o, lang)),
+            keyArt = keyArt(o.obj("images")?.list("backdrops").orEmpty().mapNotNull { it.asObj() }, lang, englishOk = sameName(o, lang)),
             genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
             plot = plot?.take(1200),
             locale = locale,
@@ -292,7 +305,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     private suspend fun store(found: List<Found>): Int {
         if (found.isEmpty()) return 0
         val at = System.currentTimeMillis()
-        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, f.logo, at) } }
+        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, f.logo, f.keyArt, at) } }
         return found.size
     }
 

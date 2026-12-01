@@ -47,6 +47,8 @@ class Prefs(private val context: Context) {
         val SERVER_ZONE = stringPreferencesKey("server_zone")
         val PREVIEWS = booleanPreferencesKey("previews")
         val PREVIEW_SOUND = booleanPreferencesKey("preview_sound")
+        val LOOK_GLOW = booleanPreferencesKey("look_glow")
+        val LOOK_WIDE = booleanPreferencesKey("look_wide_focus")
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
@@ -132,6 +134,10 @@ class Prefs(private val context: Context) {
     val previews: Flow<Pair<Boolean, Boolean>> = context.store.data
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
+
+    /** How the rows look: the glow around the selected tile (on by default), the wide selected tile (a try-out, off). */
+    val look: Flow<Look> = context.store.data.map { Look(it[K.LOOK_GLOW] ?: true, it[K.LOOK_WIDE] ?: false) }.distinctUntilChanged()
+    suspend fun setLook(look: Look) = context.store.edit { it[K.LOOK_GLOW] = look.glow; it[K.LOOK_WIDE] = look.wideFocus }
 
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()
@@ -236,3 +242,6 @@ class Prefs(private val context: Context) {
         return next
     }
 }
+
+/** How the rows look, chosen in Settings. [wideFocus]: the selected tile in a poster row turns wide, with its key art. */
+data class Look(val glow: Boolean = true, val wideFocus: Boolean = false)

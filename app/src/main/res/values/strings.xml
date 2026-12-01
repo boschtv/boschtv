@@ -286,6 +286,10 @@
     <string name="previews">Previews</string>
     <string name="previews_on">Play a preview when resting on a title</string>
     <string name="previews_sound">Previews with sound</string>
+    <string name="look">Look</string>
+    <string name="look_glow">Glow around the selected tile</string>
+    <string name="look_wide">Selected tile turns wide (try-out)</string>
+    <string name="look_wide_hint">In poster rows, the tile you are on shows its wide picture with the title in it.</string>
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
     <!-- Profiles -->

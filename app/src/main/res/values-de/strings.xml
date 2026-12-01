@@ -285,6 +285,10 @@
     <string name="previews">Vorschauen</string>
     <string name="previews_on">Vorschau abspielen, wenn du auf einem Titel bleibst</string>
     <string name="previews_sound">Vorschauen mit Ton</string>
+    <string name="look">Darstellung</string>
+    <string name="look_glow">Leuchten um die ausgewählte Kachel</string>
+    <string name="look_wide">Ausgewählte Kachel wird breit (Test)</string>
+    <string name="look_wide_hint">In Posterreihen zeigt die Kachel, auf der du stehst, ihr breites Bild mit dem Titel.</string>
     <string name="skip_intro">Intro überspringen</string>
     <string name="skip_recap">Rückblick überspringen</string>
     <!-- Profile -->

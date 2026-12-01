@@ -285,6 +285,10 @@
     <string name="previews">Aperçus</string>
     <string name="previews_on">Lire un aperçu en restant sur un titre</string>
     <string name="previews_sound">Aperçus avec le son</string>
+    <string name="look">Apparence</string>
+    <string name="look_glow">Halo autour de la vignette sélectionnée</string>
+    <string name="look_wide">La vignette sélectionnée s\'élargit (essai)</string>
+    <string name="look_wide_hint">Dans les rangées d\'affiches, la vignette sélectionnée montre son image large avec le titre.</string>
     <string name="skip_intro">Passer l\'intro</string>
     <string name="skip_recap">Passer le récap</string>
     <!-- Profils -->

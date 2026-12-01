@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -67,6 +67,11 @@ abstract class AppDatabase : RoomDatabase() {
                     // TMDB's title logo: filled in when a title is shown, or with the next lookup.
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `tLogo` TEXT")
+                    }
+                }, object : androidx.room.migration.Migration(12, 13) {
+                    // TMDB's key art (backdrop with the title in it): filled in when a title is shown, or with the next lookup.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tCard` TEXT")
                     }
                 })
                 .fallbackToDestructiveMigration()

@@ -285,6 +285,10 @@
     <string name="previews">Avances</string>
     <string name="previews_on">Reproducir un avance al detenerte en un título</string>
     <string name="previews_sound">Avances con sonido</string>
+    <string name="look">Apariencia</string>
+    <string name="look_glow">Brillo alrededor del mosaico seleccionado</string>
+    <string name="look_wide">El mosaico seleccionado se ensancha (prueba)</string>
+    <string name="look_wide_hint">En las filas de pósteres, el mosaico seleccionado muestra su imagen ancha con el título.</string>
     <string name="skip_intro">Saltar intro</string>
     <string name="skip_recap">Saltar resumen</string>
     <!-- Perfiles -->

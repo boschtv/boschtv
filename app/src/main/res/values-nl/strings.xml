@@ -285,6 +285,10 @@
     <string name="previews">Previews</string>
     <string name="previews_on">Preview afspelen als je op een titel blijft staan</string>
     <string name="previews_sound">Previews met geluid</string>
+    <string name="look">Weergave</string>
+    <string name="look_glow">Gloed rond de geselecteerde tegel</string>
+    <string name="look_wide">Geselecteerde tegel wordt breed (proef)</string>
+    <string name="look_wide_hint">In rijen met posters toont de tegel waar je op staat zijn brede afbeelding met de titel erin.</string>
     <string name="skip_intro">Intro overslaan</string>
     <string name="skip_recap">Samenvatting overslaan</string>
     <!-- Profielen -->
