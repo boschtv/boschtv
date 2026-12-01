@@ -198,6 +198,8 @@
     <string name="row_halloween">Gruseln zu Halloween</string>
     <string name="new_episode">Neue Folge · S%1$d F%2$d</string>
     <string name="min_left_short">Noch %1$s</string>
+    <string name="episodes_left_two">Noch 2 Folgen</string>
+    <string name="episodes_left_one">Noch 1 Folge</string>
     <string name="sync_failed">Synchronisierung fehlgeschlagen</string>
     <string name="incomplete_list">Der Anbieter hat eine unvollständige Liste geschickt; später nochmal.</string>
     <string name="step_connect">Verbinden…</string>

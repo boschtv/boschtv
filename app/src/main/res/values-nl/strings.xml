@@ -198,6 +198,8 @@
     <string name="row_halloween">Griezelen rond Halloween</string>
     <string name="new_episode">Nieuwe aflevering · S%1$d A%2$d</string>
     <string name="min_left_short">Nog %1$s</string>
+    <string name="episodes_left_two">Nog 2 afleveringen</string>
+    <string name="episodes_left_one">Nog 1 aflevering</string>
     <string name="sync_failed">Synchroniseren mislukt</string>
     <string name="incomplete_list">De aanbieder gaf een onvolledige lijst; later opnieuw.</string>
     <string name="step_connect">Verbinden…</string>

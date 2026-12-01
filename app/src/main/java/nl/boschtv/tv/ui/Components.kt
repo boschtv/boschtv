@@ -79,7 +79,9 @@ import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.RowStyle
 import kotlin.math.abs
 
-val Shape = RoundedCornerShape(10.dp)
+/** Corner of tiles and buttons: rounder than it was, closer to how current TV apps look. */
+val CORNER = 14.dp
+val Shape = RoundedCornerShape(CORNER)
 
 /** One step of a list on a press: how long the slide to the next tile or row takes. */
 const val SCROLL_MS = 180
@@ -147,7 +149,7 @@ fun WithPivot(pivot: Dp, content: @Composable () -> Unit) {
  * tile the remote lands on. [on] false: the tile shows no ring of its own (a row draws one fixed ring).
  */
 @Composable
-fun Modifier.focusRing(on: Boolean, radius: Dp = 10.dp): Modifier {
+fun Modifier.focusRing(on: Boolean, radius: Dp = CORNER): Modifier {
     if (!on) return this
     // In a grid with a ring host: one ring that slides from tile to tile (see RingHostBox).
     LocalRingHost.current?.let { host -> return hostedRing(host) }
@@ -226,7 +228,7 @@ fun RingHostBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
             val o = (RING_GAP + RING_W / 2).toPx()
             drawRoundRect(Ink.Text.copy(alpha = alpha), topLeft = androidx.compose.ui.geometry.Offset(host.x.value - o, host.y.value - o),
                 size = androidx.compose.ui.geometry.Size(host.w.value + 2 * o, host.h.value + 2 * o),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx() + o),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(CORNER.toPx() + o),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(RING_W.toPx()))
         })
     }
@@ -488,8 +490,9 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                             .background(Ink.Accent, CircleShape), contentAlignment = Alignment.Center) {
                             Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
-                    } else {
+                    } else if (p > 0f) {
                         // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
+                        // Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(44.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
                         Box(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 9.dp).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF), CircleShape)) {
                             Box(Modifier.fillMaxWidth(p.coerceIn(0.03f, 1f)).height(4.dp).background(Ink.Text, CircleShape))
@@ -620,7 +623,7 @@ fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: B
         if (framed && alpha > 0f) {
             val out = RING_GAP + RING_W
             Box(Modifier.offset(x = x + inset - out, y = top - out).size(tileW - inset + out * 2, tileH + out * 2).alpha(alpha)
-                .border(RING_W, Ink.Text, RoundedCornerShape(10.dp + out)))
+                .border(RING_W, Ink.Text, RoundedCornerShape(CORNER + out)))
         }
     }
 }

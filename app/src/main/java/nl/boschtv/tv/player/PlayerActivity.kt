@@ -108,6 +108,8 @@ class VodUi {
     /** A short line about what the player just did by itself; goes away again. */
     var notice by mutableStateOf<String?>(null)
     var next by mutableStateOf<EpisodeEntity?>(null)
+    /** Episodes of this season still to come after this one; said above the next-episode button when 1 or 2. */
+    var seasonLeft by mutableStateOf(0)
     var tracksOpen by mutableStateOf(false)
     var audio by mutableStateOf<List<TrackOption>>(emptyList())
     var text by mutableStateOf<List<TrackOption>>(emptyList())
@@ -345,6 +347,7 @@ class PlayerActivity : ComponentActivity() {
         ui.title = title?.name.orEmpty()
         ui.subtitle = Texts.get(R.string.episode_line, ep.season, ep.number, ep.name)
         ui.next = c.library.nextEpisode(ep.titleKey, ep.id)
+        ui.seasonLeft = c.library.leftInSeason(ep)
         ui.segments = null; ui.stayInCredits = false; segmentsFor = null
         lighterJob?.cancel(); longStall?.cancel(); copies = null; copy = null; triedCopies.clear(); stalls.clear(); toldSlow = false
         previous = null; unproven = false
@@ -750,7 +753,19 @@ private fun VodScreen(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = if (ui.visible) 150.dp else 48.dp)) {
             when (val shown = floating ?: lastFloating) {
                 is Floating.Skip -> OverPicture(stringResource(shown.label), null, { player.seekTo(shown.to); ui.position = shown.to }, Modifier.focusRequester(floatFocus))
-                is Floating.Next -> OverPicture(stringResource(R.string.next_episode), shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
+                is Floating.Next -> Column(horizontalAlignment = Alignment.End) {
+                    // Near the end of a season, the way Netflix says it: "2 episodes left", "1 episode left".
+                    when (ui.seasonLeft) {
+                        2 -> R.string.episodes_left_two
+                        1 -> R.string.episodes_left_one
+                        else -> null
+                    }?.let {
+                        Text(stringResource(it), style = MaterialTheme.typography.labelLarge, color = Ink.Text,
+                            modifier = Modifier.padding(bottom = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                .background(Color(0xB3000000)).padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                    OverPicture(stringResource(R.string.next_episode), shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
+                }
                 null -> Unit
             }
         }
