@@ -102,9 +102,10 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             profileId = pid(), contentId = ContentIds.movie(t.key), titleKey = t.key, season = null, number = null, label = null,
             image = t.backdrop(), streamId = streamId, container = container,
             positionMs = positionMs, durationMs = durationMs, finished = false, updatedAt = 0,
-        ))
+        ), knownMs = t.durationSecs * 1000)
 
-    suspend fun saveEpisode(e: EpisodeEntity, positionMs: Long, durationMs: Long) = save(episodeRow(pid(), e, positionMs, durationMs), e)
+    suspend fun saveEpisode(e: EpisodeEntity, positionMs: Long, durationMs: Long) =
+        save(episodeRow(pid(), e, positionMs, durationMs), e, knownMs = e.durationSecs * 1000)
 
     private fun episodeRow(profile: Long, e: EpisodeEntity, positionMs: Long, durationMs: Long) = ProgressEntity(
         profileId = profile, contentId = ContentIds.of(e), titleKey = e.titleKey, season = e.season, number = e.number,
@@ -112,9 +113,14 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         positionMs = positionMs, durationMs = durationMs, finished = false, updatedAt = 0,
     )
 
-    private suspend fun save(p: ProgressEntity, episode: EpisodeEntity? = null) = withContext(Dispatchers.IO) {
-        val dur = p.durationMs.coerceAtLeast(0)
+    /**
+     * The player may not know the length yet (still loading, just retried or switched copy, or a file that
+     * does not say): then the length saved before, or the catalog's, is kept. Saving 0 would empty the
+     * "Continue watching" bar and its time left.
+     */
+    private suspend fun save(p: ProgressEntity, episode: EpisodeEntity? = null, knownMs: Long = 0) = withContext(Dispatchers.IO) {
         val before = dao.progress(p.profileId, p.contentId)
+        val dur = p.durationMs.takeIf { it > 0 } ?: before?.durationMs?.takeIf { it > 0 } ?: knownMs.coerceAtLeast(0)
         // Under a minute in: not worth a "Continue watching" tile yet.
         if (p.positionMs < 60_000 && before == null) return@withContext
         val finished = dur > 0 && (p.positionMs >= dur * 0.93 || dur - p.positionMs < 120_000 && dur > 600_000)
@@ -132,6 +138,15 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         if (dao.progress(profile, ContentIds.of(next)) == null) {
             dao.saveProgress(episodeRow(profile, next, 0, next.durationSecs * 1000).copy(updatedAt = System.currentTimeMillis()))
         }
+    }
+
+    /**
+     * How many episodes of [ep]'s season still come after it; 0 when it is the last (or the season is
+     * too short for a countdown to mean anything).
+     */
+    suspend fun leftInSeason(ep: EpisodeEntity): Int = withContext(Dispatchers.IO) {
+        val inSeason = catalog.episodes(ep.titleKey).filter { it.season == ep.season }
+        if (inSeason.size < 3) 0 else inSeason.count { it.number > ep.number }
     }
 
     suspend fun nextEpisode(titleKey: String, afterId: String): EpisodeEntity? = withContext(Dispatchers.IO) {

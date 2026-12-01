@@ -198,6 +198,8 @@
     <string name="row_halloween">Cadılar Bayramı için korku filmleri</string>
     <string name="new_episode">Yeni bölüm · S%1$d B%2$d</string>
     <string name="min_left_short">%1$s kaldı</string>
+    <string name="episodes_left_two">2 bölüm kaldı</string>
+    <string name="episodes_left_one">1 bölüm kaldı</string>
     <string name="sync_failed">Eşitleme başarısız</string>
     <string name="incomplete_list">Sağlayıcı eksik bir liste gönderdi; daha sonra tekrar denenecek.</string>
     <string name="step_connect">Bağlanılıyor…</string>

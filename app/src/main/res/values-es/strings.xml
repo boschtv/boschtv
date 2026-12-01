@@ -198,6 +198,8 @@
     <string name="row_halloween">Películas de miedo para Halloween</string>
     <string name="new_episode">Nuevo episodio · T%1$d E%2$d</string>
     <string name="min_left_short">Quedan %1$s</string>
+    <string name="episodes_left_two">Quedan 2 episodios</string>
+    <string name="episodes_left_one">Queda 1 episodio</string>
     <string name="sync_failed">Error al sincronizar</string>
     <string name="incomplete_list">El proveedor envió una lista incompleta; se reintentará más tarde.</string>
     <string name="step_connect">Conectando…</string>

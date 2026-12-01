@@ -21,6 +21,28 @@ import kotlin.math.exp
 
 enum class RowStyle { POSTER, WIDE, SERVICES, TOP }
 
+/** About this many tiles of a row are on screen before you scroll it. */
+const val ROW_IN_VIEW = 7
+
+/**
+ * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
+ * row. It stays in every row it belongs to, but a title already in view in an earlier row moves back past
+ * the first [ROW_IN_VIEW] tiles of the later ones. Continue watching, My List and the Top 10s keep their
+ * own order: there the place means something.
+ */
+fun spreadOut(rows: List<HomeRow>, inView: Int = ROW_IN_VIEW): List<HomeRow> {
+    val shown = HashSet<String>()
+    return rows.map { r ->
+        val fixed = r.style != RowStyle.POSTER || r.id == "mylist"
+        val out = if (fixed) r else {
+            val (seen, fresh) = r.cards.partition { it.key in shown }
+            if (seen.isEmpty()) r else r.copy(cards = fresh.take(inView) + seen + fresh.drop(inView))
+        }
+        out.cards.take(inView).forEach { shown += it.key }
+        out
+    }
+}
+
 @Immutable
 data class HomeRow(
     val id: String,
@@ -230,7 +252,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             }
             add("acclaimed", Texts.get(R.string.row_acclaimed), base.copy(sort = Sort.RATING, minRating = 7.8, limit = 40))
             if (!kids) add("genre-SPORT", Genre.SPORT.title(), base.copy(genresAll = Genre.SPORT.bit, limit = 30))
-            rows.distinctBy { it.id }
+            spreadOut(rows.distinctBy { it.id })
         }
 
     /**

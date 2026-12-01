@@ -199,6 +199,8 @@
     <string name="row_halloween">Scary films for Halloween</string>
     <string name="new_episode">New episode · S%1$d E%2$d</string>
     <string name="min_left_short">%1$s left</string>
+    <string name="episodes_left_two">2 episodes left</string>
+    <string name="episodes_left_one">1 episode left</string>
     <string name="sync_failed">Sync failed</string>
     <string name="incomplete_list">The provider sent an incomplete list; trying again later.</string>
     <string name="step_connect">Connecting…</string>
