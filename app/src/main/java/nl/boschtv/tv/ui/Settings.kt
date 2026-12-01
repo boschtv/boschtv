@@ -156,7 +156,23 @@ fun SettingsScreen(focus: FocusRequester) {
                     Heading(stringResource(R.string.look))
                     val look by c.prefs.look.collectAsState(nl.boschtv.tv.data.Look())
                     Toggle(stringResource(R.string.look_glow), "", look.glow) { scope.launch { c.prefs.setLook(look.copy(glow = !look.glow)) } }
-                    Toggle(stringResource(R.string.look_wide), stringResource(R.string.look_wide_hint), look.wideFocus) { scope.launch { c.prefs.setLook(look.copy(wideFocus = !look.wideFocus)) } }
+                    // The tiles of plain poster rows: three choices, the one in use in blue.
+                    Text(stringResource(R.string.look_tiles), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(nl.boschtv.tv.data.Tiles.POSTERS to R.string.look_tiles_posters, nl.boschtv.tv.data.Tiles.WIDE_SELECTED to R.string.look_tiles_selected,
+                            nl.boschtv.tv.data.Tiles.ALL_WIDE to R.string.look_tiles_all).forEach { (t, label) ->
+                            Pill(stringResource(label), { scope.launch { c.prefs.setLook(look.copy(tiles = t)) } }, selected = true, primary = look.tiles == t)
+                        }
+                    }
+                    Text(stringResource(R.string.look_tiles_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                    if (look.allWide) {
+                        Text(stringResource(R.string.look_size), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(R.string.size_small, R.string.size_medium, R.string.size_large).forEachIndexed { i, label ->
+                                Pill(stringResource(label), { scope.launch { c.prefs.setLook(look.copy(wideSize = i)) } }, selected = true, primary = look.wideSize == i)
+                            }
+                        }
+                    }
                 }
                 Section.DATA -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

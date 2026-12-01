@@ -493,15 +493,16 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
 
 /**
  * The wide picture of a title: TMDB's key art (its backdrop with the title in it) when there is one;
- * otherwise the backdrop without text with the title logo laid on it at the bottom left, over a soft dark
- * fade, where the services put it; without a logo, the name in text there.
+ * otherwise a backdrop without text (another one than the big picture above the rows, when TMDB has two)
+ * with the title logo laid on it at the bottom left, over a soft dark fade, where the services put it.
  */
 @Composable
 fun KeyArt(card: Card, modifier: Modifier = Modifier) {
     val prefetch = rememberContainer().prefetch
     val filled by prefetch.filled.collectAsState()
     val c = filled[card.key] ?: card
-    // Not known yet: Home asks TMDB for the selected tile anyway (Prefetch), and it shows up here when it comes.
+    // Not known yet: asked at TMDB once (Prefetch), and shown here when it comes in.
+    LaunchedEffect(card.key) { if (c.keyArt == null) prefetch.needArt(card.key) }
     val art = c.keyArt?.takeIf { it.isNotBlank() }
     Box(modifier.fillMaxSize().background(Ink.Surface)) {
         // Underneath, the poster that was just on screen (already loaded): never an empty tile while the wide
@@ -511,7 +512,8 @@ fun KeyArt(card: Card, modifier: Modifier = Modifier) {
             FadeInArt(art, c.title)
             return@Box
         }
-        FadeInArt(c.backdrop ?: return@Box, c.title)
+        // A second backdrop when there is one: the big picture above the rows already shows the first.
+        FadeInArt(c.altBackdrop?.takeIf { it.isNotBlank() } ?: c.backdrop ?: return@Box, c.title)
         // No logo: the picture alone. The title stands large above the row already, and some backdrops have
         // it written in them, so a name in text here could say it twice.
         val logo = c.logo?.takeIf { it.isNotBlank() } ?: return@Box
@@ -521,6 +523,21 @@ fun KeyArt(card: Card, modifier: Modifier = Modifier) {
             modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.55f).fillMaxHeight(0.36f))
     }
 }
+
+/** A tile in a row of all-wide tiles (Settings › Look): the title's wide picture, at one of three sizes. */
+@Composable
+fun WideArtCard(card: Card, onClick: () -> Unit, width: Dp, height: Dp, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true) {
+    Tile(onClick, modifier.size(width, height), onFocus = onFocus, scale = 1f, ring = false) {
+        Box(Modifier.fillMaxSize()) {
+            KeyArt(card)
+            if (badge && card.isNew) Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
+                modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
+        }
+    }
+}
+
+/** Width and height of an all-wide tile for [size] 0 small, 1 medium, 2 large. */
+fun allWideSize(size: Int): Pair<Dp, Dp> = when (size) { 0 -> 200.dp to 113.dp; 2 -> 284.dp to 160.dp; else -> 236.dp to 133.dp }
 
 /** A picture that fades in once it has loaded (instead of popping in over what is under it). */
 @Composable
@@ -851,20 +868,25 @@ fun CardRow(
         // nothing to its left, and past the last card comes the first again; once round, left goes back
         // across that seam. Ranked rows (Top 10, Popular) keep their ends, and so do short rows, so a card
         // never shows twice at once.
+        val look = LocalLook.current
+        // Plain poster rows can show all-wide tiles instead (Settings › Look, a try-out).
+        val allWide = look.allWide && row.style == RowStyle.POSTER
+        val (awW, awH) = allWideSize(look.wideSize)
         val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
-            row.cards.size >= if (row.style == RowStyle.WIDE) 5 else 8
+            row.cards.size >= if (row.style == RowStyle.WIDE || allWide) 5 else 8
         val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
         val framed = row.style != RowStyle.SERVICES
         val wide = row.style == RowStyle.WIDE
         val top = row.style == RowStyle.TOP
         // The wide look (Settings, a try-out): in a plain poster row the selected tile turns wide.
-        val widen = LocalLook.current.wideFocus && row.style == RowStyle.POSTER
-        val tileW = when { wide -> WIDE_W; top -> RANK_W; else -> POSTER_W }
-        RingRow(cycle, loops, tileW, if (wide) WIDE_H else POSTER_H, ROW_PAD_TOP.dp, framed, inset = if (top) RANK_INSET else 0.dp,
+        val widen = look.wideFocus && row.style == RowStyle.POSTER
+        val tileW = when { wide -> WIDE_W; top -> RANK_W; allWide -> awW; else -> POSTER_W }
+        val tileH = when { wide -> WIDE_H; allWide -> awH; else -> POSTER_H }
+        RingRow(cycle, loops, tileW, tileH, ROW_PAD_TOP.dp, framed, inset = if (top) RANK_INSET else 0.dp,
             ringW = if (widen) FOCUS_WIDE_W else tileW) { ring ->
         // The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles
         // whose pictures are only asked for when they come on screen.
-        FetchAhead(ring, row, wide, widen)
+        FetchAhead(ring, row, wide, widen || allWide)
         // The poster of a Top 10 tile stops at the ring; its numeral stands left of it.
         WithPivot(if (top) EDGE + RANK_INSET else EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
@@ -889,8 +911,8 @@ fun CardRow(
                         val entry = m.ringEntry(ring, pos, restore)
                         if (i == row.cards.size) {
                             var on by remember { mutableStateOf(false) }
-                            val w = if (widen && on) FOCUS_WIDE_W else POSTER_W
-                            Tile(onMore ?: {}, entry.size(w, POSTER_H).focusRing(false).onFocusChanged { on = it.isFocused || it.hasFocus }, onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
+                            val w = when { allWide -> awW; widen && on -> FOCUS_WIDE_W; else -> POSTER_W }
+                            Tile(onMore ?: {}, entry.size(w, if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged { on = it.isFocused || it.hasFocus }, onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(stringResource(R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                                 }
@@ -906,7 +928,8 @@ fun CardRow(
                                 RankNumeral(i + 1, Modifier.align(Alignment.BottomStart))
                                 PosterCard(c, { onClick(c) }, Modifier.align(Alignment.CenterEnd).then(entry), onFocus = focused, framed = framed)
                             }
-                            else -> PosterCard(c, { onClick(c) }, entry, onFocus = focused, badge = showNew, framed = framed, wideOnFocus = widen)
+                            else -> if (allWide) WideArtCard(c, { onClick(c) }, awW, awH, entry, onFocus = focused, badge = showNew)
+                                else PosterCard(c, { onClick(c) }, entry, onFocus = focused, badge = showNew, framed = framed, wideOnFocus = widen)
                         }
                     }
                     if (loops) {

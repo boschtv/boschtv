@@ -264,7 +264,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
-    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "", val keyArt: String = "")
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "", val keyArt: String = "", val alt: String = "")
 
     /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
     private suspend fun fetch(key: String): Found? {
@@ -286,12 +286,18 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
                 english = runCatching { item("$type/${m.groupValues[2]}?language=en-US")?.str("overview") }.getOrNull()?.takeIf { it.isNotBlank() }
             }
         }
+        // Backdrops without text only (TMDB marks those with no language). TMDB's own main backdrop counts only
+        // when it is not one of the ones with text in it; with none at all, the provider's picture is used.
+        val backdrops = o.obj("images")?.list("backdrops")?.mapNotNull { it.asObj() }.orEmpty()
+        val textless = backdrops.filter { it.str("iso_639_1") == null }.mapNotNull { it.str("file_path")?.takeIf { p -> p.isNotBlank() } }
+        val main = textless.firstOrNull() ?: o.str("backdrop_path")?.takeIf { p ->
+            p.isNotBlank() && backdrops.none { it.str("file_path") == p && it.str("iso_639_1") != null }
+        }
         return Found(
             key = key,
             poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl).orEmpty(),
-            backdrop = (o.obj("images")?.list("backdrops")?.mapNotNull { it.asObj() }
-                ?.firstNotNullOfOrNull { b -> b.str("file_path")?.takeIf { b.str("iso_639_1") == null && it.isNotBlank() } }
-                ?: o.str("backdrop_path")?.takeIf { it.isNotBlank() })?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            backdrop = main?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            alt = textless.firstOrNull { it != main }?.let { "https://image.tmdb.org/t/p/w780$it" }.orEmpty(),
             logo = titleLogo(o.obj("images")?.list("logos").orEmpty().mapNotNull { it.asObj() }, lang, englishOk = sameName(o, lang)),
             keyArt = keyArt(o.obj("images")?.list("backdrops").orEmpty().mapNotNull { it.asObj() }, lang, englishOk = sameName(o, lang)),
             genres = tmdbGenres(o.list("genres").mapNotNull { it.asObj()?.long("id") }),
@@ -305,7 +311,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     private suspend fun store(found: List<Found>): Int {
         if (found.isEmpty()) return 0
         val at = System.currentTimeMillis()
-        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, f.logo, f.keyArt, at) } }
+        db.withTransaction { found.forEach { f -> db.catalog().setTmdb(f.key, f.poster, f.backdrop, f.genres, f.plot, f.locale, f.english, f.runtime, f.logo, f.keyArt, f.alt, at) } }
         return found.size
     }
 

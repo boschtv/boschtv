@@ -287,8 +287,15 @@
     <string name="previews_sound">Vorschauen mit Ton</string>
     <string name="look">Darstellung</string>
     <string name="look_glow">Leuchten um die ausgewählte Kachel</string>
-    <string name="look_wide">Ausgewählte Kachel wird breit (Test)</string>
-    <string name="look_wide_hint">In Posterreihen zeigt die Kachel, auf der du stehst, ihr breites Bild mit dem Titel.</string>
+    <string name="look_tiles">Kacheln in Posterreihen</string>
+    <string name="look_tiles_posters">Poster</string>
+    <string name="look_tiles_selected">Breit, wenn ausgewählt</string>
+    <string name="look_tiles_all">Alle breit</string>
+    <string name="look_tiles_hint">Breite Kacheln zeigen das Bild des Titels mit dem Namen darin, von TMDB.</string>
+    <string name="look_size">Größe breiter Kacheln</string>
+    <string name="size_small">Klein</string>
+    <string name="size_medium">Mittel</string>
+    <string name="size_large">Groß</string>
     <string name="skip_intro">Intro überspringen</string>
     <string name="skip_recap">Rückblick überspringen</string>
     <!-- Profile -->

@@ -3,6 +3,7 @@ package nl.boschtv.tv.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -48,7 +49,8 @@ class Prefs(private val context: Context) {
         val PREVIEWS = booleanPreferencesKey("previews")
         val PREVIEW_SOUND = booleanPreferencesKey("preview_sound")
         val LOOK_GLOW = booleanPreferencesKey("look_glow")
-        val LOOK_WIDE = booleanPreferencesKey("look_wide_focus")
+        val LOOK_TILES = stringPreferencesKey("look_tiles")
+        val LOOK_WIDE_SIZE = intPreferencesKey("look_wide_size")
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
@@ -135,9 +137,17 @@ class Prefs(private val context: Context) {
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
 
-    /** How the rows look: the glow around the selected tile (on by default), the wide selected tile (a try-out, off). */
-    val look: Flow<Look> = context.store.data.map { Look(it[K.LOOK_GLOW] ?: true, it[K.LOOK_WIDE] ?: false) }.distinctUntilChanged()
-    suspend fun setLook(look: Look) = context.store.edit { it[K.LOOK_GLOW] = look.glow; it[K.LOOK_WIDE] = look.wideFocus }
+    /** How the rows look (try-outs, all off by default): the glow, the tiles in poster rows, the size of wide tiles. */
+    val look: Flow<Look> = context.store.data.map {
+        Look(
+            glow = it[K.LOOK_GLOW] ?: false,
+            tiles = it[K.LOOK_TILES]?.let { t -> runCatching { Tiles.valueOf(t) }.getOrNull() } ?: Tiles.POSTERS,
+            wideSize = (it[K.LOOK_WIDE_SIZE] ?: 1).coerceIn(0, 2),
+        )
+    }.distinctUntilChanged()
+    suspend fun setLook(look: Look) = context.store.edit {
+        it[K.LOOK_GLOW] = look.glow; it[K.LOOK_TILES] = look.tiles.name; it[K.LOOK_WIDE_SIZE] = look.wideSize
+    }
 
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()
@@ -243,5 +253,14 @@ class Prefs(private val context: Context) {
     }
 }
 
-/** How the rows look, chosen in Settings. [wideFocus]: the selected tile in a poster row turns wide, with its key art. */
-data class Look(val glow: Boolean = true, val wideFocus: Boolean = false)
+/** The tiles of plain poster rows: posters, posters with the selected one wide, or all wide. */
+enum class Tiles { POSTERS, WIDE_SELECTED, ALL_WIDE }
+
+/**
+ * How the rows look, chosen in Settings. [glow]: light around the selected tile. [tiles]: see [Tiles].
+ * [wideSize]: 0 small, 1 medium, 2 large, for rows of all-wide tiles.
+ */
+data class Look(val glow: Boolean = false, val tiles: Tiles = Tiles.POSTERS, val wideSize: Int = 1) {
+    val wideFocus get() = tiles == Tiles.WIDE_SELECTED
+    val allWide get() = tiles == Tiles.ALL_WIDE
+}

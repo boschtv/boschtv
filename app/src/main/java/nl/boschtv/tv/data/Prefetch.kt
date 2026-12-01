@@ -37,6 +37,11 @@ class Prefetch(
     val posters: StateFlow<Map<String, String>> = _posters
 
     private val posterless = Channel<List<String>>(Channel.UNLIMITED)
+    private val artless = Channel<String>(Channel.UNLIMITED)
+    private val askedArt = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** A wide tile on screen whose key art is not known yet: looked up at TMDB, once; shown via [filled]. */
+    fun needArt(key: String) { if (askedArt.add(key)) artless.trySend(key) }
     private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** Tiles on screen without a poster: looked up at TMDB right away, each once, so they do not stay blank. */
@@ -53,6 +58,15 @@ class Prefetch(
                 runCatching { trends.lookUpOne(key) }
                 val poster = runCatching { catalog.title(key)?.toCard()?.poster }.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
                 _posters.update { it + (key to poster) }
+            }
+        }
+        scope.launch(Dispatchers.IO) {
+            for (key in artless) {
+                Watching.awaitIdle()
+                if (runCatching { trends.lookUpOne(key) }.getOrDefault(false)) {
+                    val card = catalog.title(key)?.toCard() ?: continue
+                    _filled.update { (if (it.size > 300) emptyMap() else it) + (key to card) }
+                }
             }
         }
         scope.launch(Dispatchers.IO) {
