@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -62,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.tv.material3.Border
@@ -155,7 +155,9 @@ fun Modifier.focusRing(on: Boolean, radius: Dp = CORNER): Modifier {
     LocalRingHost.current?.let { host -> return hostedRing(host) }
     var focused by remember { mutableStateOf(false) }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (focused) 1f else 0f, tween(120), label = "ring")
+    val tint = LocalPageTint.current
     return onFocusChanged { focused = it.isFocused || it.hasFocus }.drawWithContent {
+        if (alpha > 0f) drawGlow(androidx.compose.ui.geometry.Offset.Zero, size, radius.toPx(), glowOf(tint.value), alpha)
         drawContent()
         if (alpha > 0f) {
             val o = (RING_GAP + RING_W / 2).toPx()
@@ -221,7 +223,13 @@ val LocalRingHost = androidx.compose.runtime.staticCompositionLocalOf<RingHost?>
 fun RingHostBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val host = remember { RingHost() }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (host.visible) 1f else 0f, tween(120), label = "hostRing")
+    val tint = LocalPageTint.current
     Box(modifier.onGloballyPositioned { host.origin = it.positionInRoot() }) {
+        // The glow goes under the tiles, the ring over them.
+        Box(Modifier.matchParentSize().drawBehind {
+            if (alpha > 0f) drawGlow(androidx.compose.ui.geometry.Offset(host.x.value, host.y.value),
+                androidx.compose.ui.geometry.Size(host.w.value, host.h.value), CORNER.toPx(), glowOf(tint.value), alpha)
+        })
         CompositionLocalProvider(LocalRingHost provides host) { content() }
         Box(Modifier.matchParentSize().clipToBounds().drawBehind {
             if (alpha <= 0f) return@drawBehind
@@ -292,14 +300,16 @@ fun Pill(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     primary: Boolean = false,
-    icon: ImageVector? = null,
+    icon: Sym? = null,
     height: Dp = 32.dp,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(Shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        glow = FocusGlow,
         colors = ClickableSurfaceDefaults.colors(
             containerColor = when { primary -> Ink.Accent; selected -> Ink.SurfaceHi; else -> Color.Transparent },
             focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
@@ -307,7 +317,7 @@ fun Pill(
         ),
     ) {
         Row(Modifier.padding(horizontal = if (text.isEmpty()) 8.dp else 14.dp).height(height), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, contentDescription = text.ifEmpty { null }, modifier = Modifier.size(18.dp))
+            if (icon != null) Icon(icon.vector(focused), contentDescription = text.ifEmpty { null }, modifier = Modifier.size(18.dp))
             if (icon != null && text.isNotEmpty()) Box(Modifier.width(8.dp))
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
@@ -317,21 +327,29 @@ fun Pill(
 /** What is not under the remote sits on a faint white wash, so it reads on any picture behind it. */
 private val Wash = Color(0x24FFFFFF)
 
+/** A soft blue light under a focused button: where the remote is, seen from the sofa. */
+private val FocusGlow @Composable get() = ClickableSurfaceDefaults.glow(
+    focusedGlow = androidx.tv.material3.Glow(Ink.Accent.copy(alpha = 0.7f), 10.dp),
+    pressedGlow = androidx.tv.material3.Glow(Ink.Accent.copy(alpha = 0.7f), 6.dp),
+)
+
 /** The one labelled button of a screen (Play, Skip intro): a soft rectangle, blue until the remote is on it. */
 @Composable
 fun MainButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: Sym? = null,
     primary: Boolean = true,
-    height: Dp = 36.dp,
+    height: Dp = 34.dp,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(Shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        glow = FocusGlow,
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (primary) Ink.Accent else Wash,
             focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
@@ -339,7 +357,7 @@ fun MainButton(
         ),
     ) {
         Row(Modifier.height(height).padding(start = if (icon != null) 12.dp else 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)); Box(Modifier.width(6.dp)) }
+            if (icon != null) { Icon(icon.vector(focused), contentDescription = null, modifier = Modifier.size(19.dp)); Box(Modifier.width(6.dp)) }
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 1)
         }
     }
@@ -351,11 +369,12 @@ fun MainButton(
  */
 @Composable
 fun IconAction(
-    icon: ImageVector,
+    icon: Sym,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
+    /** Unspecified: 31 dp for a button beside the main one, 36 dp in a bar of plain ones (the player's). */
+    size: Dp = Dp.Unspecified,
     active: Boolean = false,
     pinned: Boolean = false,
     /** Just the icon, no disc behind it until the remote is on it: for a bar of many buttons over a picture. */
@@ -364,19 +383,24 @@ fun IconAction(
     caption: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // A button on a page (no size given, not plain) gets the new look; the player's buttons keep theirs.
+    val page = size == Dp.Unspecified && !plain
+    val size = if (size != Dp.Unspecified) size else if (plain) 36.dp else 31.dp
     Column(Modifier.width(size), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
             modifier = modifier.size(size).onFocusChanged { focused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(CircleShape),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
+            // The player's bar keeps how it was; the round buttons on a page grow less and get the glow.
+            scale = ClickableSurfaceDefaults.scale(focusedScale = if (page) 1.06f else 1.12f),
+            glow = if (page) FocusGlow else ClickableSurfaceDefaults.glow(),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = when { active -> Ink.Accent; plain -> Color.Transparent; else -> Wash },
                 focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
                 contentColor = Ink.Text, focusedContentColor = Ink.Bg,
             ),
         ) {
-            Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(size * if (plain) 0.62f else 0.5f)) }
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon.vector(focused || active), contentDescription = label, modifier = Modifier.size(size * when { plain -> 0.62f; page -> 0.55f; else -> 0.5f })) }
         }
         // Wider than the button it belongs to, so it is laid out without pushing the neighbours aside.
         if (caption) Text(
@@ -403,7 +427,7 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
         Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Box(Modifier.width(10.dp)) }
             Text(text, style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (selected) Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -488,7 +512,7 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
                             .border(1.5.dp, Color(0x40000000), CircleShape).padding(1.5.dp)
                             .background(Ink.Accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            Icon(Sym.Check.vector(), contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
                     } else if (p > 0f) {
                         // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
@@ -562,6 +586,39 @@ const val ROW_PAD_BOTTOM = 10
 val RING_GAP = 1.5.dp
 val RING_W = 3.dp
 
+/**
+ * The light under the focused tile: the page's own colour (taken from the picture, see rememberTint)
+ * made bright, so the glow is warm under a sunset and blue under a night scene.
+ */
+fun glowOf(tint: Color): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(tint.toArgb(), hsl)
+    // A grey picture has no colour worth showing: then the app's own soft blue.
+    if (hsl[1] < 0.18f) return Ink.AccentSoft
+    hsl[1] = hsl[1].coerceIn(0.5f, 0.85f)
+    hsl[2] = 0.62f
+    return Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+}
+
+/**
+ * A soft glow around a tile, fading out over about 22 dp: rounded rectangles of falling strength, one
+ * around the other. Cheap (ten shapes, only for the tile with focus) and the same on every Android version.
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(
+    topLeft: androidx.compose.ui.geometry.Offset, tile: androidx.compose.ui.geometry.Size, radius: Float, color: Color, alpha: Float,
+) {
+    val step = 2.2.dp.toPx()
+    for (i in 1..GLOW_STEPS) {
+        val o = step * i
+        drawRoundRect(color.copy(alpha = alpha * 0.1f * (1f - (i - 1).toFloat() / GLOW_STEPS)),
+            topLeft = androidx.compose.ui.geometry.Offset(topLeft.x - o, topLeft.y - o),
+            size = androidx.compose.ui.geometry.Size(tile.width + 2 * o, tile.height + 2 * o),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius + o))
+    }
+}
+
+private const val GLOW_STEPS = 10
+
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
 /**
  * The colour of the page behind the rows (the colour of its picture), as a state that is read while
@@ -619,6 +676,10 @@ fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: B
                     size = androidx.compose.ui.geometry.Size(end, size.height))
             }
         }) {
+        // Under the tiles: the glow around the place of the ring; the tile itself covers its middle.
+        if (framed && alpha > 0f) Box(Modifier.offset(x = x + inset, y = top).size(tileW - inset, tileH).drawBehind {
+            drawGlow(androidx.compose.ui.geometry.Offset.Zero, size, CORNER.toPx(), glowOf(tint.value), alpha)
+        })
         content(s)
         if (framed && alpha > 0f) {
             val out = RING_GAP + RING_W
@@ -797,7 +858,7 @@ fun duration(secs: Long): String = when {
  */
 @Composable
 fun NavItem(
-    label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    label: String, selected: Boolean, icon: Sym? = null,
     description: String = label, modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -813,7 +874,7 @@ fun NavItem(
     ) {
         Box(Modifier.height(34.dp).padding(horizontal = if (label.isEmpty()) 9.dp else 14.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (icon != null) androidx.tv.material3.Icon(icon, description, Modifier.size(if (label.isEmpty()) 20.dp else 17.dp))
+                if (icon != null) androidx.tv.material3.Icon(icon.vector(focused), description, Modifier.size(if (label.isEmpty()) 20.dp else 17.dp))
                 if (label.isNotEmpty()) Text(label, style = if (selected) MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else MaterialTheme.typography.titleMedium, maxLines = 1)
             }
             // A short underline under the word marks the page you are on.

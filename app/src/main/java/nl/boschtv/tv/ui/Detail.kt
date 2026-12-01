@@ -29,14 +29,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -154,8 +146,18 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 when { inRows && titleLines > 1 -> 174.dp; inRows -> 134.dp; titleLines > 1 -> 344.dp; else -> 304.dp }, label = "header")
             Box(Modifier.fillMaxWidth().height(headerHeight).clipToBounds()) {
                 Column(Modifier.padding(start = EDGE, top = 40.dp).fillMaxWidth(0.52f).wrapContentHeight(Alignment.Top, unbounded = true), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val eyebrow = (listOf(stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series).uppercase()) + Service.of(t.services).take(2).map { it.label.uppercase() }).joinToString(" · ")
-                    Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
+                    // Small labels: what it is and where from in one ("Series · Videoland"), the picture
+                    // qualities the provider has it in (4K, Dolby Vision), and New.
+                    val kind = stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series)
+                    val newLabel = stringResource(R.string.label_new)
+                    val labels = remember(t) {
+                        buildList {
+                            add(kindAndService(kind, Service.of(t.services).take(2).map { it.label }))
+                            addAll(qualityLabels(c.catalog.versions(t).map { it.label }))
+                            if (t.toCard().isNew) add(LabelSpec(newLabel, LabelKind.NEW))
+                        }
+                    }
+                    Labels(labels, Modifier.padding(bottom = 2.dp))
                     TitleOrLogo(t.name, t.tLogo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = if (it == 0) 2 else it })
                     val seasons = episodes.map { it.season }.distinct().size
                     MetaLine(listOfNotNull(
@@ -181,8 +183,8 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                             val p = progress["m:${t.key}"]?.takeIf { !it.finished && it.positionMs > 0 }
                             val left = p?.let { (it.durationMs - it.positionMs) / 60_000 }
                             MainButton(if (p != null) stringResource(R.string.continue_left, duration(left!! * 60)) else stringResource(R.string.play), { Playback.title(ctx, t.key) },
-                                Modifier.focusRequester(playFocus), icon = Icons.Rounded.PlayArrow)
-                            if (p != null) IconAction(Icons.Rounded.Replay, stringResource(R.string.from_start), { Playback.title(ctx, t.key, restart = true) })
+                                Modifier.focusRequester(playFocus), icon = Sym.PlayArrow)
+                            if (p != null) IconAction(Sym.Replay, stringResource(R.string.from_start), { Playback.title(ctx, t.key, restart = true) })
                             c.catalog.versions(t).drop(1).forEach { v ->
                                 MainButton(versionLabel(v.label), { Playback.title(ctx, t.key, streamId = v.streamId, container = v.container) }, primary = false)
                             }
@@ -196,7 +198,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                                 else -> stringResource(R.string.play_ep, r.first.season, r.first.number)
                             }
                             MainButton(label, { if (r != null) Playback.title(ctx, t.key, episodeId = r.first.id) else if (!loading) attempt++ }, Modifier.focusRequester(playFocus),
-                                icon = Icons.Rounded.PlayArrow)
+                                icon = Sym.PlayArrow)
                             // A sharper listing in the same language ("4K"): the same episode from there. Play above stays the regular one.
                             if (r != null) c.catalog.versions(t).drop(1).forEach { v ->
                                 MainButton(versionLabel(v.label), { Playback.title(ctx, t.key, episodeId = r.first.id, listing = v.streamId) }, primary = false)
@@ -204,11 +206,11 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         }
                         // Only when there is one: from the provider, or TMDB's official trailer.
                         trailer?.let { id ->
-                            IconAction(Icons.Rounded.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.backdrop() ?: t.poster) })
+                            IconAction(Sym.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.backdrop() ?: t.poster) })
                         }
-                        IconAction(if (inList) Icons.Rounded.Check else Icons.Rounded.Add, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
-                        IconAction(Icons.Rounded.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)
-                        IconAction(Icons.Rounded.ThumbDown, stringResource(R.string.dislike), { scope.launch { liked = if (liked == false) null else false; c.library.rate(t.key, liked) } }, active = liked == false)
+                        IconAction(if (inList) Sym.BookmarkAdded else Sym.BookmarkAdd, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
+                        IconAction(Sym.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)
+                        IconAction(Sym.ThumbDown, stringResource(R.string.dislike), { scope.launch { liked = if (liked == false) null else false; c.library.rate(t.key, liked) } }, active = liked == false)
                     }
                 }
             }

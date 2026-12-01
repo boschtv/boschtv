@@ -12,11 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -99,12 +94,12 @@ fun SettingsScreen(focus: FocusRequester) {
                     var forgetting by remember { mutableStateOf<Int?>(null) }
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (sub in subs) if (sub.id != c.subscription) {
-                            Pill(stringResource(R.string.switch_to, sub.label), { scope.launch { c.switchTo(sub.id) } }, selected = true, icon = Icons.Rounded.SwapHoriz)
+                            Pill(stringResource(R.string.switch_to, sub.label), { scope.launch { c.switchTo(sub.id) } }, selected = true, icon = Sym.SwapHoriz)
                             Pill(if (forgetting == sub.id) stringResource(R.string.sure_again) else stringResource(R.string.forget), {
                                 if (forgetting == sub.id) scope.launch { c.forget(sub.id); forgetting = null } else forgetting = sub.id
                             }, selected = true, primary = forgetting == sub.id)
                         }
-                        Pill(stringResource(R.string.add_subscription), { c.adding.value = true }, selected = true, icon = Icons.Rounded.Add)
+                        Pill(stringResource(R.string.add_subscription), { c.adding.value = true }, selected = true, icon = Sym.Add)
                     }
                 }
                 Section.CATALOG -> {
@@ -129,7 +124,7 @@ fun SettingsScreen(focus: FocusRequester) {
                     // Your language: kept, with English as fallback; every other language is left out.
                     var choosing by remember { mutableStateOf(false) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Pill(content.home.title(), { choosing = !choosing }, selected = true, icon = if (choosing) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore)
+                        Pill(content.home.title(), { choosing = !choosing }, selected = true, icon = if (choosing) Sym.ExpandLess else Sym.ExpandMore)
                         Column {
                             Text(stringResource(R.string.content_language), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
                             Text(stringResource(R.string.other_langs_left_out), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)

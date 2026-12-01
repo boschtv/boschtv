@@ -31,7 +31,6 @@ compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = 
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
-compose-material-icons = { group = "androidx.compose.material", name = "material-icons-extended" }
 
 tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvCompose" }
 

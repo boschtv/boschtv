@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.rounded.Search
 import nl.boschtv.tv.data.db.KIND_SERIES
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import androidx.compose.ui.draw.clip
@@ -110,13 +109,14 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
             tween(if (visible) 220 else 120), label = "heroText")
         val card = shown
         if (card != null) Column(Modifier.alpha(textAlpha).padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val eyebrow = buildList {
-                if (card.isNew) add(Texts.get(R.string.label_new))
-                val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
-                if (inCinema) add(Texts.get(R.string.label_cinema)) else if (showService) Service.of(card.services).firstOrNull()?.let { add(it.label.uppercase()) }
-                add(card.kindLabel.uppercase())
-            }.joinToString(" · ")
-            Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
+            // Small labels: what it is and where from in one ("Movie · Netflix"), then In cinemas and New.
+            val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
+            val service = if (!inCinema && showService) Service.of(card.services).firstOrNull()?.label else null
+            Labels(buildList {
+                add(kindAndService(card.kindLabel, listOfNotNull(service)))
+                if (inCinema) add(LabelSpec(Texts.get(R.string.label_cinema)))
+                if (card.isNew) add(LabelSpec(Texts.get(R.string.label_new), LabelKind.NEW))
+            }, Modifier.padding(bottom = 2.dp))
             // A title that needs two lines leaves room for less description, so nothing runs into the rows below.
             var titleLines by remember(card.key) { mutableStateOf(1) }
             TitleOrLogo(card.title, card.logo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = it })
