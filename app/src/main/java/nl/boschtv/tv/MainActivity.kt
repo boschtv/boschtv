@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             BoschTheme {
                 val look by rememberContainer().prefs.look.collectAsState(nl.boschtv.tv.data.Look())
+                nl.boschtv.tv.ui.GlowTint.enabled = look.glow
                 androidx.compose.runtime.CompositionLocalProvider(nl.boschtv.tv.ui.LocalLook provides look) { Root(deepLink) { deepLink = null } }
             }
         }
