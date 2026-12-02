@@ -8,6 +8,7 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.EpisodeCopy
+import nl.boschtv.tv.core.FileInfo
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.Service
@@ -215,7 +216,7 @@ class Catalog(
                 val e = raw.asObj() ?: return@forEach
                 if (found != null || (e.int("season") ?: seasonHint) != season || e.int("episode_num") != number) return@forEach
                 val id = e.str("id") ?: return@forEach
-                found = EpisodeCopy(listing, id, e.str("container_extension"), e.obj("info")?.int("bitrate") ?: 0)
+                found = EpisodeCopy(listing, id, e.str("container_extension"), e.obj("info")?.int("bitrate") ?: 0, FileInfo.of(e.obj("info")))
             }
         }
         when (val eps = root.map["episodes"]) {
@@ -223,6 +224,11 @@ class Catalog(
             is List<*> -> eps.forEachIndexed { i, v -> look(i + 1, v) }
         }
         return found
+    }
+
+    /** What the provider says about a film's file [streamId] (resolution, codec, HDR, weight); null when nothing. */
+    suspend fun movieFile(streamId: Long): FileInfo? = withContext(Dispatchers.IO) {
+        runCatching { FileInfo.of(client.obj(prefs.source(), "get_vod_info", "vod_id" to streamId.toString())?.obj("info")) }.getOrNull()
     }
 
     /* ---------- detail ---------- */

@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -443,10 +444,11 @@ fun IconAction(
 
 /** One line in a list (a subtitle or audio track, a channel list, an action): a row with a tick on the one that is on. */
 @Composable
-fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, detail: String? = null) {
+    val h = if (detail.isNullOrBlank()) 38.dp else 56.dp
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(38.dp),
+        modifier = modifier.fillMaxWidth().height(h),
         shape = ClickableSurfaceDefaults.shape(Shape),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         colors = ClickableSurfaceDefaults.colors(
@@ -454,9 +456,14 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
             contentColor = if (selected) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg,
         ),
     ) {
-        Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(h).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Box(Modifier.width(10.dp)) }
-            Text(text, style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text(text, style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // What it is underneath, smaller: "1080p · HEVC · 3.1 Mbps".
+                if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer { alpha = 0.75f })
+            }
             if (selected) Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }

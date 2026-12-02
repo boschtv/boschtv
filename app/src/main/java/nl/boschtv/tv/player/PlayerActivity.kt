@@ -85,7 +85,8 @@ import nl.boschtv.tv.ui.MainButton
 import java.util.Locale
 
 /** [folded]: not in the viewer's languages, so it sits behind "More languages" until asked for. */
-data class TrackOption(val label: String, val selected: Boolean, val folded: Boolean = false, val select: () -> Unit)
+/** [detail]: a second, smaller line, what the file is ("1080p · HEVC · 3.1 Mbps"). */
+data class TrackOption(val label: String, val selected: Boolean, val folded: Boolean = false, val detail: String? = null, val select: () -> Unit)
 
 /** Observable state of the film/series player. */
 class VodUi {
@@ -347,13 +348,43 @@ class PlayerActivity : ComponentActivity() {
      * stays the choice for the series (also on its page). A film: any of its files. Either way the switch
      * happens where you are, at the same moment in the episode or film.
      */
+    /**
+     * What each version's file is (resolution, codec, HDR, weight), by stream id for a film and by listing for
+     * a series ([fileFor]: the episode it was asked for). Asked from the provider once the list is shown.
+     */
+    private val files = HashMap<Long, nl.boschtv.tv.core.FileInfo>()
+    private var fileFor: String? = null
+    private var filesJob: kotlinx.coroutines.Job? = null
+
+    /** The details of all versions for the film or the current episode, in the background; the list is redrawn when they arrive. */
+    private fun askFiles(t: TitleEntity, all: List<nl.boschtv.tv.data.Version>) {
+        val forWhat = if (t.kind == KIND_MOVIE) t.key else episode?.id ?: return
+        if (forWhat == fileFor) return
+        fileFor = forWhat; files.clear(); filesJob?.cancel()
+        filesJob = lifecycleScope.launch {
+            if (t.kind == KIND_MOVIE) all.forEach { v -> c.catalog.movieFile(v.streamId)?.let { files[v.streamId] = it } }
+            else {
+                val ep = episode ?: return@launch
+                val got = copies ?: runCatching { c.catalog.episodeCopies(ep) }.getOrNull()
+                got?.forEach { cp -> cp.file?.let { files[if (cp.listing == 0L) t.sourceId else cp.listing] = it } }
+            }
+            if (fileFor == forWhat && files.isNotEmpty()) showVersions()
+        }
+    }
+
+    /** What a version's file is, leaving out what its name already says (no "4K" under "4K"). */
+    private fun fileLine(name: String, f: nl.boschtv.tv.core.FileInfo?): String? =
+        f?.describe()?.split(" · ")?.filter { p -> !name.contains(p, ignoreCase = true) }?.joinToString(" · ")?.ifBlank { null }
+
     private fun showVersions() {
         val t = title ?: return
         val all = c.catalog.allVersions(t)
         if (all.size < 2) { ui.versions = emptyList(); return }
+        askFiles(t, all)
         val names = nl.boschtv.tv.ui.versionNames(all, series = t.kind != KIND_MOVIE)
+        val lines = names.mapIndexed { i, n -> fileLine(n, files[all[i].streamId]) }
         ui.versions = if (t.kind == KIND_MOVIE) all.mapIndexed { i, v ->
-            TrackOption(names[i], v.streamId == streamId, select = {
+            TrackOption(names[i], v.streamId == streamId, detail = lines[i], select = {
                 if (v.streamId != streamId) {
                     streamId = v.streamId; container = v.container
                     val at = player.currentPosition
@@ -363,7 +394,7 @@ class PlayerActivity : ComponentActivity() {
             })
         } else all.mapIndexed { i, v ->
             val listing = if (i == 0) null else v.streamId
-            TrackOption(names[i], listing == chosen, select = {
+            TrackOption(names[i], listing == chosen, detail = lines[i], select = {
                 val ep = episode
                 if (listing != chosen && ep != null) {
                     chosen = listing
@@ -873,7 +904,7 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
             item { Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = if (top) 0.dp else 16.dp, bottom = 6.dp)) }
             items(shown.size) { i ->
                 val o = shown[i]
-                ChoiceRow(o.label, o.selected, { o.select(); ui.tracksOpen = false }, if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)
+                ChoiceRow(o.label, o.selected, { o.select(); ui.tracksOpen = false }, if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier, detail = o.detail)
             }
             val hidden = all.size - shown.size
             if (hidden > 0) item { ChoiceRow(stringResource(R.string.more_languages, hidden), false, onOpen) }
