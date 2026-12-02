@@ -5,7 +5,7 @@ package nl.boschtv.tv.core
  * category, per quality), each with its own files, often on different servers. [listing] is the series
  * id it came from; [kbps] is 0 when the provider does not say how heavy the file is.
  */
-data class EpisodeCopy(val listing: Long, val id: String, val container: String?, val kbps: Int)
+data class EpisodeCopy(val listing: Long, val id: String, val container: String?, val kbps: Int, val file: FileInfo? = null)
 
 object Copies {
     /**
