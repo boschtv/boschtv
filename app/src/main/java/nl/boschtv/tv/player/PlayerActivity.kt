@@ -7,6 +7,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import nl.boschtv.tv.ui.Texts
+import nl.boschtv.tv.ui.versionLabel
 import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
@@ -109,6 +110,8 @@ class VodUi {
     var tracksOpen by mutableStateOf(false)
     var audio by mutableStateOf<List<TrackOption>>(emptyList())
     var text by mutableStateOf<List<TrackOption>>(emptyList())
+    /** The title's versions (a series' sharper listing, "4K"; a film's other files): switched to on the spot. */
+    var versions by mutableStateOf<List<TrackOption>>(emptyList())
     /** After skipping, left/right keep skipping until Up or Down goes to the buttons (as in the big streaming apps). */
     var seeking by mutableStateOf(false)
     /** Intro, recap and credits of the current episode, from TheIntroDB; null when unknown. */
@@ -255,7 +258,7 @@ class PlayerActivity : ComponentActivity() {
                 val ep = episode
                 if (unproven && back != null && ep != null) {
                     unproven = false; previous = null
-                    copy?.let { triedCopies += it.id; if (it.listing == chosen) chosen = null }   // this TV cannot show it: not for the next episodes either
+                    copy?.let { triedCopies += it.id; if (it.listing == chosen) chosen = null }; showVersions()   // this TV cannot show it: not for the next episodes either
                     Playback.lighter.remove(seasonKey(ep))
                     copy = back.takeIf { it.id != ep.id }
                     ui.notice = null
@@ -316,7 +319,9 @@ class PlayerActivity : ComponentActivity() {
         title = t
         ui.image = t.backdrop() ?: t.poster
         val restart = intent.getBooleanExtra(Playback.RESTART, false)
-        chosen = intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L }
+        // Started with a listing, or else the one chosen for this series before (its page, or this player).
+        chosen = (intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L } ?: Playback.Quality.of(this, key))
+            ?.takeIf { id -> c.catalog.versions(t).drop(1).any { it.streamId == id } }
         if (t.kind == KIND_MOVIE) {
             val saved = c.library.progress(ContentIds.movie(t.key))
             // The version watched last time, as long as the provider still has it (another provider numbers them differently).
@@ -325,6 +330,7 @@ class PlayerActivity : ComponentActivity() {
             container = intent.getStringExtra(Playback.CONTAINER) ?: saved?.container?.takeIf { savedStream == streamId } ?: t.container
             ui.title = t.name; ui.subtitle = t.year?.toString(); ui.plot = t.lPlot ?: t.dPlot ?: t.pPlot
             start(c.prefs.source().movie(streamId, container), if (restart || saved?.finished == true) 0 else saved?.positionMs ?: 0)
+            showVersions()
         } else {
             if (c.catalog.episodes(key).isEmpty()) c.catalog.detail(key, maxAgeMs = 0)
             val wanted = intent.getStringExtra(Playback.EPISODE)?.let { c.catalog.episode(it) }
@@ -333,6 +339,41 @@ class PlayerActivity : ComponentActivity() {
                 wanted to if (restart || p?.finished == true) 0L else p?.positionMs ?: 0L
             } else c.library.resumePoint(key) ?: return finish()
             startEpisode(ep, if (restart) 0 else pos)
+            showVersions()
+        }
+    }
+
+    /**
+     * The choice of version in the subtitles panel. A series: its regular listing or a sharper one, which then
+     * stays the choice for the series (also on its page). A film: any of its files. Either way the switch
+     * happens where you are, at the same moment in the episode or film.
+     */
+    private fun showVersions() {
+        val t = title ?: return
+        val all = c.catalog.versions(t)
+        if (all.size < 2) { ui.versions = emptyList(); return }
+        ui.versions = if (t.kind == KIND_MOVIE) all.map { v ->
+            TrackOption(versionLabel(v.label), v.streamId == streamId, select = {
+                if (v.streamId != streamId) {
+                    streamId = v.streamId; container = v.container
+                    val at = player.currentPosition
+                    lifecycleScope.launch { start(c.prefs.source().movie(v.streamId, v.container), at) }
+                    showVersions()
+                }
+            })
+        } else all.mapIndexed { i, v ->
+            val listing = if (i == 0) null else v.streamId
+            TrackOption(if (i == 0) Texts.get(R.string.version_regular) else versionLabel(v.label), listing == chosen, select = {
+                val ep = episode
+                if (listing != chosen && ep != null) {
+                    chosen = listing
+                    Playback.Quality.choose(this, t.key, listing)
+                    Playback.lighter.remove(seasonKey(ep))
+                    val at = player.currentPosition
+                    lifecycleScope.launch { startEpisode(ep, at) }
+                    showVersions()
+                }
+            })
         }
     }
 
@@ -724,7 +765,8 @@ private fun VodScreen(
                         }
                         // A series: straight to its episode list (the page under the player).
                         if (ui.episodes) IconAction(Sym.List, stringResource(R.string.episodes), onClose, plain = true)
-                        if (ui.text.isNotEmpty() || ui.audio.size > 1) IconAction(Sym.Subtitles, stringResource(R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
+                        if (ui.text.isNotEmpty() || ui.audio.size > 1 || ui.versions.size > 1) IconAction(Sym.Subtitles,
+                            stringResource(if (ui.versions.size > 1) R.string.subs_audio_version else R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
                     }
                 }
             }
@@ -836,8 +878,11 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
             val hidden = all.size - shown.size
             if (hidden > 0) item { ChoiceRow(stringResource(R.string.more_languages, hidden), false, onOpen) }
         }
-        section(R.string.subtitles, ui.text, allText, { allText = true }, top = true, focusFirst = true)
-        section(R.string.audio, ui.audio, allAudio, { allAudio = true }, top = ui.text.isEmpty(), focusFirst = ui.text.isEmpty())
+        val hasVersions = ui.versions.size > 1
+        if (hasVersions) section(R.string.version, ui.versions, true, {}, top = true, focusFirst = true)
+        section(R.string.subtitles, ui.text, allText, { allText = true }, top = !hasVersions, focusFirst = !hasVersions)
+        // One audio track is no choice: not listed (the panel may be open for the version alone).
+        section(R.string.audio, if (ui.audio.size > 1) ui.audio else emptyList(), allAudio, { allAudio = true }, top = !hasVersions && ui.text.isEmpty(), focusFirst = !hasVersions && ui.text.isEmpty())
     }
 }
 

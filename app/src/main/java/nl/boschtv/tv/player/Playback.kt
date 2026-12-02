@@ -33,6 +33,32 @@ object Playback {
      */
     val lighter = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Long>>()
 
+    /**
+     * The listing chosen per series (a sharper one, "4K"), remembered on this TV: every episode of the
+     * series plays from it, whether started from its page, an episode, Continue watching or the next-episode
+     * button, until the regular one is chosen again (on the series page or in the player).
+     */
+    object Quality {
+        private var prefs: android.content.SharedPreferences? = null
+        private val _chosen = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Long>>(emptyMap())
+        val chosen: kotlinx.coroutines.flow.StateFlow<Map<String, Long>> get() = _chosen
+
+        private fun load(ctx: Context): android.content.SharedPreferences = prefs ?: ctx.applicationContext
+            .getSharedPreferences("quality", Context.MODE_PRIVATE).also { p ->
+                prefs = p
+                _chosen.value = p.all.mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap()
+            }
+
+        fun of(ctx: Context, key: String): Long? { load(ctx); return _chosen.value[key] }
+
+        /** [listing] null: the series' own (regular) listing again. */
+        fun choose(ctx: Context, key: String, listing: Long?) {
+            val p = load(ctx)
+            p.edit().apply { if (listing == null) remove(key) else putLong(key, listing) }.apply()
+            _chosen.value = if (listing == null) _chosen.value - key else _chosen.value + (key to listing)
+        }
+    }
+
     /** Plays a YouTube trailer full screen inside the app (see [TrailerActivity]). */
     fun trailer(ctx: Context, youtubeId: String, name: String? = null, image: String? = null) {
         ctx.startActivity(Intent(ctx, TrailerActivity::class.java).putExtra(TrailerActivity.VIDEO, youtubeId)
@@ -40,7 +66,7 @@ object Playback {
         fade(ctx)
     }
 
-    /** [listing]: a series played from another of its listings (a sharper one), for as long as the player is open. */
+    /** [listing]: a series played from another of its listings (a sharper one); without, the one chosen in [Quality]. */
     fun title(ctx: Context, key: String, episodeId: String? = null, streamId: Long? = null, container: String? = null, restart: Boolean = false, listing: Long? = null) {
         ctx.startActivity(Intent(ctx, PlayerActivity::class.java).apply {
             putExtra(KEY, key); putExtra(EPISODE, episodeId); putExtra(RESTART, restart)
