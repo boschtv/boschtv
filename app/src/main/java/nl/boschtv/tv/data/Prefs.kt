@@ -141,7 +141,7 @@ class Prefs(private val context: Context) {
     val look: Flow<Look> = context.store.data.map {
         Look(
             glow = it[K.LOOK_GLOW] ?: false,
-            tiles = it[K.LOOK_TILES]?.let { t -> runCatching { Tiles.valueOf(t) }.getOrNull() } ?: Tiles.POSTERS,
+            tiles = it[K.LOOK_TILES]?.let { t -> runCatching { Tiles.valueOf(t) }.getOrNull() } ?: Tiles.WIDE_SELECTED,
             wideSize = (it[K.LOOK_WIDE_SIZE] ?: 1).coerceIn(0, 2),
         )
     }.distinctUntilChanged()
@@ -260,7 +260,7 @@ enum class Tiles { POSTERS, WIDE_SELECTED, ALL_WIDE }
  * How the rows look, chosen in Settings. [glow]: light around the selected tile. [tiles]: see [Tiles].
  * [wideSize]: 0 small, 1 medium, 2 large, for rows of all-wide tiles.
  */
-data class Look(val glow: Boolean = false, val tiles: Tiles = Tiles.POSTERS, val wideSize: Int = 1) {
+data class Look(val glow: Boolean = false, val tiles: Tiles = Tiles.WIDE_SELECTED, val wideSize: Int = 1) {
     val wideFocus get() = tiles == Tiles.WIDE_SELECTED
     val allWide get() = tiles == Tiles.ALL_WIDE
 }
