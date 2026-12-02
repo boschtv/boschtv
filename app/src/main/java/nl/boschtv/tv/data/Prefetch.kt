@@ -40,8 +40,17 @@ class Prefetch(
     private val artless = Channel<String>(Channel.UNLIMITED)
     private val askedArt = java.util.Collections.synchronizedSet(HashSet<String>())
 
-    /** A wide tile on screen whose key art is not known yet: looked up at TMDB, once; shown via [filled]. */
-    fun needArt(key: String) { if (askedArt.add(key)) artless.trySend(key) }
+    private val artNow = Channel<String>(Channel.UNLIMITED)
+    private val askedArtNow = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * A title whose wide picture is not known yet: looked up at TMDB, once; shown via [filled]. [soon]: one
+     * the ring is on or about to reach, looked up before the rest of the rows.
+     */
+    fun needArt(key: String, soon: Boolean = false) {
+        if (soon) { if (askedArtNow.add(key)) artNow.trySend(key) }
+        else if (askedArt.add(key)) artless.trySend(key)
+    }
     private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** Tiles on screen without a poster: looked up at TMDB right away, each once, so they do not stay blank. */
@@ -61,11 +70,18 @@ class Prefetch(
             }
         }
         scope.launch(Dispatchers.IO) {
-            for (key in artless) {
+            while (true) {
+                // The tiles the ring is about to reach first; the rest of the rows after them.
+                val key = artNow.tryReceive().getOrNull() ?: kotlinx.coroutines.selects.select {
+                    artNow.onReceive { it }
+                    artless.onReceive { it }
+                }
                 Watching.awaitIdle()
+                val title = runCatching { db.catalog().title(key) }.getOrNull() ?: continue
+                if (title.tCard != null) continue   // found already (asked twice: soon and later)
                 if (runCatching { trends.lookUpOne(key) }.getOrDefault(false)) {
                     val card = catalog.title(key)?.toCard() ?: continue
-                    _filled.update { (if (it.size > 300) emptyMap() else it) + (key to card) }
+                    _filled.update { (if (it.size > 3000) emptyMap() else it) + (key to card) }
                 }
             }
         }
@@ -75,7 +91,7 @@ class Prefetch(
                 for (key in keys) {
                     if (runCatching { fill(key) }.getOrDefault(false)) {
                         val card = catalog.title(key)?.toCard() ?: continue
-                        _filled.update { (if (it.size > 300) emptyMap() else it) + (key to card) }
+                        _filled.update { (if (it.size > 3000) emptyMap() else it) + (key to card) }
                     }
                 }
             }

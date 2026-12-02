@@ -502,11 +502,10 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     // In a row the row draws one fixed ring and the tiles slide under it ([framed]); in a grid the tile carries
     // its own ring, outside the picture. Tiles never grow: calmer, and the picture keeps its place.
     var selected by remember { mutableStateOf(false) }
-    // The wide look: the tile turns wide only once its wide picture is decoded and in memory (the row fetches
-    // it ahead), and then shows it at once. Never a poster stretched across the wide tile first, and never a
-    // wide tile that is still empty: until the picture is there it stays a poster.
-    val wideArt = if (wideOnFocus && selected) rememberWideArt(card.copy(poster = poster)) else null
-    val width = if (wideArt != null) FOCUS_WIDE_W else POSTER_W
+    // The wide look: the selected tile is wide at once, and so is the ring around it. Its wide picture is
+    // decoded in memory ahead by the row (FetchAhead), so it shows at once.
+    val wide = wideOnFocus && selected
+    val width = if (wide) FOCUS_WIDE_W else POSTER_W
     if (selected && onWidth != null) androidx.compose.runtime.SideEffect { onWidth(width) }
     Tile(onClick, modifier.size(width, POSTER_H).focusRing(!framed).onFocusChanged {
             val now = it.isFocused || it.hasFocus
@@ -514,7 +513,7 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
             selected = now
         }, onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
-            if (wideArt != null) WideArt(wideArt, card.title) else Art(poster, card.title, Modifier.fillMaxSize())
+            if (wide) KeyArt(card.copy(poster = poster)) else Art(poster, card.title, Modifier.fillMaxSize())
             if (badge && card.isNew) {
                 Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
@@ -529,12 +528,13 @@ class WideArtReady(val picture: android.graphics.Bitmap, val logo: android.graph
 /**
  * The picture a wide tile shows: TMDB's key art (its backdrop with the title in it) when there is one;
  * otherwise a backdrop without text (another one than the big picture above the rows, when TMDB has two),
- * with the title logo laid on it. Null while TMDB has not been asked: then it is unknown.
+ * with the title logo laid on it. Null when the title has no wide picture at all.
  */
 fun wideArtUrls(c: Card): Pair<String, String?>? {
-    if (c.keyArt == null) return null
-    c.keyArt.takeIf { it.isNotBlank() }?.let { return sized(it, "w780")!! to null }
-    val pic = (c.altBackdrop?.takeIf { it.isNotBlank() } ?: c.backdrop?.takeIf { it.isNotBlank() }) ?: return null
+    c.keyArt?.takeIf { it.isNotBlank() }?.let { return sized(it, "w780")!! to null }
+    // Not known yet, or TMDB has no key art (or does not know the title at all): another wide picture of it,
+    // TMDB's or the provider's own, so a tile is never left empty.
+    val pic = listOf(c.altBackdrop, c.backdrop, c.wideImage).firstOrNull { !it.isNullOrBlank() } ?: return null
     return sized(pic, "w780")!! to c.logo?.takeIf { it.isNotBlank() }?.let { sized(it, "w300") }
 }
 
@@ -545,7 +545,7 @@ private fun rememberFilled(card: Card): Card {
     val filled by prefetch.filled.collectAsState()
     val c = filled[card.key]?.let { if (it.poster.isNullOrBlank()) it.copy(poster = card.poster) else it } ?: card
     // Not known yet: asked at TMDB once (Prefetch), and shown here when it comes in.
-    LaunchedEffect(card.key, c.keyArt == null) { if (c.keyArt == null) prefetch.needArt(card.key) }
+    LaunchedEffect(card.key, c.keyArt == null) { if (c.keyArt == null) prefetch.needArt(card.key, soon = true) }
     return c
 }
 
@@ -564,10 +564,24 @@ fun rememberWideArt(card: Card): WideArtReady? {
     }
     LaunchedEffect(urls, ready == null) {
         if (urls == null || ready != null) return@LaunchedEffect
-        listOfNotNull(urls.first, urls.second).forEach { ctx.imageLoader.execute(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
+        listOfNotNull(urls.first, urls.second).forEach { ctx.imageLoader.execute(wideRequest(ctx, it)) }
         tick++
     }
     return ready
+}
+
+/** How a wide picture is fetched: decoded at about the size of the widest tile, so more of them fit in memory. */
+fun wideRequest(ctx: android.content.Context, url: String): coil.request.ImageRequest =
+    coil.request.ImageRequest.Builder(ctx).data(url).size(640, 360).precision(coil.size.Precision.INEXACT).build()
+
+/** Gets a wide picture decoded into memory ahead of the ring, once at a time. */
+object WideWarm {
+    private val busy = java.util.Collections.synchronizedSet(HashSet<String>())
+    fun warm(ctx: android.content.Context, url: String) {
+        if (cachedBitmap(ctx, url) != null || !busy.add(url)) return
+        ctx.imageLoader.enqueue(wideRequest(ctx, url).newBuilder().listener(
+            onSuccess = { _, _ -> busy.remove(url) }, onError = { _, _ -> busy.remove(url) }, onCancel = { busy.remove(url) }).build())
+    }
 }
 
 /** Draws a ready wide picture: no loading, no fade. */
@@ -594,9 +608,13 @@ fun KeyArt(card: Card, modifier: Modifier = Modifier) {
     val art = rememberWideArt(card)
     // Ready when the tile came on screen: no fade at all.
     val wasReady = remember { art != null }
+    // Not ready (only the very first time a title is shown, before the row could fetch it ahead): the dark
+    // tile, and the picture fades in over it as soon as it is there.
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (art != null) 1f else 0f, if (wasReady) androidx.compose.animation.core.snap() else tween(180), label = "wideIn")
+    // A title without any wide picture: its poster, rather than an empty tile.
+    val none = wideArtUrls(rememberFilled(card)) == null
     Box(modifier.fillMaxSize().background(Ink.Surface)) {
-        if (alpha < 1f) Art(card.poster, card.title, Modifier.fillMaxSize())
+        if (none) Art(card.poster, card.title, Modifier.fillMaxSize())
         if (art != null) Box(Modifier.fillMaxSize().alpha(alpha)) { WideArt(art, card.title) }
     }
 }
@@ -1044,29 +1062,36 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: B
     val ctx = LocalContext.current
     val prefetch = rememberContainer().prefetch
     val glow = LocalLook.current.glow
-    LaunchedEffect(ring.pos, ring.focused) {
-        if (!ring.focused || row.cards.isEmpty()) return@LaunchedEffect
+    // The wide look: which wide picture each tile of the row has is looked up as soon as the row is there, so
+    // it is known long before the ring gets to it.
+    if (widen) LaunchedEffect(row.cards) { row.cards.forEach { if (it.keyArt == null) prefetch.needArt(it.key) } }
+    val filled = if (widen) prefetch.filled.collectAsState().value else emptyMap()
+    LaunchedEffect(ring.pos, ring.focused, filled) {
+        if (row.cards.isEmpty()) return@LaunchedEffect
         val n = row.cards.size
-        val filled = prefetch.filled.value
+        fun cardAt(step: Int): Card {
+            val c0 = row.cards[Math.floorMod(ring.pos + step, n)]
+            return filled[c0.key]?.let { if (it.poster.isNullOrBlank()) it.copy(poster = c0.poster) else it } ?: c0
+        }
+        // The wide look: the wide pictures around the ring decoded in memory, so a tile is wide with its
+        // picture the moment the ring reaches it. In the rows above and below too, where the ring would land.
+        if (widen) for (step in if (ring.focused) -2..8 else 0..1) {
+            val c = cardAt(step)
+            val urls = wideArtUrls(c)
+            if (c.keyArt == null) prefetch.needArt(c.key, soon = true)
+            if (urls == null) continue
+            listOfNotNull(urls.first, urls.second).forEach { WideWarm.warm(ctx, it) }
+        }
+        if (!ring.focused) return@LaunchedEffect
         for (step in -2..AHEAD) {
             if (step == 0) continue
-            val c0 = row.cards[Math.floorMod(ring.pos + step, n)]
-            val c = filled[c0.key]?.let { if (it.poster.isNullOrBlank()) it.copy(poster = c0.poster) else it } ?: c0
+            val c = cardAt(step)
             // The glow's colour for the tiles either side, so it is there when the ring lands.
             if (glow && step <= 4) GlowTint.prepare(ctx, if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster)
             if (step < 0) continue
             val url = if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster
             val data = sized(url, if (wide) "w500" else "w342") ?: continue
             if (Ahead.seen(data)) ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(data).build())
-            // The wide look: the picture (and logo) the tile shows when the ring reaches it, decoded in memory,
-            // and which picture that is asked at TMDB first where it is not known yet.
-            if (widen && step <= 5) {
-                val urls = wideArtUrls(c)
-                if (urls == null) { if (c.keyArt == null) prefetch.needArt(c.key); continue }
-                listOfNotNull(urls.first, urls.second).forEach { w ->
-                    if (Ahead.seen(w) || cachedBitmap(ctx, w) == null) ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(w).build())
-                }
-            }
         }
     }
 }
