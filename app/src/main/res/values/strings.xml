@@ -135,6 +135,8 @@
     <string name="back">Back</string>
     <string name="pause">Pause</string>
     <string name="subs_audio">Subtitles and audio</string>
+    <string name="subs_audio_version">Subtitles, audio and version</string>
+    <string name="version_regular">Regular</string>
     <string name="next_ep_in">Next episode in %1$d s</string>
     <string name="next_episode">Next episode</string>
     <string name="subtitles">Subtitles</string>

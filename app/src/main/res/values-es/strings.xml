@@ -134,6 +134,8 @@
     <string name="back">Atrás</string>
     <string name="pause">Pausa</string>
     <string name="subs_audio">Subtítulos y audio</string>
+    <string name="subs_audio_version">Subtítulos, audio y versión</string>
+    <string name="version_regular">Normal</string>
     <string name="next_ep_in">Siguiente episodio en %1$d s</string>
     <string name="next_episode">Siguiente episodio</string>
     <string name="subtitles">Subtítulos</string>

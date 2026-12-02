@@ -189,9 +189,14 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                             }
                             MainButton(label, { if (r != null) Playback.title(ctx, t.key, episodeId = r.first.id) else if (!loading) attempt++ }, Modifier.focusRequester(playFocus),
                                 icon = Sym.PlayArrow)
-                            // A sharper listing in the same language ("4K"): the same episode from there. Play above stays the regular one.
-                            if (r != null) c.catalog.versions(t).drop(1).forEach { v ->
-                                MainButton(versionLabel(v.label), { Playback.title(ctx, t.key, episodeId = r.first.id, listing = v.streamId) }, primary = false)
+                            // A sharper listing in the same language ("4K"): a choice for the whole series, on or off,
+                            // remembered. With it on, Play, every episode below and the next episodes all play from there.
+                            val chosenAll by Playback.Quality.chosen.collectAsState()
+                            val pick = chosenAll[t.key]
+                            c.catalog.versions(t).drop(1).forEach { v ->
+                                val on = pick == v.streamId
+                                MainButton(versionLabel(v.label), { Playback.Quality.choose(ctx, t.key, if (on) null else v.streamId) },
+                                    primary = false, icon = if (on) Sym.Check else null)
                             }
                         }
                         // Only when there is one: from the provider, or TMDB's official trailer.

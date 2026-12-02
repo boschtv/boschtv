@@ -134,6 +134,8 @@
     <string name="back">Geri</string>
     <string name="pause">Duraklat</string>
     <string name="subs_audio">Altyazı ve ses</string>
+    <string name="subs_audio_version">Altyazı, ses ve sürüm</string>
+    <string name="version_regular">Normal</string>
     <string name="next_ep_in">Sonraki bölüm %1$d sn sonra</string>
     <string name="next_episode">Sonraki bölüm</string>
     <string name="subtitles">Altyazı</string>

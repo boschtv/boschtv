@@ -134,6 +134,8 @@
     <string name="back">Terug</string>
     <string name="pause">Pauze</string>
     <string name="subs_audio">Ondertiteling en audio</string>
+    <string name="subs_audio_version">Ondertiteling, audio en versie</string>
+    <string name="version_regular">Gewoon</string>
     <string name="next_ep_in">Volgende aflevering over %1$d s</string>
     <string name="next_episode">Volgende aflevering</string>
     <string name="subtitles">Ondertiteling</string>
