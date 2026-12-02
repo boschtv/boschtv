@@ -122,6 +122,8 @@ class VodUi {
     var plot by mutableStateOf<String?>(null)
     /** The title's own picture, in front of the black screen until the film's first picture is there. */
     var image by mutableStateOf<String?>(null)
+    /** The series' own wide picture: stands in for a next episode that has no still of its own. */
+    var seriesImage by mutableStateOf<String?>(null)
     var curtain by mutableStateOf(true)
     /** Playing an episode of a series (not a film): the player offers its episode list. */
     var episodes by mutableStateOf(false)
@@ -318,6 +320,7 @@ class PlayerActivity : ComponentActivity() {
         val t = c.catalog.title(key) ?: return finish()
         title = t
         ui.image = t.backdrop() ?: t.poster
+        ui.seriesImage = t.backdrop()
         val restart = intent.getBooleanExtra(Playback.RESTART, false)
         // Started with a listing, or else the one chosen for this series before (its page, or this player).
         chosen = (intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L } ?: Playback.Quality.of(this, key))
@@ -415,6 +418,10 @@ class PlayerActivity : ComponentActivity() {
         ui.title = title?.name.orEmpty()
         ui.subtitle = Texts.get(R.string.episode_line, ep.season, ep.number, ep.name)
         ui.next = c.library.nextEpisode(ep.titleKey, ep.id)
+        // Its still is fetched now, so the next-episode card shows it the moment it comes up.
+        (ui.next?.image ?: ui.seriesImage)?.let { url ->
+            coil.Coil.imageLoader(this).enqueue(coil.request.ImageRequest.Builder(this).data(nl.boschtv.tv.ui.sized(url, "w300")).build())
+        }
         ui.seasonLeft = c.library.leftInSeason(ep)
         ui.segments = null; ui.stayInCredits = false; segmentsFor = null
         lighterJob?.cancel(); longStall?.cancel(); copies = null; copy = null; triedCopies.clear(); stalls.clear(); toldSlow = false
@@ -833,7 +840,9 @@ private fun VodScreen(
                             modifier = Modifier.padding(bottom = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                                 .background(Color(0xB3000000)).padding(horizontal = 12.dp, vertical = 4.dp))
                     }
-                    OverPicture(stringResource(R.string.next_episode), shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
+                    val n = ui.next
+                    if (n != null) NextCard(n, n.image ?: ui.seriesImage, shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
+                    else OverPicture(stringResource(R.string.next_episode), shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
                 }
                 null -> Unit
             }
@@ -955,6 +964,54 @@ private fun OverPicture(text: String, seconds: Int?, onClick: () -> Unit, modifi
                     if (seconds != null) Text("$seconds", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     else androidx.tv.material3.Icon(Sym.SkipNext.vector(), contentDescription = null, modifier = Modifier.size(18.dp))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The next episode, the way the big streaming apps show it near the end: its still, "Next episode" and
+ * which one it is. A countdown ([seconds] until it starts) runs along the bottom of the picture. Dark glass
+ * while the control bar has the remote, white once it has it itself.
+ */
+@Composable
+private fun NextCard(next: EpisodeEntity, image: String?, seconds: Int?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    val filled by androidx.compose.animation.core.animateFloatAsState(
+        if (seconds == null) 0f else (1f - seconds * 1000f / AUTO_NEXT_MS).coerceIn(0f, 1f),
+        androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing), label = "countdown")
+    androidx.tv.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.width(300.dp),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = Color(0xD90A0A24), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
+            contentColor = Ink.Text, focusedContentColor = Ink.Bg,
+        ),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+            border = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(1.dp, Color(0x73FFFFFF)), shape = shape),
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, Ink.Text), shape = shape),
+        ),
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(169.dp)) {
+                nl.boschtv.tv.ui.Art(image, next.name, Modifier.fillMaxSize(), size = "w300")
+                androidx.tv.material3.Icon(Sym.PlayArrow.vector(), contentDescription = null, tint = Color.White,
+                    modifier = Modifier.align(Alignment.Center).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color(0x8C000000)).padding(8.dp))
+                if (seconds != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(filled).background(Ink.Accent))
+                }
+            }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.next_episode), style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                        maxLines = 1, modifier = Modifier.weight(1f))
+                    if (seconds != null) Text("$seconds", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+                Text(stringResource(R.string.episode_line, next.season, next.number, next.name), style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
         }
     }
