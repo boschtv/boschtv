@@ -70,6 +70,8 @@
     <string name="version_dubbed">Dublajlı</string>
     <string name="version_original">Orijinal</string>
     <string name="version_other">Diğer sürüm</string>
+    <string name="version_multi">Birden çok dil</string>
+    <string name="version_copy">Kopya %1$d</string>
     <string name="settings_changed">Değiştirildi. Katalog yeniden oluşturuluyor.</string>
     <string name="subscription">Abonelik</string>
     <string name="server">Sunucu</string>

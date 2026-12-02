@@ -7,7 +7,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import nl.boschtv.tv.ui.Texts
-import nl.boschtv.tv.ui.versionLabel
 import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import android.os.Bundle
@@ -321,11 +320,11 @@ class PlayerActivity : ComponentActivity() {
         val restart = intent.getBooleanExtra(Playback.RESTART, false)
         // Started with a listing, or else the one chosen for this series before (its page, or this player).
         chosen = (intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L } ?: Playback.Quality.of(this, key))
-            ?.takeIf { id -> c.catalog.versions(t).drop(1).any { it.streamId == id } }
+            ?.takeIf { id -> c.catalog.allVersions(t).drop(1).any { it.streamId == id } }
         if (t.kind == KIND_MOVIE) {
             val saved = c.library.progress(ContentIds.movie(t.key))
             // The version watched last time, as long as the provider still has it (another provider numbers them differently).
-            val savedStream = saved?.streamId?.takeIf { id -> c.catalog.versions(t).any { it.streamId == id } }
+            val savedStream = saved?.streamId?.takeIf { id -> c.catalog.allVersions(t).any { it.streamId == id } }
             streamId = intent.getLongExtra(Playback.STREAM, 0).takeIf { it != 0L } ?: savedStream ?: t.sourceId
             container = intent.getStringExtra(Playback.CONTAINER) ?: saved?.container?.takeIf { savedStream == streamId } ?: t.container
             ui.title = t.name; ui.subtitle = t.year?.toString(); ui.plot = t.lPlot ?: t.dPlot ?: t.pPlot
@@ -350,10 +349,11 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun showVersions() {
         val t = title ?: return
-        val all = c.catalog.versions(t)
+        val all = c.catalog.allVersions(t)
         if (all.size < 2) { ui.versions = emptyList(); return }
-        ui.versions = if (t.kind == KIND_MOVIE) all.map { v ->
-            TrackOption(versionLabel(v.label), v.streamId == streamId, select = {
+        val names = nl.boschtv.tv.ui.versionNames(all, series = t.kind != KIND_MOVIE)
+        ui.versions = if (t.kind == KIND_MOVIE) all.mapIndexed { i, v ->
+            TrackOption(names[i], v.streamId == streamId, select = {
                 if (v.streamId != streamId) {
                     streamId = v.streamId; container = v.container
                     val at = player.currentPosition
@@ -363,7 +363,7 @@ class PlayerActivity : ComponentActivity() {
             })
         } else all.mapIndexed { i, v ->
             val listing = if (i == 0) null else v.streamId
-            TrackOption(if (i == 0) Texts.get(R.string.version_regular) else versionLabel(v.label), listing == chosen, select = {
+            TrackOption(names[i], listing == chosen, select = {
                 val ep = episode
                 if (listing != chosen && ep != null) {
                     chosen = listing

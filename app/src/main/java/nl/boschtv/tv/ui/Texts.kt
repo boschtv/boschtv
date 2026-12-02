@@ -90,6 +90,33 @@ fun Sort.title(): String = Texts.get(when (this) {
 })
 
 /** Version buttons on a film: stored as short tokens ("en", "dub", "4K"), shown in the TV's language. */
+/**
+ * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
+ * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
+ * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ */
+fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<String> {
+    var copies = 1
+    val seen = HashMap<String, Int>()
+    return all.mapIndexed { i, v ->
+        val name = when {
+            i == 0 -> if (series) Texts.get(R.string.version_regular) else versionLabel(v.label)
+            v.label != nl.boschtv.tv.data.COPY -> versionLabel(v.label)
+            else -> v.desc.orEmpty().split(' ').filter { it.isNotBlank() }.joinToString(" · ") { tok ->
+                when (tok) {
+                    "en" -> Texts.get(R.string.version_english)
+                    "multi" -> Texts.get(R.string.version_multi)
+                    "other" -> Texts.get(R.string.version_other)
+                    else -> versionLabel(tok)
+                }
+            }.ifBlank { Texts.get(R.string.version_copy, ++copies) }
+        }
+        val n = (seen[name] ?: 0) + 1
+        seen[name] = n
+        if (n > 1) "$name $n" else name
+    }
+}
+
 fun versionLabel(token: String): String = when (token) {
     "original", "Origineel" -> Texts.get(R.string.version_original)
     "en", "Engels", "Engels gesproken" -> Texts.get(R.string.version_english)
