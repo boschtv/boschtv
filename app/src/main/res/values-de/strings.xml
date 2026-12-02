@@ -70,6 +70,8 @@
     <string name="version_dubbed">Synchronisiert</string>
     <string name="version_original">Original</string>
     <string name="version_other">Andere Fassung</string>
+    <string name="version_multi">Mehrere Sprachen</string>
+    <string name="version_copy">Kopie %1$d</string>
     <string name="settings_changed">Geändert. Der Katalog wird neu aufgebaut.</string>
     <string name="subscription">Abo</string>
     <string name="server">Server</string>

@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 1L
+const val CATALOG_FORMAT = 2L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -86,7 +86,8 @@ internal data class Listing(val id: Long, val lang: Lang, val labelled: Boolean,
 /**
  * The alts lines of a series: a listing in exactly the same language that is sharper ("4K", "Dolby Vision")
  * is offered as a choice, labelled with its quality; every other listing is a [COPY] the player may fall
- * back on when an episode arrives too slowly. A MULTI listing or one in another language is never a choice.
+ * back on when an episode arrives too slowly, and that can be picked in the player's version list. A copy
+ * says what it is next to the one that plays ([copyDesc]): "en 4K", "multi", or nothing (the same, elsewhere).
  */
 internal fun seriesAlts(main: Listing, others: List<Listing>, max: Int): List<String> {
     val sharper = setOf("Dolby Vision", "4K")
@@ -96,8 +97,19 @@ internal fun seriesAlts(main: Listing, others: List<Listing>, max: Int): List<St
         .distinctBy { it.quality }
         .filter { it.id != main.id }
     val rest = others.filter { it !in choices && it.id != main.id }.distinctBy { it.id }
-    return choices.map { "${it.id};;${it.quality}" } + rest.take((max - choices.size).coerceAtLeast(0)).map { "${it.id};;$COPY" }
+    return choices.map { "${it.id};;${it.quality}" } + rest.take((max - choices.size).coerceAtLeast(0)).map { "${it.id};;$COPY;${copyDesc(it, main)}" }
 }
+
+/** What a copy is next to the listing that plays: its language when another ("en", "multi", "other"), its quality. */
+internal fun copyDesc(l: Listing, main: Listing): String = listOfNotNull(
+    when {
+        !l.labelled -> if (main.labelled) "multi" else null
+        l.lang == main.lang && main.labelled -> null
+        l.lang == Lang.EN -> "en"
+        else -> "other"
+    },
+    l.quality,
+).joinToString(" ")
 
 private fun Candidate.listing() = Listing(sourceId, exact, labelled, quality)
 
@@ -316,14 +328,23 @@ class SyncManager(
                 if (a.copies.size < 3 * MAX_COPIES) a.copies += c.listing()   // a snapshot: [a] itself is overwritten below
                 return
             }
+            // Every other file of the film stays available in the player's version list, as a [COPY] that says
+            // what it is (another language, a quality, or the same film on another server).
+            fun copy(desc: String) {
+                if (a.alts.keys.count { it.startsWith(COPY) } < MAX_COPIES)
+                    a.alts.getOrPut("$COPY:${c.sourceId}") { "${c.sourceId};${c.container.orEmpty()};$COPY;$desc" }
+            }
             if (c.lang > primaryLang) {
                 // The provider's Dutch copy can be dubbed with no other audio track (children's films),
-                // so the English copy stays available as a version. Its quality variants are dropped.
-                if (!c.dubbed) a.alts.getOrPut(ENGLISH) { "${c.sourceId};${c.container.orEmpty()};$ENGLISH" }
+                // so the English copy stays available as a version; its other copies are in the list.
+                val en = "$ENGLISH " + (c.altLabel?.takeIf { it != "dub" }.orEmpty())
+                if (!c.dubbed && c.quality == null && ENGLISH !in a.alts) a.alts[ENGLISH] = "${c.sourceId};${c.container.orEmpty()};$ENGLISH"
+                else copy(en.trim())
                 return
             }
-            val label = c.altLabel ?: return
-            a.alts.getOrPut(label) { "${c.sourceId};${c.container.orEmpty()};$label" }
+            val label = c.altLabel
+            if (label != null && label !in a.alts) a.alts[label] = "${c.sourceId};${c.container.orEmpty()};$label"
+            else copy(label.orEmpty())
         }
         if (b.score < a.score) {
             alt(a)

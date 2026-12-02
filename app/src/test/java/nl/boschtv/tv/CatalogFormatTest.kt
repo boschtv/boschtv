@@ -54,8 +54,8 @@ class CatalogFormatTest {
     }
 
     private companion object {
-        const val FORMAT = 1L
-        const val FINGERPRINT = "a5ccf50a3bd1b9a1"
+        const val FORMAT = 2L
+        const val FINGERPRINT = "41a2cb45e74e751e"
         val SAMPLES = listOf(
         "(NL) Kids",
         "4K",

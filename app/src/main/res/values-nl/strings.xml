@@ -70,6 +70,8 @@
     <string name="version_dubbed">Nagesynchroniseerd</string>
     <string name="version_original">Origineel</string>
     <string name="version_other">Andere versie</string>
+    <string name="version_multi">Meerdere talen</string>
+    <string name="version_copy">Kopie %1$d</string>
     <string name="settings_changed">Aangepast. De catalogus wordt opnieuw opgebouwd.</string>
     <string name="subscription">Abonnement</string>
     <string name="server">Server</string>

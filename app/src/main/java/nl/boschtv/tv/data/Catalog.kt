@@ -130,7 +130,8 @@ data class TitleQuery(
     }
 }
 
-data class Version(val streamId: Long, val container: String?, val label: String)
+/** One file of a title. [desc]: for a [COPY], what it is ("en 4K", "multi", or empty: the same one elsewhere). */
+data class Version(val streamId: Long, val container: String?, val label: String, val desc: String? = null)
 
 /**
  * Label of a series' other listings among a title's versions; these are never offered as a choice. A series'
@@ -184,10 +185,13 @@ class Catalog(
         alts(t).filter { it.label != COPY }.forEach(::add)
     }
 
+    /** Every file the provider has of [t]: the [versions] first, then its other copies; for the player's version list. */
+    fun allVersions(t: TitleEntity): List<Version> = versions(t) + alts(t).filter { it.label == COPY }
+
     private fun alts(t: TitleEntity): List<Version> = t.alts?.lines().orEmpty().mapNotNull { line ->
         val p = line.split(';')
         val id = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-        Version(id, p.getOrNull(1)?.ifBlank { null }, p.getOrNull(2) ?: "other")
+        Version(id, p.getOrNull(1)?.ifBlank { null }, p.getOrNull(2) ?: "other", p.getOrNull(3))
     }
 
     /**

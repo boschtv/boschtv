@@ -70,6 +70,8 @@
     <string name="version_dubbed">Doblada</string>
     <string name="version_original">Original</string>
     <string name="version_other">Otra versión</string>
+    <string name="version_multi">Varios idiomas</string>
+    <string name="version_copy">Copia %1$d</string>
     <string name="settings_changed">Cambiado. Se está reconstruyendo el catálogo.</string>
     <string name="subscription">Suscripción</string>
     <string name="server">Servidor</string>

@@ -71,6 +71,8 @@
     <string name="version_dubbed">Dubbed</string>
     <string name="version_original">Original</string>
     <string name="version_other">Other version</string>
+    <string name="version_multi">Several languages</string>
+    <string name="version_copy">Copy %1$d</string>
     <string name="settings_changed">Changed. The catalog is being rebuilt.</string>
     <string name="subscription">Subscription</string>
     <string name="server">Server</string>
