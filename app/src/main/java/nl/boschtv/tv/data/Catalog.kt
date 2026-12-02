@@ -29,15 +29,21 @@ data class Card(
     val plot: String?, val progress: Float? = null, val label: String? = null, val wideImage: String? = null,
     /** TMDB's title logo, shown instead of the name in text at the top of the screen; "" = none, null = not known yet. */
     val logo: String? = null,
+    /** TMDB's backdrop with the title in it, for a wide tile; "" = none, null = not known yet. */
+    val keyArt: String? = null,
+    /** A second backdrop without text, so a wide tile does not show the same picture as the big one above. */
+    val altBackdrop: String? = null,
 ) {
     val isNew get() = addedTs > 0 && System.currentTimeMillis() / 1000 - addedTs < 10 * 86400 &&
         (year == null || year >= java.time.Year.now().value - 1)
 }
 
-fun TitleRow.toCard() = Card(key, kind, name, year, poster, backdrop, rating, genres, services, flags, lang, addedTs, plot, logo = logo)
+fun TitleRow.toCard() = Card(key, kind, name, year, poster, backdrop, rating, genres, services, flags, lang, addedTs, plot, logo = logo, keyArt = keyArt, altBackdrop = altBackdrop)
 fun TitleEntity.toCard() = Card(
     key, kind, name, year, tPoster?.ifEmpty { null } ?: poster, backdrop(), rating, genres, services, flags, lang, addedTs, lPlot ?: dPlot ?: pPlot,
     logo = tLogo,
+    keyArt = tCard,
+    altBackdrop = tAlt,
 )
 
 /** The big picture: the provider's (from the title's own page, then its list), else TMDB's. */

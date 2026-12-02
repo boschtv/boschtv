@@ -79,7 +79,6 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.foundation)
-    implementation(libs.compose.material.icons)
     implementation(libs.tv.material)
 
     implementation(libs.media3.exoplayer)

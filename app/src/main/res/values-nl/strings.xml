@@ -285,6 +285,17 @@
     <string name="previews">Previews</string>
     <string name="previews_on">Preview afspelen als je op een titel blijft staan</string>
     <string name="previews_sound">Previews met geluid</string>
+    <string name="look">Weergave</string>
+    <string name="look_glow">Gloed rond de geselecteerde tegel</string>
+    <string name="look_tiles">Tegels in rijen met posters</string>
+    <string name="look_tiles_posters">Posters</string>
+    <string name="look_tiles_selected">Breed als geselecteerd</string>
+    <string name="look_tiles_all">Alles breed</string>
+    <string name="look_tiles_hint">Brede tegels tonen de afbeelding van de titel met de naam erin, van TMDB.</string>
+    <string name="look_size">Grootte van brede tegels</string>
+    <string name="size_small">Klein</string>
+    <string name="size_medium">Middel</string>
+    <string name="size_large">Groot</string>
     <string name="skip_intro">Intro overslaan</string>
     <string name="skip_recap">Samenvatting overslaan</string>
     <!-- Profielen -->

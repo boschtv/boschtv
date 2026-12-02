@@ -20,11 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -208,7 +203,7 @@ fun ProfilesScreen(onClose: (() -> Unit)?, onPicked: () -> Unit) {
             Spacer(Modifier.height(44.dp))
             Pill(
                 stringResource(if (managing) R.string.done else R.string.manage_profiles), { managing = !managing },
-                selected = true, icon = if (managing) Icons.Rounded.Check else Icons.Rounded.Edit,
+                selected = true, icon = if (managing) Sym.Check else Sym.Edit,
             )
             Text(stringResource(R.string.profile_own), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
         }
@@ -225,7 +220,7 @@ private fun ProfileTile(p: ProfileEntity, managing: Boolean, modifier: Modifier,
                 Avatar(p.avatar, p.color, TILE, name = p.name)
                 if (managing) {
                     Box(Modifier.size(TILE).background(Color(0x8C0A0A24)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Edit, stringResource(R.string.edit_profile), tint = Color.White, modifier = Modifier.size(36.dp))
+                        Icon(Sym.Edit.vector(), stringResource(R.string.edit_profile), tint = Color.White, modifier = Modifier.size(36.dp))
                     }
                 }
             }
@@ -241,7 +236,7 @@ private fun AddTile(onClick: () -> Unit) {
     Column(Modifier.width(TILE), horizontalAlignment = Alignment.CenterHorizontally) {
         Tile(onClick, Modifier.size(TILE).onFocusChanged { focused = it.isFocused }, shape = RoundedCornerShape(TILE * 0.28f), scale = 1.1f) {
             Box(Modifier.size(TILE).border(2.dp, Ink.Line, RoundedCornerShape(TILE * 0.28f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(44.dp))
+                Icon(Sym.Add.vector(), null, modifier = Modifier.size(44.dp))
             }
         }
         Text(stringResource(R.string.add_profile), style = MaterialTheme.typography.titleMedium, color = if (focused) Ink.Text else Ink.Muted, maxLines = 1,
@@ -278,12 +273,12 @@ private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Lon
                 Pill(stringResource(R.string.save), {
                     if (name.isBlank()) { note = needName; runCatching { nameField.requestFocus() } }
                     else scope.launch { onDone(c.profiles.save(start.copy(name = name, avatar = emoji, color = color))) }
-                }, wide.focusRequester(save), primary = true, icon = Icons.Rounded.Check)
+                }, wide.focusRequester(save), primary = true, icon = Sym.Check)
                 Pill(stringResource(R.string.cancel), { onDone(null) }, wide, selected = true)
                 if (canDelete) {
                     Pill(stringResource(if (confirmDelete) R.string.sure_again else R.string.delete_profile), {
                         if (confirmDelete) scope.launch { c.profiles.delete(start.id); onDone(null) } else confirmDelete = true
-                    }, wide, selected = true, icon = Icons.Rounded.Delete)
+                    }, wide, selected = true, icon = Sym.Delete)
                 }
             }
         }
@@ -333,7 +328,7 @@ private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Lon
                 for (i in Avatars.colors) {
                     Tile({ color = i }, Modifier.size(40.dp), shape = RoundedCornerShape(50), scale = 1.15f, color = Color.Transparent, focusedColor = Color.Transparent) {
                         Box(Modifier.size(40.dp).background(Avatars.brush(i), CircleShape), contentAlignment = Alignment.Center) {
-                            if (i == color) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            if (i == color) Icon(Sym.Check.vector(), null, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                     }
                 }

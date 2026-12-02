@@ -29,14 +29,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.ThumbDown
-import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -181,8 +173,8 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                             val p = progress["m:${t.key}"]?.takeIf { !it.finished && it.positionMs > 0 }
                             val left = p?.let { (it.durationMs - it.positionMs) / 60_000 }
                             MainButton(if (p != null) stringResource(R.string.continue_left, duration(left!! * 60)) else stringResource(R.string.play), { Playback.title(ctx, t.key) },
-                                Modifier.focusRequester(playFocus), icon = Icons.Rounded.PlayArrow)
-                            if (p != null) IconAction(Icons.Rounded.Replay, stringResource(R.string.from_start), { Playback.title(ctx, t.key, restart = true) })
+                                Modifier.focusRequester(playFocus), icon = Sym.PlayArrow)
+                            if (p != null) IconAction(Sym.Replay, stringResource(R.string.from_start), { Playback.title(ctx, t.key, restart = true) })
                             c.catalog.versions(t).drop(1).forEach { v ->
                                 MainButton(versionLabel(v.label), { Playback.title(ctx, t.key, streamId = v.streamId, container = v.container) }, primary = false)
                             }
@@ -196,7 +188,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                                 else -> stringResource(R.string.play_ep, r.first.season, r.first.number)
                             }
                             MainButton(label, { if (r != null) Playback.title(ctx, t.key, episodeId = r.first.id) else if (!loading) attempt++ }, Modifier.focusRequester(playFocus),
-                                icon = Icons.Rounded.PlayArrow)
+                                icon = Sym.PlayArrow)
                             // A sharper listing in the same language ("4K"): the same episode from there. Play above stays the regular one.
                             if (r != null) c.catalog.versions(t).drop(1).forEach { v ->
                                 MainButton(versionLabel(v.label), { Playback.title(ctx, t.key, episodeId = r.first.id, listing = v.streamId) }, primary = false)
@@ -204,16 +196,16 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         }
                         // Only when there is one: from the provider, or TMDB's official trailer.
                         trailer?.let { id ->
-                            IconAction(Icons.Rounded.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.backdrop() ?: t.poster) })
+                            IconAction(Sym.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.backdrop() ?: t.poster) })
                         }
-                        IconAction(if (inList) Icons.Rounded.Check else Icons.Rounded.Add, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
-                        IconAction(Icons.Rounded.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)
-                        IconAction(Icons.Rounded.ThumbDown, stringResource(R.string.dislike), { scope.launch { liked = if (liked == false) null else false; c.library.rate(t.key, liked) } }, active = liked == false)
+                        IconAction(if (inList) Sym.BookmarkAdded else Sym.BookmarkAdd, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
+                        IconAction(Sym.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)
+                        IconAction(Sym.ThumbDown, stringResource(R.string.dislike), { scope.launch { liked = if (liked == false) null else false; c.library.rate(t.key, liked) } }, active = liked == false)
                     }
                 }
             }
             // The pivot leaves room for the season buttons above the episode that has focus.
-            WithPivot(64.dp) { LazyColumn(Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) inRowsBefore = true; inRows = it.hasFocus }
+            GlowLayer(Modifier.fillMaxSize()) { WithPivot(64.dp) { LazyColumn(Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) inRowsBefore = true; inRows = it.hasFocus }
                 // Up from the top row goes back to the play button (which also expands the header again).
                 .onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) {
@@ -292,7 +284,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                     CardRow(HomeRow("similar", stringResource(R.string.more_like_this), similar), onFocus = {}, onClick = { nav.openTitle(it.key) })
                 }
             }
-            } }
+            } } }
         }
         }
     }

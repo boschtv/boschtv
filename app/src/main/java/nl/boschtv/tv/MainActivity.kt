@@ -1,5 +1,8 @@
 package nl.boschtv.tv
 
+import nl.boschtv.tv.ui.Sym
+import nl.boschtv.tv.ui.vector
+
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
@@ -20,14 +23,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.core.tween
@@ -86,7 +84,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         deepLink = link(intent)
         (application as App).container.refreshIfStale()
-        setContent { BoschTheme { Root(deepLink) { deepLink = null } } }
+        setContent {
+            BoschTheme {
+                val look by rememberContainer().prefs.look.collectAsState(nl.boschtv.tv.data.Look())
+                androidx.compose.runtime.CompositionLocalProvider(nl.boschtv.tv.ui.LocalLook provides look) { Root(deepLink) { deepLink = null } }
+            }
+        }
     }
 
     override fun onStart() {
@@ -320,16 +323,16 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         val lastItem = remember { FocusRequester() }
         ScopeButton(scope, onScope, Modifier.focusRequester(firstItem).focusProperties { left = lastItem })
         Spacer(Modifier.width(8.dp))
-        NavItem("", selected == Tab.SEARCH, Icons.Rounded.Search, stringResource(R.string.search), at(Tab.SEARCH)) { onSelect(Tab.SEARCH) }
+        NavItem("", selected == Tab.SEARCH, Sym.Search, stringResource(R.string.search), at(Tab.SEARCH)) { onSelect(Tab.SEARCH) }
         for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.KIDS, Tab.MYLIST)) {
             NavItem(stringResource(t.label), selected == t, modifier = at(t)) { onSelect(t) }
         }
         Spacer(Modifier.weight(1f))
         // Live TV is a different mode, so it sits apart on the right, but it is an ordinary item.
-        NavItem(stringResource(Tab.LIVE.label), false, Icons.Rounded.LiveTv) { onSelect(Tab.LIVE) }
+        NavItem(stringResource(Tab.LIVE.label), false, Sym.LiveTv) { onSelect(Tab.LIVE) }
         // A new version waiting: a small dot on the settings icon, nothing that interrupts.
         Box {
-            NavItem("", selected == Tab.SETTINGS, Icons.Rounded.Settings, stringResource(R.string.settings), at(Tab.SETTINGS)) { onSelect(Tab.SETTINGS) }
+            NavItem("", selected == Tab.SETTINGS, Sym.Settings, stringResource(R.string.settings), at(Tab.SETTINGS)) { onSelect(Tab.SETTINGS) }
             if (updateWaiting) Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp).size(9.dp).background(Ink.Accent, CircleShape))
         }
         ProfileButton(profile, onProfile, Modifier.focusRequester(lastItem).focusProperties { right = firstItem })
@@ -404,7 +407,7 @@ private fun ScopeButton(scope: Service?, onClick: () -> Unit, modifier: Modifier
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.size(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
             else Image(painterResource(R.drawable.ic_logo), "BoschTV", Modifier.size(36.dp))
-            androidx.tv.material3.Icon(Icons.Rounded.ExpandMore, stringResource(R.string.choose_service), Modifier.padding(start = 4.dp).size(18.dp))
+            androidx.tv.material3.Icon(Sym.ExpandMore.vector(), stringResource(R.string.choose_service), Modifier.padding(start = 4.dp).size(18.dp))
         }
     }
 }

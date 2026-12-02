@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -209,7 +206,7 @@ private fun FilterHeader(name: String, value: String, open: Boolean, modifier: M
                 Text(name.uppercase(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.alpha(0.6f))
                 Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            androidx.tv.material3.Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(20.dp))
+            androidx.tv.material3.Icon(if (open) Sym.ExpandLess.vector() else Sym.ExpandMore.vector(), null, Modifier.size(20.dp))
         }
     }
 }

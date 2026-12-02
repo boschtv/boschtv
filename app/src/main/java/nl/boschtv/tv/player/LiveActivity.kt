@@ -1,5 +1,8 @@
 package nl.boschtv.tv.player
 
+import nl.boschtv.tv.ui.Sym
+import nl.boschtv.tv.ui.vector
+
 import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
@@ -31,23 +34,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.material.icons.rounded.Pause
 import nl.boschtv.tv.ui.IconAction
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Replay30
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -559,15 +551,15 @@ class LiveActivity : ComponentActivity() {
                     Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))).padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    IconAction(if (ui.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, stringResource(if (ui.paused) R.string.play else R.string.pause), ::togglePause,
+                    IconAction(if (ui.paused) Sym.PlayArrow else Sym.Pause, stringResource(if (ui.paused) R.string.play else R.string.pause), ::togglePause,
                         Modifier.focusRequester(first), size = 40.dp)
-                    IconAction(Icons.Rounded.Replay30, stringResource(R.string.back_30), { skip(-30_000) }, plain = true)
-                    if (shifted) IconAction(Icons.Rounded.Forward30, stringResource(R.string.forward_30), { skip(30_000) }, plain = true)
-                    if (shifted) IconAction(Icons.Rounded.LiveTv, stringResource(R.string.to_live), { ui.bar = false; ui.current?.let { tune(it, immediate = true) } }, plain = true)
+                    IconAction(Sym.Replay30, stringResource(R.string.back_30), { skip(-30_000) }, plain = true)
+                    if (shifted) IconAction(Sym.Forward30, stringResource(R.string.forward_30), { skip(30_000) }, plain = true)
+                    if (shifted) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; ui.current?.let { tune(it, immediate = true) } }, plain = true)
                     Box(Modifier.weight(1f))
-                    IconAction(Icons.AutoMirrored.Rounded.List, stringResource(R.string.channels), { ui.bar = false; ui.banner = false; ui.guide = true }, plain = true)
-                    IconAction(Icons.Rounded.DateRange, stringResource(R.string.tv_guide), { ui.bar = false; openTimeline() }, plain = true)
-                    IconAction(Icons.Rounded.Bedtime, if (ui.sleepLeft > 0) stringResource(R.string.sleep_in, ui.sleepLeft) else stringResource(R.string.sleep_timer),
+                    IconAction(Sym.List, stringResource(R.string.channels), { ui.bar = false; ui.banner = false; ui.guide = true }, plain = true)
+                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { ui.bar = false; openTimeline() }, plain = true)
+                    IconAction(Sym.Bedtime, if (ui.sleepLeft > 0) stringResource(R.string.sleep_in, ui.sleepLeft) else stringResource(R.string.sleep_timer),
                         { c.sleep.cycle(); ui.sleepLeft = c.sleep.minutesLeft() }, active = ui.sleepLeft > 0, pinned = ui.sleepLeft > 0, plain = true)
                 }
             }
@@ -598,7 +590,7 @@ private fun Banner(ch: ChannelEntity, number: Int, programmes: List<ProgrammeEnt
                         else -> stringResource(R.string.behind_live, minutes)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.tv.material3.Icon(if (ui.paused) Icons.Rounded.Pause else Icons.Rounded.History, null, Modifier.size(22.dp), tint = Ink.AccentSoft)
+                        androidx.tv.material3.Icon(if (ui.paused) Sym.Pause.vector() else Sym.History.vector(), null, Modifier.size(22.dp), tint = Ink.AccentSoft)
                         Text(state, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     (ui.hint ?: if (ui.bar) null else stringResource(R.string.replay_keys))?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
@@ -645,7 +637,7 @@ private fun Guide(
         LazyColumn(Modifier.width(206.dp).fillMaxHeight(), contentPadding = PaddingValues(start = 28.dp, top = 36.dp, bottom = 36.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item(key = "timeline") {
-                MainButton(stringResource(R.string.tv_guide), onTimeline, Modifier.fillMaxWidth().padding(bottom = 8.dp), icon = Icons.Rounded.DateRange)
+                MainButton(stringResource(R.string.tv_guide), onTimeline, Modifier.fillMaxWidth().padding(bottom = 8.dp), icon = Sym.Calendar)
             }
             items(ui.groups, key = { it.id }) { g ->
                 ChoiceRow(g.name, g.id == group, { group = g.id; if (g.id == ui.zapGroup) channels = ui.zapList })
@@ -676,7 +668,7 @@ private fun Guide(
                             val now by produceState<ProgrammeEntity?>(null, ch.id) { delay(350); value = schedule(ch).firstOrNull() }
                             now?.let { Text(it.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
-                        if (ch.id in ui.favorites) Icon(Icons.Rounded.Star, stringResource(R.string.favorite), tint = Ink.Accent, modifier = Modifier.size(18.dp))
+                        if (ch.id in ui.favorites) Icon(Sym.Star.vector(), stringResource(R.string.favorite), tint = Ink.Accent, modifier = Modifier.size(18.dp))
                     }
                 }
             }

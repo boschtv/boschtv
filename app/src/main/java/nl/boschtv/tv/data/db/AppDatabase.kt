@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 12,
+    version = 14,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -67,6 +67,16 @@ abstract class AppDatabase : RoomDatabase() {
                     // TMDB's title logo: filled in when a title is shown, or with the next lookup.
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `tLogo` TEXT")
+                    }
+                }, object : androidx.room.migration.Migration(12, 13) {
+                    // TMDB's key art (backdrop with the title in it), for wide tiles: filled in when a title is shown.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tCard` TEXT")
+                    }
+                }, object : androidx.room.migration.Migration(13, 14) {
+                    // A second TMDB backdrop without text, so a wide tile does not repeat the big picture above the rows.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tAlt` TEXT")
                     }
                 })
                 .fallbackToDestructiveMigration()

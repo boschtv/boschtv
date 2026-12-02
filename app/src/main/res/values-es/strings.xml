@@ -285,6 +285,17 @@
     <string name="previews">Avances</string>
     <string name="previews_on">Reproducir un avance al detenerte en un título</string>
     <string name="previews_sound">Avances con sonido</string>
+    <string name="look">Apariencia</string>
+    <string name="look_glow">Brillo alrededor del mosaico seleccionado</string>
+    <string name="look_tiles">Mosaicos en filas de pósteres</string>
+    <string name="look_tiles_posters">Pósteres</string>
+    <string name="look_tiles_selected">Ancho al seleccionar</string>
+    <string name="look_tiles_all">Todos anchos</string>
+    <string name="look_tiles_hint">Los mosaicos anchos muestran la imagen del título con su nombre, de TMDB.</string>
+    <string name="look_size">Tamaño de los mosaicos anchos</string>
+    <string name="size_small">Pequeño</string>
+    <string name="size_medium">Mediano</string>
+    <string name="size_large">Grande</string>
     <string name="skip_intro">Saltar intro</string>
     <string name="skip_recap">Saltar resumen</string>
     <!-- Perfiles -->

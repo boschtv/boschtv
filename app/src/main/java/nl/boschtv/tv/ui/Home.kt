@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.rounded.Search
 import nl.boschtv.tv.data.db.KIND_SERIES
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import androidx.compose.ui.draw.clip
@@ -127,7 +126,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
                 card.label,
             ))
             card.plot?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { titleLines == 0 -> if (compact) 1 else 2; titleLines > 1 -> 1; compact -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis,
+                Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { titleLines > 1 -> if (compact) 1 else 2; compact -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp))
             }
         }
@@ -203,7 +202,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         val list = rows
         FocusedHero(focused, list?.firstOrNull { it.cards.isNotEmpty() }?.cards?.first(), preview = active, showService = service == null, compact = deep, textShown = active, tintOut = pageTint)
         val railsHeight = maxHeight * 0.485f
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) { GlowLayer(Modifier.fillMaxSize()) {
             when {
                 list == null -> Unit   // the logo animation below covers the first load
                 list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
@@ -244,7 +243,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                     }
                 }
             }
-        } }
+        } } }
         // The logo only while the very first rows of this session are being made; a page switched to later
         // shows its own rows at once (above), or simply comes in when they are ready.
         if (list == null && c.homeRows.isEmpty()) Splash(Modifier.align(Alignment.Center))

@@ -285,6 +285,17 @@
     <string name="previews">Aperçus</string>
     <string name="previews_on">Lire un aperçu en restant sur un titre</string>
     <string name="previews_sound">Aperçus avec le son</string>
+    <string name="look">Apparence</string>
+    <string name="look_glow">Halo autour de la vignette sélectionnée</string>
+    <string name="look_tiles">Vignettes des rangées d\'affiches</string>
+    <string name="look_tiles_posters">Affiches</string>
+    <string name="look_tiles_selected">Large si sélectionnée</string>
+    <string name="look_tiles_all">Toutes larges</string>
+    <string name="look_tiles_hint">Les vignettes larges montrent l\'image du titre avec son nom, de TMDB.</string>
+    <string name="look_size">Taille des vignettes larges</string>
+    <string name="size_small">Petite</string>
+    <string name="size_medium">Moyenne</string>
+    <string name="size_large">Grande</string>
     <string name="skip_intro">Passer l\'intro</string>
     <string name="skip_recap">Passer le récap</string>
     <!-- Profils -->

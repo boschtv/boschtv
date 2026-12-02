@@ -1,5 +1,8 @@
 package nl.boschtv.tv.player
 
+import nl.boschtv.tv.ui.Sym
+import nl.boschtv.tv.ui.vector
+
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,13 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -716,19 +712,19 @@ private fun VodScreen(
                     // Play sits in front of the time bar; the few other things are plain icons underneath, which
                     // name themselves when the remote is on them.
                     SeekBar(ui, onSeek, seekFocus, moreFocus) {
-                        IconAction(if (ui.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (ui.playing) R.string.pause else R.string.play), onToggle,
+                        IconAction(if (ui.playing) Sym.Pause else Sym.PlayArrow, stringResource(if (ui.playing) R.string.pause else R.string.play), onToggle,
                             Modifier.focusRequester(playFocus).focusProperties { down = moreFocus }, size = 40.dp, caption = false)
                     }
                     if (!ui.scrubbing) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconAction(Icons.Rounded.Replay, stringResource(R.string.from_start), onRestart, Modifier.focusRequester(moreFocus), plain = true)
+                        IconAction(Sym.Replay, stringResource(R.string.from_start), onRestart, Modifier.focusRequester(moreFocus), plain = true)
                         if (ui.next != null) {
                             val counting = ui.nearEnd && !(ui.inCredits && ui.stayInCredits)
-                            IconAction(Icons.Rounded.SkipNext, if (counting) stringResource(R.string.next_ep_in, ui.nextIn) else stringResource(R.string.next_episode), onNext,
+                            IconAction(Sym.SkipNext, if (counting) stringResource(R.string.next_ep_in, ui.nextIn) else stringResource(R.string.next_episode), onNext,
                                 Modifier.focusRequester(nextFocus), pinned = counting, plain = true)
                         }
                         // A series: straight to its episode list (the page under the player).
-                        if (ui.episodes) IconAction(Icons.AutoMirrored.Rounded.List, stringResource(R.string.episodes), onClose, plain = true)
-                        if (ui.text.isNotEmpty() || ui.audio.size > 1) IconAction(Icons.Rounded.Subtitles, stringResource(R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
+                        if (ui.episodes) IconAction(Sym.List, stringResource(R.string.episodes), onClose, plain = true)
+                        if (ui.text.isNotEmpty() || ui.audio.size > 1) IconAction(Sym.Subtitles, stringResource(R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
                     }
                 }
             }
@@ -881,7 +877,7 @@ private fun OverPicture(text: String, seconds: Int?, onClick: () -> Unit, modifi
                 // The same slot for the arrow and for the countdown's number, so the button never changes width.
                 Box(Modifier.padding(start = 8.dp).width(22.dp), contentAlignment = Alignment.Center) {
                     if (seconds != null) Text("$seconds", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                    else androidx.tv.material3.Icon(Icons.Rounded.SkipNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                    else androidx.tv.material3.Icon(Sym.SkipNext.vector(), contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -899,7 +895,7 @@ private fun StillWatching(ui: VodUi, onContinue: () -> Unit, onStop: () -> Unit)
             Text(listOfNotNull(ui.title, ui.next?.let { stringResource(R.string.episode_line, it.season, it.number, it.name) }).joinToString("  ·  "),
                 style = MaterialTheme.typography.titleLarge, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MainButton(stringResource(R.string.keep_watching), onContinue, Modifier.focusRequester(focus), icon = Icons.Rounded.PlayArrow)
+                MainButton(stringResource(R.string.keep_watching), onContinue, Modifier.focusRequester(focus), icon = Sym.PlayArrow)
                 MainButton(stringResource(R.string.stop_watching), onStop, primary = false)
             }
         }

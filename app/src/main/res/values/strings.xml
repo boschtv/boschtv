@@ -286,6 +286,17 @@
     <string name="previews">Previews</string>
     <string name="previews_on">Play a preview when resting on a title</string>
     <string name="previews_sound">Previews with sound</string>
+    <string name="look">Look</string>
+    <string name="look_glow">Glow around the selected tile</string>
+    <string name="look_tiles">Tiles in poster rows</string>
+    <string name="look_tiles_posters">Posters</string>
+    <string name="look_tiles_selected">Wide when selected</string>
+    <string name="look_tiles_all">All wide</string>
+    <string name="look_tiles_hint">Wide tiles show the title\'s picture with its name in it, from TMDB.</string>
+    <string name="look_size">Size of wide tiles</string>
+    <string name="size_small">Small</string>
+    <string name="size_medium">Medium</string>
+    <string name="size_large">Large</string>
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
     <!-- Profiles -->

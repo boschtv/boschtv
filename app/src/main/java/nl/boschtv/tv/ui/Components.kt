@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -62,6 +62,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.tv.material3.Border
@@ -155,7 +159,10 @@ fun Modifier.focusRing(on: Boolean, radius: Dp = CORNER): Modifier {
     LocalRingHost.current?.let { host -> return hostedRing(host) }
     var focused by remember { mutableStateOf(false) }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (focused) 1f else 0f, tween(120), label = "ring")
+    val tint = LocalPageTint.current
+    val glowOn = LocalLook.current.glow
     return onFocusChanged { focused = it.isFocused || it.hasFocus }.drawWithContent {
+        if (alpha > 0f && glowOn) drawGlow(androidx.compose.ui.geometry.Offset.Zero, size, radius.toPx(), glowOf(tint.value), alpha)
         drawContent()
         if (alpha > 0f) {
             val o = (RING_GAP + RING_W / 2).toPx()
@@ -221,7 +228,14 @@ val LocalRingHost = androidx.compose.runtime.staticCompositionLocalOf<RingHost?>
 fun RingHostBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val host = remember { RingHost() }
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (host.visible) 1f else 0f, tween(120), label = "hostRing")
+    val tint = LocalPageTint.current
+    val glowOn = LocalLook.current.glow
     Box(modifier.onGloballyPositioned { host.origin = it.positionInRoot() }) {
+        // The glow goes under the tiles, the ring over them.
+        Box(Modifier.matchParentSize().drawBehind {
+            if (alpha > 0f && glowOn) drawGlow(androidx.compose.ui.geometry.Offset(host.x.value, host.y.value),
+                androidx.compose.ui.geometry.Size(host.w.value, host.h.value), CORNER.toPx(), glowOf(tint.value), alpha)
+        })
         CompositionLocalProvider(LocalRingHost provides host) { content() }
         Box(Modifier.matchParentSize().clipToBounds().drawBehind {
             if (alpha <= 0f) return@drawBehind
@@ -292,14 +306,16 @@ fun Pill(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     primary: Boolean = false,
-    icon: ImageVector? = null,
+    icon: Sym? = null,
     height: Dp = 32.dp,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(Shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        glow = FocusGlow,
         colors = ClickableSurfaceDefaults.colors(
             containerColor = when { primary -> Ink.Accent; selected -> Ink.SurfaceHi; else -> Color.Transparent },
             focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
@@ -307,7 +323,7 @@ fun Pill(
         ),
     ) {
         Row(Modifier.padding(horizontal = if (text.isEmpty()) 8.dp else 14.dp).height(height), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Icon(icon, contentDescription = text.ifEmpty { null }, modifier = Modifier.size(18.dp))
+            if (icon != null) Icon(icon.vector(focused), contentDescription = text.ifEmpty { null }, modifier = Modifier.size(18.dp))
             if (icon != null && text.isNotEmpty()) Box(Modifier.width(8.dp))
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
@@ -317,21 +333,29 @@ fun Pill(
 /** What is not under the remote sits on a faint white wash, so it reads on any picture behind it. */
 private val Wash = Color(0x24FFFFFF)
 
+/** A soft blue light under a focused button: where the remote is, seen from the sofa. */
+private val FocusGlow @Composable get() = ClickableSurfaceDefaults.glow(
+    focusedGlow = androidx.tv.material3.Glow(Ink.Accent.copy(alpha = 0.7f), 10.dp),
+    pressedGlow = androidx.tv.material3.Glow(Ink.Accent.copy(alpha = 0.7f), 6.dp),
+)
+
 /** The one labelled button of a screen (Play, Skip intro): a soft rectangle, blue until the remote is on it. */
 @Composable
 fun MainButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: Sym? = null,
     primary: Boolean = true,
-    height: Dp = 36.dp,
+    height: Dp = 34.dp,
 ) {
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(Shape),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        glow = FocusGlow,
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (primary) Ink.Accent else Wash,
             focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
@@ -339,7 +363,7 @@ fun MainButton(
         ),
     ) {
         Row(Modifier.height(height).padding(start = if (icon != null) 12.dp else 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)); Box(Modifier.width(6.dp)) }
+            if (icon != null) { Icon(icon.vector(focused), contentDescription = null, modifier = Modifier.size(19.dp)); Box(Modifier.width(6.dp)) }
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 1)
         }
     }
@@ -351,11 +375,12 @@ fun MainButton(
  */
 @Composable
 fun IconAction(
-    icon: ImageVector,
+    icon: Sym,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 36.dp,
+    /** Unspecified: 31 dp for a button beside the main one, 36 dp in a bar of plain ones (the player's). */
+    size: Dp = Dp.Unspecified,
     active: Boolean = false,
     pinned: Boolean = false,
     /** Just the icon, no disc behind it until the remote is on it: for a bar of many buttons over a picture. */
@@ -364,19 +389,24 @@ fun IconAction(
     caption: Boolean = true,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // A button on a page (no size given, not plain) gets the new look; the player's buttons keep theirs.
+    val page = size == Dp.Unspecified && !plain
+    val size = if (size != Dp.Unspecified) size else if (plain) 36.dp else 31.dp
     Column(Modifier.width(size), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
             modifier = modifier.size(size).onFocusChanged { focused = it.isFocused },
             shape = ClickableSurfaceDefaults.shape(CircleShape),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
+            // The player's bar keeps how it was; the round buttons on a page grow less and get the glow.
+            scale = ClickableSurfaceDefaults.scale(focusedScale = if (page) 1.06f else 1.12f),
+            glow = if (page) FocusGlow else ClickableSurfaceDefaults.glow(),
             colors = ClickableSurfaceDefaults.colors(
                 containerColor = when { active -> Ink.Accent; plain -> Color.Transparent; else -> Wash },
                 focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
                 contentColor = Ink.Text, focusedContentColor = Ink.Bg,
             ),
         ) {
-            Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(size * if (plain) 0.62f else 0.5f)) }
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon.vector(focused || active), contentDescription = label, modifier = Modifier.size(size * when { plain -> 0.62f; page -> 0.55f; else -> 0.5f })) }
         }
         // Wider than the button it belongs to, so it is laid out without pushing the neighbours aside.
         if (caption) Text(
@@ -403,7 +433,7 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
         Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Box(Modifier.width(10.dp)) }
             Text(text, style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (selected) Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -427,9 +457,13 @@ fun Art(url: String?, title: String, modifier: Modifier = Modifier, scale: Conte
 
 val POSTER_W = 118.dp
 val POSTER_H = 177.dp
+/** The selected tile in a poster row with the wide look: 16:9 at the posters' height. */
+val FOCUS_WIDE_W = 315.dp
 
 @Composable
-fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true, framed: Boolean = false) {
+fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true, framed: Boolean = false,
+    /** The wide look: selected, the tile grows to [FOCUS_WIDE_W] and shows its key art instead of the poster. */
+    wideOnFocus: Boolean = false) {
     // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
     var poster = card.poster
     if (poster.isNullOrBlank()) {
@@ -440,15 +474,78 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     }
     // In a row the row draws one fixed ring and the tiles slide under it ([framed]); in a grid the tile carries
     // its own ring, outside the picture. Tiles never grow: calmer, and the picture keeps its place.
-    Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(!framed), onFocus = onFocus, scale = 1f, ring = false) {
+    var selected by remember { mutableStateOf(false) }
+    // The width changes at once, not in steps: the row slides the wide tile under the ring as it slides any
+    // tile, and the ring never holds a tile that is half grown (or several narrow ones, when keys come fast).
+    val width = if (wideOnFocus && selected) FOCUS_WIDE_W else POSTER_W
+    Tile(onClick, modifier.size(width, POSTER_H).focusRing(!framed).then(if (wideOnFocus) Modifier.onFocusChanged { selected = it.isFocused || it.hasFocus } else Modifier),
+        onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
             Art(poster, card.title, Modifier.fillMaxSize())
+            if (wideOnFocus && selected) KeyArt(card.copy(poster = poster))
             if (badge && card.isNew) {
                 Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
     }
+}
+
+/**
+ * The wide picture of a title: TMDB's key art (its backdrop with the title in it) when there is one;
+ * otherwise a backdrop without text (another one than the big picture above the rows, when TMDB has two)
+ * with the title logo laid on it at the bottom left, over a soft dark fade, where the services put it.
+ */
+@Composable
+fun KeyArt(card: Card, modifier: Modifier = Modifier) {
+    val prefetch = rememberContainer().prefetch
+    val filled by prefetch.filled.collectAsState()
+    val c = filled[card.key] ?: card
+    // Not known yet: asked at TMDB once (Prefetch), and shown here when it comes in.
+    LaunchedEffect(card.key) { if (c.keyArt == null) prefetch.needArt(card.key) }
+    val art = c.keyArt?.takeIf { it.isNotBlank() }
+    Box(modifier.fillMaxSize().background(Ink.Surface)) {
+        // Underneath, the poster that was just on screen (already loaded): never an empty tile while the wide
+        // picture comes in, which then fades in over it.
+        Art(card.poster, c.title, Modifier.fillMaxSize())
+        if (art != null) {
+            FadeInArt(art, c.title)
+            return@Box
+        }
+        // A second backdrop when there is one: the big picture above the rows already shows the first.
+        FadeInArt(c.altBackdrop?.takeIf { it.isNotBlank() } ?: c.backdrop ?: return@Box, c.title)
+        // No logo: the picture alone. The title stands large above the row already, and some backdrops have
+        // it written in them, so a name in text here could say it twice.
+        val logo = c.logo?.takeIf { it.isNotBlank() } ?: return@Box
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xD9000000))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x99000000), 0.6f to Color.Transparent)))
+        AsyncImage(sized(logo, "w300"), c.title, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(0.55f).fillMaxHeight(0.36f))
+    }
+}
+
+/** A tile in a row of all-wide tiles (Settings › Look): the title's wide picture, at one of three sizes. */
+@Composable
+fun WideArtCard(card: Card, onClick: () -> Unit, width: Dp, height: Dp, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true) {
+    Tile(onClick, modifier.size(width, height), onFocus = onFocus, scale = 1f, ring = false) {
+        Box(Modifier.fillMaxSize()) {
+            KeyArt(card)
+            if (badge && card.isNew) Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
+                modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
+        }
+    }
+}
+
+/** Width and height of an all-wide tile for [size] 0 small, 1 medium, 2 large. */
+fun allWideSize(size: Int): Pair<Dp, Dp> = when (size) { 0 -> 200.dp to 113.dp; 2 -> 284.dp to 160.dp; else -> 236.dp to 133.dp }
+
+/** A picture that fades in once it has loaded (instead of popping in over what is under it). */
+@Composable
+private fun FadeInArt(url: String, title: String) {
+    var loaded by remember(url) { mutableStateOf(false) }
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (loaded) 1f else 0f, tween(160), label = "fadeIn")
+    AsyncImage(model = remember(url) { sized(url, "w780") }, contentDescription = title, contentScale = ContentScale.Crop,
+        onSuccess = { loaded = true }, modifier = Modifier.fillMaxSize().alpha(alpha))
 }
 
 /** A Top 10 tile: the numeral takes this much room left of its poster, which covers the numeral's right edge. */
@@ -488,7 +585,7 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
                             .border(1.5.dp, Color(0x40000000), CircleShape).padding(1.5.dp)
                             .background(Ink.Accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(androidx.compose.material.icons.Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            Icon(Sym.Check.vector(), contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
                     } else if (p > 0f) {
                         // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
@@ -562,6 +659,95 @@ const val ROW_PAD_BOTTOM = 10
 val RING_GAP = 1.5.dp
 val RING_W = 3.dp
 
+/**
+ * The light under the focused tile: the page's own colour (taken from the picture, see rememberTint)
+ * made bright, so the glow is warm under a sunset and blue under a night scene.
+ */
+fun glowOf(tint: Color): Color {
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(tint.toArgb(), hsl)
+    // A grey picture has no colour worth showing: then the app's own soft blue.
+    if (hsl[1] < 0.18f) return Ink.AccentSoft
+    hsl[1] = hsl[1].coerceIn(0.6f, 0.95f)
+    hsl[2] = 0.6f
+    return Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+}
+
+/**
+ * A glow around a tile, as a real blur: a bright light close around it (about 34 dp, a little lower than
+ * the tile, as if lit from above) and a wide faint halo (about 90 dp). The tile itself covers the middle.
+ * Android draws the blurred shape once and keeps it, so only the colour changes cost anything. Before
+ * Android 9 blurred shapes are not drawn on the graphics chip: there, rounded shapes of falling strength.
+ */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGlow(
+    topLeft: androidx.compose.ui.geometry.Offset, tile: androidx.compose.ui.geometry.Size, radius: Float, color: Color, alpha: Float,
+) {
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
+        drawIntoCanvas { canvas ->
+            fun layer(spread: Float, blur: Float, strength: Float, down: Float) {
+                val paint = Glow.paint(blur)
+                paint.color = color.copy(alpha = (alpha * strength).coerceIn(0f, 1f)).toArgb()
+                canvas.nativeCanvas.drawRoundRect(topLeft.x - spread, topLeft.y - spread + down,
+                    topLeft.x + tile.width + spread, topLeft.y + tile.height + spread + down, radius + spread, radius + spread, paint)
+            }
+            layer(12.dp.toPx(), 80.dp.toPx(), 0.5f, 0f)
+            layer(5.dp.toPx(), 36.dp.toPx(), 1f, 6.dp.toPx())
+        }
+        return
+    }
+    val step = 2.6.dp.toPx()
+    for (i in 1..GLOW_STEPS) {
+        val o = step * i
+        drawRoundRect(color.copy(alpha = alpha * 0.09f * (1f - (i - 1).toFloat() / GLOW_STEPS)),
+            topLeft = androidx.compose.ui.geometry.Offset(topLeft.x - o, topLeft.y - o),
+            size = androidx.compose.ui.geometry.Size(tile.width + 2 * o, tile.height + 2 * o),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius + o))
+    }
+}
+
+private const val GLOW_STEPS = 16
+
+/** Where the glow of a list of rows goes: the focused row's ring, in screen coordinates. */
+class GlowSpot {
+    var rect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var alpha by mutableStateOf(0f)
+    var owner: Any? = null
+}
+
+val LocalGlowSpot = androidx.compose.runtime.staticCompositionLocalOf<GlowSpot?> { null }
+
+/** How the rows look (Settings): glow on or off, wide selected tile on or off. */
+val LocalLook = androidx.compose.runtime.staticCompositionLocalOf { nl.boschtv.tv.data.Look() }
+
+/**
+ * Draws the glow of the rows inside it on a layer behind them all. A scrolling list cuts off whatever is
+ * drawn past its edges, so a row cannot draw its own glow above itself; this layer sits outside the list,
+ * and the light spreads over row titles and neighbouring rows, under their tiles.
+ */
+@Composable
+fun GlowLayer(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val spot = remember { GlowSpot() }
+    val tint = LocalPageTint.current
+    val glowOn = LocalLook.current.glow
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
+        val r = spot.rect ?: return@drawBehind
+        if (spot.alpha > 0f && glowOn) drawGlow(r.topLeft - origin, r.size, CORNER.toPx(), glowOf(tint.value), spot.alpha)
+    }) {
+        CompositionLocalProvider(LocalGlowSpot provides spot) { content() }
+    }
+}
+
+/** One paint per blur size, made once: drawing the glow allocates nothing. */
+private object Glow {
+    private val paints = HashMap<Int, android.graphics.Paint>()
+    fun paint(blur: Float): android.graphics.Paint = paints.getOrPut(blur.toInt()) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+    }
+}
+
 /** One horizontal rail. The focused tile always sits at the left edge; everything else slides under it. */
 /**
  * The colour of the page behind the rows (the colour of its picture), as a state that is read while
@@ -591,13 +777,15 @@ class RingRowState {
  * tile happens to be.
  */
 @Composable
-fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, /** Part of the tile left of what the ring goes round (a Top 10 numeral). */ inset: Dp = 0.dp, content: @Composable (RingRowState) -> Unit) {
+fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, /** Part of the tile left of what the ring goes round (a Top 10 numeral). */ inset: Dp = 0.dp,
+    /** Width of the selected tile when it is wider than the rest ([FOCUS_WIDE_W]); the tiles before it are all [tileW]. */
+    ringW: Dp = tileW, content: @Composable (RingRowState) -> Unit) {
     val s = remember { RingRowState() }
     val density = LocalDensity.current
     val target = if (loops) EDGE else {
         val step = tileW + 12.dp
         val needed = step * s.pos
-        val total = EDGE * 2 + tileW * count + 12.dp * (count - 1).coerceAtLeast(0)
+        val total = EDGE * 2 + tileW * count + 12.dp * (count - 1).coerceAtLeast(0) + (ringW - tileW)
         val maxScroll = (total - s.viewport).coerceAtLeast(0.dp)
         EDGE + needed - needed.coerceIn(0.dp, maxScroll)
     }
@@ -615,14 +803,32 @@ fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: B
                 // next to the ring stays visible.
                 val end = (EDGE - 8.dp).toPx()
                 val c = tint.value
+                // Only as tall as the tiles: above and below them the glow of the ring may show.
                 drawRect(Brush.horizontalGradient(0f to c.copy(alpha = 0.9f), 1f to c.copy(alpha = 0f), startX = 0f, endX = end),
-                    size = androidx.compose.ui.geometry.Size(end, size.height))
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, top.toPx()),
+                    size = androidx.compose.ui.geometry.Size(end, tileH.toPx()))
             }
         }) {
+        // Under the tiles: the glow around the place of the ring; the tile itself covers its middle. With a
+        // GlowLayer around the rows the layer draws it (it may reach past the list's edges); without, here.
+        val spot = LocalGlowSpot.current
+        if (spot != null && framed) {
+            var mine by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            androidx.compose.runtime.SideEffect {
+                if (s.focused) spot.owner = s
+                if (spot.owner === s) { spot.alpha = alpha; mine?.let { spot.rect = it } }
+            }
+            Box(Modifier.offset(x = x + inset, y = top).size(ringW - inset, tileH).onGloballyPositioned { c ->
+                mine = androidx.compose.ui.geometry.Rect(c.positionInRoot(), c.size.toSize())
+                if (spot.owner === s) spot.rect = mine
+            })
+        } else if (framed && alpha > 0f && LocalLook.current.glow) Box(Modifier.offset(x = x + inset, y = top).size(ringW - inset, tileH).drawBehind {
+            drawGlow(androidx.compose.ui.geometry.Offset.Zero, size, CORNER.toPx(), glowOf(tint.value), alpha)
+        })
         content(s)
         if (framed && alpha > 0f) {
             val out = RING_GAP + RING_W
-            Box(Modifier.offset(x = x + inset - out, y = top - out).size(tileW - inset + out * 2, tileH + out * 2).alpha(alpha)
+            Box(Modifier.offset(x = x + inset - out, y = top - out).size(ringW - inset + out * 2, tileH + out * 2).alpha(alpha)
                 .border(RING_W, Ink.Text, RoundedCornerShape(CORNER + out)))
         }
     }
@@ -662,16 +868,25 @@ fun CardRow(
         // nothing to its left, and past the last card comes the first again; once round, left goes back
         // across that seam. Ranked rows (Top 10, Popular) keep their ends, and so do short rows, so a card
         // never shows twice at once.
+        val look = LocalLook.current
+        // Plain poster rows can show all-wide tiles instead (Settings › Look, a try-out).
+        val allWide = look.allWide && row.style == RowStyle.POSTER
+        val (awW, awH) = allWideSize(look.wideSize)
         val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
-            row.cards.size >= if (row.style == RowStyle.WIDE) 5 else 8
+            row.cards.size >= if (row.style == RowStyle.WIDE || allWide) 5 else 8
         val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
         val framed = row.style != RowStyle.SERVICES
         val wide = row.style == RowStyle.WIDE
         val top = row.style == RowStyle.TOP
-        RingRow(cycle, loops, when { wide -> WIDE_W; top -> RANK_W; else -> POSTER_W }, if (wide) WIDE_H else POSTER_H, ROW_PAD_TOP.dp, framed, inset = if (top) RANK_INSET else 0.dp) { ring ->
+        // The wide look (Settings, a try-out): in a plain poster row the selected tile turns wide.
+        val widen = look.wideFocus && row.style == RowStyle.POSTER
+        val tileW = when { wide -> WIDE_W; top -> RANK_W; allWide -> awW; else -> POSTER_W }
+        val tileH = when { wide -> WIDE_H; allWide -> awH; else -> POSTER_H }
+        RingRow(cycle, loops, tileW, tileH, ROW_PAD_TOP.dp, framed, inset = if (top) RANK_INSET else 0.dp,
+            ringW = if (widen) FOCUS_WIDE_W else tileW) { ring ->
         // The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles
         // whose pictures are only asked for when they come on screen.
-        FetchAhead(ring, row, wide)
+        FetchAhead(ring, row, wide, widen || allWide)
         // The poster of a Top 10 tile stops at the ring; its numeral stands left of it.
         WithPivot(if (top) EDGE + RANK_INSET else EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
@@ -695,7 +910,9 @@ fun CardRow(
                     fun Slot(i: Int, m: Modifier, pos: Int = i) {
                         val entry = m.ringEntry(ring, pos, restore)
                         if (i == row.cards.size) {
-                            Tile(onMore ?: {}, entry.size(POSTER_W, POSTER_H).focusRing(false), onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
+                            var on by remember { mutableStateOf(false) }
+                            val w = when { allWide -> awW; widen && on -> FOCUS_WIDE_W; else -> POSTER_W }
+                            Tile(onMore ?: {}, entry.size(w, if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged { on = it.isFocused || it.hasFocus }, onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(stringResource(R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                                 }
@@ -711,7 +928,8 @@ fun CardRow(
                                 RankNumeral(i + 1, Modifier.align(Alignment.BottomStart))
                                 PosterCard(c, { onClick(c) }, Modifier.align(Alignment.CenterEnd).then(entry), onFocus = focused, framed = framed)
                             }
-                            else -> PosterCard(c, { onClick(c) }, entry, onFocus = focused, badge = showNew, framed = framed)
+                            else -> if (allWide) WideArtCard(c, { onClick(c) }, awW, awH, entry, onFocus = focused, badge = showNew)
+                                else PosterCard(c, { onClick(c) }, entry, onFocus = focused, badge = showNew, framed = framed, wideOnFocus = widen)
                         }
                     }
                     if (loops) {
@@ -736,7 +954,7 @@ fun CardRow(
 
 /** Reads where the ring is by itself, so the row around it is not rebuilt on every step. */
 @Composable
-private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean) {
+private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: Boolean = false) {
     val ctx = LocalContext.current
     LaunchedEffect(ring.pos, ring.focused) {
         if (!ring.focused || row.cards.isEmpty()) return@LaunchedEffect
@@ -746,6 +964,10 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean) {
             val url = if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster
             val data = sized(url, if (wide) "w500" else "w342") ?: continue
             if (Ahead.seen(data)) ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(data).build())
+            // The wide look: the picture the tile shows when the ring reaches it.
+            if (widen && step <= 4) sized(c.keyArt?.takeIf { it.isNotBlank() } ?: c.backdrop, "w780")?.let { w ->
+                if (Ahead.seen(w)) ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(w).build())
+            }
         }
     }
 }
@@ -797,7 +1019,7 @@ fun duration(secs: Long): String = when {
  */
 @Composable
 fun NavItem(
-    label: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    label: String, selected: Boolean, icon: Sym? = null,
     description: String = label, modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -813,7 +1035,7 @@ fun NavItem(
     ) {
         Box(Modifier.height(34.dp).padding(horizontal = if (label.isEmpty()) 9.dp else 14.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (icon != null) androidx.tv.material3.Icon(icon, description, Modifier.size(if (label.isEmpty()) 20.dp else 17.dp))
+                if (icon != null) androidx.tv.material3.Icon(icon.vector(focused), description, Modifier.size(if (label.isEmpty()) 20.dp else 17.dp))
                 if (label.isNotEmpty()) Text(label, style = if (selected) MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else MaterialTheme.typography.titleMedium, maxLines = 1)
             }
             // A short underline under the word marks the page you are on.
