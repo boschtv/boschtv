@@ -124,6 +124,8 @@ class VodUi {
     var image by mutableStateOf<String?>(null)
     /** The series' own wide picture: stands in for a next episode that has no still of its own. */
     var seriesImage by mutableStateOf<String?>(null)
+    /** TMDB's title logo, shown instead of the name in text; "" = none. */
+    var logo by mutableStateOf("")
     var curtain by mutableStateOf(true)
     /** Playing an episode of a series (not a film): the player offers its episode list. */
     var episodes by mutableStateOf(false)
@@ -325,6 +327,7 @@ class PlayerActivity : ComponentActivity() {
         title = t
         ui.image = t.backdrop() ?: t.poster
         ui.seriesImage = t.backdrop()
+        ui.logo = t.tLogo.orEmpty()
         val restart = intent.getBooleanExtra(Playback.RESTART, false)
         // Started with a listing, or else the one chosen for this series before (its page, or this player).
         chosen = (intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L } ?: Playback.Quality.of(this, key))
@@ -766,7 +769,8 @@ private fun VodScreen(
             factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also(onView) },
             modifier = Modifier.fillMaxSize(),
         )
-        Subtitles(player)
+        // Above the time bar and buttons while they show, as streaming services do.
+        Subtitles(player, raised = ui.visible && ui.error == null)
         // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
         androidx.compose.runtime.LaunchedEffect(ui.playing) { if (ui.playing) { kotlinx.coroutines.delay(4000); ui.curtain = false } }
         // Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black.
@@ -786,7 +790,7 @@ private fun VodScreen(
         AnimatedVisibility(ui.visible || ui.error != null, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xE6000000)))) {
                 Column(Modifier.padding(start = 48.dp, top = 36.dp).fillMaxWidth(0.7f)) {
-                    Text(ui.title, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    nl.boschtv.tv.ui.TitleOrLogo(ui.title, ui.logo, MaterialTheme.typography.headlineLarge, Ink.Text, maxLines = 1)
                     ui.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     // Paused: what this film or episode is about.
                     if (!ui.playing && !ui.buffering && ui.error == null) ui.plot?.let {
