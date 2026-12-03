@@ -201,6 +201,10 @@
     <string name="row_summer">Películas para noches de verano</string>
     <string name="row_halloween">Películas de miedo para Halloween</string>
     <string name="new_episode">Nuevo episodio · T%1$d E%2$d</string>
+    <string name="new_season">Nueva temporada</string>
+    <string name="new_episodes">Nuevos episodios</string>
+    <string name="new_season_n">Nueva temporada · T%1$d</string>
+    <string name="new_word">Nuevo</string>
     <string name="min_left_short">Quedan %1$s</string>
     <string name="episodes_left_two">Quedan 2 episodios</string>
     <string name="episodes_left_one">Queda 1 episodio</string>

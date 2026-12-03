@@ -201,6 +201,10 @@
     <string name="row_summer">Yaz akşamı filmleri</string>
     <string name="row_halloween">Cadılar Bayramı için korku filmleri</string>
     <string name="new_episode">Yeni bölüm · S%1$d B%2$d</string>
+    <string name="new_season">Yeni sezon</string>
+    <string name="new_episodes">Yeni bölümler</string>
+    <string name="new_season_n">Yeni sezon · S%1$d</string>
+    <string name="new_word">Yeni</string>
     <string name="min_left_short">%1$s kaldı</string>
     <string name="episodes_left_two">2 bölüm kaldı</string>
     <string name="episodes_left_one">1 bölüm kaldı</string>

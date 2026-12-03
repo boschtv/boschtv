@@ -2,6 +2,8 @@ package nl.boschtv.tv
 
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.newEpisodes
+import nl.boschtv.tv.data.newSeason
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,5 +30,15 @@ class NewEpisodesTest {
 
     @Test fun unknownDatesSayNothing() {
         assertEquals(emptySet<String>(), newEpisodes(listOf(ep("1", 1, 0), ep("2", 2, 0)), now))
+    }
+
+    @Test fun aWholeNewSeasonIsANewSeason() {
+        val eps = listOf(ep("1", 1, now - 400 * day), ep("2", 2, now - 3 * day), ep("3", 2, now - 2 * day))
+        assertEquals(2, newSeason(eps, newEpisodes(eps, now)))
+    }
+
+    @Test fun moreEpisodesOfASeasonAreNotANewSeason() {
+        val eps = listOf(ep("1", 2, now - 60 * day), ep("2", 2, now - 2 * day))
+        assertNull(newSeason(eps, newEpisodes(eps, now)))
     }
 }

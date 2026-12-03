@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.tween
@@ -521,8 +522,8 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
         }, onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
             if (wide) KeyArt(card.copy(poster = poster)) else Art(poster, card.title, Modifier.fillMaxSize())
-            if (badge && card.isNew) {
-                Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
+            if (badge) card.newBadge?.let { word ->
+                Text(word, style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
@@ -633,8 +634,8 @@ fun WideArtCard(card: Card, onClick: () -> Unit, width: Dp, height: Dp, modifier
     Tile(onClick, modifier.size(width, height).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.poster) }, onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize()) {
             KeyArt(card)
-            if (badge && card.isNew) Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
-                modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (badge) card.newBadge?.let { word -> Text(word, style = MaterialTheme.typography.labelSmall, color = Color.White,
+                modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp)) }
         }
     }
 }
@@ -672,8 +673,6 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
         Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus, onLongClick = onLongClick, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
-                if (isNew) Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
-                    modifier = Modifier.padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
                 card.progress?.let { p ->
                     if (p >= 0.999f) {
                         // Seen to the end: the picture steps back a little, so what is still to watch stands out,
@@ -697,8 +696,16 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
         }
         Text(card.title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        card.label?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (isNew || card.label != null) {
+            val word = stringResource(R.string.new_word)
+            val line = androidx.compose.ui.text.buildAnnotatedString {
+                if (isNew) {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = Ink.AccentSoft, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(word) }
+                    if (card.label != null) append(" · ")
+                }
+                card.label?.let { append(it) }
+            }
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // An episode: what it is about, in a few lines.
         if (!description.isNullOrBlank()) Text(description, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 3,
@@ -1153,7 +1160,7 @@ fun duration(secs: Long): String = when {
 @Composable
 fun NavItem(
     label: String, selected: Boolean, icon: Sym? = null,
-    description: String = label, modifier: Modifier = Modifier, onClick: () -> Unit,
+    description: String = label, modifier: Modifier = Modifier, dot: Boolean = false, onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     androidx.tv.material3.Surface(
@@ -1170,6 +1177,8 @@ fun NavItem(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (icon != null) androidx.tv.material3.Icon(icon.vector(focused), description, Modifier.size(if (label.isEmpty()) 20.dp else 17.dp))
                 if (label.isNotEmpty()) Text(label, style = if (selected) MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else MaterialTheme.typography.titleMedium, maxLines = 1)
+                // Something new in here (a new season): a small dot, like an unread mark.
+                if (dot) Box(Modifier.size(7.dp).background(Ink.Accent, CircleShape))
             }
             // A short underline under the word marks the page you are on.
             if (selected && !focused) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).width(if (label.isEmpty()) 14.dp else 22.dp).height(3.dp).background(Ink.Accent, PillShape))

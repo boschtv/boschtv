@@ -35,6 +35,16 @@ data class Card(
     /** A second backdrop without text, so a wide tile does not show the same picture as the big one above. */
     val altBackdrop: String? = null,
 ) {
+    /**
+     * The word on the tile, if there is something new: a new season or new episodes of a series you know,
+     * else NEW for a title that just came in.
+     */
+    val newBadge: String? get() = when {
+        kind == nl.boschtv.tv.data.db.KIND_SERIES && key in WhatsNew.seasons -> nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_season).uppercase()
+        kind == nl.boschtv.tv.data.db.KIND_SERIES && key in WhatsNew.episodes -> nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_episodes).uppercase()
+        isNew -> nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.label_new)
+        else -> null
+    }
     val isNew get() = addedTs > 0 && System.currentTimeMillis() / 1000 - addedTs < 10 * 86400 &&
         (year == null || year >= java.time.Year.now().value - 1)
 }
@@ -292,7 +302,7 @@ class Catalog(
         }
         val complete = completeEpisodes?.let { fill -> runCatching { fill(out) }.getOrNull() } ?: out
         db.withTransaction {
-            if (complete.isNotEmpty()) { dao.deleteEpisodes(t.key); dao.insertEpisodes(complete) }
+            if (complete.isNotEmpty()) { dao.deleteEpisodes(t.key); dao.insertEpisodes(complete); refreshWhatsNew() }
             val info = root.obj("info")
             if (info != null) saveInfo(t.key, info, 0L) else dao.touchDetail(t.key, System.currentTimeMillis())
         }
@@ -329,6 +339,11 @@ class Catalog(
     }
 
     suspend fun episodes(key: String): List<EpisodeEntity> = withContext(Dispatchers.IO) { dao.episodes(key) }
+
+    /** Works out again which series have a new season or new episodes in ([WhatsNew]). */
+    suspend fun refreshWhatsNew() = withContext(Dispatchers.IO) {
+        runCatching { WhatsNew.update(dao.episodesOfSeriesAddedTo(System.currentTimeMillis() / 1000 - 15 * 86_400L).groupBy { it.titleKey }) }
+    }
     suspend fun episode(id: String): EpisodeEntity? = withContext(Dispatchers.IO) { dao.episode(id) }
 }
 
