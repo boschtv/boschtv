@@ -33,7 +33,7 @@ class Prefs(private val context: Context) {
         val SYNCED_BY = longPreferencesKey("synced_by")
         val CATALOG_FORMAT = longPreferencesKey("catalog_format")
         val SYNC_UNFINISHED = booleanPreferencesKey("sync_unfinished")
-        val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_4_at")
+        val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_5_at")
         val LAST_TRENDS = longPreferencesKey("last_trends")
         val LAST_GUIDE = longPreferencesKey("last_guide")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
@@ -172,7 +172,7 @@ class Prefs(private val context: Context) {
     suspend fun markSyncStarted() = context.store.edit { it[K.SYNC_UNFINISHED] = true }
     /**
      * Since when TMDB answers are stored the current way (backdrops without text): a title looked up before
-     * that is asked again when it is shown (now: a sharper title logo). Set the first time this version runs.
+     * that is asked again when it is shown (now: TMDB's title must match the provider's name). Set the first time this version runs.
      */
     suspend fun tmdbRulesAt(): Long {
         context.store.data.first()[K.TMDB_RULES_AT]?.let { return it }
