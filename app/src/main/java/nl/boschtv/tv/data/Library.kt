@@ -15,6 +15,7 @@ import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.db.ChannelDao
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ContentIds
+import nl.boschtv.tv.data.db.HiddenEntity
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.FavoriteEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
@@ -184,7 +185,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
 
     /** One tile per title: the most recent unfinished film or episode. */
     suspend fun continueWatching(): List<Card> = withContext(Dispatchers.IO) {
-        val rows = dao.recentProgress(pid(), 300).filter { !it.finished }.distinctBy { it.titleKey }.take(30)
+        val rows = shown(dao.recentProgress(pid(), 300).filter { !it.finished }).distinctBy { it.titleKey }.take(30)
         val cards = catalog.byKeys(rows.map { it.titleKey })
         // An episode shows its own still, as in the episode list: the one stored now, which TMDB may have
         // filled in after the tile was made (the "next episode" tile is made before its still is known).
@@ -206,7 +207,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     }
 
     suspend fun rawContinue(limit: Int): List<ProgressEntity> = withContext(Dispatchers.IO) {
-        dao.recentProgress(pid(), 300).filter { !it.finished }.distinctBy { it.titleKey }.take(limit)
+        shown(dao.recentProgress(pid(), 300).filter { !it.finished }).distinctBy { it.titleKey }.take(limit)
     }
 
     /** Where "Play" on a series should start: the unfinished episode, else the one after the last watched. */
@@ -221,8 +222,18 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             .let { (e, isCurrent) -> e to if (isCurrent) current!!.positionMs else 0L }
     }
 
-    suspend fun removeFromContinue(titleKey: String) = withContext(Dispatchers.IO) { dao.clearProgress(pid(), titleKey); changed() }
-    suspend fun clearHistory() = withContext(Dispatchers.IO) { dao.clearAllProgress(pid()); changed() }
+    /**
+     * Out of "Continue watching" only: what was watched stays watched, and the place in the episode or film
+     * is kept for when it is played again from its page.
+     */
+    suspend fun removeFromContinue(titleKey: String) = withContext(Dispatchers.IO) {
+        dao.hide(HiddenEntity(pid(), titleKey, System.currentTimeMillis())); changed()
+    }
+
+    /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
+    private suspend fun shown(rows: List<ProgressEntity>): List<ProgressEntity> =
+        shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at })
+    suspend fun clearHistory() = withContext(Dispatchers.IO) { dao.clearAllProgress(pid()); dao.clearHidden(pid()); changed() }
 
     suspend fun inList(key: String) = withContext(Dispatchers.IO) { dao.inList(pid(), key) }
     suspend fun toggleList(key: String): Boolean = withContext(Dispatchers.IO) {
@@ -383,3 +394,7 @@ internal fun resumeEpisode(eps: List<EpisodeEntity>, season: Int?, number: Int?,
 
 /** A rewatch that has not reached the end again leaves an episode or film marked as seen. */
 internal fun keepsSeen(wasFinished: Boolean?, nowFinished: Boolean): Boolean = wasFinished == true && !nowFinished
+
+/** [rows] without the titles in [hidden] (title → when it was taken out), unless watched again after that. */
+internal fun shownInContinue(rows: List<ProgressEntity>, hidden: Map<String, Long>): List<ProgressEntity> =
+    if (hidden.isEmpty()) rows else rows.filter { p -> hidden[p.titleKey]?.let { p.updatedAt > it } ?: true }
