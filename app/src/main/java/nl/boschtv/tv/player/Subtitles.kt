@@ -5,7 +5,6 @@ import android.text.Spanned
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import android.view.View
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,7 +53,7 @@ fun PlayerView.hideOwnSubtitles() { subtitleView?.visibility = View.GONE }
  * broadcast) are shown as they come.
  */
 @Composable
-fun Subtitles(player: Player, modifier: Modifier = Modifier, raised: Boolean = false) {
+fun Subtitles(player: Player, modifier: Modifier = Modifier) {
     var cues by remember { mutableStateOf<List<Cue>>(emptyList()) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -97,17 +96,14 @@ fun Subtitles(player: Player, modifier: Modifier = Modifier, raised: Boolean = f
                 }
             }
             if (top.isNotEmpty()) Lines(top, Alignment.TopCenter, Modifier.padding(top = maxHeight * (EDGE - SIZE * 0.25f)))
-            val lift by animateDpAsState(maxHeight * (if (raised) RAISED else EDGE - SIZE * 0.25f), label = "lift")
-            if (bottom.isNotEmpty()) Lines(bottom, Alignment.BottomCenter, Modifier.padding(bottom = lift))
+            if (bottom.isNotEmpty()) Lines(bottom, Alignment.BottomCenter, Modifier.padding(bottom = maxHeight * (EDGE - SIZE * 0.25f)))
         }
     }
 }
 
-/** Letter height as a part of the screen height: a little larger than the player's own 5.3%. */
-private const val SIZE = 0.058f
+/** Letter height as a part of the screen height: about what streaming services use, a little under the player's own 5.3%. */
+private const val SIZE = 0.046f
 private const val EDGE = 0.08f
-/** Bottom of the lines while the time bar and buttons show: just above them. */
-private const val RAISED = 0.26f
 
 /** A line the file places in the top half (signs, or a speaker at the bottom of the picture). */
 private fun nearTop(c: Cue): Boolean = when {
