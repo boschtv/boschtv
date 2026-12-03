@@ -203,7 +203,28 @@ class App : Application(), ImageLoaderFactory {
         // The database of versions before 2.0: gone on nearly every TV, so not something to wait for at start.
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
+        nl.boschtv.tv.system.UpdateWorker.schedule(this)
+        // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) { shown++ }
+            override fun onActivityStopped(a: android.app.Activity) {
+                shown = (shown - 1).coerceAtLeast(0)
+                if (shown == 0) container.scope.launch {
+                    delay(30_000)   // not for a moment between two screens, or a quick look at the home screen
+                    runCatching { container.updater.autoUpdate { onScreen } }
+                }
+            }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
+            override fun onActivityResumed(a: android.app.Activity) = Unit
+            override fun onActivityPaused(a: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: android.app.Activity) = Unit
+        })
     }
+
+    @Volatile private var shown = 0
+    /** One of the app's screens is showing (a player too), or something plays. */
+    val onScreen: Boolean get() = shown > 0 || nl.boschtv.tv.data.Watching.active
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient {

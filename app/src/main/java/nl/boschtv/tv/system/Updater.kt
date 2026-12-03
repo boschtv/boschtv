@@ -24,7 +24,9 @@ import java.io.File
  *     { "versionCode": 4, "versionName": "2.2.0", "apk": "https://…/boschtv.apk", "notes": "…" }
  *
  * and, when it lists a higher versionCode, downloads that APK and hands it to Android's own package
- * installer, which asks for confirmation. Updates install over the existing app (same signing key),
+ * installer, which asks for confirmation. On Android 12+, once a version was installed by the app itself,
+ * later versions go in on their own, as with apps from the Play Store: [autoUpdate], only while the app is
+ * not on screen, so it never restarts under you. Updates install over the existing app (same signing key),
  * so login, progress and lists stay. Off when the build has no update address.
  */
 class Updater(private val app: Context, private val http: OkHttpClient) {
@@ -65,8 +67,27 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
         _state.value = result.getOrElse { if (force) State.Failed(Texts.get(R.string.check_failed)) else State.Idle }
     }
 
-    /** Downloads the new version and opens Android's install confirmation. */
-    suspend fun install() = withContext(Dispatchers.IO) {
+    /**
+     * Android installs our updates without asking: from Android 12, when this app installed the version
+     * that is on the TV (a first copy from Downloader or a computer still asks once).
+     */
+    fun canUpdateSilently(): Boolean = Build.VERSION.SDK_INT >= 31 && runCatching {
+        app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName == app.packageName
+    }.getOrDefault(false)
+
+    /**
+     * The app left the screen, or the background job runs: a new version goes in now, if Android lets it
+     * in without asking and the app is still not on screen. Otherwise it stays offered in the app as before.
+     */
+    suspend fun autoUpdate(onScreen: () -> Boolean) = withContext(Dispatchers.IO) {
+        if (!enabled || !canUpdateSilently() || onScreen()) return@withContext
+        check(force = true)
+        if (_state.value !is State.Available || onScreen()) return@withContext
+        install(auto = true, onScreen = onScreen)
+    }
+
+    /** Downloads the new version and opens Android's install confirmation (none for an [auto] update). */
+    suspend fun install(auto: Boolean = false, onScreen: () -> Boolean = { false }) = withContext(Dispatchers.IO) {
         val available = _state.value as? State.Available ?: return@withContext
         val file = File(app.cacheDir, "update/boschtv.apk").apply { parentFile?.mkdirs(); delete() }
         val ok = runCatching {
@@ -88,13 +109,15 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
                     }
                 }
             }
-            commit(file)
+            // Opened while it downloaded: not now; the next time the app leaves the screen.
+            if (auto && onScreen()) return@runCatching
+            commit(file, auto)
         }
         if (ok.isFailure) _state.value = State.Failed(Texts.get(R.string.download_failed))
         else _state.value = available   // stays offered until the new version is running
     }
 
-    private fun commit(apk: File) {
+    private fun commit(apk: File, auto: Boolean) {
         val installer = app.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
@@ -104,16 +127,23 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
         installer.openSession(id).use { session ->
             apk.inputStream().use { input -> session.openWrite("boschtv.apk", 0, apk.length()).use { out -> input.copyTo(out); session.fsync(out) } }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val status = PendingIntent.getBroadcast(app, id, Intent(app, InstallResult::class.java), flags)
+            val status = PendingIntent.getBroadcast(app, id, Intent(app, InstallResult::class.java).putExtra(EXTRA_AUTO, auto), flags)
             session.commit(status.intentSender)
         }
     }
 }
 
-/** Android reports back here; when it needs the user's OK it hands us the confirmation screen to show. */
+private const val EXTRA_AUTO = "nl.boschtv.tv.auto"
+
+/**
+ * Android reports back here; when it needs the user's OK it hands us the confirmation screen to show.
+ * Not for an update started in the background: no screen pops up over whatever is on the TV; the
+ * update stays offered in the app instead.
+ */
 class InstallResult : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION &&
+            !intent.getBooleanExtra(EXTRA_AUTO, false)) {
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
