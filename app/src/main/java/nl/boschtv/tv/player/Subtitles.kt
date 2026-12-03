@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.text.Cue
@@ -46,7 +47,7 @@ import androidx.media3.ui.SubtitleView
 fun PlayerView.hideOwnSubtitles() { subtitleView?.visibility = View.GONE }
 
 /**
- * Subtitles as streaming services show them: white letters with a thick black outline and a soft shadow,
+ * Subtitles as streaming services show them: white letters with a thin black border and a sharp drop shadow,
  * no box behind them, so they stay readable on a bright scene without hiding the picture. (The player's
  * own outline is a fixed 2dp, too thin on a light sky.) Subtitles that are pictures (Blu-ray, DVD,
  * broadcast) are shown as they come.
@@ -70,7 +71,12 @@ fun Subtitles(player: Player, modifier: Modifier = Modifier) {
         }
         if (texts.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxSize()) {
             val size = with(LocalDensity.current) { (maxHeight * SIZE).toSp() }
-            val outline = with(LocalDensity.current) { (maxHeight * SIZE * 0.12f).toPx() }
+            val letter = with(LocalDensity.current) { (maxHeight * SIZE).toPx() }
+            val outline = letter * 0.055f
+            // A sharp shadow down and to the right, as streaming services do; blurred it looked smudgy.
+            val shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(letter * 0.06f, letter * 0.08f), 0f)
+            // Room around the letters, so the shadow is not cut off at the end of a line.
+            val room = Modifier.padding(horizontal = maxHeight * SIZE * 0.4f, vertical = maxHeight * SIZE * 0.25f)
             val base = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = size, lineHeight = size * 1.2f, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
             )
@@ -79,20 +85,18 @@ fun Subtitles(player: Player, modifier: Modifier = Modifier) {
             fun Lines(list: List<Cue>, align: Alignment, edge: Modifier) = Column(
                 Modifier.align(align).then(edge).padding(horizontal = maxWidth * 0.1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(maxHeight * 0.005f),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 list.forEach { cue ->
                     val text = annotated(cue.text!!)
                     Box {
-                        Text(text, color = Color.Black, overflow = TextOverflow.Visible, style = base.copy(drawStyle = Stroke(outline, join = StrokeJoin.Round)))
-                        Text(text, color = Color.White, overflow = TextOverflow.Visible, style = base.copy(
-                            shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, outline * 0.6f), outline * 1.5f),
-                        ))
+                        Text(text, room, color = Color.Black, overflow = TextOverflow.Visible, style = base.copy(drawStyle = Stroke(outline, join = StrokeJoin.Round)))
+                        Text(text, room, color = Color.White, overflow = TextOverflow.Visible, style = base.copy(shadow = shadow))
                     }
                 }
             }
-            if (top.isNotEmpty()) Lines(top, Alignment.TopCenter, Modifier.padding(top = maxHeight * EDGE))
-            if (bottom.isNotEmpty()) Lines(bottom, Alignment.BottomCenter, Modifier.padding(bottom = maxHeight * EDGE))
+            if (top.isNotEmpty()) Lines(top, Alignment.TopCenter, Modifier.padding(top = maxHeight * (EDGE - SIZE * 0.25f)))
+            if (bottom.isNotEmpty()) Lines(bottom, Alignment.BottomCenter, Modifier.padding(bottom = maxHeight * (EDGE - SIZE * 0.25f)))
         }
     }
 }
