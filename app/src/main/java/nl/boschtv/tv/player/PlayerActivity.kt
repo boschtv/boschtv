@@ -769,8 +769,7 @@ private fun VodScreen(
             factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also(onView) },
             modifier = Modifier.fillMaxSize(),
         )
-        // Above the time bar and buttons while they show, as streaming services do.
-        Subtitles(player, raised = ui.visible && ui.error == null)
+        Subtitles(player)
         // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
         androidx.compose.runtime.LaunchedEffect(ui.playing) { if (ui.playing) { kotlinx.coroutines.delay(4000); ui.curtain = false } }
         // Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black.
