@@ -155,6 +155,28 @@ object Titles {
         return nonAlnum.replace(n, " ").trim()
     }
 
+    /**
+     * Whether TMDB's [names] for a title (in the viewer's language, the original, English) name the film or
+     * series the provider calls [provider]: all the words of one are in the other. A provider sometimes tags a
+     * title with another one's TMDB id ("Avengers: Endgame Encore" with that of "Avengers: Doomsday"); its
+     * logo and pictures would then show a different film.
+     */
+    fun sameTitle(provider: String, names: List<String?>): Boolean {
+        // "Frozen 2" and "Frozen II", "Part One" and "Part 1", "Fast & Furious" and "Fast and Furious".
+        fun words(s: String) = fold(s).split(' ').filter { it.isNotEmpty() && it !in littleWords }.map { numbers[it] ?: it }
+        val p = words(provider)
+        if (p.isEmpty()) return true
+        val known = names.filterNot { it.isNullOrBlank() }.map { words(it!!) }.filter { it.isNotEmpty() }
+        return known.isEmpty() || known.any { n ->
+            // "Spiderman" and "Spider-Man": the same letters without the spaces count too.
+            p.containsAll(n) || n.containsAll(p) || p.joinToString("").let { pj -> n.joinToString("").let { nj -> pj.contains(nj) || nj.contains(pj) } }
+        }
+    }
+
+    private val littleWords = setOf("a", "an", "the", "and", "of", "de", "het", "een", "en", "der", "die", "das", "und", "la", "le", "les", "el", "los", "et", "y")
+    private val numbers = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten").withIndex().associate { it.value to "${it.index + 1}" } +
+        listOf("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x").withIndex().associate { it.value to "${it.index + 1}" }
+
     /** True for "☰☰☰ NL JEUGD PAKKET ☰☰☰"-style divider rows in channel lists. */
     /**
      * The provider's TMDB id, only when it really is one: digits, not zero. Some lists carry an IMDb id

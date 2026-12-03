@@ -277,6 +277,16 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale&append_to_response=images&include_image_language=null,$lang,en") }
         if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") Found(key, "", null, 0, null, locale) else null
         val o = r.getOrNull() ?: return Found(key, "", null, 0, null, locale)
+        // The provider's TMDB id names another title: nothing from TMDB, the provider's own name and poster stay.
+        val name = db.catalog().title(key)?.name?.removeSuffix(" (NL gesproken)")
+        if (name != null) {
+            val names = listOf(o.str("title") ?: o.str("name"), o.str("original_title") ?: o.str("original_name"))
+            if (!Titles.sameTitle(name, names)) {
+                val en = if (locale.startsWith("en")) null
+                    else runCatching { item("$type/${m.groupValues[2]}?language=en-US") }.getOrNull()?.let { it.str("title") ?: it.str("name") }
+                if (!Titles.sameTitle(name, names + en)) return Found(key, "", null, 0, null, locale)
+            }
+        }
         // No description in the viewer's language and none from the provider: TMDB's English one.
         val plot = o.str("overview")?.takeIf { it.isNotBlank() }
         var english: String? = null
