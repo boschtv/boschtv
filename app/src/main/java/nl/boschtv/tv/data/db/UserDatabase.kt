@@ -59,6 +59,13 @@ data class ProgressEntity(
 @Entity(tableName = "my_list", primaryKeys = ["profileId", "titleKey"])
 data class MyListEntity(val profileId: Long, val titleKey: String, val addedAt: Long)
 
+/**
+ * A title taken out of "Continue watching" by one profile at [at]. Its history stays: it comes back as
+ * soon as something of it is watched again, or a new episode arrives, after that moment.
+ */
+@Entity(tableName = "hidden", primaryKeys = ["profileId", "titleKey"])
+data class HiddenEntity(val profileId: Long, val titleKey: String, val at: Long)
+
 /** Thumbs up / down, per profile. */
 @Entity(tableName = "ratings", primaryKeys = ["profileId", "titleKey"])
 data class RatingEntity(val profileId: Long, val titleKey: String, val liked: Boolean, val at: Long)
@@ -97,6 +104,10 @@ interface LibraryDao {
     @Query("DELETE FROM progress WHERE profileId = :profile AND titleKey = :key") suspend fun clearProgress(profile: Long, key: String)
     @Query("DELETE FROM progress WHERE profileId = :profile") suspend fun clearAllProgress(profile: Long)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun hide(e: HiddenEntity)
+    @Query("SELECT * FROM hidden WHERE profileId = :profile") suspend fun hidden(profile: Long): List<HiddenEntity>
+    @Query("DELETE FROM hidden WHERE profileId = :profile") suspend fun clearHidden(profile: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun addToList(e: MyListEntity)
     @Query("DELETE FROM my_list WHERE profileId = :profile AND titleKey = :key") suspend fun removeFromList(profile: Long, key: String)
     @Query("SELECT titleKey FROM my_list WHERE profileId = :profile ORDER BY addedAt DESC") suspend fun myList(profile: Long): List<String>
@@ -134,8 +145,8 @@ interface ProfileDao {
  * version is in `app/schemas`), and nothing here is tied to the IPTV provider or cleared on logging out.
  */
 @Database(
-    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class],
-    version = 1,
+    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -151,6 +162,11 @@ abstract class UserDatabase : RoomDatabase() {
                     // The very first time: bring along what earlier versions kept in the catalog database.
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         runCatching { LegacyImport.run(context.getDatabasePath(AppDatabase.NAME), db) }
+                    }
+                })
+                .addMigrations(object : androidx.room.migration.Migration(1, 2) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `hidden` (`profileId` INTEGER NOT NULL, `titleKey` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `titleKey`))")
                     }
                 })
                 .build()
