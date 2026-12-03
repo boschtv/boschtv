@@ -763,9 +763,10 @@ private fun VodScreen(
     val floatFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false }.also(onView) },
+            factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also(onView) },
             modifier = Modifier.fillMaxSize(),
         )
+        Subtitles(player)
         // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
         androidx.compose.runtime.LaunchedEffect(ui.playing) { if (ui.playing) { kotlinx.coroutines.delay(4000); ui.curtain = false } }
         // Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black.

@@ -524,9 +524,10 @@ class LiveActivity : ComponentActivity() {
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false }.also { frameRate.view = it } },
+                factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also { frameRate.view = it } },
                 modifier = Modifier.fillMaxSize(),
             )
+            Subtitles(player)
             if (ui.buffering && ui.problem == null && !ui.guide && !ui.timeline) Spinner(Modifier.align(Alignment.Center))
             ui.problem?.let {
                 Text(it, style = MaterialTheme.typography.headlineMedium, color = Ink.Text,
