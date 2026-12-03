@@ -249,7 +249,11 @@ class PlayerActivity : ComponentActivity() {
                 // Loading after a skip is expected; only loading in the middle of playing counts as a stall.
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) settled = false
             }
-            override fun onTracksChanged(tracks: Tracks) = readTracks(tracks)
+            override fun onTracksChanged(tracks: Tracks) {
+                readTracks(tracks)
+                // What the playing file really is, now that the player has read it.
+                if (ui.versions.size > 1) showVersions()
+            }
             override fun onRenderedFirstFrame() { awaitingFrame = false; ui.curtain = false }
             override fun onPlayerError(error: PlaybackException) {
                 // Network hiccups are common on IPTV lines: retry from where we were a few times before giving up.
@@ -385,7 +389,14 @@ class PlayerActivity : ComponentActivity() {
         if (all.size < 2) { ui.versions = emptyList(); return }
         askFiles(t, all)
         val names = nl.boschtv.tv.ui.versionNames(all, series = t.kind != KIND_MOVIE)
-        val lines = names.mapIndexed { i, n -> fileLine(n, files[all[i].streamId]) }
+        // The playing one as the player sees it; the others as the provider says.
+        val playing = if (t.kind == KIND_MOVIE) streamId else copy?.listing ?: t.sourceId
+        val seen = player.videoFormat?.takeIf { it.width > 0 }
+        val lines = names.mapIndexed { i, n ->
+            val id = all[i].streamId
+            val f = if (id == playing && seen != null) nl.boschtv.tv.core.FileInfo.of(seen, files[id]?.kbps ?: 0) else files[id]
+            fileLine(n, f)
+        }
         ui.versions = if (t.kind == KIND_MOVIE) all.mapIndexed { i, v ->
             TrackOption(names[i], v.streamId == streamId, detail = lines[i], select = {
                 if (v.streamId != streamId) {

@@ -23,8 +23,38 @@ data class FileInfo(val width: Int, val height: Int, val codec: String?, val hdr
     ).joinToString(" · ")
 
     companion object {
+        /**
+         * What the player itself sees in the file that is playing: always right, where the provider's word
+         * may be off. [kbps] comes from the provider, since a stream seldom says its own weight.
+         */
+        fun of(f: androidx.media3.common.Format, kbps: Int): FileInfo {
+            val mime = f.sampleMimeType.orEmpty()
+            val codec = when {
+                mime == androidx.media3.common.MimeTypes.VIDEO_H265 || mime == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "HEVC"
+                mime == androidx.media3.common.MimeTypes.VIDEO_H264 -> "H.264"
+                mime == androidx.media3.common.MimeTypes.VIDEO_AV1 -> "AV1"
+                mime == androidx.media3.common.MimeTypes.VIDEO_VP9 -> "VP9"
+                mime == androidx.media3.common.MimeTypes.VIDEO_MPEG2 -> "MPEG-2"
+                else -> null
+            }
+            val hdr = when {
+                mime == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION || f.codecs?.startsWith("dvh") == true -> "Dolby Vision"
+                f.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> "HDR10"
+                f.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_HLG -> "HLG"
+                else -> null
+            }
+            return FileInfo(f.width.coerceAtLeast(0), f.height.coerceAtLeast(0), codec, hdr, kbps)
+        }
+
+        /** Picture formats: a file's cover art, which some panels report as its video. */
+        private val PICTURES = setOf("png", "mjpeg", "jpeg", "jpg", "bmp", "gif", "webp", "tiff")
+
         fun of(info: JsonObj?): FileInfo? {
-            val v = info?.obj("video")
+            // A file can carry its poster as an extra "video" stream; when that is what the provider read, its
+            // size and codec say nothing about the film (a 4K "PNG"). Only the weight is kept then.
+            val v = info?.obj("video")?.takeUnless {
+                it.str("codec_name")?.lowercase() in PICTURES || it.obj("disposition")?.int("attached_pic") == 1
+            }
             val codecName = v?.str("codec_name")?.lowercase()
             val tag = v?.str("codec_tag_string")?.lowercase().orEmpty()
             val dovi = tag.startsWith("dvh") || tag.startsWith("dva") || codecName == "dvhe" ||

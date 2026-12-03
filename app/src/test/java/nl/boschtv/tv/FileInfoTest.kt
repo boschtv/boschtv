@@ -25,4 +25,11 @@ class FileInfoTest {
         assertNull(FileInfo.of(JsonObj(mapOf("video" to emptyList<Any>(), "bitrate" to "0"))))
         assertNull(FileInfo.of(null))
     }
+
+    /** Some files carry their poster as a picture stream, and some panels describe that instead of the film. */
+    @Test fun coverArtIsNotTheFilm() {
+        assertEquals("8.2 Mbps", FileInfo.of(info(mapOf("codec_name" to "png", "width" to 3840.0, "height" to 2160.0), 8200.0))?.describe())
+        assertEquals("8.2 Mbps", FileInfo.of(info(mapOf("codec_name" to "mjpeg", "width" to 1000.0, "height" to 1500.0,
+            "disposition" to mapOf("attached_pic" to 1.0)), 8200.0))?.describe())
+    }
 }
