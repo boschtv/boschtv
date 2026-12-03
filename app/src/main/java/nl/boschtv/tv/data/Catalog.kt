@@ -184,10 +184,10 @@ class Catalog(
     fun versions(t: TitleEntity): List<Version> = buildList {
         add(Version(t.sourceId, t.container, if (t.lang == 0) "original" else "en"))
         alts(t).filter { it.label != COPY }.forEach(::add)
-    }
+    }.distinctBy { it.streamId }   // a provider that lists the film in several categories under one id
 
     /** Every file the provider has of [t]: the [versions] first, then its other copies; for the player's version list. */
-    fun allVersions(t: TitleEntity): List<Version> = versions(t) + alts(t).filter { it.label == COPY }
+    fun allVersions(t: TitleEntity): List<Version> = (versions(t) + alts(t).filter { it.label == COPY }).distinctBy { it.streamId }
 
     private fun alts(t: TitleEntity): List<Version> = t.alts?.lines().orEmpty().mapNotNull { line ->
         val p = line.split(';')
