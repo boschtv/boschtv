@@ -140,6 +140,8 @@ data class EpisodeEntity(
     val durationSecs: Long,
     val image: String?,
     val plot: String?,
+    /** When the provider added the episode (Unix seconds), else its air date; 0 = unknown. */
+    @ColumnInfo(defaultValue = "0") val addedTs: Long = 0,
 )
 
 @Entity(tableName = "channels", indices = [Index("groupId", "num"), Index("search"), Index("gen")])
