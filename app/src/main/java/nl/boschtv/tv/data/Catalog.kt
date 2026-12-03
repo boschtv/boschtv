@@ -282,6 +282,7 @@ class Catalog(
                     durationSecs = info?.long("duration_secs") ?: 0L,
                     image = info?.str("movie_image") ?: info?.str("cover_big"),
                     plot = info?.str("plot")?.take(500),
+                    addedTs = e.long("added") ?: airDate(info?.str("releasedate") ?: info?.str("air_date")),
                 )
             }
         }
@@ -296,6 +297,9 @@ class Catalog(
             if (info != null) saveInfo(t.key, info, 0L) else dao.touchDetail(t.key, System.currentTimeMillis())
         }
     }
+
+    /** "2026-11-28" as Unix seconds (noon UTC); 0 when there is none. */
+    private fun airDate(s: String?): Long = runCatching { java.time.LocalDate.parse(s!!.take(10)).atTime(12, 0).toEpochSecond(java.time.ZoneOffset.UTC) }.getOrDefault(0L)
 
     /** Stream to preview a title with: the film itself, or the first episode of a series. */
     suspend fun previewUrl(key: String): String? = withContext(Dispatchers.IO) {

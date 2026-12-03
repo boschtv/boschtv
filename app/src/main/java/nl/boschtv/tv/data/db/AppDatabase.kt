@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -77,6 +77,11 @@ abstract class AppDatabase : RoomDatabase() {
                     // A second TMDB backdrop without text, so a wide tile does not repeat the big picture above the rows.
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `titles` ADD COLUMN `tAlt` TEXT")
+                    }
+                }, object : androidx.room.migration.Migration(14, 15) {
+                    // When each episode was added, to point out a new season: filled in when a series is opened.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `episodes` ADD COLUMN `addedTs` INTEGER NOT NULL DEFAULT 0")
                     }
                 })
                 .fallbackToDestructiveMigration()

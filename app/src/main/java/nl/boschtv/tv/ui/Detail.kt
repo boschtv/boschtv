@@ -85,6 +85,10 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     var trailer by remember(key) { mutableStateOf<String?>(null) }
     var cast by remember(key) { mutableStateOf<List<nl.boschtv.tv.data.Trends.Person>>(emptyList()) }
     var season by remember(key) { mutableIntStateOf(-1) }
+    /** A season chosen with the remote stays; until then the page follows the episode list as it comes in. */
+    var seasonPicked by remember(key) { mutableStateOf(false) }
+    /** Episodes added lately (a new season): marked NEW, and the page opens on their season. */
+    val fresh = remember(episodes) { nl.boschtv.tv.data.newEpisodes(episodes) }
     val playFocus = remember { FocusRequester() }
     /** The episode being watched, for landing on it when coming back from the player. */
     val episodeFocus = remember { FocusRequester() }
@@ -114,7 +118,12 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     LaunchedEffect(key, libraryVersion, episodes.size) {
         progress = c.library.progressOf(key).associateBy { it.contentId }
         resume = c.library.resumePoint(key)
-        if (season < 0 || episodes.none { it.season == season }) season = resume?.first?.season ?: episodes.firstOrNull()?.season ?: -1
+        if (!seasonPicked || episodes.none { it.season == season }) {
+            // Not watched here yet but a new season is in: open on that, not on season 1. Watching it
+            // already: the season of the episode you are at (that is the new one once you are caught up).
+            val newSeason = episodes.filter { it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)] == null }.minOfOrNull { it.season }
+            season = (if (progress.isEmpty()) newSeason else null) ?: resume?.first?.season ?: newSeason ?: episodes.firstOrNull()?.season ?: -1
+        }
     }
 
     // Back from the player: on the episode being watched when this page was opened from "Continue watching"
@@ -223,7 +232,10 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 item("seasons") {
                     LazyRow(Modifier.padding(top = 4.dp), contentPadding = PaddingValues(horizontal = EDGE - 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         // Tabs, as in the menu bar: a line under the season that is open, white only where the remote is.
-                        items(seasons, key = { it }) { s -> NavItem(stringResource(R.string.season_n, s), s == season) { season = s } }
+                        items(seasons, key = { it }) { s ->
+                            val isNew = episodes.any { it.season == s && it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)]?.finished != true }
+                            NavItem(stringResource(R.string.season_n, s) + if (isNew) " · " + stringResource(R.string.label_new) else "", s == season) { season = s; seasonPicked = true }
+                        }
                     }
                 }
                 item("episodes") {
@@ -250,7 +262,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                                     wideImage = e.image ?: backdrop)
                                 WideCard(card, { Playback.title(ctx, t.key, episodeId = e.id) },
                                     Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier),
-                                    onFocus = { ring.pos = index }, description = e.plot, framed = true)
+                                    onFocus = { ring.pos = index }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
                             }
                         }
                     }

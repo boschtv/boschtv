@@ -666,12 +666,14 @@ val WIDE_W = 236.dp
 val WIDE_H = 133.dp
 
 @Composable
-fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false) {
+fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false, isNew: Boolean = false) {
     val ctx = LocalContext.current
     Column(Modifier.width(WIDE_W)) {
         Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus, onLongClick = onLongClick, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
+                if (isNew) Text(stringResource(R.string.label_new), style = MaterialTheme.typography.labelSmall, color = Color.White,
+                    modifier = Modifier.padding(8.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
                 card.progress?.let { p ->
                     if (p >= 0.999f) {
                         // Seen to the end: the picture steps back a little, so what is still to watch stands out,
