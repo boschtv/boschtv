@@ -110,7 +110,7 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
         val card = shown
         if (card != null) Column(Modifier.alpha(textAlpha).padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val eyebrow = buildList {
-                if (card.isNew) add(Texts.get(R.string.label_new))
+                card.newBadge?.let { add(it) }
                 val inCinema = card.flags and nl.boschtv.tv.core.Flags.CINEMA != 0 && (card.year ?: 0) >= java.time.Year.now().value - 1
                 if (inCinema) add(Texts.get(R.string.label_cinema)) else if (showService) Service.of(card.services).firstOrNull()?.let { add(it.label.uppercase()) }
                 add(card.kindLabel.uppercase())

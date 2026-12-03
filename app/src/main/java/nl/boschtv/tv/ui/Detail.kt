@@ -155,7 +155,14 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 when { inRows && titleLines > 1 -> 174.dp; inRows -> 134.dp; titleLines > 1 -> 344.dp; else -> 304.dp }, label = "header")
             Box(Modifier.fillMaxWidth().height(headerHeight).clipToBounds()) {
                 Column(Modifier.padding(start = EDGE, top = 40.dp).fillMaxWidth(0.52f).wrapContentHeight(Alignment.Top, unbounded = true), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val eyebrow = (listOf(stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series).uppercase()) + Service.of(t.services).take(2).map { it.label.uppercase() }).joinToString(" · ")
+                    // A new season or new episodes in that you have not watched: said first, above the title.
+                    val unseen = remember(fresh, progress) { fresh.filter { id -> episodes.firstOrNull { it.id == id }?.let { progress[nl.boschtv.tv.data.db.ContentIds.of(it)]?.finished } != true }.toSet() }
+                    val news = when {
+                        unseen.isEmpty() -> null
+                        nl.boschtv.tv.data.newSeason(episodes, fresh) != null -> stringResource(R.string.new_season).uppercase()
+                        else -> stringResource(R.string.new_episodes).uppercase()
+                    }
+                    val eyebrow = (listOfNotNull(news) + listOf(stringResource(if (t.kind == KIND_MOVIE) R.string.kind_movie else R.string.kind_series).uppercase()) + Service.of(t.services).take(2).map { it.label.uppercase() }).joinToString(" · ")
                     Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft)
                     TitleOrLogo(t.name, t.tLogo, MaterialTheme.typography.displayMedium, Ink.Text, onLines = { titleLines = if (it == 0) 2 else it })
                     val seasons = episodes.map { it.season }.distinct().size
@@ -234,7 +241,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         // Tabs, as in the menu bar: a line under the season that is open, white only where the remote is.
                         items(seasons, key = { it }) { s ->
                             val isNew = episodes.any { it.season == s && it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)]?.finished != true }
-                            NavItem(stringResource(R.string.season_n, s) + if (isNew) " · " + stringResource(R.string.label_new) else "", s == season) { season = s; seasonPicked = true }
+                            NavItem(stringResource(R.string.season_n, s), s == season, dot = isNew) { season = s; seasonPicked = true }
                         }
                     }
                 }

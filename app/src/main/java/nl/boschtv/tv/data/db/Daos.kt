@@ -115,6 +115,8 @@ interface CatalogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertEpisodes(items: List<EpisodeEntity>)
     @Query("DELETE FROM episodes WHERE titleKey = :key") suspend fun deleteEpisodes(key: String)
     @Query("SELECT * FROM episodes WHERE titleKey = :key ORDER BY season, number") suspend fun episodes(key: String): List<EpisodeEntity>
+    /** Every episode of the series that had one added since [since] (Unix seconds). */
+    @Query("SELECT * FROM episodes WHERE titleKey IN (SELECT DISTINCT titleKey FROM episodes WHERE addedTs > :since)") suspend fun episodesOfSeriesAddedTo(since: Long): List<EpisodeEntity>
     @Query("SELECT * FROM episodes WHERE id = :id") suspend fun episode(id: String): EpisodeEntity?
 }
 

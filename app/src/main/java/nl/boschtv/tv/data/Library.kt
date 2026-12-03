@@ -160,6 +160,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
      * so a newly released episode shows up in "Continue watching" by itself. Done for every profile.
      */
     suspend fun refreshNextUp() = withContext(Dispatchers.IO) {
+        catalog.refreshWhatsNew()
         var added = false
         for (profile in profiles.ids()) added = refreshNextUp(profile) || added
         if (added) changed()
@@ -176,7 +177,8 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             val next = eps.firstOrNull { it.season * 10_000 + it.number > (last.season ?: 0) * 10_000 + (last.number ?: 0) } ?: continue
             if (dao.progress(profile, ContentIds.of(next)) != null) continue
             dao.saveProgress(episodeRow(profile, next, 0, next.durationSecs * 1000).copy(
-                label = nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_episode, next.season, next.number), updatedAt = System.currentTimeMillis(),
+                label = if (next.season > (last.season ?: 0)) nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_season_n, next.season)
+                    else nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_episode, next.season, next.number), updatedAt = System.currentTimeMillis(),
             ))
             added = true
         }
