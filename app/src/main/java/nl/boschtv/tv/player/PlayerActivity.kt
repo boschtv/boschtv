@@ -431,7 +431,7 @@ class PlayerActivity : ComponentActivity() {
         ui.next = c.library.nextEpisode(ep.titleKey, ep.id)
         // Its still is fetched now, so the next-episode card shows it the moment it comes up.
         (ui.next?.image ?: ui.seriesImage)?.let { url ->
-            coil.Coil.imageLoader(this).enqueue(coil.request.ImageRequest.Builder(this).data(nl.boschtv.tv.ui.sized(url, "w300")).build())
+            coil.Coil.imageLoader(this).enqueue(coil.request.ImageRequest.Builder(this).data(nl.boschtv.tv.ui.sized(url, "w780")).build())
         }
         ui.seasonLeft = c.library.leftInSeason(ep)
         ui.segments = null; ui.stayInCredits = false; segmentsFor = null
@@ -1007,10 +1007,8 @@ private fun NextCard(next: EpisodeEntity, image: String?, seconds: Int?, onClick
     ) {
         Column {
             Box(Modifier.fillMaxWidth().height(169.dp)) {
-                nl.boschtv.tv.ui.Art(image, next.name, Modifier.fillMaxSize(), size = "w300")
-                androidx.tv.material3.Icon(Sym.PlayArrow.vector(), contentDescription = null, tint = Color.White,
-                    modifier = Modifier.align(Alignment.Center).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Color(0x8C000000)).padding(8.dp))
+                // As sharp as the card is wide on a 4K screen; w300 looked soft.
+                nl.boschtv.tv.ui.Art(image, next.name, Modifier.fillMaxSize(), size = "w780")
                 if (seconds != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(filled).background(Ink.Accent))
                 }
