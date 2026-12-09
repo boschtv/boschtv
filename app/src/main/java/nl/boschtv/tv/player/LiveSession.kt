@@ -1,0 +1,560 @@
+package nl.boschtv.tv.player
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import nl.boschtv.tv.AppContainer
+import nl.boschtv.tv.R
+import nl.boschtv.tv.data.ChannelVersion
+import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.data.Watching
+import nl.boschtv.tv.data.db.LiveHistoryEntity
+import nl.boschtv.tv.data.db.ProgrammeEntity
+import nl.boschtv.tv.ui.Texts
+import java.util.Locale
+
+const val GROUP_FAVORITES = "__fav"
+const val GROUP_ALL = "__all"
+
+/** How the picture fills the screen. Remembered per channel. */
+enum class PictureSize(val label: Int, val detail: Int?) {
+    ORIGINAL(R.string.size_original, R.string.size_original_detail),
+    WIDE(R.string.size_16_9, null),
+    STANDARD(R.string.size_4_3, R.string.size_4_3_detail),
+    STRETCH(R.string.size_stretch, R.string.size_stretch_detail),
+    ZOOM(R.string.size_zoom, R.string.size_zoom_detail),
+}
+
+/** What the stream on screen is: for the info panel ("1920×1080 · 50 fps · H.264 · 7.8 Mbit/s"). */
+data class StreamStats(
+    val width: Int, val height: Int, val fps: Float, val videoCodec: String?, val audio: String?,
+    val bitrate: Long, val buffered: Long, val stalls: Int,
+)
+
+/** Everything about live TV that outlives one screen: the Live TV page and the full screen share it. */
+class LiveState {
+    var current by mutableStateOf<LiveChannel?>(null)
+    var version by mutableStateOf<ChannelVersion?>(null)
+    var versions by mutableStateOf<List<ChannelVersion>>(emptyList())
+    /** What is on now (first) and next, as far as the guide knows. */
+    var programmes by mutableStateOf<List<ProgrammeEntity>>(emptyList())
+    var buffering by mutableStateOf(true)
+    var problem by mutableStateOf<String?>(null)
+    /** Set while watching a programme from its beginning instead of live. */
+    var replay by mutableStateOf<ProgrammeEntity?>(null)
+    /** Paused or rewound: no longer at the live moment until Back, To live or another channel. */
+    var behind by mutableStateOf(false)
+    var paused by mutableStateOf(false)
+    /** How far behind live the picture is, while [behind]. */
+    var lagMs by mutableLongStateOf(0L)
+    /** A short remark for the banner ("this channel cannot be rewound", "moved to the HD version"). */
+    var hint by mutableStateOf<String?>(null)
+    /** The list up and down zap through. */
+    var zapGroup by mutableStateOf(GROUP_ALL)
+    var zapList by mutableStateOf<List<LiveChannel>>(emptyList())
+    var audio by mutableStateOf<List<TrackOption>>(emptyList())
+    var text by mutableStateOf<List<TrackOption>>(emptyList())
+    var size by mutableStateOf(PictureSize.ORIGINAL)
+    var stats by mutableStateOf<StreamStats?>(null)
+    /** Families starred by the profile watching. */
+    var favorites by mutableStateOf<Set<String>>(emptySet())
+    /** The channel before this one: the "last channel" key goes back to it. */
+    var previous by mutableStateOf<LiveChannel?>(null)
+    /** Changes whenever the picture starts again: a host can wait for the first frame. */
+    var opened by mutableIntStateOf(0)
+}
+
+/**
+ * The live TV player, one for the whole app: the Live TV page plays the channel in its big picture, OK
+ * takes that same picture full screen, and Back brings it back to the page, without opening the stream
+ * again. A provider line usually allows one stream at a time: the moment nothing shows live TV (the app
+ * goes to the background, a film starts) the stream is closed, and opened again when live TV is back.
+ */
+class LiveSession(private val c: AppContainer) {
+    val state = LiveState()
+    private val main = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var made: ExoPlayer? = null
+    private var tuneJob: Job? = null
+    private var attempt = 0
+    private var tried = HashSet<Long>()
+    private var ext = "ts"
+    private var shiftStart: Long? = null
+    private var lag = 0L
+    private var pausedAt = 0L
+    private val hosts = LinkedHashSet<Any>()
+    private val watchers = HashSet<Any>()
+    private var counted = false
+    /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
+    private val stalls = ArrayDeque<Long>()
+    private var wasReady = false
+
+    /** The player, made the first time live TV is shown. */
+    val player: ExoPlayer get() = made ?: Playback.player(c.context, live = true).also { p ->
+        made = p
+        p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(s: Int) {
+                state.buffering = s == Player.STATE_BUFFERING
+                if (s == Player.STATE_READY) { attempt = 0; state.problem = null; wasReady = true; state.opened++ }
+                if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
+                if (s == Player.STATE_ENDED) retry()
+            }
+            override fun onPlayerError(error: PlaybackException) = retry()
+            override fun onTracksChanged(tracks: Tracks) = readTracks(tracks)
+        })
+    }
+
+    /** Whether something on screen shows live TV right now. */
+    val shown: Boolean get() = hosts.isNotEmpty()
+
+    /**
+     * A screen showing live TV came up ([host]: anything that stands for it). The stream opens again if it
+     * was closed while nothing showed it.
+     */
+    fun attach(host: Any, watching: Boolean = true) {
+        val first = hosts.isEmpty()
+        hosts += host
+        if (watching) watchers += host
+        count()
+        if (first && made?.playbackState == Player.STATE_IDLE) state.current?.let { ch -> if (state.replay == null) { attempt = 0; scope.launch { open(ch) } } }
+    }
+
+    /** The screen went. When none is left (checked once the next screen had its chance to come up) the stream closes. */
+    fun detach(host: Any) {
+        hosts -= host
+        watchers -= host
+        main.post {
+            count()
+            if (hosts.isNotEmpty()) return@post
+            tuneJob?.cancel()
+            made?.stop()   // closes the connection; pausing would keep the stream slot occupied
+        }
+    }
+
+    /**
+     * Counts as watching (catalog updates and app updates wait) only in full screen: the picture on the Live
+     * TV page is a preview, and the page may be left on for hours.
+     */
+    private fun count() {
+        val now = watchers.isNotEmpty()
+        if (now && !counted) { counted = true; Watching.started() }
+        if (!now && counted) { counted = false; Watching.stopped() }
+    }
+
+    /** The channel to show when live TV opens: [channelId] if given, else the last one watched, else the first. */
+    suspend fun start(channelId: Long? = null) {
+        val snap = c.live.snapshot()
+        ext = c.prefs.liveExt()
+        val (lastId, lastGroup) = c.prefs.lastChannel()
+        val wanted = channelId?.let { snap.of(it) }
+        val last = c.prefs.lastFamily()?.let { snap.byFamily[it] } ?: lastId?.let { snap.of(it) }
+        val ch = wanted ?: state.current?.let { snap.byFamily[it.family] } ?: last ?: snap.all.firstOrNull()
+        if (ch == null) { state.problem = Texts.get(R.string.no_channels); return }
+        val group = state.zapGroup.takeIf { state.zapList.isNotEmpty() } ?: lastGroup ?: GROUP_ALL
+        val list = channelsOf(group)
+        if (list.any { it.family == ch.family }) { state.zapGroup = group; state.zapList = list }
+        else { state.zapGroup = GROUP_ALL; state.zapList = snap.all }
+        if (ch.family == state.current?.family && made?.playbackState != Player.STATE_IDLE && wanted?.let { ch.has(it.main.id) } != false) return
+        tune(ch, immediate = true)
+    }
+
+    suspend fun channelsOf(group: String): List<LiveChannel> {
+        val snap = c.live.snapshot()
+        return when (group) {
+            GROUP_FAVORITES -> snap.all.filter { it.family in state.favorites }
+            GROUP_ALL -> snap.all
+            else -> snap.group(group)?.channels ?: snap.all
+        }
+    }
+
+    /** Switches to [ch] ([version]: a chosen copy, else the one to try first). Held up/down waits a beat before opening. */
+    fun tune(ch: LiveChannel, immediate: Boolean = false, version: ChannelVersion? = null) {
+        if (state.current?.family != ch.family) state.current?.let { state.previous = it }
+        state.replay = null; toLive()
+        state.current = ch; state.problem = null; state.buffering = true; state.hint = null
+        if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
+        tuneJob?.cancel()
+        tuneJob = scope.launch {
+            if (!immediate) delay(280)
+            attempt = 0
+            val versions = c.live.versions(ch)
+            state.versions = c.live.offered(ch)
+            state.version = version ?: versions.firstOrNull { it.copy.id !in tried } ?: versions.firstOrNull()
+            state.size = c.live.setting(ch.family)?.aspect?.let { PictureSize.entries.getOrNull(it) } ?: PictureSize.ORIGINAL
+            open(ch)
+            c.prefs.saveLastFamily(ch.family, state.zapGroup)
+            state.version?.let { c.prefs.saveLastChannel(it.copy.id, state.zapGroup) }
+            state.programmes = schedule(ch, 2)
+        }
+    }
+
+    /** The viewer picked a version: it plays now and is remembered for this channel. */
+    fun chooseVersion(v: ChannelVersion) {
+        val ch = state.current ?: return
+        scope.launch { c.live.saveSetting(ch.family) { it.copy(version = v.label) } }
+        tune(ch, immediate = true, version = v)
+    }
+
+    fun setSize(size: PictureSize) {
+        state.size = size
+        val ch = state.current ?: return
+        scope.launch { c.live.saveSetting(ch.family) { it.copy(aspect = size.ordinal) } }
+    }
+
+    private suspend fun open(ch: LiveChannel) {
+        if (!shown) return
+        val copy = state.version?.copy ?: ch.main
+        toLive()
+        player.setMediaItem(Playback.item(c.prefs.source().live(copy.id, ext), ch.name))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    /** A channel's guide, with a programme cut in two by the guide joined again. */
+    suspend fun schedule(ch: LiveChannel, limit: Int, from: Long = System.currentTimeMillis()): List<ProgrammeEntity> {
+        val out = ArrayList<ProgrammeEntity>()
+        for (p in c.epg.upcoming(ch.main, limit + 2, from)) {
+            val last = out.lastOrNull()
+            if (last != null && last.title == p.title && p.start - last.stop < 60_000) out[out.lastIndex] = last.copy(stop = p.stop) else out += p
+        }
+        return out.take(limit)
+    }
+
+    /**
+     * Streams drop; a TV keeps trying. The second attempt switches container format; after that the next
+     * version of the channel is tried (another copy, often on another server), and only when every version
+     * failed does the screen say the channel is down.
+     */
+    private fun retry() {
+        val ch = state.current ?: return
+        if (!shown) return      // never reconnect from the background: it would steal the single stream
+        if (state.replay != null) { state.problem = Texts.get(R.string.replay_failed); return }
+        // The archive piece ran out (caught up with live), or the memory of a pause is used up: live again.
+        if (state.behind) { attempt = 0; scope.launch { if (shown && state.current?.family == ch.family) open(ch) }; return }
+        attempt++
+        if (attempt == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
+        if (attempt >= 3) {
+            state.version?.let { tried += it.copy.id }
+            val next = state.versions.firstOrNull { it.copy.id !in tried }
+            if (next != null) {
+                attempt = 0
+                state.version = next
+                state.hint = Texts.get(R.string.version_moved, next.label)
+            } else if (attempt > 6) state.problem = Texts.get(R.string.channel_down)
+        }
+        scope.launch {
+            delay(minOf(8000L, 900L * attempt.coerceAtLeast(1)))
+            if (shown && state.current?.family == ch.family) open(ch)
+        }
+    }
+
+    /**
+     * The picture stopped to load again. Three times within two minutes on a sharp version: the next lighter
+     * one takes over (4K to Full HD), as a TV box would rather keep playing than keep the extra sharpness.
+     */
+    private fun stalled() {
+        val now = System.currentTimeMillis()
+        stalls.addLast(now)
+        while (stalls.isNotEmpty() && now - stalls.first() > 120_000) stalls.removeFirst()
+        val cur = state.version ?: return
+        if (stalls.size < 3 || state.behind || state.replay != null) return
+        val lighter = state.versions.filter { it.tier < cur.tier && it.copy.id !in tried }.maxByOrNull { it.tier } ?: return
+        stalls.clear()
+        tried += cur.copy.id
+        state.version = lighter
+        state.hint = Texts.get(R.string.version_moved, lighter.label)
+        state.current?.let { ch -> attempt = 0; scope.launch { open(ch) } }
+    }
+
+    /* ---------- pause, rewind, from the start ---------- */
+
+    /** The clock time of the picture on screen. */
+    fun position(): Long {
+        val start = shiftStart
+        return when {
+            start != null -> start + player.currentPosition
+            state.paused -> pausedAt - lag
+            else -> System.currentTimeMillis() - lag
+        }
+    }
+
+    private fun toLive() { shiftStart = null; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0 }
+
+    /** Back to the live moment of the current channel. */
+    fun goLive() { state.current?.let { tune(it, immediate = true, version = state.version) } }
+
+    fun pause() {
+        if (state.paused) return
+        if (state.replay == null && !state.behind) state.lagMs = 0
+        state.paused = true
+        if (state.replay == null) state.behind = true
+        pausedAt = System.currentTimeMillis()
+        player.pause()
+    }
+
+    fun resume() {
+        if (!state.paused) return
+        val ch = state.current ?: return
+        val onLiveStream = shiftStart == null && state.replay == null
+        val gap = System.currentTimeMillis() - pausedAt
+        if (onLiveStream) lag += gap
+        state.paused = false
+        // A short pause plays on from memory. After a longer one the stream has moved on: a channel with
+        // an archive goes on from there; one without plays what is still in memory and then returns to live.
+        if (onLiveStream && ch.archive && gap > 20_000) openShift(ch, System.currentTimeMillis() - lag) else player.play()
+    }
+
+    fun togglePause() { if (state.paused) resume() else pause() }
+
+    /** Watch a programme from its start through the provider's catch-up. */
+    fun replay(ch: LiveChannel, p: ProgrammeEntity) {
+        if (state.current?.family != ch.family) state.current?.let { state.previous = it }
+        state.current = ch; state.replay = p; state.problem = null; state.buffering = true
+        tuneJob?.cancel()
+        tuneJob = scope.launch {
+            if (state.versions.isEmpty() || state.version?.let { ch.has(it.copy.id) } != true) {
+                state.versions = c.live.offered(ch)
+                state.version = c.live.versions(ch).firstOrNull { it.copy.archive } ?: c.live.versions(ch).firstOrNull()
+            }
+            val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: ch.main
+            val minutes = ((p.stop - p.start) / 60_000).toInt().coerceIn(5, 360) + 5
+            player.setMediaItem(Playback.item(c.prefs.source().timeshift(copy.id, p.start, minutes, c.prefs.serverZone())))
+            player.prepare(); player.playWhenReady = true
+            state.programmes = schedule(ch, 2)
+        }
+    }
+
+    /** Goes on from the provider's archive at [fromMs] (clock time): after a long pause, or when rewinding live TV. */
+    private fun openShift(ch: LiveChannel, fromMs: Long) {
+        val start = fromMs - fromMs % 60_000   // catch-up addresses count in whole minutes
+        val minutes = ((System.currentTimeMillis() - start) / 60_000).toInt().coerceIn(2, 360) + 3
+        shiftStart = start; lag = 0; state.behind = true; state.paused = false; state.problem = null; state.buffering = true
+        val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: ch.main
+        tuneJob?.cancel()
+        tuneJob = scope.launch {
+            player.setMediaItem(Playback.item(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone())), fromMs - start)
+            player.prepare(); player.playWhenReady = true
+        }
+    }
+
+    /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
+    fun skip(ms: Long) {
+        val ch = state.current ?: return
+        state.hint = null
+        if (state.replay != null) { player.seekTo((player.currentPosition + ms).coerceAtLeast(0)); if (state.paused) { state.paused = false; player.play() }; return }
+        val now = System.currentTimeMillis()
+        val target = position() + ms
+        val start = shiftStart
+        val length = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+        when {
+            target >= now - 10_000 -> { goLive(); return }   // caught up: live again
+            start != null && target >= start && (length == null || target - start < length) -> { player.seekTo(target - start); player.play(); state.paused = false }
+            ch.archive -> openShift(ch, target)
+            // No archive: only as far as the stream itself reaches back (a few seconds to a few minutes).
+            ms < 0 && player.isCurrentMediaItemSeekable && player.currentPosition > 5_000 -> {
+                val back = minOf(-ms, player.currentPosition)
+                if (state.paused) { lag += now - pausedAt; state.paused = false }
+                player.seekTo(player.currentPosition - back); player.play(); lag += back; state.behind = true
+            }
+            ms > 0 && start == null && player.isCurrentMediaItemSeekable -> {
+                if (state.paused) { lag += now - pausedAt; state.paused = false }
+                player.seekTo(player.currentPosition + ms); player.play(); lag = (lag - ms).coerceAtLeast(0)
+            }
+            else -> state.hint = Texts.get(R.string.no_rewind)
+        }
+        state.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
+    }
+
+    /* ---------- once a second ---------- */
+
+    private var stuckFor = 0
+
+    /**
+     * Loading for eight seconds while the connection should be delivering (not paused, nothing else being
+     * tried): the picture froze, which happens when it moves between the page and full screen on some
+     * boxes. Opening the stream again brings it back.
+     */
+    private fun unstick() {
+        val p = made ?: return
+        val loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !state.paused && tuneJob?.isActive != true
+        stuckFor = if (loading) stuckFor + 1 else 0
+        if (stuckFor < 8) return
+        stuckFor = 0
+        val ch = state.current ?: return
+        android.util.Log.i("BoschTV", "live: stuck loading, opening ${ch.name} again")
+        if (state.replay != null || shiftStart != null) { val at = p.currentPosition; p.stop(); p.prepare(); p.seekTo(at); return }
+        scope.launch { open(ch) }
+    }
+
+    private var lastSaved = 0L
+    private var watchedSince = 0L
+
+    init {
+        scope.launch {
+            while (true) {
+                delay(1000)
+                if (state.behind && state.replay == null) state.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
+                if (!shown || made == null) { watchedSince = 0; stuckFor = 0; continue }
+                readStats()
+                unstick()
+                // What is on changed (the next programme began): the banner and the page follow.
+                state.programmes.firstOrNull()?.let { if (it.stop < System.currentTimeMillis()) state.current?.let { ch -> state.programmes = schedule(ch, 2) } }
+                remember()
+            }
+        }
+        scope.launch { c.library.favoriteChannelIds().collect { ids -> state.favorites = c.live.snapshot().all.filter { ch -> ch.copies.any { it.id in ids } }.mapTo(HashSet()) { it.family } } }
+    }
+
+    /**
+     * Keeps what this profile watches: every half minute of watching the same programme adds up, and a
+     * programme counts once it was watched for two minutes (a quick zap past it does not).
+     */
+    private fun remember() {
+        val ch = state.current ?: return
+        val playing = made?.isPlaying == true && state.replay == null
+        val now = System.currentTimeMillis()
+        if (!playing) { watchedSince = 0; return }
+        if (watchedSince == 0L) watchedSince = now
+        if (now - lastSaved < 30_000 || now - watchedSince < 120_000) return
+        lastSaved = now
+        val p = state.programmes.firstOrNull()?.takeIf { it.start <= position() && it.stop > position() }
+        scope.launch(Dispatchers.IO) {
+            val profile = c.profiles.id()
+            val dao = c.user.live()
+            val start = p?.start ?: 0L
+            val had = dao.watch(profile, ch.family, start)
+            dao.saveWatch(LiveHistoryEntity(profile, ch.family, ch.name, p?.title, start, (had?.watchedMs ?: 0L) + 30_000, now))
+        }
+    }
+
+    private fun readStats() {
+        val p = made ?: return
+        val v = p.videoFormat
+        val a = p.audioFormat
+        state.stats = StreamStats(
+            width = v?.width ?: 0, height = v?.height ?: 0, fps = v?.frameRate ?: 0f,
+            videoCodec = codecName(v?.sampleMimeType ?: v?.codecs),
+            audio = a?.let { audioName(it) },
+            bitrate = listOf(v?.bitrate ?: 0, v?.averageBitrate ?: 0, v?.peakBitrate ?: 0).firstOrNull { it > 0 }?.toLong() ?: 0L,
+            buffered = (p.totalBufferedDuration).coerceAtLeast(0),
+            stalls = stalls.size,
+        )
+    }
+
+    /* ---------- sound and subtitles ---------- */
+
+    private fun readTracks(tracks: Tracks) {
+        val p = made ?: return
+        val languages = listOf(Locale.getDefault().language, "nl", "en").distinct()
+        fun options(type: Int): List<TrackOption> {
+            class Found(val info: nl.boschtv.tv.core.TrackInfo, val label: String, val detail: String?, val selected: Boolean, val select: () -> Unit)
+            val found = tracks.groups.filter { it.type == type }.flatMap { g ->
+                (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
+                    val f = g.getTrackFormat(i)
+                    val info = nl.boschtv.tv.core.TrackInfo(f.language, f.label,
+                        forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+                        hearingImpaired = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0 || nl.boschtv.tv.core.TrackList.hearingImpaired(f.label))
+                    val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
+                    val name = lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)
+                    // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
+                    val detail = if (type == C.TRACK_TYPE_AUDIO) audioName(f) else if (info.hearingImpaired) Texts.get(R.string.track_sdh) else null
+                    Found(info, name, detail, g.isTrackSelected(i)) {
+                        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(type, false)
+                            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+                        val ch = state.current
+                        if (ch != null) scope.launch { c.live.saveSetting(ch.family) { if (type == C.TRACK_TYPE_AUDIO) it.copy(audio = f.language) else it.copy(subtitles = f.language) } }
+                    }
+                }
+            }
+            val infos = found.map { it.info }
+            val order = nl.boschtv.tv.core.TrackList.order(infos, languages)
+            val labels = nl.boschtv.tv.core.TrackList.distinct(order.map { found[it].label })
+            return order.mapIndexed { n, i -> TrackOption(labels[n], found[i].selected, detail = found[i].detail, select = found[i].select) }
+        }
+        state.audio = options(C.TRACK_TYPE_AUDIO)
+        val text = options(C.TRACK_TYPE_TEXT)
+        state.text = if (text.isEmpty()) emptyList() else listOf(TrackOption(Texts.get(R.string.off), text.none { it.selected }) {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            val ch = state.current
+            if (ch != null) scope.launch { c.live.saveSetting(ch.family) { it.copy(subtitles = null) } }
+        }) + text
+        applySaved()
+    }
+
+    /** The sound and subtitle language chosen before for this channel, once its tracks are known. */
+    private fun applySaved() {
+        val ch = state.current ?: return
+        scope.launch {
+            val s = c.live.setting(ch.family) ?: return@launch
+            val p = made ?: return@launch
+            val groups = p.currentTracks.groups
+            for ((type, lang) in listOf(C.TRACK_TYPE_AUDIO to s.audio, C.TRACK_TYPE_TEXT to s.subtitles)) {
+                if (lang == null) continue
+                val g = groups.firstOrNull { g -> g.type == type && (0 until g.length).any { g.getTrackFormat(it).language == lang } } ?: continue
+                if ((0 until g.length).any { g.isTrackSelected(it) && g.getTrackFormat(it).language == lang }) continue
+                val i = (0 until g.length).first { g.getTrackFormat(it).language == lang }
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+            }
+        }
+    }
+
+    /** Next sound track (the remote's audio key). */
+    fun nextAudio() { state.audio.takeIf { it.size > 1 }?.let { l -> l[(l.indexOfFirst { it.selected } + 1) % l.size].select() } }
+
+    /** Subtitles on and off (the remote's subtitle key): on is the first track in the viewer's language. */
+    fun toggleSubtitles() {
+        val l = state.text
+        if (l.size < 2) { state.hint = Texts.get(R.string.no_subtitles); return }
+        if (l.first().selected) l[1].select() else l.first().select()
+    }
+
+    companion object {
+        fun codecName(mime: String?): String? = when {
+            mime == null -> null
+            "avc" in mime || "h264" in mime -> "H.264"
+            "hevc" in mime || "hvc" in mime || "hev" in mime -> "HEVC"
+            "mpeg2" in mime -> "MPEG-2"
+            "av01" in mime || "av1" in mime -> "AV1"
+            "vp9" in mime -> "VP9"
+            else -> mime.substringAfter('/')
+        }
+
+        fun audioName(f: androidx.media3.common.Format): String {
+            val codec = when (f.sampleMimeType) {
+                "audio/ac3" -> "Dolby Digital"
+                "audio/eac3", "audio/eac3-joc" -> "Dolby Digital Plus"
+                "audio/ac4" -> "Dolby AC-4"
+                "audio/mp4a-latm" -> "AAC"
+                "audio/mpeg", "audio/mpeg-L2" -> "MPEG"
+                "audio/vnd.dts", "audio/vnd.dts.hd" -> "DTS"
+                else -> null
+            }
+            val layout = when (f.channelCount) {
+                1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"
+                Format_NO_VALUE -> null
+                else -> "${f.channelCount} ch"
+            }
+            return listOfNotNull(codec, layout).joinToString(" ").ifBlank { "Audio" }
+        }
+
+        private const val Format_NO_VALUE = androidx.media3.common.Format.NO_VALUE
+    }
+}

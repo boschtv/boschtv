@@ -1,0 +1,98 @@
+package nl.boschtv.tv.data.sport
+
+import com.squareup.moshi.JsonReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import nl.boschtv.tv.core.JsonObj
+import nl.boschtv.tv.core.asObj
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Scores, tables and F1 results from ESPN's free JSON API (unofficial, no key). Answers are kept in
+ * memory for a minute while something is live and longer otherwise. A failed request gives the last
+ * answer we had, or nothing: callers never see an exception.
+ */
+class Espn(private val http: OkHttpClient) {
+    private class Entry(val at: Long, val ttl: Long, val value: Any)
+
+    private val cache = ConcurrentHashMap<String, Entry>()
+
+    /** One request per league: a few at a time is plenty and keeps ESPN friendly. */
+    private val gate = Semaphore(4)
+
+    /** Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend. */
+    suspend fun events(date: LocalDate = LocalDate.now()): List<SportEvent> = withContext(Dispatchers.IO) {
+        val day = date.format(DateTimeFormatter.BASIC_ISO_DATE)
+        coroutineScope {
+            val soccer = Leagues.soccer.map { lg ->
+                async { cached("$SITE/soccer/${lg.code}/scoreboard?dates=$day", ::eventsTtl) { EspnParser.soccer(it, lg) } }
+            }
+            // F1 by date only answers on the days of the weekend itself; without a date it gives the current
+            // or next Grand Prix, which is what today wants.
+            val f1Url = if (date == LocalDate.now()) "$SITE/racing/f1/scoreboard" else "$SITE/racing/f1/scoreboard?dates=$day"
+            val f1 = async { cached(f1Url, ::eventsTtl) { EspnParser.f1(it) } }
+            (soccer + f1).awaitAll().flatMap { it.orEmpty() }
+        }
+    }
+
+    /** Stats, goals and red cards of a soccer match; null for F1 or when ESPN has nothing. */
+    suspend fun summary(event: SportEvent): MatchStats? = withContext(Dispatchers.IO) {
+        if (event.sport != Sport.SOCCER) return@withContext null
+        val ttl = if (event.state == EventState.LIVE) LIVE else 30 * MINUTE
+        cached("$SITE/soccer/${event.league}/summary?event=${event.id}", { ttl }) { EspnParser.summary(it) }
+    }
+
+    /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */
+    suspend fun table(league: String): List<TableRow> = withContext(Dispatchers.IO) {
+        cached("$CORE/soccer/$league/standings", { 15 * MINUTE }) { EspnParser.table(it) }.orEmpty()
+    }
+
+    suspend fun f1Standings(): F1Standings? = withContext(Dispatchers.IO) {
+        cached("$CORE/racing/f1/standings", { 6 * HOUR }) { EspnParser.f1Standings(it).takeIf { s -> s.drivers.isNotEmpty() } }
+    }
+
+    /** Short while a match is on or about to start, so the score keeps up; long when nothing will change. */
+    private fun eventsTtl(events: List<SportEvent>): Long {
+        val now = System.currentTimeMillis()
+        return when {
+            events.any { it.state == EventState.LIVE || it.state == EventState.PRE && it.start - now < 15 * MINUTE } -> LIVE
+            events.any { it.state == EventState.PRE && it.start - now < 3 * HOUR } -> 5 * MINUTE
+            else -> 30 * MINUTE
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> cached(url: String, ttl: (T) -> Long, parse: (JsonObj) -> T?): T? {
+        val hit = cache[url]
+        val now = System.currentTimeMillis()
+        if (hit != null && now - hit.at < hit.ttl) return hit.value as T
+        val fresh = gate.withPermit { get(url) }?.let { runCatching { parse(it) }.getOrNull() }
+            ?: return hit?.value as T?
+        cache[url] = Entry(now, ttl(fresh), fresh)
+        return fresh
+    }
+
+    private fun get(url: String): JsonObj? = runCatching {
+        http.newCall(Request.Builder().url(url).header("accept", "application/json").build()).execute().use { resp ->
+            if (!resp.isSuccessful) null else JsonReader.of(resp.body.source()).readJsonValue().asObj()
+        }
+    }.getOrNull()
+
+    private companion object {
+        const val SITE = "https://site.api.espn.com/apis/site/v2/sports"
+        // Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
+        const val CORE = "https://site.api.espn.com/apis/v2/sports"
+        const val MINUTE = 60_000L
+        const val HOUR = 60 * MINUTE
+        const val LIVE = MINUTE
+    }
+}

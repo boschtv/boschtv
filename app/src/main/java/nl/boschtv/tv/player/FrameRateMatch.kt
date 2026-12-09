@@ -28,17 +28,27 @@ class FrameRateMatch(private val activity: Activity, private val player: ExoPlay
     private val main = Handler(Looper.getMainLooper())
     private var applied = 0f
 
+    private val tracksListener = object : Player.Listener {
+        override fun onTracksChanged(tracks: Tracks) {
+            meter.reset()
+            // A film file usually says its rate up front: then the screen switches before the first picture.
+            player.videoFormat?.frameRate?.takeIf { it > 0f }?.let(FrameRates::snap)?.let(::apply)
+        }
+    }
+    private val frames = androidx.media3.exoplayer.video.VideoFrameMetadataListener { timeUs, _, _, _ -> meter.add(timeUs)?.let { fps -> main.post { apply(fps) } } }
+
     init {
         // We ask the screen ourselves, with the viewer's setting; the player's own attempt would undo it.
         player.videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
-        player.setVideoFrameMetadataListener { timeUs, _, _, _ -> meter.add(timeUs)?.let { fps -> main.post { apply(fps) } } }
-        player.addListener(object : Player.Listener {
-            override fun onTracksChanged(tracks: Tracks) {
-                meter.reset()
-                // A film file usually says its rate up front: then the screen switches before the first picture.
-                player.videoFormat?.frameRate?.takeIf { it > 0f }?.let(FrameRates::snap)?.let(::apply)
-            }
-        })
+        player.setVideoFrameMetadataListener(frames)
+        player.addListener(tracksListener)
+    }
+
+    /** Stops following [player]: for a player that outlives this screen (live TV). */
+    fun release() {
+        player.removeListener(tracksListener)
+        player.clearVideoFrameMetadataListener(frames)
+        view = null
     }
 
     private fun apply(fps: Float) {

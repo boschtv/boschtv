@@ -145,13 +145,17 @@ interface ProfileDao {
  * version is in `app/schemas`), and nothing here is tied to the IPTV provider or cleared on logging out.
  */
 @Database(
-    entities = [ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class],
-    version = 2,
+    entities = [
+        ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class,
+        ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class,
+    ],
+    version = 3,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun profiles(): ProfileDao
+    abstract fun live(): LiveUserDao
 
     companion object {
         const val NAME = "user.db"
@@ -167,6 +171,16 @@ abstract class UserDatabase : RoomDatabase() {
                 .addMigrations(object : androidx.room.migration.Migration(1, 2) {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         db.execSQL("CREATE TABLE IF NOT EXISTS `hidden` (`profileId` INTEGER NOT NULL, `titleKey` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `titleKey`))")
+                    }
+                }, object : androidx.room.migration.Migration(2, 3) {
+                    // Live TV: per-channel picture size and version, what was watched, reminders.
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `channel_settings` (`family` TEXT NOT NULL, `aspect` INTEGER NOT NULL, `version` TEXT, `audio` TEXT, `subtitles` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`family`))")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `live_history` (`profileId` INTEGER NOT NULL, `family` TEXT NOT NULL, `channelName` TEXT NOT NULL, `title` TEXT, `start` INTEGER NOT NULL, `watchedMs` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `family`, `start`))")
+                        db.execSQL("CREATE INDEX IF NOT EXISTS `index_live_history_profileId_updatedAt` ON `live_history` (`profileId`, `updatedAt`)")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `reminders` (`profileId` INTEGER NOT NULL, `family` TEXT NOT NULL, `start` INTEGER NOT NULL, `title` TEXT NOT NULL, `channelName` TEXT NOT NULL, PRIMARY KEY(`profileId`, `family`, `start`))")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `live_saved` (`profileId` INTEGER NOT NULL, `family` TEXT NOT NULL, `start` INTEGER NOT NULL, `title` TEXT NOT NULL, `stop` INTEGER NOT NULL, `channelName` TEXT, `subtitle` TEXT, `description` TEXT, `image` TEXT, `savedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `family`, `start`, `title`))")
+                        db.execSQL("CREATE INDEX IF NOT EXISTS `index_live_saved_profileId_savedAt` ON `live_saved` (`profileId`, `savedAt`)")
                     }
                 })
                 .build()

@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -82,6 +82,18 @@ abstract class AppDatabase : RoomDatabase() {
                     // When each episode was added, to point out a new season: filled in when a series is opened.
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `episodes` ADD COLUMN `addedTs` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }, object : androidx.room.migration.Migration(15, 16) {
+                    // Live TV: copies of one channel shown as one, and a fuller guide (episode titles, what a
+                    // programme is, pictures). Filled in on the next catalog and guide update.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `channels` ADD COLUMN `family` TEXT NOT NULL DEFAULT ''")
+                        db.execSQL("ALTER TABLE `channels` ADD COLUMN `archiveDays` INTEGER NOT NULL DEFAULT 0")
+                        for (col in listOf("subtitle", "categories", "episode", "image")) db.execSQL("ALTER TABLE `programmes` ADD COLUMN `$col` TEXT DEFAULT NULL")
+                        db.execSQL("ALTER TABLE `programmes` ADD COLUMN `genres` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE `programmes` ADD COLUMN `year` INTEGER DEFAULT NULL")
+                        db.execSQL("ALTER TABLE `programmes` ADD COLUMN `source` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("CREATE INDEX IF NOT EXISTS `index_programmes_start_genres` ON `programmes` (`start`, `genres`)")
                     }
                 })
                 .fallbackToDestructiveMigration()

@@ -14,6 +14,8 @@ import nl.boschtv.tv.R
  */
 enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     Add(R.drawable.sym_add, R.drawable.sym_add_fill),
+    AspectRatio(R.drawable.sym_aspect_ratio, R.drawable.sym_aspect_ratio_fill),
+    Audio(R.drawable.sym_music_note, R.drawable.sym_music_note_fill),
     Backspace(R.drawable.sym_backspace, R.drawable.sym_backspace_fill),
     Bedtime(R.drawable.sym_bedtime, R.drawable.sym_bedtime_fill),
     BookmarkAdd(R.drawable.sym_bookmark_add, R.drawable.sym_bookmark_add_fill),
@@ -25,7 +27,9 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     ExpandLess(R.drawable.sym_expand_less, R.drawable.sym_expand_less_fill),
     ExpandMore(R.drawable.sym_expand_more, R.drawable.sym_expand_more_fill),
     Forward30(R.drawable.sym_forward_30, R.drawable.sym_forward_30_fill),
+    Hd(R.drawable.sym_hd, R.drawable.sym_hd_fill),
     History(R.drawable.sym_history, R.drawable.sym_history_fill),
+    Info(R.drawable.sym_info, R.drawable.sym_info_fill),
     List(R.drawable.sym_format_list_bulleted, R.drawable.sym_format_list_bulleted_fill),
     LiveTv(R.drawable.sym_live_tv, R.drawable.sym_live_tv_fill),
     Mic(R.drawable.sym_mic, R.drawable.sym_mic_fill),

@@ -1,0 +1,127 @@
+package nl.boschtv.tv.data.sport
+
+enum class Sport { SOCCER, F1, OTHER }
+
+enum class EventState { PRE, LIVE, DONE }
+
+/** One side of a match. [aliases] are the other names guides use for the club ("Inter" for "Internazionale"). */
+data class Team(
+    val id: String,
+    val name: String,
+    val shortName: String,
+    val abbreviation: String,
+    val aliases: List<String>,
+    val logo: String?,
+    val score: Int?,
+)
+
+enum class SessionKind { PRACTICE, QUALIFYING, SPRINT_QUALIFYING, SPRINT, RACE }
+
+/** A driver's place in a session: [position] 1 is the fastest or the winner. */
+data class Driver(val position: Int, val name: String, val shortName: String, val country: String?)
+
+/** One session of a Grand Prix weekend. [number] tells the practice sessions apart (1 to 3), 0 otherwise. */
+data class F1Session(
+    val grandPrix: String,
+    val kind: SessionKind,
+    val number: Int,
+    val name: String,
+    val circuit: String?,
+    val top: List<Driver>,
+)
+
+/**
+ * A match or an F1 session. [league] is ESPN's code ("ned.1", "uefa.champions", "f1"). [end] is an
+ * estimate: ESPN only gives the start. [clock] is ESPN's own text ("61'", "HT", "FT"); empty before
+ * the start. Soccer has [home] and [away], F1 has [f1].
+ */
+data class SportEvent(
+    val id: String,
+    val sport: Sport,
+    val league: String,
+    val leagueName: String,
+    val start: Long,
+    val end: Long,
+    val state: EventState,
+    val clock: String,
+    val home: Team? = null,
+    val away: Team? = null,
+    val f1: F1Session? = null,
+) {
+    val title: String
+        get() = f1?.let { "${it.grandPrix} · ${it.name}" } ?: "${home?.name.orEmpty()} - ${away?.name.orEmpty()}"
+}
+
+/** Numbers for one side of a match; null where ESPN has none (yet). */
+data class SideStats(
+    val possession: Double?,
+    val shots: Int?,
+    val onTarget: Int?,
+    val corners: Int?,
+    val fouls: Int?,
+    val yellowCards: Int?,
+    val redCards: Int?,
+)
+
+/** [minute] as ESPN writes it ("45'+3'"). */
+data class Goal(val minute: String, val scorer: String, val home: Boolean, val penalty: Boolean, val ownGoal: Boolean)
+
+data class RedCard(val minute: String, val player: String, val home: Boolean)
+
+data class MatchStats(val home: SideStats, val away: SideStats, val goals: List<Goal>, val redCards: List<RedCard>)
+
+/** A line of a league table. [note] is what the place leads to ("Champions League", "Relegation"). */
+data class TableRow(
+    val rank: Int,
+    val team: String,
+    val shortName: String,
+    val abbreviation: String,
+    val logo: String?,
+    val played: Int,
+    val won: Int,
+    val drawn: Int,
+    val lost: Int,
+    val goalsFor: Int,
+    val goalsAgainst: Int,
+    val points: Int,
+    val note: String?,
+) {
+    val goalDifference: Int get() = goalsFor - goalsAgainst
+}
+
+/** A driver or a team in the championship. [abbreviation] is the three-letter code ("VER"), when ESPN has one. */
+data class Standing(val rank: Int, val name: String, val abbreviation: String?, val points: Int)
+
+data class F1Standings(val drivers: List<Standing>, val constructors: List<Standing>)
+
+/** A competition worth showing to a Dutch viewer. */
+data class League(val code: String, val name: String)
+
+object Leagues {
+    /** Dutch first, then the European cups, the big five, and the national-team tournaments (empty when not on). */
+    val soccer = listOf(
+        League("ned.1", "Eredivisie"),
+        League("ned.2", "Keuken Kampioen Divisie"),
+        League("ned.cup", "KNVB Beker"),
+        League("uefa.champions", "Champions League"),
+        League("uefa.europa", "Europa League"),
+        League("uefa.europa.conf", "Conference League"),
+        League("eng.1", "Premier League"),
+        League("esp.1", "LaLiga"),
+        League("ger.1", "Bundesliga"),
+        League("ita.1", "Serie A"),
+        League("fra.1", "Ligue 1"),
+        League("fifa.world", "World Cup"),
+        League("uefa.euro", "European Championship"),
+        League("uefa.nations", "Nations League"),
+        League("fifa.worldq.uefa", "World Cup qualifying"),
+        League("uefa.euroq", "Euro qualifying"),
+        League("uefa.super_cup", "UEFA Super Cup"),
+        League("fifa.friendly", "Friendly"),
+    )
+
+    val f1 = League("f1", "Formula 1")
+
+    val topFive = setOf("eng.1", "esp.1", "ger.1", "ita.1", "fra.1")
+    val tournaments = setOf("fifa.world", "uefa.euro", "uefa.nations", "fifa.worldq.uefa", "uefa.euroq")
+}

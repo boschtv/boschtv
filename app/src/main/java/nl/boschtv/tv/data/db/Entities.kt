@@ -156,22 +156,51 @@ data class ChannelEntity(
     val sort: Int,                        // global order
     val archive: Boolean,
     val gen: Long,
+    /**
+     * The same for every copy of one channel ("NPO 1 HD", "NPO 1 4K"): the viewer sees them as one channel
+     * with versions. Its language group first ("0/npo1"), so a Flemish and a Dutch channel of one name stay
+     * apart. Empty for a catalog from before this was kept: worked out when read (see [LiveChannels]).
+     */
+    @ColumnInfo(defaultValue = "") val family: String = "",
+    /** Days the provider keeps of this channel to watch back (0: none, or not said). */
+    @ColumnInfo(defaultValue = "0") val archiveDays: Int = 0,
 )
 
 @Entity(tableName = "channel_groups")
 data class ChannelGroupEntity(@PrimaryKey val id: String, val name: String, val sort: Int)
 
-@Entity(tableName = "programmes", primaryKeys = ["channelId", "start"], indices = [Index("channelId", "stop")])
+@Entity(tableName = "programmes", primaryKeys = ["channelId", "start"], indices = [Index("channelId", "stop"), Index("start", "genres")])
 data class ProgrammeEntity(
     val channelId: Long,
     val start: Long,
     val stop: Long,
     val title: String,
     val description: String?,
+    /** The episode's own title, or for a match the teams ("Arsenal - Real Madrid"). */
+    @ColumnInfo(defaultValue = "NULL") val subtitle: String? = null,
+    /** The guide's own words for what it is, as written ("Komedie|Film"). */
+    @ColumnInfo(defaultValue = "NULL") val categories: String? = null,
+    /** What it is, read from [categories] and the title: [nl.boschtv.tv.core.GuideGenre] bits. */
+    @ColumnInfo(defaultValue = "0") val genres: Long = 0,
+    /** "S2 E167", as the guide writes it. */
+    @ColumnInfo(defaultValue = "NULL") val episode: String? = null,
+    /** A picture of this programme (not of the channel). */
+    @ColumnInfo(defaultValue = "NULL") val image: String? = null,
+    /** Year a film was made, when the guide says. */
+    @ColumnInfo(defaultValue = "NULL") val year: Int? = null,
+    /** Where it came from: 0 the provider, 1 the free guide for the viewer's country ([nl.boschtv.tv.data.ExtraGuide]). */
+    @ColumnInfo(defaultValue = "0") val source: Int = 0,
 )
 
 /** A programme found in the guide, with the channel it is on. */
 data class GuideHit(val channelId: Long, val channelName: String, val logo: String?, val start: Long, val stop: Long, val title: String)
+
+/** A programme with the channel it is on: what the Live TV page's rows are made of. */
+data class Airing(
+    val channelId: Long, val channelName: String, val logo: String?, val family: String,
+    val start: Long, val stop: Long, val title: String, val description: String?, val subtitle: String?,
+    val categories: String?, val genres: Long, val episode: String?, val image: String?, val year: Int?,
+)
 
 /** Ranked lists from TMDB: "trend" (this week, everything) and "svc:<SERVICE>" (new and popular on a service in NL). */
 @Entity(tableName = "trending", primaryKeys = ["listId", "rank"])

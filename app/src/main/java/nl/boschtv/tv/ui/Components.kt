@@ -445,7 +445,8 @@ fun IconAction(
 
 /** One line in a list (a subtitle or audio track, a channel list, an action): a row with a tick on the one that is on. */
 @Composable
-fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, detail: String? = null) {
+fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, detail: String? = null,
+              /** What is set now, at the end of the line ("Original"), for a line that opens a list of its own. */ value: String? = null) {
     val h = if (detail.isNullOrBlank()) 38.dp else 56.dp
     Surface(
         onClick = onClick,
@@ -465,6 +466,7 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.graphicsLayer { alpha = 0.75f })
             }
+            if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.padding(start = 10.dp).graphicsLayer { alpha = 0.75f })
             if (selected) Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }

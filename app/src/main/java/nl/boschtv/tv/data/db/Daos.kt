@@ -131,6 +131,7 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE groupId = :groupId ORDER BY num") suspend fun byGroup(groupId: String): List<ChannelEntity>
     @Query("SELECT * FROM channels ORDER BY sort") suspend fun all(): List<ChannelEntity>
     @Query("SELECT * FROM channels WHERE id = :id") suspend fun channel(id: Long): ChannelEntity?
+    @Query("SELECT * FROM channels WHERE family = :family ORDER BY sort") suspend fun family(family: String): List<ChannelEntity>
     @Query("SELECT COUNT(*) FROM channels") suspend fun count(): Int
     @Query("SELECT * FROM channels WHERE search LIKE '%' || :q || '%' ORDER BY sort LIMIT :limit")
     suspend fun search(q: String, limit: Int): List<ChannelEntity>
@@ -142,7 +143,18 @@ interface ChannelDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertProgrammes(items: List<ProgrammeEntity>)
     @Query("DELETE FROM programmes WHERE channelId = :id") suspend fun clearProgrammes(id: Long)
     @Query("DELETE FROM programmes WHERE channelId IN (:ids)") suspend fun clearProgrammesOf(ids: List<Long>)
-    @Query("DELETE FROM programmes WHERE stop < :before") suspend fun pruneProgrammes(before: Long)
+    /** A channel's listings from [after] on: what a fresh guide replaces. What already aired stays (to watch back). */
+    @Query("DELETE FROM programmes WHERE channelId IN (:ids) AND stop > :after") suspend fun clearProgrammesAfter(ids: List<Long>, after: Long)
+    /** Past programmes go, except on channels the provider keeps an archive of: those stay to watch back, up to [archived]. */
+    @Query("DELETE FROM programmes WHERE stop < :archived OR (stop < :before AND channelId NOT IN (SELECT id FROM channels WHERE archive = 1))")
+    suspend fun pruneProgrammes(before: Long, archived: Long)
+
+    /** What already aired on these titles and is still in the provider's archive: missed episodes. */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop <= :now AND c.archive = 1 AND p.title IN (:titles) " +
+        "AND p.start > :now - (CASE WHEN c.archiveDays > 0 THEN c.archiveDays ELSE 2 END) * 86400000 " +
+        "GROUP BY $FAMILY, p.start ORDER BY p.start DESC LIMIT :limit")
+    suspend fun missed(titles: List<String>, now: Long, limit: Int): List<Airing>
 
     /** Programmes whose title contains [q] and that have not ended yet, soonest first. */
     @Query("SELECT p.channelId AS channelId, c.name AS channelName, c.logo AS logo, p.start AS start, p.stop AS stop, p.title AS title " +
@@ -151,7 +163,51 @@ interface ChannelDao {
     suspend fun searchProgrammes(q: String, now: Long, limit: Int): List<GuideHit>
     @Query("SELECT * FROM programmes WHERE channelId = :id AND stop > :from ORDER BY start LIMIT :limit")
     suspend fun programmes(id: Long, from: Long, limit: Int): List<ProgrammeEntity>
+
+    /** Whether a channel's listings came from [source] (the free guide: then the provider's are not asked for). */
+    @Query("SELECT EXISTS(SELECT 1 FROM programmes WHERE channelId = :id AND source = :source)") suspend fun hasSource(id: Long, source: Int): Boolean
+    /** Channels with listings from [source] that run past [until]. */
+    @Query("SELECT DISTINCT channelId FROM programmes WHERE source = :source AND stop > :until") suspend fun withSource(source: Int, until: Long): List<Long>
+
+    /**
+     * Programmes starting or running between [from] and [to] that are any of [genres] (0: all), each once
+     * per channel however many copies it has. Soonest first, then in channel order.
+     */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop > :from AND p.start < :to AND (:genres = 0 OR (p.genres & :genres) != 0) AND (p.genres & :without) = 0 " +
+        "GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
+    suspend fun airings(from: Long, to: Long, genres: Long, without: Long, limit: Int): List<Airing>
+
+    /** What is on now on every channel, once per channel. */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.start <= :now AND p.stop > :now GROUP BY $FAMILY ORDER BY MIN(c.sort)")
+    suspend fun onNow(now: Long): List<Airing>
+
+    /** Every coming airing of a programme by its title, once per channel. */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit")
+    suspend fun airingsOf(title: String, now: Long, limit: Int): List<Airing>
+
+    /** The airings of these titles from [from] to [to]: the next episode of shows you watch. */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit")
+    suspend fun airingsOfAll(titles: List<String>, from: Long, to: Long, limit: Int): List<Airing>
+
+    /** Sport on from [from] to [to], with the channel's group: what live matches are looked for in. */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start")
+    suspend fun sportBetween(from: Long, to: Long, sport: Long): List<Airing>
+
+    /** The latest a channel's guide reaches. */
+    @Query("SELECT MAX(stop) FROM programmes") suspend fun guideEnd(): Long?
 }
+
+/** A channel's family, or for a catalog from before families were kept, the channel itself. */
+private const val FAMILY = "COALESCE(NULLIF(c.family, ''), c.id)"
+
+private const val AIRING = "p.channelId AS channelId, c.name AS channelName, c.logo AS logo, c.family AS family, p.start AS start, p.stop AS stop, " +
+    "p.title AS title, p.description AS description, p.subtitle AS subtitle, p.categories AS categories, p.genres AS genres, " +
+    "p.episode AS episode, p.image AS image, p.year AS year"
 
 @Dao
 interface TrendDao {

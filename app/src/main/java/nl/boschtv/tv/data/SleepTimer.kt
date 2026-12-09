@@ -20,6 +20,9 @@ class SleepTimer(private val now: () -> Long = System::currentTimeMillis) {
         until.value = next?.let { now() + it * 60_000L }
     }
 
+    /** Stops in [minutes] from now; 0 turns the timer off. */
+    fun set(minutes: Int) { until.value = minutes.takeIf { it > 0 }?.let { now() + it * 60_000L } }
+
     /** True once, when the time is up: the timer is off again afterwards. */
     fun due(): Boolean {
         val at = until.value ?: return false
