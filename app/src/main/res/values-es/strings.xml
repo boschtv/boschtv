@@ -458,4 +458,8 @@
     <string name="live_browse">Todo en la tele</string>
     <string name="guide_shortcut_line">Cada canal, hora a hora</string>
     <string name="channels_shortcut_line">Por categoría, con favoritos</string>
+    <string name="films_now">Películas que se emiten ahora</string>
+    <string name="now_on_tv">Ahora en la tele</string>
+    <string name="tonight_on_tv">Esta noche a las 20:30</string>
+    <string name="channels_in">Canales: %1$s</string>
 </resources>

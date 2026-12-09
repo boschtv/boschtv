@@ -249,7 +249,7 @@ fun Timeline(
                         color = if (t.note != null) Ink.AccentSoft else Ink.Text, modifier = Modifier.padding(top = 4.dp))
                 }
                 sel?.image?.let {
-                    AsyncImage(it, null, contentScale = ContentScale.Crop,
+                    nl.boschtv.tv.ui.GuideImage(it, wide = true, width = 640,
                         modifier = Modifier.padding(top = 18.dp).width(240.dp).height(135.dp).clip(RoundedCornerShape(12.dp)))
                 }
             }

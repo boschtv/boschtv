@@ -54,7 +54,7 @@ class AppContainer(private val app: Application) {
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    val recommender = Recommender(catalog, library, trends, scope) { lastLiveCard() }
+    val recommender = Recommender(catalog, library, trends, scope)
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
@@ -129,14 +129,27 @@ class AppContainer(private val app: Application) {
         Runtime.getRuntime().exit(0)
     }
 
-    /** The whole programme guide, twice a day at most: it is one large download. Stops when something starts playing. */
+    /**
+     * The free guide for your country ([nl.boschtv.tv.data.ExtraGuide]): every few hours and after a catalog
+     * update ([force]), also while something plays. It is one small file and it is what gives the Live TV
+     * page its pictures, its film and series rows and four days ahead, so it never waits for the provider's.
+     */
+    suspend fun refreshFreeGuide(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - prefs.lastFreeGuide() < 6 * 3600_000L) return
+        prefs.markFreeGuide()
+        val stored = runCatching { epg.fillExtra(prefs.content(), interruptible = false) }.getOrDefault(0)
+        // Not reached (no network): try again in an hour rather than in six.
+        if (stored == 0) prefs.markFreeGuide(System.currentTimeMillis() - 5 * 3600_000L)
+        else { live.invalidate(); sync.version.value++ }   // new pictures and kinds: the Live TV page rebuilds
+    }
+
+    /** The provider's whole programme guide, twice a day at most: it is one large download. Stops when something starts playing. */
     suspend fun refreshGuide() {
         if (System.currentTimeMillis() - prefs.lastGuide() < 12 * 3600_000L) return
         nl.boschtv.tv.data.Watching.awaitIdle()
         prefs.markGuide()   // also when it fails: a provider without a guide file is not asked again and again
         try {
             epg.fillAll(interruptible = true)
-            epg.fillExtra(prefs.content(), interruptible = true)
         } catch (e: nl.boschtv.tv.data.Watching.Started) {
             prefs.unmarkGuide()   // cut off, not failed: due again
             throw e
@@ -173,6 +186,7 @@ class AppContainer(private val app: Application) {
 
     /** Trending lists, the guide, details and TMDB lookups: each waits while something plays. */
     private fun refreshExtras(force: Boolean) = scope.launch {
+        launch { refreshFreeGuide(force) }
         nl.boschtv.tv.data.Watching.awaitIdle()
         // New trending lists: tell the screens to rebuild their rows.
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
@@ -199,21 +213,6 @@ class AppContainer(private val app: Application) {
         justOpened = startGrace && nl.boschtv.tv.data.Watching.justOpened(),
     )
 
-    /** The live channel watched in the last three days, with what is on it now, as a Home tile ("live:<channel id>"). */
-    private suspend fun lastLiveCard(): nl.boschtv.tv.data.Card? {
-        val h = liveLibrary.recentChannels(1).firstOrNull() ?: return null
-        if (System.currentTimeMillis() - h.updatedAt > 3 * 86_400_000L) return null
-        val ch = live.snapshot().byFamily[h.family] ?: return null
-        val p = liveSession.schedule(ch, 1).firstOrNull()
-        val now = System.currentTimeMillis()
-        val progress = p?.takeIf { it.start <= now && it.stop > now }?.let { ((now - it.start).toFloat() / (it.stop - it.start)).coerceIn(0f, 1f) }
-        return nl.boschtv.tv.data.Card(
-            key = "live:${ch.main.id}", kind = nl.boschtv.tv.data.db.KIND_MOVIE, title = ch.name, year = null,
-            poster = ch.logo, backdrop = p?.image, rating = 0.0, genres = 0, services = 0, flags = 0, lang = 0, addedTs = 0,
-            plot = p?.title, progress = progress, label = nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.live_badge) + (p?.title?.let { " · $it" } ?: ""),
-            wideImage = p?.image ?: ch.logo,
-        )
-    }
 }
 
 class App : Application(), ImageLoaderFactory {

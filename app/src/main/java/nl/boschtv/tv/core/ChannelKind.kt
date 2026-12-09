@@ -21,7 +21,7 @@ object ChannelKinds {
         ChannelKind.SPORT to Regex(""" (\w*sports?|espn\w*|eurosport\w*|dazn\w*|f1|golf\w*|motorsport\w*|motors?|ufc|nba|nfl|nhl|tennis|bein|ziggo ?sport\w*|arena ?sport\w*|sportdigital|fight\w*|racing|darts|voetbal|football|calcio|futbol|extreme) """),
         ChannelKind.NEWS to Regex(""" (news|nieuws|nos|cnn|al ?jazeera|euronews|bloomberg|cnbc|bnr|journaal|nachrichten|n ?tv|welt|france ?24|rtl ?z|sky ?tg24|haber\w*|noticias|infos?|lci|bfm\w*) """),
         ChannelKind.DOCS to Regex(""" (discovery\w*|nat ?geo\w*|national geographic\w*|history\w*|animal ?planet|investigation|id|docu\w*|love nature|nature|science|curiosity\w*|bbc earth|travel\w*|crime|planet|wild\w*|natuur) """),
-        ChannelKind.MUSIC to Regex(""" (mtv\w*|music|muziek|musik|xite|vh1|stingray|slam|538|tmf|qmusic|radio\w*|fm|100 ?nl|top ?40|hits?) """),
+        ChannelKind.MUSIC to Regex(""" (mtv ?(hits|live|music|classic|rocks|dance|base|club|[0-9]0s)|music|muziek|musik|xite|vh1|stingray|slam|538|tmf|qmusic|radio\w*|fm|100 ?nl|top ?40|hits?) """),
         ChannelKind.FILMS to Regex(""" (films?|movies?|cinema\w*|cine\w*|hbo\w*|tcm|amc|film ?1|paramount|mgm|kino\w*|filmbox|sundance|true movies) """),
         ChannelKind.SERIES to Regex(""" (series?|comedy ?central|comedy|fox|tlc|e ?entertainment|entertainment|amusement|serien|dizi) """),
     )
@@ -62,6 +62,9 @@ object ChannelKinds {
      * its list is called "Sport".
      */
     fun of(name: String, groups: List<String>, guide: List<Long>): ChannelKind {
+        // The channels every TV box lists first (NPO 1, RTL 4 ...) are the ordinary TV channels, whatever
+        // their guide is full of today (NPO 1: mostly news, NPO 2: mostly documentaries).
+        if (isMain(name)) return ChannelKind.GENERAL
         fromName(name)?.let { return it }
         val fromLists = groups.mapNotNull(::fromGroup)
         if (ChannelKind.EVENTS in fromLists) return ChannelKind.EVENTS
@@ -72,6 +75,13 @@ object ChannelKinds {
     /** The big Dutch channels in the order every Dutch TV numbers them. */
     private val dutch = listOf("npo1", "npo2", "npo3", "rtl4", "rtl5", "sbs6", "rtl7", "veronica", "net5", "rtl8", "sbs9")
 
+    /** One of the main Dutch channels (NPO 1 ... SBS9). */
+    fun isMain(name: String): Boolean = ChannelCopies.key(bare(name)) in dutch
+
+    /** "NL: NPO 1 HD", "BE | Eén": the name without the provider's country mark in front. */
+    private val countryMark = Regex("""^\s*[A-Za-z]{2,3}\s*[:|\-]\s*""")
+    private fun bare(name: String) = countryMark.replace(name, "")
+
     /** 1 for NPO 1, 4 for RTL 4 ... null for any other channel. */
-    fun dutchNumber(name: String): Int? = dutch.indexOf(ChannelCopies.key(name)).takeIf { it >= 0 }?.plus(1)
+    fun dutchNumber(name: String): Int? = dutch.indexOf(ChannelCopies.key(bare(name))).takeIf { it >= 0 }?.plus(1)
 }

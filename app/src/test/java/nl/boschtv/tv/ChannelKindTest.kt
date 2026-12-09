@@ -27,7 +27,7 @@ class ChannelKindTest {
 
     @Test fun theGuideDecidesWhenTheNameDoesNot() {
         val films = List(6) { GuideGenre.FILM } + GuideGenre.NEWS
-        assertEquals(ChannelKind.FILMS, kind("Veronica", guide = films))
+        assertEquals(ChannelKind.FILMS, kind("Channel 7", guide = films))
     }
 
     @Test fun aProviderListHelpsLast() {
@@ -41,5 +41,19 @@ class ChannelKindTest {
         assertEquals(4, ChannelKinds.dutchNumber("RTL 4 4K"))
         assertEquals(9, ChannelKinds.dutchNumber("NET 5"))
         assertEquals(null, ChannelKinds.dutchNumber("RTL 4 +1"))
+    }
+
+    @Test fun plainMtvIsNotAMusicChannel() {
+        assertEquals(null, ChannelKinds.fromName("MTV"))
+        assertEquals(ChannelKind.MUSIC, ChannelKinds.fromName("MTV Hits"))
+        assertEquals(ChannelKind.MUSIC, ChannelKinds.fromName("MTV 80s"))
+    }
+
+    @Test fun mainChannelsAreOrdinaryWhateverTheGuideSays() {
+        val news = List(10) { GuideGenre.NEWS }
+        val docs = List(10) { GuideGenre.DOCUMENTARY }
+        assertEquals(ChannelKind.GENERAL, kind("NL: NPO 1 HD", guide = news))
+        assertEquals(ChannelKind.GENERAL, kind("NPO 2", guide = docs))
+        assertEquals(ChannelKind.NEWS, kind("Some Channel", guide = news))
     }
 }

@@ -37,6 +37,7 @@ class Prefs(private val context: Context) {
         val LAST_TRENDS = longPreferencesKey("last_trends")
         // Renamed when the guide gained subtitles, categories and pictures: an updated app reads it again at once.
         val LAST_GUIDE = longPreferencesKey("last_guide_v2")
+        val LAST_FREE_GUIDE = longPreferencesKey("last_free_guide")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
         val LAST_GROUP = stringPreferencesKey("last_group")
         // "live_ext" held "m3u8" for everyone before TS became the first choice: read under a new name, so that old value goes.
@@ -64,7 +65,7 @@ class Prefs(private val context: Context) {
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
         /** Everything learned about one provider: forgotten when another subscription takes over. */
-        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, SYNC_REPORT, LAST_CHANNEL, LAST_GROUP)
+        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, LAST_FREE_GUIDE, SYNC_REPORT, LAST_CHANNEL, LAST_GROUP)
     }
 
     /** The profile that is watching; null before one was ever chosen. */
@@ -223,6 +224,8 @@ class Prefs(private val context: Context) {
     suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
     /** The guide download was cut off because something started playing: it is due again. */
     suspend fun unmarkGuide() = context.store.edit { it.remove(K.LAST_GUIDE) }
+    suspend fun lastFreeGuide(): Long = context.store.data.first()[K.LAST_FREE_GUIDE] ?: 0L
+    suspend fun markFreeGuide(at: Long = System.currentTimeMillis()) = context.store.edit { it[K.LAST_FREE_GUIDE] = at }
 
     suspend fun markSynced() = context.store.edit {
         it[K.LAST_SYNC] = System.currentTimeMillis()

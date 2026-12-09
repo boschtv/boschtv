@@ -668,7 +668,7 @@ private fun InfoPanel(s: LiveState, unknownKey: String?) {
                 Text(listOfNotNull("${dayTime(p.start)} – ${hm(p.stop)}", p.episode, p.subtitle, p.categories?.replace("|", ", "), p.year?.toString()).joinToString("  ·  "),
                     style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
             }
-            p.image?.let { item { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) } }
+            p.image?.let { item { nl.boschtv.tv.ui.GuideImage(it, wide = true, width = 640, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) } }
             p.description?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft) } }
             s.programmes.getOrNull(1)?.let { n -> item { Text(stringResource(R.string.up_next, hm(n.start), n.title), style = MaterialTheme.typography.titleSmall, color = Ink.Muted) } }
         } else item { Text(stringResource(R.string.no_guide_channel), style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }

@@ -87,7 +87,7 @@ fun ProgrammePage(
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {
-            picture?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            picture?.let { GuideImage(it, wide = true, width = 1920, modifier = Modifier.fillMaxSize()) }
         }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.4f), 0.2f to Color.Transparent, 0.45f to Color.Transparent, 0.665f to Ink.Bg)))
@@ -95,7 +95,7 @@ fun ProgrammePage(
         Column(Modifier.padding(start = EDGE, top = 56.dp).fillMaxWidth(0.55f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (live) LiveBadge()
-                Text("${channel.number}  ${channel.name} · ${dayTime(a.start)} – ${hm(a.stop)}".uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+                Text("${channel.name} · ${dayTime(a.start)} – ${hm(a.stop)}".uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
             }
             Text(a.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             MetaLine(listOfNotNull(a.episode, a.subtitle?.takeUnless { a.description?.startsWith(it.trimEnd('.')) == true }, a.categories?.split('|')?.take(2)?.joinToString(", "), a.year?.toString(),
@@ -135,7 +135,7 @@ fun ProgrammePage(
                     Column(Modifier.width(WIDE_W)) {
                         Tile({ if (och != null) { if (onNow) onWatch(och) else shown = och to o } }, Modifier.size(WIDE_W, WIDE_H).focusRing(true), scale = 1f, ring = false) {
                             Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-                                o.image?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                                o.image?.let { GuideImage(it, wide = true, width = 640, modifier = Modifier.fillMaxSize()) }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
                                 Text((if (onNow) Texts.get(R.string.live_badge) else dayTime(o.start)).uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White,
                                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(if (onNow) LiveRed else Color(0xD90A0A24)).padding(horizontal = 6.dp, vertical = 2.dp))

@@ -196,11 +196,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         Nav(
             openTitle = { layers += Layer.Detail(it) },
             // "Continue watching" plays right away, with the title's page underneath: Back from the player lands there.
-            resumeTitle = {
-                // Your last live channel: straight back to it.
-                val live = it.removePrefix("live:").takeIf { k -> k != it }?.toLongOrNull()
-                if (live != null) Playback.live(ctx, live) else { layers += Layer.Detail(it, atEpisode = true); Playback.title(ctx, it) }
-            },
+            resumeTitle = { layers += Layer.Detail(it, atEpisode = true); Playback.title(ctx, it) },
             openBrowse = { layers += Layer.Browse(it) },
             openService = { scope = it; tab = Tab.HOME; layers.clear() },
             openLive = { Playback.live(ctx, it) },

@@ -459,4 +459,8 @@
     <string name="live_browse">Everything on TV</string>
     <string name="guide_shortcut_line">Every channel, hour by hour</string>
     <string name="channels_shortcut_line">By category, with favourites</string>
+    <string name="films_now">Films on now</string>
+    <string name="now_on_tv">On TV now</string>
+    <string name="tonight_on_tv">Tonight at 20:30</string>
+    <string name="channels_in">Channels: %1$s</string>
 </resources>
