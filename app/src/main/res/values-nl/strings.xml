@@ -458,4 +458,8 @@
     <string name="live_browse">Alles op tv</string>
     <string name="guide_shortcut_line">Elke zender, uur voor uur</string>
     <string name="channels_shortcut_line">Per categorie, met favorieten</string>
+    <string name="films_now">Films die nu op tv zijn</string>
+    <string name="now_on_tv">Nu op tv</string>
+    <string name="tonight_on_tv">Vanavond om 20:30</string>
+    <string name="channels_in">Zenders: %1$s</string>
 </resources>

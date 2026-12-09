@@ -458,4 +458,8 @@
     <string name="live_browse">Televizyondaki her şey</string>
     <string name="guide_shortcut_line">Her kanal, saat saat</string>
     <string name="channels_shortcut_line">Kategoriye göre, favorilerle</string>
+    <string name="films_now">Şu an yayındaki filmler</string>
+    <string name="now_on_tv">Şimdi televizyonda</string>
+    <string name="tonight_on_tv">Bu akşam 20:30\'da</string>
+    <string name="channels_in">Kanallar: %1$s</string>
 </resources>

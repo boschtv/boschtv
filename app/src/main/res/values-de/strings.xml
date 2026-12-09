@@ -458,4 +458,8 @@
     <string name="live_browse">Alles im Fernsehen</string>
     <string name="guide_shortcut_line">Jeder Sender, Stunde für Stunde</string>
     <string name="channels_shortcut_line">Nach Kategorie, mit Favoriten</string>
+    <string name="films_now">Filme, die jetzt laufen</string>
+    <string name="now_on_tv">Jetzt im Fernsehen</string>
+    <string name="tonight_on_tv">Heute Abend um 20:30</string>
+    <string name="channels_in">Sender: %1$s</string>
 </resources>

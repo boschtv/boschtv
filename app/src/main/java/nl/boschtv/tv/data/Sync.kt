@@ -504,6 +504,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (ok && !busy && !Watching.active) {
             runCatching { c.trends.refresh() }
             runCatching { c.refreshGuide() }
+            runCatching { c.refreshFreeGuide() }
             runCatching { c.enricher.run(maxItems = 150) }
             runCatching { c.trends.lookUp(3000) }
             runCatching { c.watchNext.publish() }

@@ -111,6 +111,12 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     val recent = (listOfNotNull(last) + c.liveLibrary.recentChannels(15).mapNotNull { snap.byFamily[it.family] }).distinctBy { it.family }
     if (recent.isNotEmpty()) rows += LiveRowData("continue", Texts.get(R.string.continue_watching), recent.map(::tile))
 
+    // What is on now on the ordinary channels, as programmes (not channels), in channel order.
+    val mainCats = setOf(LiveChannels.Category.GENERAL.id, LiveChannels.Category.REGIONAL.id, LiveChannels.Category.SERIES.id)
+    val mainChannels = snap.groups.filter { it.id in mainCats }.flatMap { it.channels }.sortedBy { it.number }
+    val onTv = mainChannels.mapNotNull { ch -> onNow[ch.family]?.takeIf { !GuideGenre.any(it.genres, clean) }?.let { ProgrammeTile(it, ch) } }
+    if (onTv.size >= 3) rows += LiveRowData("now/tv", Texts.get(R.string.now_on_tv), onTv.take(40))
+
     val saved = c.liveLibrary.savedNow()
     val later = saved.filter { it.start > 0 }.sortedBy { it.start }.mapNotNull { s ->
         val ch = snap.byFamily[s.family] ?: return@mapNotNull null
@@ -138,13 +144,22 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     val soon = now - 10 * 60_000L
 
     // Films from now to the end of tomorrow, with posters and ratings from your library or TMDB.
-    val films = dao.airings(soon, tomorrowOver, GuideGenre.FILM, clean or GuideGenre.NEWS, 500)
-        .filter { it.start >= soon || it.stop > now + 30 * 60_000L }.distinctBy { it.title.lowercase() + it.start }
+    // Only on channels you have (the guide also holds every other country's), each airing once.
+    val films = dao.airings(soon, tomorrowOver, GuideGenre.FILM, clean or GuideGenre.NEWS, 5000)
+        .filter { chOf(it) != null && (it.start >= soon || it.stop > now + 30 * 60_000L) }.distinctBy { it.title.lowercase() + it.start }
     fun film(a: Airing) = ProgrammeTile(a, chOf(a), art = c.liveArt.of(a))
-    // Tonight, best rated first: what to watch this evening.
-    val tonight = films.filter { it.start < nightOver && !GuideGenre.any(it.genres, GuideGenre.KIDS) }.distinctBy { it.title.lowercase() }
-        .sortedByDescending { c.liveArt.of(it)?.rating ?: 0.0 }
-    if (tonight.size >= 3) rows += LiveRowData("films/tonight", Texts.get(R.string.tonight_films), tonight.take(30).map(::film), posters = true)
+    // A film on SBS9 or RTL 7 is an event; the film channels show one after another all day. Those come after.
+    val filmChannels = snap.groups.firstOrNull { it.id == LiveChannels.Category.FILMS.id }?.channels.orEmpty().mapTo(HashSet()) { it.family }
+    fun onFilmChannel(a: Airing) = chOf(a)?.family in filmChannels
+    val grown = films.filter { !GuideGenre.any(it.genres, GuideGenre.KIDS) }
+    // Playing now: from the start of the night's films on the ordinary channels, best rated first.
+    val filmsNow = grown.filter { it.start <= now && it.stop > now }.distinctBy { it.title.lowercase() }
+        .sortedWith(compareBy<Airing> { onFilmChannel(it) }.thenByDescending { c.liveArt.of(it)?.rating ?: 0.0 })
+    if (filmsNow.isNotEmpty()) rows += LiveRowData("films/now", Texts.get(R.string.films_now), filmsNow.take(30).map(::film), posters = true)
+    // Still to start tonight, in time order, the ordinary channels first.
+    val tonight = grown.filter { it.start > now && it.start < nightOver }.distinctBy { it.title.lowercase() }
+        .sortedWith(compareBy<Airing> { onFilmChannel(it) }.thenBy { it.start })
+    if (tonight.size >= 2) rows += LiveRowData("films/tonight", Texts.get(R.string.tonight_films), tonight.take(30).map(::film), posters = true)
     // By genre, in time order: now, tonight, tomorrow.
     listOf(
         GuideGenre.COMEDY to R.string.films_comedy, GuideGenre.ACTION to R.string.films_action, GuideGenre.DRAMA to R.string.films_drama,
@@ -152,7 +167,17 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
         GuideGenre.FANTASY to R.string.films_fantasy, (GuideGenre.KIDS or GuideGenre.ANIMATION) to R.string.films_family,
     ).forEach { (mask, title) ->
         val list = films.filter { GuideGenre.any(it.genres, mask) }.distinctBy { it.title.lowercase() }
+            .sortedWith(compareBy<Airing> { it.stop <= now || it.start > nightOver }.thenBy { onFilmChannel(it) }.thenBy { it.start })
         if (list.size >= 3) rows += LiveRowData("films/$mask", Texts.get(title), list.take(30).map(::film), posters = true)
+    }
+
+    // Tonight at half past eight on the ordinary channels: what the evening brings.
+    val zone8 = at(today, 20, 30)
+    if (now < zone8 + 30 * 60_000L) {
+        val mainFamilies = mainChannels.mapTo(HashSet()) { it.family }
+        val evening = dao.airings(zone8, zone8 + 60_000L, 0, clean, 3000).filter { chOf(it)?.family in mainFamilies && it.start > now }
+            .sortedBy { chOf(it)?.number ?: 9999 }.distinctBy { chOf(it)?.family }
+        if (evening.size >= 3) rows += LiveRowData("tonight/tv", Texts.get(R.string.tonight_on_tv), evening.take(40).map { prog(it) })
     }
 
     // Sport on now (the matches are in their own row above), and what else is on, by kind.
@@ -170,7 +195,8 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     }
     ahead("tv/series", R.string.series_on_tv, GuideGenre.SERIES or GuideGenre.SOAP, GuideGenre.FILM or GuideGenre.KIDS or GuideGenre.NEWS)
     ahead("tv/docs", R.string.docs_on_tv, GuideGenre.DOCUMENTARY or GuideGenre.NATURE or GuideGenre.HISTORY, GuideGenre.FILM or GuideGenre.KIDS)
-    ahead("tv/kids", R.string.kids_on_tv, GuideGenre.KIDS or GuideGenre.ANIMATION, GuideGenre.FILM, to = nightOver)
+    // Kids' programmes only: Family Guy and The Simpsons are cartoons too.
+    ahead("tv/kids", R.string.kids_on_tv, GuideGenre.KIDS, GuideGenre.FILM, to = nightOver)
     ahead("tv/reality", R.string.reality_on_tv, GuideGenre.REALITY, GuideGenre.FILM or GuideGenre.KIDS)
     ahead("tv/music", R.string.music_on_tv, GuideGenre.MUSIC, GuideGenre.FILM or GuideGenre.KIDS)
     run {
@@ -192,7 +218,7 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     // event is on: the rest of the time they are empty placeholders.
     snap.groups.forEach { g ->
         val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
-        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", g.name, tiles.take(60))
+        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", Texts.get(R.string.channels_in, g.name), tiles.take(60))
     }
     rows
 }
@@ -386,7 +412,7 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).clipToBounds()) {
             Crossfade(image, animationSpec = tween(350), label = "liveBackdrop") { url ->
-                if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (url != null) GuideImage(url, wide = true, width = 1920, modifier = Modifier.fillMaxSize())
                 else Box(Modifier.fillMaxSize().background(Ink.Surface))
             }
             if (playing) {
@@ -409,7 +435,7 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
                     val live = a != null && a.start <= now && a.stop > now
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (live) LiveBadge()
-                        val eyebrow = listOfNotNull(ch?.let { "${it.number}  ${it.name}" } ?: a?.channelName,
+                        val eyebrow = listOfNotNull(ch?.name ?: a?.channelName,
                             a?.let { "${dayTime(it.start)} – ${hm(it.stop)}" }).joinToString(" · ")
                         Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
                     }
@@ -505,7 +531,7 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
                 val poster = item.art?.poster
                 if (poster != null) AsyncImage(poster, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else {
-                    a.image?.let { AsyncImage(it, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    GuideImage(a.image, wide = false, width = 480, modifier = Modifier.fillMaxSize(), contentDescription = a.title)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))))
                     Text(a.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 3, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
@@ -535,11 +561,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         // one stream at a time. Without a guide picture the logo stands in, large.
                         val still = item.now?.image
                         if (still != null) {
-                            AsyncImage(still, item.now.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            GuideImage(still, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = item.now.title)
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0xB3000000)))))
                             Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("${item.ch.number}", style = MaterialTheme.typography.labelLarge, color = Ink.Text)
                                 if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 26.dp))
                                 else Text(item.ch.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
                             }
@@ -548,7 +573,6 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                             if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit,
                                 modifier = Modifier.align(Alignment.Center).size(160.dp, 84.dp))
                             else Text(item.ch.name, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
-                            Text("${item.ch.number}", style = MaterialTheme.typography.labelLarge, color = Ink.Text, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
                         }
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
@@ -557,14 +581,14 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     is ProgrammeTile -> {
                         val a = item.a
                         val img = a.image
-                        if (img != null) AsyncImage(img, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        if (img != null) GuideImage(img, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = a.title)
                         else if (!a.logo.isNullOrBlank()) AsyncImage(a.logo, a.channelName, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp).alpha(0.8f))
                         val live = a.start <= now && a.stop > now
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             when {
                                 live -> LiveBadge()
-                                item.missed -> nl.boschtv.tv.player.Tag(Texts.get(R.string.watch_back))
-                                else -> nl.boschtv.tv.player.Tag(dayTime(a.start))
+                                item.missed -> OverTag(Texts.get(R.string.watch_back))
+                                else -> OverTag(dayTime(a.start))
                             }
                         }
                         if (img != null && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
@@ -703,4 +727,11 @@ private fun LiveTexture(player: androidx.media3.exoplayer.ExoPlayer, bind: Int, 
         onRelease = { tv -> player.clearVideoTextureView(tv) },
         modifier = modifier.clipToBounds(),
     )
+}
+
+/** A label on a picture (a time, "Watch back"): dark glass, so it reads on a light picture too. */
+@Composable
+private fun OverTag(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = Color.White,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xD90A0A24)).padding(horizontal = 8.dp, vertical = 3.dp))
 }
