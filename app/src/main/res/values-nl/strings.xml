@@ -153,7 +153,7 @@
     <string name="from_start_banner">Vanaf begin  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 seconden spoelen  ·  OK pauze  ·  Terug = live</string>
     <string name="up_next">Straks  %1$s  %2$s</string>
-    <string name="live_keys">OK  zenders    OK vasthouden  instellingen    ▶  gids    ▲▼  zappen</string>
+    <string name="live_keys">OK  pauze    OK vasthouden  instellingen    ◀  zenders    ▶  gids    ▲▼  zappen</string>
     <string name="tv_guide">Tv-gids</string>
     <string name="no_favorites">Nog geen favorieten. Houd OK ingedrukt op een zender om hem toe te voegen.</string>
     <string name="no_channels_list">Geen zenders in deze lijst.</string>
@@ -376,7 +376,7 @@
     <string name="size_zoom">Inzoomen</string>
     <string name="size_zoom_detail">Vult het scherm, snijdt de randen af</string>
     <string name="version_moved">Overgestapt op %1$s: de andere versie bleef haperen</string>
-    <string name="no_subtitles">Deze zender heeft geen ondertiteling</string>
+    <string name="no_subtitles">Geen ondertiteling om aan te zetten: veel zenders tonen die in het beeld zelf</string>
     <string name="today">Vandaag</string>
     <string name="ok_options">OK  herinneren, bewaren of volgen</string>
     <string name="sound">Geluid</string>
@@ -423,4 +423,39 @@
     <string name="watch_back">Terugkijken</string>
     <string name="reminder_now">Begint om %1$s</string>
     <string name="dismiss">Sluiten</string>
+    <string name="cat_general">Algemeen</string>
+    <string name="cat_sport">Sport</string>
+    <string name="cat_films">Films</string>
+    <string name="cat_series">Series &amp; amusement</string>
+    <string name="cat_kids">Kinderen</string>
+    <string name="cat_docs">Documentaires &amp; natuur</string>
+    <string name="cat_news">Nieuws</string>
+    <string name="cat_music">Muziek &amp; radio</string>
+    <string name="cat_belgium">Belgische zenders</string>
+    <string name="cat_netherlands">Nederlandse zenders</string>
+    <string name="cat_english">Engelstalige zenders</string>
+    <string name="cat_other">Andere talen</string>
+    <string name="cat_events">Evenementen</string>
+    <string name="sound_original">Origineel geluid</string>
+    <string name="films_comedy">Komedies</string>
+    <string name="films_action">Actiefilms</string>
+    <string name="films_drama">Drama</string>
+    <string name="films_thriller">Thrillers &amp; misdaad</string>
+    <string name="films_romance">Romantiek</string>
+    <string name="films_horror">Horror</string>
+    <string name="films_fantasy">Fantasy &amp; sciencefiction</string>
+    <string name="films_family">Familiefilms</string>
+    <string name="now_news">Nu nieuws</string>
+    <string name="series_on_tv">Series op tv</string>
+    <string name="docs_on_tv">Documentaires</string>
+    <string name="kids_on_tv">Voor kinderen</string>
+    <string name="reality_on_tv">Reality</string>
+    <string name="music_on_tv">Muziek</string>
+    <string name="watch_in_library">Nu kijken uit je bibliotheek</string>
+    <string name="when_on">Wanneer het op tv is</string>
+    <string name="about_programme">Over dit programma</string>
+    <string name="keep_watching_this">Deze aflevering verder kijken</string>
+    <string name="live_browse">Alles op tv</string>
+    <string name="guide_shortcut_line">Elke zender, uur voor uur</string>
+    <string name="channels_shortcut_line">Per categorie, met favorieten</string>
 </resources>

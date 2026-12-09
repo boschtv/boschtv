@@ -234,7 +234,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
 
     /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
     private suspend fun shown(rows: List<ProgressEntity>): List<ProgressEntity> =
-        shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at })
+        freshInContinue(shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at }), System.currentTimeMillis())
     suspend fun clearHistory() = withContext(Dispatchers.IO) { dao.clearAllProgress(pid()); dao.clearHidden(pid()); changed() }
 
     suspend fun inList(key: String) = withContext(Dispatchers.IO) { dao.inList(pid(), key) }
@@ -412,5 +412,11 @@ internal fun resumeEpisode(eps: List<EpisodeEntity>, season: Int?, number: Int?,
 internal fun keepsSeen(wasFinished: Boolean?, nowFinished: Boolean): Boolean = wasFinished == true && !nowFinished
 
 /** [rows] without the titles in [hidden] (title → when it was taken out), unless watched again after that. */
+/** Untouched for three months: no longer something you are in the middle of. */
+internal const val CONTINUE_MAX_AGE_MS = 90L * 24 * 3600 * 1000
+
+internal fun freshInContinue(rows: List<ProgressEntity>, now: Long): List<ProgressEntity> =
+    rows.filter { now - it.updatedAt < CONTINUE_MAX_AGE_MS }
+
 internal fun shownInContinue(rows: List<ProgressEntity>, hidden: Map<String, Long>): List<ProgressEntity> =
     if (hidden.isEmpty()) rows else rows.filter { p -> hidden[p.titleKey]?.let { p.updatedAt > it } ?: true }

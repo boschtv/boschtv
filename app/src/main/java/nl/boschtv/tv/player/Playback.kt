@@ -26,6 +26,8 @@ object Playback {
     const val LISTING = "listing"
     const val CHANNEL = "channel"
     const val REPLAY_START = "replayStart"
+    /** Open on a panel: "guide" or "channels". */
+    const val PANEL = "panel"
 
     /**
      * Seasons whose episodes arrived too slowly: the listing the player fell back on and until when
@@ -77,8 +79,8 @@ object Playback {
         fade(ctx)
     }
 
-    fun live(ctx: Context, channelId: Long? = null) {
-        ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { if (channelId != null) putExtra(CHANNEL, channelId) })
+    fun live(ctx: Context, channelId: Long? = null, panel: String? = null) {
+        ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { if (channelId != null) putExtra(CHANNEL, channelId); if (panel != null) putExtra(PANEL, panel) })
     }
 
     /** A programme that already aired, from the channel's archive ([start]: when it began). */
@@ -137,7 +139,9 @@ object Playback {
             // so a shaky line does not stall again straight away.
             DefaultLoadControl.Builder().setBufferDurationsMs(8_000, 300_000, 1_500, 4_000).setTargetBufferBytes(72 * 1024 * 1024).build()
         } else {
-            DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 60_000, 1_500, 4_000).build()
+            // A film or episode is one file: load up to three minutes ahead (within the player's usual memory
+            // limit), so a slow moment at the provider is ridden out instead of stopping the picture.
+            DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 180_000, 1_500, 4_000).build()
         }
         val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
         return ExoPlayer.Builder(ctx, renderers)

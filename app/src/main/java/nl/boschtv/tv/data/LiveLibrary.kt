@@ -30,6 +30,7 @@ class LiveLibrary(private val user: UserDatabase, private val profiles: Profiles
     private val dao get() = user.live()
     /** Changes whenever something is saved, followed or reminded: screens showing it read again. */
     val version = MutableStateFlow(0)
+    fun changed() { version.value++ }
 
     private suspend fun pid() = profiles.id()
 

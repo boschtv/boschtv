@@ -153,7 +153,7 @@
     <string name="from_start_banner">Desde el principio  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ saltar 30 segundos  ·  OK pausa  ·  Atrás = directo</string>
     <string name="up_next">Después  %1$s  %2$s</string>
-    <string name="live_keys">OK  canales    mantén OK  ajustes    ▶  guía    ▲▼  cambiar</string>
+    <string name="live_keys">OK  pausa    mantén OK  ajustes    ◀  canales    ▶  guía    ▲▼  cambiar</string>
     <string name="tv_guide">Guía de TV</string>
     <string name="no_favorites">Aún no hay favoritos. Mantén pulsado OK en un canal para añadirlo.</string>
     <string name="no_channels_list">No hay canales en esta lista.</string>
@@ -376,7 +376,7 @@
     <string name="size_zoom">Zoom</string>
     <string name="size_zoom_detail">Llena la pantalla, recorta los bordes</string>
     <string name="version_moved">Cambiado a %1$s: la otra versión se paraba</string>
-    <string name="no_subtitles">Este canal no tiene subtítulos</string>
+    <string name="no_subtitles">No hay subtítulos que activar: muchos canales los muestran en la propia imagen</string>
     <string name="today">Hoy</string>
     <string name="ok_options">OK  recordar, guardar o seguir</string>
     <string name="sound">Sonido</string>
@@ -423,4 +423,39 @@
     <string name="watch_back">Volver a ver</string>
     <string name="reminder_now">Empieza a las %1$s</string>
     <string name="dismiss">Cerrar</string>
+    <string name="cat_general">Generalistas</string>
+    <string name="cat_sport">Deportes</string>
+    <string name="cat_films">Cine</string>
+    <string name="cat_series">Series y entretenimiento</string>
+    <string name="cat_kids">Infantil</string>
+    <string name="cat_docs">Documentales y naturaleza</string>
+    <string name="cat_news">Noticias</string>
+    <string name="cat_music">Música y radio</string>
+    <string name="cat_belgium">Canales belgas</string>
+    <string name="cat_netherlands">Canales neerlandeses</string>
+    <string name="cat_english">Canales en inglés</string>
+    <string name="cat_other">Otros idiomas</string>
+    <string name="cat_events">Eventos</string>
+    <string name="sound_original">Sonido original</string>
+    <string name="films_comedy">Comedias</string>
+    <string name="films_action">Acción</string>
+    <string name="films_drama">Drama</string>
+    <string name="films_thriller">Thrillers y crimen</string>
+    <string name="films_romance">Romance</string>
+    <string name="films_horror">Terror</string>
+    <string name="films_fantasy">Fantasía y ciencia ficción</string>
+    <string name="films_family">Películas familiares</string>
+    <string name="now_news">Noticias ahora</string>
+    <string name="series_on_tv">Series en la tele</string>
+    <string name="docs_on_tv">Documentales</string>
+    <string name="kids_on_tv">Para niños</string>
+    <string name="reality_on_tv">Telerrealidad</string>
+    <string name="music_on_tv">Música</string>
+    <string name="watch_in_library">Ver ahora desde tu biblioteca</string>
+    <string name="when_on">Cuándo lo emiten</string>
+    <string name="about_programme">Sobre este programa</string>
+    <string name="keep_watching_this">Seguir viendo este episodio</string>
+    <string name="live_browse">Todo en la tele</string>
+    <string name="guide_shortcut_line">Cada canal, hora a hora</string>
+    <string name="channels_shortcut_line">Por categoría, con favoritos</string>
 </resources>

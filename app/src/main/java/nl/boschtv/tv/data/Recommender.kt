@@ -60,7 +60,11 @@ private data class Season(val id: String, @androidx.annotation.StringRes val tit
  * Decides what the home screen shows and in which order. Signals: what was watched, liked and saved;
  * the time of year; day and hour; what is new, in cinemas and in the provider's top list.
  */
-class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends, private val scope: kotlinx.coroutines.CoroutineScope) {
+class Recommender(
+    private val catalog: Catalog, private val library: Library, private val trends: Trends, private val scope: kotlinx.coroutines.CoroutineScope,
+    /** The live channel watched last, as a tile for Continue watching on Home; null when none lately. */
+    private val lastLive: suspend () -> Card? = { null },
+) {
 
     /** Everything a title is scored against: the profile's taste, what its favourites point to, and the moment. */
     private class Ctx(val taste: Taste, val near: Map<String, Float>, val part: Int, val now: LocalDateTime)
@@ -131,7 +135,9 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
 
             // Inside a streaming service: only what you were watching from that service.
             if (!kids) {
-                val cont = library.continueWatching().filter { (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) }
+                // The channel you watched last first, on the main Home page: one press from Home back to live TV.
+                val live = if (kind == null && service == 0L) runCatching { lastLive() }.getOrNull() else null
+                val cont = listOfNotNull(live) + library.continueWatching().filter { (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) }
                 if (cont.isNotEmpty()) rows += HomeRow("continue", Texts.get(R.string.row_continue), cont, RowStyle.WIDE)
             }
 

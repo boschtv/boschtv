@@ -153,7 +153,7 @@
     <string name="from_start_banner">Von vorn  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 Sekunden springen  ·  OK Pause  ·  Zurück = live</string>
     <string name="up_next">Danach  %1$s  %2$s</string>
-    <string name="live_keys">OK  Sender    OK halten  Einstellungen    ▶  Guide    ▲▼  zappen</string>
+    <string name="live_keys">OK  Pause    OK halten  Einstellungen    ◀  Sender    ▶  Guide    ▲▼  zappen</string>
     <string name="tv_guide">TV-Programm</string>
     <string name="no_favorites">Noch keine Favoriten. Halte OK auf einem Sender gedrückt, um ihn hinzuzufügen.</string>
     <string name="no_channels_list">Keine Sender in dieser Liste.</string>
@@ -376,7 +376,7 @@
     <string name="size_zoom">Zoom</string>
     <string name="size_zoom_detail">Füllt den Bildschirm, schneidet die Ränder ab</string>
     <string name="version_moved">Zu %1$s gewechselt: die andere Version stockte</string>
-    <string name="no_subtitles">Dieser Sender hat keine Untertitel</string>
+    <string name="no_subtitles">Keine Untertitel zum Einschalten: viele Sender zeigen sie im Bild selbst</string>
     <string name="today">Heute</string>
     <string name="ok_options">OK  erinnern, merken oder folgen</string>
     <string name="sound">Ton</string>
@@ -423,4 +423,39 @@
     <string name="watch_back">Nachholen</string>
     <string name="reminder_now">Beginnt um %1$s</string>
     <string name="dismiss">Schließen</string>
+    <string name="cat_general">Allgemein</string>
+    <string name="cat_sport">Sport</string>
+    <string name="cat_films">Filme</string>
+    <string name="cat_series">Serien &amp; Unterhaltung</string>
+    <string name="cat_kids">Kinder</string>
+    <string name="cat_docs">Dokus &amp; Natur</string>
+    <string name="cat_news">Nachrichten</string>
+    <string name="cat_music">Musik &amp; Radio</string>
+    <string name="cat_belgium">Belgische Sender</string>
+    <string name="cat_netherlands">Niederländische Sender</string>
+    <string name="cat_english">Englische Sender</string>
+    <string name="cat_other">Andere Sprachen</string>
+    <string name="cat_events">Events</string>
+    <string name="sound_original">Originalton</string>
+    <string name="films_comedy">Komödien</string>
+    <string name="films_action">Actionfilme</string>
+    <string name="films_drama">Dramen</string>
+    <string name="films_thriller">Thriller &amp; Krimis</string>
+    <string name="films_romance">Romantik</string>
+    <string name="films_horror">Horror</string>
+    <string name="films_fantasy">Fantasy &amp; Science-Fiction</string>
+    <string name="films_family">Familienfilme</string>
+    <string name="now_news">Jetzt Nachrichten</string>
+    <string name="series_on_tv">Serien im TV</string>
+    <string name="docs_on_tv">Dokumentationen</string>
+    <string name="kids_on_tv">Für Kinder</string>
+    <string name="reality_on_tv">Reality</string>
+    <string name="music_on_tv">Musik</string>
+    <string name="watch_in_library">Jetzt aus deiner Bibliothek ansehen</string>
+    <string name="when_on">Wann es läuft</string>
+    <string name="about_programme">Über diese Sendung</string>
+    <string name="keep_watching_this">Diese Folge weiterschauen</string>
+    <string name="live_browse">Alles im Fernsehen</string>
+    <string name="guide_shortcut_line">Jeder Sender, Stunde für Stunde</string>
+    <string name="channels_shortcut_line">Nach Kategorie, mit Favoriten</string>
 </resources>

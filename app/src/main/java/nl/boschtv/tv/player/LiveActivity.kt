@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import nl.boschtv.tv.App
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.ui.programme
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.data.on
 import nl.boschtv.tv.ui.BoschTheme
@@ -145,6 +146,11 @@ class LiveActivity : ComponentActivity() {
             val ch = s.current
             val p = if (replayAt > 0 && ch != null) session.schedule(ch, 4, replayAt - 1).firstOrNull { it.start == replayAt } else null
             if (ch != null && p != null) { session.replay(ch, p); showBar() } else showBanner()
+            // Opened from the Live TV page's "TV guide" or "All channels".
+            when (intent.getStringExtra(Playback.PANEL)) {
+                "guide" -> open(LivePanel.GUIDE)
+                "channels" -> open(LivePanel.CHANNELS)
+            }
         }
         lifecycleScope.launch {
             while (true) {
@@ -256,15 +262,16 @@ class LiveActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
-        // Watching with nothing open: a short OK opens the channel list, a long one the settings. Decided on
-        // release (or once it is held), so the press never lands on the first button of what it opened.
+        // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
+        // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
+        // the press never lands on the first button of what it opened. Left opens the channel list.
         if (ok && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> {
                     if (event.repeatCount == 0) { okDown = true; okLong = false }
                     else if (okDown && !okLong && event.repeatCount >= 2) { okLong = true; open(LivePanel.SETTINGS) }
                 }
-                KeyEvent.ACTION_UP -> { if (okDown && !okLong) open(LivePanel.CHANNELS); okDown = false }
+                KeyEvent.ACTION_UP -> { if (okDown && !okLong) { barOnPlay = true; showBar() }; okDown = false }
             }
             return true
         }
@@ -385,7 +392,7 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
 
             // At the top: channels put their own subtitles at the bottom, and the banner must not cover them.
-            AnimatedVisibility(ui.banner && ui.panel == LivePanel.NONE && !ui.bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+            AnimatedVisibility(ui.banner && ui.panel == LivePanel.NONE && !ui.bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
                 s.current?.let { Banner(it, s) }
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
@@ -403,9 +410,9 @@ class LiveActivity : ComponentActivity() {
                 Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
             ui.actions?.let { (ch, p) ->
-                ProgrammeActions(ch, p.on(ch), onDone = { ui.actions = null },
-                    onWatch = { ui.actions = null; close(); session.tune(ch, immediate = true); showBanner() },
-                    onReplay = { ui.actions = null; close(); session.replay(ch, p); showBar() })
+                nl.boschtv.tv.ui.ProgrammePage(ch, p.on(ch), onDone = { ui.actions = null },
+                    onWatch = { och -> ui.actions = null; close(); session.tune(och, immediate = true); showBanner() },
+                    onReplay = { och, oa -> ui.actions = null; close(); session.replay(och, oa.programme()); showBar() })
             }
         }
     }
@@ -490,6 +497,11 @@ class LiveActivity : ComponentActivity() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
+                    // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
+                    // or colour keys.
+                    if (p != null) IconAction(Sym.Info, stringResource(R.string.about_programme), { ui.bar = false; ui.actions = ch to p }, plain = true)
+                    IconAction(Sym.List, stringResource(R.string.channels), { open(LivePanel.CHANNELS) }, plain = true)
+                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
                     IconAction(Sym.Settings, stringResource(R.string.settings), { open(LivePanel.SETTINGS) }, plain = true)
                 }
             }
@@ -578,7 +590,8 @@ fun LiveBadge(modifier: Modifier = Modifier) {
 /** Number, logo, name and what is on, at the top: shown for a few seconds after each switch. */
 @Composable
 private fun Banner(ch: LiveChannel, s: LiveState) {
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xF00A0A24), Color.Transparent))).padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 64.dp)) {
+    // At the bottom of the screen, as on (almost) every TV and TV box.
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00A0A24)))).padding(start = 48.dp, end = 48.dp, top = 72.dp, bottom = 40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Text("${ch.number}", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)
             if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp, 48.dp))
@@ -739,8 +752,9 @@ private fun ChannelList(
                             val now by produceState<ProgrammeEntity?>(null, ch.family) { delay(350); value = c.liveSession.schedule(ch, 1).firstOrNull() }
                             now?.let { Text(it.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
-                        // More than one version: the best one says what to expect ("4K").
-                        if (ch.copies.size > 1) Text(c.live.offered(ch).first().label.substringBefore(" ·"), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        // More than one version: the one that plays on this TV says what to expect ("Full HD"), not
+                        // the highest the provider lists (an "8K" copy is never played on a TV box).
+                        if (ch.copies.size > 1) Text(c.live.playsFirst(ch).label.substringBefore(" ·"), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         if (ch.family in s.favorites) Icon(Sym.Star.vector(true), stringResource(R.string.favorite), tint = Ink.Accent, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -780,41 +794,3 @@ private fun ChannelList(
     }
 }
 
-/**
- * What can be done with one programme: watch it (now, or from the start through the archive), keep it to
- * watch later, be reminded when it starts, follow the show. A small window in the middle of the screen.
- */
-@Composable
-fun ProgrammeActions(ch: LiveChannel, a: nl.boschtv.tv.data.db.Airing, onDone: () -> Unit, onWatch: () -> Unit, onReplay: () -> Unit) {
-    val c = nl.boschtv.tv.ui.rememberContainer()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
-    val p = a
-    val version by c.liveLibrary.version.collectAsState()
-    val saved by produceState(emptyList<nl.boschtv.tv.data.db.LiveSavedEntity>(), version) { value = c.liveLibrary.savedNow() }
-    val reminded by produceState(false, version) { value = c.liveLibrary.reminded().any { it.family == ch.family && it.start == p.start } }
-    val now = System.currentTimeMillis()
-    val live = p.start <= now && p.stop > now
-    val aired = p.stop <= now
-    val inArchive = ch.archive && p.start > now - (ch.copies.maxOf { it.archiveDays }.takeIf { it > 0 } ?: 2) * 86_400_000L
-    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(520.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${ch.name} · ${dayTime(p.start)} – ${hm(p.stop)}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
-            Text(p.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1) }
-            p.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp)) }
-            val rows = buildList<Pair<String, () -> Unit>> {
-                if (live) add(Texts.get(R.string.watch_now) to onWatch)
-                if ((live || aired) && inArchive) add(Texts.get(if (live) R.string.watch_from_start else R.string.watch) to onReplay)
-                if (!aired) add(Texts.get(if (reminded) R.string.reminder_off else R.string.remind_me) to { scope.launch { c.liveLibrary.toggleReminder(a) }; Unit })
-                if (ch.archive) add(Texts.get(if (c.liveLibrary.isLater(saved, a)) R.string.later_remove else R.string.later_add) to { scope.launch { c.liveLibrary.toggleLater(a) }; Unit })
-                add(Texts.get(if (c.liveLibrary.isFollowed(saved, p.title)) R.string.unfollow else R.string.follow) to { scope.launch { c.liveLibrary.toggleFollow(a) }; Unit })
-            }
-            rows.forEachIndexed { i, (label, go) -> ChoiceRow(label, false, go, if (i == 0) Modifier.focusRequester(first) else Modifier) }
-            if (!live && !aired && !ch.archive) Text(stringResource(R.string.no_archive_note), style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 6.dp))
-            if (aired && !inArchive) Text(stringResource(R.string.no_catchup), style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 6.dp))
-        }
-    }
-    androidx.activity.compose.BackHandler { onDone() }
-}

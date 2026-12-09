@@ -428,6 +428,23 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         }
     }
 
+    /** A film on TV, found on TMDB by its title (and year when the guide gives one): its poster, backdrop and rating. */
+    suspend fun filmOnTv(title: String, year: Int?): LiveArt.Art? = withContext(Dispatchers.IO) {
+        if (token.isBlank()) return@withContext null
+        val locale = prefs.content().home.locale
+        val q = java.net.URLEncoder.encode(title, "UTF-8")
+        val found = runCatching { results("search/movie?query=$q&language=$locale" + (year?.let { "&year=$it" } ?: "")) }.getOrNull()
+            ?: return@withContext null
+        val o = found.firstOrNull { Titles.sameTitle(title, listOf(it.str("title"), it.str("original_title"))) } ?: return@withContext LiveArt.NONE
+        LiveArt.Art(
+            poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl),
+            backdrop = o.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w1280$it" },
+            rating = o.double("vote_average") ?: 0.0,
+            plot = o.str("overview")?.takeIf { it.isNotBlank() },
+            libraryKey = null,
+        )
+    }
+
     private fun item(path: String): JsonObj? {
         val req = Request.Builder().url("https://api.themoviedb.org/3/$path")
             .header("Authorization", "Bearer $token").header("accept", "application/json").build()

@@ -196,6 +196,9 @@ data class ProgrammeEntity(
 data class GuideHit(val channelId: Long, val channelName: String, val logo: String?, val start: Long, val stop: Long, val title: String)
 
 /** A programme with the channel it is on: what the Live TV page's rows are made of. */
+/** One programme's kind on one channel: see [ChannelDao.genresBetween]. */
+data class ChannelGenres(val channelId: Long, val genres: Long)
+
 data class Airing(
     val channelId: Long, val channelName: String, val logo: String?, val family: String,
     val start: Long, val stop: Long, val title: String, val description: String?, val subtitle: String?,

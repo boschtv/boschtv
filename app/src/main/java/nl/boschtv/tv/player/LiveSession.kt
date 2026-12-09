@@ -386,16 +386,18 @@ class LiveSession(private val c: AppContainer) {
     private var stuckFor = 0
 
     /**
-     * Loading for eight seconds while the connection should be delivering (not paused, nothing else being
-     * tried): the picture froze, which happens when it moves between the page and full screen on some
-     * boxes. Opening the stream again brings it back.
+     * Loading while the connection should be delivering (not paused, nothing else being tried). A stream
+     * that played and then froze (it happens when the picture moves between the page and full screen on
+     * some boxes) opens again after four seconds; one that never started gets fifteen, as some channels
+     * are simply slow to start.
      */
     private fun unstick() {
         val p = made ?: return
         val loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !state.paused && tuneJob?.isActive != true
         stuckFor = if (loading) stuckFor + 1 else 0
-        if (stuckFor < 8) return
+        if (stuckFor < if (wasReady) 4 else 15) return
         stuckFor = 0
+        wasReady = false   // a stream that stays stuck after this gets the longer wait, not a reopen every 4 s
         val ch = state.current ?: return
         android.util.Log.i("BoschTV", "live: stuck loading, opening ${ch.name} again")
         if (state.replay != null || shiftStart != null) { val at = p.currentPosition; p.stop(); p.prepare(); p.seekTo(at); return }
@@ -422,24 +424,30 @@ class LiveSession(private val c: AppContainer) {
     }
 
     /**
-     * Keeps what this profile watches: every half minute of watching the same programme adds up, and a
-     * programme counts once it was watched for two minutes (a quick zap past it does not).
+     * Keeps what this profile watches, in full screen only (the page's picture is a preview). A channel is in
+     * "Continue watching" after a minute (zapping past it does not count); after that every half minute adds up, and a programme counts as
+     * one of "your shows" once it was watched for a while (a quick zap past it does not).
      */
+    private var savedFamily: String? = null
     private fun remember() {
         val ch = state.current ?: return
-        val playing = made?.isPlaying == true && state.replay == null
+        val playing = made?.isPlaying == true && state.replay == null && counted
         val now = System.currentTimeMillis()
         if (!playing) { watchedSince = 0; return }
-        if (watchedSince == 0L) watchedSince = now
-        if (now - lastSaved < 30_000 || now - watchedSince < 120_000) return
-        lastSaved = now
+        if (watchedSince == 0L) { watchedSince = now; lastSaved = now }
+        val step = if (savedFamily != ch.family) 60_000L else 30_000L
+        if (now - lastSaved < step) return
+        val add = now - lastSaved
+        val first = savedFamily != ch.family
+        lastSaved = now; savedFamily = ch.family
         val p = state.programmes.firstOrNull()?.takeIf { it.start <= position() && it.stop > position() }
         scope.launch(Dispatchers.IO) {
             val profile = c.profiles.id()
             val dao = c.user.live()
             val start = p?.start ?: 0L
             val had = dao.watch(profile, ch.family, start)
-            dao.saveWatch(LiveHistoryEntity(profile, ch.family, ch.name, p?.title, start, (had?.watchedMs ?: 0L) + 30_000, now))
+            dao.saveWatch(LiveHistoryEntity(profile, ch.family, ch.name, p?.title, start, (had?.watchedMs ?: 0L) + add, now))
+            if (first) c.liveLibrary.changed()   // the Live TV page shows it in Continue watching
         }
     }
 
@@ -485,7 +493,10 @@ class LiveSession(private val c: AppContainer) {
             }
             val infos = found.map { it.info }
             val order = nl.boschtv.tv.core.TrackList.order(infos, languages)
-            val labels = nl.boschtv.tv.core.TrackList.distinct(order.map { found[it].label })
+            // One sound track: its language tag is often the channel's country, not what is spoken (Comedy
+            // Central NL is tagged Dutch and speaks English, with Dutch subtitles in the picture).
+            val labels = if (type == C.TRACK_TYPE_AUDIO && found.size == 1) listOf(Texts.get(R.string.sound_original))
+                else nl.boschtv.tv.core.TrackList.distinct(order.map { found[it].label })
             return order.mapIndexed { n, i -> TrackOption(labels[n], found[i].selected, detail = found[i].detail, select = found[i].select) }
         }
         state.audio = options(C.TRACK_TYPE_AUDIO)

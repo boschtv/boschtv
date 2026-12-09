@@ -54,14 +54,15 @@ class AppContainer(private val app: Application) {
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    val recommender = Recommender(catalog, library, trends, scope)
+    val recommender = Recommender(catalog, library, trends, scope) { lastLiveCard() }
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
     init { catalog.completeEpisodes = trends::completeEpisodes }
     val epg = Epg(db, client, prefs, nl.boschtv.tv.data.ExtraGuide(http, java.io.File(app.cacheDir, "guide")))
-    val live = nl.boschtv.tv.data.LiveChannels(app, db, user)
+    val live = nl.boschtv.tv.data.LiveChannels(app, db, user, prefs)
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
+    val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
     val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
     /** The live TV player, shared by the Live TV page and the full screen. */
     val liveSession by lazy { nl.boschtv.tv.player.LiveSession(this) }
@@ -197,6 +198,22 @@ class AppContainer(private val app: Application) {
         watching = nl.boschtv.tv.data.Watching.active,
         justOpened = startGrace && nl.boschtv.tv.data.Watching.justOpened(),
     )
+
+    /** The live channel watched in the last three days, with what is on it now, as a Home tile ("live:<channel id>"). */
+    private suspend fun lastLiveCard(): nl.boschtv.tv.data.Card? {
+        val h = liveLibrary.recentChannels(1).firstOrNull() ?: return null
+        if (System.currentTimeMillis() - h.updatedAt > 3 * 86_400_000L) return null
+        val ch = live.snapshot().byFamily[h.family] ?: return null
+        val p = liveSession.schedule(ch, 1).firstOrNull()
+        val now = System.currentTimeMillis()
+        val progress = p?.takeIf { it.start <= now && it.stop > now }?.let { ((now - it.start).toFloat() / (it.stop - it.start)).coerceIn(0f, 1f) }
+        return nl.boschtv.tv.data.Card(
+            key = "live:${ch.main.id}", kind = nl.boschtv.tv.data.db.KIND_MOVIE, title = ch.name, year = null,
+            poster = ch.logo, backdrop = p?.image, rating = 0.0, genres = 0, services = 0, flags = 0, lang = 0, addedTs = 0,
+            plot = p?.title, progress = progress, label = nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.live_badge) + (p?.title?.let { " · $it" } ?: ""),
+            wideImage = p?.image ?: ch.logo,
+        )
+    }
 }
 
 class App : Application(), ImageLoaderFactory {
