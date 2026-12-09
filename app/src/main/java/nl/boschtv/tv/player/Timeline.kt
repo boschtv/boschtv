@@ -305,6 +305,7 @@ private fun DayStrip(t: TimelineUi, now: Long, modifier: Modifier = Modifier) {
     Row(modifier.clip(RoundedCornerShape(50)).background(Ink.Surface.copy(alpha = 0.95f)).padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("⏮", style = MaterialTheme.typography.labelLarge, color = Ink.Muted, modifier = Modifier.padding(horizontal = 8.dp))
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         for (d in -2..4) {
             val day = today.plusDays(d.toLong())
             val on = day == shown
@@ -312,7 +313,7 @@ private fun DayStrip(t: TimelineUi, now: Long, modifier: Modifier = Modifier) {
                 0 -> stringResource(R.string.today)
                 1 -> stringResource(R.string.tomorrow).trim()
                 -1 -> stringResource(R.string.yesterday).trim()
-                else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).replaceFirstChar(Char::uppercase) + " " + day.dayOfMonth
+                else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar(Char::uppercase) + " " + day.dayOfMonth
             }
             Text(name, style = MaterialTheme.typography.labelLarge, color = if (on) Ink.Bg else Ink.Soft, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Ink.Text else Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp))
