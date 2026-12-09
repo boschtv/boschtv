@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 2L
+const val CATALOG_FORMAT = 3L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -227,7 +227,7 @@ class SyncManager(
             gone.chunked(500).forEach { db.catalog().deleteTitles(it); db.catalog().deleteEpisodesOf(it) }
             db.catalog().refreshGenres()
             if (channelsChanged) db.channels().pruneChannels(gen)
-            db.channels().pruneProgrammes(System.currentTimeMillis() - 6 * 3600_000L)
+            db.channels().pruneProgrammes(System.currentTimeMillis() - 6 * 3600_000L, System.currentTimeMillis() - 8 * 86_400_000L)
         }
         prefs.markSynced()
         prefs.saveSyncReport(report(profile, vodInfo.values + seriesInfo.values, liveInfo.values, movies + series, channelCount))
@@ -460,6 +460,8 @@ class SyncManager(
                 channels += ChannelEntity(
                     id = id, name = name, search = Titles.fold(name), logo = o.str("stream_icon"), groupId = gid,
                     epgId = o.str("epg_channel_id"), num = i + 1, sort = sort++, archive = o.bool("tv_archive"), gen = gen,
+                    family = nl.boschtv.tv.core.ChannelCopies.family(info.lang?.ordinal ?: 0, name),
+                    archiveDays = if (o.bool("tv_archive")) (o.long("tv_archive_duration")?.toInt() ?: 0).coerceIn(0, 30) else 0,
                 )
             }
         }

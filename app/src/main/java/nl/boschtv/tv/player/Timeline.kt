@@ -48,7 +48,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
-import nl.boschtv.tv.data.db.ChannelEntity
+import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.core.GuideGenre
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.ui.Ink
 import java.time.Instant
@@ -69,34 +70,38 @@ fun floorHalfHour(ms: Long) = ms - Math.floorMod(ms, HALF_HOUR)
  * State of the timeline guide. The remote never moves between the programme blocks themselves:
  * the selection is a channel row plus a moment in time, and the blocks are drawn from that. Moving
  * up and down keeps the moment, so you land on whatever is on at the same time on the next channel.
+ * Left goes back into the archive (two days), right up to four days ahead; the media skip keys jump a day.
  */
 class TimelineUi {
     var row by mutableIntStateOf(0)
     var cursor by mutableLongStateOf(0L)
     var windowStart by mutableLongStateOf(0L)
     var earliest = 0L
+    var latest = 0L
     var note by mutableStateOf<String?>(null)
-    val programmes = mutableStateMapOf<Long, List<ProgrammeEntity>>()
+    /** Each channel's guide, by family, from [earliest] on. */
+    val programmes = mutableStateMapOf<String, List<ProgrammeEntity>>()
 
     fun open(row: Int, now: Long = System.currentTimeMillis()) {
         this.row = row
         cursor = now
         windowStart = floorHalfHour(now - 15 * 60_000L)   // a little of what just ended stays in view
-        earliest = floorHalfHour(now - 60 * 60_000L)   // the guide keeps the last hour
+        earliest = floorHalfHour(now - 2 * 86_400_000L)    // what channels with catch-up still have
+        latest = now + 4 * 86_400_000L
         note = null
         programmes.clear()
     }
 
-    fun selected(channels: List<ChannelEntity>): ProgrammeEntity? {
+    fun selected(channels: List<LiveChannel>): ProgrammeEntity? {
         val ch = channels.getOrNull(row) ?: return null
-        return programmes[ch.id]?.firstOrNull { it.start <= cursor && it.stop > cursor }
+        return programmes[ch.family]?.firstOrNull { it.start <= cursor && it.stop > cursor }
     }
 
-    fun move(channels: List<ChannelEntity>, dx: Int, dy: Int) {
+    fun move(channels: List<LiveChannel>, dx: Int, dy: Int) {
         note = null
         if (dy != 0) row = (row + dy).coerceIn(0, (channels.size - 1).coerceAtLeast(0))
         if (dx != 0) {
-            val list = channels.getOrNull(row)?.let { programmes[it.id] }.orEmpty()
+            val list = channels.getOrNull(row)?.let { programmes[it.family] }.orEmpty()
             val p = selected(channels)
             cursor = if (dx > 0) {
                 val next = if (p != null) list.firstOrNull { it.start >= p.stop } else list.firstOrNull { it.start > cursor }
@@ -105,8 +110,24 @@ class TimelineUi {
                 val prev = if (p != null) list.lastOrNull { it.stop <= p.start } else list.lastOrNull { it.stop <= cursor }
                 if (prev != null && prev.stop > earliest) maxOf(prev.start, earliest) else maxOf(cursor - HALF_HOUR, earliest)
             }
-            cursor = cursor.coerceAtMost(System.currentTimeMillis() + 24 * 3600_000L)
+            cursor = cursor.coerceAtMost(latest)
         }
+        follow()
+    }
+
+    /** A day later or earlier, at the same time of day; back to now when that passes it. */
+    fun day(channels: List<LiveChannel>, dir: Int, now: Long = System.currentTimeMillis()) {
+        note = null
+        val to = cursor + dir * 86_400_000L
+        cursor = when {
+            dir < 0 && cursor > now && to < now -> now
+            else -> to.coerceIn(earliest, latest)
+        }
+        windowStart = floorHalfHour(cursor - 15 * 60_000L).coerceAtLeast(earliest)
+        follow()
+    }
+
+    private fun follow() {
         while (cursor >= windowStart + SPAN - HALF_HOUR) windowStart += HALF_HOUR
         while (cursor < windowStart && windowStart > earliest) windowStart -= HALF_HOUR
     }
@@ -115,6 +136,9 @@ class TimelineUi {
 private val zone = ZoneId.systemDefault()
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
 fun hm(ms: Long): String = HM.format(Instant.ofEpochMilli(ms).atZone(zone))
+
+/** "20:30", "Tomorrow 20:30", "Friday 20:30". */
+fun dayTime(ms: Long): String = dayLabel(ms).trim().let { if (it.isEmpty()) hm(ms) else "$it ${hm(ms)}" }
 
 /** "" for today, "Tomorrow ", otherwise the day's name: goes in front of a time. */
 fun dayLabel(ms: Long, now: Long = System.currentTimeMillis()): String {
@@ -155,14 +179,29 @@ private fun segments(list: List<ProgrammeEntity>): List<Segment> {
     return out
 }
 
-/** Channels down the side, time along the top, a line at "now". The live picture keeps playing top right. */
+
+/** A colour per kind of programme, as a thin line under its block: films, sport, news and children's TV stand out. */
+fun genreColor(genres: Long): Color? = when {
+    GuideGenre.any(genres, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT) -> Color(0xFF3FB950)
+    GuideGenre.any(genres, GuideGenre.FILM) -> Color(0xFFE5A50A)
+    GuideGenre.any(genres, GuideGenre.NEWS) -> Color(0xFF58A6FF)
+    GuideGenre.any(genres, GuideGenre.KIDS or GuideGenre.ANIMATION) -> Color(0xFFDB61A2)
+    GuideGenre.any(genres, GuideGenre.SERIES or GuideGenre.SOAP or GuideGenre.DRAMA or GuideGenre.CRIME or GuideGenre.COMEDY) -> Color(0xFFA371F7)
+    GuideGenre.any(genres, GuideGenre.DOCUMENTARY or GuideGenre.NATURE or GuideGenre.HISTORY) -> Color(0xFF39C5CF)
+    else -> null
+}
+
+/**
+ * Channels down the side, time along the top, a red line at "now", a strip of days to jump through. The
+ * selected programme is shown large at the top, with its picture; the live picture keeps playing behind.
+ */
 @Composable
 fun Timeline(
     t: TimelineUi,
-    channels: List<ChannelEntity>,
+    channels: List<LiveChannel>,
     listName: String,
-    playing: Long?,
-    load: suspend (ChannelEntity) -> List<ProgrammeEntity>,
+    playing: String?,
+    load: suspend (LiveChannel) -> List<ProgrammeEntity>,
 ) {
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(20_000); value = System.currentTimeMillis() } }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (t.row - 2).coerceAtLeast(0))
@@ -177,33 +216,42 @@ fun Timeline(
         // ---- the selected programme, over the live picture
         Box(
             Modifier.fillMaxWidth().weight(0.4f)
-                .background(Brush.horizontalGradient(0f to Ink.Bg, 0.42f to Ink.Bg.copy(alpha = 0.92f), 0.72f to Color.Transparent)),
+                .background(Brush.horizontalGradient(0f to Ink.Bg, 0.5f to Ink.Bg.copy(alpha = 0.92f), 0.8f to Color.Transparent)),
         ) {
-            Column(Modifier.fillMaxWidth(0.56f).padding(start = 48.dp, top = 30.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (ch != null) Text("${t.row + 1}   ${ch.name}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sel != null) {
-                    val live = sel.start <= now && sel.stop > now
-                    Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val mins = (sel.stop - sel.start) / 60_000
-                    Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), nl.boschtv.tv.ui.duration(mins * 60)) + if (live) stringResource(R.string.min_left, nl.boschtv.tv.ui.duration((sel.stop - now) / 60_000 * 60)) else "",
-                        style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
-                    if (live) {
-                        val f = ((now - sel.start).toFloat() / (sel.stop - sel.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-                        Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
+            Row(Modifier.fillMaxWidth(0.66f).padding(start = 48.dp, top = 30.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (ch != null) Text("${ch.number}   ${ch.name}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sel != null) {
+                        val live = sel.start <= now && sel.stop > now
+                        Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val mins = (sel.stop - sel.start) / 60_000
+                        Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), nl.boschtv.tv.ui.duration(mins * 60)) + if (live) stringResource(R.string.min_left, nl.boschtv.tv.ui.duration((sel.stop - now) / 60_000 * 60)) else "",
+                            style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
+                        listOfNotNull(sel.episode, sel.subtitle, sel.categories?.split('|')?.take(2)?.joinToString(", "), sel.year?.toString())
+                            .joinToString("  ·  ").ifBlank { null }
+                            ?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        if (live) {
+                            val f = ((now - sel.start).toFloat() / (sel.stop - sel.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
+                        }
+                        sel.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                    } else if (ch != null) {
+                        Text(stringResource(if (ch.family !in t.programmes) R.string.guide_loading else R.string.no_guide_now), style = MaterialTheme.typography.headlineSmall, color = Ink.Soft)
                     }
-                    sel.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                } else if (ch != null) {
-                    Text(stringResource(if (ch.id !in t.programmes) R.string.guide_loading else R.string.no_guide_now), style = MaterialTheme.typography.headlineSmall, color = Ink.Soft)
+                    val action = when {
+                        t.note != null -> t.note!!
+                        sel == null || sel.start <= now && sel.stop > now -> stringResource(R.string.ok_watch)
+                        sel.stop <= now && ch?.archive == true -> stringResource(R.string.ok_replay)
+                        sel.stop <= now -> stringResource(R.string.already_aired)
+                        else -> stringResource(R.string.ok_options)
+                    }
+                    Text(action, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (t.note != null) Ink.AccentSoft else Ink.Text, modifier = Modifier.padding(top = 4.dp))
                 }
-                val action = when {
-                    t.note != null -> t.note!!
-                    sel == null || sel.start <= now && sel.stop > now -> stringResource(R.string.ok_watch)
-                    sel.stop <= now && ch?.archive == true -> stringResource(R.string.ok_replay)
-                    sel.stop <= now -> stringResource(R.string.already_aired)
-                    else -> stringResource(R.string.starts, dayLabel(sel.start, now).lowercase(), hm(sel.start))
+                sel?.image?.let {
+                    AsyncImage(it, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.padding(top = 18.dp).width(240.dp).height(135.dp).clip(RoundedCornerShape(12.dp)))
                 }
-                Text(action, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (t.note != null) Ink.AccentSoft else Ink.Text, modifier = Modifier.padding(top = 4.dp))
             }
         }
 
@@ -215,43 +263,71 @@ fun Timeline(
 
             // half-hour lines behind everything
             for (i in 0..4) {
-                Box(Modifier.offset(x = chW + x(t.windowStart + i * HALF_HOUR)).width(1.dp).fillMaxHeight().background(Ink.Line.copy(alpha = 0.6f)))
+                Box(Modifier.offset(x = chW + x(t.windowStart + i * HALF_HOUR), y = 34.dp).width(1.dp).fillMaxHeight().background(Ink.Line.copy(alpha = 0.6f)))
             }
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(32.dp)) {
-                    Text(listName, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(chW - 16.dp).align(Alignment.CenterStart))
+                Box(Modifier.fillMaxWidth().height(34.dp)) {
+                    Column(Modifier.width(chW - 16.dp).align(Alignment.CenterStart)) {
+                        Text(listName, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     for (i in 0..4) {
                         val ms = t.windowStart + i * HALF_HOUR
-                        Text(hm(ms), style = MaterialTheme.typography.labelLarge, color = Ink.Muted,
+                        // The first time of a new day says which day it is.
+                        val label = if (i == 0 || hm(ms) == "00:00") dayTime(ms) else hm(ms)
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = Ink.Muted, maxLines = 1,
                             modifier = Modifier.align(Alignment.CenterStart).offset(x = chW + x(ms) + 6.dp))
                     }
                 }
                 LazyColumn(
                     state = listState, userScrollEnabled = false,
-                    contentPadding = PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
+                    contentPadding = PaddingValues(bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    itemsIndexed(channels, key = { _, c -> c.id }) { i, c ->
-                        ChannelRow(t, c, i + 1, i == t.row, c.id == playing, chW, perMin, now, load)
+                    itemsIndexed(channels, key = { _, c -> c.family }) { i, c ->
+                        ChannelRow(t, c, i == t.row, c.family == playing, chW, perMin, now, load)
                     }
                 }
             }
             // now line, over the blocks
             if (now >= t.windowStart && now < t.windowStart + SPAN) {
-                Box(Modifier.offset(x = chW + x(now) - 1.dp, y = 26.dp).width(2.dp).fillMaxHeight().background(Ink.Accent))
-                Box(Modifier.offset(x = chW + x(now) - 5.dp, y = 22.dp).size(10.dp).clip(CircleShape).background(Ink.Accent))
+                Box(Modifier.offset(x = chW + x(now) - 1.dp, y = 30.dp).width(2.dp).fillMaxHeight().background(LiveRed))
+                Box(Modifier.offset(x = chW + x(now) - 5.dp, y = 26.dp).size(10.dp).clip(CircleShape).background(LiveRed))
             }
+            DayStrip(t, now, Modifier.align(Alignment.BottomStart).padding(bottom = 12.dp))
         }
+    }
+}
+
+/** Yesterday, today and the days ahead, the one in view lit: the skip keys go from one to the next. */
+@Composable
+private fun DayStrip(t: TimelineUi, now: Long, modifier: Modifier = Modifier) {
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val shown = Instant.ofEpochMilli(t.cursor).atZone(zone).toLocalDate()
+    Row(modifier.clip(RoundedCornerShape(50)).background(Ink.Surface.copy(alpha = 0.95f)).padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("⏮", style = MaterialTheme.typography.labelLarge, color = Ink.Muted, modifier = Modifier.padding(horizontal = 8.dp))
+        for (d in -2..4) {
+            val day = today.plusDays(d.toLong())
+            val on = day == shown
+            val name = when (d) {
+                0 -> stringResource(R.string.today)
+                1 -> stringResource(R.string.tomorrow).trim()
+                -1 -> stringResource(R.string.yesterday).trim()
+                else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).replaceFirstChar(Char::uppercase) + " " + day.dayOfMonth
+            }
+            Text(name, style = MaterialTheme.typography.labelLarge, color = if (on) Ink.Bg else Ink.Soft, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Ink.Text else Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp))
+        }
+        Text("⏭", style = MaterialTheme.typography.labelLarge, color = Ink.Muted, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
 
 @Composable
 private fun ChannelRow(
-    t: TimelineUi, ch: ChannelEntity, number: Int, selectedRow: Boolean, playing: Boolean,
-    chW: Dp, perMin: Dp, now: Long, load: suspend (ChannelEntity) -> List<ProgrammeEntity>,
+    t: TimelineUi, ch: LiveChannel, selectedRow: Boolean, playing: Boolean,
+    chW: Dp, perMin: Dp, now: Long, load: suspend (LiveChannel) -> List<ProgrammeEntity>,
 ) {
-    // Only rows on screen are composed, so the guide is fetched for what you look at, top to bottom.
-    LaunchedEffect(ch.id) { if (ch.id !in t.programmes) t.programmes[ch.id] = runCatching { load(ch) }.getOrDefault(emptyList()) }
+    // Only rows on screen are composed, so the guide is read for what you look at, top to bottom.
+    LaunchedEffect(ch.family) { if (ch.family !in t.programmes) t.programmes[ch.family] = runCatching { load(ch) }.getOrDefault(emptyList()) }
     val shape = RoundedCornerShape(10.dp)
     Row(Modifier.fillMaxWidth().height(ROW_H.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -259,13 +335,13 @@ private fun ChannelRow(
                 .background(if (selectedRow) Ink.SurfaceHi else Ink.Surface.copy(alpha = 0.55f)).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("$number", style = MaterialTheme.typography.titleSmall, color = if (playing) Ink.AccentSoft else Ink.Muted, modifier = Modifier.width(34.dp), maxLines = 1)
+            Text("${ch.number}", style = MaterialTheme.typography.titleSmall, color = if (playing) Ink.AccentSoft else Ink.Muted, modifier = Modifier.width(34.dp), maxLines = 1)
             if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(40.dp, 26.dp))
             Text(ch.name, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-            val list = t.programmes[ch.id]
+            val list = t.programmes[ch.family]
             val end = t.windowStart + SPAN
             when {
                 list == null -> Box(Modifier.fillMaxSize().clip(shape).background(Ink.Surface.copy(alpha = 0.35f)))
@@ -282,22 +358,22 @@ private fun ChannelRow(
                     val inner = if (selectedRow) seg.items.firstOrNull { it.start <= t.cursor && it.stop > t.cursor } else null
                     val sel = inner != null
                     val live = seg.start <= now && seg.stop > now
-                    val past = seg.stop <= now
-                    // Selected inside a run of short programmes: that one's title first.
+                    // Past on a channel without catch-up: gone. With catch-up it can still be watched, so it stays readable.
+                    val gone = seg.stop <= now && !ch.archive
                     val label = if (inner != null && seg.items.size > 1) (listOf(inner.title) + seg.titles.filter { it != inner.title }).joinToString(" · ") else seg.titles.joinToString(" · ")
+                    val tint = genreColor(seg.items.first().genres)
                     Box(
                         Modifier.offset(x = x).width(w).fillMaxHeight().clip(shape)
-                            .background(when { sel -> Ink.Text; live -> Ink.SurfaceHi; past -> Ink.Surface.copy(alpha = 0.5f); else -> Ink.Surface })
-                            .padding(horizontal = if (w > 30.dp) 10.dp else 2.dp),
-                        contentAlignment = Alignment.CenterStart,
+                            .background(when { sel -> Ink.Text; live -> Ink.SurfaceHi; gone -> Ink.Surface.copy(alpha = 0.5f); else -> Ink.Surface }),
                     ) {
                         // Too narrow to read: the block alone shows there is something; selecting it shows the title above.
-                        if (w > 46.dp) Column {
+                        if (w > 46.dp) Column(Modifier.align(Alignment.CenterStart).padding(horizontal = if (w > 30.dp) 10.dp else 2.dp)) {
                             Text((if (seg.start < t.windowStart) "‹ " else "") + label, style = MaterialTheme.typography.titleSmall,
-                                color = when { sel -> Ink.Bg; past -> Ink.Muted; else -> Ink.Text }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                color = when { sel -> Ink.Bg; gone -> Ink.Muted; else -> Ink.Text }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (w > 80.dp) Text(hm((inner ?: seg.items.first()).start), style = MaterialTheme.typography.labelSmall,
                                 color = if (sel) Ink.Bg.copy(alpha = 0.7f) else Ink.Muted, maxLines = 1)
                         }
+                        if (tint != null && w > 12.dp) Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp, vertical = 5.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(tint.copy(alpha = if (gone) 0.4f else 0.9f)))
                     }
                 }
             }

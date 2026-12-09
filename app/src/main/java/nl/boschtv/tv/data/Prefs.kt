@@ -35,10 +35,16 @@ class Prefs(private val context: Context) {
         val SYNC_UNFINISHED = booleanPreferencesKey("sync_unfinished")
         val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_5_at")
         val LAST_TRENDS = longPreferencesKey("last_trends")
-        val LAST_GUIDE = longPreferencesKey("last_guide")
+        // Renamed when the guide gained subtitles, categories and pictures: an updated app reads it again at once.
+        val LAST_GUIDE = longPreferencesKey("last_guide_v2")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
         val LAST_GROUP = stringPreferencesKey("last_group")
-        val LIVE_EXT = stringPreferencesKey("live_ext")
+        // "live_ext" held "m3u8" for everyone before TS became the first choice: read under a new name, so that old value goes.
+        val LIVE_EXT = stringPreferencesKey("live_format")
+        /** The channel last watched, by its name ([nl.boschtv.tv.data.db.ChannelEntity.family]): kept with another provider too. */
+        val LAST_FAMILY = stringPreferencesKey("last_family")
+        /** The app was last left on the Live TV page: it opens there again. */
+        val START_LIVE = booleanPreferencesKey("start_live")
         val EXPIRES = longPreferencesKey("expires")
         val MAX_CONN = longPreferencesKey("max_conn")
         val TRIAL = booleanPreferencesKey("trial")
@@ -195,7 +201,9 @@ class Prefs(private val context: Context) {
         if (a.expiresAt != null) it[K.EXPIRES] = a.expiresAt else it.remove(K.EXPIRES)
         it[K.MAX_CONN] = a.maxConnections.toLong()
         it[K.TRIAL] = a.trial
-        it[K.LIVE_EXT] = if ("m3u8" in a.formats || a.formats.isEmpty()) "m3u8" else "ts"
+        // The provider's own stream (MPEG-TS) when the account allows it: it is the channel as broadcast, with
+        // nothing in between. HLS cuts it into pieces first, which adds delay and, on many servers, hiccups.
+        it[K.LIVE_EXT] = if ("ts" in a.formats || a.formats.isEmpty()) "ts" else "m3u8"
         if (a.active) it.remove(K.PROBLEM) else it[K.PROBLEM] = a.message
         if (a.timezone != null) it[K.SERVER_ZONE] = a.timezone else it.remove(K.SERVER_ZONE)
     }
@@ -223,9 +231,15 @@ class Prefs(private val context: Context) {
         it[K.SYNC_UNFINISHED] = false
     }
 
-    suspend fun liveExt(): String = context.store.data.first()[K.LIVE_EXT] ?: "m3u8"
+    suspend fun liveExt(): String = context.store.data.first()[K.LIVE_EXT] ?: "ts"
     suspend fun lastChannel(): Pair<Long?, String?> = context.store.data.first().let { it[K.LAST_CHANNEL] to it[K.LAST_GROUP] }
     suspend fun saveLastChannel(id: Long, group: String) = context.store.edit { it[K.LAST_CHANNEL] = id; it[K.LAST_GROUP] = group }
+    suspend fun lastFamily(): String? = context.store.data.first()[K.LAST_FAMILY]
+    suspend fun saveLastFamily(family: String, group: String) = context.store.edit { it[K.LAST_FAMILY] = family; it[K.LAST_GROUP] = group }
+
+    /** Whether the app opens on the Live TV page: where it was when it was last left. */
+    suspend fun startOnLive(): Boolean = context.store.data.first()[K.START_LIVE] ?: false
+    suspend fun saveStartOnLive(live: Boolean) = context.store.edit { it[K.START_LIVE] = live }
 
     /**
      * Forgets the IPTV subscription and everything that was learned about that provider. What belongs to

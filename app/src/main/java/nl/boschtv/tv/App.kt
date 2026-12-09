@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit
 
 /** Manual dependency container: one of everything, reachable through the Application. */
 class AppContainer(private val app: Application) {
+    val context: android.content.Context get() = app
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val prefs = Prefs(app)
     /** The catalog: replaceable. */
@@ -58,8 +59,13 @@ class AppContainer(private val app: Application) {
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
     init { catalog.completeEpisodes = trends::completeEpisodes }
-    val epg = Epg(db, client, prefs)
-    val sync = SyncManager(db, client, prefs) { catalog.invalidate() }
+    val epg = Epg(db, client, prefs, nl.boschtv.tv.data.ExtraGuide(http, java.io.File(app.cacheDir, "guide")))
+    val live = nl.boschtv.tv.data.LiveChannels(app, db, user)
+    val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
+    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
+    /** The live TV player, shared by the Live TV page and the full screen. */
+    val liveSession by lazy { nl.boschtv.tv.player.LiveSession(this) }
+    val sync = SyncManager(db, client, prefs) { catalog.invalidate(); live.invalidate() }
     val enricher = Enricher(db, catalog)
     val prefetch = nl.boschtv.tv.data.Prefetch(scope, db, catalog, trends)
     val watchNext = WatchNext(app, catalog, library)
@@ -85,7 +91,7 @@ class AppContainer(private val app: Application) {
     suspend fun logout() {
         val next = prefs.logout()
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { db.clearAllTables() } }
-        catalog.invalidate()
+        catalog.invalidate(); live.invalidate()
         sync.version.value++
         runCatching { watchNext.publish() }
         // Another saved subscription takes over, with its own catalog.
@@ -129,6 +135,7 @@ class AppContainer(private val app: Application) {
         prefs.markGuide()   // also when it fails: a provider without a guide file is not asked again and again
         try {
             epg.fillAll(interruptible = true)
+            epg.fillExtra(prefs.content(), interruptible = true)
         } catch (e: nl.boschtv.tv.data.Watching.Started) {
             prefs.unmarkGuide()   // cut off, not failed: due again
             throw e

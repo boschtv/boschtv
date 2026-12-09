@@ -13,7 +13,7 @@ import nl.boschtv.tv.data.xtream.XtreamClient
 import java.util.concurrent.ConcurrentHashMap
 
 /** Programme guide, fetched per channel on demand and cached for a few hours. */
-class Epg(private val db: AppDatabase, private val client: XtreamClient, private val prefs: Prefs) {
+class Epg(private val db: AppDatabase, private val client: XtreamClient, private val prefs: Prefs, private val extra: ExtraGuide? = null) {
     private val fetchedAt = ConcurrentHashMap<Long, Long>()
 
     /** At most two guide downloads at once: the provider throttles when a whole screen of rows asks together. */
@@ -24,13 +24,15 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         // The 4K / cable / other-quality copies of a channel come without a guide id: borrow the guide
         // from the copy of the same channel that has one (NPO 2 4K -> NPO 2 HD). Without such a twin, ask
         // for the channel's own listings anyway: some providers have them under the stream itself.
-        if (channel.epgId.isNullOrBlank()) twinWithGuide(channel)?.let { return@withContext upcoming(it, limit, from) }
+        if (channel.epgId.isNullOrBlank() && !db.channels().hasSource(channel.id, ExtraGuide.SOURCE)) twinWithGuide(channel)?.takeIf { it.id != channel.id }?.let { return@withContext upcoming(it, limit, from) }
         val now = System.currentTimeMillis()
         var list = db.channels().programmes(channel.id, from, limit)
         val last = fetchedAt[channel.id] ?: 0L
         val stale = list.isEmpty() || list.last().stop < now + 3 * 3600_000L
         if (stale && now - last > 30 * 60_000L || now - last > 6 * 3600_000L && last != 0L) {
             fetchedAt[channel.id] = now
+            // Listings from the free guide are fuller than the provider's: not replaced by them.
+            if (list.isNotEmpty() && db.channels().hasSource(channel.id, ExtraGuide.SOURCE)) return@withContext list
             runCatching { gate.withPermit { fetch(channel.id) } }
             list = db.channels().programmes(channel.id, from, limit)
         }
@@ -47,10 +49,20 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val src = prefs.source()
         if (!src.isConfigured) return@withContext 0
         // Several copies of a channel (HD, 4K) share one guide id: each gets the programmes.
-        val byGuideId = db.channels().all().filter { !it.epgId.isNullOrBlank() }.groupBy({ it.epgId!!.lowercase() }, { it.id })
+        // Copies of the channel without a guide id of their own (the 4K one) get them too.
+        val all = db.channels().all()
+        val family = all.groupBy({ it.family.ifBlank { "#${it.id}" } }, { it.id })
+        val byGuideId = all.filter { !it.epgId.isNullOrBlank() }.groupBy { it.epgId!!.lowercase() }
+            .mapValues { (_, chs) -> chs.flatMap { ch -> family[ch.family.ifBlank { "#${ch.id}" }] ?: listOf(ch.id) }.distinct() }
+        // Channels the free guide covers keep its listings: the provider's are not written over them. Only while
+        // those still reach well ahead: when the free guide stops coming, the provider's take over again.
+        val covered = db.channels().withSource(ExtraGuide.SOURCE, System.currentTimeMillis() + 12 * 3600_000L).toHashSet()
         if (byGuideId.isEmpty()) return@withContext 0
         val from = System.currentTimeMillis() - 3600_000L
         val to = from + 37 * 3600_000L
+        // Channels the provider keeps an archive of also keep what already aired: to watch back what was missed.
+        val archived = all.filter { it.archive }.mapTo(HashSet()) { it.id }
+        val past = from - 7 * 86_400_000L
         val batch = ArrayList<ProgrammeEntity>(2000)
         val cleared = HashSet<Long>()
         var stored = 0
@@ -60,7 +72,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
             db.withTransaction {
                 // The first time a channel shows up its old listings go, so a changed schedule leaves no leftovers.
                 val fresh = rows.map { it.channelId }.distinct().filter { cleared.add(it) }
-                fresh.chunked(500).forEach { db.channels().clearProgrammesOf(it) }
+                fresh.chunked(500).forEach { db.channels().clearProgrammesAfter(it, from) }
                 db.channels().insertProgrammes(rows)
             }
             stored += rows.size
@@ -70,8 +82,9 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
                 var n = 0
                 nl.boschtv.tv.core.XmlTv.read(stream, wanted = { byGuideId.containsKey(it.lowercase()) }) { p ->
                     if (interruptible && ++n % 500 == 0) Watching.interruptIfActive()
-                    if (p.stop < from || p.start > to) return@read
-                    for (id in byGuideId.getValue(p.channel.lowercase())) batch += ProgrammeEntity(id, p.start, p.stop, p.title.take(160), p.description?.take(400))
+                    if (p.stop < past || p.start > to) return@read
+                    val aired = p.stop < from
+                    for (id in byGuideId.getValue(p.channel.lowercase())) if (id !in covered && (!aired || id in archived)) batch += entity(id, p, 0)
                     if (batch.size >= 2000) kotlinx.coroutines.runBlocking { flush() }
                 }
                 flush()
@@ -80,6 +93,72 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         // These channels are complete now: no need to ask for them one by one for a while.
         val now = System.currentTimeMillis()
         cleared.forEach { fetchedAt[it] = now }
+        stored
+    }
+
+    private fun entity(channelId: Long, p: nl.boschtv.tv.core.XmlTvProgramme, source: Int) = ProgrammeEntity(
+        channelId, p.start, p.stop, p.title.take(160), p.description?.take(400),
+        subtitle = p.subtitle?.take(160),
+        categories = p.categories.joinToString("|").take(120).ifBlank { null },
+        genres = nl.boschtv.tv.core.GuideGenre.of(p.categories, p.title, p.subtitle),
+        episode = p.episode?.take(24), image = p.image?.take(400), year = p.year, source = source,
+    )
+
+    /**
+     * The free guide for this viewer's country over the provider's ([ExtraGuide]): for each channel it
+     * knows by name, its listings replace the provider's, four days ahead. Returns how many were stored.
+     */
+    suspend fun fillExtra(content: nl.boschtv.tv.core.ContentPrefs, interruptible: Boolean = false): Int = withContext(Dispatchers.IO) {
+        val guide = extra ?: return@withContext 0
+        val all = db.channels().all()
+        if (all.isEmpty()) return@withContext 0
+        // Our channels by language group and name: "0/npo1" -> every copy of NPO 1.
+        val byFamily = all.groupBy({ it.family.ifBlank { nl.boschtv.tv.core.ChannelCopies.family(0, it.name) } }, { it.id })
+        val from = System.currentTimeMillis() - 3600_000L
+        val to = from + 4 * 86_400_000L
+        val archived = all.filter { it.archive }.mapTo(HashSet()) { it.id }
+        val past = from - 7 * 86_400_000L
+        var stored = 0
+        for (country in guide.files(content)) {
+            val file = guide.fetch(country) ?: continue
+            val ids = HashMap<String, List<Long>>()
+            val batch = ArrayList<ProgrammeEntity>(2000)
+            val cleared = HashSet<Long>()
+            suspend fun flush() {
+                if (batch.isEmpty()) return
+                val rows = batch.toList(); batch.clear()
+                db.withTransaction {
+                    val fresh = rows.map { it.channelId }.distinct().filter { cleared.add(it) }
+                    fresh.chunked(500).forEach { db.channels().clearProgrammesAfter(it, from) }
+                    db.channels().insertProgrammes(rows)
+                }
+                stored += rows.size
+            }
+            runCatching {
+                java.util.zip.GZIPInputStream(file.inputStream().buffered()).use { input ->
+                    kotlinx.coroutines.runBlocking {
+                        var n = 0
+                        nl.boschtv.tv.core.XmlTv.read(input,
+                            wanted = { it in ids },
+                            // "NPO.1.nl" with the name "NPO 1": found among our channels by its name, else by its id.
+                            onChannel = { id, names ->
+                                val candidates = names + id.substringBeforeLast('.').replace('.', ' ')
+                                candidates.firstNotNullOfOrNull { byFamily[nl.boschtv.tv.core.ChannelCopies.family(country.lang.ordinal, it)] }?.let { ids[id] = it }
+                            },
+                        ) { p ->
+                            if (interruptible && ++n % 500 == 0) Watching.interruptIfActive()
+                            if (p.stop < past || p.start > to) return@read
+                            val aired = p.stop < from
+                            for (id in ids.getValue(p.channel)) if (!aired || id in archived) batch += entity(id, p, ExtraGuide.SOURCE)
+                            if (batch.size >= 2000) kotlinx.coroutines.runBlocking { flush() }
+                        }
+                        flush()
+                    }
+                }
+            }.onFailure { if (it is Watching.Started) throw it }
+            val now = System.currentTimeMillis()
+            cleared.forEach { fetchedAt[it] = now }
+        }
         stored
     }
 
@@ -96,6 +175,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
     private fun baseName(search: String) = spaces.replace(quality.replace(search, " "), " ").trim()
 
     private suspend fun twinWithGuide(channel: ChannelEntity): ChannelEntity? {
+        if (channel.family.isNotBlank()) db.channels().family(channel.family).firstOrNull { !it.epgId.isNullOrBlank() || db.channels().hasSource(it.id, ExtraGuide.SOURCE) }?.let { return it }
         val base = baseName(channel.search)
         if (base.length < 3) return null
         return db.channels().search(base, 40).firstOrNull { !it.epgId.isNullOrBlank() && baseName(it.search) == base }
@@ -110,11 +190,12 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
             val start = (o.long("start_timestamp") ?: return@mapNotNull null) * 1000
             val stop = (o.long("stop_timestamp") ?: return@mapNotNull null) * 1000
             if (stop < cutoff) return@mapNotNull null
-            ProgrammeEntity(channelId, start, stop, decode(o.str("title")) ?: return@mapNotNull null, decode(o.str("description"))?.take(400))
+            val title = decode(o.str("title")) ?: return@mapNotNull null
+            ProgrammeEntity(channelId, start, stop, title, decode(o.str("description"))?.take(400), genres = nl.boschtv.tv.core.GuideGenre.of(emptyList(), title))
         }
         if (items.isEmpty()) return
         db.withTransaction {
-            db.channels().clearProgrammes(channelId)
+            db.channels().clearProgrammesAfter(listOf(channelId), cutoff)
             items.chunked(300).forEach { db.channels().insertProgrammes(it) }
         }
     }

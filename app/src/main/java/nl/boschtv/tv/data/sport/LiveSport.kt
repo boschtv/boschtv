@@ -1,0 +1,73 @@
+package nl.boschtv.tv.data.sport
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import nl.boschtv.tv.core.GuideGenre
+import nl.boschtv.tv.core.Lang
+import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.data.LiveChannels
+import nl.boschtv.tv.data.Prefs
+import nl.boschtv.tv.data.db.AppDatabase
+
+/**
+ * Today's matches and races (ESPN) with the channels that show them (the guide): one match, many
+ * versions, the viewer's own language first. What the Live TV page's sport row and the score in the
+ * channel banner come from.
+ */
+class LiveSport(private val espn: Espn, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs) {
+    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long)
+    data class Match(val event: SportEvent, val versions: List<Version>) {
+        /** The channel to watch it on: the first in the viewer's language that is on air. */
+        val best: Version get() = versions.first()
+    }
+
+    private val lock = Mutex()
+    private var cached: Pair<Long, List<Match>>? = null
+
+    /** The day's events worth showing, best first, each with the channels that carry it. Never throws. */
+    suspend fun today(now: Long = System.currentTimeMillis()): List<Match> = lock.withLock {
+        cached?.takeIf { now - it.first < 60_000 }?.let { return it.second }
+        val found = runCatching { find(now) }.getOrElse { e ->
+            android.util.Log.w("BoschTV", "sport: ${e.message}")
+            cached?.second.orEmpty()
+        }
+        cached = now to found
+        found
+    }
+
+    /** The match on a channel at [at] (its score goes in the banner), if the channel shows one. */
+    suspend fun onChannel(family: String, at: Long = System.currentTimeMillis()): Match? =
+        today().firstOrNull { m -> m.versions.any { it.channel.family == family && it.start <= at && it.stop > at } }
+
+    private suspend fun find(now: Long): List<Match> {
+        val events = SportRanking.rank(espn.events(), now)
+        if (events.isEmpty()) { android.util.Log.i("BoschTV", "sport: no events"); return emptyList() }
+        val content = prefs.content()
+        val snap = live.snapshot()
+        val from = events.minOf { it.start } - 60 * 60_000L
+        val to = events.maxOf { it.start } + 60 * 60_000L
+        // Every programme in that window, not only those marked as sport: a provider's guide often has no categories.
+        val guide = db.channels().airings(from, to, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
+            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, country(a.family, content.home), a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
+        }
+        val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.locale.substringBefore('-')
+        val versions = MatchFinder.find(events, guide, viewer)
+        android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
+        return events.mapNotNull { e ->
+            val list = versions[e.id].orEmpty().mapNotNull { v ->
+                val ch = snap.byFamily[v.channelKey] ?: v.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
+                Version(ch, v.language, v.start, v.stop)
+            }.distinctBy { it.channel.family }
+            if (list.isEmpty()) null else Match(e, list)
+        }
+    }
+
+    /** The country a channel is from, by the language group its family starts with ("0/npo1"). */
+    private fun country(family: String, home: Language): String? = when (family.substringBefore('/').toIntOrNull()?.let { Lang.entries.getOrNull(it) }) {
+        Lang.HOME -> home.codes.first()
+        Lang.REGIONAL -> when (home) { Language.DUTCH -> "BE"; Language.FLEMISH -> "NL"; else -> null }
+        Lang.EN -> "UK"
+        else -> null
+    }
+}

@@ -1,0 +1,198 @@
+package nl.boschtv.tv.data.sport
+
+import nl.boschtv.tv.core.JsonObj
+import nl.boschtv.tv.core.asObj
+import java.time.OffsetDateTime
+
+/**
+ * Reads ESPN's JSON into our model. Kept apart from the network so tests can feed it recorded answers.
+ * ESPN's API is unofficial: anything missing or odd is skipped rather than thrown.
+ */
+object EspnParser {
+    private const val MIN = 60_000L
+
+    /** A soccer scoreboard: one event per match. Postponed and cancelled matches are left out. */
+    fun soccer(root: JsonObj, league: League? = null): List<SportEvent> {
+        val lg = root.list("leagues").firstOrNull().asObj()
+        val code = league?.code ?: lg?.str("slug") ?: return emptyList()
+        val name = league?.name ?: lg?.str("name") ?: code
+        return root.list("events").mapNotNull { it.asObj() }.mapNotNull { e ->
+            val c = e.list("competitions").firstOrNull().asObj() ?: return@mapNotNull null
+            val status = e.obj("status") ?: c.obj("status") ?: return@mapNotNull null
+            val state = state(status.obj("type")) ?: return@mapNotNull null
+            val start = time(c.str("date") ?: e.str("date")) ?: return@mapNotNull null
+            val sides = c.list("competitors").mapNotNull { it.asObj() }
+            val home = sides.firstOrNull { it.str("homeAway") == "home" } ?: sides.getOrNull(0)
+            val away = sides.firstOrNull { it.str("homeAway") == "away" } ?: sides.getOrNull(1)
+            SportEvent(
+                id = e.str("id") ?: return@mapNotNull null,
+                sport = Sport.SOCCER, league = code, leagueName = name,
+                start = start, end = start + 120 * MIN, state = state,
+                clock = if (state == EventState.PRE) "" else status.obj("type")?.str("shortDetail").orEmpty(),
+                home = home?.let { team(it, state) } ?: return@mapNotNull null,
+                away = away?.let { team(it, state) } ?: return@mapNotNull null,
+            )
+        }
+    }
+
+    /** An F1 scoreboard: every session of the Grand Prix weekend becomes its own event. */
+    fun f1(root: JsonObj): List<SportEvent> = root.list("events").mapNotNull { it.asObj() }.flatMap { e ->
+        val circuit = e.obj("circuit")
+        val gp = grandPrix(e.str("name").orEmpty(), circuit?.obj("address"))
+        e.list("competitions").mapNotNull { it.asObj() }.mapNotNull { c ->
+            val type = c.obj("type")
+            val (kind, number) = session(type?.str("abbreviation"), type?.str("id")) ?: return@mapNotNull null
+            val state = state(c.obj("status")?.obj("type") ?: c.obj("status")) ?: return@mapNotNull null
+            val start = time(c.str("date")) ?: return@mapNotNull null
+            val status = c.obj("status")?.obj("type") ?: c.obj("status")
+            val top = if (state == EventState.PRE) emptyList() else c.list("competitors").mapNotNull { it.asObj() }
+                .mapNotNull { d ->
+                    val a = d.obj("athlete") ?: return@mapNotNull null
+                    Driver(d.int("order") ?: return@mapNotNull null, a.str("displayName") ?: return@mapNotNull null,
+                        a.str("shortName") ?: a.str("displayName")!!, a.obj("flag")?.str("alt"))
+                }.sortedBy { it.position }.take(3)
+            SportEvent(
+                id = c.str("id") ?: return@mapNotNull null,
+                sport = Sport.F1, league = Leagues.f1.code, leagueName = Leagues.f1.name,
+                start = start, end = start + length(kind), state = state,
+                clock = if (state == EventState.PRE) "" else status?.str("shortDetail").orEmpty(),
+                f1 = F1Session(gp, kind, number, sessionName(kind, number), circuit?.str("fullName"), top),
+            )
+        }
+    }
+
+    /** A match summary: the numbers per side, the goals and the red cards so far. */
+    fun summary(root: JsonObj): MatchStats? {
+        val teams = root.obj("boxscore")?.list("teams").orEmpty().mapNotNull { it.asObj() }
+        val header = root.obj("header")?.list("competitions")?.firstOrNull().asObj()?.list("competitors").orEmpty().mapNotNull { it.asObj() }
+        val homeId = header.firstOrNull { it.str("homeAway") == "home" }?.str("id")
+            ?: teams.firstOrNull { it.str("homeAway") == "home" }?.obj("team")?.str("id")
+        fun side(where: String): SideStats {
+            val stats = teams.firstOrNull { it.str("homeAway") == where }?.list("statistics").orEmpty().mapNotNull { it.asObj() }
+                .associate { it.str("name") to it.str("displayValue") }
+            fun n(key: String) = stats[key]?.toDoubleOrNull()?.toInt()
+            return SideStats(stats["possessionPct"]?.toDoubleOrNull(), n("totalShots"), n("shotsOnTarget"), n("wonCorners"),
+                n("foulsCommitted"), n("yellowCards"), n("redCards"))
+        }
+        val events = root.list("keyEvents").mapNotNull { it.asObj() }
+        if (teams.isEmpty() && events.isEmpty()) return null
+        fun player(e: JsonObj) = e.list("participants").firstOrNull().asObj()?.obj("athlete")?.str("displayName").orEmpty()
+        fun isHome(e: JsonObj) = e.obj("team")?.str("id") == homeId
+        val goals = events.filter { it.bool("scoringPlay") && !it.bool("shootout") }.map { e ->
+            val type = e.obj("type")?.str("type").orEmpty()
+            Goal(e.obj("clock")?.str("displayValue").orEmpty(), player(e), isHome(e), "penalty" in type, "own" in type)
+        }
+        val reds = events.filter { e -> e.obj("type")?.str("type").orEmpty().let { it == "red-card" || it == "yellow-red-card" } }
+            .map { RedCard(it.obj("clock")?.str("displayValue").orEmpty(), player(it), isHome(it)) }
+        return MatchStats(side("home"), side("away"), goals, reds)
+    }
+
+    /** A league table (the first group when the competition has several). */
+    fun table(root: JsonObj): List<TableRow> {
+        val group = root.list("children").firstOrNull().asObj() ?: root
+        return group.obj("standings")?.list("entries").orEmpty().mapNotNull { it.asObj() }.mapNotNull { e ->
+            val t = e.obj("team") ?: return@mapNotNull null
+            val stats = stats(e)
+            fun n(key: String) = stats[key] ?: 0
+            TableRow(
+                rank = stats["rank"] ?: return@mapNotNull null,
+                team = t.str("displayName") ?: return@mapNotNull null,
+                shortName = t.str("shortDisplayName") ?: t.str("displayName")!!,
+                abbreviation = t.str("abbreviation").orEmpty(),
+                logo = t.list("logos").firstOrNull().asObj()?.str("href"),
+                played = n("gamesPlayed"), won = n("wins"), drawn = n("ties"), lost = n("losses"),
+                goalsFor = n("pointsFor"), goalsAgainst = n("pointsAgainst"), points = n("points"),
+                note = e.obj("note")?.str("description"),
+            )
+        }.sortedBy { it.rank }
+    }
+
+    fun f1Standings(root: JsonObj): F1Standings {
+        val groups = root.list("children").mapNotNull { it.asObj() }
+        fun rows(g: JsonObj?) = g?.obj("standings")?.list("entries").orEmpty().mapNotNull { it.asObj() }.mapNotNull { e ->
+            val who = e.obj("athlete") ?: e.obj("team") ?: return@mapNotNull null
+            val stats = stats(e)
+            Standing(stats["rank"] ?: return@mapNotNull null, who.str("displayName") ?: return@mapNotNull null,
+                e.obj("athlete")?.str("abbreviation"), stats["championshipPts"] ?: stats["points"] ?: 0)
+        }.sortedBy { it.rank }
+        return F1Standings(
+            drivers = rows(groups.firstOrNull { it.str("name").orEmpty().contains("driver", true) } ?: groups.getOrNull(0)),
+            constructors = rows(groups.firstOrNull { it.str("name").orEmpty().contains("constructor", true) } ?: groups.getOrNull(1)),
+        )
+    }
+
+    private fun stats(e: JsonObj): Map<String?, Int?> =
+        e.list("stats").mapNotNull { it.asObj() }.associate { it.str("name") to (it.double("value")?.toInt() ?: it.int("displayValue")) }
+
+    private fun team(c: JsonObj, state: EventState): Team? {
+        val t = c.obj("team") ?: return null
+        val name = t.str("displayName") ?: t.str("name") ?: return null
+        return Team(
+            id = t.str("id") ?: c.str("id").orEmpty(),
+            name = name,
+            shortName = t.str("shortDisplayName") ?: name,
+            abbreviation = t.str("abbreviation").orEmpty(),
+            aliases = Names.aliases(name, t.str("shortDisplayName"), t.str("location"), t.str("name")),
+            logo = t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"),
+            score = if (state == EventState.PRE) null else c.int("score"),
+        )
+    }
+
+    /** ESPN's pre / in / post. A match that was called off is not worth a tile: null. */
+    private fun state(type: JsonObj?): EventState? {
+        val name = type?.str("name").orEmpty()
+        if (listOf("POSTPONED", "CANCELED", "CANCELLED", "ABANDONED", "FORFEIT").any { it in name }) return null
+        return when (type?.str("state")) {
+            "pre" -> EventState.PRE
+            "in" -> EventState.LIVE
+            "post" -> EventState.DONE
+            else -> null
+        }
+    }
+
+    /** ESPN writes times without seconds ("2026-12-09T20:00Z"), which [java.time.Instant.parse] refuses. */
+    private fun time(s: String?): Long? = s?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+
+    private fun session(abbreviation: String?, typeId: String?): Pair<SessionKind, Int>? {
+        val a = abbreviation.orEmpty().uppercase()
+        Regex("""FP(\d)""").find(a)?.let { return SessionKind.PRACTICE to it.groupValues[1].toInt() }
+        return when {
+            a == "QUAL" -> SessionKind.QUALIFYING to 0
+            a == "SS" || a == "SQ" -> SessionKind.SPRINT_QUALIFYING to 0
+            a == "SR" || a == "SPRINT" -> SessionKind.SPRINT to 0
+            a == "RACE" -> SessionKind.RACE to 0
+            typeId == "1" -> SessionKind.PRACTICE to 0
+            typeId == "2" -> SessionKind.QUALIFYING to 0
+            typeId == "3" -> SessionKind.RACE to 0
+            typeId == "5" -> SessionKind.SPRINT_QUALIFYING to 0
+            typeId == "6" -> SessionKind.SPRINT to 0
+            else -> null
+        }
+    }
+
+    private fun sessionName(kind: SessionKind, number: Int) = when (kind) {
+        SessionKind.PRACTICE -> if (number > 0) "Practice $number" else "Practice"
+        SessionKind.QUALIFYING -> "Qualifying"
+        SessionKind.SPRINT_QUALIFYING -> "Sprint Qualifying"
+        SessionKind.SPRINT -> "Sprint"
+        SessionKind.RACE -> "Race"
+    }
+
+    private fun length(kind: SessionKind) = when (kind) {
+        SessionKind.RACE -> 120 * MIN
+        SessionKind.SPRINT, SessionKind.SPRINT_QUALIFYING -> 45 * MIN
+        else -> 60 * MIN
+    }
+
+    /**
+     * ESPN names the Grand Prix with its sponsor ("Etihad Airways Abu Dhabi Grand Prix"). The name is cut
+     * to start at the first word of the circuit's city or country ("Abu Dhabi Grand Prix"); kept whole when
+     * neither appears ("Heineken Dutch Grand Prix").
+     */
+    private fun grandPrix(name: String, address: JsonObj?): String {
+        val place = listOfNotNull(address?.str("city"), address?.str("country")).flatMap { Names.fold(it).split(' ') }.toSet()
+        val words = name.split(' ')
+        val from = words.indexOfFirst { w -> Names.fold(w).let { it.length > 2 && it in place } }
+        return if (from > 0) words.drop(from).joinToString(" ") else name
+    }
+}

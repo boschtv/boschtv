@@ -158,7 +158,9 @@ private fun Root(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit) {
 private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, profile: nl.boschtv.tv.data.db.ProfileEntity, covered: Boolean, onProfiles: () -> Unit) {
     val c = rememberContainer()
     val ctx = LocalContext.current
-    var tab by remember { mutableStateOf(Tab.HOME) }
+    // The app opens where it was left: on Home, or on Live TV for those who mostly watch live.
+    var tab by remember { mutableStateOf(if (kotlinx.coroutines.runBlocking { c.prefs.startOnLive() }) Tab.LIVE else Tab.HOME) }
+    LaunchedEffect(tab) { c.prefs.saveStartOnLive(tab == Tab.LIVE) }
     val layers = remember { mutableStateListOf<Layer>() }
     /** Words to search for that came from outside the app (the Assistant), filled into the search screen. */
     var searchFor by remember { mutableStateOf<String?>(null) }
@@ -168,7 +170,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         val link = deepLink ?: return@LaunchedEffect
         when (link.host) {
             "play" -> link.getQueryParameter("key")?.let { Playback.title(ctx, it) }
-            "live" -> Playback.live(ctx)
+            "live" -> { layers.clear(); tab = Tab.LIVE }
             "search" -> { searchFor = link.getQueryParameter("q"); layers.clear(); tab = Tab.SEARCH }
         }
         onDeepLinkHandled()
@@ -267,11 +269,11 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Tab.MYLIST -> MyList(nav, content)
                 Tab.SEARCH -> SearchScreen(nav, content, scope, initial = searchFor)
                 Tab.SETTINGS -> SettingsScreen(content)
-                Tab.LIVE -> Unit
+                Tab.LIVE -> nl.boschtv.tv.ui.LiveTvScreen(content, active = front, onDeep = { barHidden = it })
             }
             } }
             androidx.compose.animation.AnimatedVisibility(!barHidden, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-                Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> if (t == Tab.LIVE) Playback.live(ctx) else tab = t } }
+                Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> tab = t } }
             }
         }
         layers.forEachIndexed { i, layer ->
@@ -291,6 +293,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 }
             }
         }
+        if (!covered && layers.isEmpty()) nl.boschtv.tv.ui.ReminderPrompt { ch -> Playback.live(ctx, ch.main.id) }
         if (picker) ScopePicker(scope) { picked -> scope = picked; tab = Tab.HOME; picker = false }
         if (updating) UpdatePrompt(update, onLater = later)
         SyncBadge(Modifier.align(Alignment.BottomEnd))
@@ -330,7 +333,7 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         }
         Spacer(Modifier.weight(1f))
         // Live TV is a different mode, so it sits apart on the right, but it is an ordinary item.
-        NavItem(stringResource(Tab.LIVE.label), false, Sym.LiveTv) { onSelect(Tab.LIVE) }
+        NavItem(stringResource(Tab.LIVE.label), selected == Tab.LIVE, Sym.LiveTv, modifier = at(Tab.LIVE)) { onSelect(Tab.LIVE) }
         // A new version waiting: a small dot on the settings icon, nothing that interrupts.
         Box {
             NavItem("", selected == Tab.SETTINGS, Sym.Settings, stringResource(R.string.settings), at(Tab.SETTINGS)) { onSelect(Tab.SETTINGS) }

@@ -272,6 +272,20 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         emitAll(dao.observeFavorites(pid()).map { favs -> found(favs).values.flatMapTo(HashSet()) { list -> list.map { it.id } } })
     }.flowOn(Dispatchers.IO)
 
+    /**
+     * Stars or unstars a channel with all its copies: whichever copy a favourite was made on (the HD one
+     * before channels were shown once), it goes. A new star is kept by the name of [copies]' first.
+     */
+    suspend fun toggleFavorite(copies: List<ChannelEntity>) = withContext(Dispatchers.IO) {
+        val profile = pid()
+        val ids = copies.mapTo(HashSet()) { it.id }
+        val starred = found(dao.favorites(profile)).filter { (_, list) -> list.any { it.id in ids } }.keys
+        if (starred.isNotEmpty()) starred.forEach { dao.removeFavorite(profile, it.channel) }
+        else copies.firstOrNull { it.search.isNotBlank() }?.let { ch ->
+            dao.addFavorite(FavoriteEntity(profile, ch.search, ch.epgId?.takeIf { it.isNotBlank() }, System.currentTimeMillis()))
+        }
+    }
+
     suspend fun toggleFavorite(ch: ChannelEntity) = withContext(Dispatchers.IO) {
         val profile = pid()
         val starred = found(dao.favorites(profile)).entries.firstOrNull { (_, list) -> list.any { it.id == ch.id } }?.key

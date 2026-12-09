@@ -25,6 +25,7 @@ object Playback {
     const val RESTART = "restart"
     const val LISTING = "listing"
     const val CHANNEL = "channel"
+    const val REPLAY_START = "replayStart"
 
     /**
      * Seasons whose episodes arrived too slowly: the listing the player fell back on and until when
@@ -80,6 +81,11 @@ object Playback {
         ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { if (channelId != null) putExtra(CHANNEL, channelId) })
     }
 
+    /** A programme that already aired, from the channel's archive ([start]: when it began). */
+    fun liveReplay(ctx: Context, channelId: Long, start: Long) {
+        ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { putExtra(CHANNEL, channelId); putExtra(REPLAY_START, start) })
+    }
+
     /** A player fades in over the page it was started from, instead of the system's slide. */
     @Suppress("DEPRECATION")
     private fun fade(ctx: Context) {
@@ -106,19 +112,30 @@ object Playback {
         }
         val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http), extractors).setLoadErrorHandlingPolicy(patient)
         val tracks = DefaultTrackSelector(ctx).apply {
-            parameters = buildUponParameters()
-                // Original sound with Dutch subtitles: English when the file has it, otherwise the file's
-                // own default track (normally the original language). A Dutch dub is never preferred.
-                .setPreferredAudioLanguages("en", "eng")
-                .setPreferredTextLanguages("nl", "nld", "dut")
-                .setSelectUndeterminedTextLanguage(false)
-                .build()
+            parameters = buildUponParameters().apply {
+                if (live) {
+                    // A channel's own sound: the broadcast language first, never the audio description track.
+                    setPreferredAudioLanguages(java.util.Locale.getDefault().language, "nl", "nld", "dut")
+                    setPreferredAudioRoleFlags(C.ROLE_FLAG_MAIN)
+                    // A stream offered in several qualities plays the sharpest one the TV can show, at once.
+                    // Stepping up from a low start is what made channels look soft for their first minutes.
+                    setForceHighestSupportedBitrate(true)
+                } else {
+                    // Original sound with Dutch subtitles: English when the file has it, otherwise the file's
+                    // own default track (normally the original language). A Dutch dub is never preferred.
+                    setPreferredAudioLanguages("en", "eng")
+                }
+                setPreferredTextLanguages("nl", "nld", "dut")
+                setSelectUndeterminedTextLanguage(false)
+            }.build()
         }
         val load = if (live) {
             // Start showing a zapped channel fast. Live TV cannot be loaded ahead, so the long upper limit only
             // counts while it is paused: the player keeps loading for a few minutes (within a fixed amount of
             // memory), which is what a pause on a channel without an archive plays on from.
-            DefaultLoadControl.Builder().setBufferDurationsMs(4_000, 300_000, 1_000, 2_500).setTargetBufferBytes(72 * 1024 * 1024).build()
+            // Starting on a second and a half of picture keeps zapping quick; after a stall it waits for four,
+            // so a shaky line does not stall again straight away.
+            DefaultLoadControl.Builder().setBufferDurationsMs(8_000, 300_000, 1_500, 4_000).setTargetBufferBytes(72 * 1024 * 1024).build()
         } else {
             DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 60_000, 1_500, 4_000).build()
         }
@@ -137,6 +154,9 @@ object Playback {
     /** [title] and [subtitle] are what the TV and a voice assistant show for what is playing. */
     fun item(url: String, title: String? = null, subtitle: String? = null): MediaItem {
         val b = MediaItem.Builder().setUri(url)
+            // A live stream plays at its own speed. By default the player runs it 3% slower or faster to stay a
+            // set distance behind live, which makes the sound waver and the picture judder on a TV.
+            .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build())
         if (!title.isNullOrBlank()) b.setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).build())
         if (url.substringBefore('?').endsWith(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
         return b.build()

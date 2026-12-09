@@ -1,11 +1,5 @@
 package nl.boschtv.tv.player
 
-import nl.boschtv.tv.ui.Sym
-import nl.boschtv.tv.ui.vector
-
-import nl.boschtv.tv.ui.Texts
-import nl.boschtv.tv.R
-import androidx.compose.ui.res.stringResource
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -21,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,10 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import nl.boschtv.tv.ui.IconAction
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,16 +42,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
@@ -65,339 +60,152 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.App
-import nl.boschtv.tv.data.db.ChannelEntity
+import nl.boschtv.tv.R
+import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.db.ProgrammeEntity
+import nl.boschtv.tv.data.on
 import nl.boschtv.tv.ui.BoschTheme
-import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.ChoiceRow
+import nl.boschtv.tv.ui.IconAction
+import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.MainButton
+import nl.boschtv.tv.ui.Sym
+import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.ui.Tile
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import nl.boschtv.tv.ui.vector
 
-const val GROUP_FAVORITES = "__fav"
-const val GROUP_ALL = "__all"
+/** What is over the picture right now. Only one of the panels is open at a time. */
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE }
 
-data class LiveGroup(val id: String, val name: String)
+/** The settings panel's pages: its main list, and the list each line opens. */
+enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
 
-class LiveUi {
-    var groups by mutableStateOf<List<LiveGroup>>(emptyList())
-    /** The list you zap through with up/down. */
-    var zapGroup by mutableStateOf(GROUP_ALL)
-    var zapList by mutableStateOf<List<ChannelEntity>>(emptyList())
-    var current by mutableStateOf<ChannelEntity?>(null)
-    var programmes by mutableStateOf<List<ProgrammeEntity>>(emptyList())
+class LiveScreenUi {
+    var panel by mutableStateOf(LivePanel.NONE)
+    var page by mutableStateOf(SettingsPage.MAIN)
     var banner by mutableStateOf(false)
-    var guide by mutableStateOf(false)
-    /** The full timeline guide (all channels of the list, time along the top). */
-    var timeline by mutableStateOf(false)
-    val grid = TimelineUi()
-    var digits by mutableStateOf("")
-    var buffering by mutableStateOf(true)
-    var problem by mutableStateOf<String?>(null)
-    var favorites by mutableStateOf<Set<Long>>(emptySet())
-    /** Set while watching a programme from its beginning instead of live. */
-    var replay by mutableStateOf<ProgrammeEntity?>(null)
-    /** Live TV that was paused or rewound: no longer at the live moment until Back (or another channel). */
-    var behind by mutableStateOf(false)
-    var paused by mutableStateOf(false)
-    /** How far behind live the picture is, while [behind]. */
-    var lagMs by mutableLongStateOf(0L)
-    /** The options bar over the picture (pause, skip, channels, guide): OK brings it up. */
+    /** The playback bar (the film player's): while paused, behind live or watching from the start. */
     var bar by mutableStateOf(false)
-    /** Minutes until the sleep timer stops playback; 0 when it is off. */
-    var sleepLeft by mutableStateOf(0)
-    /** A short remark in the banner ("this channel cannot be rewound"). */
-    var hint by mutableStateOf<String?>(null)
+    var digits by mutableStateOf("")
+    /** A programme whose actions are open (Watch later, Remind me, Follow). */
+    var actions by mutableStateOf<Pair<LiveChannel, ProgrammeEntity>?>(null)
+    val grid = TimelineUi()
+    /** A key this app does not know, last pressed: shown in the info panel, to find out what a remote sends. */
+    var unknownKey by mutableStateOf<String?>(null)
 }
 
-private val HHMM = SimpleDateFormat("HH:mm", Locale.getDefault())
-private fun hhmm(ms: Long) = HHMM.format(Date(ms))
-
-/** Live TV that behaves like a TV: opens on the last channel, zaps with up/down, numbers jump, OK opens the guide. */
+/**
+ * Live TV full screen. OK opens the channel list, holding OK (or Menu) the settings; Info, Guide, the
+ * channel keys, the numbers, the colour keys and the media keys do what they say. Back closes what is
+ * open, goes back to live after a pause, and then returns to the Live TV page, which keeps playing the
+ * channel in its big picture: the stream is not opened again ([LiveSession]).
+ */
 class LiveActivity : ComponentActivity() {
     private val c by lazy { (application as App).container }
-    private lateinit var player: ExoPlayer
-    private val ui = LiveUi()
-    private var tuneJob: Job? = null
+    private val session by lazy { c.liveSession }
+    private val s get() = session.state
+    private val ui = LiveScreenUi()
     private var bannerJob: Job? = null
-    private var digitJob: Job? = null
-    private var attempt = 0
-    private var released = false
-    private var onScreen = false
-    private var ext = "m3u8"
-    private lateinit var frameRate: FrameRateMatch
-    private var session: androidx.media3.session.MediaSession? = null
-    // Pausing and rewinding live TV. On the live stream itself a pause plays on from what the player
-    // holds in memory, and [lag] counts how far behind that is. A channel with an archive goes on from
-    // the provider's catch-up stream instead, which begins at [shiftStart] (clock time).
-    private var shiftStart: Long? = null
-    private var lag = 0L
-    private var pausedAt = 0L
     private var barJob: Job? = null
-    /** The OK press that brought the bar up is still down: its release must not press the bar's first button. */
-    private var opening = false
+    private var digitJob: Job? = null
+    private lateinit var frameRate: FrameRateMatch
+    private var media: androidx.media3.session.MediaSession? = null
+    /** OK is down: a short press opens the channel list, a long one the settings. */
+    private var okDown = false
+    private var okLong = false
+    private val screenOn = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = keepOn()
+        override fun onPlaybackStateChanged(playbackState: Int) = keepOn()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        countAsWatching()
-        player = Playback.player(this, live = true)
-        keepScreenOnWhilePlaying(player)
+        val player = session.player
+        player.volume = 1f
+        player.addListener(screenOn)
+        keepOn()
         frameRate = FrameRateMatch(this, player)
-        // Lets the TV and a voice assistant ("pause the TV") steer live TV. Pause and play go through our own
-        // pause and resume, which keep track of how far behind live the picture is.
+        // Lets the TV and a voice assistant ("pause the TV") steer live TV through our own pause and resume,
+        // which keep track of how far behind live the picture is.
         val steered = object : androidx.media3.common.ForwardingPlayer(player) {
-            override fun pause() { this@LiveActivity.pause() }
-            override fun play() { if (ui.paused) resume() else super.play() }
+            override fun pause() { session.pause(); showBar() }
+            override fun play() { if (s.paused) session.resume() else super.play() }
             override fun setPlayWhenReady(playWhenReady: Boolean) { if (playWhenReady) play() else pause() }
         }
-        session = androidx.media3.session.MediaSession.Builder(this, steered).setId("live").build()
-        player.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) {
-                ui.buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) { attempt = 0; ui.problem = null }
-                if (state == Player.STATE_ENDED) retry()
-            }
-            override fun onPlayerError(error: PlaybackException) = retry()
-        })
-        setContent { BoschTheme { LiveScreen(player, ui, ::channelsOf, ::pick, ::toggleFavorite, ::schedule, ::replay, ::openTimeline, ::gridSchedule) } }
-        lifecycleScope.launch { c.library.favoriteChannelIds().collect { ui.favorites = it } }
-        lifecycleScope.launch { init() }
+        media = runCatching { androidx.media3.session.MediaSession.Builder(this, steered).setId("live-${System.nanoTime()}").build() }.getOrNull()
+        setContent { BoschTheme { Screen() } }
+        val wanted = intent.getLongExtra(Playback.CHANNEL, 0).takeIf { it != 0L }
+        session.attach(this)
+        val replayAt = intent.getLongExtra(Playback.REPLAY_START, 0)
+        lifecycleScope.launch {
+            session.start(wanted)
+            // Opened to watch a programme that already aired, from the archive.
+            val ch = s.current
+            val p = if (replayAt > 0 && ch != null) session.schedule(ch, 4, replayAt - 1).firstOrNull { it.start == replayAt } else null
+            if (ch != null && p != null) { session.replay(ch, p); showBar() } else showBanner()
+        }
         lifecycleScope.launch {
             while (true) {
                 delay(1000)
-                if (ui.behind && ui.replay == null) ui.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
-                if (onScreen && c.sleep.due()) finishAffinity()
-                ui.sleepLeft = c.sleep.minutesLeft()
+                if (c.sleep.due()) finishAffinity()
+                if (s.paused || s.behind || s.replay != null) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
             }
         }
     }
 
-    private suspend fun init() {
-        ext = c.prefs.liveExt()
-        val dao = c.db.channels()
-        ui.groups = listOf(LiveGroup(GROUP_FAVORITES, Texts.get(R.string.favorites))) + dao.groups().map { LiveGroup(it.id, it.name) } + LiveGroup(GROUP_ALL, Texts.get(R.string.all_channels))
-        val (lastId, lastGroup) = c.prefs.lastChannel()
-        val wantedId = intent.getLongExtra(Playback.CHANNEL, 0).takeIf { it != 0L }
-        val wanted = (wantedId ?: lastId)?.let { dao.channel(it) }
-        val first = wanted ?: dao.all().firstOrNull()
-        if (first == null) { ui.problem = Texts.get(R.string.no_channels); return }
-        val group = if (wantedId == null && lastGroup != null && channelsOf(lastGroup).any { it.id == first.id }) lastGroup else first.groupId
-        ui.zapGroup = group
-        ui.zapList = channelsOf(group)
-        tune(first, immediate = true)
+    private fun keepOn() {
+        val p = session.player
+        val on = p.playWhenReady && (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) window.addFlags(flag) else window.clearFlags(flag)
     }
 
-    private suspend fun channelsOf(group: String): List<ChannelEntity> = when (group) {
-        GROUP_FAVORITES -> c.library.favoriteChannels()
-        GROUP_ALL -> c.db.channels().all()
-        else -> c.db.channels().byGroup(group)
+    override fun onStart() { super.onStart(); session.attach(this) }
+    override fun onStop() { super.onStop(); session.detach(this) }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        frameRate.release()
+        session.player.removeListener(screenOn)
+        media?.release(); media = null
     }
-
-    private suspend fun schedule(ch: ChannelEntity): List<ProgrammeEntity> {
-        val out = ArrayList<ProgrammeEntity>()
-        for (p in c.epg.upcoming(ch, 18)) {
-            val last = out.lastOrNull()
-            if (last != null && last.title == p.title && p.start - last.stop < 60_000) out[out.lastIndex] = last.copy(stop = p.stop) else out += p
-        }
-        return out
-    }
-
-    /** A longer stretch of a channel's guide for the timeline, starting an hour back. */
-    private suspend fun gridSchedule(ch: ChannelEntity): List<ProgrammeEntity> {
-        val out = ArrayList<ProgrammeEntity>()
-        for (p in c.epg.upcoming(ch, 48, from = ui.grid.earliest)) {
-            val last = out.lastOrNull()
-            if (last != null && last.title == p.title && p.start - last.stop < 60_000) out[out.lastIndex] = last.copy(stop = p.stop) else out += p
-        }
-        // The provider's guide sometimes overlaps (a programme listed until 10:00 while the next starts
-        // at 09:10). A timeline can only show one thing at a time: each programme ends where the next begins.
-        out.sortBy { it.start }
-        for (i in 0 until out.lastIndex) if (out[i].stop > out[i + 1].start) out[i] = out[i].copy(stop = out[i + 1].start)
-        return out.filter { it.stop > it.start }
-    }
-
-    private fun openTimeline() {
-        ui.grid.open(ui.zapList.indexOfFirst { it.id == ui.current?.id }.coerceAtLeast(0))
-        ui.guide = false; ui.banner = false; ui.timeline = true
-    }
-
-    /** OK in the timeline: watch what is on now, or start a past programme from its beginning. */
-    private fun timelineOk() {
-        val g = ui.grid
-        val ch = ui.zapList.getOrNull(g.row) ?: return
-        val p = g.selected(ui.zapList)
-        val now = System.currentTimeMillis()
-        when {
-            p == null || p.start <= now && p.stop > now -> {
-                ui.timeline = false
-                if (ch.id != ui.current?.id || ui.replay != null) pick(ui.zapGroup, ui.zapList, ch)
-            }
-            p.stop <= now && ch.archive -> { ui.timeline = false; replay(ch, p) }
-            p.stop <= now -> g.note = Texts.get(R.string.no_catchup)
-            else -> g.note = Texts.get(R.string.starts_at, hhmm(p.start))
-        }
-    }
-
-    /** Number a channel answers to in the current list. */
-    private fun numberOf(ch: ChannelEntity) = ui.zapList.indexOfFirst { it.id == ch.id } + 1
-
-    private fun pick(group: String, list: List<ChannelEntity>, ch: ChannelEntity) {
-        ui.zapGroup = group; ui.zapList = list; ui.guide = false
-        tune(ch, immediate = true)
-    }
-
-    /** Watch a programme from its start through the provider's catch-up. Left/right skip, Back returns to live. */
-    private fun replay(ch: ChannelEntity, p: ProgrammeEntity) {
-        ui.guide = false; ui.current = ch; ui.replay = p; ui.problem = null; ui.buffering = true
-        tuneJob?.cancel()
-        tuneJob = lifecycleScope.launch {
-            val minutes = ((p.stop - p.start) / 60_000).toInt().coerceIn(5, 360) + 5
-            player.setMediaItem(Playback.item(c.prefs.source().timeshift(ch.id, p.start, minutes, c.prefs.serverZone())))
-            player.prepare(); player.playWhenReady = true
-        }
-        showBanner()
-    }
-
-    /** The clock time of the picture on screen. */
-    private fun position(): Long {
-        val start = shiftStart
-        return when {
-            start != null -> start + player.currentPosition
-            ui.paused -> pausedAt - lag
-            else -> System.currentTimeMillis() - lag
-        }
-    }
-
-    private fun toLive() { shiftStart = null; lag = 0; ui.behind = false; ui.paused = false; ui.lagMs = 0; ui.hint = null }
-
-    private fun pause() {
-        if (ui.paused) return
-        if (ui.replay == null && !ui.behind) ui.lagMs = 0
-        ui.paused = true
-        if (ui.replay == null) ui.behind = true
-        pausedAt = System.currentTimeMillis()
-        player.pause()
-        showBar()
-    }
-
-    private fun resume() {
-        if (!ui.paused) return
-        val ch = ui.current ?: return
-        val onLiveStream = shiftStart == null && ui.replay == null
-        val gap = System.currentTimeMillis() - pausedAt
-        if (onLiveStream) lag += gap
-        ui.paused = false
-        // A short pause plays on from memory. After a longer one the stream has moved on: a channel with
-        // an archive goes on from there; one without plays what is still in memory and then returns to live.
-        if (onLiveStream && ch.archive && gap > 20_000) openShift(ch, System.currentTimeMillis() - lag) else player.play()
-        showBanner()
-    }
-
-    /** Goes on from the provider's archive at [fromMs] (clock time): after a long pause, or when rewinding live TV. */
-    private fun openShift(ch: ChannelEntity, fromMs: Long) {
-        val start = fromMs - fromMs % 60_000   // catch-up addresses count in whole minutes
-        val minutes = ((System.currentTimeMillis() - start) / 60_000).toInt().coerceIn(2, 360) + 3
-        shiftStart = start; lag = 0; ui.behind = true; ui.paused = false; ui.problem = null; ui.buffering = true
-        tuneJob?.cancel()
-        tuneJob = lifecycleScope.launch {
-            player.setMediaItem(Playback.item(c.prefs.source().timeshift(ch.id, start, minutes, c.prefs.serverZone())), fromMs - start)
-            player.prepare(); player.playWhenReady = true
-        }
-    }
-
-    private fun skip(ms: Long) {
-        val ch = ui.current ?: return
-        ui.hint = null
-        if (ui.replay != null) { player.seekTo((player.currentPosition + ms).coerceAtLeast(0)); showBanner(); return }
-        val now = System.currentTimeMillis()
-        val target = position() + ms
-        val start = shiftStart
-        val length = player.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 }
-        when {
-            target >= now - 10_000 -> { tune(ch, immediate = true); return }   // caught up: live again
-            start != null && target >= start && (length == null || target - start < length) -> { player.seekTo(target - start); player.play(); ui.paused = false }
-            ch.archive -> openShift(ch, target)
-            // No archive: only as far as the stream itself reaches back (a few seconds to a few minutes).
-            ms < 0 && player.isCurrentMediaItemSeekable && player.currentPosition > 5_000 -> {
-                val back = minOf(-ms, player.currentPosition)
-                if (ui.paused) { lag += now - pausedAt; ui.paused = false }
-                player.seekTo(player.currentPosition - back); player.play(); lag += back; ui.behind = true
-            }
-            ms > 0 && start == null && player.isCurrentMediaItemSeekable -> {
-                if (ui.paused) { lag += now - pausedAt; ui.paused = false }
-                player.seekTo(player.currentPosition + ms); player.play(); lag = (lag - ms).coerceAtLeast(0)
-            }
-            else -> ui.hint = Texts.get(R.string.no_rewind)
-        }
-        ui.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
-        showBanner()
-    }
-
-    private fun tune(ch: ChannelEntity, immediate: Boolean = false) {
-        ui.replay = null; toLive()
-        ui.current = ch; ui.programmes = emptyList(); ui.problem = null; ui.buffering = true
-        showBanner()
-        tuneJob?.cancel()
-        tuneJob = lifecycleScope.launch {
-            if (!immediate) delay(280)      // holding up/down flips through the list without opening every stream
-            attempt = 0
-            open(ch)
-            c.prefs.saveLastChannel(ch.id, ui.zapGroup)
-            ui.programmes = c.epg.upcoming(ch, 2)
-        }
-    }
-
-    private suspend fun open(ch: ChannelEntity) {
-        if (released || !onScreen) return
-        toLive()
-        player.setMediaItem(Playback.item(c.prefs.source().live(ch.id, ext), ch.name))
-        player.prepare()
-        player.playWhenReady = true
-    }
-
-    /** Streams drop; a TV just keeps trying. Second attempt switches container format, later ones back off. */
-    private fun retry() {
-        val ch = ui.current ?: return
-        if (!onScreen || released) return      // never reconnect from the background: it would steal the single stream
-        if (ui.replay != null) { ui.problem = Texts.get(R.string.replay_failed); return }
-        // The archive piece ran out (caught up with live) or failed, or the memory of a pause is used up: live again.
-        if (ui.behind) { attempt = 0; lifecycleScope.launch { if (onScreen && !released && ui.current?.id == ch.id) open(ch) }; return }
-        attempt++
-        if (attempt == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
-        if (attempt > 6) ui.problem = Texts.get(R.string.channel_down)
-        lifecycleScope.launch {
-            delay(minOf(8000L, 900L * attempt))
-            if (onScreen && !released && ui.current?.id == ch.id) open(ch)
-        }
-    }
-
-    private fun zap(delta: Int) {
-        val list = ui.zapList
-        if (list.isEmpty()) return
-        val i = list.indexOfFirst { it.id == ui.current?.id }
-        tune(list[((if (i < 0) 0 else i + delta) % list.size + list.size) % list.size])
-    }
-
-    /** Brings the options bar up, and takes it away again a few seconds after the last key (it stays while paused). */
-    private fun showBar() {
-        ui.bar = true
-        barJob?.cancel()
-        barJob = lifecycleScope.launch { delay(6000); while (ui.paused) delay(1000); ui.bar = false }
-        showBanner()
-    }
-
-    private fun togglePause() { if (ui.paused) resume() else pause() }
 
     private fun showBanner() {
         ui.banner = true
         bannerJob?.cancel()
-        bannerJob = lifecycleScope.launch { delay(5000); while (ui.paused) delay(1000); ui.banner = false; ui.hint = null }
+        bannerJob = lifecycleScope.launch { delay(5000); ui.banner = false; s.hint = null }
+    }
+
+    /** The playback bar, away again a few seconds after the last key unless paused. */
+    private fun showBar() {
+        ui.bar = true
+        barJob?.cancel()
+        barJob = lifecycleScope.launch { delay(6000); while (s.paused) delay(1000); ui.bar = false }
+    }
+
+    private fun open(panel: LivePanel, page: SettingsPage = SettingsPage.MAIN) {
+        ui.panel = panel; ui.page = page; ui.banner = false; ui.bar = false
+        if (panel == LivePanel.GUIDE) ui.grid.open(s.zapList.indexOfFirst { it.family == s.current?.family }.coerceAtLeast(0))
+    }
+
+    private fun close() { ui.panel = LivePanel.NONE; ui.page = SettingsPage.MAIN }
+
+    private fun zap(delta: Int) {
+        val list = s.zapList
+        if (list.isEmpty()) return
+        val i = list.indexOfFirst { it.family == s.current?.family }
+        session.tune(list[((if (i < 0) 0 else i + delta) % list.size + list.size) % list.size])
+        showBanner()
+    }
+
+    private fun pick(group: String, list: List<LiveChannel>, ch: LiveChannel) {
+        s.zapGroup = group; s.zapList = list
+        close()
+        if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
+        showBanner()
     }
 
     private fun digit(d: Int) {
@@ -406,30 +214,86 @@ class LiveActivity : ComponentActivity() {
         digitJob = lifecycleScope.launch {
             delay(1400)
             val n = ui.digits.toIntOrNull(); ui.digits = ""
-            ui.zapList.getOrNull((n ?: 0) - 1)?.let { tune(it, immediate = true) }
+            // The number on the channel (its place in the full list), whatever list is being zapped.
+            val all = session.channelsOf(GROUP_ALL)
+            all.firstOrNull { it.number == n }?.let { ch ->
+                if (s.zapList.none { it.family == ch.family }) { s.zapGroup = GROUP_ALL; s.zapList = all }
+                session.tune(ch, immediate = true); showBanner()
+            }
         }
     }
 
-    private fun toggleFavorite(ch: ChannelEntity) {
-        lifecycleScope.launch { c.library.toggleFavorite(ch) }
+    private fun toggleFavorite(ch: LiveChannel? = s.current) {
+        ch ?: return
+        lifecycleScope.launch { c.library.toggleFavorite(ch.copies) }
+    }
+
+    private fun cycleSize() {
+        val next = PictureSize.entries[(s.size.ordinal + 1) % PictureSize.entries.size]
+        session.setSize(next)
+        s.hint = Texts.get(next.label)
+        showBanner()
+    }
+
+    /** OK on a programme in the guide: watch it now, from the start, or see what can be done with it. */
+    private fun guideOk() {
+        val g = ui.grid
+        val ch = s.zapList.getOrNull(g.row) ?: return
+        val p = g.selected(s.zapList)
+        val now = System.currentTimeMillis()
+        when {
+            p == null || p.start <= now && p.stop > now -> {
+                close()
+                if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
+                showBanner()
+            }
+            else -> ui.actions = ch to p
+        }
     }
 
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
-        val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
-        // Watching, nothing on screen: OK brings up the options bar (pause, skip, channels, guide). The channel
-        // list is also on Left and the guide on Right. Only a fresh press counts, not one still held from a menu.
-        if (ok && !ui.timeline && !ui.guide && !ui.bar) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) { opening = true; showBar() }
+        val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        // Watching with nothing open: a short OK opens the channel list, a long one the settings. Decided on
+        // release (or once it is held), so the press never lands on the first button of what it opened.
+        if (ok && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) { okDown = true; okLong = false }
+                    else if (okDown && !okLong && event.repeatCount >= 2) { okLong = true; open(LivePanel.SETTINGS) }
+                }
+                KeyEvent.ACTION_UP -> { if (okDown && !okLong) open(LivePanel.CHANNELS); okDown = false }
+            }
             return true
         }
-        if (ok && opening) { if (event.action == KeyEvent.ACTION_UP) opening = false; return true }
+        // The OK that opened a panel is still held: its repeats and release are not for the panel.
+        if (ok && okDown) { if (event.action == KeyEvent.ACTION_UP) okDown = false; return true }
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
-        if (ui.timeline) {
+
+        if (ui.actions != null) {
+            if (code == KeyEvent.KEYCODE_BACK) { ui.actions = null; return true }
+            return super.dispatchKeyEvent(event)
+        }
+        // Keys that do the same wherever you are.
+        when (code) {
+            KeyEvent.KEYCODE_INFO -> { if (ui.panel == LivePanel.INFO) close() else open(LivePanel.INFO); return true }
+            KeyEvent.KEYCODE_GUIDE -> { if (ui.panel == LivePanel.GUIDE) close() else open(LivePanel.GUIDE); return true }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> { if (ui.panel == LivePanel.SETTINGS) close() else open(LivePanel.SETTINGS); return true }
+            KeyEvent.KEYCODE_CAPTIONS -> { session.toggleSubtitles(); showBanner(); return true }
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> { session.nextAudio(); s.hint = s.audio.firstOrNull { it.selected }?.label; showBanner(); return true }
+            KeyEvent.KEYCODE_TV_ZOOM_MODE -> { cycleSize(); return true }
+            KeyEvent.KEYCODE_PROG_RED -> { toggleFavorite(); showBanner(); return true }
+            KeyEvent.KEYCODE_PROG_GREEN -> { open(LivePanel.SETTINGS, SettingsPage.VERSION); return true }
+            KeyEvent.KEYCODE_PROG_YELLOW -> { open(LivePanel.SETTINGS, SettingsPage.SOUND); return true }
+            KeyEvent.KEYCODE_PROG_BLUE -> { open(LivePanel.SETTINGS, SettingsPage.SIZE); return true }
+            KeyEvent.KEYCODE_LAST_CHANNEL -> { s.previous?.let { session.tune(it, immediate = true); showBanner() }; return true }
+            KeyEvent.KEYCODE_MEDIA_STOP -> { finish(); return true }
+        }
+        if (ui.panel == LivePanel.GUIDE) {
             val g = ui.grid
-            val list = ui.zapList
+            val list = s.zapList
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> g.move(list, 0, -1)
                 KeyEvent.KEYCODE_DPAD_DOWN -> g.move(list, 0, 1)
@@ -437,99 +301,83 @@ class LiveActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP -> g.move(list, 0, -6)
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> g.move(list, -1, 0)
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> g.move(list, 1, 0)
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> timelineOk()
-                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_GUIDE -> ui.timeline = false
+                KeyEvent.KEYCODE_MEDIA_NEXT -> g.day(list, 1)
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> g.day(list, -1)
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> guideOk()
+                KeyEvent.KEYCODE_BACK -> close()
                 else -> return super.dispatchKeyEvent(event)
             }
             return true
         }
-        if (ui.guide) {
-            if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_GUIDE) { ui.guide = false; return true }
-            return super.dispatchKeyEvent(event)
-        }
-        // The options bar is up: left, right and OK belong to its buttons.
-        if (ui.bar) {
-            val shifted = ui.replay != null || ui.behind
-            when (code) {
-                KeyEvent.KEYCODE_BACK -> { ui.bar = false; if (shifted) ui.current?.let { tune(it, immediate = true) }; return true }
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (event.repeatCount == 0) togglePause(); return true }
-                // Up and down still zap while watching live; behind live they would lose your place, so they do nothing.
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN ->
-                    if (shifted) return true else ui.bar = false
-                else -> { showBar(); return super.dispatchKeyEvent(event) }
-            }
-        }
-        if (ui.replay != null || ui.behind) when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { skip(-30_000); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { skip(30_000); return true }
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (event.repeatCount == 0) togglePause()
+        if (ui.panel != LivePanel.NONE) {
+            if (code == KeyEvent.KEYCODE_BACK) {
+                if (ui.panel == LivePanel.SETTINGS && ui.page != SettingsPage.MAIN) ui.page = SettingsPage.MAIN else close()
                 return true
             }
-            KeyEvent.KEYCODE_BACK -> { ui.current?.let { tune(it, immediate = true) }; return true }   // back to live
+            return super.dispatchKeyEvent(event)
+        }
+        val shifted = s.replay != null || s.behind
+        // The playback bar is up: its buttons take OK and the arrows; Left and Right on Play skip.
+        if (ui.bar) {
+            when (code) {
+                KeyEvent.KEYCODE_BACK -> { ui.bar = false; if (shifted) { session.goLive(); showBanner() }; return true }
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (event.repeatCount == 0) session.togglePause(); showBar(); return true }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> { session.skip(-30_000); showBar(); return true }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { session.skip(30_000); showBar(); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (barOnPlay) { session.skip(-30_000); showBar(); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (barOnPlay) { session.skip(30_000); showBar(); return true }
+                // Up and down still zap while watching live; behind live they would lose your place.
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN -> if (shifted) return true else ui.bar = false
+            }
+            showBar()
+            return super.dispatchKeyEvent(event)
         }
         when (code) {
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE -> pause()
-            KeyEvent.KEYCODE_MEDIA_REWIND -> skip(-30_000)
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (event.repeatCount == 0) { session.togglePause(); showBar() } }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (s.paused) session.resume(); if (shifted) showBar() }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { session.skip(-30_000); showBar() }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (shifted) { session.skip(30_000); showBar() } }
             // Arrows follow the channel list: down is the next channel (1 -> 2), up the previous one.
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP -> zap(1)
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN -> zap(-1)
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MENU -> { ui.banner = false; ui.guide = true }
-            // Right (or the remote's guide key) opens the timeline guide.
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_GUIDE -> openTimeline()
-            KeyEvent.KEYCODE_INFO -> if (ui.banner) ui.banner = false else showBanner()
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> if (!shifted) zap(1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!shifted) zap(-1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (shifted) { session.skip(-30_000); showBar() } else open(LivePanel.CHANNELS)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (shifted) { session.skip(30_000); showBar() } else open(LivePanel.GUIDE)
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> digit(code - KeyEvent.KEYCODE_0)
-            KeyEvent.KEYCODE_BACK -> if (ui.banner) ui.banner = false else return super.dispatchKeyEvent(event)
-            else -> return super.dispatchKeyEvent(event)
+            in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> digit(code - KeyEvent.KEYCODE_NUMPAD_0)
+            KeyEvent.KEYCODE_BACK -> when {
+                shifted -> { session.goLive(); showBanner() }
+                ui.banner -> ui.banner = false
+                else -> finish()
+            }
+            else -> {
+                if (code !in passOn) {
+                    ui.unknownKey = KeyEvent.keyCodeToString(code)
+                    android.util.Log.i("BoschTV", "live: unhandled key ${KeyEvent.keyCodeToString(code)} ($code, scan ${event.scanCode})")
+                }
+                return super.dispatchKeyEvent(event)
+            }
         }
         return true
     }
 
-    private fun releasePlayer() {
-        if (released) return
-        released = true
-        tuneJob?.cancel()
-        session?.release(); session = null
-        player.release()
-    }
+    /** Keys the system handles itself: not reported as unknown. */
+    private val passOn = setOf(
+        KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_MUTE,
+        KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_TV_POWER, KeyEvent.KEYCODE_SEARCH,
+        KeyEvent.KEYCODE_ASSIST, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_TV_INPUT, KeyEvent.KEYCODE_SLEEP, KeyEvent.KEYCODE_WAKEUP,
+    )
 
-    override fun onStart() {
-        super.onStart()
-        val wasAway = !onScreen
-        onScreen = true
-        val ch = ui.current
-        if (wasAway && ch != null && !released) lifecycleScope.launch { attempt = 0; open(ch) }
-    }
-
-    override fun onPause() { super.onPause(); if (isFinishing) releasePlayer() }
-
-    override fun onStop() {
-        super.onStop()
-        onScreen = false
-        if (!released) player.stop()   // closes the connection; pausing would keep the stream slot occupied
-    }
-
-    override fun onDestroy() { super.onDestroy(); releasePlayer() }
+    /** Whether the playback bar's Play button has the remote (then Left and Right skip). */
+    private var barOnPlay = true
 
     @Composable
-    private fun LiveScreen(
-        player: ExoPlayer, ui: LiveUi,
-        channelsOf: suspend (String) -> List<ChannelEntity>,
-        onPick: (String, List<ChannelEntity>, ChannelEntity) -> Unit,
-        onFavorite: (ChannelEntity) -> Unit,
-        schedule: suspend (ChannelEntity) -> List<ProgrammeEntity>,
-        onReplay: (ChannelEntity, ProgrammeEntity) -> Unit,
-        onTimeline: () -> Unit,
-        gridSchedule: suspend (ChannelEntity) -> List<ProgrammeEntity>,
-    ) {
+    private fun Screen() {
+        val player = session.player
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView(
-                factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also { frameRate.view = it } },
-                modifier = Modifier.fillMaxSize(),
-            )
+            Picture(player)
             Subtitles(player)
-            if (ui.buffering && ui.problem == null && !ui.guide && !ui.timeline) Spinner(Modifier.align(Alignment.Center))
-            ui.problem?.let {
+            if (s.buffering && s.problem == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
+            s.problem?.let {
                 Text(it, style = MaterialTheme.typography.headlineMedium, color = Ink.Text,
                     modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(24.dp))
             }
@@ -537,139 +385,363 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
 
             // At the top: channels put their own subtitles at the bottom, and the banner must not cover them.
-            AnimatedVisibility(ui.banner && !ui.guide && !ui.timeline, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
-                ui.current?.let { Banner(it, numberOf(it), ui.programmes, ui.replay, ui) }
+            AnimatedVisibility(ui.banner && ui.panel == LivePanel.NONE && !ui.bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+                s.current?.let { Banner(it, s) }
             }
-            AnimatedVisibility(ui.guide, enter = slideInHorizontally { -it / 3 } + fadeIn(), exit = slideOutHorizontally { -it / 3 } + fadeOut()) {
-                Guide(ui, channelsOf, onPick, onFavorite, schedule, onReplay, onTimeline)
+            AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
+            AnimatedVisibility(ui.panel == LivePanel.CHANNELS, enter = slideInHorizontally { -it / 3 } + fadeIn(), exit = slideOutHorizontally { -it / 3 } + fadeOut()) {
+                ChannelList(s, session::channelsOf, ::pick, { toggleFavorite(it) },
+                    onReplay = { ch, p -> close(); session.replay(ch, p); showBar() },
+                    onActions = { ch, p -> ui.actions = ch to p },
+                    onGuide = { open(LivePanel.GUIDE) })
             }
-            // The options bar: what you can do with the channel you are on, as round icons that name themselves.
-            AnimatedVisibility(ui.bar && !ui.guide && !ui.timeline, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
-                val first = remember { FocusRequester() }
-                LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
-                val shifted = ui.behind || ui.replay != null
-                Row(
-                    Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))).padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    IconAction(if (ui.paused) Sym.PlayArrow else Sym.Pause, stringResource(if (ui.paused) R.string.play else R.string.pause), ::togglePause,
-                        Modifier.focusRequester(first), size = 40.dp)
-                    IconAction(Sym.Replay30, stringResource(R.string.back_30), { skip(-30_000) }, plain = true)
-                    if (shifted) IconAction(Sym.Forward30, stringResource(R.string.forward_30), { skip(30_000) }, plain = true)
-                    if (shifted) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; ui.current?.let { tune(it, immediate = true) } }, plain = true)
-                    Box(Modifier.weight(1f))
-                    IconAction(Sym.List, stringResource(R.string.channels), { ui.bar = false; ui.banner = false; ui.guide = true }, plain = true)
-                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { ui.bar = false; openTimeline() }, plain = true)
-                    IconAction(Sym.Bedtime, if (ui.sleepLeft > 0) stringResource(R.string.sleep_in, ui.sleepLeft) else stringResource(R.string.sleep_timer),
-                        { c.sleep.cycle(); ui.sleepLeft = c.sleep.minutesLeft() }, active = ui.sleepLeft > 0, pinned = ui.sleepLeft > 0, plain = true)
+            AnimatedVisibility(ui.panel == LivePanel.SETTINGS, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd)) { SettingsPanel() }
+            AnimatedVisibility(ui.panel == LivePanel.INFO, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
+            AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
+                Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
+            }
+            ui.actions?.let { (ch, p) ->
+                ProgrammeActions(ch, p.on(ch), onDone = { ui.actions = null },
+                    onWatch = { ui.actions = null; close(); session.tune(ch, immediate = true); showBanner() },
+                    onReplay = { ui.actions = null; close(); session.replay(ch, p); showBar() })
+            }
+        }
+    }
+
+    /** The name of the list being zapped through, for the guide's corner. */
+    @Composable
+    private fun groupName(): String {
+        val name by produceState("", s.zapGroup) {
+            value = when (s.zapGroup) {
+                GROUP_ALL -> Texts.get(R.string.all_channels)
+                GROUP_FAVORITES -> Texts.get(R.string.favorites)
+                else -> c.live.snapshot().group(s.zapGroup)?.name ?: ""
+            }
+        }
+        return name
+    }
+
+    /** The picture, in the size chosen for this channel. */
+    @Composable
+    private fun Picture(player: Player) {
+        val size = s.size
+        val ratio = when (size) { PictureSize.WIDE -> 16f / 9f; PictureSize.STANDARD -> 4f / 3f; else -> null }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also { frameRate.view = it } },
+                update = { v ->
+                    if (v.player !== player) v.player = player
+                    v.resizeMode = when (size) {
+                        PictureSize.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        PictureSize.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        PictureSize.WIDE, PictureSize.STANDARD -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                        PictureSize.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                },
+                onRelease = { v -> v.player = null },
+                modifier = if (ratio != null) Modifier.fillMaxHeight().aspectRatio(ratio) else Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    /** The film player's controls, for live TV: the programme's title top left, Play in front of the time bar. */
+    @Composable
+    private fun PlaybackBar() {
+        val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(1000) } }
+        val ch = s.current ?: return
+        val p = s.replay ?: s.programmes.firstOrNull { val at = session.position(); it.start <= at && it.stop > at } ?: s.programmes.firstOrNull()
+        val play = remember { FocusRequester() }
+        LaunchedEffect(Unit) { delay(80); runCatching { play.requestFocus() } }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xE6000000)))) {
+            Column(Modifier.padding(start = 48.dp, top = 36.dp).fillMaxWidth(0.7f)) {
+                Text(listOfNotNull(ch.name, p?.let { "${hm(it.start)} – ${hm(it.stop)}" }).joinToString(" · ").uppercase(),
+                    style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1)
+                Text(p?.title ?: ch.name, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                listOfNotNull(p?.episode, p?.subtitle).joinToString(" · ").ifBlank { null }?.let {
+                    Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (s.paused) p?.description?.let {
+                    Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Text, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                 }
             }
-            AnimatedVisibility(ui.timeline, enter = fadeIn(), exit = fadeOut()) {
-                Timeline(ui.grid, ui.zapList, ui.groups.firstOrNull { it.id == ui.zapGroup }?.name ?: "", ui.current?.id, gridSchedule)
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 48.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    IconAction(if (s.paused) Sym.PlayArrow else Sym.Pause, stringResource(if (s.paused) R.string.play else R.string.pause), { session.togglePause(); showBar() },
+                        Modifier.focusRequester(play).onFocusChanged { barOnPlay = it.isFocused }, size = 40.dp, caption = false)
+                    val at = session.position()
+                    Text(hm(at), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                    // The programme from start to end; the part up to the live moment is there, the rest is still to come.
+                    Box(Modifier.weight(1f).height(18.dp), contentAlignment = Alignment.CenterStart) {
+                        val span = p?.let { (it.stop - it.start).coerceAtLeast(1).toFloat() }
+                        val pos = if (p != null && span != null) ((at - p.start) / span).coerceIn(0f, 1f) else 1f
+                        val live = if (p != null && span != null) ((now - p.start) / span).coerceIn(0f, 1f) else 1f
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0x33FFFFFF)))
+                        Box(Modifier.fillMaxWidth(live).height(4.dp).clip(CircleShape).background(Color(0x55FFFFFF)))
+                        Box(Modifier.fillMaxWidth(pos).height(4.dp).clip(CircleShape).background(Ink.Accent))
+                        if (s.replay == null) Box(Modifier.fillMaxWidth(live).height(14.dp), contentAlignment = Alignment.CenterEnd) {
+                            Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(LiveRed))
+                        }
+                    }
+                    if (!s.behind && s.replay == null) LiveBadge()
+                    else Text("−" + clock((now - at).coerceAtLeast(0)), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
+                    if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
+                    IconAction(Sym.Settings, stringResource(R.string.settings), { open(LivePanel.SETTINGS) }, plain = true)
+                }
+            }
+        }
+    }
+
+    /** Settings for what is on screen, in the film player's panel: each line shows what is set and opens its list. */
+    @Composable
+    private fun SettingsPanel() {
+        val first = remember(ui.page) { FocusRequester() }
+        LaunchedEffect(ui.page) { delay(80); runCatching { first.requestFocus() } }
+        val ch = s.current
+        LazyColumn(
+            Modifier.fillMaxHeight().width(380.dp).background(Ink.Bg.copy(alpha = 0.96f)),
+            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            fun title(text: String) = item { Text(text, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp)) }
+            when (ui.page) {
+                SettingsPage.MAIN -> {
+                    title(listOfNotNull(ch?.name, Texts.get(R.string.settings)).joinToString(" · "))
+                    val rows = buildList<Triple<String, String?, () -> Unit>> {
+                        if (s.versions.size > 1) add(Triple(Texts.get(R.string.version), s.version?.label, { ui.page = SettingsPage.VERSION }))
+                        add(Triple(Texts.get(R.string.sound), s.audio.firstOrNull { it.selected }?.let { listOfNotNull(it.label, it.detail).joinToString(" · ") }, { ui.page = SettingsPage.SOUND }))
+                        add(Triple(Texts.get(R.string.subtitles), s.text.firstOrNull { it.selected }?.label ?: Texts.get(R.string.off), { ui.page = SettingsPage.SUBTITLES }))
+                        add(Triple(Texts.get(R.string.picture_size), Texts.get(s.size.label), { ui.page = SettingsPage.SIZE }))
+                        val left = c.sleep.minutesLeft()
+                        add(Triple(Texts.get(R.string.sleep_timer), if (left > 0) Texts.get(R.string.sleep_in, left) else Texts.get(R.string.off), { ui.page = SettingsPage.SLEEP }))
+                        val fav = ch != null && ch.family in s.favorites
+                        add(Triple(Texts.get(if (fav) R.string.remove_favorite else R.string.add_favorite), null, { toggleFavorite() }))
+                        add(Triple(Texts.get(R.string.programme_info), null, { open(LivePanel.INFO) }))
+                    }
+                    itemsIndexed(rows) { i, (label, value, go) ->
+                        ChoiceRow(label, false, go, if (i == 0) Modifier.focusRequester(first) else Modifier, value = value?.let { "$it  ›" } ?: "›")
+                    }
+                }
+                SettingsPage.VERSION -> {
+                    title(Texts.get(R.string.version))
+                    itemsIndexed(s.versions) { i, v ->
+                        val detail = listOfNotNull(v.copy.name.takeIf { it != ch?.name }, Texts.get(R.string.version_best).takeIf { i == 0 }).joinToString(" · ")
+                        ChoiceRow(v.label, v.copy.id == s.version?.copy?.id, { close(); session.chooseVersion(v); showBanner() },
+                            if (v.copy.id == s.version?.copy?.id || (i == 0 && s.version == null)) Modifier.focusRequester(first) else Modifier, detail = detail.ifBlank { null })
+                    }
+                }
+                SettingsPage.SOUND -> {
+                    title(Texts.get(R.string.sound))
+                    if (s.audio.isEmpty()) item { Text(stringResource(R.string.no_choice), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, modifier = Modifier.focusRequester(first)) }
+                    itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
+                }
+                SettingsPage.SUBTITLES -> {
+                    title(Texts.get(R.string.subtitles))
+                    if (s.text.isEmpty()) item { ChoiceRow(Texts.get(R.string.no_subtitles), true, { ui.page = SettingsPage.MAIN }, Modifier.focusRequester(first)) }
+                    itemsIndexed(s.text) { _, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
+                }
+                SettingsPage.SIZE -> {
+                    title(Texts.get(R.string.picture_size))
+                    // Stays open: the picture next to it changes at once, so the sizes can be compared.
+                    items(PictureSize.entries.toList()) { size ->
+                        ChoiceRow(Texts.get(size.label), size == s.size, { session.setSize(size) },
+                            if (size == s.size) Modifier.focusRequester(first) else Modifier, detail = size.detail?.let { Texts.get(it) })
+                    }
+                }
+                SettingsPage.SLEEP -> {
+                    title(Texts.get(R.string.sleep_timer))
+                    val left = c.sleep.minutesLeft()
+                    val options = listOf(0) + nl.boschtv.tv.data.SleepTimer.STEPS
+                    items(options) { m ->
+                        // The step the timer was set to: the first one at or above what is left.
+                        val on = if (m == 0) left == 0 else left > 0 && options.filter { it >= left }.minOrNull() == m
+                        ChoiceRow(if (m == 0) Texts.get(R.string.off) else Texts.get(R.string.minutes_n, m), on, { c.sleep.set(m); ui.page = SettingsPage.MAIN },
+                            if (m == 0) Modifier.focusRequester(first) else Modifier)
+                    }
+                }
             }
         }
     }
 }
 
+val LiveRed = Color(0xFFE5484D)
+
 @Composable
-private fun Banner(ch: ChannelEntity, number: Int, programmes: List<ProgrammeEntity>, replay: ProgrammeEntity?, ui: LiveUi) {
+fun LiveBadge(modifier: Modifier = Modifier) {
+    Text(stringResource(R.string.live_badge), style = MaterialTheme.typography.labelMedium, color = Color.White,
+        modifier = modifier.clip(RoundedCornerShape(4.dp)).background(LiveRed).padding(horizontal = 7.dp, vertical = 2.dp))
+}
+
+/** Number, logo, name and what is on, at the top: shown for a few seconds after each switch. */
+@Composable
+private fun Banner(ch: LiveChannel, s: LiveState) {
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xF00A0A24), Color.Transparent))).padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 64.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(if (number > 0) "$number" else "", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)
+            Text("${ch.number}", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)
             if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp, 48.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(ch.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val now = programmes.getOrNull(0)
-                if (replay != null) {
-                    Text(stringResource(R.string.from_start_banner, hhmm(replay.start), replay.title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    (ui.hint ?: if (ui.bar) null else stringResource(R.string.replay_keys))?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
-                } else if (ui.behind) {
-                    val minutes = (ui.lagMs / 60_000).toInt()
-                    val state = when {
-                        ui.paused -> stringResource(R.string.live_paused)
-                        minutes < 1 -> stringResource(R.string.behind_live_short)
-                        else -> stringResource(R.string.behind_live, minutes)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(ch.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (s.versions.size > 1) s.version?.let { Tag(it.label) }
+                    if (ch.family in s.favorites) Icon(Sym.Star.vector(true), null, Modifier.size(20.dp), tint = Ink.Accent)
+                }
+                val now = s.programmes.getOrNull(0)
+                when {
+                    s.replay != null -> Text(stringResource(R.string.from_start_banner, hm(s.replay!!.start), s.replay!!.title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    s.behind -> {
+                        val minutes = (s.lagMs / 60_000).toInt()
+                        Text(when { s.paused -> stringResource(R.string.live_paused); minutes < 1 -> stringResource(R.string.behind_live_short); else -> stringResource(R.string.behind_live, minutes) },
+                            style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.tv.material3.Icon(if (ui.paused) Sym.Pause.vector() else Sym.History.vector(), null, Modifier.size(22.dp), tint = Ink.AccentSoft)
-                        Text(state, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    now != null -> {
+                        Text("${hm(now.start)}  ${now.title}" + (now.subtitle?.let { "  ·  $it" } ?: ""), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ProgressLine(now, Modifier.fillMaxWidth(0.5f))
+                        s.programmes.getOrNull(1)?.let { Text(stringResource(R.string.up_next, hm(it.start), it.title), style = MaterialTheme.typography.titleMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
-                    (ui.hint ?: if (ui.bar) null else stringResource(R.string.replay_keys))?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
-                } else if (now != null) {
-                    Text("${hhmm(now.start)}  ${now.title}", style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ProgressLine(now, Modifier.fillMaxWidth(0.5f))
-                    programmes.getOrNull(1)?.let { Text(stringResource(R.string.up_next, hhmm(it.start), it.title), style = MaterialTheme.typography.titleMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                s.hint?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            // A match on this channel: the score, from ESPN.
+            val c = nl.boschtv.tv.ui.rememberContainer()
+            val match by produceState<nl.boschtv.tv.data.sport.LiveSport.Match?>(null, ch.family) { value = runCatching { c.sport.onChannel(ch.family) }.getOrNull() }
+            match?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }?.let { m ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        m.event.home?.logo?.let { AsyncImage(it, null, Modifier.size(36.dp)) }
+                        Text(nl.boschtv.tv.ui.scoreLine(m), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
+                        m.event.away?.logo?.let { AsyncImage(it, null, Modifier.size(36.dp)) }
+                    }
+                    Text(if (m.event.state == nl.boschtv.tv.data.sport.EventState.LIVE) m.event.clock else stringResource(R.string.match_done),
+                        style = MaterialTheme.typography.labelLarge, color = if (m.event.state == nl.boschtv.tv.data.sport.EventState.LIVE) LiveRed else Ink.Muted)
                 }
             }
-            if (replay == null && !ui.behind) Text(stringResource(R.string.live_keys), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
+            if (s.replay == null && !s.behind) Text(stringResource(R.string.live_keys), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
         }
     }
 }
 
 @Composable
-private fun ProgressLine(p: ProgrammeEntity, modifier: Modifier = Modifier) {
+fun Tag(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = Ink.Soft,
+        modifier = modifier.clip(RoundedCornerShape(5.dp)).background(Color(0x24FFFFFF)).padding(horizontal = 7.dp, vertical = 2.dp))
+}
+
+@Composable
+fun ProgressLine(p: ProgrammeEntity, modifier: Modifier = Modifier) {
     val f = ((System.currentTimeMillis() - p.start).toFloat() / (p.stop - p.start).coerceAtLeast(1)).coerceIn(0f, 1f)
     Box(modifier.height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
 }
 
-/** Three panes: lists, channels (with what is on now), and the selected channel's schedule. */
+/** What is on and the stream itself, for when something looks or sounds wrong. */
+@Composable
+private fun InfoPanel(s: LiveState, unknownKey: String?) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    val ch = s.current
+    val p = s.replay ?: s.programmes.firstOrNull()
+    LazyColumn(
+        Modifier.fillMaxHeight().width(440.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first),
+        contentPadding = PaddingValues(28.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Text(listOfNotNull(ch?.number?.toString(), ch?.name).joinToString("  ").uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
+        }
+        if (p != null) {
+            item { Text(p.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text) }
+            item {
+                Text(listOfNotNull("${dayTime(p.start)} – ${hm(p.stop)}", p.episode, p.subtitle, p.categories?.replace("|", ", "), p.year?.toString()).joinToString("  ·  "),
+                    style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
+            }
+            p.image?.let { item { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) } }
+            p.description?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft) } }
+            s.programmes.getOrNull(1)?.let { n -> item { Text(stringResource(R.string.up_next, hm(n.start), n.title), style = MaterialTheme.typography.titleSmall, color = Ink.Muted) } }
+        } else item { Text(stringResource(R.string.no_guide_channel), style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
+        item { Text(stringResource(R.string.stream), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 14.dp)) }
+        val st = s.stats
+        val lines = buildList {
+            s.version?.let { add(Texts.get(R.string.version) to listOf(it.label, it.copy.name).distinct().joinToString(" · ")) }
+            if (st != null && st.height > 0) add(Texts.get(R.string.picture) to listOfNotNull("${st.width}×${st.height}", st.fps.takeIf { it > 0 }?.let { "%.0f fps".format(it) }, st.videoCodec).joinToString(" · "))
+            if (st != null && st.bitrate > 0) add(Texts.get(R.string.bitrate) to "%.1f Mbit/s".format(st.bitrate / 1_000_000f))
+            st?.audio?.let { add(Texts.get(R.string.sound) to it) }
+            if (st != null) add(Texts.get(R.string.buffer) to Texts.get(R.string.seconds_n, (st.buffered / 1000).toInt()))
+            if (st != null && st.stalls > 0) add(Texts.get(R.string.stalls) to "${st.stalls}")
+            unknownKey?.let { add(Texts.get(R.string.last_unknown_key) to it) }
+        }
+        items(lines) { (k, v) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(k, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.width(120.dp))
+                Text(v, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
+            }
+        }
+    }
+}
+
+/**
+ * Three panes: lists, channels (each once, with what is on now), and the focused channel's schedule.
+ * OK watches, holding OK stars a channel.
+ */
 @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")   // both produceState blocks do assign; lint misreads them
 @Composable
-private fun Guide(
-    ui: LiveUi,
-    channelsOf: suspend (String) -> List<ChannelEntity>,
-    onPick: (String, List<ChannelEntity>, ChannelEntity) -> Unit,
-    onFavorite: (ChannelEntity) -> Unit,
-    schedule: suspend (ChannelEntity) -> List<ProgrammeEntity>,
-    onReplay: (ChannelEntity, ProgrammeEntity) -> Unit,
-    onTimeline: () -> Unit,
+private fun ChannelList(
+    s: LiveState,
+    channelsOf: suspend (String) -> List<LiveChannel>,
+    onPick: (String, List<LiveChannel>, LiveChannel) -> Unit,
+    onFavorite: (LiveChannel) -> Unit,
+    onReplay: (LiveChannel, ProgrammeEntity) -> Unit,
+    onActions: (LiveChannel, ProgrammeEntity) -> Unit,
+    onGuide: () -> Unit,
 ) {
-    var group by remember { mutableStateOf(ui.zapGroup) }
-    var channels by remember { mutableStateOf(ui.zapList) }
-    var focused by remember { mutableStateOf(ui.current) }
+    val c = nl.boschtv.tv.ui.rememberContainer()
+    var group by remember { mutableStateOf(s.zapGroup) }
+    var channels by remember { mutableStateOf(s.zapList) }
+    var focused by remember { mutableStateOf(s.current) }
     val currentFocus = remember { FocusRequester() }
-    val startIndex = remember { ui.zapList.indexOfFirst { it.id == ui.current?.id }.coerceAtLeast(0) }
+    val startIndex = remember { s.zapList.indexOfFirst { it.family == s.current?.family }.coerceAtLeast(0) }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (startIndex - 2).coerceAtLeast(0))
+    val groups by produceState(emptyList<Pair<String, String>>()) {
+        value = listOf(GROUP_FAVORITES to Texts.get(R.string.favorites)) + c.live.snapshot().groups.map { it.id to it.name } + (GROUP_ALL to Texts.get(R.string.all_channels))
+    }
 
-    LaunchedEffect(group) { if (group != ui.zapGroup || channels.isEmpty()) channels = channelsOf(group) }
+    LaunchedEffect(group, s.favorites) { if (group != s.zapGroup || channels.isEmpty() || group == GROUP_FAVORITES) channels = channelsOf(group) }
     LaunchedEffect(Unit) { delay(120); runCatching { currentFocus.requestFocus() } }
 
     Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.7f to Ink.Bg.copy(alpha = 0.94f), 1f to Ink.Bg.copy(alpha = 0.55f)))) {
         LazyColumn(Modifier.width(206.dp).fillMaxHeight(), contentPadding = PaddingValues(start = 28.dp, top = 36.dp, bottom = 36.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item(key = "timeline") {
-                MainButton(stringResource(R.string.tv_guide), onTimeline, Modifier.fillMaxWidth().padding(bottom = 8.dp), icon = Sym.Calendar)
-            }
-            items(ui.groups, key = { it.id }) { g ->
-                ChoiceRow(g.name, g.id == group, { group = g.id; if (g.id == ui.zapGroup) channels = ui.zapList })
-            }
+            item(key = "timeline") { MainButton(stringResource(R.string.tv_guide), onGuide, Modifier.fillMaxWidth().padding(bottom = 8.dp), icon = Sym.Calendar) }
+            items(groups, key = { it.first }) { (id, name) -> ChoiceRow(name, id == group, { group = id; if (id == s.zapGroup) channels = s.zapList }) }
         }
-        LazyColumn(Modifier.width(370.dp).fillMaxHeight(), state = listState,
+        LazyColumn(Modifier.width(390.dp).fillMaxHeight(), state = listState,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (channels.isEmpty()) item {
                 Text(stringResource(if (group == GROUP_FAVORITES) R.string.no_favorites else R.string.no_channels_list),
                     style = MaterialTheme.typography.titleMedium, color = Ink.Muted, modifier = Modifier.padding(16.dp))
             }
-            itemsIndexed(channels, key = { _, ch -> ch.id }) { i, ch ->
-                val isCurrent = ch.id == ui.current?.id
+            itemsIndexed(channels, key = { _, ch -> ch.family }) { i, ch ->
+                val isCurrent = ch.family == s.current?.family
                 Tile(
                     onClick = { onPick(group, channels, ch) },
                     onLongClick = { onFavorite(ch) },
                     onFocus = { focused = ch },
-                    modifier = Modifier.fillMaxWidth().height(60.dp).then(if (isCurrent || (startIndex == 0 && i == 0 && channels.none { it.id == ui.current?.id })) Modifier.focusRequester(currentFocus) else Modifier),
+                    modifier = Modifier.fillMaxWidth().height(60.dp).then(if (isCurrent || (startIndex == 0 && i == 0 && channels.none { it.family == s.current?.family })) Modifier.focusRequester(currentFocus) else Modifier),
                     scale = 1.03f,
                     color = if (isCurrent) Ink.SurfaceHi else Color.Transparent,
                     focusedColor = Ink.Text, ring = false, focusedContent = Ink.Bg,
                 ) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("${i + 1}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(38.dp), maxLines = 1)
+                        Text("${ch.number}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(44.dp), maxLines = 1)
                         if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(44.dp, 30.dp))
                         Column(Modifier.weight(1f)) {
                             Text(ch.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val now by produceState<ProgrammeEntity?>(null, ch.id) { delay(350); value = schedule(ch).firstOrNull() }
+                            val now by produceState<ProgrammeEntity?>(null, ch.family) { delay(350); value = c.liveSession.schedule(ch, 1).firstOrNull() }
                             now?.let { Text(it.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
-                        if (ch.id in ui.favorites) Icon(Sym.Star.vector(), stringResource(R.string.favorite), tint = Ink.Accent, modifier = Modifier.size(18.dp))
+                        // More than one version: the best one says what to expect ("4K").
+                        if (ch.copies.size > 1) Text(c.live.offered(ch).first().label.substringBefore(" ·"), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        if (ch.family in s.favorites) Icon(Sym.Star.vector(true), stringResource(R.string.favorite), tint = Ink.Accent, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -678,22 +750,24 @@ private fun Guide(
             val ch = focused
             if (ch != null) {
                 Text(ch.name, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val list by produceState<List<ProgrammeEntity>?>(null, ch.id) { value = null; delay(300); value = schedule(ch) }
+                val list by produceState<List<ProgrammeEntity>?>(null, ch.family) { value = null; delay(300); value = c.liveSession.schedule(ch, 8) }
                 when {
                     list == null -> Unit
                     list!!.isEmpty() -> Text(stringResource(R.string.no_guide_channel), style = MaterialTheme.typography.titleMedium, color = Ink.Muted, modifier = Modifier.padding(top = 14.dp))
                     else -> list!!.take(8).forEachIndexed { i, p ->
                         Row(Modifier.padding(top = if (i == 0) 16.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text(hhmm(p.start), style = MaterialTheme.typography.titleMedium, color = if (i == 0) Ink.AccentSoft else Ink.Muted, modifier = Modifier.width(48.dp))
+                            Text(hm(p.start), style = MaterialTheme.typography.titleMedium, color = if (i == 0) Ink.AccentSoft else Ink.Muted, modifier = Modifier.width(48.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(p.title, style = if (i == 0) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                                     color = if (i == 0) Ink.Text else Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (i == 0) {
+                                    p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                     ProgressLine(p, Modifier.fillMaxWidth().padding(vertical = 6.dp))
                                     p.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                                    // Channels with catch-up: start the current programme from its beginning.
-                                    if (ch.archive && p.start < System.currentTimeMillis()) {
-                                        MainButton(stringResource(R.string.watch_from_start), { onReplay(ch, p) }, Modifier.padding(top = 8.dp), primary = false)
+                                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        // Channels with catch-up: start the current programme from its beginning.
+                                        if (ch.archive && p.start < System.currentTimeMillis()) MainButton(stringResource(R.string.watch_from_start), { onReplay(ch, p) }, primary = false, icon = Sym.Replay)
+                                        MainButton(stringResource(R.string.more_actions), { onActions(ch, p) }, primary = false, icon = Sym.BookmarkAdd)
                                     }
                                 }
                             }
@@ -704,4 +778,43 @@ private fun Guide(
             }
         }
     }
+}
+
+/**
+ * What can be done with one programme: watch it (now, or from the start through the archive), keep it to
+ * watch later, be reminded when it starts, follow the show. A small window in the middle of the screen.
+ */
+@Composable
+fun ProgrammeActions(ch: LiveChannel, a: nl.boschtv.tv.data.db.Airing, onDone: () -> Unit, onWatch: () -> Unit, onReplay: () -> Unit) {
+    val c = nl.boschtv.tv.ui.rememberContainer()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    val p = a
+    val version by c.liveLibrary.version.collectAsState()
+    val saved by produceState(emptyList<nl.boschtv.tv.data.db.LiveSavedEntity>(), version) { value = c.liveLibrary.savedNow() }
+    val reminded by produceState(false, version) { value = c.liveLibrary.reminded().any { it.family == ch.family && it.start == p.start } }
+    val now = System.currentTimeMillis()
+    val live = p.start <= now && p.stop > now
+    val aired = p.stop <= now
+    val inArchive = ch.archive && p.start > now - (ch.copies.maxOf { it.archiveDays }.takeIf { it > 0 } ?: 2) * 86_400_000L
+    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(520.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("${ch.name} · ${dayTime(p.start)} – ${hm(p.stop)}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
+            Text(p.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1) }
+            p.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp)) }
+            val rows = buildList<Pair<String, () -> Unit>> {
+                if (live) add(Texts.get(R.string.watch_now) to onWatch)
+                if ((live || aired) && inArchive) add(Texts.get(if (live) R.string.watch_from_start else R.string.watch) to onReplay)
+                if (!aired) add(Texts.get(if (reminded) R.string.reminder_off else R.string.remind_me) to { scope.launch { c.liveLibrary.toggleReminder(a) }; Unit })
+                if (ch.archive) add(Texts.get(if (c.liveLibrary.isLater(saved, a)) R.string.later_remove else R.string.later_add) to { scope.launch { c.liveLibrary.toggleLater(a) }; Unit })
+                add(Texts.get(if (c.liveLibrary.isFollowed(saved, p.title)) R.string.unfollow else R.string.follow) to { scope.launch { c.liveLibrary.toggleFollow(a) }; Unit })
+            }
+            rows.forEachIndexed { i, (label, go) -> ChoiceRow(label, false, go, if (i == 0) Modifier.focusRequester(first) else Modifier) }
+            if (!live && !aired && !ch.archive) Text(stringResource(R.string.no_archive_note), style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 6.dp))
+            if (aired && !inArchive) Text(stringResource(R.string.no_catchup), style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+    androidx.activity.compose.BackHandler { onDone() }
 }

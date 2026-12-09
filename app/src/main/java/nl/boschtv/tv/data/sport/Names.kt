@@ -1,0 +1,75 @@
+package nl.boschtv.tv.data.sport
+
+import java.text.Normalizer
+
+/** Club names as guides write them: folded for comparing, and the other names a club goes by. */
+object Names {
+    private val marks = Regex("""\p{Mn}+""")
+    private val nonAlnum = Regex("""[^a-z0-9]+""")
+
+    // Letters that are not an accent on a plain letter, so NFD leaves them alone ("Bodø", "Kraków").
+    private val special = mapOf('ø' to "o", 'æ' to "ae", 'œ' to "oe", 'ß' to "ss", 'ł' to "l", 'đ' to "d", 'ı' to "i", 'þ' to "th", 'ð' to "d")
+
+    /** Lower case, no accents, only letters and digits separated by single spaces: "Bodø/Glimt" -> "bodo glimt". */
+    fun fold(s: String): String {
+        val lower = s.lowercase()
+        val plain = if (lower.any { it in special }) buildString { lower.forEach { c -> append(special[c] ?: c) } } else lower
+        return nonAlnum.replace(marks.replace(Normalizer.normalize(plain, Normalizer.Form.NFD), ""), " ").trim()
+    }
+
+    /** Words that say what kind of club it is rather than which one. */
+    val clubWords = setOf(
+        "fc", "cf", "afc", "sc", "ac", "as", "ss", "ssc", "us", "rc", "rcd", "cd", "ud", "sd", "sv", "fk", "nk", "sk", "bk", "if", "ik",
+        "kv", "krc", "vfb", "vfl", "tsg", "rb", "club", "de", "del", "la", "le", "the", "of", "1", "04", "05", "07", "1899", "1909",
+    )
+
+    /** Words several clubs share: on their own they don't say which club ("Real", "United", "Borussia"). */
+    val commonWords = setOf(
+        "real", "city", "united", "town", "sporting", "sport", "borussia", "athletic", "atletico", "olympique", "olympic",
+        "racing", "dynamo", "dinamo", "red", "star", "young", "boys", "union", "saint", "inter", "internacional", "deportivo",
+        "sociedad", "nacional", "rapid", "stade", "jong", "rovers", "wanderers", "albion", "county", "calcio", "milan",
+        "hotspur", "national", "royal", "standard", "eagles", "lions", "academy", "women", "reserves", "under",
+    )
+
+    /** Names guides use that ESPN doesn't, by ESPN's folded name. */
+    private val known = mapOf(
+        "internazionale" to listOf("Inter", "Inter Milan", "Inter Milano"),
+        "atletico madrid" to listOf("Atletico de Madrid", "Atleti"),
+        "bayern munich" to listOf("Bayern Munchen", "Bayern München", "Bayern"),
+        "paris saint germain" to listOf("PSG", "Paris SG"),
+        "manchester united" to listOf("Man Utd", "Man United"),
+        "manchester city" to listOf("Man City"),
+        "tottenham hotspur" to listOf("Spurs", "Tottenham"),
+        "wolverhampton wanderers" to listOf("Wolves"),
+        "red star belgrade" to listOf("Crvena Zvezda", "Crvena zvezda Beograd"),
+        "f c kobenhavn" to listOf("FC Copenhagen", "Copenhagen", "FC København"),
+        "sporting cp" to listOf("Sporting Lisbon", "Sporting Lissabon", "Sporting Portugal"),
+        "borussia monchengladbach" to listOf("Gladbach", "Mönchengladbach"),
+        "ajax amsterdam" to listOf("Ajax"),
+        "psv eindhoven" to listOf("PSV"),
+        "az alkmaar" to listOf("AZ"),
+        "nec nijmegen" to listOf("NEC"),
+        "napoli" to listOf("SSC Napoli"),
+        "juventus" to listOf("Juve"),
+        "olympiacos" to listOf("Olympiakos"),
+        "fenerbahce" to listOf("Fenerbahçe"),
+        "galatasaray" to listOf("Galatasaray SK"),
+        "besiktas" to listOf("Beşiktaş"),
+        "shakhtar donetsk" to listOf("Shakhtar", "Sjachtar Donetsk"),
+        "netherlands" to listOf("Nederland", "Holland", "Oranje", "Niederlande", "Pays-Bas", "Paesi Bassi", "Países Bajos"),
+        "belgium" to listOf("België", "Belgique", "Belgien"),
+        "germany" to listOf("Duitsland", "Deutschland", "Allemagne"),
+        "england" to listOf("Engeland", "Angleterre"),
+        "spain" to listOf("Spanje", "España", "Spanien", "Espagne"),
+        "france" to listOf("Frankrijk", "Frankreich"),
+        "italy" to listOf("Italië", "Italia", "Italien"),
+        "portugal" to listOf("Portugal"),
+    )
+
+    /** Every name of a club worth looking for in a guide: ESPN's names plus the known nicknames, once each. */
+    fun aliases(vararg espn: String?): List<String> {
+        val names = espn.filterNotNull().filter { it.isNotBlank() }
+        val extra = names.flatMap { known[fold(it)].orEmpty() }
+        return (names + extra).distinctBy(::fold)
+    }
+}

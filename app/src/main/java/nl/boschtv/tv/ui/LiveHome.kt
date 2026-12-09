@@ -1,0 +1,612 @@
+package nl.boschtv.tv.ui
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import nl.boschtv.tv.AppContainer
+import nl.boschtv.tv.R
+import nl.boschtv.tv.core.GuideGenre
+import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.data.on
+import nl.boschtv.tv.data.db.Airing
+import nl.boschtv.tv.data.db.ProgrammeEntity
+import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.LiveSport
+import nl.boschtv.tv.data.sport.Sport
+import nl.boschtv.tv.player.LiveBadge
+import nl.boschtv.tv.player.LiveRed
+import nl.boschtv.tv.player.Playback
+import nl.boschtv.tv.player.ProgrammeActions
+import nl.boschtv.tv.player.hm
+import nl.boschtv.tv.player.dayTime
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** One tile on the Live TV page: a channel, a programme, or a match with the channels that show it. */
+sealed interface LiveItem { val key: String }
+data class ChannelTile(val ch: LiveChannel, val now: Airing?) : LiveItem { override val key get() = "c/${ch.family}" }
+data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolean = false) : LiveItem { override val key get() = "p/${a.family}/${a.start}/${a.title}" }
+data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
+data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>)
+
+fun Airing.programme() = ProgrammeEntity(channelId = channelId, start = start, stop = stop, title = title, description = description,
+    subtitle = subtitle, categories = categories, genres = genres, episode = episode, image = image, year = year)
+
+private const val DAY = 86_400_000L
+
+/** The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport. */
+private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<LiveRowData> = withContext(Dispatchers.IO) {
+    val snap = c.live.snapshot()
+    if (snap.all.isEmpty()) return@withContext emptyList()
+    val now = System.currentTimeMillis()
+    val dao = c.db.channels()
+    fun chOf(a: Airing) = snap.byFamily[a.family] ?: snap.of(a.channelId)
+    val onNow = dao.onNow(now).mapNotNull { a -> chOf(a)?.let { it.family to a } }.toMap()
+    fun tile(ch: LiveChannel) = ChannelTile(ch, onNow[ch.family])
+    fun prog(a: Airing, missed: Boolean = false) = ProgrammeTile(a, chOf(a), missed)
+    val clean = GuideGenre.ADULT
+    val rows = ArrayList<LiveRowData>()
+
+    val recent = c.liveLibrary.recentChannels(15).mapNotNull { snap.byFamily[it.family] }
+    if (recent.isNotEmpty()) rows += LiveRowData("continue", Texts.get(R.string.continue_watching), recent.map(::tile))
+
+    val saved = c.liveLibrary.savedNow()
+    val later = saved.filter { it.start > 0 }.sortedBy { it.start }.mapNotNull { s ->
+        val ch = snap.byFamily[s.family] ?: return@mapNotNull null
+        ProgrammeTile(Airing(ch.main.id, s.channelName ?: ch.name, ch.logo, s.family, s.start, s.stop, s.title, s.description, s.subtitle, null, 0, null, s.image, null), ch, missed = s.stop <= now)
+    }
+    if (later.isNotEmpty()) rows += LiveRowData("later", Texts.get(R.string.later_add), later)
+
+    // Shows followed, and shows watched for a while lately: the next time they are on, and what was missed.
+    val followed = saved.filter { it.start == 0L }.map { it.title }
+    val titles = (followed + c.liveLibrary.watchedTitles()).distinctBy { it.lowercase() }.take(60)
+    if (titles.isNotEmpty()) {
+        val daily = GuideGenre.NEWS or GuideGenre.TALK
+        fun wanted(a: Airing) = a.title in followed || !GuideGenre.any(a.genres, daily)
+        val next = dao.airingsOfAll(titles, now, now + 4 * DAY, 300).filter(::wanted).distinctBy { it.title.lowercase() }
+        if (next.isNotEmpty()) rows += LiveRowData("shows", Texts.get(R.string.live_your_shows), next.map { prog(it) })
+        val missed = dao.missed(titles, now, 60).filter(::wanted).distinctBy { it.title.lowercase() + it.start }
+        if (missed.isNotEmpty()) rows += LiveRowData("missed", Texts.get(R.string.live_missed), missed.take(30).map { prog(it, missed = true) })
+    }
+
+    // Popular: what this profile watches most, then the first channels of the list that have something on.
+    val minutes = c.liveLibrary.channelMinutes()
+    val mine = minutes.entries.sortedByDescending { it.value }.mapNotNull { snap.byFamily[it.key] }
+    val popular = (mine + snap.all.filter { it.family in onNow }.take(40)).distinctBy { it.family }.take(24)
+    if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
+
+    val favs = snap.all.filter { it.family in favorites }
+    if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
+
+    // On now, by kind.
+    val nowList = onNow.values.filter { !GuideGenre.any(it.genres, clean) }
+    listOf(
+        "now/film" to (GuideGenre.FILM to R.string.now_films),
+        "now/sport" to ((GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT) to R.string.now_sport),
+        "now/series" to ((GuideGenre.SERIES or GuideGenre.SOAP or GuideGenre.DRAMA or GuideGenre.CRIME or GuideGenre.COMEDY) to R.string.now_series),
+        "now/docs" to ((GuideGenre.DOCUMENTARY or GuideGenre.NATURE or GuideGenre.HISTORY) to R.string.now_docs),
+        "now/kids" to ((GuideGenre.KIDS or GuideGenre.ANIMATION) to R.string.now_kids),
+    ).forEach { (id, kind) ->
+        val (mask, title) = kind
+        val list = nowList.filter { GuideGenre.any(it.genres, mask) && (mask != GuideGenre.FILM || !GuideGenre.any(it.genres, GuideGenre.KIDS)) }.take(30)
+        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
+    }
+
+    // Tonight and tomorrow evening: what to plan for.
+    val zone = ZoneId.systemDefault()
+    fun at(day: LocalDate, h: Int, m: Int = 0) = day.atTime(LocalTime.of(h, m)).atZone(zone).toInstant().toEpochMilli()
+    val today = LocalDate.now(zone)
+    val eveningFrom = maxOf(at(today, 19, 30), now - 10 * 60_000L)
+    val midnight = at(today.plusDays(1), 0)
+    suspend fun evening(id: String, title: Int, mask: Long, from: Long, to: Long) {
+        if (from >= to) return
+        val list = dao.airings(from, to, mask, clean or GuideGenre.NEWS, 80).filter { it.start >= from - 5 * 60_000L }
+            .filter { mask != GuideGenre.FILM || !GuideGenre.any(it.genres, GuideGenre.KIDS) }
+            .distinctBy { it.title.lowercase() }.take(30)
+        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
+    }
+    evening("tonight/film", R.string.tonight_films, GuideGenre.FILM, eveningFrom, midnight)
+    evening("tonight/series", R.string.tonight_series, GuideGenre.SERIES or GuideGenre.DRAMA or GuideGenre.CRIME or GuideGenre.COMEDY, eveningFrom, midnight)
+    val tomorrow = today.plusDays(1)
+    evening("tomorrow/film", R.string.tomorrow_films, GuideGenre.FILM, at(tomorrow, 18), at(tomorrow.plusDays(1), 0))
+    evening("tomorrow/sport", R.string.tomorrow_sport, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT, at(tomorrow, 10), at(tomorrow.plusDays(1), 0))
+
+    // Then every list, as in the channel list.
+    snap.groups.take(30).forEach { g -> if (g.channels.isNotEmpty()) rows += LiveRowData("g/${g.id}", g.name, g.channels.take(60).map(::tile)) }
+    rows
+}
+
+/** Rows kept from the last time, so the page comes up at once when you come back to it. */
+private object LiveRowsCache { var rows: List<LiveRowData>? = null; var sport: List<LiveSport.Match> = emptyList() }
+
+/**
+ * The Live TV page: like Home, with the channel playing in the big picture at the top and rows of
+ * channels, programmes and matches below. Resting on a channel tunes the picture to it; OK goes full
+ * screen, where Back comes back here with the same channel still playing.
+ */
+@Composable
+fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Unit) {
+    val c = rememberContainer()
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val session = c.liveSession
+    val s = session.state
+    val catalogVersion by c.sync.version.collectAsState()
+    val savedVersion by c.liveLibrary.version.collectAsState()
+    val previews by c.prefs.previews.collectAsState(true to true)
+    var rows by remember { mutableStateOf(LiveRowsCache.rows) }
+    var sport by remember { mutableStateOf(LiveRowsCache.sport) }
+    val focused = remember { mutableStateOf<LiveItem?>(null) }
+    var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
+    var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
+    val first = remember { FocusRequester() }
+    val listState = rememberAheadListState(ahead = 260.dp, behind = 260.dp)
+
+    LaunchedEffect(catalogVersion, savedVersion, s.favorites) {
+        val built = buildRows(c, s.favorites)
+        val was = rows == null
+        rows = built; LiveRowsCache.rows = built
+        if (was && active) { delay(60); runCatching { first.requestFocus() } }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            withTimeoutOrNull(10_000) { c.sport.today() }?.let { sport = it; LiveRowsCache.sport = it }
+            delay(60_000)
+        }
+    }
+
+    // The big picture plays the channel while this page is on screen (Settings › previews can switch that off).
+    val playing = previews.first
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(playing, lifecycle) {
+        val host = Any()
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> if (playing) session.attach(host, watching = false)
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> session.detach(host)
+                else -> Unit
+            }
+        }
+        if (playing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) session.attach(host, watching = false)
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); session.detach(host) }
+    }
+    // Full volume belongs to the full screen; here it is a preview, at the preview's volume.
+    var bind by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        session.player.volume = if (previews.second) 0.5f else 0f
+        bind++
+    }
+    LaunchedEffect(playing) { if (playing) { session.player.volume = if (previews.second) 0.5f else 0f; session.start(null) } }
+
+    // Resting on a channel (or a match, or a programme that is on now) tunes the big picture to it.
+    val item = focused.value
+    LaunchedEffect(item?.key, playing) {
+        if (!playing) return@LaunchedEffect
+        val ch = when (item) {
+            is ChannelTile -> item.ch
+            is MatchTile -> item.m.best.channel.takeIf { item.m.event.state == EventState.LIVE || item.m.best.start <= System.currentTimeMillis() }
+            is ProgrammeTile -> item.ch?.takeIf { item.a.start <= System.currentTimeMillis() && item.a.stop > System.currentTimeMillis() }
+            null -> null
+        } ?: return@LaunchedEffect
+        delay(2500)
+        if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
+    }
+
+    fun watch(ch: LiveChannel) = Playback.live(ctx, ch.main.id)
+    fun open(it: LiveItem) {
+        val now = System.currentTimeMillis()
+        when (it) {
+            is ChannelTile -> watch(it.ch)
+            is MatchTile -> if (it.m.versions.size > 1) versionsOf = it.m else watch(it.m.best.channel)
+            is ProgrammeTile -> {
+                val ch = it.ch ?: return
+                when {
+                    it.a.start <= now && it.a.stop > now -> watch(ch)
+                    it.a.stop <= now && ch.archive -> Playback.liveReplay(ctx, ch.main.id, it.a.start)
+                    else -> actions = ch to it.a
+                }
+            }
+        }
+    }
+
+    // Channel numbers typed on the remote go straight to that channel.
+    var digits by remember { mutableStateOf("") }
+    LaunchedEffect(digits) {
+        if (digits.isEmpty()) return@LaunchedEffect
+        delay(1400)
+        val n = digits.toIntOrNull(); digits = ""
+        c.live.snapshot().all.firstOrNull { it.number == n }?.let(::watch)
+    }
+
+    androidx.activity.compose.BackHandler(enabled = active && listState.firstVisibleItemIndex > 0) {
+        scope.launch { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() } }
+    }
+    val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    LaunchedEffect(deep) { onDeep(deep) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
+    val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Ink.Bg).onPreviewKeyEvent { e ->
+        val k = e.nativeKeyEvent
+        if (k.action != android.view.KeyEvent.ACTION_DOWN || actions != null || versionsOf != null) return@onPreviewKeyEvent false
+        when (k.keyCode) {
+            in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 -> { digits = (digits + (k.keyCode - android.view.KeyEvent.KEYCODE_0)).takeLast(4); true }
+            android.view.KeyEvent.KEYCODE_GUIDE -> { s.current?.let { watch(it) }; true }
+            else -> false
+        }
+    }) {
+        LiveHero(item ?: rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind)
+        val railsHeight = maxHeight * 0.485f
+        val list = rows.orEmpty().toMutableList().apply {
+            // Today's sport goes right under Continue watching, when there is any.
+            if (sport.isNotEmpty()) add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), sport.take(20).map(::MatchTile)))
+        }
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
+            when {
+                rows == null -> Unit
+                list.isEmpty() -> Text(stringResource(R.string.no_channels), style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
+                else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize().focusRequester(focus).focusRestorer(first).focusGroup(),
+                        contentPadding = PaddingValues(bottom = railsHeight - 60.dp),
+                    ) {
+                        itemsIndexed(list, key = { _, r -> r.id }) { i, row ->
+                            LiveRow(row, s.current?.family, s.favorites, if (i == 0) first else null,
+                                onFocus = { focused.value = it }, onClick = ::open,
+                                onLongClick = { it2 -> (it2 as? ChannelTile)?.let { t -> scope.launch { c.library.toggleFavorite(t.ch.copies) } } })
+                        }
+                    }
+                }
+            }
+        }
+        if (digits.isNotEmpty()) Text(digits, style = MaterialTheme.typography.displayLarge, color = Ink.Text,
+            modifier = Modifier.align(Alignment.TopEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
+        actions?.let { (ch, a) ->
+            ProgrammeActions(ch, a, onDone = { actions = null }, onWatch = { actions = null; watch(ch) },
+                onReplay = { actions = null; Playback.liveReplay(ctx, ch.main.id, a.start) })
+        }
+        versionsOf?.let { m -> MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) } }
+    }
+}
+
+/** The big area at the top: the channel playing, or the picture of the programme the remote is on, with what it is. */
+@Composable
+private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing: Boolean, compact: Boolean, bind: Int) {
+    val c = rememberContainer()
+    val top by androidx.compose.animation.core.animateDpAsState(if (compact) 26.dp else 84.dp, tween(250), label = "top")
+    val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.665f, tween(250), label = "fade")
+    val now = System.currentTimeMillis()
+    // The picture plays when the item is what is playing (or nothing else is chosen yet); otherwise its image.
+    val itemFamily = when (item) {
+        is ChannelTile -> item.ch.family
+        is MatchTile -> item.m.best.channel.family
+        is ProgrammeTile -> item.ch?.family?.takeIf { item.a.start <= now && item.a.stop > now }
+        null -> s.current?.family
+    }
+    val showVideo = playing && itemFamily != null && itemFamily == s.current?.family && s.replay == null
+    val image = when (item) {
+        is ChannelTile -> item.now?.image
+        is ProgrammeTile -> item.a.image
+        else -> null
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).clipToBounds()) {
+            Crossfade(image, animationSpec = tween(350), label = "liveBackdrop") { url ->
+                if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Box(Modifier.fillMaxSize().background(Ink.Surface))
+            }
+            if (playing) {
+                val alpha by androidx.compose.animation.core.animateFloatAsState(if (showVideo && !s.buffering) 1f else 0f, tween(400), label = "liveVideo")
+                LiveTexture(c.liveSession.player, bind, Modifier.fillMaxSize().alpha(alpha))
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg)))
+
+        Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (item) {
+                is MatchTile -> MatchHero(item.m)
+                else -> {
+                    val (ch, a) = when (item) {
+                        is ChannelTile -> item.ch to item.now
+                        is ProgrammeTile -> item.ch to item.a
+                        else -> s.current to s.programmes.firstOrNull()?.let { p -> s.current?.let { ch -> p.on(ch) } }
+                    }
+                    val live = a != null && a.start <= now && a.stop > now
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (live) LiveBadge()
+                        val eyebrow = listOfNotNull(ch?.let { "${it.number}  ${it.name}" } ?: a?.channelName,
+                            a?.let { "${dayTime(it.start)} – ${hm(it.stop)}" }).joinToString(" · ")
+                        Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+                    }
+                    Text(a?.title ?: ch?.name.orEmpty(), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    MetaLine(listOfNotNull(a?.episode, a?.subtitle, a?.categories?.split('|')?.take(2)?.joinToString(", "), a?.year?.toString()))
+                    if (live && a != null) {
+                        val f = ((now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+                        Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
+                    }
+                    a?.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchHero(m: LiveSport.Match) {
+    val e = m.event
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (e.state == EventState.LIVE) LiveBadge()
+        Text(listOf(e.leagueName, m.best.channel.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+    }
+    if (e.sport == Sport.SOCCER && e.home != null && e.away != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Crest(e.home.logo, 56)
+            Text(scoreLine(m), style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 1)
+            Crest(e.away.logo, 56)
+        }
+        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    } else {
+        Text(e.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top -> Text(top.take(3).joinToString("   ") { "${it.position}. ${it.shortName}" }, style = MaterialTheme.typography.titleMedium, color = Ink.Soft) }
+    }
+    MetaLine(listOfNotNull(
+        when (e.state) { EventState.LIVE -> e.clock; EventState.PRE -> dayTime(e.start); EventState.DONE -> Texts.get(R.string.match_done) },
+        m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) },
+    ))
+    Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.channel.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+fun scoreLine(m: LiveSport.Match): String {
+    val e = m.event
+    return if (e.state == EventState.PRE) hm(e.start) else "${e.home?.score ?: 0} – ${e.away?.score ?: 0}"
+}
+
+/** "Nederlands", "English": the language a version is commentated in, in the viewer's own words. */
+fun languageName(code: String?): String? = code?.let {
+    val l = java.util.Locale.forLanguageTag(it)
+    "(" + l.getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar(Char::uppercase) + (if (l.country.isNotEmpty()) " " + l.country else "") + ")"
+}
+
+@Composable
+private fun Crest(url: String?, size: Int) {
+    if (url != null) AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp))
+    else Box(Modifier.size(size.dp))
+}
+
+@Composable
+private fun LiveRow(row: LiveRowData, playing: String?, favorites: Set<String>, firstFocus: FocusRequester?, onFocus: (LiveItem) -> Unit, onClick: (LiveItem) -> Unit, onLongClick: (LiveItem) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = ROW_PAD_BOTTOM.dp)) {
+        Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
+            Text(row.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
+        }
+        val inner = remember { FocusRequester() }
+        LazyRow(
+            Modifier.fillMaxWidth().padding(top = ROW_PAD_TOP.dp).focusRestorer(inner).focusGroup(),
+            contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            itemsIndexed(row.items, key = { _, it -> it.key }) { i, it ->
+                val m = Modifier.then(if (i == 0) Modifier.focusRequester(inner) else Modifier).then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+                LiveTile(it, playing, favorites, m, { onFocus(it) }, { onClick(it) }, { onLongClick(it) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val now = System.currentTimeMillis()
+    Column(Modifier.width(WIDE_W)) {
+        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false) {
+            Box(Modifier.fillMaxSize().background(Ink.Surface)) {
+                when (item) {
+                    is ChannelTile -> {
+                        item.now?.image?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.55f)) }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+                        if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit,
+                            modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp))
+                        else Text(item.ch.name, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                        Text("${item.ch.number}", style = MaterialTheme.typography.labelLarge, color = Ink.Text, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                        if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                        else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
+                        item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
+                    }
+                    is ProgrammeTile -> {
+                        val a = item.a
+                        val img = a.image
+                        if (img != null) AsyncImage(img, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else if (!a.logo.isNullOrBlank()) AsyncImage(a.logo, a.channelName, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp).alpha(0.8f))
+                        val live = a.start <= now && a.stop > now
+                        Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                            when {
+                                live -> LiveBadge()
+                                item.missed -> nl.boschtv.tv.player.Tag(Texts.get(R.string.watch_back))
+                                else -> nl.boschtv.tv.player.Tag(dayTime(a.start))
+                            }
+                        }
+                        if (img != null && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
+                        if (live) Progress(a, Modifier.align(Alignment.BottomStart))
+                    }
+                    is MatchTile -> {
+                        val e = item.m.event
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF14354F), Color(0xFF1B1446)))))
+                        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            if (e.sport == Sport.SOCCER) {
+                                Crest(e.home?.logo, 48)
+                                Text(scoreLine(item.m), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
+                                Crest(e.away?.logo, 48)
+                            } else Text("F1", style = MaterialTheme.typography.displaySmall, color = LiveRed)
+                        }
+                        Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                            if (e.state == EventState.LIVE) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                LiveBadge(); if (e.clock.isNotBlank()) nl.boschtv.tv.player.Tag(e.clock)
+                            } else nl.boschtv.tv.player.Tag(e.leagueName)
+                        }
+                    }
+                }
+            }
+        }
+        val (title, line) = when (item) {
+            is ChannelTile -> item.ch.name to item.now?.title
+            is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
+            is MatchTile -> item.m.event.title to listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) }).joinToString(" · ")
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+        if (!line.isNullOrBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Progress(a: Airing, modifier: Modifier) {
+    val f = ((System.currentTimeMillis() - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0.03f, 1f)
+    Box(modifier.padding(start = 10.dp, end = 10.dp, bottom = 9.dp).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF), CircleShape)) {
+        Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Text, CircleShape))
+    }
+}
+
+/** One match on several channels: which one to watch, the viewer's own language first. */
+@Composable
+fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Version) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(520.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(m.event.leagueName.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
+            Text(m.event.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp))
+            m.versions.forEachIndexed { i, v ->
+                ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier,
+                    detail = listOfNotNull(languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
+            }
+        }
+    }
+    androidx.activity.compose.BackHandler { onDone() }
+}
+
+/**
+ * A programme you asked to be reminded of is about to start: says so, with Watch at hand. Checked every
+ * half minute while the app is open; works on any page that shows it.
+ */
+@Composable
+fun ReminderPrompt(onWatch: (LiveChannel) -> Unit) {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    var due by remember { mutableStateOf<Pair<nl.boschtv.tv.data.db.ReminderEntity, LiveChannel>?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (due == null) {
+                val r = runCatching { c.liveLibrary.dueReminders(60_000L) }.getOrDefault(emptyList()).firstOrNull()
+                val ch = r?.let { c.live.snapshot().byFamily[it.family] }
+                if (r != null && ch != null) due = r to ch else if (r != null) c.liveLibrary.dismissReminder(r)
+            }
+            delay(30_000)
+        }
+    }
+    val (r, ch) = due ?: return
+    val first = remember(r) { FocusRequester() }
+    LaunchedEffect(r) { delay(120); runCatching { first.requestFocus() } }
+    fun done() { scope.launch { c.liveLibrary.dismissReminder(r) }; due = null }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+        Column(Modifier.padding(40.dp).width(440.dp).clip(RoundedCornerShape(20.dp)).background(Ink.SurfaceHi).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.reminder_now, hm(r.start)).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
+            Text(r.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(ch.name, style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+                MainButton(stringResource(R.string.watch_now), { done(); onWatch(ch) }, Modifier.focusRequester(first), icon = Sym.PlayArrow)
+                MainButton(stringResource(R.string.dismiss), { done() }, primary = false)
+            }
+        }
+    }
+    androidx.activity.compose.BackHandler { done() }
+}
+
+/**
+ * The live picture on a TextureView, filling its area (cropping what falls outside). A texture, not a
+ * surface: it fades with the page, and is handed back to the player each time the page shows again
+ * ([bind]), after the full screen had the picture.
+ */
+@Composable
+private fun LiveTexture(player: androidx.media3.exoplayer.ExoPlayer, bind: Int, modifier: Modifier) {
+    var size by remember { mutableStateOf(player.videoSize) }
+    androidx.compose.runtime.DisposableEffect(player) {
+        val l = object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) { size = videoSize }
+        }
+        player.addListener(l)
+        onDispose { player.removeListener(l) }
+    }
+    fun fit(tv: android.view.TextureView) {
+        val w = tv.width.toFloat(); val h = tv.height.toFloat()
+        val vw = size.width * size.pixelWidthHeightRatio; val vh = size.height.toFloat()
+        if (w <= 0 || h <= 0 || vw <= 0 || vh <= 0) return
+        val scale = maxOf(w / vw, h / vh)
+        tv.setTransform(android.graphics.Matrix().apply { setScale(vw * scale / w, vh * scale / h, w / 2, h / 2) })
+    }
+    AndroidView(
+        factory = { ctx -> android.view.TextureView(ctx).also { tv ->
+            tv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> fit(v as android.view.TextureView) }
+        } },
+        update = { tv ->
+            if (tv.tag != bind) { tv.tag = bind; player.setVideoTextureView(tv) }
+            fit(tv)
+        },
+        onRelease = { tv -> player.clearVideoTextureView(tv) },
+        modifier = modifier.clipToBounds(),
+    )
+}
