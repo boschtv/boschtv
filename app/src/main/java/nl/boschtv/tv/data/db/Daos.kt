@@ -122,6 +122,10 @@ interface CatalogDao {
 
 @Dao
 interface ChannelDao {
+    /** What each channel shows from [from] to [to], as GuideGenre bits per programme: what kind of channel it is. */
+    @Query("SELECT channelId, genres FROM programmes WHERE stop > :from AND start < :to")
+    suspend fun genresBetween(from: Long, to: Long): List<ChannelGenres>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChannels(items: List<ChannelEntity>)
     @Query("DELETE FROM channels WHERE gen != :gen") suspend fun pruneChannels(gen: Long)
     @Query("DELETE FROM channel_groups") suspend fun clearGroups()

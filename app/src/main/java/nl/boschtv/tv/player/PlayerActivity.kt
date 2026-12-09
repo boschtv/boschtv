@@ -118,6 +118,13 @@ class VodUi {
     var segments by mutableStateOf<nl.boschtv.tv.data.Segments?>(null)
     /** Any key during the credits countdown keeps you in the credits. */
     var stayInCredits by mutableStateOf(false)
+    /**
+     * The next episode is being opened: the old one's end is still in the player for a moment, while [next]
+     * already names the episode after that. Nothing about "next" shows until the new one is loaded.
+     */
+    var switching by mutableStateOf(false)
+    /** The remote is on "Keep watching" under the next-episode card: OK presses that, not the card. */
+    var onKeep by mutableStateOf(false)
     /** What the film or episode is about; shown while paused. */
     var plot by mutableStateOf<String?>(null)
     /** The title's own picture, in front of the black screen until the film's first picture is there. */
@@ -155,8 +162,8 @@ class VodUi {
             return null
         }
     val creditsAt get() = segments?.creditsAt
-    val inCredits get() = next != null && creditsAt?.let { position >= it } == true
-    val nearEnd get() = next != null && duration > 0 && (inCredits || duration - position < AUTO_NEXT_MS)
+    val inCredits get() = !switching && next != null && creditsAt?.let { position >= it } == true
+    val nearEnd get() = !switching && next != null && duration > 0 && (inCredits || duration - position < AUTO_NEXT_MS)
     /** Seconds until the next episode starts by itself. */
     val nextIn: Int get() = if (inCredits && !stayInCredits) ((AUTO_NEXT_MS - (position - creditsAt!!)) / 1000).toInt().coerceAtLeast(0)
         else ((duration - position) / 1000).toInt().coerceAtLeast(0)
@@ -298,7 +305,7 @@ class PlayerActivity : ComponentActivity() {
                 if (released || !onScreen) continue
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) { save(); finishAffinity(); continue }
-                if (ui.stillWatching) continue
+                if (ui.stillWatching || ui.switching) continue
                 ui.position = player.currentPosition.coerceAtLeast(0)
                 ui.duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
                 // A skip button is "fresh" for a few seconds from the moment its intro or recap begins.
@@ -515,6 +522,7 @@ class PlayerActivity : ComponentActivity() {
         retries = 0; ui.error = null; settled = false
         player.setMediaItem(Playback.item(url, ui.title, ui.subtitle), positionMs.coerceAtLeast(0))
         player.prepare()
+        ui.position = positionMs.coerceAtLeast(0); ui.duration = 0; ui.switching = false
         player.playWhenReady = true
         show()
     }
@@ -547,7 +555,9 @@ class PlayerActivity : ComponentActivity() {
 
     private fun playNext() {
         val n = ui.next ?: return
+        if (ui.switching) return
         save(ended = true)
+        ui.switching = true; ui.visible = false
         lifecycleScope.launch { startEpisode(n, 0) }
     }
 
@@ -676,7 +686,7 @@ class PlayerActivity : ComponentActivity() {
             val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
             when {
                 ok && floating is Floating.Skip -> { player.seekTo(floating.to); ui.position = floating.to; return true }
-                ok && floating is Floating.Next -> { playNext(); return true }
+                ok && floating is Floating.Next && !ui.onKeep -> { playNext(); return true }
                 event.keyCode == KeyEvent.KEYCODE_BACK && floating is Floating.Next -> { ui.stayInCredits = true; return true }
             }
         }
@@ -686,6 +696,8 @@ class PlayerActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
             show(); return true
         }
+        val arrow = event.keyCode in setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+        if (floating is Floating.Next && !wasVisible && arrow) return super.dispatchKeyEvent(event)
         if (ui.inCredits) ui.stayInCredits = true
         when (event.keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { toggle(); return true }
@@ -858,6 +870,9 @@ private fun VodScreen(
                     val n = ui.next
                     if (n != null) NextCard(n, n.image ?: ui.seriesImage, shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
                     else OverPicture(stringResource(R.string.next_episode), shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
+                    // The credits were guessed too early, or you want to see them: stay in this episode.
+                    MainButton(stringResource(R.string.keep_watching_this), { ui.stayInCredits = true; ui.onKeep = false },
+                        Modifier.padding(top = 10.dp).onFocusChanged { ui.onKeep = it.isFocused }, primary = false)
                 }
                 null -> Unit
             }

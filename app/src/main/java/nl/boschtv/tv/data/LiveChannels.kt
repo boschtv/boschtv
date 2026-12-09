@@ -5,7 +5,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import nl.boschtv.tv.R
 import nl.boschtv.tv.core.ChannelCopies
+import nl.boschtv.tv.core.ChannelKind
+import nl.boschtv.tv.core.ChannelKinds
+import nl.boschtv.tv.core.Lang
+import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ChannelSettingEntity
@@ -30,7 +36,10 @@ data class LiveChannel(
     fun has(id: Long) = copies.any { it.id == id }
 }
 
-/** A group of the channel list ("Sport", "Kids"), with its channels each once. Groups that differ only in quality are one. */
+/**
+ * A category of the channel list: the app's own ("Sport", "Kids", "Belgian channels"), never the provider's
+ * lists, which are packages and qualities ("Nederland Ultra", "Basis TV+"). Every channel is in one.
+ */
 data class LiveGroup(val id: String, val name: String, val channels: List<LiveChannel>)
 
 /** One version of a channel in the choice of versions: the copy and what to call it. */
@@ -41,7 +50,7 @@ data class ChannelVersion(val copy: ChannelEntity, val label: String, val tier: 
  * catalog update, and kept in memory: a list of thousands of channels is merged in well under a second,
  * but not on every key press.
  */
-class LiveChannels(private val context: Context, private val db: AppDatabase, private val user: UserDatabase) {
+class LiveChannels(private val context: Context, private val db: AppDatabase, private val user: UserDatabase, private val prefs: Prefs) {
     class Snapshot(val all: List<LiveChannel>, val groups: List<LiveGroup>) {
         val byFamily: Map<String, LiveChannel> = all.associateBy { it.family }
         private val byId: Map<Long, LiveChannel> = buildMap { all.forEach { ch -> ch.copies.forEach { put(it.id, ch) } } }
@@ -62,32 +71,69 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
 
     private suspend fun build(): Snapshot {
         val dao = db.channels()
-        val groupRows = dao.groups()
+        val groupNames = dao.groups().associate { it.id to it.name }
         val channels = dao.all()
-        // "NEDERLAND HD" and "NEDERLAND 4K" are one group; an empty name after that ("4K") keeps its own.
-        val groupKey = groupRows.associate { g -> g.id to (ChannelCopies.key(g.name).ifBlank { g.id }) }
-        val groupName = LinkedHashMap<String, String>()
-        groupRows.forEach { g -> groupName.putIfAbsent(groupKey.getValue(g.id), ChannelCopies.base(g.name)) }
         val families = LinkedHashMap<String, MutableList<ChannelEntity>>()
         for (ch in channels) families.getOrPut(familyOf(ch)) { ArrayList() } += ch
+        // What every channel shows over the next day, from the guide: what kind of channel it is.
+        val now = System.currentTimeMillis()
+        val guide = HashMap<Long, MutableList<Long>>()
+        runCatching { dao.genresBetween(now, now + 24 * 3600_000L) }.getOrDefault(emptyList())
+            .forEach { guide.getOrPut(it.channelId) { ArrayList() } += it.genres }
         var n = 0
+        val kinds = HashMap<String, ChannelKind>()
         val all = families.map { (family, copies) ->
             // The name as the best-labelled copy writes it, without what only one copy says.
             val named = copies.maxByOrNull { ChannelCopies.quality(it.name).score } ?: copies.first()
+            val name = ChannelCopies.base(named.name)
+            kinds[family] = ChannelKinds.of(name, copies.mapNotNull { groupNames[it.groupId] }.distinct(),
+                copies.map { guide[it.id].orEmpty() }.maxByOrNull { it.size }.orEmpty())
             LiveChannel(
                 family = family,
-                name = ChannelCopies.base(named.name),
+                name = name,
                 logo = copies.firstNotNullOfOrNull { it.logo?.takeIf { l -> l.isNotBlank() } },
                 copies = copies,
                 number = ++n,
-                groups = copies.mapNotNull { groupKey[it.groupId] }.distinct(),
+                groups = emptyList(),
             )
         }
-        val inGroup = LinkedHashMap<String, MutableList<LiveChannel>>()
-        groupName.keys.forEach { inGroup[it] = ArrayList() }
-        for (ch in all) for (g in ch.groups) inGroup[g]?.add(ch)
-        val groups = inGroup.filter { it.value.isNotEmpty() }.map { (id, list) -> LiveGroup(id, groupName[id] ?: id, list) }
-        return Snapshot(all, groups)
+        val home = runCatching { prefs.content().home }.getOrDefault(Language.DUTCH)
+        val categoryOf = all.associate { it.family to Category.of(kinds.getValue(it.family), langOf(it.family)) }
+        val byCategory = LinkedHashMap<Category, MutableList<LiveChannel>>()
+        Category.entries.forEach { byCategory[it] = ArrayList() }
+        for (ch in all) byCategory.getValue(categoryOf.getValue(ch.family)) += ch
+        // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your own
+        // language first: the number keys find the same channel whatever order the provider lists them in.
+        val ordered = byCategory.entries.flatMap { (cat, list) ->
+            list.sortedWith(compareBy<LiveChannel>({ if (cat == Category.GENERAL) ChannelKinds.dutchNumber(it.name) ?: Int.MAX_VALUE else Int.MAX_VALUE }, { langOf(it.family).ordinal }))
+        }
+        val numbered = ordered.mapIndexed { i, ch -> ch.copy(number = i + 1) }.associateBy { it.family }
+        val groups = byCategory.filter { it.value.isNotEmpty() }.map { (cat, list) ->
+            LiveGroup(cat.id, cat.label(home), list.map { numbered.getValue(it.family) }.sortedBy { it.number })
+        }
+        return Snapshot(ordered.map { numbered.getValue(it.family) }, groups)
+    }
+
+    private fun langOf(family: String) = family.substringBefore('/').toIntOrNull()?.let { Lang.entries.getOrNull(it) } ?: Lang.OTHER
+
+    /** The channel list's categories, in the order shown. */
+    enum class Category(val label: Int) {
+        GENERAL(R.string.cat_general), SPORT(R.string.cat_sport), FILMS(R.string.cat_films), SERIES(R.string.cat_series),
+        KIDS(R.string.cat_kids), DOCS(R.string.cat_docs), NEWS(R.string.cat_news), MUSIC(R.string.cat_music),
+        REGIONAL(R.string.cat_belgium), ENGLISH(R.string.cat_english), OTHER(R.string.cat_other), EVENTS(R.string.cat_events);
+
+        val id get() = "k/$name"
+        fun label(home: Language): String =
+            if (this == REGIONAL && home == Language.FLEMISH) Texts.get(R.string.cat_netherlands) else Texts.get(label)
+
+        companion object {
+            /** A channel of everything in another language goes under that language; a sport channel is sport in any. */
+            fun of(kind: ChannelKind, lang: Lang): Category = when (kind) {
+                ChannelKind.GENERAL -> when (lang) { Lang.HOME -> GENERAL; Lang.REGIONAL -> REGIONAL; Lang.EN -> ENGLISH; Lang.OTHER -> OTHER }
+                ChannelKind.SPORT -> SPORT; ChannelKind.FILMS -> FILMS; ChannelKind.SERIES -> SERIES; ChannelKind.KIDS -> KIDS
+                ChannelKind.DOCS -> DOCS; ChannelKind.NEWS -> NEWS; ChannelKind.MUSIC -> MUSIC; ChannelKind.EVENTS -> EVENTS
+            }
+        }
     }
 
     /** What the catalog says, or for one from before families were kept, worked out from the name. */
@@ -124,6 +170,10 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
         val first = chosen?.let { c -> ordered.firstOrNull { it.label == c } }
         return if (first == null) ordered else listOf(first) + (ordered - first)
     }
+
+    /** The version that plays when nothing was chosen: the best this screen shows (what the channel list tags it with). */
+    fun playsFirst(ch: LiveChannel): ChannelVersion =
+        ChannelCopies.order(ch.copies.map { ChannelVersion(it, label(it), ChannelCopies.quality(it.name).tier) }, { it.copy.name }, screenTier).first()
 
     /** The versions as they are offered to choose from: best first. */
     fun offered(ch: LiveChannel): List<ChannelVersion> =

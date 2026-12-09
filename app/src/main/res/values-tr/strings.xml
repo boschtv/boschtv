@@ -153,7 +153,7 @@
     <string name="from_start_banner">Baştan  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 saniye atla  ·  OK duraklat  ·  Geri = canlı</string>
     <string name="up_next">Sıradaki  %1$s  %2$s</string>
-    <string name="live_keys">OK  kanallar    OK basılı  ayarlar    ▶  rehber    ▲▼  kanal değiştir</string>
+    <string name="live_keys">OK  duraklat    OK basılı  ayarlar    ◀  kanallar    ▶  rehber    ▲▼  kanal değiştir</string>
     <string name="tv_guide">TV rehberi</string>
     <string name="no_favorites">Henüz favori yok. Eklemek için bir kanalda OK tuşunu basılı tutun.</string>
     <string name="no_channels_list">Bu listede kanal yok.</string>
@@ -376,7 +376,7 @@
     <string name="size_zoom">Yakınlaştır</string>
     <string name="size_zoom_detail">Ekranı doldurur, kenarları keser</string>
     <string name="version_moved">%1$s sürümüne geçildi: diğer sürüm takılıyordu</string>
-    <string name="no_subtitles">Bu kanalda altyazı yok</string>
+    <string name="no_subtitles">Açılacak altyazı yok: birçok kanal altyazıyı görüntünün içinde gösterir</string>
     <string name="today">Bugün</string>
     <string name="ok_options">OK  hatırlat, kaydet veya takip et</string>
     <string name="sound">Ses</string>
@@ -423,4 +423,39 @@
     <string name="watch_back">Geri izle</string>
     <string name="reminder_now">%1$s\'de başlıyor</string>
     <string name="dismiss">Kapat</string>
+    <string name="cat_general">Genel</string>
+    <string name="cat_sport">Spor</string>
+    <string name="cat_films">Filmler</string>
+    <string name="cat_series">Dizi &amp; eğlence</string>
+    <string name="cat_kids">Çocuk</string>
+    <string name="cat_docs">Belgesel &amp; doğa</string>
+    <string name="cat_news">Haberler</string>
+    <string name="cat_music">Müzik &amp; radyo</string>
+    <string name="cat_belgium">Belçika kanalları</string>
+    <string name="cat_netherlands">Hollanda kanalları</string>
+    <string name="cat_english">İngilizce kanallar</string>
+    <string name="cat_other">Diğer diller</string>
+    <string name="cat_events">Etkinlikler</string>
+    <string name="sound_original">Orijinal ses</string>
+    <string name="films_comedy">Komedi filmleri</string>
+    <string name="films_action">Aksiyon filmleri</string>
+    <string name="films_drama">Dram</string>
+    <string name="films_thriller">Gerilim &amp; suç</string>
+    <string name="films_romance">Romantik</string>
+    <string name="films_horror">Korku</string>
+    <string name="films_fantasy">Fantastik &amp; bilimkurgu</string>
+    <string name="films_family">Aile filmleri</string>
+    <string name="now_news">Şimdi haberler</string>
+    <string name="series_on_tv">TV\'de diziler</string>
+    <string name="docs_on_tv">Belgeseller</string>
+    <string name="kids_on_tv">Çocuklar için</string>
+    <string name="reality_on_tv">Realite</string>
+    <string name="music_on_tv">Müzik</string>
+    <string name="watch_in_library">Kütüphanenden şimdi izle</string>
+    <string name="when_on">Ne zaman yayında</string>
+    <string name="about_programme">Bu program hakkında</string>
+    <string name="keep_watching_this">Bu bölümü izlemeye devam et</string>
+    <string name="live_browse">Televizyondaki her şey</string>
+    <string name="guide_shortcut_line">Her kanal, saat saat</string>
+    <string name="channels_shortcut_line">Kategoriye göre, favorilerle</string>
 </resources>

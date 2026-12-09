@@ -61,6 +61,8 @@ import nl.boschtv.tv.AppContainer
 import nl.boschtv.tv.R
 import nl.boschtv.tv.core.GuideGenre
 import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.data.LiveChannels
+import nl.boschtv.tv.data.LiveArt
 import nl.boschtv.tv.data.on
 import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ProgrammeEntity
@@ -70,7 +72,6 @@ import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
 import nl.boschtv.tv.player.Playback
-import nl.boschtv.tv.player.ProgrammeActions
 import nl.boschtv.tv.player.hm
 import nl.boschtv.tv.player.dayTime
 import java.time.LocalDate
@@ -80,9 +81,12 @@ import java.time.ZoneId
 /** One tile on the Live TV page: a channel, a programme, or a match with the channels that show it. */
 sealed interface LiveItem { val key: String }
 data class ChannelTile(val ch: LiveChannel, val now: Airing?) : LiveItem { override val key get() = "c/${ch.family}" }
-data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolean = false) : LiveItem { override val key get() = "p/${a.family}/${a.start}/${a.title}" }
+data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolean = false, val art: LiveArt.Art? = null) : LiveItem { override val key get() = "p/${a.family}/${a.start}/${a.title}" }
 data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
-data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>)
+/** The way into the whole TV guide, or the full channel list: the page itself only shows a selection. */
+data class ShortcutTile(val guide: Boolean) : LiveItem { override val key get() = if (guide) "s/guide" else "s/channels" }
+/** [posters]: a row of films, shown as posters as on the film pages. */
+data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false)
 
 fun Airing.programme() = ProgrammeEntity(channelId = channelId, start = start, stop = stop, title = title, description = description,
     subtitle = subtitle, categories = categories, genres = genres, episode = episode, image = image, year = year)
@@ -102,7 +106,9 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     val clean = GuideGenre.ADULT
     val rows = ArrayList<LiveRowData>()
 
-    val recent = c.liveLibrary.recentChannels(15).mapNotNull { snap.byFamily[it.family] }
+    // The channel watched last comes first, also before it is in the history.
+    val last = (c.liveSession.state.current?.family ?: c.prefs.lastFamily())?.let { snap.byFamily[it] }
+    val recent = (listOfNotNull(last) + c.liveLibrary.recentChannels(15).mapNotNull { snap.byFamily[it.family] }).distinctBy { it.family }
     if (recent.isNotEmpty()) rows += LiveRowData("continue", Texts.get(R.string.continue_watching), recent.map(::tile))
 
     val saved = c.liveLibrary.savedNow()
@@ -124,50 +130,70 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
         if (missed.isNotEmpty()) rows += LiveRowData("missed", Texts.get(R.string.live_missed), missed.take(30).map { prog(it, missed = true) })
     }
 
-    // Popular: what this profile watches most, then the first channels of the list that have something on.
+    val zone = ZoneId.systemDefault()
+    fun at(day: LocalDate, h: Int, m: Int = 0) = day.atTime(LocalTime.of(h, m)).atZone(zone).toInstant().toEpochMilli()
+    val today = LocalDate.now(zone)
+    val nightOver = at(today.plusDays(1), 3)
+    val tomorrowOver = at(today.plusDays(2), 0)
+    val soon = now - 10 * 60_000L
+
+    // Films from now to the end of tomorrow, with posters and ratings from your library or TMDB.
+    val films = dao.airings(soon, tomorrowOver, GuideGenre.FILM, clean or GuideGenre.NEWS, 500)
+        .filter { it.start >= soon || it.stop > now + 30 * 60_000L }.distinctBy { it.title.lowercase() + it.start }
+    fun film(a: Airing) = ProgrammeTile(a, chOf(a), art = c.liveArt.of(a))
+    // Tonight, best rated first: what to watch this evening.
+    val tonight = films.filter { it.start < nightOver && !GuideGenre.any(it.genres, GuideGenre.KIDS) }.distinctBy { it.title.lowercase() }
+        .sortedByDescending { c.liveArt.of(it)?.rating ?: 0.0 }
+    if (tonight.size >= 3) rows += LiveRowData("films/tonight", Texts.get(R.string.tonight_films), tonight.take(30).map(::film), posters = true)
+    // By genre, in time order: now, tonight, tomorrow.
+    listOf(
+        GuideGenre.COMEDY to R.string.films_comedy, GuideGenre.ACTION to R.string.films_action, GuideGenre.DRAMA to R.string.films_drama,
+        GuideGenre.CRIME to R.string.films_thriller, GuideGenre.ROMANCE to R.string.films_romance, GuideGenre.HORROR to R.string.films_horror,
+        GuideGenre.FANTASY to R.string.films_fantasy, (GuideGenre.KIDS or GuideGenre.ANIMATION) to R.string.films_family,
+    ).forEach { (mask, title) ->
+        val list = films.filter { GuideGenre.any(it.genres, mask) }.distinctBy { it.title.lowercase() }
+        if (list.size >= 3) rows += LiveRowData("films/$mask", Texts.get(title), list.take(30).map(::film), posters = true)
+    }
+
+    // Sport on now (the matches are in their own row above), and what else is on, by kind.
+    val nowList = onNow.values.filter { !GuideGenre.any(it.genres, clean) }
+    fun nowRow(id: String, title: Int, mask: Long) {
+        val list = nowList.filter { GuideGenre.any(it.genres, mask) && !GuideGenre.any(it.genres, GuideGenre.FILM) }.take(30)
+        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
+    }
+    nowRow("now/sport", R.string.now_sport, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT)
+    nowRow("now/news", R.string.now_news, GuideGenre.NEWS)
+    // From now to the end of tomorrow, in time order, each title once.
+    suspend fun ahead(id: String, title: Int, mask: Long, without: Long, to: Long = tomorrowOver) {
+        val list = dao.airings(soon, to, mask, clean or without, 300).filter { it.stop > now }.distinctBy { it.title.lowercase() }.take(30)
+        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
+    }
+    ahead("tv/series", R.string.series_on_tv, GuideGenre.SERIES or GuideGenre.SOAP, GuideGenre.FILM or GuideGenre.KIDS or GuideGenre.NEWS)
+    ahead("tv/docs", R.string.docs_on_tv, GuideGenre.DOCUMENTARY or GuideGenre.NATURE or GuideGenre.HISTORY, GuideGenre.FILM or GuideGenre.KIDS)
+    ahead("tv/kids", R.string.kids_on_tv, GuideGenre.KIDS or GuideGenre.ANIMATION, GuideGenre.FILM, to = nightOver)
+    ahead("tv/reality", R.string.reality_on_tv, GuideGenre.REALITY, GuideGenre.FILM or GuideGenre.KIDS)
+    ahead("tv/music", R.string.music_on_tv, GuideGenre.MUSIC, GuideGenre.FILM or GuideGenre.KIDS)
+    run {
+        val from = at(today.plusDays(1), 6)
+        val list = dao.airings(from, tomorrowOver, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT, clean or GuideGenre.NEWS, 300)
+            .filter { it.start >= from }.distinctBy { it.title.lowercase() }.take(30)
+        if (list.size >= 3) rows += LiveRowData("tomorrow/sport", Texts.get(R.string.tomorrow_sport), list.map { prog(it) })
+    }
+
+    val favs = snap.all.filter { it.family in favorites }
+    if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
+    // Popular: what this profile watches most, then the first channels (NPO 1, RTL 4 ...) that have something on.
     val minutes = c.liveLibrary.channelMinutes()
     val mine = minutes.entries.sortedByDescending { it.value }.mapNotNull { snap.byFamily[it.key] }
     val popular = (mine + snap.all.filter { it.family in onNow }.take(40)).distinctBy { it.family }.take(24)
     if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
 
-    val favs = snap.all.filter { it.family in favorites }
-    if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
-
-    // On now, by kind.
-    val nowList = onNow.values.filter { !GuideGenre.any(it.genres, clean) }
-    listOf(
-        "now/film" to (GuideGenre.FILM to R.string.now_films),
-        "now/sport" to ((GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT) to R.string.now_sport),
-        "now/series" to ((GuideGenre.SERIES or GuideGenre.SOAP or GuideGenre.DRAMA or GuideGenre.CRIME or GuideGenre.COMEDY) to R.string.now_series),
-        "now/docs" to ((GuideGenre.DOCUMENTARY or GuideGenre.NATURE or GuideGenre.HISTORY) to R.string.now_docs),
-        "now/kids" to ((GuideGenre.KIDS or GuideGenre.ANIMATION) to R.string.now_kids),
-    ).forEach { (id, kind) ->
-        val (mask, title) = kind
-        val list = nowList.filter { GuideGenre.any(it.genres, mask) && (mask != GuideGenre.FILM || !GuideGenre.any(it.genres, GuideGenre.KIDS)) }.take(30)
-        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
+    // Then the channel categories (the app's own, as in the channel list). Event channels only while an
+    // event is on: the rest of the time they are empty placeholders.
+    snap.groups.forEach { g ->
+        val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
+        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", g.name, tiles.take(60))
     }
-
-    // Tonight and tomorrow evening: what to plan for.
-    val zone = ZoneId.systemDefault()
-    fun at(day: LocalDate, h: Int, m: Int = 0) = day.atTime(LocalTime.of(h, m)).atZone(zone).toInstant().toEpochMilli()
-    val today = LocalDate.now(zone)
-    val eveningFrom = maxOf(at(today, 19, 30), now - 10 * 60_000L)
-    val midnight = at(today.plusDays(1), 0)
-    suspend fun evening(id: String, title: Int, mask: Long, from: Long, to: Long) {
-        if (from >= to) return
-        val list = dao.airings(from, to, mask, clean or GuideGenre.NEWS, 80).filter { it.start >= from - 5 * 60_000L }
-            .filter { mask != GuideGenre.FILM || !GuideGenre.any(it.genres, GuideGenre.KIDS) }
-            .distinctBy { it.title.lowercase() }.take(30)
-        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
-    }
-    evening("tonight/film", R.string.tonight_films, GuideGenre.FILM, eveningFrom, midnight)
-    evening("tonight/series", R.string.tonight_series, GuideGenre.SERIES or GuideGenre.DRAMA or GuideGenre.CRIME or GuideGenre.COMEDY, eveningFrom, midnight)
-    val tomorrow = today.plusDays(1)
-    evening("tomorrow/film", R.string.tomorrow_films, GuideGenre.FILM, at(tomorrow, 18), at(tomorrow.plusDays(1), 0))
-    evening("tomorrow/sport", R.string.tomorrow_sport, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT, at(tomorrow, 10), at(tomorrow.plusDays(1), 0))
-
-    // Then every list, as in the channel list.
-    snap.groups.take(30).forEach { g -> if (g.channels.isNotEmpty()) rows += LiveRowData("g/${g.id}", g.name, g.channels.take(60).map(::tile)) }
     rows
 }
 
@@ -197,11 +223,14 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val first = remember { FocusRequester() }
     val listState = rememberAheadListState(ahead = 260.dp, behind = 260.dp)
 
-    LaunchedEffect(catalogVersion, savedVersion, s.favorites) {
+    val artVersion by c.liveArt.version.collectAsState()
+    LaunchedEffect(catalogVersion, savedVersion, s.favorites, artVersion) {
         val built = buildRows(c, s.favorites)
         val was = rows == null
         rows = built; LiveRowsCache.rows = built
         if (was && active) { delay(60); runCatching { first.requestFocus() } }
+        // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
+        c.liveArt.fetch(built.filter { it.posters }.flatMap { r -> r.items.mapNotNull { (it as? ProgrammeTile)?.a } })
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -226,13 +255,13 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer); session.detach(host) }
     }
-    // Full volume belongs to the full screen; here it is a preview, at the preview's volume.
+    // Sound belongs to the full screen: here the picture is a silent preview of what you were watching.
     var bind by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        session.player.volume = if (previews.second) 0.5f else 0f
+        session.player.volume = 0f
         bind++
     }
-    LaunchedEffect(playing) { if (playing) { session.player.volume = if (previews.second) 0.5f else 0f; session.start(null) } }
+    LaunchedEffect(playing) { if (playing) { session.player.volume = 0f; session.start(null) } }
 
     // Resting on a channel (or a match, or a programme that is on now) tunes the big picture to it.
     val item = focused.value
@@ -242,7 +271,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             is ChannelTile -> item.ch
             is MatchTile -> item.m.best.channel.takeIf { item.m.event.state == EventState.LIVE || item.m.best.start <= System.currentTimeMillis() }
             is ProgrammeTile -> item.ch?.takeIf { item.a.start <= System.currentTimeMillis() && item.a.stop > System.currentTimeMillis() }
-            null -> null
+            is ShortcutTile, null -> null
         } ?: return@LaunchedEffect
         delay(2500)
         if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
@@ -254,9 +283,12 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         when (it) {
             is ChannelTile -> watch(it.ch)
             is MatchTile -> if (it.m.versions.size > 1) versionsOf = it.m else watch(it.m.best.channel)
+            is ShortcutTile -> Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
             is ProgrammeTile -> {
                 val ch = it.ch ?: return
                 when {
+                    // A film opens its page (watch it now, from your library, remind me, every airing).
+                    GuideGenre.any(it.a.genres, GuideGenre.FILM) -> actions = ch to it.a
                     it.a.start <= now && it.a.stop > now -> watch(ch)
                     it.a.stop <= now && ch.archive -> Playback.liveReplay(ctx, ch.main.id, it.a.start)
                     else -> actions = ch to it.a
@@ -278,7 +310,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         scope.launch { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() } }
     }
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    LaunchedEffect(deep) { onDeep(deep) }
+    LaunchedEffect(deep, actions) { onDeep(deep || actions != null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
 
@@ -296,6 +328,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         val list = rows.orEmpty().toMutableList().apply {
             // Today's sport goes right under Continue watching, when there is any.
             if (sport.isNotEmpty()) add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), sport.take(20).map(::MatchTile)))
+            // The whole guide and every channel, near the top: the rows only show a selection.
+            add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false))))
         }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
@@ -310,7 +344,10 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                         itemsIndexed(list, key = { _, r -> r.id }) { i, row ->
                             LiveRow(row, s.current?.family, s.favorites, if (i == 0) first else null,
                                 onFocus = { focused.value = it }, onClick = ::open,
-                                onLongClick = { it2 -> (it2 as? ChannelTile)?.let { t -> scope.launch { c.library.toggleFavorite(t.ch.copies) } } })
+                                onLongClick = { it2 ->
+                                    (it2 as? ChannelTile)?.let { t -> scope.launch { c.library.toggleFavorite(t.ch.copies) } }
+                                    (it2 as? ProgrammeTile)?.let { t -> t.ch?.let { ch -> actions = ch to t.a } }
+                                })
                         }
                     }
                 }
@@ -319,8 +356,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         if (digits.isNotEmpty()) Text(digits, style = MaterialTheme.typography.displayLarge, color = Ink.Text,
             modifier = Modifier.align(Alignment.TopEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
         actions?.let { (ch, a) ->
-            ProgrammeActions(ch, a, onDone = { actions = null }, onWatch = { actions = null; watch(ch) },
-                onReplay = { actions = null; Playback.liveReplay(ctx, ch.main.id, a.start) })
+            ProgrammePage(ch, a, onDone = { actions = null }, onWatch = { och -> actions = null; watch(och) },
+                onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
         }
         versionsOf?.let { m -> MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) } }
     }
@@ -338,12 +375,12 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
         is ChannelTile -> item.ch.family
         is MatchTile -> item.m.best.channel.family
         is ProgrammeTile -> item.ch?.family?.takeIf { item.a.start <= now && item.a.stop > now }
-        null -> s.current?.family
+        is ShortcutTile, null -> s.current?.family
     }
     val showVideo = playing && itemFamily != null && itemFamily == s.current?.family && s.replay == null
     val image = when (item) {
         is ChannelTile -> item.now?.image
-        is ProgrammeTile -> item.a.image
+        is ProgrammeTile -> item.art?.backdrop ?: item.a.image
         else -> null
     }
     Box(Modifier.fillMaxSize()) {
@@ -377,12 +414,14 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
                         Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
                     }
                     Text(a?.title ?: ch?.name.orEmpty(), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    MetaLine(listOfNotNull(a?.episode, a?.subtitle, a?.categories?.split('|')?.take(2)?.joinToString(", "), a?.year?.toString()))
+                    val art = (item as? ProgrammeTile)?.art
+                    MetaLine(listOfNotNull(a?.episode, a?.subtitle, a?.categories?.split('|')?.take(2)?.joinToString(", "), a?.year?.toString(),
+                        art?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }))
                     if (live && a != null) {
                         val f = ((now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                         Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
                     }
-                    a?.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis) }
+                    (a?.description ?: art?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
@@ -444,9 +483,42 @@ private fun LiveRow(row: LiveRowData, playing: String?, favorites: Set<String>, 
         ) {
             itemsIndexed(row.items, key = { _, it -> it.key }) { i, it ->
                 val m = Modifier.then(if (i == 0) Modifier.focusRequester(inner) else Modifier).then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
-                LiveTile(it, playing, favorites, m, { onFocus(it) }, { onClick(it) }, { onLongClick(it) })
+                if (row.posters && it is ProgrammeTile) FilmPoster(it, m, { onFocus(it) }, { onClick(it) }, { onLongClick(it) })
+                else LiveTile(it, playing, favorites, m, { onFocus(it) }, { onClick(it) }, { onLongClick(it) })
             }
         }
+    }
+}
+
+/**
+ * A film on TV as a poster, as on the film pages: when it is on written on it (NOW, 20:30, TOMORROW 21:00),
+ * the channel and rating under it. Without a poster the guide's picture with the title on it stands in.
+ */
+@Composable
+private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val a = item.a
+    val now = System.currentTimeMillis()
+    val on = a.start <= now && a.stop > now
+    Column(Modifier.width(POSTER_W)) {
+        Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false) {
+            Box(Modifier.fillMaxSize().background(Ink.Surface)) {
+                val poster = item.art?.poster
+                if (poster != null) AsyncImage(poster, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else {
+                    a.image?.let { AsyncImage(it, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000)))))
+                    Text(a.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                }
+                val whenText = if (on) Texts.get(R.string.live_badge) else dayTime(a.start)
+                Text(whenText.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (on) LiveRed else Color(0xD90A0A24)).padding(horizontal = 6.dp, vertical = 2.dp))
+                if (on) Progress(a, Modifier.align(Alignment.BottomStart))
+            }
+        }
+        Text(item.ch?.name ?: a.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        item.art?.rating?.takeIf { it > 0 }?.let { Text("★ %.1f".format(it), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1) }
     }
 }
 
@@ -458,12 +530,26 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             Box(Modifier.fillMaxSize().background(Ink.Surface)) {
                 when (item) {
                     is ChannelTile -> {
-                        item.now?.image?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.55f)) }
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
-                        if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit,
-                            modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp))
-                        else Text(item.ch.name, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
-                        Text("${item.ch.number}", style = MaterialTheme.typography.labelLarge, color = Ink.Text, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                        // What is on now, as the guide pictures it: the tile shows the programme, the channel is a
+                        // small mark in the corner. A live picture per tile cannot be had: a provider line plays
+                        // one stream at a time. Without a guide picture the logo stands in, large.
+                        val still = item.now?.image
+                        if (still != null) {
+                            AsyncImage(still, item.now.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0xB3000000)))))
+                            Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${item.ch.number}", style = MaterialTheme.typography.labelLarge, color = Ink.Text)
+                                if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 26.dp))
+                                else Text(item.ch.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
+                            }
+                        } else {
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+                            if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit,
+                                modifier = Modifier.align(Alignment.Center).size(160.dp, 84.dp))
+                            else Text(item.ch.name, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                            Text("${item.ch.number}", style = MaterialTheme.typography.labelLarge, color = Ink.Text, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                        }
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
                         item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
@@ -483,6 +569,13 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         }
                         if (img != null && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
                         if (live) Progress(a, Modifier.align(Alignment.BottomStart))
+                    }
+                    is ShortcutTile -> {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
+                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            androidx.tv.material3.Icon((if (item.guide) Sym.Calendar else Sym.List).vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
+                            Text(Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                        }
                     }
                     is MatchTile -> {
                         val e = item.m.event
@@ -507,6 +600,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             is ChannelTile -> item.ch.name to item.now?.title
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
             is MatchTile -> item.m.event.title to listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) }).joinToString(" · ")
+            is ShortcutTile -> Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         if (!line.isNullOrBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
