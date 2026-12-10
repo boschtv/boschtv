@@ -1,5 +1,10 @@
 package nl.boschtv.tv.player
 
+import androidx.compose.foundation.layout.widthIn
+import nl.boschtv.tv.data.sport.LiveSport
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
+import kotlinx.coroutines.flow.first
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -78,12 +83,36 @@ import nl.boschtv.tv.ui.Tile
 import nl.boschtv.tv.ui.vector
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
-enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH }
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS }
 
 /** The settings panel's pages: its main list, and the list each line opens. */
 enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
 
+/** One clip on the box: what it is ("⚽ 23' Pavlidis · AZ – Sturm Graz") and its file. */
+data class ClipItem(val label: String, val file: java.io.File)
+
+/** Clips fetched to the box, played one after the other in a window over the programme ([ClipSize]) or full screen. */
+data class ClipShow(val items: List<ClipItem>, val id: Long = System.nanoTime())
+
+/** A short line bottom right ("⚽ 23' Pavlidis · added to Moments"); OK while it shows does [action]. */
+data class LiveNote(val title: String, val text: String, val action: (() -> Unit)?, val id: Long = System.nanoTime())
+
+/** Moments saved for the break: at half time of the match being watched, or when the programme ends ([until]). */
+data class BreakQueue(val moments: List<LiveSport.MatchMoment>, val halfTime: Boolean, val until: Long, val offered: Boolean = false,
+                      /** The show it waits for ("ESPN Classics"): its end is the break. */ val show: String = "",
+                      /** Kept in the second half: offered at full time, not at the half time already past. */ val fullTime: Boolean = false)
+
+enum class ClipSize(val width: Float) { SMALL(0.4f), BIG(0.6f), FULL(1f) }
+
 class LiveScreenUi {
+    var note by mutableStateOf<LiveNote?>(null)
+    /** Goals and cards of the matches on the viewer's channels with catch-up, newest match first. */
+    var moments by mutableStateOf<List<LiveSport.MatchMoment>>(emptyList())
+    var queue by mutableStateOf<BreakQueue?>(null)
+    var clipShow by mutableStateOf<ClipShow?>(null)
+    var clipSize by mutableStateOf(ClipSize.SMALL)
+    /** The clip being fetched ("⚽ 23' Pavlidis"), while the programme waits. */
+    var clipLoading by mutableStateOf<String?>(null)
     var panel by mutableStateOf(LivePanel.NONE)
     var page by mutableStateOf(SettingsPage.MAIN)
     var banner by mutableStateOf(false)
@@ -160,7 +189,7 @@ class LiveActivity : ComponentActivity() {
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) finishAffinity()
                 // A clip has its own small label instead of the bar (unless paused).
-                if (s.paused || (s.behind && s.clip == null) || s.replay != null) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
+                if (ui.clipShow == null && (s.paused || (s.behind && s.clip == null) || s.replay != null)) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
             }
         }
     }
@@ -173,7 +202,98 @@ class LiveActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); session.attach(this) }
-    override fun onStop() { super.onStop(); session.detach(this) }
+    override fun onStop() { super.onStop(); closeClip(); session.detach(this) }
+
+    /** "⚽ 23' Pavlidis", with the match when it is not the one on this channel. */
+    private fun momentLabel(mm: LiveSport.MatchMoment): String {
+        val text = nl.boschtv.tv.ui.momentText(mm.moment)
+        if (mm.channel.family == s.current?.family) return text
+        val e = mm.match.event
+        return "$text · ${e.home?.shortName.orEmpty()} ${e.home?.score ?: 0}–${e.away?.score ?: 0} ${e.away?.shortName.orEmpty()}"
+    }
+
+    private var noteJob: kotlinx.coroutines.Job? = null
+
+    /** A note for [ms]; a newer one takes its place. */
+    private fun note(n: LiveNote, ms: Long = 8_000) {
+        ui.note = n
+        noteJob?.cancel()
+        noteJob = lifecycleScope.launch { delay(ms); if (ui.note?.id == n.id) ui.note = null }
+    }
+
+    /** Keeps [mm] for the break (again: takes it out). Offered at half time of the match on, else when the programme ends. */
+    private fun saveForBreak(mm: LiveSport.MatchMoment) {
+        val q = ui.queue
+        val list = q?.moments.orEmpty().let { l -> if (l.any { it.key == mm.key }) l.filter { it.key != mm.key } else l + mm }
+        ui.queue = if (list.isEmpty()) null else BreakQueue(list, halfTime = q?.halfTime ?: (ui.match != null),
+            fullTime = q?.fullTime ?: (ui.match?.event?.secondHalf == true),
+            show = q?.show ?: s.programmes.firstOrNull()?.title.orEmpty(),
+            until = q?.until ?: (s.programmes.firstOrNull()?.stop ?: (System.currentTimeMillis() + 45 * 60_000)))
+    }
+
+    private var clipJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Goals or cards, fetched from catch-up to the box and played one after the other in a window over the
+     * programme. Only ever on request. On a line with one stream the programme stops for the second or two
+     * the fetch takes, then goes on where it was. A single moment of this channel that cannot be fetched
+     * plays in the programme's place from catch-up instead.
+     */
+    private fun watchClips(list: List<LiveSport.MatchMoment>) {
+        if (list.isEmpty()) return
+        closeClip()
+        clipJob = lifecycleScope.launch {
+            ui.clipLoading = if (list.size == 1) momentLabel(list[0]) else Texts.get(R.string.n_moments, list.size)
+            // The clock times first (from ESPN), while the programme still plays.
+            val wanted = list.mapNotNull { mm ->
+                val at = runCatching { c.sport.timeOf(mm) }.getOrNull() ?: return@mapNotNull null
+                session.clipSources(at, mm.channel).takeIf { it.isNotEmpty() }?.let { Triple(mm, at, it) }
+            }
+            if (wanted.isEmpty()) { ui.clipLoading = null; note(LiveNote(Texts.get(R.string.no_clip), list[0].let(::momentLabel), null)); return@launch }
+            val spare = c.prefs.account.first().maxConnections > 1
+            if (!spare) session.hold()
+            val items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val tries = ClipTries()
+                wanted.mapNotNull { (mm, _, sources) ->
+                    val file = java.io.File(cacheDir, "clip-${System.nanoTime()}.ts")
+                    val ok = tries.first(sources) { src ->
+                        runCatching { ClipFetch.fetch(c.http, src.url, src.from, src.to, file) }
+                            .onFailure { android.util.Log.w("BoschTV", "clip: fetch failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
+                            .also { if (!it) android.util.Log.w("BoschTV", "clip: no catch-up from copy ${src.copy}") }
+                    }
+                    if (ok) ClipItem(momentLabel(mm), file) else { file.delete(); null }
+                }
+            }
+            if (!spare) session.release()
+            ui.clipLoading = null
+            if (items.isNotEmpty()) {
+                ui.clipSize = ClipSize.SMALL
+                ui.clipShow = ClipShow(items)
+                session.mute(true)
+            } else {
+                note(LiveNote(Texts.get(R.string.no_clip), momentLabel(wanted.first().first), null))
+            }
+        }
+    }
+
+    private fun closeClip() {
+        clipJob?.cancel()
+        if (ui.clipLoading != null) { ui.clipLoading = null; session.release() }
+        val show = ui.clipShow ?: return
+        if (ui.clipSize == ClipSize.FULL && s.paused) session.resume()
+        ui.clipShow = null
+        session.mute(false)
+        show.items.forEach { it.file.delete() }
+    }
+
+    /** ▲ bigger, ▼ smaller; full screen pauses the programme underneath. */
+    private fun sizeClip(step: Int) {
+        val next = ClipSize.entries[(ui.clipSize.ordinal + step).coerceIn(0, ClipSize.entries.lastIndex)]
+        if (next == ui.clipSize) return
+        if (next == ClipSize.FULL) session.pause()
+        if (ui.clipSize == ClipSize.FULL) session.resume()
+        ui.clipSize = next
+    }
 
     override fun onDestroy() {
         super.onDestroy()
@@ -268,6 +388,22 @@ class LiveActivity : ComponentActivity() {
         // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
         // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
         // the press never lands on the first button of what it opened. Left opens the channel list.
+        // A note with something to do (open Moments, watch the saved ones): OK does it, Back closes the note.
+        ui.note?.let { n ->
+            if (n.action != null && ui.clipShow == null && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
+                if (ok) { if (event.action == KeyEvent.ACTION_UP) { ui.note = null; n.action.invoke() }; return true }
+                if (code == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) { ui.note = null; return true }
+            }
+        }
+        // A clip in its window: OK full screen and back, up and down its size, Back closes it.
+        if (ui.clipShow != null && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
+            if (ok) { if (event.action == KeyEvent.ACTION_UP) sizeClip(if (ui.clipSize == ClipSize.FULL) -2 else 2); return true }
+            if (event.action == KeyEvent.ACTION_DOWN) when (code) {
+                KeyEvent.KEYCODE_BACK -> { closeClip(); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { sizeClip(1); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { if (ui.clipSize == ClipSize.SMALL) closeClip() else sizeClip(-1); return true }
+            }
+        }
         if (ok && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> {
@@ -393,6 +529,38 @@ class LiveActivity : ComponentActivity() {
                 delay(60_000)
             }
         }
+        // The Moments list, once a minute (today's scoreboard is fetched once a minute anyway). A goal or red
+        // card that is new gets a short note; nothing is fetched or stopped for it.
+        LaunchedEffect(Unit) {
+            var seen: Set<String>? = null
+            while (true) {
+                val list = runCatching { c.sport.moments() }.getOrDefault(ui.moments)
+                ui.moments = list
+                val old = seen
+                if (old != null) list.firstOrNull { it.key !in old && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW }?.let { mm ->
+                    note(LiveNote(momentLabel(mm), Texts.get(R.string.moment_added), { open(LivePanel.MOMENTS) }))
+                }
+                seen = list.mapTo(HashSet()) { it.key }
+                delay(60_000)
+            }
+        }
+        // The break: saved moments are offered (not started) at half time, or when the programme ends.
+        LaunchedEffect(ui.queue?.moments, ui.match?.event?.clock) {
+            while (true) {
+                val q = ui.queue ?: break
+                val e = ui.match?.event
+                val due = if (q.halfTime) (e == null || (if (q.fullTime) e.state == nl.boschtv.tv.data.sport.EventState.DONE else e.atBreak))
+                    else System.currentTimeMillis() >= q.until
+                if (due && !q.offered) {
+                    ui.queue = q.copy(offered = true)
+                    note(LiveNote(when { q.fullTime -> Texts.get(R.string.break_full_time); q.halfTime -> Texts.get(R.string.break_half_time)
+                        else -> Texts.get(R.string.show_ended, q.show.ifBlank { s.current?.name.orEmpty() }) },
+                        Texts.get(R.string.break_ready, q.moments.size), { ui.queue = null; watchClips(q.moments) }), 30_000)
+                    break
+                }
+                delay(5_000)
+            }
+        }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Picture(player)
             Subtitles(player)
@@ -410,6 +578,15 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
             s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
+            ui.clipShow?.let { show -> ClipWindow(show, ui.clipSize, onEnd = { closeClip() }, onShared = { session.hold(); session.release(); if (ui.clipSize == ClipSize.FULL) session.pause() }) }
+            ui.clipLoading?.let { label -> ClipLoading(label, Modifier.align(Alignment.BottomEnd)) }
+            ui.note?.let { n -> if (ui.clipShow == null && ui.clipLoading == null && ui.panel == LivePanel.NONE) NoteCard(n, Modifier.align(Alignment.BottomEnd)) }
+            AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
+                nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
+                    breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match != null -> R.string.at_half_time; else -> R.string.at_show_end }),
+                    onWatch = { mm -> close(); ui.bar = false; watchClips(listOf(mm)) },
+                    onLater = { mm -> saveForBreak(mm) })
+            }
             AnimatedVisibility(ui.panel == LivePanel.CHANNELS, enter = slideInHorizontally { -it / 3 } + fadeIn(), exit = slideOutHorizontally { -it / 3 } + fadeOut()) {
                 ChannelList(s, session::channelsOf, ::pick, { toggleFavorite(it) },
                     onReplay = { ch, p -> close(); session.replay(ch, p); showBar() },
@@ -424,7 +601,7 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.CenterEnd)) {
                 ui.match?.let { m ->
                     // A goal or a card again, as a short clip; live again when it ends.
-                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> mo.at?.let { at -> close(); ui.bar = false; session.playClip(at, nl.boschtv.tv.ui.momentText(mo)) } } else null)
+                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; s.current?.let { ch -> watchClips(listOf(LiveSport.MatchMoment(m, mo, ch))) } } else null)
                 }
             }
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
@@ -517,6 +694,7 @@ class LiveActivity : ComponentActivity() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
+                    if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
                     // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
@@ -602,6 +780,114 @@ class LiveActivity : ComponentActivity() {
 }
 
 val LiveRed = Color(0xFFE5484D)
+
+/** Whether this box's video hardware plays two pictures at once; learned from the first clip, kept until the app closes. */
+private object TwoPictures {
+    @Volatile var hardware = !Playback.emulator
+}
+
+/**
+ * The clip, from the file on the box, over the show: a window bottom right, or the whole screen.
+ * [onShared]: the hardware could not take a second picture; the show's own picture has to be opened again.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipShow, size: ClipSize, onEnd: () -> Unit, onShared: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val end by androidx.compose.runtime.rememberUpdatedState(onEnd)
+    val shared by androidx.compose.runtime.rememberUpdatedState(onShared)
+    // The box's video decoder first. Some boxes cannot run two (the emulator says it can, and cannot): then
+    // neither picture moves, the clip starts again on the (slower) software decoder and the show is opened
+    // again on the hardware one. Later clips go to the software decoder straight away.
+    var software by remember(show.id) { mutableStateOf(!TwoPictures.hardware) }
+    val player = remember(show.id, software) {
+        Playback.player(ctx, live = false, software = software || Playback.emulator).apply {
+            // The programme underneath keeps the sound focus: two players asking for it pause each other.
+            setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+            setMediaItems(show.items.map { androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(it.file)) })
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) end() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (software) end() else software = true }
+            })
+            prepare(); playWhenReady = true
+        }
+    }
+    if (!software) LaunchedEffect(player) {
+        while (player.playbackState != Player.STATE_READY || !player.isPlaying) delay(200)
+        delay(2_500)
+        val frames = player.videoDecoderCounters?.let { it.renderedOutputBufferCount } ?: 0
+        if (frames < 15) {
+            android.util.Log.i("BoschTV", "clip: picture stuck ($frames frames), software decoder")
+            TwoPictures.hardware = false
+            software = true
+            shared()
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(player) { onDispose { player.release() } }
+    val progress by androidx.compose.runtime.produceState(0f, player) {
+        while (true) { value = player.duration.takeIf { it > 0 }?.let { (player.currentPosition.toFloat() / it).coerceIn(0f, 1f) } ?: 0f; delay(250) }
+    }
+    val index by androidx.compose.runtime.produceState(0, player) { while (true) { value = player.currentMediaItemIndex; delay(250) } }
+    val label = show.items.getOrNull(index)?.label.orEmpty().let { if (show.items.size > 1) "$it  ·  ${index + 1}/${show.items.size}" else it }
+    val full = size == ClipSize.FULL
+    val width by androidx.compose.animation.core.animateFloatAsState(size.width, label = "clip")
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(if (full) 0.dp else 40.dp).fillMaxWidth(width)
+            .clip(RoundedCornerShape(if (full) 0.dp else 14.dp)).background(Color.Black),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            AndroidView(
+                // Over the programme's own video surface: without this the order of the two is undefined and the
+                // clip can show one frozen picture.
+                factory = { c -> PlayerView(c).apply { useController = false; this.player = player; isFocusable = false
+                    (videoSurfaceView as? android.view.SurfaceView)?.setZOrderMediaOverlay(true) } },
+                update = { v -> if (v.player !== player) v.player = player },
+                onRelease = { v -> v.player = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Row(Modifier.align(Alignment.TopStart).padding(if (full) 40.dp else 12.dp).clip(RoundedCornerShape(8.dp)).background(Ink.Bg.copy(alpha = 0.78f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.replay_badge), style = MaterialTheme.typography.labelMedium, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 1.dp))
+                Text(label, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(progress).height(4.dp).background(Ink.Accent))
+            }
+            // Full screen: the keys over the picture, as the window's strip below it would be off screen.
+            if (full) Text(stringResource(R.string.clip_keys_full), style = MaterialTheme.typography.labelLarge, color = Ink.Text,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 28.dp).clip(RoundedCornerShape(8.dp))
+                    .background(Ink.Bg.copy(alpha = 0.78f)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        if (!full) Text(stringResource(R.string.clip_keys), style = MaterialTheme.typography.labelMedium, color = Ink.Muted,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(Ink.Bg.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 8.dp))
+    }
+}
+
+/** A short note bottom right; with "OK" when it leads somewhere. */
+@Composable
+private fun NoteCard(n: LiveNote, modifier: Modifier) {
+    Column(modifier.padding(40.dp).widthIn(max = 620.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.9f))
+        .padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(n.title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(n.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (n.action != null) Text("OK", style = MaterialTheme.typography.labelMedium, color = Ink.Bg,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Text).padding(horizontal = 7.dp, vertical = 2.dp))
+        }
+    }
+}
+
+/** While a clip is fetched: what it is, where its window will be. */
+@Composable
+private fun ClipLoading(label: String, modifier: Modifier) {
+    Row(modifier.padding(40.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.88f)).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "fetch").animateFloat(0.3f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600), androidx.compose.animation.core.RepeatMode.Reverse), label = "fetch")
+        Box(Modifier.size(12.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(Ink.Accent))
+        Text(stringResource(R.string.clip_fetching, label), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+    }
+}
 
 /** Over a clip: what it is, how far it has got, and that Back goes live. */
 @Composable

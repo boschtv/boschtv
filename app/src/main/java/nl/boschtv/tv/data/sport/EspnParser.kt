@@ -31,8 +31,23 @@ object EspnParser {
                 clock = if (state == EventState.PRE) "" else status.obj("type")?.str("shortDetail").orEmpty(),
                 home = home?.let { team(it, state) } ?: return@mapNotNull null,
                 away = away?.let { team(it, state) } ?: return@mapNotNull null,
+                moments = details(c, home?.obj("team")?.str("id") ?: home?.str("id")),
             )
         }
+    }
+
+    /** A scoreboard match's goals and cards, in the order they happened. */
+    private fun details(c: JsonObj, homeId: String?): List<Moment> = c.list("details").mapNotNull { it.asObj() }.mapNotNull { d ->
+        if (d.bool("shootout")) return@mapNotNull null
+        val kind = when {
+            d.bool("scoringPlay") -> MomentKind.GOAL
+            d.bool("redCard") -> MomentKind.RED
+            d.bool("yellowCard") -> MomentKind.YELLOW
+            else -> return@mapNotNull null
+        }
+        val player = d.list("athletesInvolved").firstOrNull().asObj()?.str("displayName").orEmpty()
+        Moment(kind, d.obj("clock")?.str("displayValue").orEmpty(), player, d.obj("team")?.str("id") == homeId, null,
+            penalty = kind == MomentKind.GOAL && d.bool("penaltyKick"), ownGoal = kind == MomentKind.GOAL && d.bool("ownGoal"))
     }
 
     /** An F1 scoreboard: every session of the Grand Prix weekend becomes its own event. */

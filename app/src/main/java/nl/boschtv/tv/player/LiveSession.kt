@@ -50,6 +50,8 @@ data class StreamStats(
 /** A clip of a goal or a card starts this long before it (the broadcast runs a little behind ESPN's clock) and ends this long after. */
 const val CLIP_BEFORE_MS = 20_000L
 const val CLIP_AFTER_MS = 25_000L
+/** Failed clip requests after which a run of clips stops asking the provider. */
+const val CLIP_MISSES = 3
 
 /** A moment of a match played again ("⚽ 23' Pavlidis"): from [from] to [to], clock times; then live again. */
 data class Clip(val label: String, val from: Long, val to: Long)
@@ -375,6 +377,52 @@ class LiveSession(private val c: AppContainer) {
         state.clip = Clip(label, at - before, minOf(at + after, System.currentTimeMillis() - 5_000))
         return true
     }
+
+    /** Where a clip of the moment at [at] comes from: the catch-up list, and the clip's span in it (ms). */
+    data class ClipSource(val copy: Long, val url: String, val from: Long, val to: Long)
+
+    /**
+     * Where a moment can be fetched from, best first: the copy playing, then the channel's other copies with
+     * catch-up. A provider can mark catch-up that its servers then do not have, so one copy is not enough.
+     * [channel]: where the match is on, which need not be the channel playing.
+     */
+    suspend fun clipSources(at: Long, channel: LiveChannel? = state.current, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): List<ClipSource> {
+        val ch = channel ?: return emptyList()
+        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return emptyList()
+        val playing = state.version?.copy?.takeIf { it.archive && ch.family == state.current?.family }
+        val copies = (listOfNotNull(playing) + ch.copies.filter { it.archive }).distinctBy { it.id }
+        val from = at - before
+        val start = from - from % 60_000
+        val minutes = ((at + after - start) / 60_000).toInt() + 2
+        val source = c.prefs.source()
+        val zone = c.prefs.serverZone()
+        return copies.map { ClipSource(it.id, source.timeshift(it.id, start, minutes, zone), from - start, at + after - start) }
+    }
+
+    private var held: (() -> Unit)? = null
+
+    /**
+     * Frees the line's one stream for a moment (a clip being fetched): the picture stops, and [release]
+     * opens it again where it was. Live at the live moment goes on live; behind live or from the start,
+     * from the same place.
+     */
+    fun hold() {
+        val p = made ?: return
+        val ch = state.current ?: return
+        val pos = p.currentPosition
+        held = when {
+            state.replay != null -> { { p.prepare(); p.seekTo(pos); p.play() } }
+            shiftStart != null -> { val at = position(); { openShift(ch, at) } }
+            else -> { { goLive() } }
+        }
+        tuneJob?.cancel()
+        p.stop()
+    }
+
+    fun release() { held?.invoke(); held = null }
+
+    /** The programme's sound off while a clip plays over it. */
+    fun mute(on: Boolean) { made?.volume = if (on) 0f else 1f }
 
     /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
     fun skip(ms: Long) {

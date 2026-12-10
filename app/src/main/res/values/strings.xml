@@ -479,4 +479,22 @@
     <string name="match_moments">Watch again</string>
     <string name="replay_badge">REPLAY</string>
     <string name="clip_back_live">Back to live when it ends · Back: live now</string>
+    <string name="clip_keys">▲ bigger · OK full screen · Back close</string>
+    <string name="clip_keys_full">Paused · OK window · Back close</string>
+    <string name="clip_fetching">Fetching %1$s…</string>
+    <string name="moments">Moments</string>
+    <string name="moments_detail">Goals and cards on your channels with catch-up. Nothing is fetched until you pick one.</string>
+    <string name="no_moments">No goals or cards yet in matches on your channels with catch-up.</string>
+    <string name="saved_for_break">At the break</string>
+    <string name="not_at_break">Not at the break</string>
+    <string name="at_half_time">At half time</string>
+    <string name="at_show_end">When this show ends</string>
+    <string name="moment_added">Added to Moments · watch it whenever you like</string>
+    <string name="break_half_time">Half time</string>
+    <string name="show_ended">%1$s has ended</string>
+    <string name="break_ready">Your saved moments are ready (%1$d) · watch them now</string>
+    <string name="n_moments">%1$d moments</string>
+    <string name="no_clip">This moment can\'t be fetched</string>
+    <string name="at_full_time">At full time</string>
+    <string name="break_full_time">Full time</string>
 </resources>

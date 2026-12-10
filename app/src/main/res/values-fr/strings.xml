@@ -478,4 +478,22 @@
     <string name="match_moments">Revoir</string>
     <string name="replay_badge">REVOIR</string>
     <string name="clip_back_live">Puis retour au direct · Retour : direct maintenant</string>
+    <string name="clip_keys">▲ plus grand · OK plein écran · Retour fermer</string>
+    <string name="clip_keys_full">En pause · OK fenêtre · Retour fermer</string>
+    <string name="clip_fetching">Chargement de %1$s…</string>
+    <string name="moments">Moments</string>
+    <string name="moments_detail">Buts et cartons sur vos chaînes avec replay. Rien n\'est chargé avant que vous en choisissiez un.</string>
+    <string name="no_moments">Pas encore de buts ni de cartons dans les matchs de vos chaînes avec replay.</string>
+    <string name="saved_for_break">À la pause</string>
+    <string name="not_at_break">Pas à la pause</string>
+    <string name="at_half_time">À la mi-temps</string>
+    <string name="at_show_end">À la fin de ce que vous regardez</string>
+    <string name="moment_added">Ajouté aux Moments · à regarder quand vous voulez</string>
+    <string name="break_half_time">Mi-temps</string>
+    <string name="show_ended">%1$s est terminé</string>
+    <string name="break_ready">Vos moments gardés sont prêts (%1$d) · les regarder</string>
+    <string name="n_moments">%1$d moments</string>
+    <string name="no_clip">Ce moment ne peut pas être chargé</string>
+    <string name="at_full_time">À la fin du match</string>
+    <string name="break_full_time">Fin du match</string>
 </resources>

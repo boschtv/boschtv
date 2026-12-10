@@ -145,7 +145,16 @@ object Playback {
         (ctx as? android.app.Activity)?.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
-    fun player(ctx: Context, live: Boolean): ExoPlayer {
+    /**
+     * The emulator's video "hardware": it says it runs four pictures at once, a second one stops both, and
+     * after that no picture comes out of it until the Mac restarts. The emulator decodes in software instead.
+     */
+    val emulator: Boolean by lazy {
+        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && "goldfish" in it.name }
+    }
+
+    /** [software]: a clip over the show, a second picture, which some boxes can only decode in software. */
+    fun player(ctx: Context, live: Boolean, software: Boolean = emulator): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -194,7 +203,11 @@ object Playback {
             // limit), so a slow moment at the provider is ridden out instead of stopping the picture.
             DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 180_000, 1_500, 4_000).build()
         }
-        val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
+        val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true).apply {
+            if (software) setMediaCodecSelector { mime, secure, tunneling ->
+                androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, secure, tunneling).sortedBy { it.hardwareAccelerated }
+            }
+        }
         return ExoPlayer.Builder(ctx, renderers)
             .setMediaSourceFactory(sources)
             .setTrackSelector(tracks)

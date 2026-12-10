@@ -41,6 +41,16 @@ class MatchFinderTest {
         yes(lask, item("UEFA Champions League", "LASK Linz - Fenerbahçe", "19:55", "22:00"))
     }
 
+    @Test fun clubsTheGuideCallsByAnotherName() {
+        // Ziggo Sport's guide on 2026-12-10 (times in UTC); ESPN has Sint-Truidense and AGF.
+        val conf = EspnParser.soccer(fixture("conference-league.json"))
+        val ajax = conf.first { it.id == "401915630" }
+        val twente = conf.first { it.id == "401915795" }
+        yes(ajax, item("UEFA Conference League", "STVV - Ajax", "20:00", "22:00", day = "2026-12-10"))
+        yes(twente, item("UEFA Conference League", "Aarhus GF - FC Twente", "20:20", "22:10", day = "2026-12-10"))
+        no(twente, item("UEFA Conference League", "STVV - Ajax", "20:00", "22:00", day = "2026-12-10"))
+    }
+
     @Test fun otherCountriesPutTheMatchInTheTitle() {
         yes(dortmund, item("Fudbal - Liga šampiona: Borussia Dortmund - Inter", country = "RS"))
         yes(dortmund, item("LIVE Champions League: Borussia Dortmund-Inter Etapa 6", country = "RO"))
