@@ -84,7 +84,18 @@ object EspnParser {
         }
         val reds = events.filter { e -> e.obj("type")?.str("type").orEmpty().let { it == "red-card" || it == "yellow-red-card" } }
             .map { RedCard(it.obj("clock")?.str("displayValue").orEmpty(), player(it), isHome(it)) }
-        return MatchStats(side("home"), side("away"), goals, reds)
+        val moments = events.mapNotNull { e ->
+            val type = e.obj("type")?.str("type").orEmpty()
+            val kind = when {
+                e.bool("scoringPlay") && !e.bool("shootout") -> MomentKind.GOAL
+                type == "yellow-card" -> MomentKind.YELLOW
+                type == "red-card" || type == "yellow-red-card" -> MomentKind.RED
+                else -> return@mapNotNull null
+            }
+            Moment(kind, e.obj("clock")?.str("displayValue").orEmpty(), player(e), isHome(e), time(e.str("wallclock")),
+                penalty = kind == MomentKind.GOAL && "penalty" in type, ownGoal = kind == MomentKind.GOAL && "own" in type)
+        }
+        return MatchStats(side("home"), side("away"), goals, reds, moments)
     }
 
     /** A league table (the first group when the competition has several). */

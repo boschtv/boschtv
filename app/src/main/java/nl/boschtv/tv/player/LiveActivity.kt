@@ -419,7 +419,12 @@ class LiveActivity : ComponentActivity() {
             AnimatedVisibility(ui.panel == LivePanel.INFO, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
             AnimatedVisibility(ui.panel == LivePanel.MATCH, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
-                modifier = Modifier.align(Alignment.CenterEnd)) { ui.match?.let { nl.boschtv.tv.ui.MatchPanel(it) } }
+                modifier = Modifier.align(Alignment.CenterEnd)) {
+                ui.match?.let { m ->
+                    // A goal or a card again: from a little before it (the broadcast runs a few seconds behind ESPN's clock).
+                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { at -> close(); if (session.backTo(at - MOMENT_LEAD_MS)) showBar() } else null)
+                }
+            }
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
                 Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
@@ -595,6 +600,9 @@ class LiveActivity : ComponentActivity() {
 }
 
 val LiveRed = Color(0xFFE5484D)
+
+/** How long before a goal or a card its replay starts. */
+const val MOMENT_LEAD_MS = 20_000L
 
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {

@@ -353,6 +353,18 @@ class LiveSession(private val c: AppContainer) {
         }
     }
 
+    /**
+     * Back to a moment of the match on the channel playing ([at], clock time: a goal or a card), from the
+     * provider's catch-up. False when the channel has none: then only the last minutes could be reached.
+     */
+    fun backTo(at: Long): Boolean {
+        val ch = state.current ?: return false
+        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return false
+        state.hint = null
+        openShift(ch, at)
+        return true
+    }
+
     /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
     fun skip(ms: Long) {
         val ch = state.current ?: return

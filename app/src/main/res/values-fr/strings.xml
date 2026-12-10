@@ -475,4 +475,5 @@
     <string name="shows_tonight">Émissions ce soir</string>
     <string name="entertainment_on_tv">Talk-shows et divertissement</string>
     <string name="live_keys_match">OK pause et statistiques · OK maintenu réglages · ◀ chaînes · ▶ guide · ▲▼ zapper</string>
+    <string name="match_moments">Revoir</string>
 </resources>
