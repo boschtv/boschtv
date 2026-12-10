@@ -452,7 +452,7 @@ class SyncManager(
         var sort = 0
         groupIds.forEachIndexed { gi, gid ->
             val info = cats.getValue(gid)
-            val prefix = when (info.lang) { Lang.REGIONAL -> Texts.get(R.string.group_regional); Lang.EN -> Texts.get(R.string.group_english); else -> "" }
+            val prefix = when (info.lang) { Lang.REGIONAL -> Texts.get(R.string.group_regional).trimEnd() + " "; Lang.EN -> Texts.get(R.string.group_english).trimEnd() + " "; else -> "" }
             groups += ChannelGroupEntity(gid, prefix + info.label, gi)
             byGroup.getValue(gid).forEachIndexed { i, o ->
                 val id = o.long("stream_id") ?: return@forEachIndexed

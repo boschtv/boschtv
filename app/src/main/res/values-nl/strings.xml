@@ -153,7 +153,7 @@
     <string name="from_start_banner">Vanaf begin  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 seconden spoelen  ·  OK pauze  ·  Terug = live</string>
     <string name="up_next">Straks  %1$s  %2$s</string>
-    <string name="live_keys">OK  pauze    OK vasthouden  instellingen    ◀  zenders    ▶  gids    ▲▼  zappen</string>
+    <string name="live_keys">OK pauze · OK vasthouden instellingen · ◀ zenders · ▶ gids · ▲▼ zappen</string>
     <string name="tv_guide">Tv-gids</string>
     <string name="no_favorites">Nog geen favorieten. Houd OK ingedrukt op een zender om hem toe te voegen.</string>
     <string name="no_channels_list">Geen zenders in deze lijst.</string>
@@ -164,7 +164,6 @@
     <string name="tomorrow">Morgen </string>
     <string name="yesterday">Gisteren </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
-    <string name="min_left">  ·  nog %1$s</string>
     <string name="guide_loading">Gids laden…</string>
     <string name="no_guide_now">Geen gids voor dit moment</string>
     <string name="ok_watch">OK  kijken</string>
@@ -426,11 +425,11 @@
     <string name="cat_general">Algemeen</string>
     <string name="cat_sport">Sport</string>
     <string name="cat_films">Films</string>
-    <string name="cat_series">Series &amp; amusement</string>
+    <string name="cat_series">Series</string>
     <string name="cat_kids">Kinderen</string>
-    <string name="cat_docs">Documentaires &amp; natuur</string>
+    <string name="cat_docs">Documentaires</string>
     <string name="cat_news">Nieuws</string>
-    <string name="cat_music">Muziek &amp; radio</string>
+    <string name="cat_music">Muziek</string>
     <string name="cat_belgium">Belgische zenders</string>
     <string name="cat_netherlands">Nederlandse zenders</string>
     <string name="cat_english">Engelstalige zenders</string>
@@ -462,4 +461,5 @@
     <string name="now_on_tv">Nu op tv</string>
     <string name="tonight_on_tv">Vanavond om 20:30</string>
     <string name="channels_in">Zenders: %1$s</string>
+    <string name="more_films_on_tv">Meer films op tv</string>
 </resources>

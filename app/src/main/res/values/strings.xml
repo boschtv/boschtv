@@ -154,7 +154,7 @@
     <string name="from_start_banner">From the start  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ skip 30 seconds  ·  OK pause  ·  Back = live</string>
     <string name="up_next">Next  %1$s  %2$s</string>
-    <string name="live_keys">OK  pause    hold OK  settings    ◀  channels    ▶  guide    ▲▼  zap</string>
+    <string name="live_keys">OK pause · hold OK settings · ◀ channels · ▶ guide · ▲▼ zap</string>
     <string name="tv_guide">TV guide</string>
     <string name="no_favorites">No favorites yet. Hold OK on a channel to add it.</string>
     <string name="no_channels_list">No channels in this list.</string>
@@ -165,7 +165,6 @@
     <string name="tomorrow">Tomorrow </string>
     <string name="yesterday">Yesterday </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
-    <string name="min_left">  ·  %1$s left</string>
     <string name="guide_loading">Loading guide…</string>
     <string name="no_guide_now">No guide for this moment</string>
     <string name="ok_watch">OK  watch</string>
@@ -427,11 +426,11 @@
     <string name="cat_general">TV channels</string>
     <string name="cat_sport">Sport</string>
     <string name="cat_films">Films</string>
-    <string name="cat_series">Series &amp; entertainment</string>
+    <string name="cat_series">Series</string>
     <string name="cat_kids">Kids</string>
-    <string name="cat_docs">Documentaries &amp; nature</string>
+    <string name="cat_docs">Documentaries</string>
     <string name="cat_news">News</string>
-    <string name="cat_music">Music &amp; radio</string>
+    <string name="cat_music">Music</string>
     <string name="cat_belgium">Belgian channels</string>
     <string name="cat_netherlands">Dutch channels</string>
     <string name="cat_english">English channels</string>
@@ -463,4 +462,5 @@
     <string name="now_on_tv">On TV now</string>
     <string name="tonight_on_tv">Tonight at 20:30</string>
     <string name="channels_in">Channels: %1$s</string>
+    <string name="more_films_on_tv">More films on TV</string>
 </resources>
