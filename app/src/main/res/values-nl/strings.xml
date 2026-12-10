@@ -463,4 +463,16 @@
     <string name="channels_in">Zenders: %1$s</string>
     <string name="more_films_on_tv">Meer films op tv</string>
     <string name="sharper_no_subs">De scherpere versie heeft geen ondertiteling in jouw taal: de gewone speelt</string>
+    <string name="match_stats">Wedstrijdstatistieken</string>
+    <string name="stat_possession">Balbezit</string>
+    <string name="stat_shots">Schoten</string>
+    <string name="stat_on_target">Op doel</string>
+    <string name="stat_corners">Hoekschoppen</string>
+    <string name="stat_fouls">Overtredingen</string>
+    <string name="stat_yellow">Gele kaarten</string>
+    <string name="no_stats_yet">Nog geen cijfers: die komen zodra de wedstrijd loopt.</string>
+    <string name="stats_source">Elke minuut bijgewerkt · ESPN</string>
+    <string name="shows_tonight">Programma\'s vanavond</string>
+    <string name="entertainment_on_tv">Talkshows &amp; amusement</string>
+    <string name="live_keys_match">OK pauze &amp; wedstrijdcijfers · OK vasthouden instellingen · ◀ zenders · ▶ gids · ▲▼ zappen</string>
 </resources>

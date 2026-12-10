@@ -463,4 +463,16 @@
     <string name="channels_in">Canales: %1$s</string>
     <string name="more_films_on_tv">Más películas en la tele</string>
     <string name="sharper_no_subs">La versión más nítida no tiene subtítulos en tu idioma: se reproduce la normal</string>
+    <string name="match_stats">Estadísticas del partido</string>
+    <string name="stat_possession">Posesión</string>
+    <string name="stat_shots">Tiros</string>
+    <string name="stat_on_target">A puerta</string>
+    <string name="stat_corners">Córneres</string>
+    <string name="stat_fouls">Faltas</string>
+    <string name="stat_yellow">Tarjetas amarillas</string>
+    <string name="no_stats_yet">Aún no hay datos: llegan cuando empieza el partido.</string>
+    <string name="stats_source">Se actualiza cada minuto · ESPN</string>
+    <string name="shows_tonight">Programas esta noche</string>
+    <string name="entertainment_on_tv">Tertulias y entretenimiento</string>
+    <string name="live_keys_match">OK pausa y estadísticas · mantén OK ajustes · ◀ canales · ▶ guía · ▲▼ cambiar</string>
 </resources>

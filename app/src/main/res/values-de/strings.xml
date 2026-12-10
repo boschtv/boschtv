@@ -463,4 +463,16 @@
     <string name="channels_in">Sender: %1$s</string>
     <string name="more_films_on_tv">Mehr Filme im TV</string>
     <string name="sharper_no_subs">Die schärfere Version hat keine Untertitel in deiner Sprache: die normale läuft</string>
+    <string name="match_stats">Spielstatistik</string>
+    <string name="stat_possession">Ballbesitz</string>
+    <string name="stat_shots">Schüsse</string>
+    <string name="stat_on_target">Aufs Tor</string>
+    <string name="stat_corners">Ecken</string>
+    <string name="stat_fouls">Fouls</string>
+    <string name="stat_yellow">Gelbe Karten</string>
+    <string name="no_stats_yet">Noch keine Zahlen: sie kommen, sobald das Spiel läuft.</string>
+    <string name="stats_source">Jede Minute aktualisiert · ESPN</string>
+    <string name="shows_tonight">Sendungen heute Abend</string>
+    <string name="entertainment_on_tv">Talkshows &amp; Unterhaltung</string>
+    <string name="live_keys_match">OK Pause &amp; Spielstatistik · OK halten Einstellungen · ◀ Sender · ▶ Guide · ▲▼ zappen</string>
 </resources>
