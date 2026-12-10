@@ -40,4 +40,9 @@ class LiveRowsAndStatsTest {
         val sorted = ids.sortedBy(::rowRank)
         assertEquals(listOf("continue", "now/tv", "films/now", "tonight/shows", "tv/series", "films/64", "tv/music", "g/1", "popular"), sorted)
     }
+
+    @Test fun `possession adds up to 100`() {
+        val l = statLines(SideStats(63.5, null, null, null, null, null, null), SideStats(36.5, null, null, null, null, null, null)) { "" }
+        assertEquals("64%" to "36%", l.first().home to l.first().away)
+    }
 }
