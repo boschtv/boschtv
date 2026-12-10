@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -391,7 +392,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             else -> false
         }
     }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport) {
-        LiveHero(item ?: rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind)
+        LiveHero(item ?: rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind, room = maxHeight * (1f - share))
         val railsHeight = maxHeight * 0.485f
         val list = rows.orEmpty().toMutableList().apply {
             // Today's sport goes right under Continue watching, when there is any.
@@ -476,7 +477,8 @@ private fun MatchBand(m: LiveSport.Match, modifier: Modifier) {
 
 /** The big area at the top: the channel playing, or the picture of the programme the remote is on, with what it is. */
 @Composable
-private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing: Boolean, compact: Boolean, bind: Int) {
+/** [room]: the height above the rows; the text stays inside it (a long title and description ran into the first row). */
+private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing: Boolean, compact: Boolean, bind: Int, room: androidx.compose.ui.unit.Dp) {
     val c = rememberContainer()
     val top by androidx.compose.animation.core.animateDpAsState(if (compact) 26.dp else 84.dp, tween(250), label = "top")
     val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.665f, tween(250), label = "fade")
@@ -508,7 +510,8 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg)))
 
-        Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f).heightIn(max = (room - top - 14.dp).coerceAtLeast(0.dp)).clipToBounds(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val heroMatch = matchOf(item)
             when {
                 item is MatchTile -> MatchHero(item.m)
@@ -534,7 +537,9 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
                         val f = ((now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                         Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
                     }
-                    (a?.description ?: art?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis) }
+                    // Fewer lines when the title takes two: what does not fit ends in …, never under the rows.
+                    (a?.description ?: art?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)) }
                 }
             }
         }
