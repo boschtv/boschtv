@@ -693,15 +693,16 @@ class LiveActivity : ComponentActivity() {
                     else Text("−" + clock((now - at).coerceAtLeast(0)), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
-                    if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
+                    // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
+                    // or colour keys. What you use most comes first: the guide and the channels, then what fits
+                    // the moment (back to live, from the start, the match), settings last.
+                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
+                    IconAction(Sym.List, stringResource(R.string.channels), { open(LivePanel.CHANNELS) }, plain = true)
                     if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
-                    // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
-                    // or colour keys.
+                    ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
+                    if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     if (p != null) IconAction(Sym.Info, stringResource(R.string.about_programme), { ui.bar = false; ui.actions = ch to p }, plain = true)
-                    IconAction(Sym.List, stringResource(R.string.channels), { open(LivePanel.CHANNELS) }, plain = true)
-                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
                     IconAction(Sym.Settings, stringResource(R.string.settings), { open(LivePanel.SETTINGS) }, plain = true)
                 }
             }
