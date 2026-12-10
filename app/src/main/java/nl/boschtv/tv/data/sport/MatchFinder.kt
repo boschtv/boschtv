@@ -73,6 +73,26 @@ object MatchFinder {
 
     fun matches(event: SportEvent, item: GuideItem): Boolean = matches(event, Programme(item))
 
+    /**
+     * Played matches that the guide shows again later: each programme with the match it is, when it began at
+     * least an hour after kick-off (a match that starts late on air is still live). Guides that keep the clubs
+     * out of the title and subtitle name them in the description ("Verslag van de wedstrijd AZ - SK Sturm Graz").
+     */
+    fun repeats(played: List<SportEvent>, guide: List<GuideItem>): List<Pair<GuideItem, SportEvent>> {
+        val matches = played.filter { it.sport == Sport.SOCCER && it.home != null && it.away != null }
+        if (matches.isEmpty()) return emptyList()
+        // Every word of every club: a programme without one of them is skipped before the full check.
+        val clubWords = matches.flatMap { e -> listOf(e.home!!, e.away!!) }
+            .flatMap { t -> (t.aliases + t.name + t.shortName).flatMap { Names.fold(it).split(' ') } }
+            .filter { it.length >= 2 && it !in Names.clubWords }.toHashSet()
+        return guide.mapNotNull { item ->
+            if ((item.stop - item.start) / MIN < 40) return@mapNotNull null
+            val p = Programme(if (item.subtitle.isNullOrBlank()) item.copy(subtitle = item.description?.take(160)) else item)
+            if (p.words.none { it in clubWords } || !p.aboutTheMatch) return@mapNotNull null
+            matches.firstOrNull { e -> item.start >= e.start + 60 * MIN && named(e.home!!, p) && named(e.away!!, p) }?.let { item to it }
+        }
+    }
+
     /** The language a channel speaks, from its country: "NL" -> "nl", "BE" -> "nl-BE" (or "fr" for a French one), "UK" -> "en". */
     fun languageOf(country: String?, channelName: String = ""): String? {
         val c = country?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null

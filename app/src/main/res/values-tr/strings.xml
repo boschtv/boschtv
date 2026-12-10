@@ -496,4 +496,6 @@
     <string name="no_clip">Bu an alınamıyor</string>
     <string name="at_full_time">Maç bitince</string>
     <string name="break_full_time">Maç sonu</string>
+    <string name="repeat">Tekrar</string>
+    <string name="played_on">Oynandı: %1$s</string>
 </resources>

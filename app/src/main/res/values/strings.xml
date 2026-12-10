@@ -497,4 +497,6 @@
     <string name="no_clip">This moment can\'t be fetched</string>
     <string name="at_full_time">At full time</string>
     <string name="break_full_time">Full time</string>
+    <string name="repeat">Repeat</string>
+    <string name="played_on">Played %1$s</string>
 </resources>

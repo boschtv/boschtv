@@ -248,7 +248,7 @@ internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(if (id.startsWith("fil
     .let { if (it < 0) ROW_ORDER.size else it }
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. */
-private object LiveRowsCache { var rows: List<LiveRowData>? = null; var sport: List<LiveSport.Match> = emptyList() }
+private object LiveRowsCache { var rows: List<LiveRowData>? = null; var sport: List<LiveSport.Match> = emptyList(); var repeats: List<LiveSport.Repeat> = emptyList() }
 
 /**
  * The Live TV page: like Home, with the channel playing in the big picture at the top and rows of
@@ -267,6 +267,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val previews by c.prefs.previews.collectAsState(true to true)
     var rows by remember { mutableStateOf(LiveRowsCache.rows) }
     var sport by remember { mutableStateOf(LiveRowsCache.sport) }
+    var repeats by remember { mutableStateOf(LiveRowsCache.repeats) }
     val focused = remember { mutableStateOf<LiveItem?>(null) }
     var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
     var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
@@ -296,6 +297,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     LaunchedEffect(Unit) {
         while (true) {
             withTimeoutOrNull(10_000) { c.sport.today() }?.let { sport = it; LiveRowsCache.sport = it }
+            withTimeoutOrNull(20_000) { c.sport.repeats() }?.let { repeats = it; LiveRowsCache.repeats = it }
             delay(60_000)
         }
     }
@@ -346,8 +348,12 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             // A finished match plays from its start, from catch-up: its channel live shows something else by now.
             is MatchTile -> {
                 val again = it.m.again?.takeIf { _ -> it.m.over }
+                // Not on yet: its page, to be reminded (its channel now shows something else).
+                val ahead = it.m.best.takeIf { _ -> !it.m.over && !it.m.onAir(now) }
                 when {
                     again != null -> Playback.liveReplay(ctx, again.channel.main.id, again.start)
+                    ahead != null -> actions = ahead.channel to Airing(ahead.channel.main.id, ahead.channel.name, ahead.channel.logo, ahead.channel.family,
+                        ahead.start, ahead.stop, it.m.event.title, null, it.m.event.leagueName, null, 0, null, null, null)
                     it.m.versions.size > 1 -> versionsOf = it.m
                     else -> watch(it.m.best.channel)
                 }
@@ -391,7 +397,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             android.view.KeyEvent.KEYCODE_GUIDE -> { s.current?.let { watch(it) }; true }
             else -> false
         }
-    }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport) {
+    }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport, LocalRepeats provides repeats) {
         LiveHero(item ?: rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind, room = maxHeight * (1f - share))
         val railsHeight = maxHeight * 0.485f
         val list = rows.orEmpty().toMutableList().apply {
@@ -435,6 +441,23 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
 
 /** Today's matches, for the tiles and the big picture of the channels that show them. */
 internal val LocalMatches = androidx.compose.runtime.compositionLocalOf<List<LiveSport.Match>> { emptyList() }
+internal val LocalRepeats = androidx.compose.runtime.compositionLocalOf<List<LiveSport.Repeat>> { emptyList() }
+
+/** A match shown again behind a tile: what is on now on a channel, or a programme at its own times. */
+@Composable
+private fun repeatOf(item: LiveItem?): LiveSport.Repeat? {
+    val repeats = LocalRepeats.current
+    if (repeats.isEmpty()) return null
+    val now = System.currentTimeMillis()
+    val (family, start, stop) = when (item) {
+        is ChannelTile -> Triple(item.ch.family, item.now?.start ?: return null, item.now.stop)
+        is ProgrammeTile -> Triple(item.ch?.family ?: item.a.family, item.a.start, item.a.stop)
+        // The page's own picture: what is on now on the channel playing.
+        is ShortcutTile, null -> Triple(rememberContainer().liveSession.state.current?.family ?: return null, now, now + 1)
+        else -> return null
+    }
+    return repeats.firstOrNull { it.channel.family == family && it.start < stop && it.stop > start }
+}
 
 /**
  * The match a channel shows from [start] to [stop]: the guide calls it "UEFA Matchday" or "Live voetbal",
@@ -513,8 +536,10 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
         Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f).heightIn(max = (room - top - 14.dp).coerceAtLeast(0.dp)).clipToBounds(),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val heroMatch = matchOf(item)
+            val heroRepeat = repeatOf(item)
             when {
                 item is MatchTile -> MatchHero(item.m)
+                heroRepeat != null -> RepeatHero(heroRepeat, (item as? ChannelTile)?.now ?: (item as? ProgrammeTile)?.a)
                 heroMatch != null -> MatchHero(heroMatch)
                 else -> {
                     val (ch, a) = when (item) {
@@ -544,6 +569,32 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
             }
         }
     }
+}
+
+/** A match shown again: the clubs and when it was played, without the score, so it is not given away. */
+@Composable
+private fun RepeatHero(r: LiveSport.Repeat, a: Airing?) {
+    val e = r.event
+    val now = System.currentTimeMillis()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        nl.boschtv.tv.player.Tag(Texts.get(R.string.repeat).uppercase())
+        Text(listOf(e.leagueName, r.channel.name, "${dayTime(r.start)} – ${hm(r.stop)}").joinToString(" · ").uppercase(),
+            style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+    }
+    if (e.home != null && e.away != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Crest(e.home.logo, 56)
+            Text("–", style = MaterialTheme.typography.displaySmall, color = Ink.Soft, maxLines = 1)
+            Crest(e.away.logo, 56)
+        }
+        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    MetaLine(listOf(Texts.get(R.string.played_on, dayTime(e.start))))
+    if (r.start <= now && r.stop > now) {
+        val f = ((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+        Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
+    }
+    a?.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -725,7 +776,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             }
         }
         val tileMatch = matchOf(item)
-        val (title, line) = if (tileMatch != null && tileMatch.event.home != null) {
+        val tileRepeat = if (item is ChannelTile || item is ProgrammeTile) repeatOf(item) else null
+        val (title, line) = if (tileRepeat != null && tileMatch == null) {
+            tileRepeat.event.title to listOf(tileRepeat.channel.name, Texts.get(R.string.repeat)).joinToString(" · ")
+        } else if (tileMatch != null && tileMatch.event.home != null) {
             tileMatch.event.title to listOfNotNull((item as? ChannelTile)?.ch?.name ?: (item as? ProgrammeTile)?.let { it.ch?.name ?: it.a.channelName }, tileMatch.event.leagueName).joinToString(" · ")
         } else when (item) {
             is ChannelTile -> item.ch.name to item.now?.title

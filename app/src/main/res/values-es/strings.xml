@@ -496,4 +496,6 @@
     <string name="no_clip">No se puede descargar este momento</string>
     <string name="at_full_time">Al final del partido</string>
     <string name="break_full_time">Final del partido</string>
+    <string name="repeat">Repetición</string>
+    <string name="played_on">Jugado %1$s</string>
 </resources>
