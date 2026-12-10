@@ -4,6 +4,8 @@ import nl.boschtv.tv.player.ClipFetch
 import nl.boschtv.tv.player.ClipTries
 import nl.boschtv.tv.player.LiveSession
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -75,5 +77,37 @@ class ClipFetchTest {
         assertFalse(tries.first(listOf(src(3), src(4))) { asked++; false })
         assertFalse(tries.first(listOf(src(5))) { asked++; true })
         assertEquals(3, asked)
+    }
+
+    /** A catch-up server like a real provider's: no HEAD, no byte ranges, every piece whole. */
+    private class Server(val pieceBytes: Int) : okhttp3.Interceptor {
+        val asked = ArrayList<String>()
+        val piece = ByteArray(pieceBytes) { (it % 251).toByte() }
+        override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+            val req = chain.request()
+            asked += "${req.method} ${req.url.encodedPath}"
+            val b = okhttp3.Response.Builder().request(req).protocol(okhttp3.Protocol.HTTP_1_1).message("")
+            if (req.method != "GET") return b.code(405).body(okio.Buffer().asResponseBody(null, 0)).build()
+            val body: okhttp3.ResponseBody = if (req.url.encodedPath.endsWith(".m3u8"))
+                "#EXTM3U\n#EXTINF:60.0,\np0.ts\n#EXTINF:60.0,\np1.ts\n#EXTINF:60.0,\np2.ts\n".toResponseBody(null)
+            else okio.Buffer().write(piece).asResponseBody(null, piece.size.toLong())
+            return b.code(200).body(body).build()
+        }
+    }
+
+    @Test fun `a server without ranges gives only the part around the moment, one request a piece`() {
+        val server = Server(188 * 6000)
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor(server).build()
+        val out = java.io.File.createTempFile("clip", ".ts").apply { deleteOnExit() }
+        // A card 49 s into the first minute: 29 s..74 s, with the margins 26 s..76 s.
+        assertTrue(ClipFetch.fetch(http, "http://cdn.example/timeshift/list.m3u8", 29_000, 74_000, out))
+        assertEquals(listOf("GET /timeshift/list.m3u8", "GET /timeshift/p0.ts", "GET /timeshift/p1.ts"), server.asked)
+        val size = server.piece.size.toLong()
+        val first = ClipFetch.cut(size, 60_000, 26_000, 60_000)
+        val second = ClipFetch.cut(size, 60_000, 0, 16_000)
+        val bytes = out.readBytes()
+        assertEquals(first.last - first.first + 1 + second.last - second.first + 1, bytes.size.toLong())
+        assertEquals(server.piece[first.first.toInt()], bytes[0])
+        assertEquals(0L, first.first % 188)
     }
 }

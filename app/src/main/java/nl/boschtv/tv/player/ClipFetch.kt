@@ -9,10 +9,10 @@ import java.io.File
 import java.io.OutputStream
 
 /**
- * A goal or a card fetched from the provider's catch-up to the box, so it can play next to the programme
- * being watched without holding a stream of its own. Catch-up comes as an HLS list of pieces (a minute
- * each at some providers); only the pieces around the moment are fetched, and of a long piece only the
- * part that is needed, when the server allows it.
+ * A goal or a card fetched from the provider's catch-up to the box, so it can play next to the show being
+ * watched without holding a stream of its own. Catch-up comes as an HLS list of pieces (a minute each at
+ * some providers); only the pieces around the moment are fetched, and of a long piece only the part that
+ * is needed.
  */
 object ClipFetch {
     data class Piece(val url: HttpUrl, val start: Long, val length: Long)
@@ -87,17 +87,18 @@ object ClipFetch {
         return written > 64 * 1024
     }
 
-    /** One piece, or the part [from]..[to] (ms) of it; the bytes written. */
+    /**
+     * One piece, or the part [from]..[to] (ms) of it; the bytes written. One request, read up to the end of
+     * the part and then dropped: a real provider's catch-up server answered neither HEAD nor a byte range,
+     * so the answer's own length says where the part is.
+     */
     private fun piece(http: OkHttpClient, p: Piece, from: Long, to: Long, o: OutputStream): Long {
+        val r = http.newCall(get(p.url)).execute()
         val whole = p.length < CUT_FROM || (from <= 0 && to >= p.length)
-        val size = if (whole) -1L else http.newCall(Request.Builder().url(p.url).head().header("User-Agent", USER_AGENT).build()).execute()
-            .use { r -> if (r.isSuccessful) r.header("Content-Length")?.toLongOrNull() ?: -1L else -1L }
-        if (size <= 0) return copy(http.newCall(get(p.url)).execute(), 0, Long.MAX_VALUE, o)
+        val size = r.body?.contentLength() ?: -1L
+        if (whole || size <= 0) return copy(r, 0, Long.MAX_VALUE, o)
         val range = cut(size, p.length, from, to)
-        val req = Request.Builder().url(p.url).header("User-Agent", USER_AGENT).header("Range", "bytes=${range.first}-${range.last}").build()
-        val r = http.newCall(req).execute()
-        // A server that ignores the range sends it all: skip to the part wanted and stop after it.
-        return if (r.code == 206) copy(r, 0, Long.MAX_VALUE, o) else copy(r, range.first, range.last + 1, o)
+        return copy(r, range.first, range.last + 1, o)
     }
 
     /** Copies bytes [skip]..[until] of the answer. */
