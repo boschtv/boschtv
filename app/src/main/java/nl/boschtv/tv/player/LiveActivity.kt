@@ -126,6 +126,8 @@ class LiveScreenUi {
     var unknownKey by mutableStateOf<String?>(null)
     /** The soccer match on the channel being watched (once it has started): its stats are a button in the bar. */
     var match by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
+    /** What is on is a match shown again (its programme's start): said in the banner and the bar. */
+    var repeatAt by mutableStateOf<Long?>(null)
 }
 
 /**
@@ -526,6 +528,8 @@ class LiveActivity : ComponentActivity() {
                 ui.match = family?.let { f -> runCatching { c.sport.onChannel(f) }.getOrNull() }
                     ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
                 if (ui.match == null && ui.panel == LivePanel.MATCH) close()
+                val at = System.currentTimeMillis()
+                ui.repeatAt = family?.let { f -> runCatching { c.sport.repeatOn(f, at, at + 1) }.getOrNull() }?.start
                 delay(60_000)
             }
         }
@@ -574,7 +578,7 @@ class LiveActivity : ComponentActivity() {
 
             // At the top: channels put their own subtitles at the bottom, and the banner must not cover them.
             AnimatedVisibility(ui.banner && ui.panel == LivePanel.NONE && !ui.bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
-                s.current?.let { Banner(it, s) }
+                s.current?.let { Banner(it, s, ui.repeatAt) }
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
             s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
@@ -661,8 +665,11 @@ class LiveActivity : ComponentActivity() {
         LaunchedEffect(Unit) { delay(80); runCatching { play.requestFocus() } }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xE6000000)))) {
             Column(Modifier.padding(start = 48.dp, top = 36.dp).fillMaxWidth(0.7f)) {
-                Text(listOfNotNull(ch.name, p?.let { "${hm(it.start)} – ${hm(it.stop)}" }).joinToString(" · ").uppercase(),
-                    style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (p != null && ui.repeatAt == p.start) Tag(stringResource(R.string.repeat).uppercase())
+                    Text(listOfNotNull(ch.name, p?.let { "${hm(it.start)} – ${hm(it.stop)}" }).joinToString(" · ").uppercase(),
+                        style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1)
+                }
                 Text(p?.title ?: ch.name, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 listOfNotNull(p?.episode, p?.subtitle).joinToString(" · ").ifBlank { null }?.let {
                     Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -917,7 +924,7 @@ fun LiveBadge(modifier: Modifier = Modifier) {
 
 /** Number, logo, name and what is on, at the top: shown for a few seconds after each switch. */
 @Composable
-private fun Banner(ch: LiveChannel, s: LiveState) {
+private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null) {
     // At the bottom of the screen, as on (almost) every TV and TV box.
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00A0A24)))).padding(start = 48.dp, end = 48.dp, top = 72.dp, bottom = 40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -928,6 +935,7 @@ private fun Banner(ch: LiveChannel, s: LiveState) {
                     Text(ch.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (s.versions.size > 1) s.version?.let { Tag(it.label) }
                     if (ch.family in s.favorites) Icon(Sym.Star.vector(true), null, Modifier.size(20.dp), tint = Ink.Accent)
+                    if (s.replay == null && repeatAt != null && repeatAt == s.programmes.getOrNull(0)?.start) Tag(stringResource(R.string.repeat))
                 }
                 val now = s.programmes.getOrNull(0)
                 when {
