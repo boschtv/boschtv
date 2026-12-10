@@ -50,6 +50,8 @@ data class StreamStats(
 /** A clip of a goal or a card starts this long before it (the broadcast runs a little behind ESPN's clock) and ends this long after. */
 const val CLIP_BEFORE_MS = 20_000L
 const val CLIP_AFTER_MS = 25_000L
+/** Failed clip requests after which a run of clips stops asking the provider. */
+const val CLIP_MISSES = 3
 
 /** A moment of a match played again ("⚽ 23' Pavlidis"): from [from] to [to], clock times; then live again. */
 data class Clip(val label: String, val from: Long, val to: Long)
@@ -377,17 +379,24 @@ class LiveSession(private val c: AppContainer) {
     }
 
     /** Where a clip of the moment at [at] comes from: the catch-up list, and the clip's span in it (ms). */
-    data class ClipSource(val url: String, val from: Long, val to: Long)
+    data class ClipSource(val copy: Long, val url: String, val from: Long, val to: Long)
 
-    /** [channel]: where the match is on, which need not be the channel playing. */
-    suspend fun clipSource(at: Long, channel: LiveChannel? = state.current, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): ClipSource? {
-        val ch = channel ?: return null
-        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return null
-        val copy = state.version?.copy?.takeIf { it.archive && ch.family == state.current?.family } ?: ch.copies.firstOrNull { it.archive } ?: return null
+    /**
+     * Where a moment can be fetched from, best first: the copy playing, then the channel's other copies with
+     * catch-up. A provider can mark catch-up that its servers then do not have, so one copy is not enough.
+     * [channel]: where the match is on, which need not be the channel playing.
+     */
+    suspend fun clipSources(at: Long, channel: LiveChannel? = state.current, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): List<ClipSource> {
+        val ch = channel ?: return emptyList()
+        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return emptyList()
+        val playing = state.version?.copy?.takeIf { it.archive && ch.family == state.current?.family }
+        val copies = (listOfNotNull(playing) + ch.copies.filter { it.archive }).distinctBy { it.id }
         val from = at - before
         val start = from - from % 60_000
         val minutes = ((at + after - start) / 60_000).toInt() + 2
-        return ClipSource(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone()), from - start, at + after - start)
+        val source = c.prefs.source()
+        val zone = c.prefs.serverZone()
+        return copies.map { ClipSource(it.id, source.timeshift(it.id, start, minutes, zone), from - start, at + after - start) }
     }
 
     private var held: (() -> Unit)? = null

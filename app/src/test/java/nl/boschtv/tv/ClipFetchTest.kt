@@ -1,9 +1,13 @@
 package nl.boschtv.tv
 
 import nl.boschtv.tv.player.ClipFetch
+import nl.boschtv.tv.player.ClipTries
+import nl.boschtv.tv.player.LiveSession
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClipFetchTest {
@@ -48,5 +52,28 @@ class ClipFetchTest {
         val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhd/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nsd/index.m3u8\n"
         assertEquals("http://cdn.example/timeshift/x/hd/index.m3u8", ClipFetch.variant(base, master).toString())
         assertNull(ClipFetch.variant(base, minutes))
+    }
+
+    private fun src(copy: Long) = LiveSession.ClipSource(copy, "http://p/$copy", 0, 45_000)
+
+    @Test fun `a copy without its catch-up gives way to the next copy`() {
+        val asked = ArrayList<Long>()
+        val tries = ClipTries()
+        assertTrue(tries.first(listOf(src(1), src(2))) { asked += it.copy; it.copy == 2L })
+        assertEquals(listOf(1L, 2L), asked)
+        // The next moment on the same channel does not ask the missing copy again.
+        asked.clear()
+        assertTrue(tries.first(listOf(src(1), src(2))) { asked += it.copy; it.copy == 2L })
+        assertEquals(listOf(2L), asked)
+        assertEquals(1, tries.misses)
+    }
+
+    @Test fun `after three misses the provider is not asked again`() {
+        var asked = 0
+        val tries = ClipTries()
+        assertFalse(tries.first(listOf(src(1), src(2))) { asked++; false })
+        assertFalse(tries.first(listOf(src(3), src(4))) { asked++; false })
+        assertFalse(tries.first(listOf(src(5))) { asked++; true })
+        assertEquals(3, asked)
     }
 }

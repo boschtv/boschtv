@@ -120,3 +120,25 @@ object ClipFetch {
 
     private fun get(url: HttpUrl) = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
 }
+
+/**
+ * The clips of one run, each from the first of its sources that has it. A copy whose catch-up turned out
+ * missing is not asked again, and after [limit] misses no source is: a run of failed requests can get the
+ * account refused by the provider for a while.
+ */
+class ClipTries(private val limit: Int = CLIP_MISSES) {
+    private val dead = HashSet<Long>()
+    var misses = 0
+        private set
+
+    fun first(sources: List<LiveSession.ClipSource>, fetch: (LiveSession.ClipSource) -> Boolean): Boolean {
+        for (src in sources) {
+            if (misses >= limit) return false
+            if (src.copy in dead) continue
+            if (fetch(src)) return true
+            dead += src.copy
+            misses++
+        }
+        return false
+    }
+}

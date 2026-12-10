@@ -247,16 +247,20 @@ class LiveActivity : ComponentActivity() {
             // The clock times first (from ESPN), while the programme still plays.
             val wanted = list.mapNotNull { mm ->
                 val at = runCatching { c.sport.timeOf(mm) }.getOrNull() ?: return@mapNotNull null
-                session.clipSource(at, mm.channel)?.let { Triple(mm, at, it) }
+                session.clipSources(at, mm.channel).takeIf { it.isNotEmpty() }?.let { Triple(mm, at, it) }
             }
             if (wanted.isEmpty()) { ui.clipLoading = null; note(LiveNote(Texts.get(R.string.no_clip), list[0].let(::momentLabel), null)); return@launch }
             val spare = c.prefs.account.first().maxConnections > 1
             if (!spare) session.hold()
             val items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                wanted.mapNotNull { (mm, _, src) ->
+                val tries = ClipTries()
+                wanted.mapNotNull { (mm, _, sources) ->
                     val file = java.io.File(cacheDir, "clip-${System.nanoTime()}.ts")
-                    val ok = runCatching { ClipFetch.fetch(c.http, src.url, src.from, src.to, file) }
-                        .onFailure { android.util.Log.w("BoschTV", "clip: fetch failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
+                    val ok = tries.first(sources) { src ->
+                        runCatching { ClipFetch.fetch(c.http, src.url, src.from, src.to, file) }
+                            .onFailure { android.util.Log.w("BoschTV", "clip: fetch failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
+                            .also { if (!it) android.util.Log.w("BoschTV", "clip: no catch-up from copy ${src.copy}") }
+                    }
                     if (ok) ClipItem(momentLabel(mm), file) else { file.delete(); null }
                 }
             }
@@ -267,9 +271,7 @@ class LiveActivity : ComponentActivity() {
                 ui.clipShow = ClipShow(items)
                 session.mute(true)
             } else {
-                val (mm, at, _) = wanted.first()
-                if (wanted.size == 1 && mm.channel.family == s.current?.family) session.playClip(at, momentLabel(mm))
-                else note(LiveNote(Texts.get(R.string.no_clip), momentLabel(mm), null))
+                note(LiveNote(Texts.get(R.string.no_clip), momentLabel(wanted.first().first), null))
             }
         }
     }
