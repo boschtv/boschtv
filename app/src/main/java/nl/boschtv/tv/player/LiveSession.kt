@@ -126,8 +126,11 @@ class LiveSession(private val c: AppContainer) {
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) retry()
             }
-            override fun onPlayerError(error: PlaybackException) = retry()
-            override fun onTracksChanged(tracks: Tracks) = readTracks(tracks)
+            override fun onPlayerError(error: PlaybackException) = if (error.errorCode in undecodable) beyondBox() else retry()
+            override fun onTracksChanged(tracks: Tracks) {
+                // A picture this box can't decode (a real 8K copy): the next copy at once, not after three tries.
+                if (tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, false)) beyondBox() else readTracks(tracks)
+            }
         })
     }
 
@@ -253,6 +256,23 @@ class LiveSession(private val c: AppContainer) {
      * version of the channel is tried (another copy, often on another server), and only when every version
      * failed does the screen say the channel is down.
      */
+    private val undecodable = setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FAILED)
+
+    /** The copy playing is more than this box decodes: the next one in line, without retrying this one. */
+    private fun beyondBox() {
+        val ch = state.current ?: return
+        val cur = state.version ?: return
+        if (!shown || state.replay != null || cur.copy.id in tried) return
+        tried += cur.copy.id
+        val next = state.versions.firstOrNull { it.copy.id !in tried } ?: return retry()
+        android.util.Log.i("BoschTV", "live: ${cur.label} is beyond this box, ${next.label} instead")
+        attempt = 0
+        state.version = next
+        state.hint = Texts.get(R.string.version_moved, next.label)
+        scope.launch { if (shown && state.current?.family == ch.family) open(ch) }
+    }
+
     private fun retry() {
         val ch = state.current ?: return
         if (!shown) return      // never reconnect from the background: it would steal the single stream

@@ -96,13 +96,17 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         stored
     }
 
-    private fun entity(channelId: Long, p: nl.boschtv.tv.core.XmlTvProgramme, source: Int) = ProgrammeEntity(
-        channelId, p.start, p.stop, p.title.take(160), p.description?.take(400),
-        subtitle = p.subtitle?.take(160),
-        categories = p.categories.joinToString("|").take(120).ifBlank { null },
-        genres = nl.boschtv.tv.core.GuideGenre.of(p.categories, p.title, p.subtitle),
-        episode = p.episode?.take(24), image = p.image?.take(400), year = p.year, source = source,
-    )
+    private fun entity(channelId: Long, p: nl.boschtv.tv.core.XmlTvProgramme, source: Int): ProgrammeEntity {
+        val genres = nl.boschtv.tv.core.GuideGenre.of(p.categories, p.title, p.subtitle)
+        val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(p.title, p.subtitle, genres)
+        return ProgrammeEntity(
+            channelId, p.start, p.stop, title.take(160), p.description?.take(400),
+            subtitle = subtitle?.take(160),
+            categories = p.categories.joinToString("|").take(120).ifBlank { null },
+            genres = genres,
+            episode = p.episode?.take(24), image = p.image?.take(400), year = p.year, source = source,
+        )
+    }
 
     /**
      * The free guide for this viewer's country over the provider's ([ExtraGuide]): for each channel it

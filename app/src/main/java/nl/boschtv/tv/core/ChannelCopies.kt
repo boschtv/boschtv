@@ -21,8 +21,8 @@ data class MergedChannel<T>(val key: String, val name: String, val copies: List<
  */
 object ChannelCopies {
     private val uhd = setOf("8k", "4k", "uhd", "2160p", "2160", "uhd4k")
-    // "8K" copies are 4K or less sent at a huge bitrate, or a real 8K picture no TV box here decodes:
-    // a class of their own above 4K, so they are never the copy picked for a screen.
+    // "8K" copies are mostly 4K sent at a much higher bitrate, sometimes a real 8K picture: a class of their
+    // own above 4K. A 4K TV starts on them; a box that can't decode one moves on to the 4K copy at once.
     private const val EIGHT_K = "8k"
     private val fhd = setOf("fhd", "1080p", "1080i", "1080", "fullhd")
     private val hd = setOf("hd", "720p", "720", "hq")

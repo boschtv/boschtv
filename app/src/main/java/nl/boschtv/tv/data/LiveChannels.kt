@@ -139,13 +139,17 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
     /** What the catalog says, or for one from before families were kept, worked out from the name. */
     private fun familyOf(ch: ChannelEntity) = ch.family.ifBlank { ChannelCopies.family(0, ch.name) }
 
-    /** The best picture this screen shows: 4K on a 4K TV, Full HD otherwise. A 4K copy on a Full HD TV only costs bandwidth. */
+    /**
+     * The best copy for this screen: on a 4K TV the "8K" one, which is in practice a 4K picture at a much
+     * higher bitrate and looks sharper (a real 8K picture the box can't decode moves on to the next copy at
+     * once); Full HD otherwise, where a 4K copy only costs bandwidth.
+     */
     val screenTier: Int by lazy {
         val mode = runCatching {
             @Suppress("DEPRECATION")
             (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.supportedModes.maxOf { maxOf(it.physicalWidth, it.physicalHeight) }
         }.getOrNull() ?: 1920
-        when { mode >= 3000 -> 4; mode >= 1600 -> 3; else -> 2 }
+        when { mode >= 3000 -> 5; mode >= 1600 -> 3; else -> 2 }
     }
 
     suspend fun setting(family: String): ChannelSettingEntity? =
