@@ -99,6 +99,7 @@ data class LiveNote(val title: String, val text: String, val action: (() -> Unit
 
 /** Moments saved for the break: at half time of the match being watched, or when the programme ends ([until]). */
 data class BreakQueue(val moments: List<LiveSport.MatchMoment>, val halfTime: Boolean, val until: Long, val offered: Boolean = false,
+                      /** The show it waits for ("ESPN Classics"): its end is the break. */ val show: String = "",
                       /** Kept in the second half: offered at full time, not at the half time already past. */ val fullTime: Boolean = false)
 
 enum class ClipSize(val width: Float) { SMALL(0.4f), BIG(0.6f), FULL(1f) }
@@ -226,6 +227,7 @@ class LiveActivity : ComponentActivity() {
         val list = q?.moments.orEmpty().let { l -> if (l.any { it.key == mm.key }) l.filter { it.key != mm.key } else l + mm }
         ui.queue = if (list.isEmpty()) null else BreakQueue(list, halfTime = q?.halfTime ?: (ui.match != null),
             fullTime = q?.fullTime ?: (ui.match?.event?.secondHalf == true),
+            show = q?.show ?: s.programmes.firstOrNull()?.title.orEmpty(),
             until = q?.until ?: (s.programmes.firstOrNull()?.stop ?: (System.currentTimeMillis() + 45 * 60_000)))
     }
 
@@ -549,7 +551,8 @@ class LiveActivity : ComponentActivity() {
                     else System.currentTimeMillis() >= q.until
                 if (due && !q.offered) {
                     ui.queue = q.copy(offered = true)
-                    note(LiveNote(Texts.get(when { q.fullTime -> R.string.break_full_time; q.halfTime -> R.string.break_half_time; else -> R.string.break_programme_end }),
+                    note(LiveNote(when { q.fullTime -> Texts.get(R.string.break_full_time); q.halfTime -> Texts.get(R.string.break_half_time)
+                        else -> Texts.get(R.string.show_ended, q.show.ifBlank { s.current?.name.orEmpty() }) },
                         Texts.get(R.string.break_ready, q.moments.size), { ui.queue = null; watchClips(q.moments) }), 30_000)
                     break
                 }
@@ -578,7 +581,7 @@ class LiveActivity : ComponentActivity() {
             ui.note?.let { n -> if (ui.clipShow == null && ui.clipLoading == null && ui.panel == LivePanel.NONE) NoteCard(n, Modifier.align(Alignment.BottomEnd)) }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
-                    breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match != null -> R.string.at_half_time; else -> R.string.at_programme_end }),
+                    breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match != null -> R.string.at_half_time; else -> R.string.at_show_end }),
                     onWatch = { mm -> close(); ui.bar = false; watchClips(listOf(mm)) },
                     onLater = { mm -> saveForBreak(mm) })
             }

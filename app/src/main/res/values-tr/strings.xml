@@ -479,7 +479,7 @@
     <string name="replay_badge">TEKRAR</string>
     <string name="clip_back_live">Sonra canlıya döner · Geri: hemen canlı</string>
     <string name="clip_keys">▲ büyüt · OK tam ekran · Geri kapat</string>
-    <string name="clip_keys_full">Program duraklatıldı · OK pencere · Geri kapat</string>
+    <string name="clip_keys_full">Duraklatıldı · OK pencere · Geri kapat</string>
     <string name="clip_fetching">%1$s alınıyor…</string>
     <string name="moments">Anlar</string>
     <string name="moments_detail">Tekrar izlemeli kanallarındaki goller ve kartlar. Biri seçilene kadar hiçbir şey indirilmez.</string>
@@ -487,10 +487,10 @@
     <string name="saved_for_break">Arada</string>
     <string name="not_at_break">Arada değil</string>
     <string name="at_half_time">Devre arasında</string>
-    <string name="at_programme_end">Bu program bitince</string>
+    <string name="at_show_end">Bu bitince</string>
     <string name="moment_added">Anlar\'a eklendi · istediğin zaman izle</string>
     <string name="break_half_time">Devre arası</string>
-    <string name="break_programme_end">Program bitti</string>
+    <string name="show_ended">%1$s bitti</string>
     <string name="break_ready">Kaydettiğin anlar hazır (%1$d) · şimdi izle</string>
     <string name="n_moments">%1$d an</string>
     <string name="no_clip">Bu an alınamıyor</string>

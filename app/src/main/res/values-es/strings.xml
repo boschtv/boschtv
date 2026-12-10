@@ -479,7 +479,7 @@
     <string name="replay_badge">REPETICIÓN</string>
     <string name="clip_back_live">Luego vuelve al directo · Atrás: directo ya</string>
     <string name="clip_keys">▲ más grande · OK pantalla completa · Atrás cerrar</string>
-    <string name="clip_keys_full">Programa en pausa · OK ventana · Atrás cerrar</string>
+    <string name="clip_keys_full">En pausa · OK ventana · Atrás cerrar</string>
     <string name="clip_fetching">Cargando %1$s…</string>
     <string name="moments">Momentos</string>
     <string name="moments_detail">Goles y tarjetas en tus canales con repetición. No se descarga nada hasta que elijas uno.</string>
@@ -487,10 +487,10 @@
     <string name="saved_for_break">En el descanso</string>
     <string name="not_at_break">No en el descanso</string>
     <string name="at_half_time">En el descanso</string>
-    <string name="at_programme_end">Cuando termine este programa</string>
+    <string name="at_show_end">Cuando termine esto</string>
     <string name="moment_added">Añadido a Momentos · míralo cuando quieras</string>
     <string name="break_half_time">Descanso</string>
-    <string name="break_programme_end">El programa ha terminado</string>
+    <string name="show_ended">%1$s ha terminado</string>
     <string name="break_ready">Tus momentos guardados están listos (%1$d) · verlos ahora</string>
     <string name="n_moments">%1$d momentos</string>
     <string name="no_clip">No se puede descargar este momento</string>
