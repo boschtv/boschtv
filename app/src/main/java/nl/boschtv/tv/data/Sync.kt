@@ -90,7 +90,7 @@ internal data class Listing(val id: Long, val lang: Lang, val labelled: Boolean,
  * says what it is next to the one that plays ([copyDesc]): "en 4K", "multi", or nothing (the same, elsewhere).
  */
 internal fun seriesAlts(main: Listing, others: List<Listing>, max: Int): List<String> {
-    val sharper = setOf("Dolby Vision", "4K")
+    val sharper = SHARPER
     val choices = if (!main.labelled) emptyList() else others
         .filter { it.labelled && it.lang == main.lang && it.quality in sharper && it.quality != main.quality }
         .sortedBy { if (it.quality == "Dolby Vision") 0 else 1 }
@@ -99,6 +99,22 @@ internal fun seriesAlts(main: Listing, others: List<Listing>, max: Int): List<St
     val rest = others.filter { it !in choices && it.id != main.id }.distinctBy { it.id }
     return choices.map { "${it.id};;${it.quality}" } + rest.take((max - choices.size).coerceAtLeast(0)).map { "${it.id};;$COPY;${copyDesc(it, main)}" }
 }
+
+/**
+ * A film's alts lines, with ";same" after a sharper version ("4K", "Dolby Vision") that comes from a listing
+ * made for exactly the language of the one that plays: the same subtitles, so it may play first.
+ * A "MULTI" listing or another language is never marked: its subtitles may not be there.
+ */
+internal fun filmAlts(lines: List<String>, main: Listing, others: List<Listing>): List<String> = lines.map { line ->
+    val p = line.split(';')
+    val id = p.getOrNull(0)?.toLongOrNull()
+    val l = others.firstOrNull { it.id == id }
+    if (p.getOrNull(2) in SHARPER && p.size <= 3 && l != null && main.labelled && l.labelled && l.lang == main.lang && l.quality == p[2])
+        listOf(p[0], p.getOrElse(1) { "" }, p[2], SAME).joinToString(";") else line
+}
+
+/** The qualities sharper than a plain listing, best first. */
+internal val SHARPER = listOf("Dolby Vision", "4K")
 
 /** What a copy is next to the listing that plays: its language when another ("en", "multi", "other"), its quality. */
 internal fun copyDesc(l: Listing, main: Listing): String = listOfNotNull(
@@ -321,6 +337,8 @@ class SyncManager(
     private fun merge(a: Candidate, b: Candidate) {
         val primaryLang = minOf(a.lang, b.lang)
         fun alt(c: Candidate) {
+            // A film's other listings too, so a sharper one can be marked as the same language ([filmAlts]).
+            if (c.kind == KIND_MOVIE && a.copies.size < 3 * MAX_COPIES) a.copies += c.listing()
             if (c.kind != KIND_MOVIE) {
                 // Another listing of the same series has its own files, often on another server: the player
                 // falls back on those when an episode of the preferred listing arrives too slowly, and a
@@ -377,7 +395,7 @@ class SyncManager(
                 year = c.year, poster = c.poster, container = c.container, addedTs = c.addedTs, rating = c.rating,
                 lang = c.lang, pGenres = c.genres, services = c.services,
                 flags = c.flags or (if (c.topRank > 0) Flags.TOP else 0), topRank = c.topRank,
-                alts = (if (c.kind == KIND_MOVIE) c.alts.values.toList()
+                alts = (if (c.kind == KIND_MOVIE) filmAlts(c.alts.values.toList(), c.listing(), c.copies)
                     else seriesAlts(c.listing(), c.copies, MAX_COPIES))
                     .takeIf { it.isNotEmpty() }?.joinToString("\n"),
                 pPlot = c.plot, pBackdrop = c.backdrop, gen = gen,

@@ -207,11 +207,16 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                                 icon = Sym.PlayArrow)
                             // A sharper listing in the same language ("4K"): a choice for the whole series, on or off,
                             // remembered. With it on, Play, every episode below and the next episodes all play from there.
+                            // Without a choice, the sharpest this TV shows is on by itself; turning it off sticks.
                             val chosenAll by Playback.Quality.chosen.collectAsState()
-                            val pick = chosenAll[t.key]
+                            val pick = when (val stored = chosenAll[t.key]) {
+                                Playback.Quality.REGULAR -> null
+                                null -> Playback.sharpest(ctx, c.catalog, t)?.streamId
+                                else -> stored
+                            }
                             c.catalog.versions(t).drop(1).forEach { v ->
                                 val on = pick == v.streamId
-                                MainButton(versionLabel(v.label), { Playback.Quality.choose(ctx, t.key, if (on) null else v.streamId) },
+                                MainButton(versionLabel(v.label), { Playback.Quality.choose(ctx, t.key, if (on) Playback.Quality.REGULAR else v.streamId) },
                                     primary = false, icon = if (on) Sym.Check else null)
                             }
                         }

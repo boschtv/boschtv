@@ -462,4 +462,5 @@
     <string name="tonight_on_tv">Bu akşam 20:30\'da</string>
     <string name="channels_in">Kanallar: %1$s</string>
     <string name="more_films_on_tv">TV\'de daha fazla film</string>
+    <string name="sharper_no_subs">Daha net sürümde dilinde altyazı yok: normal sürüm oynatılıyor</string>
 </resources>

@@ -462,4 +462,5 @@
     <string name="tonight_on_tv">Heute Abend um 20:30</string>
     <string name="channels_in">Sender: %1$s</string>
     <string name="more_films_on_tv">Mehr Filme im TV</string>
+    <string name="sharper_no_subs">Die schärfere Version hat keine Untertitel in deiner Sprache: die normale läuft</string>
 </resources>

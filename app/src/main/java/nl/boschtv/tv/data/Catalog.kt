@@ -150,6 +150,9 @@ data class Version(val streamId: Long, val container: String?, val label: String
  */
 const val COPY = "copy"
 
+/** Marks a film's sharper version from a listing in exactly its language: the same subtitles (see filmAlts in Sync). */
+const val SAME = "same"
+
 class Catalog(
     private val db: AppDatabase,
     private val client: XtreamClient,
@@ -195,6 +198,15 @@ class Catalog(
         add(Version(t.sourceId, t.container, if (t.lang == 0) "original" else "en"))
         alts(t).filter { it.label != COPY }.forEach(::add)
     }.distinctBy { it.streamId }   // a provider that lists the film in several categories under one id
+
+    /**
+     * The sharper versions of [t] in exactly the language of the one that plays, so with the same subtitles,
+     * best first ("Dolby Vision", then "4K"). A series: the sharper listing offered as a choice. A film: a 4K
+     * file from a listing made for its language; never a "MULTI" one or another language.
+     */
+    fun sharper(t: TitleEntity): List<Version> =
+        (if (t.kind == KIND_MOVIE) alts(t).filter { it.label in SHARPER && it.desc == SAME } else versions(t).drop(1).filter { it.label in SHARPER })
+            .sortedBy { SHARPER.indexOf(it.label) }
 
     /** Every file the provider has of [t]: the [versions] first, then its other copies; for the player's version list. */
     fun allVersions(t: TitleEntity): List<Version> = (versions(t) + alts(t).filter { it.label == COPY }).distinctBy { it.streamId }

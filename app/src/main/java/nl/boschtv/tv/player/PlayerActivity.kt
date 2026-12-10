@@ -236,6 +236,15 @@ class PlayerActivity : ComponentActivity() {
     private var toldSlow = false
     /** The series listing chosen on the detail page (a sharper one); null plays the series' own. */
     private var chosen: Long? = null
+    /**
+     * The sharper version was picked by the player itself (nobody chose it): once its file is read, it is
+     * checked for the viewer's subtitles, and a stall or a file this TV cannot show sends it back to the regular one.
+     */
+    private var autoSharp = false
+    /** The file now starting is an automatic sharper one whose subtitles are still to be checked. */
+    private var checkSubs = false
+    /** Moved to the regular file for want of subtitles: if that one has none either, the move is not remembered. */
+    private var checkRegular = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -260,6 +269,7 @@ class PlayerActivity : ComponentActivity() {
             }
             override fun onTracksChanged(tracks: Tracks) {
                 readTracks(tracks)
+                checkSubtitles(tracks)
                 // What the playing file really is, now that the player has read it.
                 if (ui.versions.size > 1) showVersions()
             }
@@ -271,9 +281,12 @@ class PlayerActivity : ComponentActivity() {
                 // the one before, and never offer it again for this episode.
                 val back = previous
                 val ep = episode
+                if (filmSharp() && unproven) { toRegularFilm(null); return }
                 if (unproven && back != null && ep != null) {
                     unproven = false; previous = null
-                    copy?.let { triedCopies += it.id; if (it.listing == chosen) chosen = null }; showVersions()   // this TV cannot show it: not for the next episodes either
+                    // This TV cannot show it: not for the next episodes either.
+                    copy?.let { triedCopies += it.id; if (it.listing == chosen) { chosen = null; if (autoSharp) title?.let { t -> Playback.Quality.choose(this@PlayerActivity, t.key, Playback.Quality.REGULAR) } } }
+                    showVersions()
                     Playback.lighter.remove(seasonKey(ep))
                     copy = back.takeIf { it.id != ep.id }
                     ui.notice = null
@@ -336,15 +349,25 @@ class PlayerActivity : ComponentActivity() {
         ui.seriesImage = t.backdrop()
         ui.logo = t.tLogo.orEmpty()
         val restart = intent.getBooleanExtra(Playback.RESTART, false)
-        // Started with a listing, or else the one chosen for this series before (its page, or this player).
-        chosen = (intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L } ?: Playback.Quality.of(this, key))
-            ?.takeIf { id -> c.catalog.allVersions(t).drop(1).any { it.streamId == id } }
+        // Started with a listing, or else the one chosen for this series before (its page, or this player), or
+        // else the sharpest this TV shows in the same language, with the same subtitles.
+        val asked = intent.getLongExtra(Playback.LISTING, 0).takeIf { it != 0L }
+        val stored = Playback.Quality.of(this, key)
+        if (t.kind != KIND_MOVIE) {
+            chosen = (asked ?: Playback.startVersion(this, c.catalog, t))?.takeIf { id -> c.catalog.allVersions(t).drop(1).any { it.streamId == id } }
+            autoSharp = asked == null && stored == null && chosen != null
+        }
         if (t.kind == KIND_MOVIE) {
             val saved = c.library.progress(ContentIds.movie(t.key))
             // The version watched last time, as long as the provider still has it (another provider numbers them differently).
             val savedStream = saved?.streamId?.takeIf { id -> c.catalog.allVersions(t).any { it.streamId == id } }
-            streamId = intent.getLongExtra(Playback.STREAM, 0).takeIf { it != 0L } ?: savedStream ?: t.sourceId
-            container = intent.getStringExtra(Playback.CONTAINER) ?: saved?.container?.takeIf { savedStream == streamId } ?: t.container
+            val sharp = Playback.startVersion(this, c.catalog, t)?.let { id -> c.catalog.allVersions(t).firstOrNull { it.streamId == id } }
+            streamId = intent.getLongExtra(Playback.STREAM, 0).takeIf { it != 0L } ?: savedStream ?: sharp?.streamId ?: t.sourceId
+            container = intent.getStringExtra(Playback.CONTAINER) ?: saved?.container?.takeIf { savedStream == streamId }
+                ?: sharp?.takeIf { it.streamId == streamId }?.container ?: t.container
+            // Picked by the player itself: checked for subtitles, and the regular file is there to go back to.
+            autoSharp = sharp != null && streamId == sharp.streamId && stored == null && intent.getLongExtra(Playback.STREAM, 0) == 0L && savedStream == null
+            checkSubs = autoSharp; unproven = autoSharp
             ui.title = t.name; ui.subtitle = t.year?.toString(); ui.plot = t.lPlot ?: t.dPlot ?: t.pPlot
             start(c.prefs.source().movie(streamId, container), if (restart || saved?.finished == true) 0 else saved?.positionMs ?: 0)
             showVersions()
@@ -410,6 +433,7 @@ class PlayerActivity : ComponentActivity() {
         ui.versions = if (t.kind == KIND_MOVIE) all.mapIndexed { i, v ->
             TrackOption(names[i], v.streamId == streamId, detail = lines[i], select = {
                 if (v.streamId != streamId) {
+                    autoSharp = false; checkSubs = false; unproven = false
                     streamId = v.streamId; container = v.container
                     val at = player.currentPosition
                     lifecycleScope.launch { start(c.prefs.source().movie(v.streamId, v.container), at) }
@@ -421,8 +445,8 @@ class PlayerActivity : ComponentActivity() {
             TrackOption(names[i], listing == chosen, detail = lines[i], select = {
                 val ep = episode
                 if (listing != chosen && ep != null) {
-                    chosen = listing
-                    Playback.Quality.choose(this, t.key, listing)
+                    chosen = listing; autoSharp = false
+                    Playback.Quality.choose(this, t.key, listing ?: Playback.Quality.REGULAR)
                     Playback.lighter.remove(seasonKey(ep))
                     val at = player.currentPosition
                     lifecycleScope.launch { startEpisode(ep, at) }
@@ -445,7 +469,7 @@ class PlayerActivity : ComponentActivity() {
         }
         ui.seasonLeft = c.library.leftInSeason(ep)
         ui.segments = null; ui.stayInCredits = false; segmentsFor = null
-        lighterJob?.cancel(); longStall?.cancel(); copies = null; copy = null; triedCopies.clear(); stalls.clear(); toldSlow = false
+        lighterJob?.cancel(); longStall?.cancel(); copies = null; copy = null; triedCopies.clear(); stalls.clear(); toldSlow = false; checkSubs = false
         previous = null; unproven = false
         // The episode before this one arrived too slowly a moment ago: start on the listing that did work.
         // After [LIGHTER_FOR_MS] the best copy gets another go, so one slow spell does not cost the evening.
@@ -460,8 +484,8 @@ class PlayerActivity : ComponentActivity() {
         if (copy == null && pick != null) {
             copies = runCatching { c.catalog.episodeCopies(ep) }.getOrNull()
             copy = copies?.firstOrNull { it.listing == pick && it.id != ep.id }
-            if (copy != null) { previous = nl.boschtv.tv.core.EpisodeCopy(0, ep.id, ep.container, 0); unproven = true }
-            else notice(Texts.get(R.string.choice_missing))
+            if (copy != null) { previous = nl.boschtv.tv.core.EpisodeCopy(0, ep.id, ep.container, 0); unproven = true; checkSubs = autoSharp }
+            else if (!autoSharp) notice(Texts.get(R.string.choice_missing))
         }
         start(c.prefs.source().episode(copy?.id ?: ep.id, copy?.let { it.container } ?: ep.container), positionMs)
     }
@@ -476,6 +500,19 @@ class PlayerActivity : ComponentActivity() {
      * carry on there, at the same spot.
      */
     private fun stalled() {
+        // A film started on its sharper file by the player itself: the regular one, at the same moment.
+        if (episode == null && filmSharp()) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            stalls.addLast(now)
+            while (stalls.first() < now - STALL_WINDOW_MS) stalls.removeFirst()
+            longStall?.cancel()
+            longStall = lifecycleScope.launch {
+                delay(STALL_TOO_LONG_MS)
+                if (settled && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) toRegularFilm(R.string.lighter_copy)
+            }
+            if (stalls.size >= STALLS_TOO_MANY) toRegularFilm(R.string.lighter_copy)
+            return
+        }
         val ep = episode ?: return
         val now = android.os.SystemClock.elapsedRealtime()
         stalls.addLast(now)
@@ -510,6 +547,56 @@ class PlayerActivity : ComponentActivity() {
             start(c.prefs.source().episode(next.id, next.container), at)
             notice(Texts.get(R.string.lighter_copy))
         }
+    }
+
+    /** Playing a film's sharper file that the player picked by itself. */
+    private fun filmSharp(): Boolean = autoSharp && episode == null && title?.let { streamId != it.sourceId } == true
+
+    /**
+     * Back from the film's sharper file to its regular one, at the same moment. [why]: what the viewer is told
+     * (null: nothing, it never showed). It stays that way for this film when the subtitles were the reason.
+     */
+    private fun toRegularFilm(why: Int?, remember: Boolean = why == null) {
+        val t = title ?: return
+        if (!filmSharp()) return
+        autoSharp = false; checkSubs = false; unproven = false; longStall?.cancel(); stalls.clear()
+        if (remember) Playback.Quality.choose(this, t.key, Playback.Quality.REGULAR)
+        streamId = t.sourceId; container = t.container
+        val at = player.currentPosition
+        lifecycleScope.launch { start(c.prefs.source().movie(t.sourceId, t.container), at); showVersions() }
+        if (why != null) notice(Texts.get(why))
+    }
+
+    /**
+     * The sharper file the player picked by itself, now read: without the viewer's subtitles (see
+     * [nl.boschtv.tv.core.SubtitleCheck]) the regular one plays from the same moment, and stays the one
+     * for this film or series.
+     */
+    private fun checkSubtitles(tracks: Tracks) {
+        if (!checkSubs && !checkRegular || tracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) return
+        val text = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { g ->
+            (0 until g.length).map { i ->
+                val f = g.getTrackFormat(i)
+                nl.boschtv.tv.core.TrackInfo(f.language, f.label, forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || nl.boschtv.tv.core.TrackList.forced(f.label))
+            }
+        }
+        val fits = nl.boschtv.tv.core.SubtitleCheck.fits(text, languages.first())
+        if (checkRegular) {
+            checkRegular = false
+            if (!fits) title?.let { Playback.Quality.choose(this, it.key, null) }   // no better here: the sharper one may play again next time
+            return
+        }
+        checkSubs = false
+        if (fits) return
+        val t = title ?: return
+        checkRegular = true
+        if (episode == null) { toRegularFilm(R.string.sharper_no_subs, remember = true); return }
+        val ep = episode ?: return
+        chosen = null; autoSharp = false
+        Playback.Quality.choose(this, t.key, Playback.Quality.REGULAR)
+        val at = player.currentPosition
+        lifecycleScope.launch { startEpisode(ep, at); showVersions() }
+        notice(Texts.get(R.string.sharper_no_subs))
     }
 
     private fun notice(text: String) {
