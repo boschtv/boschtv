@@ -478,4 +478,7 @@
     <string name="match_moments">Tekrar izle</string>
     <string name="replay_badge">TEKRAR</string>
     <string name="clip_back_live">Sonra canlıya döner · Geri: hemen canlı</string>
+    <string name="clip_keys">▲ büyüt · OK tam ekran · Geri kapat</string>
+    <string name="clip_keys_full">Program duraklatıldı · OK pencere · Geri kapat</string>
+    <string name="clip_fetching">%1$s alınıyor…</string>
 </resources>

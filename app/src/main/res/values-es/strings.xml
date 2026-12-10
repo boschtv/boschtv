@@ -478,4 +478,7 @@
     <string name="match_moments">Volver a ver</string>
     <string name="replay_badge">REPETICIÓN</string>
     <string name="clip_back_live">Luego vuelve al directo · Atrás: directo ya</string>
+    <string name="clip_keys">▲ más grande · OK pantalla completa · Atrás cerrar</string>
+    <string name="clip_keys_full">Programa en pausa · OK ventana · Atrás cerrar</string>
+    <string name="clip_fetching">Cargando %1$s…</string>
 </resources>

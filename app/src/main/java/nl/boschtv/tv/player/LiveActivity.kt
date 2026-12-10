@@ -1,5 +1,8 @@
 package nl.boschtv.tv.player
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
+import kotlinx.coroutines.flow.first
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -83,7 +86,16 @@ enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH }
 /** The settings panel's pages: its main list, and the list each line opens. */
 enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
 
+/** A clip fetched to the box, played in a window over the programme ([size]) or full screen. */
+data class ClipShow(val label: String, val file: java.io.File, val id: Long = System.nanoTime())
+
+enum class ClipSize(val width: Float) { SMALL(0.4f), BIG(0.6f), FULL(1f) }
+
 class LiveScreenUi {
+    var clipShow by mutableStateOf<ClipShow?>(null)
+    var clipSize by mutableStateOf(ClipSize.SMALL)
+    /** The clip being fetched ("⚽ 23' Pavlidis"), while the programme waits. */
+    var clipLoading by mutableStateOf<String?>(null)
     var panel by mutableStateOf(LivePanel.NONE)
     var page by mutableStateOf(SettingsPage.MAIN)
     var banner by mutableStateOf(false)
@@ -160,7 +172,7 @@ class LiveActivity : ComponentActivity() {
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) finishAffinity()
                 // A clip has its own small label instead of the bar (unless paused).
-                if (s.paused || (s.behind && s.clip == null) || s.replay != null) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
+                if (ui.clipShow == null && (s.paused || (s.behind && s.clip == null) || s.replay != null)) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
             }
         }
     }
@@ -173,7 +185,60 @@ class LiveActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); session.attach(this) }
-    override fun onStop() { super.onStop(); session.detach(this) }
+    override fun onStop() { super.onStop(); closeClip(); session.detach(this) }
+
+    private var clipJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * A goal or a card, fetched from catch-up to the box and played in a window over the programme. On a
+     * line with one stream the programme stops for the second or two the fetch takes, then goes on where it
+     * was. When the fetch fails, the moment plays in the programme's place from catch-up instead.
+     */
+    private fun watchClip(mo: nl.boschtv.tv.data.sport.Moment) {
+        val at = mo.at ?: return
+        val label = nl.boschtv.tv.ui.momentText(mo)
+        closeClip()
+        clipJob = lifecycleScope.launch {
+            val src = session.clipSource(at) ?: return@launch
+            val spare = c.prefs.account.first().maxConnections > 1
+            ui.clipLoading = label
+            if (!spare) session.hold()
+            val file = java.io.File(cacheDir, "clip-${System.currentTimeMillis()}.ts")
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ClipFetch.fetch(c.http, src.url, src.from, src.to, file) }
+                    .onFailure { android.util.Log.w("BoschTV", "clip: fetch failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
+            }
+            if (!spare) session.release()
+            ui.clipLoading = null
+            if (ok) {
+                ui.clipSize = ClipSize.SMALL
+                ui.clipShow = ClipShow(label, file)
+                session.mute(true)
+            } else {
+                file.delete()
+                session.playClip(at, label)
+            }
+        }
+    }
+
+    private fun closeClip() {
+        clipJob?.cancel()
+        if (ui.clipLoading != null) { ui.clipLoading = null; session.release() }
+        val show = ui.clipShow ?: return
+        if (ui.clipSize == ClipSize.FULL && s.paused) session.resume()
+        ui.clipShow = null
+        session.mute(false)
+        show.file.delete()
+    }
+
+    /** ▲ bigger, ▼ smaller; full screen pauses the programme underneath. */
+    private fun sizeClip(step: Int) {
+        val next = ClipSize.entries[(ui.clipSize.ordinal + step).coerceIn(0, ClipSize.entries.lastIndex)]
+        if (next == ui.clipSize) return
+        if (next == ClipSize.FULL) session.pause()
+        if (ui.clipSize == ClipSize.FULL) session.resume()
+        ui.clipSize = next
+    }
 
     override fun onDestroy() {
         super.onDestroy()
@@ -268,6 +333,15 @@ class LiveActivity : ComponentActivity() {
         // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
         // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
         // the press never lands on the first button of what it opened. Left opens the channel list.
+        // A clip in its window: OK full screen and back, up and down its size, Back closes it.
+        if (ui.clipShow != null && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
+            if (ok) { if (event.action == KeyEvent.ACTION_UP) sizeClip(if (ui.clipSize == ClipSize.FULL) -2 else 2); return true }
+            if (event.action == KeyEvent.ACTION_DOWN) when (code) {
+                KeyEvent.KEYCODE_BACK -> { closeClip(); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { sizeClip(1); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { if (ui.clipSize == ClipSize.SMALL) closeClip() else sizeClip(-1); return true }
+            }
+        }
         if (ok && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> {
@@ -410,6 +484,8 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
             s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
+            ui.clipShow?.let { show -> ClipWindow(show, ui.clipSize, onEnd = { closeClip() }) }
+            ui.clipLoading?.let { label -> ClipLoading(label, Modifier.align(Alignment.BottomEnd)) }
             AnimatedVisibility(ui.panel == LivePanel.CHANNELS, enter = slideInHorizontally { -it / 3 } + fadeIn(), exit = slideOutHorizontally { -it / 3 } + fadeOut()) {
                 ChannelList(s, session::channelsOf, ::pick, { toggleFavorite(it) },
                     onReplay = { ch, p -> close(); session.replay(ch, p); showBar() },
@@ -424,7 +500,7 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.CenterEnd)) {
                 ui.match?.let { m ->
                     // A goal or a card again, as a short clip; live again when it ends.
-                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> mo.at?.let { at -> close(); ui.bar = false; session.playClip(at, nl.boschtv.tv.ui.momentText(mo)) } } else null)
+                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; watchClip(mo) } else null)
                 }
             }
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
@@ -602,6 +678,83 @@ class LiveActivity : ComponentActivity() {
 }
 
 val LiveRed = Color(0xFFE5484D)
+
+/** The clip, from the file on the box, over the programme: a window bottom right, or the whole screen. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipShow, size: ClipSize, onEnd: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val end by androidx.compose.runtime.rememberUpdatedState(onEnd)
+    // The box's video decoder first. Some boxes have only one, already busy with the programme: then the
+    // clip's picture does not move, and it starts again on the (slower) software decoder.
+    var software by remember(show.id) { mutableStateOf(false) }
+    val player = remember(show.id, software) {
+        Playback.player(ctx, live = false, software = software).apply {
+            // The programme underneath keeps the sound focus: two players asking for it pause each other.
+            setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+            setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(show.file)))
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) end() }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) { if (software) end() else software = true }
+            })
+            prepare(); playWhenReady = true
+        }
+    }
+    if (!software) LaunchedEffect(player) {
+        while (player.playbackState != Player.STATE_READY || !player.isPlaying) delay(200)
+        delay(2_500)
+        val frames = player.videoDecoderCounters?.let { it.renderedOutputBufferCount } ?: 0
+        if (frames < 15) { android.util.Log.i("BoschTV", "clip: picture stuck ($frames frames), software decoder"); software = true }
+    }
+    androidx.compose.runtime.DisposableEffect(player) { onDispose { player.release() } }
+    val progress by androidx.compose.runtime.produceState(0f, player) {
+        while (true) { value = player.duration.takeIf { it > 0 }?.let { (player.currentPosition.toFloat() / it).coerceIn(0f, 1f) } ?: 0f; delay(250) }
+    }
+    val full = size == ClipSize.FULL
+    val width by androidx.compose.animation.core.animateFloatAsState(size.width, label = "clip")
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(if (full) 0.dp else 40.dp).fillMaxWidth(width)
+            .clip(RoundedCornerShape(if (full) 0.dp else 14.dp)).background(Color.Black),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            AndroidView(
+                // Over the programme's own video surface: without this the order of the two is undefined and the
+                // clip can show one frozen picture.
+                factory = { c -> PlayerView(c).apply { useController = false; this.player = player; isFocusable = false
+                    (videoSurfaceView as? android.view.SurfaceView)?.setZOrderMediaOverlay(true) } },
+                update = { v -> if (v.player !== player) v.player = player },
+                onRelease = { v -> v.player = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Row(Modifier.align(Alignment.TopStart).padding(if (full) 40.dp else 12.dp).clip(RoundedCornerShape(8.dp)).background(Ink.Bg.copy(alpha = 0.78f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.replay_badge), style = MaterialTheme.typography.labelMedium, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 1.dp))
+                Text(show.label, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(progress).height(4.dp).background(Ink.Accent))
+            }
+            // Full screen: the keys over the picture, as the window's strip below it would be off screen.
+            if (full) Text(stringResource(R.string.clip_keys_full), style = MaterialTheme.typography.labelLarge, color = Ink.Text,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 28.dp).clip(RoundedCornerShape(8.dp))
+                    .background(Ink.Bg.copy(alpha = 0.78f)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        if (!full) Text(stringResource(R.string.clip_keys), style = MaterialTheme.typography.labelMedium, color = Ink.Muted,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().background(Ink.Bg.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 8.dp))
+    }
+}
+
+/** While a clip is fetched: what it is, where its window will be. */
+@Composable
+private fun ClipLoading(label: String, modifier: Modifier) {
+    Row(modifier.padding(40.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.88f)).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "fetch").animateFloat(0.3f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600), androidx.compose.animation.core.RepeatMode.Reverse), label = "fetch")
+        Box(Modifier.size(12.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(Ink.Accent))
+        Text(stringResource(R.string.clip_fetching, label), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+    }
+}
 
 /** Over a clip: what it is, how far it has got, and that Back goes live. */
 @Composable

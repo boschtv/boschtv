@@ -479,4 +479,7 @@
     <string name="match_moments">Watch again</string>
     <string name="replay_badge">REPLAY</string>
     <string name="clip_back_live">Back to live when it ends · Back: live now</string>
+    <string name="clip_keys">▲ bigger · OK full screen · Back close</string>
+    <string name="clip_keys_full">Programme paused · OK window · Back close</string>
+    <string name="clip_fetching">Fetching %1$s…</string>
 </resources>

@@ -478,4 +478,7 @@
     <string name="match_moments">Revoir</string>
     <string name="replay_badge">REVOIR</string>
     <string name="clip_back_live">Puis retour au direct · Retour : direct maintenant</string>
+    <string name="clip_keys">▲ plus grand · OK plein écran · Retour fermer</string>
+    <string name="clip_keys_full">Programme en pause · OK fenêtre · Retour fermer</string>
+    <string name="clip_fetching">Chargement de %1$s…</string>
 </resources>

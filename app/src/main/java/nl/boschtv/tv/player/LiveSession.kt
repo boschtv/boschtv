@@ -376,6 +376,44 @@ class LiveSession(private val c: AppContainer) {
         return true
     }
 
+    /** Where a clip of the moment at [at] comes from: the catch-up list, and the clip's span in it (ms). */
+    data class ClipSource(val url: String, val from: Long, val to: Long)
+
+    suspend fun clipSource(at: Long, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): ClipSource? {
+        val ch = state.current ?: return null
+        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return null
+        val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: return null
+        val from = at - before
+        val start = from - from % 60_000
+        val minutes = ((at + after - start) / 60_000).toInt() + 2
+        return ClipSource(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone()), from - start, at + after - start)
+    }
+
+    private var held: (() -> Unit)? = null
+
+    /**
+     * Frees the line's one stream for a moment (a clip being fetched): the picture stops, and [release]
+     * opens it again where it was. Live at the live moment goes on live; behind live or from the start,
+     * from the same place.
+     */
+    fun hold() {
+        val p = made ?: return
+        val ch = state.current ?: return
+        val pos = p.currentPosition
+        held = when {
+            state.replay != null -> { { p.prepare(); p.seekTo(pos); p.play() } }
+            shiftStart != null -> { val at = position(); { openShift(ch, at) } }
+            else -> { { goLive() } }
+        }
+        tuneJob?.cancel()
+        p.stop()
+    }
+
+    fun release() { held?.invoke(); held = null }
+
+    /** The programme's sound off while a clip plays over it. */
+    fun mute(on: Boolean) { made?.volume = if (on) 0f else 1f }
+
     /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
     fun skip(ms: Long) {
         val ch = state.current ?: return

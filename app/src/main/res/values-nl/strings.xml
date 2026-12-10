@@ -478,4 +478,7 @@
     <string name="match_moments">Terugkijken</string>
     <string name="replay_badge">HERHALING</string>
     <string name="clip_back_live">Daarna weer live · Terug: nu live</string>
+    <string name="clip_keys">▲ groter · OK volledig scherm · Terug sluiten</string>
+    <string name="clip_keys_full">Programma gepauzeerd · OK venster · Terug sluiten</string>
+    <string name="clip_fetching">%1$s ophalen…</string>
 </resources>
