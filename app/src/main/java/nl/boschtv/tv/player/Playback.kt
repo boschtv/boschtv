@@ -41,7 +41,58 @@ object Playback {
      * series plays from it, whether started from its page, an episode, Continue watching or the next-episode
      * button, until the regular one is chosen again (on the series page or in the player).
      */
+    /** What this TV shows: a 4K version only on a 4K screen, Dolby Vision only where it can be shown as such. */
+    object Screen {
+        @Volatile private var uhd: Boolean? = null
+        @Volatile private var dv: Boolean? = null
+
+        @Suppress("DEPRECATION")
+        private fun display(ctx: Context) = (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+
+        fun is4k(ctx: Context): Boolean = uhd ?: runCatching {
+            display(ctx).supportedModes.maxOf { maxOf(it.physicalWidth, it.physicalHeight) } >= 3000
+        }.getOrDefault(false).also { uhd = it }
+
+        fun dolbyVision(ctx: Context): Boolean = dv ?: runCatching {
+            @Suppress("DEPRECATION")
+            val screen = display(ctx).hdrCapabilities?.supportedHdrTypes?.contains(android.view.Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION) == true
+            val decoder = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+                .any { !it.isEncoder && it.supportedTypes.any { t -> t.equals(MimeTypes.VIDEO_DOLBY_VISION, ignoreCase = true) } }
+            screen && decoder
+        }.getOrDefault(false).also { dv = it }
+
+        fun shows(ctx: Context, quality: String): Boolean = when (quality) {
+            "4K" -> is4k(ctx)
+            "Dolby Vision" -> is4k(ctx) && dolbyVision(ctx)
+            else -> false
+        }
+    }
+
+    /**
+     * The sharpest version of [t] this TV shows that has the same language and subtitles as the regular one
+     * (see [nl.boschtv.tv.data.Catalog.sharper]); null: the regular one is the best there is.
+     */
+    fun sharpest(ctx: Context, catalog: nl.boschtv.tv.data.Catalog, t: nl.boschtv.tv.data.db.TitleEntity): nl.boschtv.tv.data.Version? =
+        catalog.sharper(t).firstOrNull { Screen.shows(ctx, it.label) }
+
+    /**
+     * The version [t] starts on: the one chosen for it, else the sharpest this TV shows (in the same language,
+     * with the same subtitles); null plays the regular one. Choosing the regular one sticks, as does a sharper
+     * version that turned out to lack the subtitles.
+     */
+    fun startVersion(ctx: Context, catalog: nl.boschtv.tv.data.Catalog, t: nl.boschtv.tv.data.db.TitleEntity): Long? {
+        val all = catalog.allVersions(t)
+        return when (val chosen = Quality.of(ctx, t.key)) {
+            Quality.REGULAR -> null
+            null -> sharpest(ctx, catalog, t)?.streamId
+            else -> chosen.takeIf { id -> all.drop(1).any { it.streamId == id } } ?: sharpest(ctx, catalog, t)?.streamId
+        }
+    }
+
     object Quality {
+        /** Stored when the regular version was chosen (or a sharper one lacked the subtitles): no sharper one by itself. */
+        const val REGULAR = -1L
+
         private var prefs: android.content.SharedPreferences? = null
         private val _chosen = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Long>>(emptyMap())
         val chosen: kotlinx.coroutines.flow.StateFlow<Map<String, Long>> get() = _chosen
@@ -54,7 +105,7 @@ object Playback {
 
         fun of(ctx: Context, key: String): Long? { load(ctx); return _chosen.value[key] }
 
-        /** [listing] null: the series' own (regular) listing again. */
+        /** [listing]: a version, [REGULAR] for the regular one, null to let the player pick the sharpest again. */
         fun choose(ctx: Context, key: String, listing: Long?) {
             val p = load(ctx)
             p.edit().apply { if (listing == null) remove(key) else putLong(key, listing) }.apply()
