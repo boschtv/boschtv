@@ -145,8 +145,16 @@ object Playback {
         (ctx as? android.app.Activity)?.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
-    /** A clip over the programme: a second picture, which some boxes can only decode in software. */
-    fun player(ctx: Context, live: Boolean, software: Boolean = false): ExoPlayer {
+    /**
+     * The emulator's video "hardware": it says it runs four pictures at once, a second one stops both, and
+     * after that no picture comes out of it until the Mac restarts. The emulator decodes in software instead.
+     */
+    val emulator: Boolean by lazy {
+        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && "goldfish" in it.name }
+    }
+
+    /** [software]: a clip over the show, a second picture, which some boxes can only decode in software. */
+    fun player(ctx: Context, live: Boolean, software: Boolean = emulator): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)

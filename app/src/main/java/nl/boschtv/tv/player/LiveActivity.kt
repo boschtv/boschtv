@@ -578,7 +578,7 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
             s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
-            ui.clipShow?.let { show -> ClipWindow(show, ui.clipSize, onEnd = { closeClip() }) }
+            ui.clipShow?.let { show -> ClipWindow(show, ui.clipSize, onEnd = { closeClip() }, onShared = { session.hold(); session.release(); if (ui.clipSize == ClipSize.FULL) session.pause() }) }
             ui.clipLoading?.let { label -> ClipLoading(label, Modifier.align(Alignment.BottomEnd)) }
             ui.note?.let { n -> if (ui.clipShow == null && ui.clipLoading == null && ui.panel == LivePanel.NONE) NoteCard(n, Modifier.align(Alignment.BottomEnd)) }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
@@ -781,16 +781,26 @@ class LiveActivity : ComponentActivity() {
 
 val LiveRed = Color(0xFFE5484D)
 
-/** The clip, from the file on the box, over the programme: a window bottom right, or the whole screen. */
+/** Whether this box's video hardware plays two pictures at once; learned from the first clip, kept until the app closes. */
+private object TwoPictures {
+    @Volatile var hardware = !Playback.emulator
+}
+
+/**
+ * The clip, from the file on the box, over the show: a window bottom right, or the whole screen.
+ * [onShared]: the hardware could not take a second picture; the show's own picture has to be opened again.
+ */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipShow, size: ClipSize, onEnd: () -> Unit) {
+private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipShow, size: ClipSize, onEnd: () -> Unit, onShared: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val end by androidx.compose.runtime.rememberUpdatedState(onEnd)
-    // The box's video decoder first. Some boxes have only one, already busy with the programme: then the
-    // clip's picture does not move, and it starts again on the (slower) software decoder.
-    var software by remember(show.id) { mutableStateOf(false) }
+    val shared by androidx.compose.runtime.rememberUpdatedState(onShared)
+    // The box's video decoder first. Some boxes cannot run two (the emulator says it can, and cannot): then
+    // neither picture moves, the clip starts again on the (slower) software decoder and the show is opened
+    // again on the hardware one. Later clips go to the software decoder straight away.
+    var software by remember(show.id) { mutableStateOf(!TwoPictures.hardware) }
     val player = remember(show.id, software) {
-        Playback.player(ctx, live = false, software = software).apply {
+        Playback.player(ctx, live = false, software = software || Playback.emulator).apply {
             // The programme underneath keeps the sound focus: two players asking for it pause each other.
             setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
             setMediaItems(show.items.map { androidx.media3.common.MediaItem.fromUri(android.net.Uri.fromFile(it.file)) })
@@ -805,7 +815,12 @@ private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipSho
         while (player.playbackState != Player.STATE_READY || !player.isPlaying) delay(200)
         delay(2_500)
         val frames = player.videoDecoderCounters?.let { it.renderedOutputBufferCount } ?: 0
-        if (frames < 15) { android.util.Log.i("BoschTV", "clip: picture stuck ($frames frames), software decoder"); software = true }
+        if (frames < 15) {
+            android.util.Log.i("BoschTV", "clip: picture stuck ($frames frames), software decoder")
+            TwoPictures.hardware = false
+            software = true
+            shared()
+        }
     }
     androidx.compose.runtime.DisposableEffect(player) { onDispose { player.release() } }
     val progress by androidx.compose.runtime.produceState(0f, player) {
