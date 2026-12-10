@@ -476,4 +476,6 @@
     <string name="entertainment_on_tv">Talk-shows et divertissement</string>
     <string name="live_keys_match">OK pause et statistiques · OK maintenu réglages · ◀ chaînes · ▶ guide · ▲▼ zapper</string>
     <string name="match_moments">Revoir</string>
+    <string name="replay_badge">REVOIR</string>
+    <string name="clip_back_live">Puis retour au direct · Retour : direct maintenant</string>
 </resources>

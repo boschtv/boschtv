@@ -92,7 +92,7 @@ internal fun goalText(g: Goal): String = buildString {
  * (possession, shots, corners ...). Kept up to date while it is open: ESPN's summary is cached for a minute.
  */
 @Composable
-fun MatchPanel(match: LiveSport.Match, replay: ((Long) -> Unit)? = null) {
+fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
     val c = rememberContainer()
     var m by remember(match.event.id) { mutableStateOf(match) }
     var stats by remember(match.event.id) { mutableStateOf<MatchStats?>(null) }
@@ -147,7 +147,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Long) -> Unit)? = null) {
             moments.forEachIndexed { i, mo ->
                 item {
                     val team = if (mo.home) e.home else e.away
-                    ChoiceRow(momentText(mo), false, { mo.at?.let { replay?.invoke(it) } },
+                    ChoiceRow(momentText(mo), false, { if (mo.at != null) replay?.invoke(mo) },
                         if (i == 0) Modifier.focusRequester(firstMoment) else Modifier,
                         detail = team?.shortName ?: team?.name, value = if (mo.at != null) "▶" else null)
                 }
