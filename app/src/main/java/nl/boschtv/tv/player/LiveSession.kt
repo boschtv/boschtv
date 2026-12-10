@@ -242,7 +242,8 @@ class LiveSession(private val c: AppContainer) {
         val out = ArrayList<ProgrammeEntity>()
         for (p in c.epg.upcoming(ch.main, limit + 2, from)) {
             val last = out.lastOrNull()
-            if (last != null && last.title == p.title && p.start - last.stop < 60_000) out[out.lastIndex] = last.copy(stop = p.stop) else out += p
+            // One show cut in two parts is one; two matches under one title ("UEFA Europa League") are not.
+            if (last != null && last.title == p.title && last.subtitle == p.subtitle && p.start - last.stop < 60_000) out[out.lastIndex] = last.copy(stop = p.stop) else out += p
         }
         return out.take(limit)
     }

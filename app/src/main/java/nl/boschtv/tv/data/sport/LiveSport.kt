@@ -42,6 +42,45 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
         found
     }
 
+    /** A match shown again after it was played: the guide says only "UEFA Europa League". */
+    data class Repeat(val event: SportEvent, val channel: LiveChannel, val start: Long, val stop: Long)
+
+    private val repeatLock = Mutex()
+    private var repeatsCached: Pair<Long, List<Repeat>>? = null
+
+    /** Repeats of matches of the last three days, on from three hours ago to twelve hours ahead. Never throws. */
+    suspend fun repeats(now: Long = System.currentTimeMillis()): List<Repeat> = repeatLock.withLock {
+        repeatsCached?.takeIf { now - it.first < 10 * 60_000L }?.let { return it.second }
+        val found = runCatching { findRepeats(now) }.getOrElse { e ->
+            android.util.Log.w("BoschTV", "sport repeats: ${e.message}")
+            repeatsCached?.second.orEmpty()
+        }
+        repeatsCached = now to found
+        found
+    }
+
+    /** The repeat on [family] between [start] and [stop], if what is on there is a match shown again. */
+    suspend fun repeatOn(family: String, start: Long, stop: Long): Repeat? =
+        repeats().firstOrNull { it.channel.family == family && it.start < stop && it.stop > start }
+
+    private suspend fun findRepeats(now: Long): List<Repeat> {
+        val today = java.time.LocalDate.now()
+        val played = (0L..2L).flatMap { espn.events(today.minusDays(it)) }
+            .filter { it.sport == Sport.SOCCER && it.state == EventState.DONE }.distinctBy { it.id }
+        if (played.isEmpty()) return emptyList()
+        val content = prefs.content()
+        val snap = live.snapshot()
+        val guide = db.channels().airings(now - 3 * 3_600_000L, now + 12 * 3_600_000L, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
+            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, country(a.family, content.home), a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
+        }
+        val found = MatchFinder.repeats(played, guide).mapNotNull { (item, e) ->
+            val ch = snap.byFamily[item.channelKey] ?: item.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
+            Repeat(e, ch, item.start, item.stop)
+        }
+        android.util.Log.i("BoschTV", "sport: ${played.size} played, ${found.size} repeats: " + found.take(10).joinToString { "${it.event.title} (${it.channel.name} ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(it.start)})" })
+        return found
+    }
+
     /** The match on a channel at [at] (its score goes in the banner), if the channel shows one. */
     suspend fun onChannel(family: String, at: Long = System.currentTimeMillis()): Match? =
         today().firstOrNull { m -> m.versions.any { it.channel.family == family && it.start <= at && it.stop > at } }

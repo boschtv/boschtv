@@ -48,7 +48,7 @@ object Names {
         "ajax amsterdam" to listOf("Ajax"),
         "psv eindhoven" to listOf("PSV"),
         "az alkmaar" to listOf("AZ"),
-        "nec nijmegen" to listOf("NEC"),
+        "nec nijmegen" to listOf("NEC", "N.E.C."),
         "sint truidense" to listOf("STVV", "Sint-Truiden"),
         "agf" to listOf("Aarhus GF", "AGF Aarhus", "Aarhus"),
         "union st gilloise" to listOf("Union SG", "Union Saint-Gilloise", "Union Sint-Gillis"),
