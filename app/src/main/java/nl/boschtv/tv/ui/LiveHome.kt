@@ -234,11 +234,12 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
 }
 
 /**
- * The order of the rows: what is on and the evening's programmes first, films in between, then the
- * film genres and the rest. Rows not named here keep their place after these, in the order they were made.
+ * The order of the rows: what is on, then the channels themselves (your favourites, the ordinary channels
+ * in number order), what you follow, the evening's programmes, films in between, then the film genres and
+ * the rest. Rows not named here keep their place after these, in the order they were made.
  */
 internal val ROW_ORDER = listOf(
-    "continue", "now/tv", "later", "shows", "missed", "tonight/tv", "films/now", "tonight/shows", "tv/series", "films/tonight",
+    "continue", "now/tv", "favorites", "g/${LiveChannels.Category.GENERAL.id}", "later", "shows", "missed", "popular", "tonight/tv", "films/now", "tonight/shows", "tv/series", "films/tonight",
     "now/sport", "tv/entertainment", "tv/reality", "tv/docs", "now/news", "films/genre", "tv/kids", "tv/music", "tomorrow/sport",
 )
 
