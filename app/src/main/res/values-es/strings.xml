@@ -475,4 +475,7 @@
     <string name="shows_tonight">Programas esta noche</string>
     <string name="entertainment_on_tv">Tertulias y entretenimiento</string>
     <string name="live_keys_match">OK pausa y estadísticas · mantén OK ajustes · ◀ canales · ▶ guía · ▲▼ cambiar</string>
+    <string name="match_moments">Volver a ver</string>
+    <string name="replay_badge">REPETICIÓN</string>
+    <string name="clip_back_live">Luego vuelve al directo · Atrás: directo ya</string>
 </resources>

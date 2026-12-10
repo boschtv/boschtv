@@ -475,4 +475,7 @@
     <string name="shows_tonight">Bu akşamki programlar</string>
     <string name="entertainment_on_tv">Talk şovlar ve eğlence</string>
     <string name="live_keys_match">OK duraklat ve istatistik · OK basılı ayarlar · ◀ kanallar · ▶ rehber · ▲▼ kanal değiştir</string>
+    <string name="match_moments">Tekrar izle</string>
+    <string name="replay_badge">TEKRAR</string>
+    <string name="clip_back_live">Sonra canlıya döner · Geri: hemen canlı</string>
 </resources>

@@ -6,6 +6,7 @@ import nl.boschtv.tv.core.asObj
 import nl.boschtv.tv.data.sport.EspnParser
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Leagues
+import nl.boschtv.tv.data.sport.MomentKind
 import nl.boschtv.tv.data.sport.SessionKind
 import nl.boschtv.tv.data.sport.Sport
 import okio.buffer
@@ -104,6 +105,23 @@ class EspnParserTest {
         assertEquals("45'+3'", s.goals.last().minute)
         assertEquals("Jude Bellingham", s.goals.last().scorer)
         assertTrue(s.redCards.isEmpty())
+    }
+
+    @Test fun momentsHaveTheirClockTime() {
+        val s = EspnParser.summary(fixture("summary-arsenal-real-final.json"))!!
+        val m = s.moments
+        assertEquals(6, m.count { it.kind == MomentKind.GOAL })
+        assertEquals(5, m.count { it.kind == MomentKind.YELLOW })
+        val first = m.first()
+        assertEquals(MomentKind.GOAL, first.kind)
+        assertEquals("2'", first.minute)
+        assertEquals("Kylian Mbappé", first.player)
+        assertFalse(first.home)
+        assertEquals(java.time.Instant.parse("2026-12-09T20:02:15Z").toEpochMilli(), first.at)
+        val card = m.first { it.kind == MomentKind.YELLOW }
+        assertEquals("25'", card.minute)
+        assertTrue(card.home)
+        assertEquals(m.sortedBy { it.at }, m)
     }
 
     @Test fun f1Championship() {

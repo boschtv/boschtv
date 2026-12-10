@@ -159,7 +159,8 @@ class LiveActivity : ComponentActivity() {
                 delay(1000)
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) finishAffinity()
-                if (s.paused || s.behind || s.replay != null) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
+                // A clip has its own small label instead of the bar (unless paused).
+                if (s.paused || (s.behind && s.clip == null) || s.replay != null) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
             }
         }
     }
@@ -408,6 +409,7 @@ class LiveActivity : ComponentActivity() {
                 s.current?.let { Banner(it, s) }
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
+            s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
             AnimatedVisibility(ui.panel == LivePanel.CHANNELS, enter = slideInHorizontally { -it / 3 } + fadeIn(), exit = slideOutHorizontally { -it / 3 } + fadeOut()) {
                 ChannelList(s, session::channelsOf, ::pick, { toggleFavorite(it) },
                     onReplay = { ch, p -> close(); session.replay(ch, p); showBar() },
@@ -419,7 +421,12 @@ class LiveActivity : ComponentActivity() {
             AnimatedVisibility(ui.panel == LivePanel.INFO, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
             AnimatedVisibility(ui.panel == LivePanel.MATCH, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
-                modifier = Modifier.align(Alignment.CenterEnd)) { ui.match?.let { nl.boschtv.tv.ui.MatchPanel(it) } }
+                modifier = Modifier.align(Alignment.CenterEnd)) {
+                ui.match?.let { m ->
+                    // A goal or a card again, as a short clip; live again when it ends.
+                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> mo.at?.let { at -> close(); ui.bar = false; session.playClip(at, nl.boschtv.tv.ui.momentText(mo)) } } else null)
+                }
+            }
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
                 Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
@@ -595,6 +602,25 @@ class LiveActivity : ComponentActivity() {
 }
 
 val LiveRed = Color(0xFFE5484D)
+
+/** Over a clip: what it is, how far it has got, and that Back goes live. */
+@Composable
+private fun ClipBadge(clip: Clip, modifier: Modifier) {
+    val session = nl.boschtv.tv.ui.rememberContainer().liveSession
+    val f by androidx.compose.runtime.produceState(0f, clip) {
+        while (true) { value = ((session.position() - clip.from).toFloat() / (clip.to - clip.from).coerceAtLeast(1)).coerceIn(0f, 1f); delay(250) }
+    }
+    Column(modifier.padding(40.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.82f)).padding(horizontal = 18.dp, vertical = 14.dp).width(360.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.replay_badge), style = MaterialTheme.typography.labelMedium, color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 7.dp, vertical = 2.dp))
+            Text(clip.label, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
+        Text(stringResource(R.string.clip_back_live), style = MaterialTheme.typography.labelMedium, color = Ink.Muted)
+    }
+}
 
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {

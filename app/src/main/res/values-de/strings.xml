@@ -475,4 +475,7 @@
     <string name="shows_tonight">Sendungen heute Abend</string>
     <string name="entertainment_on_tv">Talkshows &amp; Unterhaltung</string>
     <string name="live_keys_match">OK Pause &amp; Spielstatistik · OK halten Einstellungen · ◀ Sender · ▶ Guide · ▲▼ zappen</string>
+    <string name="match_moments">Nochmal ansehen</string>
+    <string name="replay_badge">WIEDERHOLUNG</string>
+    <string name="clip_back_live">Danach wieder live · Zurück: jetzt live</string>
 </resources>

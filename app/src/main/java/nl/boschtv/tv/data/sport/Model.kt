@@ -68,7 +68,17 @@ data class Goal(val minute: String, val scorer: String, val home: Boolean, val p
 
 data class RedCard(val minute: String, val player: String, val home: Boolean)
 
-data class MatchStats(val home: SideStats, val away: SideStats, val goals: List<Goal>, val redCards: List<RedCard>)
+enum class MomentKind { GOAL, YELLOW, RED }
+
+/**
+ * A goal or a card, with the clock time it happened ([at], from ESPN's "wallclock"): what a replay
+ * jumps back to on a channel with catch-up. [at] is null where ESPN gives no time.
+ */
+data class Moment(val kind: MomentKind, val minute: String, val player: String, val home: Boolean, val at: Long?,
+                  val penalty: Boolean = false, val ownGoal: Boolean = false)
+
+data class MatchStats(val home: SideStats, val away: SideStats, val goals: List<Goal>, val redCards: List<RedCard>,
+                      /** Goals and cards in the order they happened. */ val moments: List<Moment> = emptyList())
 
 /** A line of a league table. [note] is what the place leads to ("Champions League", "Relegation"). */
 data class TableRow(

@@ -47,8 +47,17 @@ data class StreamStats(
     val bitrate: Long, val buffered: Long, val stalls: Int,
 )
 
+/** A clip of a goal or a card starts this long before it (the broadcast runs a little behind ESPN's clock) and ends this long after. */
+const val CLIP_BEFORE_MS = 20_000L
+const val CLIP_AFTER_MS = 25_000L
+
+/** A moment of a match played again ("⚽ 23' Pavlidis"): from [from] to [to], clock times; then live again. */
+data class Clip(val label: String, val from: Long, val to: Long)
+
 /** Everything about live TV that outlives one screen: the Live TV page and the full screen share it. */
 class LiveState {
+    /** A goal or a card being played again: a short piece from catch-up, back to live when it ends. */
+    var clip by mutableStateOf<Clip?>(null)
     var current by mutableStateOf<LiveChannel?>(null)
     var version by mutableStateOf<ChannelVersion?>(null)
     var versions by mutableStateOf<List<ChannelVersion>>(emptyList())
@@ -294,7 +303,7 @@ class LiveSession(private val c: AppContainer) {
         }
     }
 
-    private fun toLive() { shiftStart = null; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0 }
+    private fun toLive() { shiftStart = null; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0; state.clip = null }
 
     /** Back to the live moment of the current channel. */
     fun goLive() { state.current?.let { tune(it, immediate = true, version = state.version) } }
@@ -351,6 +360,20 @@ class LiveSession(private val c: AppContainer) {
             player.setMediaItem(Playback.item(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone())), fromMs - start)
             player.prepare(); player.playWhenReady = true
         }
+    }
+
+    /**
+     * A goal or a card of the match on the channel playing, as a short clip from the provider's catch-up:
+     * [before] ms before the moment ([at], clock time) to [after] ms after it, then live again by itself.
+     * False when the channel has no catch-up.
+     */
+    fun playClip(at: Long, label: String, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): Boolean {
+        val ch = state.current ?: return false
+        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return false
+        state.hint = null
+        openShift(ch, at - before)
+        state.clip = Clip(label, at - before, minOf(at + after, System.currentTimeMillis() - 5_000))
+        return true
     }
 
     /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
@@ -412,6 +435,8 @@ class LiveSession(private val c: AppContainer) {
             while (true) {
                 delay(1000)
                 if (state.behind && state.replay == null) state.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
+                // A clip that has played to its end goes back to live.
+                state.clip?.let { if (!state.paused && !state.buffering && position() >= it.to) goLive() }
                 if (!shown || made == null) { watchedSince = 0; stuckFor = 0; continue }
                 readStats()
                 unstick()

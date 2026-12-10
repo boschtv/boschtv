@@ -43,6 +43,8 @@ import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Goal
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.MatchStats
+import nl.boschtv.tv.data.sport.Moment
+import nl.boschtv.tv.data.sport.MomentKind
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
@@ -61,13 +63,23 @@ internal fun statLines(h: SideStats, a: SideStats, labels: (Int) -> String): Lis
         if (x == null && y == null) null else StatLine(labels(label), "${x ?: 0}", "${y ?: 0}", share(x?.toDouble(), y?.toDouble()))
     return listOfNotNull(
         if (h.possession == null && a.possession == null) null
-        else StatLine(labels(R.string.stat_possession), "%.0f%%".format(h.possession ?: 0.0), "%.0f%%".format(a.possession ?: 0.0), share(h.possession, a.possession)),
+        // Rounded so the two add up to 100 (63.5 / 36.5 is 64% / 36%, not 64% / 37%).
+        else Math.round(h.possession ?: (100 - (a.possession ?: 50.0))).toInt().coerceIn(0, 100).let { hp ->
+            StatLine(labels(R.string.stat_possession), "$hp%", "${100 - hp}%", share(h.possession, a.possession))
+        },
         count(R.string.stat_shots, h.shots, a.shots),
         count(R.string.stat_on_target, h.onTarget, a.onTarget),
         count(R.string.stat_corners, h.corners, a.corners),
         count(R.string.stat_fouls, h.fouls, a.fouls),
         count(R.string.stat_yellow, h.yellowCards, a.yellowCards),
     )
+}
+
+/** "⚽ 23' Pavlidis", "🟨 41' Tchouaméni": a goal or a card in the list to watch again. */
+internal fun momentText(m: Moment): String = when (m.kind) {
+    MomentKind.GOAL -> "⚽ " + goalText(Goal(m.minute, m.player, m.home, m.penalty, m.ownGoal))
+    MomentKind.YELLOW -> "🟨 " + listOf(m.minute, m.player).filter { it.isNotBlank() }.joinToString(" ")
+    MomentKind.RED -> "🟥 " + listOf(m.minute, m.player).filter { it.isNotBlank() }.joinToString(" ")
 }
 
 /** "23' Pavlidis (pen.)": a goal as the panel and the Live TV page write it. */
@@ -83,7 +95,7 @@ internal fun goalText(g: Goal): String = buildString {
  * (possession, shots, corners ...). Kept up to date while it is open: ESPN's summary is cached for a minute.
  */
 @Composable
-fun MatchPanel(match: LiveSport.Match) {
+fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
     val c = rememberContainer()
     var m by remember(match.event.id) { mutableStateOf(match) }
     var stats by remember(match.event.id) { mutableStateOf<MatchStats?>(null) }
@@ -98,7 +110,11 @@ fun MatchPanel(match: LiveSport.Match) {
         }
     }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    val firstMoment = remember { FocusRequester() }
+    // Newest first: the goal just scored is the one to see again.
+    val moments = stats?.moments.orEmpty().reversed()
+    val canReplay = replay != null && moments.any { it.at != null }
+    LaunchedEffect(canReplay) { delay(80); runCatching { (if (canReplay) firstMoment else first).requestFocus() } }
     val e = m.event
     LazyColumn(
         Modifier.fillMaxHeight().width(560.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first).focusable(),
@@ -127,6 +143,17 @@ fun MatchPanel(match: LiveSport.Match) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Events(s, home = true, Modifier.weight(1f))
                 Events(s, home = false, Modifier.weight(1f))
+            }
+        }
+        if (canReplay) {
+            item { Text(stringResource(R.string.match_moments), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 18.dp)) }
+            moments.forEachIndexed { i, mo ->
+                item {
+                    val team = if (mo.home) e.home else e.away
+                    ChoiceRow(momentText(mo), false, { if (mo.at != null) replay?.invoke(mo) },
+                        if (i == 0) Modifier.focusRequester(firstMoment) else Modifier,
+                        detail = team?.shortName ?: team?.name, value = if (mo.at != null) "▶" else null)
+                }
             }
         }
         item { Text(stringResource(R.string.match_stats), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 18.dp)) }
