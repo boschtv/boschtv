@@ -124,6 +124,26 @@ class EspnParserTest {
         assertEquals(m.sortedBy { it.at }, m)
     }
 
+    @Test fun scoreboardMomentsAndHalfTime() {
+        val ev = EspnParser.soccer(fixture("scoreboard-europa-halftime.json"))
+        val az = ev.first { it.home?.name?.startsWith("AZ") == true }
+        assertTrue(az.atBreak)
+        assertTrue(az.secondHalf)
+        assertTrue(az.copy(clock = "67'").secondHalf)
+        assertFalse(az.copy(clock = "45'+2'").secondHalf)
+        assertFalse(az.copy(clock = "12'").secondHalf)
+        assertEquals(listOf("26'", "29'", "31'", "33'"), az.moments.map { it.minute })
+        assertTrue(az.moments.all { it.kind == MomentKind.YELLOW && it.at == null })
+        assertEquals("Ro-Zangelo Daal", az.moments.first().player)
+        assertTrue(az.moments.first().home)
+        val jag = ev.first { it.away?.name?.contains("Palace") == true }
+        val pen = jag.moments.last()
+        assertEquals(MomentKind.GOAL, pen.kind)
+        assertTrue(pen.penalty)
+        assertEquals("45'+5'", pen.minute)
+        assertEquals(3, jag.moments.count { it.kind == MomentKind.GOAL })
+    }
+
     @Test fun f1Championship() {
         val s = EspnParser.f1Standings(fixture("f1-standings.json"))
         assertEquals("Kimi Antonelli", s.drivers.first().name)

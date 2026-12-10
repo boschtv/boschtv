@@ -395,7 +395,7 @@
     <string name="stalls">Haperingen</string>
     <string name="last_unknown_key">Onbekende toets</string>
     <string name="more_actions">Herinner, bewaar, volg</string>
-    <string name="watch_now">Nu kijken</string>
+    <string name="watch_now">Nu bekijken</string>
     <string name="watch">Kijken</string>
     <string name="remind_me">Herinner me</string>
     <string name="reminder_off">Herinnering annuleren</string>
@@ -481,4 +481,19 @@
     <string name="clip_keys">▲ groter · OK volledig scherm · Terug sluiten</string>
     <string name="clip_keys_full">Programma gepauzeerd · OK venster · Terug sluiten</string>
     <string name="clip_fetching">%1$s ophalen…</string>
+    <string name="moments">Momenten</string>
+    <string name="moments_detail">Doelpunten en kaarten op je zenders met terugkijken. Er wordt pas iets opgehaald als je er een kiest.</string>
+    <string name="no_moments">Nog geen doelpunten of kaarten in wedstrijden op je zenders met terugkijken.</string>
+    <string name="saved_for_break">In de pauze</string>
+    <string name="not_at_break">Niet in de pauze</string>
+    <string name="at_half_time">In de rust</string>
+    <string name="at_programme_end">Als dit programma afloopt</string>
+    <string name="moment_added">Toegevoegd aan Momenten · kijk wanneer je wilt</string>
+    <string name="break_half_time">Rust</string>
+    <string name="break_programme_end">Het programma is afgelopen</string>
+    <string name="break_ready">Je bewaarde momenten staan klaar (%1$d) · nu bekijken</string>
+    <string name="n_moments">%1$d momenten</string>
+    <string name="no_clip">Dit moment kan niet worden opgehaald</string>
+    <string name="at_full_time">Na de wedstrijd</string>
+    <string name="break_full_time">Einde wedstrijd</string>
 </resources>

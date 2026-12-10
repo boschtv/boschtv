@@ -379,10 +379,11 @@ class LiveSession(private val c: AppContainer) {
     /** Where a clip of the moment at [at] comes from: the catch-up list, and the clip's span in it (ms). */
     data class ClipSource(val url: String, val from: Long, val to: Long)
 
-    suspend fun clipSource(at: Long, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): ClipSource? {
-        val ch = state.current ?: return null
+    /** [channel]: where the match is on, which need not be the channel playing. */
+    suspend fun clipSource(at: Long, channel: LiveChannel? = state.current, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): ClipSource? {
+        val ch = channel ?: return null
         if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return null
-        val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: return null
+        val copy = state.version?.copy?.takeIf { it.archive && ch.family == state.current?.family } ?: ch.copies.firstOrNull { it.archive } ?: return null
         val from = at - before
         val start = from - from % 60_000
         val minutes = ((at + after - start) / 60_000).toInt() + 2

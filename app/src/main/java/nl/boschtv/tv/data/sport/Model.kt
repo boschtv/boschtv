@@ -47,7 +47,16 @@ data class SportEvent(
     val home: Team? = null,
     val away: Team? = null,
     val f1: F1Session? = null,
+    /** Goals and cards so far, from the scoreboard: the minute, not yet the clock time ([Moment.at] is null). */
+    val moments: List<Moment> = emptyList(),
 ) {
+    /** The break of a match: half time, or the match is over. */
+    val atBreak: Boolean get() = state == EventState.DONE || clock.equals("HT", ignoreCase = true)
+
+    /** In the second half (or at half time): the next break is full time. Read from ESPN's clock ("67'", "HT"). */
+    val secondHalf: Boolean get() = clock.equals("HT", ignoreCase = true) ||
+        (Regex("""\d+""").find(clock)?.value?.toIntOrNull() ?: 0).let { it > 45 && !clock.startsWith("45'") }
+
     val title: String
         get() = f1?.let { "${it.grandPrix} · ${it.name}" } ?: "${home?.name.orEmpty()} - ${away?.name.orEmpty()}"
 }

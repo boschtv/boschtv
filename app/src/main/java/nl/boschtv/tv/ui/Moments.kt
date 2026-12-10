@@ -1,0 +1,110 @@
+package nl.boschtv.tv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import nl.boschtv.tv.R
+import nl.boschtv.tv.data.sport.LiveSport
+
+/**
+ * Goals and cards of today's matches on the viewer's channels with catch-up, per match. Nothing is fetched
+ * until a moment is picked: then it plays now, or is kept for the break ([breakLabel]: "At half time").
+ * [queued]: the keys of the moments kept for the break.
+ */
+@Composable
+fun MomentsPanel(
+    moments: List<LiveSport.MatchMoment>,
+    current: String?,
+    queued: Set<String>,
+    breakLabel: String,
+    onWatch: (LiveSport.MatchMoment) -> Unit,
+    onLater: (LiveSport.MatchMoment) -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    val firstRow = remember { FocusRequester() }
+    var open by remember { mutableStateOf<String?>(null) }
+    /** The moment whose row takes the focus back once its choice is made. */
+    var refocus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(moments.isNotEmpty()) { delay(80); runCatching { (if (moments.isNotEmpty()) firstRow else first).requestFocus() } }
+    // The match on this channel first, then the others, newest first; in each the latest moment on top.
+    val groups = moments.groupBy { it.match.event.id }.values
+        .sortedByDescending { it.first().channel.family == current }
+        .map { it.reversed() }
+    LazyColumn(
+        Modifier.fillMaxHeight().width(560.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first).focusable(),
+        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        item { Text(stringResource(R.string.moments), style = MaterialTheme.typography.headlineSmall, color = Ink.Text) }
+        item { Text(stringResource(R.string.moments_detail), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 8.dp)) }
+        if (moments.isEmpty()) item { Text(stringResource(R.string.no_moments), style = MaterialTheme.typography.bodyLarge, color = Ink.Soft) }
+        var firstDone = false
+        for (g in groups) {
+            val m = g.first().match
+            val e = m.event
+            item(key = "h" + e.id) {
+                Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Crest(e.home?.logo)
+                    Text("${e.home?.shortName.orEmpty()}  ${e.home?.score ?: 0} – ${e.away?.score ?: 0}  ${e.away?.shortName.orEmpty()}",
+                        style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Crest(e.away?.logo)
+                }
+            }
+            item(key = "s" + e.id) {
+                Text(listOf(g.first().channel.name, e.clock).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            items(g, key = { it.key }) { mm ->
+                val team = if (mm.moment.home) e.home else e.away
+                val isFirst = !firstDone.also { firstDone = true }
+                val row = remember { FocusRequester() }
+                if (refocus == mm.key) LaunchedEffect(Unit) { delay(40); runCatching { row.requestFocus() }; refocus = null }
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChoiceRow(momentText(mm.moment), false, { open = if (open == mm.key) null else mm.key },
+                    (if (isFirst) Modifier.focusRequester(firstRow) else Modifier).focusRequester(row),
+                    detail = team?.shortName ?: team?.name,
+                    value = if (mm.key in queued) stringResource(R.string.saved_for_break) else null)
+                if (open == mm.key) {
+                    val now = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { delay(40); runCatching { now.requestFocus() } }
+                    ChoiceRow(stringResource(R.string.watch_now), false, { open = null; onWatch(mm) }, Modifier.padding(start = 24.dp).focusRequester(now), icon = Sym.PlayArrow.vector())
+                    ChoiceRow(if (mm.key in queued) stringResource(R.string.not_at_break) else breakLabel, false, { open = null; refocus = mm.key; onLater(mm) },
+                        Modifier.padding(start = 24.dp), icon = Sym.History.vector())
+                }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Crest(logo: String?) {
+    if (logo != null) AsyncImage(logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(26.dp)) else Spacer(Modifier.size(26.dp))
+}
