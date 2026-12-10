@@ -381,7 +381,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             android.view.KeyEvent.KEYCODE_GUIDE -> { s.current?.let { watch(it) }; true }
             else -> false
         }
-    }) {
+    }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport) {
         LiveHero(item ?: rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind)
         val railsHeight = maxHeight * 0.485f
         val list = rows.orEmpty().toMutableList().apply {
@@ -420,6 +420,48 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
         }
         versionsOf?.let { m -> MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) } }
+    } }
+}
+
+/** Today's matches, for the tiles and the big picture of the channels that show them. */
+internal val LocalMatches = androidx.compose.runtime.compositionLocalOf<List<LiveSport.Match>> { emptyList() }
+
+/**
+ * The match a channel shows from [start] to [stop]: the guide calls it "UEFA Matchday" or "Live voetbal",
+ * ESPN knows the teams and the score. A programme that ends up to half an hour before kick-off is its
+ * build-up, and counts too.
+ */
+internal fun matchOn(matches: List<LiveSport.Match>, family: String?, start: Long, stop: Long): LiveSport.Match? =
+    if (family == null) null else matches.firstOrNull { m ->
+        m.versions.any { v -> v.channel.family == family && v.start - 30 * 60_000L < stop && v.stop > start }
+    }
+
+/** The match behind a tile, if any: a channel's for what is on now, a programme's for its own times. */
+@Composable
+private fun matchOf(item: LiveItem?): LiveSport.Match? {
+    val matches = LocalMatches.current
+    if (matches.isEmpty()) return null
+    val now = System.currentTimeMillis()
+    return when (item) {
+        is ChannelTile -> matchOn(matches, item.ch.family, item.now?.start ?: now, item.now?.stop ?: (now + 1))
+        is ProgrammeTile -> if (GuideGenre.any(item.a.genres, GuideGenre.FILM)) null else matchOn(matches, item.ch?.family, item.a.start, item.a.stop)
+        else -> null
+    }
+}
+
+/** Crests and score (or kick-off) over a tile's picture, and the minute while it is played. */
+@Composable
+private fun MatchBand(m: LiveSport.Match, modifier: Modifier) {
+    val e = m.event
+    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0A0A24)).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (e.sport == Sport.SOCCER) {
+            Crest(e.home?.logo, 30)
+            Text(scoreLine(m), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1)
+            Crest(e.away?.logo, 30)
+        } else Text(e.f1?.name ?: e.leagueName, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1)
+        if (e.state == EventState.LIVE && e.clock.isNotBlank()) Text(e.clock, style = MaterialTheme.typography.labelLarge, color = LiveRed, maxLines = 1)
+        if (e.state == EventState.DONE) Text(Texts.get(R.string.match_done), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, maxLines = 1)
     }
 }
 
@@ -458,8 +500,10 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg)))
 
         Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when (item) {
-                is MatchTile -> MatchHero(item.m)
+            val heroMatch = matchOf(item)
+            when {
+                item is MatchTile -> MatchHero(item.m)
+                heroMatch != null -> MatchHero(heroMatch)
                 else -> {
                     val (ch, a) = when (item) {
                         is ChannelTile -> item.ch to item.now
@@ -621,6 +665,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
                         item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
+                        matchOf(item)?.let { MatchBand(it, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp)) }
                     }
                     is ProgrammeTile -> {
                         val a = item.a
@@ -637,6 +682,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         }
                         if (img != null && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
                         if (live) Progress(a, Modifier.align(Alignment.BottomStart))
+                        matchOf(item)?.let { MatchBand(it, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp)) }
                     }
                     is ShortcutTile -> {
                         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
@@ -664,7 +710,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                 }
             }
         }
-        val (title, line) = when (item) {
+        val tileMatch = matchOf(item)
+        val (title, line) = if (tileMatch != null && tileMatch.event.home != null) {
+            tileMatch.event.title to listOfNotNull((item as? ChannelTile)?.ch?.name ?: (item as? ProgrammeTile)?.let { it.ch?.name ?: it.a.channelName }, tileMatch.event.leagueName).joinToString(" · ")
+        } else when (item) {
             is ChannelTile -> item.ch.name to item.now?.title
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
             is MatchTile -> item.m.event.title to listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) }).joinToString(" · ")
