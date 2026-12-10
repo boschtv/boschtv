@@ -69,7 +69,11 @@ fun ProgrammePage(
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(ch to airing) }
     val (channel, a) = shown
-    val art2 by produceState(art ?: c.liveArt.of(a), a.title) { if (value == null && nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)) { c.liveArt.fetch(listOf(a)); value = c.liveArt.of(a) } }
+    val art2 by produceState(art ?: c.liveArt.of(a), a.title) {
+        // Another programme chosen on this page: its own picture, not the one before.
+        if (a.title != airing.title) value = c.liveArt.of(a)
+        if (value == null && nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)) { c.liveArt.fetch(listOf(a)); value = c.liveArt.of(a) }
+    }
     val version by c.liveLibrary.version.collectAsState()
     val saved by produceState(emptyList<nl.boschtv.tv.data.db.LiveSavedEntity>(), version) { value = c.liveLibrary.savedNow() }
     val reminded by produceState(false, version, a) { value = c.liveLibrary.reminded().any { it.family == a.family && it.start == a.start } }
@@ -77,13 +81,30 @@ fun ProgrammePage(
         value = withContext(Dispatchers.IO) { c.db.channels().airingsOf(a.title, System.currentTimeMillis(), 24) }
     }
     val snap by produceState<nl.boschtv.tv.data.LiveChannels.Snapshot?>(null) { value = c.live.snapshot() }
+    val isFilm = nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)
+    // A film that is on just this once: the other films on now and in the next day, on channels you have.
+    val moreFilms by produceState(emptyList<Airing>(), a.title, snap) {
+        val sn = snap ?: return@produceState
+        if (!isFilm) return@produceState
+        val from = System.currentTimeMillis()
+        value = withContext(Dispatchers.IO) {
+            c.db.channels().airings(from, from + 86_400_000L, nl.boschtv.tv.core.GuideGenre.FILM,
+                nl.boschtv.tv.core.GuideGenre.ADULT or nl.boschtv.tv.core.GuideGenre.NEWS, 2000)
+        }.filter { it.title != a.title && (sn.byFamily[it.family] ?: sn.of(it.channelId)) != null }.distinctBy { it.title.lowercase() }.take(20)
+    }
     val now = System.currentTimeMillis()
     val live = a.start <= now && a.stop > now
     val aired = a.stop <= now
     val inArchive = channel.archive && a.start > now - (channel.copies.maxOf { it.archiveDays }.takeIf { it > 0 } ?: 2) * 86_400_000L
+    val noArchive = !live && !aired && !channel.archive
+    val gone = aired && !inArchive
+    val note = noArchive || gone
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    LaunchedEffect(shown) { delay(80); runCatching { first.requestFocus() } }
 
+    // Every time it is on: another channel, another day. A film on just this once: other films instead.
+    val again = airings.filter { it.start != a.start || it.family != a.family }
+    val others = again.ifEmpty { moreFilms }
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {
@@ -97,10 +118,10 @@ fun ProgrammePage(
                 if (live) LiveBadge()
                 Text("${channel.name} · ${dayTime(a.start)} – ${hm(a.stop)}".uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
             }
-            Text(a.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(a.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = if (others.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
             MetaLine(listOfNotNull(a.episode, a.subtitle?.takeUnless { a.description?.startsWith(it.trimEnd('.')) == true }, a.categories?.split('|')?.take(2)?.joinToString(", "), a.year?.toString(),
                 art2?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }, duration((a.stop - a.start) / 1000)))
-            (a.description ?: art2?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+            (a.description ?: art2?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { others.isEmpty() -> 4; note -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis) }
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mine = art2?.libraryKey
                 when {
@@ -120,20 +141,18 @@ fun ProgrammePage(
                 IconAction(Sym.Star, stringResource(if (c.liveLibrary.isFollowed(saved, a.title)) R.string.unfollow else R.string.follow),
                     { scope.launch { c.liveLibrary.toggleFollow(a) } }, active = c.liveLibrary.isFollowed(saved, a.title))
             }
-            if (!live && !aired && !channel.archive) Text(stringResource(R.string.no_archive_note), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
-            if (aired && !inArchive) Text(stringResource(R.string.no_catchup), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+            if (noArchive) Text(stringResource(R.string.no_archive_note), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+            if (gone) Text(stringResource(R.string.no_catchup), style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
         }
 
-        // Every time it is on: another channel, another day.
-        val others = airings.filter { it.start != a.start || it.family != a.family }
-        if (others.isNotEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(bottom = 40.dp)) {
-            Text(stringResource(R.string.when_on), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(start = EDGE, bottom = 12.dp))
+        if (others.isNotEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(bottom = 22.dp)) {
+            Text(stringResource(if (again.isNotEmpty()) R.string.when_on else R.string.more_films_on_tv), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(start = EDGE, bottom = 12.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(others, key = { it.family + it.start }) { o ->
                     val och = snap?.byFamily?.get(o.family) ?: snap?.of(o.channelId)
                     val onNow = o.start <= now && o.stop > now
                     Column(Modifier.width(WIDE_W)) {
-                        Tile({ if (och != null) { if (onNow) onWatch(och) else shown = och to o } }, Modifier.size(WIDE_W, WIDE_H).focusRing(true), scale = 1f, ring = false) {
+                        Tile({ if (och != null) { if (onNow && again.isNotEmpty()) onWatch(och) else shown = och to o } }, Modifier.size(WIDE_W, WIDE_H).focusRing(true), scale = 1f, ring = false) {
                             Box(Modifier.fillMaxSize().background(Ink.Surface)) {
                                 o.image?.let { GuideImage(it, wide = true, width = 640, modifier = Modifier.fillMaxSize()) }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
@@ -143,8 +162,8 @@ fun ProgrammePage(
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(56.dp, 30.dp))
                             }
                         }
-                        Text(och?.name ?: o.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
-                        Text("${dayTime(o.start)} – ${hm(o.stop)}", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1)
+                        Text(if (again.isEmpty()) o.title else och?.name ?: o.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (again.isEmpty()) (och?.name ?: o.channelName) + (if (onNow) "" else " · ${dayTime(o.start)}") else "${dayTime(o.start)} – ${hm(o.stop)}", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1)
                     }
                 }
             }

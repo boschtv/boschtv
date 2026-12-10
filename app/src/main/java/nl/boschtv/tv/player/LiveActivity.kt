@@ -780,8 +780,11 @@ private fun ChannelList(
                                     p.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         // Channels with catch-up: start the current programme from its beginning.
-                                        if (ch.archive && p.start < System.currentTimeMillis()) MainButton(stringResource(R.string.watch_from_start), { onReplay(ch, p) }, primary = false, icon = Sym.Replay)
-                                        MainButton(stringResource(R.string.more_actions), { onActions(ch, p) }, primary = false, icon = Sym.BookmarkAdd)
+                                        // Beside that wide button the actions fit only as a round one, as on a film's page.
+                                        if (ch.archive && p.start < System.currentTimeMillis()) {
+                                            MainButton(stringResource(R.string.watch_from_start), { onReplay(ch, p) }, primary = false, icon = Sym.Replay)
+                                            IconAction(Sym.BookmarkAdd, stringResource(R.string.more_actions), { onActions(ch, p) })
+                                        } else MainButton(stringResource(R.string.more_actions), { onActions(ch, p) }, primary = false, icon = Sym.BookmarkAdd)
                                     }
                                 }
                             }

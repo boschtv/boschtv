@@ -144,10 +144,11 @@ fun dayTime(ms: Long): String = dayLabel(ms).trim().let { if (it.isEmpty()) hm(m
 fun dayLabel(ms: Long, now: Long = System.currentTimeMillis()): String {
     val d = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
     val today = LocalDate.now(zone)
+    // The space is added here: Android drops a trailing space from a string in the resources.
     return when (d) {
         today -> ""
-        today.plusDays(1) -> Texts.get(R.string.tomorrow)
-        today.minusDays(1) -> Texts.get(R.string.yesterday)
+        today.plusDays(1) -> Texts.get(R.string.tomorrow).trim() + " "
+        today.minusDays(1) -> Texts.get(R.string.yesterday).trim() + " "
         else -> d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar(Char::uppercase) + " "
     }
 }
@@ -223,9 +224,9 @@ fun Timeline(
                     if (ch != null) Text("${ch.number}   ${ch.name}".uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (sel != null) {
                         val live = sel.start <= now && sel.stop > now
-                        Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(sel.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val mins = (sel.stop - sel.start) / 60_000
-                        Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), nl.boschtv.tv.ui.duration(mins * 60)) + if (live) stringResource(R.string.min_left, nl.boschtv.tv.ui.duration((sel.stop - now) / 60_000 * 60)) else "",
+                        Text(stringResource(R.string.programme_time, dayLabel(sel.start, now), hm(sel.start), hm(sel.stop), nl.boschtv.tv.ui.duration(mins * 60)) + if (live) "  ·  " + stringResource(R.string.min_left_short, nl.boschtv.tv.ui.duration((sel.stop - now) / 60_000 * 60)) else "",
                             style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
                         listOfNotNull(sel.episode, sel.subtitle, sel.categories?.split('|')?.take(2)?.joinToString(", "), sel.year?.toString())
                             .joinToString("  ·  ").ifBlank { null }
@@ -234,7 +235,7 @@ fun Timeline(
                             val f = ((now - sel.start).toFloat() / (sel.stop - sel.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                             Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
                         }
-                        sel.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                        sel.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     } else if (ch != null) {
                         Text(stringResource(if (ch.family !in t.programmes) R.string.guide_loading else R.string.no_guide_now), style = MaterialTheme.typography.headlineSmall, color = Ink.Soft)
                     }
@@ -280,7 +281,7 @@ fun Timeline(
                 }
                 LazyColumn(
                     state = listState, userScrollEnabled = false,
-                    contentPadding = PaddingValues(bottom = 56.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     itemsIndexed(channels, key = { _, c -> c.family }) { i, c ->
                         ChannelRow(t, c, i == t.row, c.family == playing, chW, perMin, now, load)
@@ -292,8 +293,9 @@ fun Timeline(
                 Box(Modifier.offset(x = chW + x(now) - 1.dp, y = 30.dp).width(2.dp).fillMaxHeight().background(LiveRed))
                 Box(Modifier.offset(x = chW + x(now) - 5.dp, y = 26.dp).size(10.dp).clip(CircleShape).background(LiveRed))
             }
-            DayStrip(t, now, Modifier.align(Alignment.BottomStart).padding(bottom = 12.dp))
         }
+        // On a line of its own under the grid: over it, it hid the bottom row.
+        Box(Modifier.fillMaxWidth().background(Ink.Bg).padding(start = 40.dp, top = 2.dp, bottom = 12.dp)) { DayStrip(t, now) }
     }
 }
 

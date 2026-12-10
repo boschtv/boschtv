@@ -153,7 +153,7 @@
     <string name="from_start_banner">Baştan  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 saniye atla  ·  OK duraklat  ·  Geri = canlı</string>
     <string name="up_next">Sıradaki  %1$s  %2$s</string>
-    <string name="live_keys">OK  duraklat    OK basılı  ayarlar    ◀  kanallar    ▶  rehber    ▲▼  kanal değiştir</string>
+    <string name="live_keys">OK duraklat · OK basılı ayarlar · ◀ kanallar · ▶ rehber · ▲▼ kanal değiştir</string>
     <string name="tv_guide">TV rehberi</string>
     <string name="no_favorites">Henüz favori yok. Eklemek için bir kanalda OK tuşunu basılı tutun.</string>
     <string name="no_channels_list">Bu listede kanal yok.</string>
@@ -164,7 +164,6 @@
     <string name="tomorrow">Yarın </string>
     <string name="yesterday">Dün </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
-    <string name="min_left">  ·  %1$s kaldı</string>
     <string name="guide_loading">Yayın akışı yükleniyor…</string>
     <string name="no_guide_now">Bu saat için yayın akışı yok</string>
     <string name="ok_watch">OK  izle</string>
@@ -426,11 +425,11 @@
     <string name="cat_general">Genel</string>
     <string name="cat_sport">Spor</string>
     <string name="cat_films">Filmler</string>
-    <string name="cat_series">Dizi &amp; eğlence</string>
+    <string name="cat_series">Diziler</string>
     <string name="cat_kids">Çocuk</string>
-    <string name="cat_docs">Belgesel &amp; doğa</string>
+    <string name="cat_docs">Belgeseller</string>
     <string name="cat_news">Haberler</string>
-    <string name="cat_music">Müzik &amp; radyo</string>
+    <string name="cat_music">Müzik</string>
     <string name="cat_belgium">Belçika kanalları</string>
     <string name="cat_netherlands">Hollanda kanalları</string>
     <string name="cat_english">İngilizce kanallar</string>
@@ -462,4 +461,5 @@
     <string name="now_on_tv">Şimdi televizyonda</string>
     <string name="tonight_on_tv">Bu akşam 20:30\'da</string>
     <string name="channels_in">Kanallar: %1$s</string>
+    <string name="more_films_on_tv">TV\'de daha fazla film</string>
 </resources>

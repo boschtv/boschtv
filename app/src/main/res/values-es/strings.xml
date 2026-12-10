@@ -153,7 +153,7 @@
     <string name="from_start_banner">Desde el principio  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ saltar 30 segundos  ·  OK pausa  ·  Atrás = directo</string>
     <string name="up_next">Después  %1$s  %2$s</string>
-    <string name="live_keys">OK  pausa    mantén OK  ajustes    ◀  canales    ▶  guía    ▲▼  cambiar</string>
+    <string name="live_keys">OK pausa · mantén OK ajustes · ◀ canales · ▶ guía · ▲▼ cambiar</string>
     <string name="tv_guide">Guía de TV</string>
     <string name="no_favorites">Aún no hay favoritos. Mantén pulsado OK en un canal para añadirlo.</string>
     <string name="no_channels_list">No hay canales en esta lista.</string>
@@ -164,7 +164,6 @@
     <string name="tomorrow">Mañana </string>
     <string name="yesterday">Ayer </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
-    <string name="min_left">  ·  quedan %1$s</string>
     <string name="guide_loading">Cargando guía…</string>
     <string name="no_guide_now">No hay guía para este momento</string>
     <string name="ok_watch">OK  ver</string>
@@ -426,11 +425,11 @@
     <string name="cat_general">Generalistas</string>
     <string name="cat_sport">Deportes</string>
     <string name="cat_films">Cine</string>
-    <string name="cat_series">Series y entretenimiento</string>
+    <string name="cat_series">Series</string>
     <string name="cat_kids">Infantil</string>
-    <string name="cat_docs">Documentales y naturaleza</string>
+    <string name="cat_docs">Documentales</string>
     <string name="cat_news">Noticias</string>
-    <string name="cat_music">Música y radio</string>
+    <string name="cat_music">Música</string>
     <string name="cat_belgium">Canales belgas</string>
     <string name="cat_netherlands">Canales neerlandeses</string>
     <string name="cat_english">Canales en inglés</string>
@@ -462,4 +461,5 @@
     <string name="now_on_tv">Ahora en la tele</string>
     <string name="tonight_on_tv">Esta noche a las 20:30</string>
     <string name="channels_in">Canales: %1$s</string>
+    <string name="more_films_on_tv">Más películas en la tele</string>
 </resources>
