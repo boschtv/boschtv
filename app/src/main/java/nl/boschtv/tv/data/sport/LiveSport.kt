@@ -20,6 +20,12 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
     data class Match(val event: SportEvent, val versions: List<Version>) {
         /** The channel to watch it on: the first in the viewer's language that is on air. */
         val best: Version get() = versions.first()
+        /** Over: what its channels show now is something else. */
+        val over: Boolean get() = event.state == EventState.DONE
+        /** On the channel now: live, or its channel has begun the build-up. */
+        fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && (event.state == EventState.LIVE || best.start <= now)
+        /** Where a finished match can be watched from the start: the first of its channels with catch-up. */
+        val again: Version? get() = versions.firstOrNull { it.channel.archive }
     }
 
     private val lock = Mutex()

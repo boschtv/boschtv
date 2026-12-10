@@ -175,7 +175,7 @@ class LiveActivity : ComponentActivity() {
             session.start(wanted)
             // Opened to watch a programme that already aired, from the archive.
             val ch = s.current
-            val p = if (replayAt > 0 && ch != null) session.schedule(ch, 4, replayAt - 1).firstOrNull { it.start == replayAt } else null
+            val p = if (replayAt > 0 && ch != null) session.schedule(ch, 4, replayAt - 1).let { l -> l.firstOrNull { it.start == replayAt } ?: l.firstOrNull { replayAt >= it.start && replayAt < it.stop } } else null
             if (ch != null && p != null) { session.replay(ch, p); showBar() } else showBanner()
             // Opened from the Live TV page's "TV guide" or "All channels".
             when (intent.getStringExtra(Playback.PANEL)) {
