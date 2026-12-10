@@ -328,7 +328,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         if (!playing) return@LaunchedEffect
         val ch = when (item) {
             is ChannelTile -> item.ch
-            is MatchTile -> item.m.best.channel.takeIf { item.m.event.state == EventState.LIVE || item.m.best.start <= System.currentTimeMillis() }
+            is MatchTile -> item.m.best.channel.takeIf { item.m.onAir() }
             is ProgrammeTile -> item.ch?.takeIf { item.a.start <= System.currentTimeMillis() && item.a.stop > System.currentTimeMillis() }
             is ShortcutTile, null -> null
         } ?: return@LaunchedEffect
@@ -341,7 +341,15 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         val now = System.currentTimeMillis()
         when (it) {
             is ChannelTile -> watch(it.ch)
-            is MatchTile -> if (it.m.versions.size > 1) versionsOf = it.m else watch(it.m.best.channel)
+            // A finished match plays from its start, from catch-up: its channel live shows something else by now.
+            is MatchTile -> {
+                val again = it.m.again?.takeIf { _ -> it.m.over }
+                when {
+                    again != null -> Playback.liveReplay(ctx, again.channel.main.id, again.start)
+                    it.m.versions.size > 1 -> versionsOf = it.m
+                    else -> watch(it.m.best.channel)
+                }
+            }
             is ShortcutTile -> Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
             is ProgrammeTile -> {
                 val ch = it.ch ?: return
@@ -386,7 +394,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         val railsHeight = maxHeight * 0.485f
         val list = rows.orEmpty().toMutableList().apply {
             // Today's sport goes right under Continue watching, when there is any.
-            if (sport.isNotEmpty()) add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), sport.take(20).map(::MatchTile)))
+            sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
             // The whole guide and every channel, near the top: the rows only show a selection.
             add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false))))
         }
@@ -475,7 +483,7 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
     // The picture plays when the item is what is playing (or nothing else is chosen yet); otherwise its image.
     val itemFamily = when (item) {
         is ChannelTile -> item.ch.family
-        is MatchTile -> item.m.best.channel.family
+        is MatchTile -> item.m.best.channel.family.takeIf { item.m.onAir() }
         is ProgrammeTile -> item.ch?.family?.takeIf { item.a.start <= now && item.a.stop > now }
         is ShortcutTile, null -> s.current?.family
     }
@@ -716,7 +724,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
         } else when (item) {
             is ChannelTile -> item.ch.name to item.now?.title
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
-            is MatchTile -> item.m.event.title to listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) }).joinToString(" · ")
+            is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.channel.name, Texts.get(R.string.row_watch_again)) }
+                ?: listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
             is ShortcutTile -> Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
