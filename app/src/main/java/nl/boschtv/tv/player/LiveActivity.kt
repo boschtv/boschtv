@@ -78,7 +78,7 @@ import nl.boschtv.tv.ui.Tile
 import nl.boschtv.tv.ui.vector
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
-enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE }
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH }
 
 /** The settings panel's pages: its main list, and the list each line opens. */
 enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
@@ -95,6 +95,8 @@ class LiveScreenUi {
     val grid = TimelineUi()
     /** A key this app does not know, last pressed: shown in the info panel, to find out what a remote sends. */
     var unknownKey by mutableStateOf<String?>(null)
+    /** The soccer match on the channel being watched (once it has started): its stats are a button in the bar. */
+    var match by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
 }
 
 /**
@@ -380,6 +382,16 @@ class LiveActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val player = session.player
+        val c = nl.boschtv.tv.ui.rememberContainer()
+        LaunchedEffect(s.current?.family) {
+            val family = s.current?.family
+            while (true) {
+                ui.match = family?.let { f -> runCatching { c.sport.onChannel(f) }.getOrNull() }
+                    ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
+                if (ui.match == null && ui.panel == LivePanel.MATCH) close()
+                delay(60_000)
+            }
+        }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Picture(player)
             Subtitles(player)
@@ -406,6 +418,8 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.CenterEnd)) { SettingsPanel() }
             AnimatedVisibility(ui.panel == LivePanel.INFO, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
+            AnimatedVisibility(ui.panel == LivePanel.MATCH, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd)) { ui.match?.let { nl.boschtv.tv.ui.MatchPanel(it) } }
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
                 Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
@@ -495,6 +509,7 @@ class LiveActivity : ComponentActivity() {
                     else Text("−" + clock((now - at).coerceAtLeast(0)), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
                     if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
                     // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
@@ -631,7 +646,7 @@ private fun Banner(ch: LiveChannel, s: LiveState) {
                         style = MaterialTheme.typography.labelLarge, color = if (m.event.state == nl.boschtv.tv.data.sport.EventState.LIVE) LiveRed else Ink.Muted)
                 }
             }
-            if (s.replay == null && !s.behind) Text(stringResource(R.string.live_keys), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
+            if (s.replay == null && !s.behind) Text(stringResource(if (match != null) R.string.live_keys_match else R.string.live_keys), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
         }
     }
 }

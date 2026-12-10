@@ -40,6 +40,12 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
     suspend fun onChannel(family: String, at: Long = System.currentTimeMillis()): Match? =
         today().firstOrNull { m -> m.versions.any { it.channel.family == family && it.start <= at && it.stop > at } }
 
+    /** Goals, cards and the numbers of a soccer match; null when ESPN has none (yet) or can't be reached. */
+    suspend fun stats(m: Match): MatchStats? = runCatching { espn.summary(m.event) }.getOrNull()
+
+    /** The match again with its latest score and clock (today's list is refreshed once a minute). */
+    suspend fun fresh(m: Match): Match = today().firstOrNull { it.event.id == m.event.id } ?: m
+
     private suspend fun find(now: Long): List<Match> {
         val events = SportRanking.rank(espn.events(), now)
         if (events.isEmpty()) { android.util.Log.i("BoschTV", "sport: no events"); return emptyList() }

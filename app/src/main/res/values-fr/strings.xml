@@ -463,4 +463,16 @@
     <string name="channels_in">Chaînes : %1$s</string>
     <string name="more_films_on_tv">Plus de films à la télé</string>
     <string name="sharper_no_subs">La version plus nette n\'a pas de sous-titres dans ta langue : la version normale est lue</string>
+    <string name="match_stats">Statistiques du match</string>
+    <string name="stat_possession">Possession</string>
+    <string name="stat_shots">Tirs</string>
+    <string name="stat_on_target">Cadrés</string>
+    <string name="stat_corners">Corners</string>
+    <string name="stat_fouls">Fautes</string>
+    <string name="stat_yellow">Cartons jaunes</string>
+    <string name="no_stats_yet">Pas encore de chiffres : ils arrivent dès que le match a commencé.</string>
+    <string name="stats_source">Mis à jour chaque minute · ESPN</string>
+    <string name="shows_tonight">Émissions ce soir</string>
+    <string name="entertainment_on_tv">Talk-shows et divertissement</string>
+    <string name="live_keys_match">OK pause et statistiques · OK maintenu réglages · ◀ chaînes · ▶ guide · ▲▼ zapper</string>
 </resources>

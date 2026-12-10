@@ -463,4 +463,16 @@
     <string name="channels_in">Kanallar: %1$s</string>
     <string name="more_films_on_tv">TV\'de daha fazla film</string>
     <string name="sharper_no_subs">Daha net sürümde dilinde altyazı yok: normal sürüm oynatılıyor</string>
+    <string name="match_stats">Maç istatistikleri</string>
+    <string name="stat_possession">Topa sahip olma</string>
+    <string name="stat_shots">Şut</string>
+    <string name="stat_on_target">İsabetli şut</string>
+    <string name="stat_corners">Korner</string>
+    <string name="stat_fouls">Faul</string>
+    <string name="stat_yellow">Sarı kart</string>
+    <string name="no_stats_yet">Henüz veri yok: maç başlayınca gelir.</string>
+    <string name="stats_source">Her dakika güncellenir · ESPN</string>
+    <string name="shows_tonight">Bu akşamki programlar</string>
+    <string name="entertainment_on_tv">Talk şovlar ve eğlence</string>
+    <string name="live_keys_match">OK duraklat ve istatistik · OK basılı ayarlar · ◀ kanallar · ▶ rehber · ▲▼ kanal değiştir</string>
 </resources>

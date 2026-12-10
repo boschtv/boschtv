@@ -464,4 +464,16 @@
     <string name="channels_in">Channels: %1$s</string>
     <string name="more_films_on_tv">More films on TV</string>
     <string name="sharper_no_subs">The sharper version has no subtitles in your language: playing the regular one</string>
+    <string name="match_stats">Match stats</string>
+    <string name="stat_possession">Possession</string>
+    <string name="stat_shots">Shots</string>
+    <string name="stat_on_target">On target</string>
+    <string name="stat_corners">Corners</string>
+    <string name="stat_fouls">Fouls</string>
+    <string name="stat_yellow">Yellow cards</string>
+    <string name="no_stats_yet">No numbers yet: they come in once the match is under way.</string>
+    <string name="stats_source">Updated every minute · ESPN</string>
+    <string name="shows_tonight">Shows tonight</string>
+    <string name="entertainment_on_tv">Talk shows &amp; entertainment</string>
+    <string name="live_keys_match">OK pause &amp; match stats · hold OK settings · ◀ channels · ▶ guide · ▲▼ zap</string>
 </resources>
