@@ -36,9 +36,15 @@ class LiveRowsAndStatsTest {
     }
 
     @Test fun `programmes on now and tonight come before the film genres`() {
-        val ids = listOf("g/1", "films/64", "tv/series", "films/now", "tonight/shows", "now/tv", "continue", "popular", "tv/music")
+        val ids = listOf("g/k/SPORT", "films/64", "tv/series", "films/now", "tonight/shows", "now/tv", "continue", "tv/music")
         val sorted = ids.sortedBy(::rowRank)
-        assertEquals(listOf("continue", "now/tv", "films/now", "tonight/shows", "tv/series", "films/64", "tv/music", "g/1", "popular"), sorted)
+        assertEquals(listOf("continue", "now/tv", "films/now", "tonight/shows", "tv/series", "films/64", "tv/music", "g/k/SPORT"), sorted)
+    }
+
+    @Test fun `the channel rows come before the films`() {
+        val ids = listOf("films/now", "popular", "tonight/tv", "g/k/GENERAL", "films/64", "favorites", "now/tv", "continue", "g/k/SPORT")
+        val sorted = ids.sortedBy(::rowRank)
+        assertEquals(listOf("continue", "now/tv", "favorites", "g/k/GENERAL", "popular", "tonight/tv", "films/now", "films/64", "g/k/SPORT"), sorted)
     }
 
     @Test fun `possession adds up to 100`() {
