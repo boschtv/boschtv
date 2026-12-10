@@ -98,7 +98,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
 
     private fun entity(channelId: Long, p: nl.boschtv.tv.core.XmlTvProgramme, source: Int): ProgrammeEntity {
         val genres = nl.boschtv.tv.core.GuideGenre.of(p.categories, p.title, p.subtitle)
-        val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(p.title, p.subtitle, genres)
+        val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(p.title, p.subtitle, genres, p.description)
         return ProgrammeEntity(
             channelId, p.start, p.stop, title.take(160), p.description?.take(400),
             subtitle = subtitle?.take(160),
@@ -194,8 +194,11 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
             val start = (o.long("start_timestamp") ?: return@mapNotNull null) * 1000
             val stop = (o.long("stop_timestamp") ?: return@mapNotNull null) * 1000
             if (stop < cutoff) return@mapNotNull null
-            val title = decode(o.str("title")) ?: return@mapNotNull null
-            ProgrammeEntity(channelId, start, stop, title, decode(o.str("description"))?.take(400), genres = nl.boschtv.tv.core.GuideGenre.of(emptyList(), title))
+            val raw = decode(o.str("title")) ?: return@mapNotNull null
+            val description = decode(o.str("description"))
+            val genres = nl.boschtv.tv.core.GuideGenre.of(emptyList(), raw)
+            val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(raw, null, genres, description)
+            ProgrammeEntity(channelId, start, stop, title.take(160), description?.take(400), subtitle = subtitle?.take(160), genres = genres)
         }
         if (items.isEmpty()) return
         db.withTransaction {

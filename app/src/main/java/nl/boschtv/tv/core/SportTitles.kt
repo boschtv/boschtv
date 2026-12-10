@@ -2,21 +2,34 @@ package nl.boschtv.tv.core
 
 /**
  * Sport guides title every match with its competition ("UEFA Europa League") and put the match itself in
- * the subtitle ("FC Ararat-Armenia - N.E.C"): a guide full of the same title. A match is stored with the
- * clubs as its title and the competition as its subtitle, so every screen shows which match it is.
+ * the subtitle ("FC Ararat-Armenia - N.E.C"), or, in a provider's guide without subtitles, only in the
+ * description ("Verslag van de wedstrijd AZ - SK Sturm Graz, gespeeld in ..."). A match is stored with the
+ * two sides as its title and the competition as its subtitle, so every screen shows which match it is.
  */
 object SportTitles {
     // Two sides around a spaced dash or "vs": "AZ - SK Sturm Graz", "Sinner – Alcaraz", "Ajax vs PSV".
     private val sides = Regex("""^\s*(.{2,45}?)\s+(?:-|–|—|vs\.?|v)\s+(.{2,45}?)\s*$""", RegexOption.IGNORE_CASE)
+    // "... de wedstrijd X - Y, gespeeld ...": the match named in a description, up to a comma, a sentence end or "(".
+    private val inText = Regex("""\b(?:wedstrijd|duel|match|spiel|partido|partita|partida|maçı?|kamp)\s+(?:tussen\s+|between\s+|zwischen\s+)?(.{2,45}?\s+(?:-|–|—|vs\.?|tegen|against|gegen)\s+.{2,45}?)(?=,\s|\.\s|[.,]?$|\s\(|\s+(?:gespeeld|played|gespielt|in de|in het|uit de|in the|op |on |am |im ))""", RegexOption.IGNORE_CASE)
+    private val against = Regex("""\s+(?:tegen|against|gegen)\s+""", RegexOption.IGNORE_CASE)
 
-    /** [title] and [subtitle] to store: swapped for a match, as they were for anything else. */
-    fun of(title: String, subtitle: String?, genres: Long): Pair<String, String?> {
-        if (subtitle.isNullOrBlank() || (genres and GuideGenre.SPORT) == 0L) return title to subtitle
-        if (subtitle.trim().equals(title.trim(), ignoreCase = true)) return title to subtitle
-        val m = sides.matchEntire(subtitle) ?: return title to subtitle
+    /** [title] and [subtitle] to store: the match and its competition for a match, as they were for anything else. */
+    fun of(title: String, subtitle: String?, genres: Long, description: String? = null): Pair<String, String?> {
+        if ((genres and GuideGenre.SPORT) == 0L) return title to subtitle
+        if (!subtitle.isNullOrBlank()) {
+            if (subtitle.trim().equals(title.trim(), ignoreCase = true)) return title to subtitle
+            return if (isMatch(subtitle)) subtitle.trim() to title.trim() else title to subtitle
+        }
+        // No subtitle: the match as the description names it. Not when the title already is a match.
+        if (description.isNullOrBlank() || isMatch(title)) return title to subtitle
+        val named = inText.find(description)?.groupValues?.get(1)?.trim()?.trimEnd('.')?.replace(against, " - ") ?: return title to subtitle
+        return if (isMatch(named)) named to title.trim() else title to subtitle
+    }
+
+    private fun isMatch(s: String): Boolean {
+        val m = sides.matchEntire(s) ?: return false
         // Both sides a name, not a round or a part ("Ronde 3 - deel 2", "1 - 0").
-        if (m.groupValues.drop(1).any { side -> side.none(Char::isLetter) || side.trim().lowercase().split(' ').first() in notNames }) return title to subtitle
-        return subtitle.trim() to title.trim()
+        return m.groupValues.drop(1).none { side -> side.none(Char::isLetter) || side.trim().lowercase().split(' ').first() in notNames }
     }
 
     private val notNames = setOf("deel", "part", "teil", "partie", "parte", "ronde", "round", "runde", "dag", "day", "etappe", "stage", "game", "set", "leg")

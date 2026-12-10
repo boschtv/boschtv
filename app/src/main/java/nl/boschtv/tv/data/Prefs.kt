@@ -36,7 +36,8 @@ class Prefs(private val context: Context) {
         val TMDB_RULES_AT = longPreferencesKey("tmdb_rules_5_at")
         val LAST_TRENDS = longPreferencesKey("last_trends")
         // Renamed when the guide gained subtitles, categories and pictures: an updated app reads it again at once.
-        val LAST_GUIDE = longPreferencesKey("last_guide_v2")
+        // v3: matches stored under their clubs (SportTitles): read once more after the update.
+        val LAST_GUIDE = longPreferencesKey("last_guide_v3")
         // v2: matches stored under their clubs (SportTitles): a new name reads the free guide again once after the update.
         val LAST_FREE_GUIDE = longPreferencesKey("last_free_guide_v2")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
