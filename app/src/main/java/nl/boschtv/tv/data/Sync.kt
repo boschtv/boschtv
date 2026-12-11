@@ -483,6 +483,9 @@ class SyncManager(
                 )
             }
         }
+        // "ESPN" and "ESPN 1" with one guide: one channel.
+        val one = nl.boschtv.tv.core.ChannelCopies.numberOne(channels.map { it.family to it.epgId })
+        if (one.isNotEmpty()) channels.replaceAll { it.copy(family = one[it.family] ?: it.family) }
         // The same channels in the same groups and order as stored: nothing is written.
         val same = db.channels().groups() == groups &&
             db.channels().all().map { it.copy(gen = 0) } == channels.map { it.copy(gen = 0) }

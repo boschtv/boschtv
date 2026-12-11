@@ -74,7 +74,7 @@ fun SidePanel(
     // Back closes it at once: left to the focus system, the first Back would only step out of the line
     // to the panel around it.
     // The remote stays in the panel: the page underneath is not reached from it.
-    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.55f)).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().onPreviewKeyEvent { e ->
+    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.4f)).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         if (k.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
             if (k.action == android.view.KeyEvent.ACTION_UP) onDone()
@@ -87,13 +87,13 @@ fun SidePanel(
         true
     }, contentAlignment = Alignment.CenterEnd) {
         LazyColumn(
-            Modifier.fillMaxHeight().width(460.dp).background(Ink.Bg.copy(alpha = 0.97f)).focusRequester(frame).focusable(),
+            Modifier.floatingPanel(400.dp).focusRequester(frame).focusable(),
             state = state,
-            contentPadding = PaddingValues(horizontal = 40.dp, vertical = 40.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item { Text(title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            if (subtitle != null) item { Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 8.dp)) }
+            item { Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, bottom = if (subtitle == null) 6.dp else 0.dp)) }
+            if (subtitle != null) item { Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)) }
             content()
         }
     }
@@ -102,12 +102,12 @@ fun SidePanel(
 
 /** A small heading between the groups of a [SidePanel]. */
 fun LazyListScope.panelHeading(text: String) = item {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 2.dp))
 }
 
 /** A line of explanation in a [SidePanel]. */
 fun LazyListScope.panelNote(text: String) = item {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(vertical = 4.dp))
+    Text(text, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 }
 
 /** When a notification came: "20:15", "Yesterday 20:15", "Tue 20:15". */

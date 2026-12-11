@@ -39,12 +39,16 @@ object ChannelCopies {
         Regex("""\b(\d{2})\s*fps\b""") to "$1fps", Regex("""\bdolby\s+vision\b""") to "dv",
         // "(B)", "[B]": a backup copy. A bare B stays part of the name ("Plan B").
         Regex("""[(\[]\s*b\s*[)\]]""") to " backup ",
+        // "8K+", "4K+": a quality mark with a plus, not a timeshift channel ("RTL 4 +1").
+        Regex("""\b([48]k)\s*\+""") to "$1",
     )
     private val joinedRaw = listOf(
         Regex("""(?i)\bfull\s+hd\b""") to "FHD", Regex("""(?i)\bh\s*\.?\s*26([45])\b""") to "H26$1",
         Regex("""(?i)\b(\d{2})\s+fps\b""") to "$1FPS", Regex("""(?i)\bdolby\s+vision\b""") to "DV",
         Regex("""(?i)[(\[]\s*b\s*[)\]]""") to "(backup)",
+        Regex("""(?i)\b([48]K)\s*\+""") to "$1",
     )
+    private val tierPlus = Regex("""(?i)\b([48]K)\s*\+""")
     private val smallCaps = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ".zip("abcdefghijklmnoprstuvwyz").toMap()
     private val marks = Regex("""\p{Mn}+""")
     private val split = Regex("""[^a-z0-9+]+""")
@@ -73,12 +77,25 @@ object ChannelCopies {
         return trimEdges.replace(kept.joinToString(" "), "").ifBlank { name.trim() }
     }
 
+    /**
+     * One channel written two ways: "ESPN" and "ESPN 1" with the same guide ([families] as family and guide id).
+     * Gives each such family the one it joins ("0/espn" to "0/espn1").
+     */
+    fun numberOne(families: List<Pair<String, String?>>): Map<String, String> {
+        val out = HashMap<String, String>()
+        families.filter { !it.second.isNullOrBlank() }.groupBy({ it.second!! }, { it.first }).values.forEach { list ->
+            val set = list.toSet()
+            for (f in set) if ("${f}1" in set) out[f] = "${f}1"
+        }
+        return out
+    }
+
     /** [key] within a language group ([nl.boschtv.tv.core.Lang] ordinal): what [nl.boschtv.tv.data.db.ChannelEntity.family] holds. */
     fun family(lang: Int, name: String) = "$lang/" + key(name)
 
     /** One spelling for every copy of a channel: "NPO 1 HD", "npo1 fhd" and "NPO 1 ᴴᴰ" all give "npo1". */
     fun key(name: String): String {
-        val ws = words(name.replace("+", " plus "))
+        val ws = words(tierPlus.replace(name, "$1").replace("+", " plus "))
         val kept = ws.filterIndexed { i, w -> !isQualityWord(w) && !(w in backups && i > 0) }
         return (kept.ifEmpty { ws }).joinToString("")
     }

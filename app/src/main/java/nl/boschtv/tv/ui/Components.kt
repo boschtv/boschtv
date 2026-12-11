@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -449,7 +450,7 @@ fun IconAction(
 @Composable
 fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, detail: String? = null,
               /** What is set now, at the end of the line ("Original"), for a line that opens a list of its own. */ value: String? = null) {
-    val h = if (detail.isNullOrBlank()) 38.dp else 56.dp
+    val h = if (detail.isNullOrBlank()) 36.dp else 50.dp
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(h),
@@ -460,10 +461,10 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
             contentColor = if (selected) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg,
         ),
     ) {
-        Row(Modifier.fillMaxWidth().height(h).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(h).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)); Box(Modifier.width(10.dp)) }
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(text, style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, style = if (selected) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // What it is underneath, smaller: "1080p · HEVC · 3.1 Mbps".
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.graphicsLayer { alpha = 0.75f })
@@ -1206,3 +1207,16 @@ fun Modifier.pictureFades(width: Float, height: Float, across: Array<Pair<Float,
     val v = androidx.compose.ui.graphics.Brush.verticalGradient(*down, startY = 0f, endY = screenH)
     onDrawBehind { drawRect(h); drawRect(v) }
 }
+
+
+/**
+ * The frame of every side panel and pop-up: a card that floats off the edge of the screen, rounded, with a
+ * shadow and a faint edge, only as tall as what is in it. [width] wide.
+ */
+fun Modifier.floatingPanel(width: androidx.compose.ui.unit.Dp): Modifier = this
+    .padding(28.dp)
+    .width(width)
+    .shadow(28.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+    .clip(RoundedCornerShape(22.dp))
+    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Ink.SurfaceHi.copy(alpha = 0.96f), Ink.Surface.copy(alpha = 0.96f))))
+    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))

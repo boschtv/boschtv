@@ -31,7 +31,8 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     }
 
     /** What to show: the match as it is now, what happened, and the channel it is on. */
-    data class Alert(val event: SportEvent, val change: Change, val channel: LiveChannel?)
+    /** [sure]: the match is known to be on [channel]; not when the guide names only its league (then [channel] is a guess). */
+    data class Alert(val event: SportEvent, val change: Change, val channel: LiveChannel?, val sure: Boolean = true)
 
     private val _on = MutableStateFlow<Map<String, Long>>(emptyMap())
     /**
@@ -140,7 +141,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
                 val before = last[m.event.id]
                 last[m.event.id] = m.event
                 val ch = m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel ?: m.best.channel
-                changes(before, m.event).forEach { _alerts.tryEmit(Alert(m.event, it, ch)) }
+                changes(before, m.event).forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
                 if (m.event.state == EventState.DONE) done += keys
             }
             // Over, or past the time it was kept for: off.

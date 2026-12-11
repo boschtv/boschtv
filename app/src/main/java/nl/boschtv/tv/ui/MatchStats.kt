@@ -125,7 +125,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LazyColumn(
-        Modifier.fillMaxHeight().width(560.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first).focusable()
+        Modifier.floatingPanel(460.dp).focusRequester(first).focusable()
             // The statistics have nothing to select: Down past the last line (Up past the first) scrolls the
             // panel instead, so all of it can be read.
             .onPreviewKeyEvent { k ->
@@ -136,7 +136,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
                 true
             },
         state = list,
-        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

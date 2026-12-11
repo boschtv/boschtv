@@ -1,5 +1,6 @@
 package nl.boschtv.tv.player
 
+import nl.boschtv.tv.ui.floatingPanel
 import nl.boschtv.tv.ui.Sym
 import nl.boschtv.tv.ui.vector
 
@@ -1029,7 +1030,7 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
     var allText by remember { mutableStateOf(false) }
     var allAudio by remember { mutableStateOf(false) }
     LazyColumn(
-        modifier.fillMaxHeight().width(360.dp).background(Ink.Bg.copy(alpha = 0.96f)).padding(24.dp),
+        modifier.floatingPanel(340.dp).padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         fun section(title: Int, all: List<TrackOption>, open: Boolean, onOpen: () -> Unit, top: Boolean, focusFirst: Boolean) {

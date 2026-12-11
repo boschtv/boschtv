@@ -523,6 +523,7 @@
     <string name="all_seasons">Todas las temporadas</string>
     <plurals name="n_episodes"><item quantity="one">%d episodio</item><item quantity="other">%d episodios</item></plurals>
     <string name="channel_unsure">Canal no seguro</string>
-    <string name="channel_unsure_long">La guía solo indica la liga, no qué canal emite este partido. Prueba estos canales.</string>
+    <string name="channel_unsure_long">Tu guía solo indica la liga, no este partido. Puede estar en uno de estos canales o solo en un canal sin guía.</string>
     <string name="switching_show">Salta entre todos los partidos</string>
+    <string name="no_clip_unsure">No se sabe qué canal emite este partido, así que no se puede repetir</string>
 </resources>

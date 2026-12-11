@@ -58,8 +58,8 @@ fun MomentsPanel(
         .sortedByDescending { it.first().channel.family == current }
         .map { it.reversed() }
     LazyColumn(
-        Modifier.fillMaxHeight().width(560.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first).focusable(),
-        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 40.dp),
+        Modifier.floatingPanel(440.dp).focusRequester(first).focusable(),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item { Text(stringResource(R.string.moments), style = MaterialTheme.typography.headlineSmall, color = Ink.Text) }

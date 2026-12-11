@@ -523,6 +523,7 @@
     <string name="all_seasons">Toutes les saisons</string>
     <plurals name="n_episodes"><item quantity="one">%d épisode</item><item quantity="other">%d épisodes</item></plurals>
     <string name="channel_unsure">Chaîne incertaine</string>
-    <string name="channel_unsure_long">Le guide indique seulement le championnat, pas la chaîne de ce match. Essayez ces chaînes.</string>
+    <string name="channel_unsure_long">Ton guide indique seulement le championnat, pas ce match. Il peut être sur l\'une de ces chaînes, ou seulement sur une chaîne sans guide.</string>
     <string name="switching_show">Multiplex de tous les matchs</string>
+    <string name="no_clip_unsure">On ne sait pas quelle chaîne diffuse ce match, il ne peut donc pas être revu</string>
 </resources>
