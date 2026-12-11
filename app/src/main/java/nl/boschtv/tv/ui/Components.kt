@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -458,37 +459,29 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
               /** An on/off setting: a switch instead of a tick. */ toggle: Boolean? = null,
               /** Goes somewhere or opens a list: a chevron at the end. */ opens: Boolean = false,
               /** In place of [icon]: a picture of its own (a club crest). */ leading: (@Composable () -> Unit)? = null) {
-    val h = if (detail.isNullOrBlank()) 42.dp else 54.dp
+    val h = if (detail.isNullOrBlank()) 36.dp else 46.dp
     var focused by remember { mutableStateOf(false) }
     val on = toggle ?: selected
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(h).onFocusChanged { focused = it.isFocused },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent, focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
             contentColor = if (on) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg,
         ),
     ) {
-        Row(Modifier.fillMaxWidth().height(h).padding(start = if (icon != null || leading != null) 7.dp else 14.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(h).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null || icon != null) {
-                // The icon tile: blue while the line is on, a faint tile otherwise.
-                val lit = on && toggle != null || on && icon != null && toggle == null && !opens
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(when {
-                    leading != null -> Color.Transparent
-                    lit -> Ink.Accent
-                    focused -> Ink.Bg.copy(alpha = 0.08f)
-                    else -> Color.White.copy(alpha = 0.07f)
-                }), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                     if (leading != null) leading()
-                    else Icon(icon!!, contentDescription = null, modifier = Modifier.size(17.dp), tint = if (lit) Color.White else androidx.tv.material3.LocalContentColor.current)
+                    else Icon(icon!!, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
                 Box(Modifier.width(12.dp))
             }
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(text, style = if (on) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, style = MaterialTheme.typography.bodyMedium.let { if (on) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // What it is underneath, smaller: "1080p · HEVC · 3.1 Mbps".
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.graphicsLayer { alpha = 0.7f })
@@ -498,9 +491,8 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
                     .background(if (focused) Ink.Bg.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 3.dp))
             when {
                 toggle != null -> PanelSwitch(toggle, focused, Modifier.padding(start = 10.dp))
-                selected -> Box(Modifier.padding(start = 10.dp).size(20.dp).clip(CircleShape).background(Ink.Accent), contentAlignment = Alignment.Center) {
-                    Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
-                }
+                selected -> Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.padding(start = 10.dp).size(18.dp),
+                    tint = if (focused) Ink.Accent else Ink.AccentSoft)
                 opens -> Icon(Sym.ExpandMore.vector(), contentDescription = null, modifier = Modifier.padding(start = 6.dp).size(20.dp).graphicsLayer { rotationZ = -90f; alpha = 0.6f })
             }
         }
@@ -510,13 +502,13 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
 /** An on/off switch at the end of a [ChoiceRow]. */
 @Composable
 private fun PanelSwitch(on: Boolean, focused: Boolean, modifier: Modifier = Modifier) {
-    val x by androidx.compose.animation.core.animateDpAsState(if (on) 16.dp else 0.dp, label = "switch")
-    Box(modifier.size(36.dp, 20.dp).clip(CircleShape).background(when {
+    val x by androidx.compose.animation.core.animateDpAsState(if (on) 14.dp else 0.dp, label = "switch")
+    Box(modifier.size(32.dp, 18.dp).clip(CircleShape).background(when {
         on -> Ink.Accent
         focused -> Ink.Bg.copy(alpha = 0.2f)
         else -> Color.White.copy(alpha = 0.18f)
     }).padding(2.dp)) {
-        Box(Modifier.offset(x = x).size(16.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.offset(x = x).size(14.dp).clip(CircleShape).background(Color.White))
     }
 }
 
@@ -525,23 +517,13 @@ private fun PanelSwitch(on: Boolean, focused: Boolean, modifier: Modifier = Modi
  * ESPN Schakelen"); a thin line below it.
  */
 @Composable
-fun PanelHeader(title: String, subtitle: String? = null, icon: ImageVector? = null, modifier: Modifier = Modifier, line: Boolean = true) {
+fun PanelHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier, line: Boolean = true) {
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Ink.AccentSoft, Ink.Accent, Color(0xFF1A4FD0)))),
-                    contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
-                }
-                Box(Modifier.width(12.dp))
-            }
-            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+        androidx.compose.foundation.layout.Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (line) Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(1.dp).background(Color.White.copy(alpha = 0.07f)))
+        if (line) Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.07f)))
     }
 }
 
@@ -1305,7 +1287,8 @@ fun Modifier.floatingPanel(width: androidx.compose.ui.unit.Dp): Modifier = this
     .width(width)
     .shadow(28.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
     .clip(RoundedCornerShape(22.dp))
-    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Ink.Surface.copy(alpha = 0.97f), Color(0xFF0E0D2E).copy(alpha = 0.97f))))
-    // Lit from above: a blue haze at the top, and a lighter top edge.
-    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Ink.Accent.copy(alpha = 0.16f), Color.Transparent), endY = 520f))
-    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))), RoundedCornerShape(22.dp))
+    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF16153A).copy(alpha = 0.97f), Color(0xFF0D0C26).copy(alpha = 0.97f))))
+    // A lighter top edge, so it lifts off the picture.
+    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.03f))), RoundedCornerShape(22.dp))
+    // The remote stays in the panel: Down past the last line does not land on something behind it.
+    .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
