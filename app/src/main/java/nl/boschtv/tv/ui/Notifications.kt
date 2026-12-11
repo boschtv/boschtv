@@ -49,6 +49,8 @@ import java.time.ZoneId
 @Composable
 fun SidePanel(
     title: String, onDone: () -> Unit, subtitle: String? = null, first: FocusRequester = remember { FocusRequester() }, ready: Boolean = true,
+    /** Shown in a blue tile next to the title. */
+    icon: Sym? = null,
     /** The line [first] is on, to scroll to before it takes the focus (a list longer than the screen). */
     startAt: Int = 0,
     /** The first and last lines: with both, Up on the first goes to the last and Down on the last to the first. */
@@ -59,7 +61,7 @@ fun SidePanel(
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val header = 1 + if (subtitle != null) 1 else 0
+    val header = 1
     LaunchedEffect(ready) {
         // Until its lines are there the panel itself holds the focus, so nothing underneath moves.
         if (!ready) { runCatching { frame.requestFocus() }; return@LaunchedEffect }
@@ -90,10 +92,9 @@ fun SidePanel(
             Modifier.floatingPanel(400.dp).focusRequester(frame).focusable(),
             state = state,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            item { Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, bottom = if (subtitle == null) 6.dp else 0.dp)) }
-            if (subtitle != null) item { Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)) }
+            item { PanelHeader(title, subtitle, icon?.vector(true)) }
             content()
         }
     }
@@ -101,13 +102,11 @@ fun SidePanel(
 }
 
 /** A small heading between the groups of a [SidePanel]. */
-fun LazyListScope.panelHeading(text: String) = item {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, modifier = Modifier.padding(start = 12.dp, top = 14.dp, bottom = 2.dp))
-}
+fun LazyListScope.panelHeading(text: String) = item { PanelSection(text) }
 
 /** A line of explanation in a [SidePanel]. */
 fun LazyListScope.panelNote(text: String) = item {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    Text(text, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
 }
 
 /** When a notification came: "20:15", "Yesterday 20:15", "Tue 20:15". */
@@ -148,7 +147,7 @@ fun NotificationsPanel(onDone: () -> Unit, onOpen: (nl.boschtv.tv.data.Notices.N
     val snap by produceState<nl.boschtv.tv.data.LiveChannels.Snapshot?>(null) { value = c.live.snapshot() }
     val first = remember { FocusRequester() }
 
-    SidePanel(stringResource(R.string.notifications), onDone, first = first, ready = remindersAtOpen != null) {
+    SidePanel(stringResource(R.string.notifications), onDone, first = first, ready = remindersAtOpen != null, icon = Sym.Notifications) {
         panelHeading(Texts.get(R.string.notifications_on))
         // One line per match: a match switched on from its tile and from its airing has two keys.
         val alertLines = alertsAtOpen.entries.sortedBy { nl.boschtv.tv.data.sport.MatchAlerts.soonest(mapOf(it.key to it.value)) }
@@ -166,7 +165,7 @@ fun NotificationsPanel(onDone: () -> Unit, onOpen: (nl.boschtv.tv.data.Notices.N
                 val name = keys.firstNotNullOfOrNull { shownNames[it]?.takeIf(String::isNotBlank) }
                 ChoiceRow(name?.substringBefore(" · ") ?: stringResource(R.string.alerts_for_match), on,
                     { scope.launch { group.forEach { (k, until) -> if ((k in c.alerts.on.value) == on) c.alerts.toggle(k, until, name = shownNames[k]) } } },
-                    if (isFirst) Modifier.focusRequester(first) else Modifier, icon = Sym.Notifications.vector(on),
+                    if (isFirst) Modifier.focusRequester(first) else Modifier, icon = Sym.Notifications.vector(on), toggle = on,
                     detail = name?.substringAfter(" · ", "")?.ifBlank { null })
             }
         }
@@ -175,7 +174,7 @@ fun NotificationsPanel(onDone: () -> Unit, onOpen: (nl.boschtv.tv.data.Notices.N
             val on = reminders.any { it.family == r.family && it.start == r.start }
             item(key = "r/${r.family}/${r.start}") {
                 ChoiceRow(r.title, on, { scope.launch { if (on) c.liveLibrary.dismissReminder(r) else c.liveLibrary.restoreReminder(r) } },
-                    if (isFirst) Modifier.focusRequester(first) else Modifier, icon = Sym.Bedtime.vector(on),
+                    if (isFirst) Modifier.focusRequester(first) else Modifier, icon = Sym.Bedtime.vector(on), toggle = on,
                     detail = listOf(stringResource(R.string.reminder), r.channelName, noticeTime(r.start)).joinToString(" · "))
             }
         }
@@ -189,8 +188,8 @@ fun NotificationsPanel(onDone: () -> Unit, onOpen: (nl.boschtv.tv.data.Notices.N
                 // A goal or card: OK plays it again; anything else: its channel.
                 ChoiceRow(n.title, false, { if (ch != null) { onDone(); onOpen(n, ch) } },
                     if (isFirst) Modifier.focusRequester(first) else Modifier,
-                    detail = listOf(n.line, noticeTime(n.at)).filter { it.isNotBlank() }.joinToString(" · "),
-                    value = when { ch == null -> null; n.moment != null -> "▶"; else -> "›" })
+                    icon = (if (n.moment != null) Sym.Replay else Sym.LiveTv).vector(),
+                    detail = listOf(n.line, noticeTime(n.at)).filter { it.isNotBlank() }.joinToString(" · "), opens = ch != null)
             }
         }
         if (notices.isNotEmpty()) item {

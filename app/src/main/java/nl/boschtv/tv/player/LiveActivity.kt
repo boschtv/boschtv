@@ -75,6 +75,7 @@ import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.data.on
 import nl.boschtv.tv.ui.BoschTheme
 import nl.boschtv.tv.ui.ChoiceRow
+import nl.boschtv.tv.ui.PanelHeader
 import nl.boschtv.tv.ui.IconAction
 import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.MainButton
@@ -788,36 +789,39 @@ class LiveActivity : ComponentActivity() {
         val alertsOn by c.alerts.on.collectAsState()
         LazyColumn(
             Modifier.floatingPanel(360.dp),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            fun title(text: String) = item { Text(text, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp)) }
+            // Every page: its icon, its name, and the channel with what is on it.
+            val about = listOfNotNull(ch?.name, s.programmes.getOrNull(0)?.title).joinToString(" · ")
+            fun title(text: String, icon: Sym) = item { PanelHeader(text, about, icon.vector(true)) }
             when (ui.page) {
                 SettingsPage.MAIN -> {
-                    title(listOfNotNull(ch?.name, Texts.get(R.string.settings)).joinToString(" · "))
-                    val rows = buildList<Triple<String, String?, () -> Unit>> {
-                        if (s.versions.size > 1) add(Triple(Texts.get(R.string.version), s.version?.label, { ui.page = SettingsPage.VERSION }))
-                        add(Triple(Texts.get(R.string.sound), s.audio.firstOrNull { it.selected }?.let { listOfNotNull(it.label, it.detail).joinToString(" · ") }, { ui.page = SettingsPage.SOUND }))
-                        add(Triple(Texts.get(R.string.subtitles), s.text.firstOrNull { it.selected }?.label ?: Texts.get(R.string.off), { ui.page = SettingsPage.SUBTITLES }))
-                        add(Triple(Texts.get(R.string.picture_size), Texts.get(s.size.label), { ui.page = SettingsPage.SIZE }))
+                    title(Texts.get(R.string.settings), Sym.Settings)
+                    class Line(val label: String, val icon: Sym, val value: String? = null, val toggle: Boolean? = null, val go: () -> Unit)
+                    val rows = buildList {
+                        if (s.versions.size > 1) add(Line(Texts.get(R.string.version), Sym.Hd, s.version?.label) { ui.page = SettingsPage.VERSION })
+                        add(Line(Texts.get(R.string.sound), Sym.Audio, s.audio.firstOrNull { it.selected }?.label) { ui.page = SettingsPage.SOUND })
+                        add(Line(Texts.get(R.string.subtitles), Sym.Subtitles, s.text.firstOrNull { it.selected }?.label ?: Texts.get(R.string.off)) { ui.page = SettingsPage.SUBTITLES })
+                        add(Line(Texts.get(R.string.picture_size), Sym.AspectRatio, Texts.get(s.size.label)) { ui.page = SettingsPage.SIZE })
                         val left = c.sleep.minutesLeft()
-                        add(Triple(Texts.get(R.string.sleep_timer), if (left > 0) Texts.get(R.string.sleep_in, left) else Texts.get(R.string.off), { ui.page = SettingsPage.SLEEP }))
-                        val fav = ch != null && ch.family in s.favorites
-                        add(Triple(Texts.get(if (fav) R.string.remove_favorite else R.string.add_favorite), null, { toggleFavorite() }))
+                        add(Line(Texts.get(R.string.sleep_timer), Sym.Bedtime, if (left > 0) Texts.get(R.string.sleep_in, left) else Texts.get(R.string.off)) { ui.page = SettingsPage.SLEEP })
+                        add(Line(Texts.get(R.string.favorite_channel), Sym.Star, toggle = ch != null && ch.family in s.favorites) { toggleFavorite() })
                         // The match on this channel: its alerts on or off, here too.
                         ui.match?.event?.takeIf { it.state != nl.boschtv.tv.data.sport.EventState.DONE }?.let { e ->
                             val key = nl.boschtv.tv.data.sport.MatchAlerts.key(e)
-                            add(Triple(Texts.get(if (key in alertsOn) R.string.alerts_stop else R.string.alerts_for_match), null,
-                                { lifecycleScope.launch { c.alerts.toggle(key, nl.boschtv.tv.data.sport.MatchAlerts.until(e), e, listOfNotNull(e.title, ch?.name).joinToString(" · ")) } }))
+                            add(Line(Texts.get(R.string.alerts_for_match), Sym.Notifications, toggle = key in alertsOn) {
+                                lifecycleScope.launch { c.alerts.toggle(key, nl.boschtv.tv.data.sport.MatchAlerts.until(e), e, listOfNotNull(e.title, ch?.name).joinToString(" · ")) } })
                         }
-                        add(Triple(Texts.get(R.string.programme_info), null, { open(LivePanel.INFO) }))
-                        add(Triple(Texts.get(R.string.notifications), null, { open(LivePanel.NOTICES) }))
+                        add(Line(Texts.get(R.string.programme_info), Sym.Info) { open(LivePanel.INFO) })
+                        add(Line(Texts.get(R.string.notifications), Sym.Notifications) { open(LivePanel.NOTICES) })
                     }
-                    itemsIndexed(rows) { i, (label, value, go) ->
-                        ChoiceRow(label, false, go, if (i == 0) Modifier.focusRequester(first) else Modifier, value = value?.let { "$it  ›" } ?: "›")
+                    itemsIndexed(rows) { i, l ->
+                        ChoiceRow(l.label, false, l.go, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.toggle == true),
+                            value = l.value, toggle = l.toggle, opens = l.toggle == null)
                     }
                 }
                 SettingsPage.VERSION -> {
-                    title(Texts.get(R.string.version))
+                    title(Texts.get(R.string.version), Sym.Hd)
                     itemsIndexed(s.versions) { i, v ->
                         val detail = listOfNotNull(v.copy.name.takeIf { it != ch?.name }, Texts.get(R.string.version_best).takeIf { i == 0 }).joinToString(" · ")
                         ChoiceRow(v.label, v.copy.id == s.version?.copy?.id, { close(); session.chooseVersion(v); showBanner() },
@@ -825,17 +829,17 @@ class LiveActivity : ComponentActivity() {
                     }
                 }
                 SettingsPage.SOUND -> {
-                    title(Texts.get(R.string.sound))
+                    title(Texts.get(R.string.sound), Sym.Audio)
                     if (s.audio.isEmpty()) item { Text(stringResource(R.string.no_choice), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, modifier = Modifier.focusRequester(first)) }
                     itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
                 }
                 SettingsPage.SUBTITLES -> {
-                    title(Texts.get(R.string.subtitles))
+                    title(Texts.get(R.string.subtitles), Sym.Subtitles)
                     if (s.text.isEmpty()) item { ChoiceRow(Texts.get(R.string.no_subtitles), true, { ui.page = SettingsPage.MAIN }, Modifier.focusRequester(first)) }
                     itemsIndexed(s.text) { _, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
                 }
                 SettingsPage.SIZE -> {
-                    title(Texts.get(R.string.picture_size))
+                    title(Texts.get(R.string.picture_size), Sym.AspectRatio)
                     // Stays open: the picture next to it changes at once, so the sizes can be compared.
                     items(PictureSize.entries.toList()) { size ->
                         ChoiceRow(Texts.get(size.label), size == s.size, { session.setSize(size) },
@@ -843,7 +847,7 @@ class LiveActivity : ComponentActivity() {
                     }
                 }
                 SettingsPage.SLEEP -> {
-                    title(Texts.get(R.string.sleep_timer))
+                    title(Texts.get(R.string.sleep_timer), Sym.Bedtime)
                     val left = c.sleep.minutesLeft()
                     val options = listOf(0) + nl.boschtv.tv.data.SleepTimer.STEPS
                     items(options) { m ->

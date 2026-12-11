@@ -164,13 +164,13 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
             }
         }
         if (canReplay) {
-            item { Text(stringResource(R.string.match_moments), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 10.dp)) }
+            item { PanelSection(stringResource(R.string.match_moments)) }
             moments.forEachIndexed { i, mo ->
                 item {
                     val team = if (mo.home) e.home else e.away
                     ChoiceRow(momentText(mo), false, { if (mo.at != null) replay?.invoke(mo) },
                         if (i == 0) Modifier.focusRequester(firstMoment) else Modifier,
-                        detail = team?.shortName ?: team?.name, value = if (mo.at != null) "▶" else null)
+                        detail = team?.shortName ?: team?.name, icon = Sym.Replay.vector(), opens = mo.at != null)
                 }
             }
         }
