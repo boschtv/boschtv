@@ -524,6 +524,7 @@
     <string name="all_seasons">All seasons</string>
     <plurals name="n_episodes"><item quantity="one">%d episode</item><item quantity="other">%d episodes</item></plurals>
     <string name="channel_unsure">Channel not sure</string>
-    <string name="channel_unsure_long">The guide only names the league, not which channel shows this match. Try these channels.</string>
+    <string name="channel_unsure_long">Your TV guide only names the league, not this match. It may be on one of these channels, or only on a channel without a guide.</string>
     <string name="switching_show">Switches between all matches</string>
+    <string name="no_clip_unsure">Not known which channel shows this match, so it can\'t be replayed</string>
 </resources>

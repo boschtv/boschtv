@@ -16,6 +16,18 @@ class ChannelCopiesTest {
         }
     }
 
+    @Test fun aPlusAfterTheQualityIsStillTheSameChannel() {
+        assertEquals(ChannelCopies.key("ESPN 2"), ChannelCopies.key("ESPN 2 8K+ UHD"))
+        assertEquals("ESPN 2", ChannelCopies.base("ESPN 2 8K+ UHD"))
+        assertEquals(5, ChannelCopies.quality("ESPN 2 8K+ UHD").tier)
+    }
+
+    @Test fun aChannelWithAndWithoutItsOneIsOneChannel() {
+        val f = { n: String -> ChannelCopies.family(0, n) }
+        val one = ChannelCopies.numberOne(listOf(f("ESPN FHD") to "espn.nl", f("ESPN 1 HD") to "espn.nl", f("NPO 1") to "npo1.nl", f("NPO") to "npo.nl"))
+        assertEquals(mapOf(f("ESPN") to f("ESPN 1")), one)
+    }
+
     @Test fun differentChannelsStayApart() {
         assertNotEquals(ChannelCopies.key("RTL 4"), ChannelCopies.key("RTL 4 +1"))
         assertNotEquals(ChannelCopies.key("NPO 1"), ChannelCopies.key("NPO 2"))

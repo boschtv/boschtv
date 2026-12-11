@@ -227,10 +227,12 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
 
     val favs = snap.all.filter { it.family in favorites }
     if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
-    // Popular: what this profile watches most, then the first channels (NPO 1, RTL 4 ...) that have something on.
+    // Popular: what this profile really watches (a quarter of an hour or more this month; a channel zapped past
+    // does not count), then the first channels in your own language (NPO 1, RTL 4 ...) that have something on.
     val minutes = c.liveLibrary.channelMinutes()
-    val mine = minutes.entries.sortedByDescending { it.value }.mapNotNull { snap.byFamily[it.key] }
-    val popular = (mine + snap.all.filter { it.family in onNow }.take(40)).distinctBy { it.family }.take(24)
+    val mine = minutes.entries.filter { it.value >= 15 }.sortedByDescending { it.value }.mapNotNull { snap.byFamily[it.key] }
+    val home = "${nl.boschtv.tv.core.Lang.HOME.ordinal}/"
+    val popular = (mine + snap.all.filter { it.family.startsWith(home) && it.family in onNow }.take(20)).distinctBy { it.family }.take(16)
     if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
 
     // Then the channel categories (the app's own, as in the channel list). Event channels only while an
@@ -931,20 +933,17 @@ private fun Progress(a: Airing, modifier: Modifier) {
 @Composable
 fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Version) -> Unit) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(520.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(m.event.leagueName.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
-            Text(m.event.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = if (m.unsure) 2.dp else 10.dp))
-            // The guide names only the league: try these channels.
-            if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 10.dp))
-            m.versions.forEachIndexed { i, v ->
+    // A side panel as the others: the remote stays in it, and a long list scrolls.
+    SidePanel(m.event.title, onDone, subtitle = m.event.leagueName, first = first) {
+        // The guide names only the league: say so, and that it may be on none of these.
+        if (m.unsure) panelNote(Texts.get(R.string.channel_unsure_long))
+        m.versions.forEachIndexed { i, v ->
+            item(key = "v/${v.channel.family}") {
                 ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier,
                     detail = listOfNotNull(if (v.switching) Texts.get(R.string.switching_show) else null, languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
             }
         }
     }
-    androidx.activity.compose.BackHandler { onDone() }
 }
 
 

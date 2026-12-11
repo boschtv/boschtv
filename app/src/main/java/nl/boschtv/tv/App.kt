@@ -246,7 +246,7 @@ class App : Application(), ImageLoaderFactory {
             container.alerts.alerts.collect { a ->
                 val (title, line) = nl.boschtv.tv.ui.alertText(a)
                 val m = nl.boschtv.tv.data.sport.MatchAlerts.momentOf(a.change)
-                container.notices.add(title, line, a.channel?.family, a.event.id.takeIf { m != null }, m?.let(nl.boschtv.tv.data.sport.MatchAlerts::momentKey))
+                container.notices.add(title, line, a.channel?.family?.takeIf { a.sure }, a.event.id.takeIf { m != null && a.sure }, m?.takeIf { a.sure }?.let(nl.boschtv.tv.data.sport.MatchAlerts::momentKey))
             }
         }
         nl.boschtv.tv.system.UpdateWorker.schedule(this)

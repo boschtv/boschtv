@@ -46,7 +46,7 @@ fun scoreLine(e: SportEvent): String {
 /** An alert in two lines: what happened, and the score (or the match) with its channel. */
 fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
     val e = a.event
-    val where = a.channel?.name
+    val where = a.channel?.name?.takeIf { a.sure }
     return when (val c = a.change) {
         Change.KickOff -> Texts.get(if (e.f1 != null) R.string.alert_started else R.string.alert_kickoff) + " · " + e.title to listOfNotNull(e.leagueName.ifBlank { null }, where).joinToString(" · ")
         // "⚽ Goal Heracles · 23' Bakker": which side always (from the score), who when ESPN has said.
@@ -96,7 +96,7 @@ fun AlertToast(top: Boolean = false) {
     LaunchedEffect(Unit) { c.alerts.alerts.collect { AlertOnScreen.shown.value = it; launch { delay(20_000); if (AlertOnScreen.shown.value === it) AlertOnScreen.shown.value = null } } }
     val a = AlertOnScreen.shown.collectAsState().value ?: return
     val (title, line) = alertText(a)
-    val goal = MatchAlerts.momentOf(a.change) != null && a.channel?.archive == true
+    val goal = MatchAlerts.momentOf(a.change) != null && a.channel?.archive == true && a.sure
     Box(Modifier.fillMaxSize(), contentAlignment = if (top) Alignment.TopEnd else Alignment.BottomEnd) {
         Row(Modifier.padding(28.dp).widthIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(Ink.Bg.copy(alpha = 0.92f))
             .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -105,7 +105,7 @@ fun AlertToast(top: Boolean = false) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (a.channel != null && a.change !is Change.FullTime) OkHint(stringResource(if (goal) R.string.match_moments else R.string.watch_now))
+            if (a.channel != null && a.sure && a.change !is Change.FullTime) OkHint(stringResource(if (goal) R.string.match_moments else R.string.watch_now))
         }
     }
 }
@@ -132,7 +132,7 @@ fun openNotice(ctx: android.content.Context, event: String?, moment: String?, ch
 fun alertKey(ctx: android.content.Context, e: android.view.KeyEvent): Boolean {
     val a = AlertOnScreen.shown.value ?: return false
     val ok = e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == android.view.KeyEvent.KEYCODE_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
-    val ch = a.channel?.takeIf { a.change !is Change.FullTime }
+    val ch = a.channel?.takeIf { a.change !is Change.FullTime && a.sure }
     return when {
         ok && ch != null -> {
             if (e.action == android.view.KeyEvent.ACTION_UP) {

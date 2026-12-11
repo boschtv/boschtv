@@ -523,6 +523,7 @@
     <string name="all_seasons">Alle seizoenen</string>
     <plurals name="n_episodes"><item quantity="one">%d aflevering</item><item quantity="other">%d afleveringen</item></plurals>
     <string name="channel_unsure">Zender onzeker</string>
-    <string name="channel_unsure_long">De gids noemt alleen de competitie, niet op welke zender deze wedstrijd is. Probeer deze zenders.</string>
+    <string name="channel_unsure_long">Je tv-gids noemt alleen de competitie, niet deze wedstrijd. Hij kan op een van deze zenders zijn, of alleen op een zender zonder gids.</string>
     <string name="switching_show">Schakelt tussen alle wedstrijden</string>
+    <string name="no_clip_unsure">Niet bekend op welke zender deze wedstrijd is, dus terugkijken kan niet</string>
 </resources>

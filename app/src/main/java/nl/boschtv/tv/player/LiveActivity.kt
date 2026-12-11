@@ -1,5 +1,6 @@
 package nl.boschtv.tv.player
 
+import nl.boschtv.tv.ui.floatingPanel
 import androidx.compose.foundation.layout.widthIn
 import nl.boschtv.tv.data.sport.LiveSport
 import androidx.compose.ui.graphics.graphicsLayer
@@ -295,11 +296,21 @@ class LiveActivity : ComponentActivity() {
     /** A goal or card of a match again, as a clip (from a notification). False when it is not to be found. */
     private suspend fun replayMoment(event: String, moment: String, channel: LiveChannel?): Boolean {
         val m = runCatching { c.sport.today() }.getOrNull()?.firstOrNull { it.event.id == event } ?: return false
-        val kind = moment.substringBefore('|')
-        // A goal ESPN had not named the scorer of yet: the latest of its kind.
-        val mo = m.event.moments.firstOrNull { nl.boschtv.tv.data.sport.MatchAlerts.momentKey(it) == moment }
-            ?: m.event.moments.lastOrNull { it.kind.name == kind }.takeIf { moment.substringAfter('|').trim('|').isBlank() } ?: return false
-        val ch = channel?.takeIf { it.archive && m.versions.any { v -> v.channel.family == it.family } } ?: m.versions.firstOrNull { it.channel.archive }?.channel ?: return false
+        val parts = moment.split('|')
+        val kind = parts.getOrNull(0).orEmpty()
+        val minute = parts.getOrNull(1).orEmpty()
+        val player = parts.getOrNull(2).orEmpty()
+        val ofKind = m.event.moments.filter { it.kind.name == kind }
+        // The same goal, also when ESPN has since changed its minute ("45'" to "45'+2'") or written the name
+        // in full; one ESPN had not named yet: the latest of its kind.
+        val mo = ofKind.firstOrNull { nl.boschtv.tv.data.sport.MatchAlerts.momentKey(it) == moment }
+            ?: ofKind.firstOrNull { player.isNotBlank() && (it.player == player || it.player.endsWith(player.substringAfterLast(' '))) }
+            ?: ofKind.firstOrNull { minute.isNotBlank() && it.minute.substringBefore('\'') == minute.substringBefore('\'') }
+            ?: ofKind.lastOrNull()?.takeIf { player.isBlank() || ofKind.size == 1 } ?: return false
+        // Only from a channel known to show the match: from a guess it could be another match.
+        val sure = m.versions.filter { !it.guess && it.channel.archive }
+        if (sure.isEmpty()) { note(LiveNote(Texts.get(R.string.no_clip_unsure), m.event.title, null)); return true }
+        val ch = channel?.takeIf { c0 -> sure.any { it.channel.family == c0.family } } ?: sure.first().channel
         watchClips(listOf(LiveSport.MatchMoment(m, mo, ch)))
         return true
     }
@@ -790,8 +801,8 @@ class LiveActivity : ComponentActivity() {
         val ch = s.current
         val alertsOn by c.alerts.on.collectAsState()
         LazyColumn(
-            Modifier.fillMaxHeight().width(380.dp).background(Ink.Bg.copy(alpha = 0.96f)),
-            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.floatingPanel(360.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             fun title(text: String) = item { Text(text, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp)) }
             when (ui.page) {
@@ -1048,8 +1059,8 @@ private fun InfoPanel(s: LiveState, unknownKey: String?) {
     val ch = s.current
     val p = s.replay ?: s.programmes.firstOrNull()
     LazyColumn(
-        Modifier.fillMaxHeight().width(440.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first),
-        contentPadding = PaddingValues(28.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.floatingPanel(400.dp).focusRequester(first),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             Text(listOfNotNull(ch?.number?.toString(), ch?.name).joinToString("  ").uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)

@@ -523,6 +523,7 @@
     <string name="all_seasons">Alle Staffeln</string>
     <plurals name="n_episodes"><item quantity="one">%d Folge</item><item quantity="other">%d Folgen</item></plurals>
     <string name="channel_unsure">Sender unsicher</string>
-    <string name="channel_unsure_long">Der Guide nennt nur die Liga, nicht den Sender dieses Spiels. Probiere diese Sender.</string>
+    <string name="channel_unsure_long">Dein TV-Guide nennt nur die Liga, nicht dieses Spiel. Es kann auf einem dieser Sender laufen oder nur auf einem Sender ohne Guide.</string>
     <string name="switching_show">Konferenz aller Spiele</string>
+    <string name="no_clip_unsure">Unbekannt, welcher Sender dieses Spiel zeigt, daher keine Wiederholung</string>
 </resources>

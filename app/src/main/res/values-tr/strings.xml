@@ -523,6 +523,7 @@
     <string name="all_seasons">Tüm sezonlar</string>
     <plurals name="n_episodes"><item quantity="one">%d bölüm</item><item quantity="other">%d bölüm</item></plurals>
     <string name="channel_unsure">Kanal belirsiz</string>
-    <string name="channel_unsure_long">Rehber yalnızca ligi gösteriyor, bu maçın hangi kanalda olduğunu değil. Bu kanalları deneyin.</string>
+    <string name="channel_unsure_long">TV rehberin yalnızca ligi gösteriyor, bu maçı değil. Bu kanallardan birinde olabilir ya da yalnızca rehberi olmayan bir kanalda.</string>
     <string name="switching_show">Tüm maçlar arasında geçiş</string>
+    <string name="no_clip_unsure">Bu maçın hangi kanalda olduğu bilinmiyor, bu yüzden tekrar izlenemiyor</string>
 </resources>
