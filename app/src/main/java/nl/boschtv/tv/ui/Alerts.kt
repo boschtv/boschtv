@@ -61,10 +61,16 @@ fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
  * shown wherever you are in the app. [key] and [until] from [MatchAlerts]; [event] when it is known already.
  */
 @Composable
-fun AlertBell(key: String, until: Long, event: SportEvent? = null, modifier: Modifier = Modifier, plain: Boolean = false) {
+fun AlertBell(key: String, until: Long, event: SportEvent? = null, modifier: Modifier = Modifier, plain: Boolean = false, labelled: Boolean = false) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
     val on = key in c.alerts.on.collectAsState().value
+    // On a match's own page: a button with its name on it, next to Remind me, so it is found before kick-off.
+    if (labelled) {
+        MainButton(stringResource(if (on) R.string.alerts_stop else R.string.alerts_for_match), { scope.launch { c.alerts.toggle(key, until, event) } },
+            modifier, icon = Sym.Notifications, primary = false)
+        return
+    }
     IconAction(Sym.Notifications, stringResource(if (on) R.string.alerts_stop else R.string.alerts_for_match), { scope.launch { c.alerts.toggle(key, until, event) } },
         modifier, active = on, plain = plain)
 }

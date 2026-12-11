@@ -151,8 +151,8 @@ fun ProgrammePage(
                     stringResource(if (c.liveLibrary.isLater(saved, a)) R.string.later_remove else R.string.later_add), { scope.launch { c.liveLibrary.toggleLater(a) } },
                     active = c.liveLibrary.isLater(saved, a))
                 when {
-                    match != null -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(match!!), nl.boschtv.tv.data.sport.MatchAlerts.until(match!!), match)
-                    twoSides && !aired -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000L)
+                    match != null -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(match!!), nl.boschtv.tv.data.sport.MatchAlerts.until(match!!), match, labelled = true)
+                    twoSides && !aired -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000L, labelled = true)
                 }
                 IconAction(Sym.Star, stringResource(if (c.liveLibrary.isFollowed(saved, a.title)) R.string.unfollow else R.string.follow),
                     { scope.launch { c.liveLibrary.toggleFollow(a) } }, active = c.liveLibrary.isFollowed(saved, a.title))

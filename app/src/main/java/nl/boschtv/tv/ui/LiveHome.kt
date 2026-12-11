@@ -364,8 +364,9 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 val ahead = it.m.best.takeIf { _ -> !it.m.over && !it.m.onAir(now) }
                 when {
                     again != null -> Playback.liveReplay(ctx, again.channel.main.id, again.start)
+                    // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
                     ahead != null -> actions = ahead.channel to Airing(ahead.channel.main.id, ahead.channel.name, ahead.channel.logo, ahead.channel.family,
-                        ahead.start, ahead.stop, it.m.event.title, null, it.m.event.leagueName, null, 0, null, null, null)
+                        ahead.start, ahead.stop, it.m.event.title, null, it.m.event.leagueName, null, GuideGenre.SPORT, null, null, null)
                     it.m.versions.size > 1 -> versionsOf = it.m
                     else -> watch(it.m.best.channel)
                 }
@@ -808,6 +809,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                                 LiveBadge(); if (e.clock.isNotBlank()) nl.boschtv.tv.player.Tag(e.clock)
                             } else nl.boschtv.tv.player.Tag(e.leagueName)
                         }
+                        // Alerts on for this match: a bell in the corner.
+                        val alertsOn = rememberContainer().alerts.on.collectAsState().value
+                        if (nl.boschtv.tv.data.sport.MatchAlerts.keysOf(item.m).any { it in alertsOn })
+                            androidx.tv.material3.Icon(Sym.Notifications.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp), tint = Ink.Text)
                     }
                 }
             }
