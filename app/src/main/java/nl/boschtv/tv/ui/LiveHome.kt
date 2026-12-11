@@ -862,42 +862,6 @@ fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Ver
     androidx.activity.compose.BackHandler { onDone() }
 }
 
-/**
- * A programme you asked to be reminded of is about to start: says so, with Watch at hand. Checked every
- * half minute while the app is open; works on any page that shows it.
- */
-@Composable
-fun ReminderPrompt(onWatch: (LiveChannel) -> Unit) {
-    val c = rememberContainer()
-    val scope = rememberCoroutineScope()
-    var due by remember { mutableStateOf<Pair<nl.boschtv.tv.data.db.ReminderEntity, LiveChannel>?>(null) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            if (due == null) {
-                val r = runCatching { c.liveLibrary.dueReminders(60_000L) }.getOrDefault(emptyList()).firstOrNull()
-                val ch = r?.let { c.live.snapshot().byFamily[it.family] }
-                if (r != null && ch != null) due = r to ch else if (r != null) c.liveLibrary.dismissReminder(r)
-            }
-            delay(30_000)
-        }
-    }
-    val (r, ch) = due ?: return
-    val first = remember(r) { FocusRequester() }
-    LaunchedEffect(r) { delay(120); runCatching { first.requestFocus() } }
-    fun done() { scope.launch { c.liveLibrary.dismissReminder(r) }; due = null }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-        Column(Modifier.padding(40.dp).width(440.dp).clip(RoundedCornerShape(20.dp)).background(Ink.SurfaceHi).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.reminder_now, hm(r.start)).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
-            Text(r.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(ch.name, style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
-                MainButton(stringResource(R.string.watch_now), { done(); onWatch(ch) }, Modifier.focusRequester(first), icon = Sym.PlayArrow)
-                MainButton(stringResource(R.string.dismiss), { done() }, primary = false)
-            }
-        }
-    }
-    androidx.activity.compose.BackHandler { done() }
-}
 
 /** The share of the screen the big picture takes, from the top right: about 16:9, as the channels are. */
 private const val PICTURE_W = 0.66f

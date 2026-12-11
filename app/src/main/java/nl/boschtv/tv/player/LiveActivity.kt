@@ -558,6 +558,15 @@ class LiveActivity : ComponentActivity() {
                 note(LiveNote(title, line, ch?.let { { session.tune(it, immediate = true); showBanner() } }), 12_000)
             }
         }
+        // A reminder ("Remind me") for another channel: a note, OK goes there. On that channel already: nothing to say.
+        LaunchedEffect(Unit) {
+            c.reminders.due.collect { d ->
+                if (d == null) return@collect
+                if (d.channel.family == s.current?.family) { c.reminders.done(); return@collect }
+                note(LiveNote(Texts.get(R.string.reminder_now, hm(d.reminder.start)), "${d.reminder.title} · ${d.channel.name}",
+                    { c.reminders.done(); session.tune(d.channel, immediate = true); showBanner() }), nl.boschtv.tv.data.Reminders.SHOWN_MS)
+            }
+        }
         // The break: saved moments are offered (not started) at half time, or when the programme ends.
         LaunchedEffect(ui.queue?.moments, ui.match?.event?.clock) {
             while (true) {

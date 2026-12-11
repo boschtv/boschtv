@@ -759,6 +759,8 @@ class PlayerActivity : ComponentActivity() {
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A reminder in the corner ("Remind me"): OK goes to its channel (where you were stays saved), Back puts it away.
+        if (!ui.stillWatching && nl.boschtv.tv.ui.reminderKey(c, event) { ch -> Playback.live(this, ch.main.id) }) return true
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
         unattended = 0
         if (ui.stillWatching) {
@@ -972,6 +974,7 @@ private fun VodScreen(
         if (ui.stillWatching) StillWatching(ui, actions.keepWatching, onClose)
         // A match you asked alerts for: a goal, the score, also while a film plays.
         nl.boschtv.tv.ui.AlertToast()
+        nl.boschtv.tv.ui.ReminderCard()
     }
 }
 

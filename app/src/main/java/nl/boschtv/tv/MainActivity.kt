@@ -249,6 +249,8 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     var lastStep by remember { mutableStateOf(0L) }
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
+        // A reminder in the corner: OK watches it, Back puts it away.
+        if (!picker && !updating && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         nl.boschtv.tv.ui.Holding.active = k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount > 0
         if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount == 0) return@onPreviewKeyEvent false
@@ -311,7 +313,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 }
             }
         }
-        if (!covered && layers.isEmpty()) nl.boschtv.tv.ui.ReminderPrompt { ch -> Playback.live(ctx, ch.main.id) }
+        nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
         if (picker) ScopePicker(scope) { picked -> scope = picked; tab = Tab.HOME; picker = false }
         if (updating) UpdatePrompt(update, onLater = later)
