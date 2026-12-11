@@ -81,6 +81,7 @@ import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.ui.BoschTheme
 import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.ChoiceRow
+import nl.boschtv.tv.ui.PanelHeader
 import nl.boschtv.tv.ui.IconAction
 import nl.boschtv.tv.ui.MainButton
 import java.util.Locale
@@ -1040,19 +1041,20 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
     var allText by remember { mutableStateOf(false) }
     var allAudio by remember { mutableStateOf(false) }
     LazyColumn(
-        modifier.floatingPanel(340.dp).padding(horizontal = 18.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier.floatingPanel(360.dp).padding(horizontal = 14.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         fun section(title: Int, all: List<TrackOption>, open: Boolean, onOpen: () -> Unit, top: Boolean, focusFirst: Boolean) {
             if (all.isEmpty()) return
             val shown = all.filter { open || !it.folded || it.selected }
-            item { Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = if (top) 0.dp else 16.dp, bottom = 6.dp)) }
+            val icon = when (title) { R.string.version -> Sym.Hd; R.string.subtitles -> Sym.Subtitles; else -> Sym.Audio }
+            item { PanelHeader(stringResource(title), icon = icon.vector(true), modifier = Modifier.padding(top = if (top) 0.dp else 14.dp)) }
             items(shown.size) { i ->
                 val o = shown[i]
                 ChoiceRow(o.label, o.selected, { o.select(); ui.tracksOpen = false }, if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier, detail = o.detail)
             }
             val hidden = all.size - shown.size
-            if (hidden > 0) item { ChoiceRow(stringResource(R.string.more_languages, hidden), false, onOpen) }
+            if (hidden > 0) item { ChoiceRow(stringResource(R.string.more_languages, hidden), false, onOpen, icon = Sym.ExpandMore.vector()) }
         }
         val hasVersions = ui.versions.size > 1
         if (hasVersions) section(R.string.version, ui.versions, true, {}, top = true, focusFirst = true)

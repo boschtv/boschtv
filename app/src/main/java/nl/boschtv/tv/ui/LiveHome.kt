@@ -939,12 +939,12 @@ private fun Progress(a: Airing, modifier: Modifier) {
 fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Version) -> Unit) {
     val first = remember { FocusRequester() }
     // A side panel as the others: the remote stays in it, and a long list scrolls.
-    SidePanel(m.event.title, onDone, subtitle = m.event.leagueName, first = first) {
+    SidePanel(m.event.title, onDone, subtitle = m.event.leagueName, first = first, icon = Sym.LiveTv) {
         // The guide names only the league: say so, and that it may be on none of these.
         if (m.unsure) panelNote(Texts.get(R.string.channel_unsure_long))
         m.versions.forEachIndexed { i, v ->
             item(key = "v/${v.channel.family}") {
-                ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier,
+                ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = Sym.PlayArrow.vector(), opens = true,
                     detail = listOfNotNull(if (v.switching) Texts.get(R.string.switching_show) else null, languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
             }
         }
@@ -1032,12 +1032,12 @@ private fun LiveTileMenu(
         add(Act(Texts.get(R.string.favorite_channel), Sym.LiveTv, ch.family in favorites, bg { c.library.toggleFavorite(ch.copies) }))
     }
     val first = remember { FocusRequester() }
-    SidePanel(title, onDone, subtitle, first) {
+    SidePanel(title, onDone, subtitle, first, icon = Sym.LiveTv) {
         itemsIndexed(lines) { i, l ->
             // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
             val switches = l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info
-            ChoiceRow(l.label, l.on, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.on),
-                value = if (switches) null else "›")
+            ChoiceRow(l.label, false, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.on),
+                toggle = if (switches) l.on else null, opens = !switches)
         }
     }
 }

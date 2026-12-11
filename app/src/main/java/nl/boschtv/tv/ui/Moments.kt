@@ -89,7 +89,7 @@ fun MomentsPanel(
                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ChoiceRow(momentText(mm.moment), false, { open = if (open == mm.key) null else mm.key },
                     (if (isFirst) Modifier.focusRequester(firstRow) else Modifier).focusRequester(row),
-                    detail = team?.shortName ?: team?.name,
+                    detail = team?.shortName ?: team?.name, leading = { Crest(team?.logo) },
                     value = if (mm.key in queued) stringResource(R.string.saved_for_break) else null)
                 if (open == mm.key) {
                     val now = remember { FocusRequester() }

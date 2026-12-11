@@ -362,7 +362,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             val first = remember { FocusRequester() }
             val last = remember { FocusRequester() }
             val top = remember { FocusRequester() }
-            SidePanel(androidx.compose.ui.res.pluralStringResource(R.plurals.n_seasons, seasons.size, seasons.size), { seasonList = false }, first = first,
+            SidePanel(androidx.compose.ui.res.pluralStringResource(R.plurals.n_seasons, seasons.size, seasons.size), { seasonList = false }, first = first, icon = Sym.List,
                 startAt = seasons.indexOf(season).coerceAtLeast(0), top = top, last = last) {
                 itemsIndexed(seasons) { i, s ->
                     val n = episodes.count { it.season == s }
