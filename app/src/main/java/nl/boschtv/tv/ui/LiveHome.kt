@@ -85,7 +85,8 @@ data class ChannelTile(val ch: LiveChannel, val now: Airing?) : LiveItem { overr
 data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolean = false, val art: LiveArt.Art? = null) : LiveItem { override val key get() = "p/${a.family}/${a.start}/${a.title}" }
 data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
 /** The way into the whole TV guide, or the full channel list: the page itself only shows a selection. */
-data class ShortcutTile(val guide: Boolean) : LiveItem { override val key get() = if (guide) "s/guide" else "s/channels" }
+/** The way into the TV guide ([guide]), all channels, or ([search]) a search of live TV. */
+data class ShortcutTile(val guide: Boolean, val search: Boolean = false) : LiveItem { override val key get() = when { search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
 /** [posters]: a row of films, shown as posters as on the film pages. */
 data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false)
 
@@ -270,6 +271,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var repeats by remember { mutableStateOf(LiveRowsCache.repeats) }
     val focused = remember { mutableStateOf<LiveItem?>(null) }
     var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
+    // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
+    var searching by remember { mutableStateOf(false) }
     var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
     val first = remember { FocusRequester() }
     val listState = rememberAheadListState(ahead = 260.dp, behind = 260.dp)
@@ -358,7 +361,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     else -> watch(it.m.best.channel)
                 }
             }
-            is ShortcutTile -> Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
+            is ShortcutTile -> if (it.search) searching = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
             is ProgrammeTile -> {
                 val ch = it.ch ?: return
                 when {
@@ -385,7 +388,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         scope.launch { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() } }
     }
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    LaunchedEffect(deep, actions) { onDeep(deep || actions != null) }
+    LaunchedEffect(deep, actions, searching) { onDeep(deep || actions != null || searching) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
 
@@ -404,7 +407,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             // Today's sport goes right under Continue watching, when there is any.
             sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
             // The whole guide and every channel, near the top: the rows only show a selection.
-            add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false))))
+            add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true))))
         }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
@@ -431,8 +434,12 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         }
         if (digits.isNotEmpty()) Text(digits, style = MaterialTheme.typography.displayLarge, color = Ink.Text,
             modifier = Modifier.align(Alignment.TopEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
+        if (searching) {
+            LiveSearchPanel(onChannel = { ch -> searching = false; watch(ch) }, onAiring = { ch, a -> actions = ch to a })
+            androidx.activity.compose.BackHandler(actions == null) { searching = false }
+        }
         actions?.let { (ch, a) ->
-            ProgrammePage(ch, a, onDone = { actions = null }, onWatch = { och -> actions = null; watch(och) },
+            ProgrammePage(ch, a, onDone = { actions = null }, onWatch = { och -> actions = null; searching = false; watch(och) },
                 onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
         }
         versionsOf?.let { m -> MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) } }
@@ -752,8 +759,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     is ShortcutTile -> {
                         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.tv.material3.Icon((if (item.guide) Sym.Calendar else Sym.List).vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
-                            Text(Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                            androidx.tv.material3.Icon(when { item.search -> Sym.Search; item.guide -> Sym.Calendar; else -> Sym.List }.vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
+                            Text(Texts.get(when { item.search -> R.string.search; item.guide -> R.string.tv_guide; else -> R.string.all_channels }), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                         }
                     }
                     is MatchTile -> {
@@ -786,7 +793,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
             is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.channel.name, Texts.get(R.string.row_watch_again)) }
                 ?: listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
-            is ShortcutTile -> Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
+            is ShortcutTile -> if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
+                else Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         if (!line.isNullOrBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
