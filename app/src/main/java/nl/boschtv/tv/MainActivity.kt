@@ -184,6 +184,8 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     // The streaming service the whole app is limited to; null is everything. Chosen from the logo.
     var scope by remember { mutableStateOf<Service?>(null) }
     var picker by remember { mutableStateOf(false) }
+    // Every notification in one panel (the bell in the menu bar): what is on, and what came in.
+    var notices by remember { mutableStateOf(false) }
     // A newer version offered by the updater: asked once per version per launch.
     val update by c.updater.state.collectAsState()
     // The update window only opens right after the app is opened, before anything has been started;
@@ -223,7 +225,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     var closing by remember { mutableStateOf(false) }
     LaunchedEffect(closing) { if (closing) { delay(3000); closing = false } }
     BackHandler(!covered) { if (closing) (ctx as? android.app.Activity)?.finish() else closing = true }
-    BackHandler(!covered && (updating || picker || layers.isNotEmpty() || tab != Tab.HOME || scope != null)) {
+    BackHandler(!covered && !notices && (updating || picker || layers.isNotEmpty() || tab != Tab.HOME || scope != null)) {
         when {
             updating -> later()
             picker -> picker = false
@@ -232,7 +234,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             else -> scope = null   // Back on a service's home page returns to everything
         }
     }
-    LaunchedEffect(picker, covered) { if (!picker && !covered && layers.isEmpty()) { delay(60); runCatching { content.requestFocus() } } }
+    LaunchedEffect(picker, notices, covered) { if (!picker && !notices && !covered && layers.isEmpty()) { delay(60); runCatching { content.requestFocus() } } }
     // Coming back from a detail page lands on the tile you left from.
     val depth = layers.size
     LaunchedEffect(depth) { if (depth == 0) { delay(60); runCatching { content.requestFocus() } } }
@@ -250,7 +252,8 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         // A reminder in the corner: OK watches it, Back puts it away.
-        if (!picker && !updating && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
+        if (!picker && !notices && !updating && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
+        if (!picker && !notices && !updating && nl.boschtv.tv.ui.alertKey(ctx, k)) return@onPreviewKeyEvent true
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         nl.boschtv.tv.ui.Holding.active = k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount > 0
         if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount == 0) return@onPreviewKeyEvent false
@@ -264,7 +267,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         // The tab stays composed underneath so its scroll position and focus survive. Once a page has fully
         // come in over it, it is no longer drawn: a whole screen of pictures, fades (and a playing preview)
         // painted every frame under a page that hides it, on a TV's small graphics chip.
-        val front = layers.isEmpty() && !picker && !updating && !covered
+        val front = layers.isEmpty() && !picker && !notices && !updating && !covered
         // The pages that have finished coming in (and are not going): everything under them is hidden.
         val opaque = remember { mutableStateListOf<Layer>() }
         fun hiddenBelow(i: Int) = opaque.any { o -> layers.indexOf(o) > i }
@@ -287,11 +290,11 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             }
             } }
             androidx.compose.animation.AnimatedVisibility(!barHidden, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-                Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles) { t -> tab = t } }
+                Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles, onNotices = { notices = true }) { t -> tab = t } }
             }
         }
         layers.forEachIndexed { i, layer ->
-            val top = i == layers.lastIndex && !picker && !updating && !covered && leaving !== layer
+            val top = i == layers.lastIndex && !picker && !notices && !updating && !covered && leaving !== layer
             // A page fades in over the one underneath, and out again on Back. The big picture sits at the same
             // spot on both, so it seems to stay while the rest changes around it.
             val shown = remember(layer) { androidx.compose.animation.core.Animatable(0f) }
@@ -315,6 +318,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         }
         nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
+        if (notices) nl.boschtv.tv.ui.NotificationsPanel(onDone = { notices = false }, onOpen = { n, ch -> nl.boschtv.tv.ui.openNotice(ctx, n.event, n.moment, ch) })
         if (picker) ScopePicker(scope) { picked -> scope = picked; tab = Tab.HOME; picker = false }
         if (updating) UpdatePrompt(update, onLater = later)
         SyncBadge(Modifier.align(Alignment.BottomEnd))
@@ -331,7 +335,7 @@ private fun Modifier.gate(open: Boolean): Modifier =
     focusProperties { enter = { if (open) FocusRequester.Default else FocusRequester.Cancel } }.focusGroup()
 
 @Composable
-private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.db.ProfileEntity, enabled: Boolean, updateWaiting: Boolean, onScope: () -> Unit, onProfile: () -> Unit, onSelect: (Tab) -> Unit) {
+private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.db.ProfileEntity, enabled: Boolean, updateWaiting: Boolean, onScope: () -> Unit, onProfile: () -> Unit, onNotices: () -> Unit, onSelect: (Tab) -> Unit) {
     val current = remember { FocusRequester() }
     fun at(t: Tab) = if (selected == t) Modifier.focusRequester(current) else Modifier
     // A soft shade behind the bar keeps it readable over bright artwork. Neutral, not blue: the page
@@ -355,6 +359,9 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         Spacer(Modifier.weight(1f))
         // Live TV is a different mode, so it sits apart on the right, but it is an ordinary item.
         NavItem(stringResource(Tab.LIVE.label), selected == Tab.LIVE, Sym.LiveTv, modifier = at(Tab.LIVE)) { onSelect(Tab.LIVE) }
+        // Notifications: what is switched on and what came in, in one panel. A dot while something is new.
+        val unseen by rememberContainer().notices.unseen.collectAsState()
+        NavItem("", false, Sym.Notifications, stringResource(R.string.notifications), dot = unseen > 0) { onNotices() }
         // A new version waiting: a small dot on the settings icon, nothing that interrupts.
         Box {
             NavItem("", selected == Tab.SETTINGS, Sym.Settings, stringResource(R.string.settings), at(Tab.SETTINGS)) { onSelect(Tab.SETTINGS) }

@@ -142,6 +142,8 @@ data class EpisodeEntity(
     val plot: String?,
     /** When the provider added the episode (Unix seconds), else its air date; 0 = unknown. */
     @ColumnInfo(defaultValue = "0") val addedTs: Long = 0,
+    /** The year it was first shown (from its air date, else its season's); 0 = unknown. */
+    @ColumnInfo(defaultValue = "0") val airedYear: Int = 0,
 )
 
 @Entity(tableName = "channels", indices = [Index("groupId", "num"), Index("search"), Index("gen")])

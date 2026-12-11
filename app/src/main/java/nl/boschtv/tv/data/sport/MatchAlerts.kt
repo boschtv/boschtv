@@ -41,21 +41,28 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     val on: StateFlow<Map<String, Long>> = _on
     private val _alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 8)
     val alerts: SharedFlow<Alert> = _alerts
+    private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** What each alert that is on is called ("Elche - Sevilla · Ziggo Sport 2 · 21:00"), for the list of them. */
+    val names: StateFlow<Map<String, String>> = _names
 
     private val lock = Mutex()
     private val last = HashMap<String, SportEvent>()
     private var job: Job? = null
 
     fun start() = scope.launch {
-        lock.withLock { _on.value = parse(prefs.matchAlerts(), System.currentTimeMillis()) }
+        lock.withLock {
+            _on.value = parse(prefs.matchAlerts(), System.currentTimeMillis())
+            _names.value = parseNames(prefs.alertNames()).filterKeys { it in _on.value }
+        }
         watch()
     }
 
     /** On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. */
-    suspend fun toggle(key: String, until: Long, event: SportEvent? = null): Boolean = lock.withLock {
+    suspend fun toggle(key: String, until: Long, event: SportEvent? = null, name: String? = null): Boolean = lock.withLock {
         val now = System.currentTimeMillis()
         val map = _on.value.toMutableMap()
         val on = if (key in map) { map.remove(key); false } else { map[key] = until; true }
+        (name ?: event?.title)?.takeIf { on && it.isNotBlank() }?.let { _names.value = _names.value + (key to it) }
         if (event != null) { if (on) last[event.id] = event else last.remove(event.id) }
         set(map.filterValues { it > now })
         on
@@ -63,7 +70,9 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
 
     private suspend fun set(map: Map<String, Long>) {
         _on.value = map
+        _names.value = _names.value.filterKeys { it in map }
         prefs.saveMatchAlerts(map.entries.joinToString("\n") { "${it.key}@${it.value}" })
+        prefs.saveAlertNames(_names.value.entries.joinToString("\n") { "${it.key}\t${it.value.replace('\n', ' ').replace('\t', ' ')}" })
     }
 
     private fun watch() {
@@ -104,6 +113,10 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         private const val HOUR = 3_600_000L
 
         fun key(e: SportEvent) = "e:${e.id}"
+        /** A goal or card of a match, to find it again: "GOAL|11'|Edhy Zuliani". */
+        fun momentKey(m: Moment) = "${m.kind}|${m.minute}|${m.player}"
+        /** The goal or card an alert is about, if any. */
+        fun momentOf(c: Change): Moment? = when (c) { is Change.Scored -> c.moment; is Change.SentOff -> c.moment; else -> null }
         fun key(family: String, start: Long) = "a:$family|$start"
         /** A match by its scoreboard id and by each of its airings. */
         fun keysOf(m: LiveSport.Match) = listOf(key(m.event)) + m.versions.map { key(it.channel.family, it.start) }
@@ -114,6 +127,10 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         fun soonest(map: Map<String, Long>): Long = map.minOfOrNull { (key, until) ->
             if (key.startsWith("a:")) key.substringAfterLast('|').toLongOrNull() ?: 0L else until - 6 * HOUR
         } ?: Long.MAX_VALUE
+
+        fun parseNames(saved: String): Map<String, String> = saved.lines().mapNotNull { line ->
+            line.split('\t', limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to it[1] }
+        }.toMap()
 
         fun parse(saved: String, now: Long): Map<String, Long> = saved.lines().mapNotNull { line ->
             val id = line.substringBeforeLast('@').takeIf { it.isNotBlank() && '@' in line } ?: return@mapNotNull null
@@ -142,7 +159,9 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
                 // A goal ESPN counts before it lists the scorer: the score changed with no new moment.
                 val goals = out.count { it is Change.Scored }
                 val scoreUp = (now.home?.score ?: 0) + (now.away?.score ?: 0) - (before.home?.score ?: 0) - (before.away?.score ?: 0)
-                repeat((scoreUp - goals).coerceAtLeast(0)) { out += Change.Scored(Moment(MomentKind.GOAL, "", "", true, null)) }
+                // Whose it is, from which side's score went up.
+                val homeUp = (now.home?.score ?: 0) - (before.home?.score ?: 0) - out.count { it is Change.Scored && it.moment.home }
+                repeat((scoreUp - goals).coerceAtLeast(0)) { i -> out += Change.Scored(Moment(MomentKind.GOAL, "", "", i < homeUp, null)) }
                 if (!before.clock.equals("HT", true) && now.clock.equals("HT", true)) out += Change.HalfTime
                 if (before.state != EventState.DONE && now.state == EventState.DONE) out += Change.FullTime
             } else if (before.state != EventState.DONE && now.state == EventState.DONE) out += Change.Finished(now.f1.top.firstOrNull())

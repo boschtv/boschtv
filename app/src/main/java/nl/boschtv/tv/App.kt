@@ -63,10 +63,11 @@ class AppContainer(private val app: Application) {
     val live = nl.boschtv.tv.data.LiveChannels(app, db, user, prefs)
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
     val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
-    val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live) }
+    val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
     val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
     val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope)
-    val reminders = nl.boschtv.tv.data.Reminders(liveLibrary, live, scope)
+    val notices = nl.boschtv.tv.data.Notices(prefs, scope)
+    val reminders = nl.boschtv.tv.data.Reminders(liveLibrary, live, scope, notices)
     /** The live TV player, shared by the Live TV page and the full screen. */
     val liveSession by lazy { nl.boschtv.tv.player.LiveSession(this) }
     val sync = SyncManager(db, client, prefs) { catalog.invalidate(); live.invalidate() }
@@ -234,6 +235,15 @@ class App : Application(), ImageLoaderFactory {
         SyncWorker.schedule(this)
         container.alerts.start()
         container.reminders.start()
+        container.notices.start()
+        // Every alert also goes in the list of notifications.
+        container.scope.launch {
+            container.alerts.alerts.collect { a ->
+                val (title, line) = nl.boschtv.tv.ui.alertText(a)
+                val m = nl.boschtv.tv.data.sport.MatchAlerts.momentOf(a.change)
+                container.notices.add(title, line, a.channel?.family, a.event.id.takeIf { m != null }, m?.let(nl.boschtv.tv.data.sport.MatchAlerts::momentKey))
+            }
+        }
         nl.boschtv.tv.system.UpdateWorker.schedule(this)
         // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

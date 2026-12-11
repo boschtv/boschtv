@@ -18,6 +18,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,9 +121,22 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
     val canReplay = replay != null && moments.any { it.at != null }
     LaunchedEffect(canReplay) { delay(80); runCatching { (if (canReplay) firstMoment else first).requestFocus() } }
     val e = m.event
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LazyColumn(
-        Modifier.fillMaxHeight().width(560.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first).focusable(),
-        contentPadding = PaddingValues(32.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxHeight().width(560.dp).background(Ink.Bg.copy(alpha = 0.96f)).focusRequester(first).focusable()
+            // The statistics have nothing to select: Down past the last line (Up past the first) scrolls the
+            // panel instead, so all of it can be read.
+            .onPreviewKeyEvent { k ->
+                if (k.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val dir = when (k.key) { androidx.compose.ui.input.key.Key.DirectionDown -> 1; androidx.compose.ui.input.key.Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
+                if (focusManager.moveFocus(if (dir > 0) androidx.compose.ui.focus.FocusDirection.Down else androidx.compose.ui.focus.FocusDirection.Up)) return@onPreviewKeyEvent true
+                scope.launch { list.animateScrollBy(dir * 320f) }
+                true
+            },
+        state = list,
+        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +149,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TeamSide(e.home?.logo, e.home?.shortName ?: e.home?.name.orEmpty(), Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(scoreLine(m), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
+                    Text(scoreLine(m), style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 1)
                     Text(when (e.state) { EventState.LIVE -> e.clock; EventState.DONE -> stringResource(R.string.match_done); EventState.PRE -> dayTime(e.start) },
                         style = MaterialTheme.typography.titleMedium, color = if (e.state == EventState.LIVE) LiveRed else Ink.Muted)
                 }
@@ -146,7 +164,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
             }
         }
         if (canReplay) {
-            item { Text(stringResource(R.string.match_moments), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 18.dp)) }
+            item { Text(stringResource(R.string.match_moments), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 10.dp)) }
             moments.forEachIndexed { i, mo ->
                 item {
                     val team = if (mo.home) e.home else e.away
@@ -156,7 +174,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
                 }
             }
         }
-        item { Text(stringResource(R.string.match_stats), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 18.dp)) }
+        item { Text(stringResource(R.string.match_stats), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 10.dp)) }
         val lines = s?.let { statLines(it.home, it.away) { id -> Texts.get(id) } }.orEmpty()
         if (lines.isEmpty()) item {
             Text(if (loaded) stringResource(R.string.no_stats_yet) else "…", style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
@@ -168,7 +186,7 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
 @Composable
 private fun TeamSide(logo: String?, name: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (logo != null) AsyncImage(logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(64.dp)) else Spacer(Modifier.size(64.dp))
+        if (logo != null) AsyncImage(logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp)) else Spacer(Modifier.size(48.dp))
         Text(name, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -191,13 +209,13 @@ private fun Events(s: MatchStats, home: Boolean, modifier: Modifier) {
 
 @Composable
 private fun StatRow(l: StatLine) {
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(l.home, style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.width(80.dp))
-            Text(l.label, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            Text(l.away, style = MaterialTheme.typography.titleMedium, color = Ink.Text, textAlign = TextAlign.End, modifier = Modifier.width(80.dp))
+            Text(l.home, style = MaterialTheme.typography.titleSmall, color = Ink.Text, modifier = Modifier.width(80.dp))
+            Text(l.label, style = MaterialTheme.typography.bodySmall, color = Ink.Soft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text(l.away, style = MaterialTheme.typography.titleSmall, color = Ink.Text, textAlign = TextAlign.End, modifier = Modifier.width(80.dp))
         }
-        Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().height(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val h = l.homeShare.coerceIn(0.02f, 0.98f)
             Box(Modifier.weight(h).fillMaxHeight().clip(CircleShape).background(Ink.Accent))
             Box(Modifier.weight(1f - h).fillMaxHeight().clip(CircleShape).background(Color(0xFF6B7194)))

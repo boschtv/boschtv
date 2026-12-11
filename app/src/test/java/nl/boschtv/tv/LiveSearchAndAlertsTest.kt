@@ -54,7 +54,10 @@ class LiveSearchAndAlertsTest {
     @Test fun `a goal on the scoreboard before its scorer is still a goal`() {
         val before = match(EventState.LIVE, "60'", 0, 0)
         val after = match(EventState.LIVE, "61'", 0, 1)
-        assertEquals(1, MatchAlerts.changes(before, after).count { it is Change.Scored })
+        val goals = MatchAlerts.changes(before, after).filterIsInstance<Change.Scored>()
+        assertEquals(1, goals.size)
+        // The away side's score went up: the alert says it is theirs.
+        assertEquals(false, goals.single().moment.home)
     }
 
     @Test fun `a race says when it starts and who won`() {

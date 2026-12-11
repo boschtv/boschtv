@@ -75,6 +75,9 @@ class LiveLibrary(private val user: UserDatabase, private val profiles: Profiles
         dao.allReminders().filter { it.start - now in -5 * 60_000L..withinMs }
     }
 
+    /** A reminder switched off from the list of notifications, switched on again. */
+    suspend fun restoreReminder(r: ReminderEntity) = withContext(Dispatchers.IO) { dao.remind(r); version.value++ }
+
     suspend fun dismissReminder(r: ReminderEntity) = withContext(Dispatchers.IO) { dao.unremind(r.profileId, r.family, r.start); version.value++ }
 
     /** The channels watched last, each once, most recent first. */

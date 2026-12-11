@@ -28,6 +28,9 @@ object Playback {
     const val REPLAY_START = "replayStart"
     /** Open on a panel: "guide" or "channels". */
     const val PANEL = "panel"
+    /** A goal or card to see again on opening: the match ([EVENT], ESPN's id) and the moment ([MOMENT], see MatchAlerts.momentKey). */
+    const val EVENT = "event"
+    const val MOMENT = "moment"
 
     /**
      * Seasons whose episodes arrived too slowly: the listing the player fell back on and until when
@@ -132,6 +135,11 @@ object Playback {
 
     fun live(ctx: Context, channelId: Long? = null, panel: String? = null) {
         ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { if (channelId != null) putExtra(CHANNEL, channelId); if (panel != null) putExtra(PANEL, panel) })
+    }
+
+    /** The live player on [channelId], playing a goal or card of a match again at once (from a notification). */
+    fun liveMoment(ctx: Context, channelId: Long, event: String, moment: String) {
+        ctx.startActivity(Intent(ctx, LiveActivity::class.java).apply { putExtra(CHANNEL, channelId); putExtra(EVENT, event); putExtra(MOMENT, moment) })
     }
 
     /** A programme that already aired, from the channel's archive ([start]: when it began). */

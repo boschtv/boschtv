@@ -34,6 +34,27 @@ class MatchFinderTest {
     private fun yes(e: SportEvent, i: GuideItem) = assertTrue("${i.title} | ${i.subtitle}", MatchFinder.matches(e, i))
     private fun no(e: SportEvent, i: GuideItem) = assertFalse("${i.title} | ${i.subtitle}", MatchFinder.matches(e, i))
 
+    @Test fun aRoundTheGuideNamesOnlyByItsLeagueGoesOnItsChannelsAsAGuess() {
+        // A Friday in the Keuken Kampioen Divisie: one match named, the rest only "the league" on ESPN 2 and 3.
+        val league = arsenal.leagueName
+        val guide = listOf(
+            item("$league: Arsenal - Real Madrid", channel = "Ziggo Sport"),
+            item(league, channel = "ESPN 2"),
+            item(league, channel = "ESPN 3"),
+            item("$league samenvatting", channel = "ESPN 4", from = "22:05", to = "22:30"),
+            item("ESPN Schakelen", channel = "ESPN 1"),
+        )
+        val named = MatchFinder.find(listOf(arsenal, dortmund), guide)
+        assertEquals(listOf("Ziggo Sport"), named[arsenal.id]?.map { it.channelName })
+        assertNull(named[dortmund.id])
+        val round = MatchFinder.round(listOf(arsenal, dortmund), guide, named)
+        assertNull(round[arsenal.id])
+        // The channels it may be on, then the show that switches between all of them.
+        assertEquals(listOf("ESPN 2", "ESPN 3"), round[dortmund.id]?.filter { !it.switching }?.map { it.channelName }?.sorted())
+        assertEquals("ESPN 1", round[dortmund.id]?.last()?.channelName)
+        assertTrue(round[dortmund.id]!!.all { it.guess })
+    }
+
     @Test fun dutchGuideHasTheMatchBelowTheCompetition() {
         yes(arsenal, item("UEFA Champions League", "Arsenal - Real Madrid", "20:00", "22:00"))
         yes(psv, item("UEFA Champions League", "PSV - Atlético Madrid", "19:50", "22:05"))

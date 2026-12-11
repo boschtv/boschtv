@@ -83,7 +83,7 @@ import nl.boschtv.tv.ui.Tile
 import nl.boschtv.tv.ui.vector
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
-enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH }
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH, NOTICES }
 
 /** The settings panel's pages: its main list, and the list each line opens. */
 enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
@@ -110,7 +110,9 @@ class LiveScreenUi {
     var moments by mutableStateOf<List<LiveSport.MatchMoment>>(emptyList())
     var queue by mutableStateOf<BreakQueue?>(null)
     var clipShow by mutableStateOf<ClipShow?>(null)
-    var clipSize by mutableStateOf(ClipSize.SMALL)
+    var clipSize by mutableStateOf(ClipSize.FULL)
+    /** The clip's player while one plays: Left and Right skip in it. */
+    var clipPlayer: Player? = null
     /** The clip being fetched ("⚽ 23' Pavlidis"), while the programme waits. */
     var clipLoading by mutableStateOf<String?>(null)
     var panel by mutableStateOf(LivePanel.NONE)
@@ -179,6 +181,10 @@ class LiveActivity : ComponentActivity() {
             val ch = s.current
             val p = if (replayAt > 0 && ch != null) session.schedule(ch, 4, replayAt - 1).let { l -> l.firstOrNull { it.start == replayAt } ?: l.firstOrNull { replayAt >= it.start && replayAt < it.stop } } else null
             if (ch != null && p != null) { session.replay(ch, p); showBar() } else showBanner()
+            // Opened from a goal's notification: that goal again, at once.
+            val ev = intent.getStringExtra(Playback.EVENT)
+            val mk = intent.getStringExtra(Playback.MOMENT)
+            if (ev != null && mk != null && !replayMoment(ev, mk, s.current)) note(LiveNote(Texts.get(R.string.no_clip), "", null))
             // Opened from the Live TV page's "TV guide" or "All channels".
             when (intent.getStringExtra(Playback.PANEL)) {
                 "guide" -> open(LivePanel.GUIDE)
@@ -247,8 +253,13 @@ class LiveActivity : ComponentActivity() {
         clipJob = lifecycleScope.launch {
             ui.clipLoading = if (list.size == 1) momentLabel(list[0]) else Texts.get(R.string.n_moments, list.size)
             // The clock times first (from ESPN), while the programme still plays.
-            val wanted = list.mapNotNull { mm ->
-                val at = runCatching { c.sport.timeOf(mm) }.getOrNull() ?: return@mapNotNull null
+            val times = list.mapNotNull { mm -> runCatching { c.sport.timeOf(mm) }.getOrNull()?.let { mm to it } }
+            // A goal just scored is not in catch-up yet (the TV shows it later than it fell): wait for it,
+            // up to a few minutes, with "Fetching" on screen; the programme plays on meanwhile.
+            val ready = times.maxOfOrNull { session.clipReadyAt(it.second) } ?: 0L
+            val wait = ready - System.currentTimeMillis()
+            if (wait in 1..(4 * 60_000L)) delay(wait)
+            val wanted = times.mapNotNull { (mm, at) ->
                 session.clipSources(at, mm.channel).takeIf { it.isNotEmpty() }?.let { Triple(mm, at, it) }
             }
             if (wanted.isEmpty()) { ui.clipLoading = null; note(LiveNote(Texts.get(R.string.no_clip), list[0].let(::momentLabel), null)); return@launch }
@@ -269,7 +280,10 @@ class LiveActivity : ComponentActivity() {
             if (!spare) session.release()
             ui.clipLoading = null
             if (items.isNotEmpty()) {
-                ui.clipSize = ClipSize.SMALL
+                // One picture at a time: the clip takes the whole screen and the box's video decoder; the
+                // programme goes on underneath without sound or picture, and is back when the clip ends.
+                ui.clipSize = ClipSize.FULL
+                session.picture(false)
                 ui.clipShow = ClipShow(items)
                 session.mute(true)
             } else {
@@ -278,23 +292,27 @@ class LiveActivity : ComponentActivity() {
         }
     }
 
+    /** A goal or card of a match again, as a clip (from a notification). False when it is not to be found. */
+    private suspend fun replayMoment(event: String, moment: String, channel: LiveChannel?): Boolean {
+        val m = runCatching { c.sport.today() }.getOrNull()?.firstOrNull { it.event.id == event } ?: return false
+        val kind = moment.substringBefore('|')
+        // A goal ESPN had not named the scorer of yet: the latest of its kind.
+        val mo = m.event.moments.firstOrNull { nl.boschtv.tv.data.sport.MatchAlerts.momentKey(it) == moment }
+            ?: m.event.moments.lastOrNull { it.kind.name == kind }.takeIf { moment.substringAfter('|').trim('|').isBlank() } ?: return false
+        val ch = channel?.takeIf { it.archive && m.versions.any { v -> v.channel.family == it.family } } ?: m.versions.firstOrNull { it.channel.archive }?.channel ?: return false
+        watchClips(listOf(LiveSport.MatchMoment(m, mo, ch)))
+        return true
+    }
+
     private fun closeClip() {
         clipJob?.cancel()
         if (ui.clipLoading != null) { ui.clipLoading = null; session.release() }
         val show = ui.clipShow ?: return
-        if (ui.clipSize == ClipSize.FULL && s.paused) session.resume()
         ui.clipShow = null
+        ui.clipPlayer = null
+        session.picture(true)
         session.mute(false)
         show.items.forEach { it.file.delete() }
-    }
-
-    /** ▲ bigger, ▼ smaller; full screen pauses the programme underneath. */
-    private fun sizeClip(step: Int) {
-        val next = ClipSize.entries[(ui.clipSize.ordinal + step).coerceIn(0, ClipSize.entries.lastIndex)]
-        if (next == ui.clipSize) return
-        if (next == ClipSize.FULL) session.pause()
-        if (ui.clipSize == ClipSize.FULL) session.resume()
-        ui.clipSize = next
     }
 
     override fun onDestroy() {
@@ -397,13 +415,16 @@ class LiveActivity : ComponentActivity() {
                 if (code == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) { ui.note = null; return true }
             }
         }
-        // A clip in its window: OK full screen and back, up and down its size, Back closes it.
+        // A clip playing: Left and Right 10 seconds back and on (the moment may fall a little earlier or later
+        // than the clip expects), OK pause, Back or Down the programme again.
         if (ui.clipShow != null && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
-            if (ok) { if (event.action == KeyEvent.ACTION_UP) sizeClip(if (ui.clipSize == ClipSize.FULL) -2 else 2); return true }
+            val cp = ui.clipPlayer
+            if (ok) { if (event.action == KeyEvent.ACTION_UP) cp?.let { if (it.isPlaying) it.pause() else it.play() }; return true }
             if (event.action == KeyEvent.ACTION_DOWN) when (code) {
-                KeyEvent.KEYCODE_BACK -> { closeClip(); return true }
-                KeyEvent.KEYCODE_DPAD_UP -> { sizeClip(1); return true }
-                KeyEvent.KEYCODE_DPAD_DOWN -> { if (ui.clipSize == ClipSize.SMALL) closeClip() else sizeClip(-1); return true }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_DOWN -> { closeClip(); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { cp?.let { it.seekTo((it.currentPosition - 10_000).coerceAtLeast(0)) }; return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { cp?.let { if (it.duration > 0 && it.currentPosition + 10_000 >= it.duration) closeClip() else it.seekTo(it.currentPosition + 10_000) }; return true }
+                KeyEvent.KEYCODE_DPAD_UP -> return true
             }
         }
         if (ok && ui.panel == LivePanel.NONE && !ui.bar && ui.actions == null) {
@@ -554,8 +575,15 @@ class LiveActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             c.alerts.alerts.collect { a ->
                 val (title, line) = nl.boschtv.tv.ui.alertText(a)
+                val mo = nl.boschtv.tv.data.sport.MatchAlerts.momentOf(a.change)
                 val ch = a.channel?.takeIf { it.family != s.current?.family && a.change !is nl.boschtv.tv.data.sport.MatchAlerts.Change.FullTime }
-                note(LiveNote(title, line, ch?.let { { session.tune(it, immediate = true); showBanner() } }), 12_000)
+                // A goal or a card: OK plays it again (fetched as soon as catch-up has it). Anything else: OK goes to the match.
+                val action: (() -> Unit)? = when {
+                    mo != null && a.channel?.archive == true -> { { lifecycleScope.launch { if (!replayMoment(a.event.id, nl.boschtv.tv.data.sport.MatchAlerts.momentKey(mo), a.channel)) ch?.let { session.tune(it, immediate = true); showBanner() } } } }
+                    ch != null -> { { session.tune(ch, immediate = true); showBanner() } }
+                    else -> null
+                }
+                note(LiveNote(title, line, action), 20_000)
             }
         }
         // A reminder ("Remind me") for another channel: a note, OK goes there. On that channel already: nothing to say.
@@ -601,9 +629,14 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
             s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
-            ui.clipShow?.let { show -> ClipWindow(show, ui.clipSize, onEnd = { closeClip() }, onShared = { session.hold(); session.release(); if (ui.clipSize == ClipSize.FULL) session.pause() }) }
+            ui.clipShow?.let { show -> ClipWindow(show, ui.clipSize, onEnd = { closeClip() }, onPlayer = { ui.clipPlayer = it }) }
             ui.clipLoading?.let { label -> ClipLoading(label, Modifier.align(Alignment.BottomEnd)) }
-            ui.note?.let { n -> if (ui.clipShow == null && ui.clipLoading == null && ui.panel == LivePanel.NONE) NoteCard(n, Modifier.align(Alignment.BottomEnd)) }
+            // Notes at the top: the subtitles are at the bottom. Also while a panel is open (a goal is not
+            // missed because the stats are up), then on the side the panel leaves free.
+            ui.note?.let { n ->
+                val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES)
+                NoteCard(n, Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd))
+            }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
                     breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match != null -> R.string.at_half_time; else -> R.string.at_show_end }),
@@ -632,6 +665,13 @@ class LiveActivity : ComponentActivity() {
                     nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; s.current?.let { ch -> watchClips(listOf(LiveSport.MatchMoment(m, mo, ch))) } } else null)
                 }
             }
+            if (ui.panel == LivePanel.NOTICES) nl.boschtv.tv.ui.NotificationsPanel(onDone = { close() }, onOpen = { n, ch ->
+                close()
+                lifecycleScope.launch {
+                    val replayed = n.event != null && n.moment != null && replayMoment(n.event, n.moment, ch)
+                    if (!replayed && ch.family != s.current?.family) { session.tune(ch, immediate = true); showBanner() }
+                }
+            })
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
                 Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
@@ -748,6 +788,7 @@ class LiveActivity : ComponentActivity() {
         val first = remember(ui.page) { FocusRequester() }
         LaunchedEffect(ui.page) { delay(80); runCatching { first.requestFocus() } }
         val ch = s.current
+        val alertsOn by c.alerts.on.collectAsState()
         LazyColumn(
             Modifier.fillMaxHeight().width(380.dp).background(Ink.Bg.copy(alpha = 0.96f)),
             contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -765,7 +806,14 @@ class LiveActivity : ComponentActivity() {
                         add(Triple(Texts.get(R.string.sleep_timer), if (left > 0) Texts.get(R.string.sleep_in, left) else Texts.get(R.string.off), { ui.page = SettingsPage.SLEEP }))
                         val fav = ch != null && ch.family in s.favorites
                         add(Triple(Texts.get(if (fav) R.string.remove_favorite else R.string.add_favorite), null, { toggleFavorite() }))
+                        // The match on this channel: its alerts on or off, here too.
+                        ui.match?.event?.takeIf { it.state != nl.boschtv.tv.data.sport.EventState.DONE }?.let { e ->
+                            val key = nl.boschtv.tv.data.sport.MatchAlerts.key(e)
+                            add(Triple(Texts.get(if (key in alertsOn) R.string.alerts_stop else R.string.alerts_for_match), null,
+                                { lifecycleScope.launch { c.alerts.toggle(key, nl.boschtv.tv.data.sport.MatchAlerts.until(e), e, listOfNotNull(e.title, ch?.name).joinToString(" · ")) } }))
+                        }
                         add(Triple(Texts.get(R.string.programme_info), null, { open(LivePanel.INFO) }))
+                        add(Triple(Texts.get(R.string.notifications), null, { open(LivePanel.NOTICES) }))
                     }
                     itemsIndexed(rows) { i, (label, value, go) ->
                         ChoiceRow(label, false, go, if (i == 0) Modifier.focusRequester(first) else Modifier, value = value?.let { "$it  ›" } ?: "›")
@@ -815,24 +863,17 @@ class LiveActivity : ComponentActivity() {
 
 val LiveRed = Color(0xFFE5484D)
 
-/** Whether this box's video hardware plays two pictures at once; learned from the first clip, kept until the app closes. */
-private object TwoPictures {
-    @Volatile var hardware = !Playback.emulator
-}
-
 /**
  * The clip, from the file on the box, over the show: a window bottom right, or the whole screen.
  * [onShared]: the hardware could not take a second picture; the show's own picture has to be opened again.
  */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipShow, size: ClipSize, onEnd: () -> Unit, onShared: () -> Unit) {
+private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipShow, size: ClipSize, onEnd: () -> Unit, onPlayer: (Player) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val end by androidx.compose.runtime.rememberUpdatedState(onEnd)
-    val shared by androidx.compose.runtime.rememberUpdatedState(onShared)
-    // The box's video decoder first. Some boxes cannot run two (the emulator says it can, and cannot): then
-    // neither picture moves, the clip starts again on the (slower) software decoder and the show is opened
-    // again on the hardware one. Later clips go to the software decoder straight away.
-    var software by remember(show.id) { mutableStateOf(!TwoPictures.hardware) }
+    // The box's video decoder: the programme let go of it while the clip plays. The software one only when
+    // the hardware one fails.
+    var software by remember(show.id) { mutableStateOf(false) }
     val player = remember(show.id, software) {
         Playback.player(ctx, live = false, software = software || Playback.emulator).apply {
             // The programme underneath keeps the sound focus: two players asking for it pause each other.
@@ -845,18 +886,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipSho
             prepare(); playWhenReady = true
         }
     }
-    if (!software) LaunchedEffect(player) {
-        while (player.playbackState != Player.STATE_READY || !player.isPlaying) delay(200)
-        delay(2_500)
-        val frames = player.videoDecoderCounters?.let { it.renderedOutputBufferCount } ?: 0
-        if (frames < 15) {
-            android.util.Log.i("BoschTV", "clip: picture stuck ($frames frames), software decoder")
-            TwoPictures.hardware = false
-            software = true
-            shared()
-        }
-    }
-    androidx.compose.runtime.DisposableEffect(player) { onDispose { player.release() } }
+    androidx.compose.runtime.DisposableEffect(player) { onPlayer(player); onDispose { player.release() } }
     val progress by androidx.compose.runtime.produceState(0f, player) {
         while (true) { value = player.duration.takeIf { it > 0 }?.let { (player.currentPosition.toFloat() / it).coerceIn(0f, 1f) } ?: 0f; delay(250) }
     }
@@ -900,12 +930,12 @@ private fun androidx.compose.foundation.layout.BoxScope.ClipWindow(show: ClipSho
 /** A short note bottom right; with "OK" when it leads somewhere. */
 @Composable
 private fun NoteCard(n: LiveNote, modifier: Modifier) {
-    Column(modifier.padding(40.dp).widthIn(max = 620.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.9f))
-        .padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(n.title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.padding(28.dp).widthIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(Ink.Bg.copy(alpha = 0.9f))
+        .padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(n.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(n.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (n.action != null) Text("OK", style = MaterialTheme.typography.labelMedium, color = Ink.Bg,
+            Text(n.text, style = MaterialTheme.typography.bodySmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (n.action != null) Text("OK", style = MaterialTheme.typography.labelSmall, color = Ink.Bg,
                 modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Text).padding(horizontal = 7.dp, vertical = 2.dp))
         }
     }

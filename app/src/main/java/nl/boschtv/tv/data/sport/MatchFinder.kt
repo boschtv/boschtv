@@ -24,6 +24,10 @@ data class EventVersion(
     val language: String?,
     val start: Long,
     val stop: Long,
+    /** Only the league is named: the match may be on this channel, or on another of the round's. */
+    val guess: Boolean = false,
+    /** A show that switches between all the matches of the round. */
+    val switching: Boolean = false,
 )
 
 /**
@@ -72,6 +76,40 @@ object MatchFinder {
     }
 
     fun matches(event: SportEvent, item: GuideItem): Boolean = matches(event, Programme(item))
+
+    /**
+     * Matches the guide names only by their league: on a Friday night ten Keuken Kampioen Divisie matches are
+     * played, and the guide has "Keuken Kampioen Divisie" on ESPN 2, 3 and 4 without the clubs. For each match
+     * no programme names, the league's programmes on at kick-off that no named match took: the channels it may
+     * be on. Not sure, so they are marked [EventVersion.guess] and offered together.
+     */
+    fun round(events: List<SportEvent>, guide: List<GuideItem>, found: Map<String, List<EventVersion>>, language: String = "nl"): Map<String, List<EventVersion>> {
+        val open = events.filter { it.sport != Sport.F1 && it.id !in found && it.home != null && it.away != null }
+        if (open.isEmpty()) return emptyMap()
+        val programmes = guide.map(::Programme)
+        return open.associate { e ->
+            val league = Names.fold(e.leagueName).split(' ').filter { it.isNotEmpty() }
+            val taken = events.filter { it.league == e.league && it.id in found && kotlin.math.abs(it.start - e.start) < 3 * 60 * MIN }
+                .flatMap { found[it.id].orEmpty() }.mapTo(HashSet()) { it.channelKey }
+            e.id to programmes.filter { p ->
+                league.isNotEmpty() && onTime(e, p.item) && (p.item.stop - p.item.start) / MIN >= 40 && p.aboutTheMatch &&
+                    p.words.containsAll(league) && p.item.channelKey !in taken
+            }.map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true) }
+                .distinctBy { it.channelKey }
+                .sortedBy { order(it.language, language) }
+                // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
+                .plus(programmes.filter { p -> onTime(e, p.item) && switchWords.any(p::has) && p.item.channelKey !in taken }
+                    .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true, switching = true) })
+                .distinctBy { it.channelKey }
+                .takeIf { l -> l.any { !it.switching } }.orEmpty()
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    private val switchWords = listOf("schakelen", "konferenz", "goal rush", "multiplex")
+
+    /** On at the start: begins at most half an hour before or twenty minutes after it, or is already running. */
+    private fun onTime(e: SportEvent, item: GuideItem) =
+        item.start in e.start - 30 * MIN..e.start + 20 * MIN || item.start <= e.start && item.stop > e.start
 
     /**
      * Played matches that the guide shows again later: each programme with the match it is, when it began at
@@ -142,9 +180,7 @@ object MatchFinder {
 
     private fun matches(e: SportEvent, p: Programme): Boolean {
         val item = p.item
-        // On at the start: begins at most half an hour before or twenty minutes after it, or is already running.
-        val onTime = item.start in e.start - 30 * MIN..e.start + 20 * MIN || item.start <= e.start && item.stop > e.start
-        if (!onTime) return false
+        if (!onTime(e, item)) return false
         val minutes = (item.stop - item.start) / MIN
         return when (e.sport) {
             Sport.F1 -> minutes >= 30 && p.aboutTheMatch && isSession(e.f1 ?: return false, p)

@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -275,27 +276,51 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var rows by remember { mutableStateOf(LiveRowsCache.rows) }
     var sport by remember { mutableStateOf(LiveRowsCache.sport) }
     var repeats by remember { mutableStateOf(LiveRowsCache.repeats) }
+    // Made again only when the rows or today's sport change: new row objects would redraw every row.
+    val list = remember(rows, sport) { rows.orEmpty().toMutableList().apply {
+        // Today's sport goes right under Continue watching, when there is any.
+        sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
+        // The whole guide and every channel, near the top: the rows only show a selection.
+        add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true))))
+    } }
     val focused = remember { mutableStateOf<LiveItem?>(null) }
     var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
     // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
     var searching by remember { mutableStateOf(false) }
     var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
+    // Holding OK on a tile: what can be done with it (watch, alerts, remind me, favourite ...).
+    var menuOf by remember { mutableStateOf<LiveItem?>(null) }
     val first = remember { FocusRequester() }
     val listState = rememberAheadListState(ahead = 260.dp, behind = 260.dp)
     // The tile a programme's page (or a match's versions) was opened from: Back returns to it, not to a neighbour.
     var focusedRow by remember { mutableStateOf<String?>(null) }
+    var focusedIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val restore = remember { FocusRequester() }
     var restoreTo by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val overlay = actions != null || versionsOf != null
+    val overlay = actions != null || versionsOf != null || menuOf != null
     LaunchedEffect(overlay) {
         if (overlay) { restoreTo = focusedRow?.let { r -> focused.value?.let { r to it.key } }; return@LaunchedEffect }
-        if (restoreTo == null) return@LaunchedEffect
+        val (r, k) = restoreTo ?: return@LaunchedEffect
+        // The tile may be gone meanwhile (taken out of the favourites from its menu): the same place in its row.
+        list.firstOrNull { it.id == r }?.let { row ->
+            if (row.items.none { it.key == k } && row.items.isNotEmpty()) restoreTo = r to row.items[focusedIndex.coerceIn(0, row.items.size - 1)].key
+        }
         delay(60); runCatching { restore.requestFocus() }
         delay(200); restoreTo = null
     }
 
     val artVersion by c.liveArt.version.collectAsState()
-    LaunchedEffect(catalogVersion, savedVersion, s.favorites, artVersion) {
+    // The rows follow the clock: once a show on them has ended they are made again, the next one in its place.
+    // Not more than every five minutes, so moving through the rows stays smooth.
+    var tick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(rows) {
+        val now = System.currentTimeMillis()
+        val next = rows.orEmpty().asSequence().flatMap { it.items }.mapNotNull { when (it) { is ProgrammeTile -> it.a.stop; is ChannelTile -> it.now?.stop; else -> null } }
+            .filter { it > now }.minOrNull() ?: return@LaunchedEffect
+        delay((next - now + 5_000L).coerceAtLeast(5 * 60_000L))
+        tick++
+    }
+    LaunchedEffect(catalogVersion, savedVersion, s.favorites, artVersion, tick) {
         val built = buildRows(c, s.favorites)
         val was = rows == null
         rows = built; LiveRowsCache.rows = built
@@ -367,7 +392,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
                     ahead != null -> actions = ahead.channel to Airing(ahead.channel.main.id, ahead.channel.name, ahead.channel.logo, ahead.channel.family,
                         ahead.start, ahead.stop, it.m.event.title, null, it.m.event.leagueName, null, GuideGenre.SPORT, null, null, null)
-                    it.m.versions.size > 1 -> versionsOf = it.m
+                    it.m.versions.size > 1 || it.m.unsure -> versionsOf = it.m
                     else -> watch(it.m.best.channel)
                 }
             }
@@ -383,6 +408,56 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 }
             }
         }
+    }
+
+
+    // Where the remote is on the page, and where it was before. Back from full screen, or the rows made again
+    // while you look (a show ended, a channel watched), the tile it was on may be gone; the focus system then
+    // puts it on a neighbour, or nowhere. It goes back to that tile, or to the same place in its row: not to
+    // another row. Only moves made with the remote count; a move the page made by itself does not.
+    val spot = remember { arrayOfNulls<Spot>(2) }   // [now, before]
+    var keyAt by remember { mutableStateOf(0L) }
+    var keyMoves by remember { mutableStateOf(false) }
+    val arrows = remember { setOf(android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT) }
+    var leftRows by remember { mutableStateOf(false) }
+    // Kept over the main screen being closed while the player is in front (a TV short of memory does that).
+    var leftAt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var backAt by remember { mutableStateOf(0L) }
+    fun focusedTile(row: LiveRowData, item: LiveItem) {
+        val now = System.currentTimeMillis()
+        spot[1] = spot[0]; spot[0] = Spot(row.id, item.key, row.items.indexOf(item), now, byRemote = now - keyAt < 700)
+        leftRows = false
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        leftAt = spot[0]?.takeIf { active && !overlay && !searching && !leftRows }?.let { "${it.row}\n${it.key}\n${it.index}" }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { backAt = System.currentTimeMillis() }
+    LaunchedEffect(list, backAt) {
+        delay(250)   // after the main screen has put the focus back on this page, and the rows are in place
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || !active || overlay || searching || leftRows) return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        android.util.Log.i("BoschTV", "live focus: back=${leftAt?.replace('\n', '|')} now=${spot[0]?.let { "${it.row}|${it.key}|${it.index}|${it.byRemote}" }}")
+        val back = leftAt?.split('\n')?.takeIf { it.size == 3 && now - backAt < 10_000 }?.let { Spot(it[0], it[1], it[2].toIntOrNull() ?: 0, 0L, true) }
+        // The last move not made with the remote, while the tile before it is gone: the page moved the remote
+        // to a neighbour when that tile went. The tile before counts.
+        val prev = spot[1]
+        val prevGone = prev != null && list.firstOrNull { it.id == prev.row }?.items?.none { it.key == prev.key } != false
+        val want = back ?: spot[0]?.let { if (!it.byRemote && prevGone) prev else it } ?: return@LaunchedEffect
+        val i = list.indexOfFirst { it.id == want.row }.takeIf { it >= 0 } ?: return@LaunchedEffect
+        val row = list[i]
+        if (row.items.isEmpty()) return@LaunchedEffect
+        val key = row.items.firstOrNull { it.key == want.key }?.key ?: row.items[want.index.coerceIn(0, row.items.size - 1)].key
+        val cur = spot[0]
+        if (back == null && cur != null && cur.row == row.id && cur.key == key) return@LaunchedEffect   // there already
+        if (back != null && cur != null && cur.row == row.id && cur.key == key && cur.time > backAt - 100) { leftAt = null; return@LaunchedEffect }
+        if (back == null && want === cur && row.items.any { it.key == cur.key }) return@LaunchedEffect   // nothing went
+        restoreTo = row.id to key
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == i }) listState.scrollToItem(i)
+        delay(80)
+        keyAt = System.currentTimeMillis()   // this move counts as where the remote is
+        runCatching { restore.requestFocus() }
+        delay(200); restoreTo = null
+        if (back != null) leftAt = null
     }
 
     // Channel numbers typed on the remote go straight to that channel.
@@ -405,7 +480,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     // No background of its own: the app's one is underneath (each full-screen layer is a cost on a TV).
     BoxWithConstraints(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
-        if (k.action != android.view.KeyEvent.ACTION_DOWN || actions != null || versionsOf != null) return@onPreviewKeyEvent false
+        if (k.action == android.view.KeyEvent.ACTION_DOWN) { leftAt = null; keyAt = System.currentTimeMillis(); keyMoves = k.keyCode in arrows }
+        if (k.action != android.view.KeyEvent.ACTION_DOWN || overlay) return@onPreviewKeyEvent false
         when (k.keyCode) {
             in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 -> { digits = (digits + (k.keyCode - android.view.KeyEvent.KEYCODE_0)).takeLast(4); true }
             android.view.KeyEvent.KEYCODE_GUIDE -> { s.current?.let { watch(it) }; true }
@@ -414,13 +490,6 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport, LocalRepeats provides repeats) {
         LiveHero(focused, rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind, room = maxHeight * (1f - share))
         val railsHeight = maxHeight * 0.485f
-        // Made again only when the rows or today's sport change: new row objects would redraw every row.
-        val list = remember(rows, sport) { rows.orEmpty().toMutableList().apply {
-            // Today's sport goes right under Continue watching, when there is any.
-            sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
-            // The whole guide and every channel, near the top: the rows only show a selection.
-            add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true))))
-        } }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
                 rows == null -> Unit
@@ -428,17 +497,17 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRequester(focus).focusRestorer(first).focusGroup(),
+                        modifier = Modifier.fillMaxSize().focusRequester(focus).focusRestorer(first).focusGroup()
+                            // Up to the menu bar with the remote: the rows are left, nothing is put back here.
+                            // Left with an arrow key (to the menu bar): not OK, which opens the player and so also takes the focus away.
+                            .onFocusChanged { if (!it.hasFocus && keyMoves && System.currentTimeMillis() - keyAt < 700) leftRows = true },
                         contentPadding = PaddingValues(bottom = railsHeight - 60.dp),
                     ) {
                         itemsIndexed(list, key = { _, r -> r.id }) { i, row ->
                             LiveRow(row, s.current?.family, s.favorites, if (i == 0) first else null,
                                 restoreTo?.takeIf { it.first == row.id }?.second, restore,
-                                onFocus = { focused.value = it; focusedRow = row.id }, onClick = ::open,
-                                onLongClick = { it2 ->
-                                    (it2 as? ChannelTile)?.let { t -> scope.launch { c.library.toggleFavorite(t.ch.copies) } }
-                                    (it2 as? ProgrammeTile)?.let { t -> t.ch?.let { ch -> actions = ch to t.a } }
-                                })
+                                onFocus = { focused.value = it; focusedRow = row.id; focusedIndex = row.items.indexOf(it); focusedTile(row, it) }, onClick = ::open,
+                                onLongClick = { it2 -> if (it2 !is ShortcutTile) menuOf = it2 })
                         }
                     }
                 }
@@ -455,6 +524,12 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
         }
         versionsOf?.let { m -> MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) } }
+        menuOf?.let { item ->
+            LiveTileMenu(item, s.favorites, onDone = { menuOf = null }, onWatch = ::watch,
+                onReplay = { ch, start -> Playback.liveReplay(ctx, ch.main.id, start) },
+                // From the menu to the page: the page closes back to the tile, not to the menu.
+                onPage = { ch, a -> menuOf = null; actions = ch to a }, onVersions = { m -> menuOf = null; versionsOf = m })
+        }
     } }
 }
 
@@ -639,7 +714,7 @@ private fun MatchHero(m: LiveSport.Match) {
     val e = m.event
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (e.state == EventState.LIVE) LiveBadge()
-        Text(listOf(e.leagueName, m.best.channel.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+        Text(listOf(e.leagueName, if (m.unsure) Texts.get(R.string.channel_unsure) else m.best.channel.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
     }
     if (e.sport == Sport.SOCCER && e.home != null && e.away != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -663,8 +738,9 @@ private fun MatchHero(m: LiveSport.Match) {
     }
     MetaLine(listOfNotNull(
         when (e.state) { EventState.LIVE -> e.clock; EventState.PRE -> dayTime(e.start); EventState.DONE -> Texts.get(R.string.match_done) },
-        m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) },
+        m.versions.size.takeIf { it > 1 && !m.unsure }?.let { Texts.get(R.string.live_versions, it) },
     ))
+    if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.channel.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
@@ -692,8 +768,14 @@ private fun LiveRow(row: LiveRowData, playing: String?, favorites: Set<String>, 
             Text(row.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
         }
         val inner = remember { FocusRequester() }
+        val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+        // A tile to go back to that is out of sight: scrolled to first, so it is there to take the focus.
+        LaunchedEffect(restoreKey) {
+            val i = restoreKey?.let { k -> row.items.indexOfFirst { it.key == k } } ?: return@LaunchedEffect
+            if (i >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == i }) rowState.scrollToItem(i)
+        }
         LazyRow(
-            Modifier.fillMaxWidth().padding(top = ROW_PAD_TOP.dp).focusRestorer(inner).focusGroup(),
+            Modifier.fillMaxWidth().padding(top = ROW_PAD_TOP.dp).focusRestorer(inner).focusGroup(), state = rowState,
             contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(row.items, key = { _, it -> it.key }) { i, it ->
@@ -827,7 +909,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             is ChannelTile -> item.ch.name to item.now?.title
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
             is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.channel.name, Texts.get(R.string.row_watch_again)) }
-                ?: listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
+                ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.channel.name } + "?")
+                else listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
             is ShortcutTile -> if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
                 else Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
         }
@@ -852,16 +935,108 @@ fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Ver
     Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
         Column(Modifier.width(520.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(m.event.leagueName.uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
-            Text(m.event.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp))
+            Text(m.event.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = if (m.unsure) 2.dp else 10.dp))
+            // The guide names only the league: try these channels.
+            if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 10.dp))
             m.versions.forEachIndexed { i, v ->
                 ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    detail = listOfNotNull(languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
+                    detail = listOfNotNull(if (v.switching) Texts.get(R.string.switching_show) else null, languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
             }
         }
     }
     androidx.activity.compose.BackHandler { onDone() }
 }
 
+
+
+/** A tile the remote was on: its row, its key, its place in the row; [byRemote]: moved there with the remote. */
+private class Spot(val row: String, val key: String, val index: Int, val time: Long, val byRemote: Boolean)
+
+/** What holding OK on a tile of the Live TV page offers. */
+private class Act(val label: String, val icon: Sym, val on: Boolean = false, val run: () -> Unit)
+
+/**
+ * Holding OK on a tile: everything that can be done with it, without opening its page first. Watch it,
+ * alerts for a match, a reminder, Watch later, follow the show, the channel as a favourite. A line that
+ * switches something stays in the panel, ticked or not, so a second OK undoes it.
+ */
+@Composable
+private fun LiveTileMenu(
+    item: LiveItem, favorites: Set<String>,
+    onDone: () -> Unit, onWatch: (LiveChannel) -> Unit, onReplay: (LiveChannel, Long) -> Unit,
+    onPage: (LiveChannel, Airing) -> Unit, onVersions: (LiveSport.Match) -> Unit,
+) {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val now = remember { System.currentTimeMillis() }
+    val version by c.liveLibrary.version.collectAsState()
+    val alertsOn by c.alerts.on.collectAsState()
+    val saved by produceState(emptyList<nl.boschtv.tv.data.db.LiveSavedEntity>(), version) { value = c.liveLibrary.savedNow() }
+    val reminders by produceState(emptyList<nl.boschtv.tv.data.db.ReminderEntity>(), version) { value = c.liveLibrary.reminded() }
+    val match = matchOf(item) ?: (item as? MatchTile)?.m
+    fun go(f: () -> Unit) = { onDone(); f() }
+    fun bg(f: suspend () -> Unit) = { scope.launch { f() }; Unit }
+
+    // A programme: the airing, its channel. A match tile stands for its best airing.
+    val (ch, a) = when (item) {
+        is ChannelTile -> item.ch to item.now
+        is ProgrammeTile -> item.ch to item.a
+        is MatchTile -> item.m.best.let { v -> v.channel to Airing(v.channel.main.id, v.channel.name, v.channel.logo, v.channel.family, v.start, v.stop,
+            item.m.event.title, null, item.m.event.leagueName, null, GuideGenre.SPORT, null, null, null) }
+        is ShortcutTile -> null to null
+    }
+    if (ch == null) { LaunchedEffect(Unit) { onDone() }; return }
+    val onAir = a != null && a.start <= now && a.stop > now
+    val aired = a != null && a.stop <= now
+    val title = when (item) { is ChannelTile -> ch.name; is MatchTile -> item.m.event.title; else -> a?.title ?: ch.name }
+    val subtitle = when (item) {
+        is ChannelTile -> a?.let { "${it.title} · ${hm(it.start)} – ${hm(it.stop)}" }
+        is MatchTile -> listOf(item.m.event.leagueName, ch.name, hm(item.m.event.start)).filter { it.isNotBlank() }.joinToString(" · ")
+        else -> a?.let { "${ch.name} · ${hm(it.start)} – ${hm(it.stop)}" }
+    }
+    // Alerts: a match on the scoreboard that is not over; else a sport programme still to come named by its
+    // two sides (or a race), found on the scoreboard on its day.
+    val sport = a != null && GuideGenre.any(a.genres, GuideGenre.SPORT)
+    val twoSides = sport && !aired && a != null && (Regex("""\s(-|–|vs\.?|v)\s""").containsMatchIn(a.title) || Regex("""(?i)\b(race|grand prix|gp)\b""").containsMatchIn(a.title))
+    val alert: Triple<String, Long, nl.boschtv.tv.data.sport.SportEvent?>? = when {
+        match != null && match.event.state != EventState.DONE -> Triple(nl.boschtv.tv.data.sport.MatchAlerts.key(match.event), nl.boschtv.tv.data.sport.MatchAlerts.until(match.event), match.event)
+        twoSides && a != null -> Triple(nl.boschtv.tv.data.sport.MatchAlerts.key(ch.family, a.start), a.stop + 3 * 3_600_000L, null)
+        else -> null
+    }
+    val again = (item as? MatchTile)?.m?.again?.takeIf { item.m.over }
+
+    val lines = buildList<Act> {
+        when {
+            again != null -> add(Act(Texts.get(R.string.watch_from_start), Sym.Replay, run = go { onReplay(again.channel, again.start) }))
+            item is MatchTile && item.m.onAir(now) && (item.m.versions.size > 1 || item.m.unsure) -> add(Act(Texts.get(R.string.watch), Sym.PlayArrow, run = go { onVersions(item.m) }))
+            item is ChannelTile || onAir -> add(Act(Texts.get(R.string.watch), Sym.PlayArrow, run = go { onWatch(ch) }))
+        }
+        if (a != null && item !is MatchTile && ch.archive && (aired || onAir)) add(Act(Texts.get(R.string.watch_from_start), Sym.Replay, run = go { onReplay(ch, a.start) }))
+        alert?.let { (key, until, event) ->
+            val name = listOfNotNull(event?.title ?: a?.title, ch.name, (event?.start ?: a?.start)?.let(::hm)).joinToString(" · ")
+            add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { c.alerts.toggle(key, until, event, name) }))
+        }
+        if (a != null && !aired && !onAir) {
+            val on = reminders.any { it.family == a.family && it.start == a.start }
+            add(Act(Texts.get(R.string.remind_me), Sym.Bedtime, on, bg { c.liveLibrary.toggleReminder(a) }))
+        }
+        if (a != null && item !is ChannelTile && !GuideGenre.any(a.genres, GuideGenre.NEWS)) {
+            add(Act(Texts.get(R.string.later_add), Sym.BookmarkAdd, c.liveLibrary.isLater(saved, a), bg { c.liveLibrary.toggleLater(a) }))
+            if (match == null) add(Act(Texts.get(R.string.follow), Sym.Star, c.liveLibrary.isFollowed(saved, a.title), bg { c.liveLibrary.toggleFollow(a) }))
+        }
+        if (a != null) add(Act(Texts.get(R.string.about_programme), Sym.Info, run = go { onPage(ch, a) }))
+        add(Act(Texts.get(R.string.favorite_channel), Sym.LiveTv, ch.family in favorites, bg { c.library.toggleFavorite(ch.copies) }))
+    }
+    val first = remember { FocusRequester() }
+    SidePanel(title, onDone, subtitle, first) {
+        itemsIndexed(lines) { i, l ->
+            // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
+            val switches = l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info
+            ChoiceRow(l.label, l.on, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.on),
+                value = if (switches) null else "›")
+        }
+    }
+}
 
 /** The share of the screen the big picture takes, from the top right: about 16:9, as the channels are. */
 private const val PICTURE_W = 0.66f

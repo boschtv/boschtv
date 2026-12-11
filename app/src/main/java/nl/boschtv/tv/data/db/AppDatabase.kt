@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
         ProgrammeEntity::class, TrendEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -94,6 +94,11 @@ abstract class AppDatabase : RoomDatabase() {
                         db.execSQL("ALTER TABLE `programmes` ADD COLUMN `year` INTEGER DEFAULT NULL")
                         db.execSQL("ALTER TABLE `programmes` ADD COLUMN `source` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("CREATE INDEX IF NOT EXISTS `index_programmes_start_genres` ON `programmes` (`start`, `genres`)")
+                    }
+                }, object : androidx.room.migration.Migration(16, 17) {
+                    // The year of each episode, for the season list ("Season 5 · 2001"). Filled in when a series is opened.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `episodes` ADD COLUMN `airedYear` INTEGER NOT NULL DEFAULT 0")
                     }
                 })
                 .fallbackToDestructiveMigration()
