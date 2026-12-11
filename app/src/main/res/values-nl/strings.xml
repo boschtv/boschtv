@@ -526,4 +526,7 @@
     <string name="channel_unsure_long">Je tv-gids noemt alleen de competitie, niet deze wedstrijd. Hij kan op een van deze zenders zijn, of alleen op een zender zonder gids.</string>
     <string name="switching_show">Schakelt tussen alle wedstrijden</string>
     <string name="no_clip_unsure">Niet bekend op welke zender deze wedstrijd is, dus terugkijken kan niet</string>
+    <string name="replay_fetching">Herhaling ophalen…</string>
+    <string name="back_cancel">Terug: annuleren</string>
+    <string name="clip_keys_back">◀ ▶ 10 s · OK pauze · Terug</string>
 </resources>

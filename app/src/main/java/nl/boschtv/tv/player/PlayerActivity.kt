@@ -829,9 +829,17 @@ class PlayerActivity : ComponentActivity() {
         player.release()
     }
 
+    /** A replay fetched from a notification: the film stops for the download, and goes on after the replay. */
+    private val replayHolder = object : Replays.Holder {
+        override fun hold() { if (!released) { wasPlaying = player.playWhenReady; save(); player.stop() } }
+        override fun release() { if (!released && player.playbackState == Player.STATE_IDLE) { player.playWhenReady = wasPlaying; player.prepare() } }
+        override fun forget() = Unit   // onStart picks it up when the replay is closed
+    }
+
     override fun onStart() {
         super.onStart()
         onScreen = true
+        Replays.holder = replayHolder
         // Coming back to a player that was stopped in the background: pick the stream up again.
         if (!released && title != null && player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
             // Paused when the screensaver came on: back on the same frame, still paused.
@@ -849,6 +857,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         onScreen = false
+        if (Replays.holder === replayHolder) Replays.holder = null
         if (!released) { wasPlaying = player.playWhenReady; save(); player.stop() }   // stop, not pause: pause keeps the connection open
         c.scope.launch { delay(600); c.watchNext.publish() }
     }
@@ -979,6 +988,7 @@ private fun VodScreen(
         // At the top: over a film or series the subtitles are at the bottom.
         nl.boschtv.tv.ui.AlertToast(top = true)
         nl.boschtv.tv.ui.ReminderCard(top = true)
+        nl.boschtv.tv.ui.ReplayCard(top = true)
     }
 }
 

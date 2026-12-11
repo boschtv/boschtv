@@ -526,4 +526,7 @@
     <string name="channel_unsure_long">TV rehberin yalnızca ligi gösteriyor, bu maçı değil. Bu kanallardan birinde olabilir ya da yalnızca rehberi olmayan bir kanalda.</string>
     <string name="switching_show">Tüm maçlar arasında geçiş</string>
     <string name="no_clip_unsure">Bu maçın hangi kanalda olduğu bilinmiyor, bu yüzden tekrar izlenemiyor</string>
+    <string name="replay_fetching">Tekrar yükleniyor…</string>
+    <string name="back_cancel">Geri: iptal</string>
+    <string name="clip_keys_back">◀ ▶ 10 sn · OK duraklat · Geri</string>
 </resources>

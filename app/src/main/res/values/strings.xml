@@ -527,4 +527,7 @@
     <string name="channel_unsure_long">Your TV guide only names the league, not this match. It may be on one of these channels, or only on a channel without a guide.</string>
     <string name="switching_show">Switches between all matches</string>
     <string name="no_clip_unsure">Not known which channel shows this match, so it can\'t be replayed</string>
+    <string name="replay_fetching">Fetching the replay…</string>
+    <string name="back_cancel">Back: cancel</string>
+    <string name="clip_keys_back">◀ ▶ 10 s · OK pause · Back</string>
 </resources>

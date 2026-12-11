@@ -98,9 +98,23 @@ class MainActivity : ComponentActivity() {
         window.decorView.post { window.setBackgroundDrawable(null) }
     }
 
+    /** A replay fetched from here: the Live TV page's preview gives up its stream meanwhile. */
+    private val replayHolder = object : nl.boschtv.tv.player.Replays.Holder {
+        val session get() = (application as App).container.liveSession
+        override fun hold() = session.hold()
+        override fun release() = session.release()
+        override fun forget() = session.forgetHold()
+    }
+
     override fun onStart() {
         super.onStart()
         nl.boschtv.tv.data.Watching.opened()
+        nl.boschtv.tv.player.Replays.holder = replayHolder
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (nl.boschtv.tv.player.Replays.holder === replayHolder) nl.boschtv.tv.player.Replays.holder = null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -318,6 +332,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         }
         nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
+        nl.boschtv.tv.ui.ReplayCard()
         if (notices) nl.boschtv.tv.ui.NotificationsPanel(onDone = { notices = false }, onOpen = { n, ch -> nl.boschtv.tv.ui.openNotice(ctx, n.event, n.moment, ch) })
         if (picker) ScopePicker(scope) { picked -> scope = picked; tab = Tab.HOME; picker = false }
         if (updating) UpdatePrompt(update, onLater = later)

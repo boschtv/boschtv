@@ -227,12 +227,17 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
 
     val favs = snap.all.filter { it.family in favorites }
     if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
-    // Popular: what this profile really watches (a quarter of an hour or more this month; a channel zapped past
-    // does not count), then the first channels in your own language (NPO 1, RTL 4 ...) that have something on.
-    val minutes = c.liveLibrary.channelMinutes()
-    val mine = minutes.entries.filter { it.value >= 15 }.sortedByDescending { it.value }.mapNotNull { snap.byFamily[it.key] }
+    // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
+    // channels showing today's biggest matches while they are on, then the country's most watched channels
+    // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
+    val homeLang = c.prefs.content().home
     val home = "${nl.boschtv.tv.core.Lang.HOME.ordinal}/"
-    val popular = (mine + snap.all.filter { it.family.startsWith(home) && it.family in onNow }.take(20)).distinctBy { it.family }.take(16)
+    val events = LiveRowsCache.sport.filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel }
+    val reach = snap.all.filter { it.family.startsWith(home) && it.family in onNow }
+        .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(homeLang, ch.family.substringAfter('/'))?.let { ch to it } }
+        .sortedBy { it.second }.map { it.first }
+    val fill = if (reach.size >= 8) emptyList() else snap.all.filter { it.family.startsWith(home) && it.family in onNow }.take(12)
+    val popular = (events + reach + fill).distinctBy { it.family }.take(16)
     if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
 
     // Then the channel categories (the app's own, as in the channel list). Event channels only while an

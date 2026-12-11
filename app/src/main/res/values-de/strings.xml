@@ -526,4 +526,7 @@
     <string name="channel_unsure_long">Dein TV-Guide nennt nur die Liga, nicht dieses Spiel. Es kann auf einem dieser Sender laufen oder nur auf einem Sender ohne Guide.</string>
     <string name="switching_show">Konferenz aller Spiele</string>
     <string name="no_clip_unsure">Unbekannt, welcher Sender dieses Spiel zeigt, daher keine Wiederholung</string>
+    <string name="replay_fetching">Wiederholung wird geladen…</string>
+    <string name="back_cancel">Zurück: abbrechen</string>
+    <string name="clip_keys_back">◀ ▶ 10 s · OK Pause · Zurück</string>
 </resources>
