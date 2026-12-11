@@ -41,7 +41,7 @@
     <string name="sort_top">Popular</string>
     <string name="search_prompt">What do you want to watch?</string>
     <string name="search_in">Search %1$s</string>
-    <string name="search_hint">Search movies and series</string>
+    <string name="search_hint">Search films, series and TV</string>
     <string name="key_space">Space</string>
     <string name="key_delete">Delete</string>
     <string name="key_clear">Clear</string>
@@ -499,4 +499,15 @@
     <string name="break_full_time">Full time</string>
     <string name="repeat">Repeat</string>
     <string name="played_on">Played %1$s</string>
+    <string name="watch_again">Watch again</string>
+    <string name="search_live_hint">Channel, match, show</string>
+    <string name="search_live_explain">A channel, a match or a club, a competition, a sport or a show: what is on now, later, and what you can still watch from catch-up.</string>
+    <string name="highlights">Highlights</string>
+    <string name="full_match">Full match</string>
+    <string name="alert_kickoff">Kick-off</string>
+    <string name="alert_started">Started</string>
+    <string name="alert_goal">Goal</string>
+    <string name="alert_won">%1$s wins</string>
+    <string name="alerts_for_match">Alerts for this match</string>
+    <string name="alerts_stop">Stop alerts</string>
 </resources>

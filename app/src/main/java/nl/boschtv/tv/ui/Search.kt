@@ -48,13 +48,56 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Se
     val c = rememberContainer()
     var text by remember(initial) { mutableStateOf(initial.orEmpty()) }
     var titles by remember { mutableStateOf<List<Card>>(emptyList()) }
-    // What the programme guide has under this name, today and tomorrow, across all channels.
-    var onTv by remember { mutableStateOf<List<nl.boschtv.tv.data.db.GuideHit>>(emptyList()) }
+    // Live TV too (not within one streaming service): channels, and matches and shows on now, later or from catch-up.
+    val live = if (service == null) rememberLiveHits(text) else null
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val firstKey = remember { FocusRequester() }
+    LaunchedEffect(text) {
+        if (text.trim().length < 2) { titles = emptyList(); return@LaunchedEffect }
+        delay(180)
+        titles = c.catalog.search(text, services = service?.bit ?: 0L)
+    }
+    LaunchedEffect(Unit) { delay(120); runCatching { firstKey.requestFocus() } }
+
+    // The page takes on the colour of the poster the remote is on, as the home screen does with its picture.
+    val art = remember { mutableStateOf<String?>(null) }
+    PageTint(art)
+    Row(Modifier.fillMaxSize().padding(top = 84.dp)) {
+        SearchKeyboard(text, { text = it }, firstKey, Modifier.width(300.dp).padding(start = EDGE).focusRequester(focus).focusRestorer { firstKey },
+            hint = if (service != null) stringResource(R.string.search_in, service.label) else stringResource(R.string.search_hint))
+        RingHostBox(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(POSTER_W),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 28.dp, end = EDGE, top = 22.dp, bottom = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val rows = live?.let { liveRows(it, 10) }.orEmpty()
+                items(rows, key = { it.first }, span = { GridItemSpan(maxLineSpan) }) { (_, row) ->
+                    LiveRow(row, { ch -> nl.boschtv.tv.player.Playback.live(ctx, ch.main.id) }, nav.openProgramme)
+                }
+                if (rows.isNotEmpty() && titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.films_and_series), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 10.dp)) }
+                items(titles, key = { it.key }) { card -> PosterCard(card, { nav.openTitle(card.key) }, onFocus = { art.value = card.poster }) }
+                if (text.trim().length >= 2 && titles.isEmpty() && (service != null || live?.isEmpty == true)) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(R.string.nothing_found_for, text), style = MaterialTheme.typography.titleLarge, color = Ink.Muted)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The letters and numbers as keys, with speak, space, delete and clear: far quicker with a remote than the
+ * system keyboard. What was typed shows above it ([hint] while nothing is).
+ */
+@Composable
+fun SearchKeyboard(text: String, onText: (String) -> Unit, firstKey: FocusRequester, modifier: Modifier = Modifier, hint: String) {
+    val c = rememberContainer()
     val homeLocale = c.prefs.content.collectAsState(nl.boschtv.tv.core.ContentPrefs()).value.home.locale
     // Speak instead of type: uses the TV's own speech recognition when it has one.
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { text = it }
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onText)
     }
     val prompt = stringResource(R.string.search_prompt)
     val speak = {
@@ -66,77 +109,33 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Se
         }
         Unit
     }
-
-    LaunchedEffect(text) {
-        if (text.trim().length < 2) { titles = emptyList(); onTv = emptyList(); return@LaunchedEffect }
-        delay(180)
-        titles = c.catalog.search(text, services = service?.bit ?: 0L)
-        onTv = if (service == null) c.epg.search(text, limit = 8) else emptyList()
-    }
-    LaunchedEffect(Unit) { delay(120); runCatching { firstKey.requestFocus() } }
-
-    // The page takes on the colour of the poster the remote is on, as the home screen does with its picture.
-    val art = remember { mutableStateOf<String?>(null) }
-    PageTint(art)
-    Row(Modifier.fillMaxSize().padding(top = 84.dp)) {
-        Column(Modifier.width(300.dp).padding(start = EDGE).focusRequester(focus).focusRestorer { firstKey }) {
-            Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterStart) {
-                Text(text.ifEmpty { if (service != null) stringResource(R.string.search_in, service.label) else stringResource(R.string.search_hint) }, style = MaterialTheme.typography.headlineMedium,
-                    color = if (text.isEmpty()) Ink.Muted else Ink.Text, maxLines = 1)
-            }
-            val keys = "abcdefghijklmnopqrstuvwxyz1234567890".map { it.toString() }
-            val rowEnds = remember { List(6) { FocusRequester() } }
-            keys.chunked(6).forEachIndexed { r, line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    line.forEachIndexed { i, k ->
-                        // Left on the first key jumps to the last key of the row. Right on the last key goes to the results.
-                        val wrap = when (i) {
-                            0 -> Modifier.focusProperties { left = rowEnds[r] }
-                            line.lastIndex -> Modifier.focusRequester(rowEnds[r])
-                            else -> Modifier
-                        }
-                        Tile({ text += k }, Modifier.size(38.dp).then(if (r == 0 && i == 0) Modifier.focusRequester(firstKey) else Modifier).then(wrap), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(k.uppercase(), style = MaterialTheme.typography.titleMedium) }
-                        }
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterStart) {
+            Text(text.ifEmpty { hint }, style = MaterialTheme.typography.headlineMedium,
+                color = if (text.isEmpty()) Ink.Muted else Ink.Text, maxLines = 1)
+        }
+        val keys = "abcdefghijklmnopqrstuvwxyz1234567890".map { it.toString() }
+        val rowEnds = remember { List(6) { FocusRequester() } }
+        keys.chunked(6).forEachIndexed { r, line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                line.forEachIndexed { i, k ->
+                    // Left on the first key jumps to the last key of the row. Right on the last key goes to the results.
+                    val wrap = when (i) {
+                        0 -> Modifier.focusProperties { left = rowEnds[r] }
+                        line.lastIndex -> Modifier.focusRequester(rowEnds[r])
+                        else -> Modifier
+                    }
+                    Tile({ onText(text + k) }, Modifier.size(38.dp).then(if (r == 0 && i == 0) Modifier.focusRequester(firstKey) else Modifier).then(wrap), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(k.uppercase(), style = MaterialTheme.typography.titleMedium) }
                     }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Tile(speak, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, color = Ink.Accent, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Sym.Mic.vector(), stringResource(R.string.key_speak)) } }
-                Tile({ text += " " }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Sym.SpaceBar.vector(), stringResource(R.string.key_space)) } }
-                Tile({ text = text.dropLast(1) }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Sym.Backspace.vector(), stringResource(R.string.key_delete)) } }
-                Tile({ text = "" }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.key_clear), style = MaterialTheme.typography.labelLarge) } }
             }
         }
-        RingHostBox(Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(POSTER_W),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 28.dp, end = EDGE, top = 22.dp, bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                if (onTv.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.on_tv), style = MaterialTheme.typography.titleLarge, color = Ink.Text) }
-                    items(onTv, key = { "tv:${it.channelId}:${it.start}" }, span = { GridItemSpan(maxLineSpan) }) { p ->
-                        val now = System.currentTimeMillis()
-                        val time = if (p.start <= now) stringResource(R.string.on_now) else nl.boschtv.tv.player.dayLabel(p.start, now) + nl.boschtv.tv.player.hm(p.start)
-                        Tile({ nav.openLive(p.channelId) }, Modifier.fillMaxWidth().height(56.dp), scale = 1.02f, color = Ink.Surface, focusedColor = Ink.Text, ring = false, focusedContent = Ink.Bg) {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                if (!p.logo.isNullOrBlank()) coil.compose.AsyncImage(p.logo, null, contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.size(48.dp, 32.dp))
-                                Text(time, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(150.dp), maxLines = 1)
-                                Text(p.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text(p.channelName, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                            }
-                        }
-                    }
-                    if (titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.films_and_series), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 8.dp)) }
-                }
-                items(titles, key = { it.key }) { card -> PosterCard(card, { nav.openTitle(card.key) }, onFocus = { art.value = card.poster }) }
-                if (text.trim().length >= 2 && titles.isEmpty() && onTv.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(R.string.nothing_found_for, text), style = MaterialTheme.typography.titleLarge, color = Ink.Muted)
-                }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Tile(speak, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, color = Ink.Accent, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Sym.Mic.vector(), stringResource(R.string.key_speak)) } }
+            Tile({ onText("$text ") }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Sym.SpaceBar.vector(), stringResource(R.string.key_space)) } }
+            Tile({ onText(text.dropLast(1)) }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Sym.Backspace.vector(), stringResource(R.string.key_delete)) } }
+            Tile({ onText("") }, Modifier.size(59.dp, 38.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.key_clear), style = MaterialTheme.typography.labelLarge) } }
         }
     }
 }

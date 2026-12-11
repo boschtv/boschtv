@@ -83,7 +83,7 @@ import nl.boschtv.tv.ui.Tile
 import nl.boschtv.tv.ui.vector
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
-enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS }
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH }
 
 /** The settings panel's pages: its main list, and the list each line opens. */
 enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
@@ -428,6 +428,7 @@ class LiveActivity : ComponentActivity() {
         when (code) {
             KeyEvent.KEYCODE_INFO -> { if (ui.panel == LivePanel.INFO) close() else open(LivePanel.INFO); return true }
             KeyEvent.KEYCODE_GUIDE -> { if (ui.panel == LivePanel.GUIDE) close() else open(LivePanel.GUIDE); return true }
+            KeyEvent.KEYCODE_SEARCH -> { if (ui.panel != LivePanel.SEARCH) open(LivePanel.SEARCH); return true }
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> { if (ui.panel == LivePanel.SETTINGS) close() else open(LivePanel.SETTINGS); return true }
             KeyEvent.KEYCODE_CAPTIONS -> { session.toggleSubtitles(); showBanner(); return true }
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> { session.nextAudio(); s.hint = s.audio.firstOrNull { it.selected }?.label; showBanner(); return true }
@@ -541,11 +542,20 @@ class LiveActivity : ComponentActivity() {
                 val list = runCatching { c.sport.moments() }.getOrDefault(ui.moments)
                 ui.moments = list
                 val old = seen
-                if (old != null) list.firstOrNull { it.key !in old && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW }?.let { mm ->
+                // A match with alerts on says so itself (below), with the score: not twice.
+                if (old != null) list.firstOrNull { it.key !in old && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } }?.let { mm ->
                     note(LiveNote(momentLabel(mm), Texts.get(R.string.moment_added), { open(LivePanel.MOMENTS) }))
                 }
                 seen = list.mapTo(HashSet()) { it.key }
                 delay(60_000)
+            }
+        }
+        // Alerts for a match you asked them for: a note, and OK goes to its channel when it is on another one.
+        LaunchedEffect(Unit) {
+            c.alerts.alerts.collect { a ->
+                val (title, line) = nl.boschtv.tv.ui.alertText(a)
+                val ch = a.channel?.takeIf { it.family != s.current?.family && a.change !is nl.boschtv.tv.data.sport.MatchAlerts.Change.FullTime }
+                note(LiveNote(title, line, ch?.let { { session.tune(it, immediate = true); showBanner() } }), 12_000)
             }
         }
         // The break: saved moments are offered (not started) at half time, or when the programme ends.
@@ -595,7 +605,12 @@ class LiveActivity : ComponentActivity() {
                 ChannelList(s, session::channelsOf, ::pick, { toggleFavorite(it) },
                     onReplay = { ch, p -> close(); session.replay(ch, p); showBar() },
                     onActions = { ch, p -> ui.actions = ch to p },
-                    onGuide = { open(LivePanel.GUIDE) })
+                    onGuide = { open(LivePanel.GUIDE) }, onSearch = { open(LivePanel.SEARCH) })
+            }
+            // Search: a channel plays at once, a programme opens its page (watch, from the start, remind me).
+            AnimatedVisibility(ui.panel == LivePanel.SEARCH, enter = fadeIn(), exit = fadeOut()) {
+                nl.boschtv.tv.ui.LiveSearchPanel(onChannel = { ch -> close(); session.tune(ch, immediate = true); showBanner() },
+                    onAiring = { ch, a -> ui.actions = ch to a.programme() })
             }
             AnimatedVisibility(ui.panel == LivePanel.SETTINGS, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { SettingsPanel() }
@@ -705,8 +720,10 @@ class LiveActivity : ComponentActivity() {
                     // the moment (back to live, from the start, the match), settings last.
                     IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
                     IconAction(Sym.List, stringResource(R.string.channels), { open(LivePanel.CHANNELS) }, plain = true)
+                    IconAction(Sym.Search, stringResource(R.string.search), { open(LivePanel.SEARCH) }, plain = true)
                     if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
+                    ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
                     ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
                     if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     if (p != null) IconAction(Sym.Info, stringResource(R.string.about_programme), { ui.bar = false; ui.actions = ch to p }, plain = true)
@@ -1042,6 +1059,7 @@ private fun ChannelList(
     onReplay: (LiveChannel, ProgrammeEntity) -> Unit,
     onActions: (LiveChannel, ProgrammeEntity) -> Unit,
     onGuide: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val c = nl.boschtv.tv.ui.rememberContainer()
     var group by remember { mutableStateOf(s.zapGroup) }
@@ -1055,12 +1073,22 @@ private fun ChannelList(
     }
 
     LaunchedEffect(group, s.favorites) { if (group != s.zapGroup || channels.isEmpty() || group == GROUP_FAVORITES) channels = channelsOf(group) }
+    // Another list: it opens at the channel you are watching when it is in there, otherwise at its top
+    // (not where the list before happened to be, which on a long list is past the end of a short one).
+    var shownGroup by remember { mutableStateOf(group) }
+    LaunchedEffect(channels) {
+        if (group == shownGroup) return@LaunchedEffect
+        shownGroup = group
+        val i = channels.indexOfFirst { it.family == s.current?.family }
+        runCatching { listState.scrollToItem(if (i >= 0) (i - 2).coerceAtLeast(0) else 0) }
+    }
     LaunchedEffect(Unit) { delay(120); runCatching { currentFocus.requestFocus() } }
 
     Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.7f to Ink.Bg.copy(alpha = 0.94f), 1f to Ink.Bg.copy(alpha = 0.55f)))) {
         LazyColumn(Modifier.width(206.dp).fillMaxHeight(), contentPadding = PaddingValues(start = 28.dp, top = 36.dp, bottom = 36.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item(key = "timeline") { MainButton(stringResource(R.string.tv_guide), onGuide, Modifier.fillMaxWidth().padding(bottom = 8.dp), icon = Sym.Calendar) }
+            item(key = "timeline") { MainButton(stringResource(R.string.tv_guide), onGuide, Modifier.fillMaxWidth(), icon = Sym.Calendar) }
+            item(key = "search") { MainButton(stringResource(R.string.search), onSearch, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), icon = Sym.Search, primary = false) }
             items(groups, key = { it.first }) { (id, name) -> ChoiceRow(name, id == group, { group = id; if (id == s.zapGroup) channels = s.zapList }) }
         }
         LazyColumn(Modifier.width(390.dp).fillMaxHeight(), state = listState,

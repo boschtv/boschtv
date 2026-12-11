@@ -81,6 +81,15 @@ fun ProgrammePage(
         value = withContext(Dispatchers.IO) { c.db.channels().airingsOf(a.title, System.currentTimeMillis(), 24) }
     }
     val snap by produceState<nl.boschtv.tv.data.LiveChannels.Snapshot?>(null) { value = c.live.snapshot() }
+    // A match still to come or under way: alerts can be had for it. Today's by the scoreboard; one on another
+    // day by its airing (a sport programme named by its two sides, or a race), found on the scoreboard on its day.
+    val sportAiring = nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.SPORT) && a.stop > System.currentTimeMillis()
+    val match by produceState<nl.boschtv.tv.data.sport.SportEvent?>(null, a) {
+        value = null
+        if (!sportAiring) return@produceState
+        value = runCatching { c.sport.onChannel(channel.family, (a.start + a.stop) / 2) }.getOrNull()?.event?.takeIf { it.state != nl.boschtv.tv.data.sport.EventState.DONE }
+    }
+    val twoSides = sportAiring && (Regex("""\s(-|–|vs\.?|v)\s""").containsMatchIn(a.title) || Regex("""(?i)\b(race|grand prix|gp)\b""").containsMatchIn(a.title))
     val isFilm = nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)
     // A film that is on just this once: the other films on now and in the next day, on channels you have.
     val moreFilms by produceState(emptyList<Airing>(), a.title, snap) {
@@ -122,7 +131,9 @@ fun ProgrammePage(
             MetaLine(listOfNotNull(a.episode, a.subtitle?.takeUnless { a.description?.startsWith(it.trimEnd('.')) == true }, a.categories?.split('|')?.take(2)?.joinToString(", "), a.year?.toString(),
                 art2?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }, duration((a.stop - a.start) / 1000)))
             (a.description ?: art2?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { others.isEmpty() -> 4; note -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis) }
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Lined up by their tops: a round button keeps room for its caption underneath, which centring would
+            // count and so lift the circles above the main button.
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mine = art2?.libraryKey
                 when {
                     live -> MainButton(stringResource(R.string.watch_now), { onWatch(channel) }, Modifier.focusRequester(first), icon = Sym.PlayArrow)
@@ -138,6 +149,10 @@ fun ProgrammePage(
                 if (channel.archive) IconAction(if (c.liveLibrary.isLater(saved, a)) Sym.BookmarkAdded else Sym.BookmarkAdd,
                     stringResource(if (c.liveLibrary.isLater(saved, a)) R.string.later_remove else R.string.later_add), { scope.launch { c.liveLibrary.toggleLater(a) } },
                     active = c.liveLibrary.isLater(saved, a))
+                when {
+                    match != null -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(match!!), nl.boschtv.tv.data.sport.MatchAlerts.until(match!!), match)
+                    twoSides && !aired -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000L)
+                }
                 IconAction(Sym.Star, stringResource(if (c.liveLibrary.isFollowed(saved, a.title)) R.string.unfollow else R.string.follow),
                     { scope.launch { c.liveLibrary.toggleFollow(a) } }, active = c.liveLibrary.isFollowed(saved, a.title))
             }
@@ -162,7 +177,9 @@ fun ProgrammePage(
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(56.dp, 30.dp))
                             }
                         }
-                        Text(if (again.isEmpty()) o.title else och?.name ?: o.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                        // What this airing is, beside its channel: the highlights or the whole match, another episode.
+                        val kind = if (again.isEmpty()) null else airingKind(o, a)
+                        Text(if (again.isEmpty()) o.title else listOfNotNull(kind, och?.name ?: o.channelName).joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
                         Text(if (again.isEmpty()) (och?.name ?: o.channelName) + (if (onNow) "" else " · ${dayTime(o.start)}") else "${dayTime(o.start)} – ${hm(o.stop)}", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1)
                     }
                 }
@@ -170,4 +187,22 @@ fun ProgrammePage(
         }
     }
     BackHandler { onDone() }
+}
+
+/**
+ * What tells [o] apart from [shown] (both with the same title): for a match its highlights or the whole match
+ * (the guide gives both the clubs' names), for a series the episode. Null when nothing does.
+ */
+internal fun airingKind(o: Airing, shown: Airing): String? {
+    val sport = nl.boschtv.tv.core.GuideGenre.any(o.genres, nl.boschtv.tv.core.GuideGenre.SPORT)
+    val minutes = (o.stop - o.start) / 60_000
+    val summary = o.description?.trimStart()?.lowercase()?.let { d -> listOf("samenvatting", "hoogtepunten", "highlights", "zusammenfassung", "résumé", "resumen").any { d.startsWith(it) } } == true
+    val match = Regex("""\s(-|–|vs\.?|v)\s""").containsMatchIn(o.title)
+    return when {
+        sport && (summary || minutes < 40) -> Texts.get(R.string.highlights)
+        sport && match && minutes >= 80 -> Texts.get(R.string.full_match)
+        !o.subtitle.isNullOrBlank() && o.subtitle != shown.subtitle && !sport -> o.subtitle
+        !o.episode.isNullOrBlank() && o.episode != shown.episode -> o.episode
+        else -> null
+    }
 }

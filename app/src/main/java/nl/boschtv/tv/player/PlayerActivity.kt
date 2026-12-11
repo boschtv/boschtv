@@ -970,6 +970,8 @@ private fun VodScreen(
 
         if (ui.tracksOpen) TrackPanel(ui, Modifier.align(Alignment.CenterEnd))
         if (ui.stillWatching) StillWatching(ui, actions.keepWatching, onClose)
+        // A match you asked alerts for: a goal, the score, also while a film plays.
+        nl.boschtv.tv.ui.AlertToast()
     }
 }
 

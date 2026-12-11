@@ -123,6 +123,7 @@ private sealed interface Layer {
     /** [atEpisode]: opened under the player from "Continue watching", so Back lands on the episode being watched. */
     data class Detail(val key: String, val atEpisode: Boolean = false) : Layer
     data class Browse(val args: BrowseArgs) : Layer
+    data class Programme(val ch: nl.boschtv.tv.data.LiveChannel, val airing: nl.boschtv.tv.data.db.Airing) : Layer
 }
 
 @Composable
@@ -200,6 +201,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             openBrowse = { layers += Layer.Browse(it) },
             openService = { scope = it; tab = Tab.HOME; layers.clear() },
             openLive = { Playback.live(ctx, it) },
+            openProgramme = { ch, a -> layers += Layer.Programme(ch, a) },
         )
     }
     // A page that is closed fades out first (see the layers below), then goes.
@@ -290,10 +292,13 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 when (layer) {
                     is Layer.Detail -> DetailScreen(layer.key, nav, atEpisode = layer.atEpisode)
                     is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own) else BrowseScreen(layer.args, nav, own)
+                    is Layer.Programme -> nl.boschtv.tv.ui.ProgrammePage(layer.ch, layer.airing, onDone = { if (leaving == null) leaving = layer },
+                        onWatch = { och -> Playback.live(ctx, och.main.id) }, onReplay = { och, oa -> Playback.liveReplay(ctx, och.main.id, oa.start) })
                 }
             }
         }
         if (!covered && layers.isEmpty()) nl.boschtv.tv.ui.ReminderPrompt { ch -> Playback.live(ctx, ch.main.id) }
+        nl.boschtv.tv.ui.AlertToast()
         if (picker) ScopePicker(scope) { picked -> scope = picked; tab = Tab.HOME; picker = false }
         if (updating) UpdatePrompt(update, onLater = later)
         SyncBadge(Modifier.align(Alignment.BottomEnd))

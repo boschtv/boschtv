@@ -40,7 +40,7 @@
     <string name="sort_top">Populaires</string>
     <string name="search_prompt">Que voulez-vous regarder ?</string>
     <string name="search_in">Rechercher sur %1$s</string>
-    <string name="search_hint">Rechercher des films et des séries</string>
+    <string name="search_hint">Films, séries et TV</string>
     <string name="key_space">Espace</string>
     <string name="key_delete">Effacer</string>
     <string name="key_clear">Vider</string>
@@ -498,4 +498,15 @@
     <string name="break_full_time">Fin du match</string>
     <string name="repeat">Rediffusion</string>
     <string name="played_on">Joué %1$s</string>
+    <string name="watch_again">Revoir</string>
+    <string name="search_live_hint">Chaîne, match, émission</string>
+    <string name="search_live_explain">Une chaîne, un match ou un club, une compétition, un sport ou une émission : ce qui passe maintenant, plus tard, et ce que vous pouvez encore revoir.</string>
+    <string name="highlights">Résumé</string>
+    <string name="full_match">Match complet</string>
+    <string name="alert_kickoff">Coup d\'envoi</string>
+    <string name="alert_started">Départ</string>
+    <string name="alert_goal">But</string>
+    <string name="alert_won">%1$s gagne</string>
+    <string name="alerts_for_match">Alertes pour ce match</string>
+    <string name="alerts_stop">Arrêter les alertes</string>
 </resources>

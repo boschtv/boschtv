@@ -1,0 +1,93 @@
+package nl.boschtv.tv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import nl.boschtv.tv.R
+import nl.boschtv.tv.data.sport.MatchAlerts
+import nl.boschtv.tv.data.sport.MatchAlerts.Change
+import nl.boschtv.tv.data.sport.SportEvent
+
+/** "AZ 1 – 0 STU": the score of a match as an alert writes it; the session's name for F1. */
+fun scoreLine(e: SportEvent): String {
+    val h = e.home; val a = e.away
+    if (h == null || a == null) return e.title
+    return "${h.shortName.ifBlank { h.name }} ${h.score ?: 0} – ${a.score ?: 0} ${a.shortName.ifBlank { a.name }}"
+}
+
+/** An alert in two lines: what happened, and the score (or the match) with its channel. */
+fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
+    val e = a.event
+    val where = a.channel?.name
+    return when (val c = a.change) {
+        Change.KickOff -> Texts.get(if (e.f1 != null) R.string.alert_started else R.string.alert_kickoff) + " · " + e.title to listOfNotNull(e.leagueName.ifBlank { null }, where).joinToString(" · ")
+        is Change.Scored -> (if (c.moment.player.isBlank() && c.moment.minute.isBlank()) "⚽ " + Texts.get(R.string.alert_goal) else momentText(c.moment)) to listOfNotNull(scoreLine(e), where).joinToString(" · ")
+        is Change.SentOff -> momentText(c.moment) to listOfNotNull(scoreLine(e), where).joinToString(" · ")
+        Change.HalfTime -> Texts.get(R.string.break_half_time) to scoreLine(e)
+        Change.FullTime -> Texts.get(R.string.break_full_time) to scoreLine(e)
+        is Change.Finished -> (c.winner?.let { Texts.get(R.string.alert_won, it.name) } ?: Texts.get(R.string.break_full_time)) to e.title
+    }
+}
+
+/**
+ * The bell beside a match: alerts for it on or off (kick-off, goals, red cards, half and full time),
+ * shown wherever you are in the app. [key] and [until] from [MatchAlerts]; [event] when it is known already.
+ */
+@Composable
+fun AlertBell(key: String, until: Long, event: SportEvent? = null, modifier: Modifier = Modifier, plain: Boolean = false) {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val on = key in c.alerts.on.collectAsState().value
+    IconAction(Sym.Notifications, stringResource(if (on) R.string.alerts_stop else R.string.alerts_for_match), { scope.launch { c.alerts.toggle(key, until, event) } },
+        modifier, active = on, plain = plain)
+}
+
+/**
+ * Alerts as they come in, on a page that is not the live player (that shows them as its own notes):
+ * a card bottom right for a few seconds. It takes no focus, so whatever you were doing goes on.
+ */
+@Composable
+fun AlertToast() {
+    val c = rememberContainer()
+    var shown by remember { mutableStateOf<MatchAlerts.Alert?>(null) }
+    LaunchedEffect(Unit) { c.alerts.alerts.collect { shown = it; delay(10_000); if (shown === it) shown = null } }
+    val a = shown ?: return
+    val (title, line) = alertText(a)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+        Row(Modifier.padding(40.dp).widthIn(max = 620.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.92f))
+            .padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            a.channel?.logo?.takeIf { it.isNotBlank() }?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 30.dp)) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}

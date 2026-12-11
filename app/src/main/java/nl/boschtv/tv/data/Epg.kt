@@ -126,6 +126,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         for (country in guide.files(content)) {
             val file = guide.fetch(country) ?: continue
             val ids = HashMap<String, List<Long>>()
+            val firstOf = HashMap<String, List<Long>>()
             val batch = ArrayList<ProgrammeEntity>(2000)
             val cleared = HashSet<Long>()
             suspend fun flush() {
@@ -147,7 +148,17 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
                             // "NPO.1.nl" with the name "NPO 1": found among our channels by its name, else by its id.
                             onChannel = { id, names ->
                                 val candidates = names + id.substringBeforeLast('.').replace('.', ' ')
-                                candidates.firstNotNullOfOrNull { byFamily[nl.boschtv.tv.core.ChannelCopies.family(country.lang.ordinal, it)] }?.let { ids[id] = it }
+                                fun ours(name: String) = byFamily[nl.boschtv.tv.core.ChannelCopies.family(country.lang.ordinal, name)]
+                                val exact = candidates.firstNotNullOfOrNull(::ours)
+                                if (exact != null) {
+                                    ids[id] = exact
+                                    // A channel guessed earlier as this one ("ESPN" as "ESPN 1") gives way to the real one.
+                                    firstOf.entries.removeAll { (gid, l) -> (l == exact).also { if (it) ids.remove(gid) } }
+                                } else {
+                                    // "ESPN" in the guide, "ESPN 1" here: a first channel the guide names without its number.
+                                    candidates.filterNot { it.trimEnd().lastOrNull()?.isDigit() == true }.firstNotNullOfOrNull { ours("$it 1") }
+                                        ?.takeIf { l -> ids.values.none { it == l } }?.let { ids[id] = it; firstOf[id] = it }
+                                }
                             },
                         ) { p ->
                             if (interruptible && ++n % 500 == 0) Watching.interruptIfActive()

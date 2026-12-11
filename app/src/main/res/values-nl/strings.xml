@@ -40,7 +40,7 @@
     <string name="sort_top">Populair</string>
     <string name="search_prompt">Wat wil je kijken?</string>
     <string name="search_in">Zoek op %1$s</string>
-    <string name="search_hint">Zoek films en series</string>
+    <string name="search_hint">Zoek films, series en tv</string>
     <string name="key_space">Spatie</string>
     <string name="key_delete">Wissen</string>
     <string name="key_clear">Leeg</string>
@@ -498,4 +498,15 @@
     <string name="break_full_time">Einde wedstrijd</string>
     <string name="repeat">Herhaling</string>
     <string name="played_on">Gespeeld %1$s</string>
+    <string name="watch_again">Terugkijken</string>
+    <string name="search_live_hint">Zender, wedstrijd, programma</string>
+    <string name="search_live_explain">Een zender, een wedstrijd of club, een competitie, een sport of een programma: wat er nu op is, straks, en wat je nog kunt terugkijken.</string>
+    <string name="highlights">Samenvatting</string>
+    <string name="full_match">Hele wedstrijd</string>
+    <string name="alert_kickoff">Aftrap</string>
+    <string name="alert_started">Begonnen</string>
+    <string name="alert_goal">Doelpunt</string>
+    <string name="alert_won">%1$s wint</string>
+    <string name="alerts_for_match">Meldingen voor deze wedstrijd</string>
+    <string name="alerts_stop">Meldingen uit</string>
 </resources>

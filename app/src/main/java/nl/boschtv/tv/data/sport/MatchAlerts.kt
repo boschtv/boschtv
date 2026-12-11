@@ -1,0 +1,152 @@
+package nl.boschtv.tv.data.sport
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import nl.boschtv.tv.data.LiveChannel
+import nl.boschtv.tv.data.Prefs
+
+/**
+ * Alerts for a match (or an F1 session) you switched them on for: the kick-off, every goal and red card,
+ * half time and full time with the score; for a race its start and its winner. Shown wherever you are
+ * in the app. Only today's scoreboard is read, once a minute, and only while some alert is on.
+ */
+class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, private val scope: CoroutineScope) {
+
+    sealed interface Change {
+        data object KickOff : Change
+        data class Scored(val moment: Moment) : Change
+        data class SentOff(val moment: Moment) : Change
+        data object HalfTime : Change
+        data object FullTime : Change
+        /** An F1 session over, with who won it (or was fastest). */
+        data class Finished(val winner: Driver?) : Change
+    }
+
+    /** What to show: the match as it is now, what happened, and the channel it is on. */
+    data class Alert(val event: SportEvent, val change: Change, val channel: LiveChannel?)
+
+    private val _on = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /**
+     * What has alerts on, with until when: a match of today by its scoreboard id ([key] of the event), or a
+     * match further ahead by its airing ([key] of a channel and start), found on the scoreboard on its day.
+     */
+    val on: StateFlow<Map<String, Long>> = _on
+    private val _alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 8)
+    val alerts: SharedFlow<Alert> = _alerts
+
+    private val lock = Mutex()
+    private val last = HashMap<String, SportEvent>()
+    private var job: Job? = null
+
+    fun start() = scope.launch {
+        lock.withLock { _on.value = parse(prefs.matchAlerts(), System.currentTimeMillis()) }
+        watch()
+    }
+
+    /** On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. */
+    suspend fun toggle(key: String, until: Long, event: SportEvent? = null): Boolean = lock.withLock {
+        val now = System.currentTimeMillis()
+        val map = _on.value.toMutableMap()
+        val on = if (key in map) { map.remove(key); false } else { map[key] = until; true }
+        if (event != null) { if (on) last[event.id] = event else last.remove(event.id) }
+        set(map.filterValues { it > now })
+        on
+    }.also { watch() }
+
+    private suspend fun set(map: Map<String, Long>) {
+        _on.value = map
+        prefs.saveMatchAlerts(map.entries.joinToString("\n") { "${it.key}@${it.value}" })
+    }
+
+    private fun watch() {
+        if (job?.isActive == true || _on.value.isEmpty()) return
+        job = scope.launch {
+            while (_on.value.isNotEmpty()) {
+                // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
+                // asks nothing on Friday).
+                if (soonest(_on.value) - System.currentTimeMillis() < 30 * 60_000L)
+                    runCatching { check() }.onFailure { android.util.Log.w("BoschTV", "alerts: ${it.message}") }
+                delay(60_000)
+            }
+        }
+    }
+
+    private suspend fun check() {
+        val now = System.currentTimeMillis()
+        val today = sport.today(now)
+        lock.withLock {
+            val map = _on.value
+            val done = HashSet<String>()
+            for (m in today) {
+                val keys = keysOf(m)
+                if (keys.none { it in map }) continue
+                val before = last[m.event.id]
+                last[m.event.id] = m.event
+                val ch = m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel ?: m.best.channel
+                changes(before, m.event).forEach { _alerts.tryEmit(Alert(m.event, it, ch)) }
+                if (m.event.state == EventState.DONE) done += keys
+            }
+            // Over, or past the time it was kept for: off.
+            val keep = map.filter { (key, until) -> until > now && key !in done }
+            if (keep.size != map.size) set(keep)
+        }
+    }
+
+    companion object {
+        private const val HOUR = 3_600_000L
+
+        fun key(e: SportEvent) = "e:${e.id}"
+        fun key(family: String, start: Long) = "a:$family|$start"
+        /** A match by its scoreboard id and by each of its airings. */
+        fun keysOf(m: LiveSport.Match) = listOf(key(m.event)) + m.versions.map { key(it.channel.family, it.start) }
+        /** Until when to keep an alert for [e]: its end (an estimate), with time for extra time and a delay. */
+        fun until(e: SportEvent) = maxOf(e.end, e.start + 4 * HOUR) + HOUR
+
+        /** When the first of these starts, as far as known: an airing's start, a match's estimated one. */
+        fun soonest(map: Map<String, Long>): Long = map.minOfOrNull { (key, until) ->
+            if (key.startsWith("a:")) key.substringAfterLast('|').toLongOrNull() ?: 0L else until - 6 * HOUR
+        } ?: Long.MAX_VALUE
+
+        fun parse(saved: String, now: Long): Map<String, Long> = saved.lines().mapNotNull { line ->
+            val id = line.substringBeforeLast('@').takeIf { it.isNotBlank() && '@' in line } ?: return@mapNotNull null
+            val until = line.substringAfterLast('@').toLongOrNull() ?: return@mapNotNull null
+            (id to until).takeIf { until > now }
+        }.toMap()
+
+        /**
+         * What happened between two looks at a match. Nothing the first time ([before] null) but a kick-off
+         * that is under way already is not news: only what changes while the alert is on.
+         */
+        fun changes(before: SportEvent?, now: SportEvent): List<Change> {
+            if (before == null) return emptyList()
+            val out = ArrayList<Change>()
+            if (before.state == EventState.PRE && now.state != EventState.PRE) out += Change.KickOff
+            if (now.f1 == null) {
+                fun key(m: Moment) = "${m.kind}|${m.minute}|${m.player}"
+                val seen = before.moments.mapTo(HashSet(), ::key)
+                now.moments.filter { key(it) !in seen }.forEach { m ->
+                    when (m.kind) {
+                        MomentKind.GOAL -> out += Change.Scored(m)
+                        MomentKind.RED -> out += Change.SentOff(m)
+                        MomentKind.YELLOW -> Unit
+                    }
+                }
+                // A goal ESPN counts before it lists the scorer: the score changed with no new moment.
+                val goals = out.count { it is Change.Scored }
+                val scoreUp = (now.home?.score ?: 0) + (now.away?.score ?: 0) - (before.home?.score ?: 0) - (before.away?.score ?: 0)
+                repeat((scoreUp - goals).coerceAtLeast(0)) { out += Change.Scored(Moment(MomentKind.GOAL, "", "", true, null)) }
+                if (!before.clock.equals("HT", true) && now.clock.equals("HT", true)) out += Change.HalfTime
+                if (before.state != EventState.DONE && now.state == EventState.DONE) out += Change.FullTime
+            } else if (before.state != EventState.DONE && now.state == EventState.DONE) out += Change.Finished(now.f1.top.firstOrNull())
+            return out
+        }
+    }
+}
