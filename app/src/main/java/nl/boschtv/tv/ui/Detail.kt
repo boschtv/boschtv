@@ -142,8 +142,9 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         val backdrop = t.backdrop() ?: t.poster
         if (backdrop != null) AsyncImage(backdrop, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
             modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).clipToBounds().drift(backdrop))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.32f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 0.66f to bg)))
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).pictureFades(0.66f, 0.665f,
+            arrayOf(0f to bg, 0.32f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent),
+            arrayOf(0.3f to Color.Transparent, 0.66f to bg)))
 
         // The header never scrolls; only the episodes / "more like this" area underneath does.
         androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) {

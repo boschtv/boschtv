@@ -117,10 +117,11 @@ fun ProgrammePage(
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {
-            picture?.let { GuideImage(it, wide = true, width = 1920, modifier = Modifier.fillMaxSize()) }
+            picture?.let { GuideImage(it, wide = true, width = 1280, modifier = Modifier.fillMaxSize()) }
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.4f), 0.2f to Color.Transparent, 0.45f to Color.Transparent, 0.665f to Ink.Bg)))
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).pictureFades(0.66f, 0.665f,
+            arrayOf(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent),
+            arrayOf(0f to Ink.Bg.copy(alpha = 0.4f), 0.2f to Color.Transparent, 0.45f to Color.Transparent, 0.665f to Ink.Bg)))
 
         Column(Modifier.padding(start = EDGE, top = 56.dp).fillMaxWidth(0.55f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

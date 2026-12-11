@@ -610,7 +610,7 @@ class LiveActivity : ComponentActivity() {
             // Search: a channel plays at once, a programme opens its page (watch, from the start, remind me).
             AnimatedVisibility(ui.panel == LivePanel.SEARCH, enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.LiveSearchPanel(onChannel = { ch -> close(); session.tune(ch, immediate = true); showBanner() },
-                    onAiring = { ch, a -> ui.actions = ch to a.programme() })
+                    onAiring = { ch, a -> ui.actions = ch to a.programme() }, covered = ui.actions != null)
             }
             AnimatedVisibility(ui.panel == LivePanel.SETTINGS, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { SettingsPanel() }

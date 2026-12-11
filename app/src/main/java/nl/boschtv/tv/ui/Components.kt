@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -1189,3 +1190,19 @@ fun NavItem(
     }
 }
 
+
+
+/**
+ * The fades that blend the big picture (in the top-right [width] x [height] share of the screen) into the
+ * page: [across] and [down] are laid out over the whole screen, as fractions of it, but only drawn over the
+ * picture. Elsewhere they would be the page colour over the page colour: full-screen layers that cost the
+ * TV's graphics chip a whole screen of drawing every frame, for nothing.
+ */
+fun Modifier.pictureFades(width: Float, height: Float, across: Array<Pair<Float, Color>>, down: Array<Pair<Float, Color>>): Modifier = drawWithCache {
+    val screenW = size.width / width
+    val screenH = size.height / height
+    val left = screenW - size.width
+    val h = androidx.compose.ui.graphics.Brush.horizontalGradient(*across, startX = -left, endX = size.width)
+    val v = androidx.compose.ui.graphics.Brush.verticalGradient(*down, startY = 0f, endY = screenH)
+    onDrawBehind { drawRect(h); drawRect(v) }
+}
