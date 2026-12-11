@@ -76,8 +76,13 @@ fun SidePanel(
     // Back closes it at once: left to the focus system, the first Back would only step out of the line
     // to the panel around it.
     // The remote stays in the panel: the page underneath is not reached from it.
+    // Opened by holding OK: until OK is pressed anew, its repeats and its release do not press the first line.
+    var armed by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.4f)).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
+        if (!armed && k.keyCode in OK_KEYS) {
+            if (k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount == 0) armed = true else return@onPreviewKeyEvent true
+        }
         if (k.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
             if (k.action == android.view.KeyEvent.ACTION_UP) onDone()
             return@onPreviewKeyEvent true
@@ -89,7 +94,7 @@ fun SidePanel(
         true
     }, contentAlignment = Alignment.CenterEnd) {
         LazyColumn(
-            Modifier.floatingPanel(400.dp).focusRequester(frame).focusable(),
+            Modifier.floatingPanel(360.dp).focusRequester(frame).focusable(),
             state = state,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -100,6 +105,8 @@ fun SidePanel(
     }
     androidx.activity.compose.BackHandler { onDone() }
 }
+
+private val OK_KEYS = setOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)
 
 /** A small heading between the groups of a [SidePanel]. */
 fun LazyListScope.panelHeading(text: String) = item { PanelSection(text) }
