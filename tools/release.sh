@@ -7,7 +7,9 @@
 #                                                     in the public app; by default releases use TMDB's logos only
 #
 # Publishes to the GitHub repo in RELEASE_REPO (default boschtv/boschtv) as release
-# v<version>, with two files: boschtv.apk and update.json. The app reads
+# v<version>, with boschtv.apk, update.json and the APK's compilation profiles (boschtv-<api>.dm: installed
+# together with the APK, Android compiles the app at once instead of running it slowly until some idle
+# night). The app reads
 #   https://github.com/<repo>/releases/latest/download/update.json
 # so local.properties needs:  update.url=https://github.com/<repo>/releases/latest/download/update.json
 set -euo pipefail
@@ -42,15 +44,29 @@ echo "Building $NAME (versionCode $CODE)…"
 ./gradlew :app:testDebugUnitTest :app:assembleRelease -q
 
 mkdir -p dist
+rm -f dist/boschtv-*.dm
 cp app/build/outputs/apk/release/app-release.apk dist/boschtv.apk
-APK_URL="https://github.com/$REPO/releases/download/v$NAME/boschtv.apk"
-python3 - "$CODE" "$NAME" "$APK_URL" "$NOTES" > dist/update.json <<'PY'
-import json, sys
-code, name, apk, notes = sys.argv[1:]
-print(json.dumps({"versionCode": int(code), "versionName": name, "apk": apk, "notes": notes or None}, ensure_ascii=False, indent=2))
+# One profile per range of Android versions, named by the lowest version it is for (output-metadata.json).
+DMS=$(python3 - "$NAME" "$REPO" <<'PY'
+import json, shutil, sys
+name, repo = sys.argv[1:]
+meta = json.load(open("app/build/outputs/apk/release/output-metadata.json"))
+out = {}
+for b in meta.get("baselineProfiles", []):
+    api = b["minApi"]
+    shutil.copy("app/build/outputs/apk/release/" + b["baselineProfiles"][0], f"dist/boschtv-{api}.dm")
+    out[str(api)] = f"https://github.com/{repo}/releases/download/v{name}/boschtv-{api}.dm"
+print(json.dumps(out))
 PY
-echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), update.json"
+)
+APK_URL="https://github.com/$REPO/releases/download/v$NAME/boschtv.apk"
+python3 - "$CODE" "$NAME" "$APK_URL" "$NOTES" "$DMS" > dist/update.json <<'PY'
+import json, sys
+code, name, apk, notes, dms = sys.argv[1:]
+print(json.dumps({"versionCode": int(code), "versionName": name, "apk": apk, "dm": json.loads(dms), "notes": notes or None}, ensure_ascii=False, indent=2))
+PY
+echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/boschtv-*.dm 2>/dev/null | wc -l | tr -d ' ') profiles, update.json"
 
 if [ "$DRY" = "--dry-run" ]; then echo "Dry run: nothing published."; exit 0; fi
-gh release create "v$NAME" dist/boschtv.apk dist/update.json --repo "$REPO" --title "BoschTV $NAME" --notes "${NOTES:-BoschTV $NAME}"
+gh release create "v$NAME" dist/boschtv.apk dist/boschtv-*.dm dist/update.json --repo "$REPO" --title "BoschTV $NAME" --notes "${NOTES:-BoschTV $NAME}"
 echo "Published. Installed copies offer $NAME within a few hours, or right away via Settings > Check for updates."

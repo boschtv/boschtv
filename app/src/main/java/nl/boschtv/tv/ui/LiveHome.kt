@@ -32,11 +32,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -55,6 +59,8 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -330,17 +336,20 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     LaunchedEffect(playing) { if (playing) { session.player.volume = 0f; session.start(null) } }
 
     // Resting on a channel (or a match, or a programme that is on now) tunes the big picture to it.
-    val item = focused.value
-    LaunchedEffect(item?.key, playing) {
+    // Watched here, not read by the page: a move of the remote then redraws the big picture and the two
+    // tiles whose focus changed, not the whole page.
+    LaunchedEffect(playing) {
         if (!playing) return@LaunchedEffect
-        val ch = when (item) {
-            is ChannelTile -> item.ch
-            is MatchTile -> item.m.best.channel.takeIf { item.m.onAir() }
-            is ProgrammeTile -> item.ch?.takeIf { item.a.start <= System.currentTimeMillis() && item.a.stop > System.currentTimeMillis() }
-            is ShortcutTile, null -> null
-        } ?: return@LaunchedEffect
-        delay(2500)
-        if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
+        snapshotFlow { focused.value }.distinctUntilChangedBy { it?.key }.collectLatest { item ->
+            val ch = when (item) {
+                is ChannelTile -> item.ch
+                is MatchTile -> item.m.best.channel.takeIf { item.m.onAir() }
+                is ProgrammeTile -> item.ch?.takeIf { item.a.start <= System.currentTimeMillis() && item.a.stop > System.currentTimeMillis() }
+                is ShortcutTile, null -> null
+            } ?: return@collectLatest
+            delay(2500)
+            if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
+        }
     }
 
     fun watch(ch: LiveChannel) = Playback.live(ctx, ch.main.id)
@@ -392,7 +401,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Ink.Bg).onPreviewKeyEvent { e ->
+    // No background of its own: the app's one is underneath (each full-screen layer is a cost on a TV).
+    BoxWithConstraints(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         if (k.action != android.view.KeyEvent.ACTION_DOWN || actions != null || versionsOf != null) return@onPreviewKeyEvent false
         when (k.keyCode) {
@@ -401,14 +411,15 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             else -> false
         }
     }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport, LocalRepeats provides repeats) {
-        LiveHero(item ?: rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind, room = maxHeight * (1f - share))
+        LiveHero(focused, rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind, room = maxHeight * (1f - share))
         val railsHeight = maxHeight * 0.485f
-        val list = rows.orEmpty().toMutableList().apply {
+        // Made again only when the rows or today's sport change: new row objects would redraw every row.
+        val list = remember(rows, sport) { rows.orEmpty().toMutableList().apply {
             // Today's sport goes right under Continue watching, when there is any.
             sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
             // The whole guide and every channel, near the top: the rows only show a selection.
             add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true))))
-        }
+        } }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
                 rows == null -> Unit
@@ -508,7 +519,8 @@ private fun MatchBand(m: LiveSport.Match, modifier: Modifier) {
 /** The big area at the top: the channel playing, or the picture of the programme the remote is on, with what it is. */
 @Composable
 /** [room]: the height above the rows; the text stays inside it (a long title and description ran into the first row). */
-private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing: Boolean, compact: Boolean, bind: Int, room: androidx.compose.ui.unit.Dp) {
+private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallback: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing: Boolean, compact: Boolean, bind: Int, room: androidx.compose.ui.unit.Dp) {
+    val item = focused.value ?: fallback
     val c = rememberContainer()
     val top by androidx.compose.animation.core.animateDpAsState(if (compact) 26.dp else 84.dp, tween(250), label = "top")
     val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (compact) 0.52f else 0.665f, tween(250), label = "fade")
@@ -527,18 +539,35 @@ private fun LiveHero(item: LiveItem?, s: nl.boschtv.tv.player.LiveState, playing
         else -> null
     }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).clipToBounds()) {
-            Crossfade(image, animationSpec = tween(350), label = "liveBackdrop") { url ->
-                if (url != null) GuideImage(url, wide = true, width = 1920, modifier = Modifier.fillMaxSize())
-                else Box(Modifier.fillMaxSize().background(Ink.Surface))
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(PICTURE_W).fillMaxHeight(PICTURE_H).clipToBounds()) {
+            // The live picture on its own surface, under the page; the still picture lies over it and fades away
+            // once the channel plays. Nothing else covers the screen in full: every full-screen layer is drawn
+            // again for every frame of video, and a TV's graphics chip has little to spare.
+            if (playing) LiveSurface(c.liveSession.player, bind, Modifier.fillMaxSize())
+            val video by androidx.compose.animation.core.animateFloatAsState(if (playing && showVideo && !s.buffering) 1f else 0f, tween(400), label = "liveVideo")
+            if (video < 1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - video }.then(if (playing) Modifier.background(Ink.Bg) else Modifier)) {
+                Crossfade(image, animationSpec = tween(350), label = "liveBackdrop") { url ->
+                    if (url != null) GuideImage(url, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
+                    else Box(Modifier.fillMaxSize().background(Ink.Surface))
+                }
             }
-            if (playing) {
-                val alpha by androidx.compose.animation.core.animateFloatAsState(if (showVideo && !s.buffering) 1f else 0f, tween(400), label = "liveVideo")
-                LiveTexture(c.liveSession.player, bind, Modifier.fillMaxSize().alpha(alpha))
-            }
+            // The picture fades into the page: to the left, and to the top and bottom. Only over the picture;
+            // elsewhere the page is plain background already.
+            Box(Modifier.fillMaxSize().drawWithCache {
+                val across = Brush.horizontalGradient(0f to Ink.Bg, (0.62f - (1f - PICTURE_W)) / PICTURE_W to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)
+                // Laid out over the whole screen's height, as the page is: the box is the top part of it.
+                val down = Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg,
+                    endY = size.height / PICTURE_H)
+                // Clear in its middle: drawn only above and below that.
+                val clearFrom = fadeEnd * 0.26f * size.height / PICTURE_H
+                val clearTo = fadeEnd * 0.65f * size.height / PICTURE_H
+                onDrawBehind {
+                    drawRect(across)
+                    drawRect(down, size = androidx.compose.ui.geometry.Size(size.width, clearFrom))
+                    drawRect(down, topLeft = androidx.compose.ui.geometry.Offset(0f, clearTo), size = androidx.compose.ui.geometry.Size(size.width, (size.height - clearTo).coerceAtLeast(0f)))
+                }
+            })
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.Bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to Ink.Bg)))
 
         Column(Modifier.padding(start = EDGE, top = top).fillMaxWidth(0.5f).heightIn(max = (room - top - 14.dp).coerceAtLeast(0.dp)).clipToBounds(),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -686,8 +715,9 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
     val now = System.currentTimeMillis()
     val on = a.start <= now && a.stop > now
     Column(Modifier.width(POSTER_W)) {
-        Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false) {
-            Box(Modifier.fillMaxSize().background(Ink.Surface)) {
+        // The tile's own surface is its background (a second one under the picture was a whole tile drawn for nothing).
+        Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
+            Box(Modifier.fillMaxSize()) {
                 val poster = item.art?.poster
                 if (poster != null) AsyncImage(poster, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else {
@@ -712,8 +742,8 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
 private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
     val now = System.currentTimeMillis()
     Column(Modifier.width(WIDE_W)) {
-        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false) {
-            Box(Modifier.fillMaxSize().background(Ink.Surface)) {
+        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
+            Box(Modifier.fillMaxSize()) {
                 when (item) {
                     is ChannelTile -> {
                         // What is on now, as the guide pictures it: the tile shows the programme, the channel is a
@@ -864,13 +894,18 @@ fun ReminderPrompt(onWatch: (LiveChannel) -> Unit) {
     androidx.activity.compose.BackHandler { done() }
 }
 
+/** The share of the screen the big picture takes, from the top right: about 16:9, as the channels are. */
+private const val PICTURE_W = 0.66f
+private const val PICTURE_H = 0.665f
+
 /**
- * The live picture on a TextureView, filling its area (cropping what falls outside). A texture, not a
- * surface: it fades with the page, and is handed back to the player each time the page shows again
- * ([bind]), after the full screen had the picture.
+ * The live picture on a SurfaceView: the TV's video hardware lays it on the screen, the graphics chip does
+ * not draw it (on a TextureView every frame of video was drawn again with the page over it, which made the
+ * remote feel slow). Fitted to its area; the area is all but 16:9, so a channel fills it. Handed back to the
+ * player each time the page shows again ([bind]), after the full screen had the picture.
  */
 @Composable
-private fun LiveTexture(player: androidx.media3.exoplayer.ExoPlayer, bind: Int, modifier: Modifier) {
+private fun LiveSurface(player: androidx.media3.exoplayer.ExoPlayer, bind: Int, modifier: Modifier) {
     var size by remember { mutableStateOf(player.videoSize) }
     androidx.compose.runtime.DisposableEffect(player) {
         val l = object : androidx.media3.common.Player.Listener {
@@ -879,24 +914,15 @@ private fun LiveTexture(player: androidx.media3.exoplayer.ExoPlayer, bind: Int, 
         player.addListener(l)
         onDispose { player.removeListener(l) }
     }
-    fun fit(tv: android.view.TextureView) {
-        val w = tv.width.toFloat(); val h = tv.height.toFloat()
-        val vw = size.width * size.pixelWidthHeightRatio; val vh = size.height.toFloat()
-        if (w <= 0 || h <= 0 || vw <= 0 || vh <= 0) return
-        val scale = maxOf(w / vw, h / vh)
-        tv.setTransform(android.graphics.Matrix().apply { setScale(vw * scale / w, vh * scale / h, w / 2, h / 2) })
+    val ratio = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9f
+    Box(modifier, contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { ctx -> android.view.SurfaceView(ctx) },
+            update = { sv -> if (sv.tag != bind) { sv.tag = bind; player.setVideoSurfaceView(sv) } },
+            onRelease = { sv -> player.clearVideoSurfaceView(sv) },
+            modifier = Modifier.aspectRatio(ratio),
+        )
     }
-    AndroidView(
-        factory = { ctx -> android.view.TextureView(ctx).also { tv ->
-            tv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> fit(v as android.view.TextureView) }
-        } },
-        update = { tv ->
-            if (tv.tag != bind) { tv.tag = bind; player.setVideoTextureView(tv) }
-            fit(tv)
-        },
-        onRelease = { tv -> player.clearVideoTextureView(tv) },
-        modifier = modifier.clipToBounds(),
-    )
 }
 
 /** A label on a picture (a time, "Watch back"): dark glass, so it reads on a light picture too. */

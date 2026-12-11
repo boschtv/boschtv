@@ -35,7 +35,8 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
         data object Idle : State
         data object Checking : State
         data object UpToDate : State
-        data class Available(val versionName: String, val notes: String?, val apk: String) : State
+        /** [dm]: the APK's compilation profile for this Android version, when the release has one. */
+        data class Available(val versionName: String, val notes: String?, val apk: String, val dm: String? = null) : State
         data class Downloading(val versionName: String, val progress: Float) : State
         data class Failed(val message: String) : State
     }
@@ -61,7 +62,9 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
                 val o = com.squareup.moshi.JsonReader.of(r.body!!.source()).readJsonValue().asObj() ?: error("invalid update.json")
                 val code = o.long("versionCode") ?: error("no versionCode")
                 val apk = o.str("apk") ?: error("no apk")
-                if (code > BuildConfig.VERSION_CODE) State.Available(o.str("versionName") ?: "$code", o.str("notes"), apk) else State.UpToDate
+                // "dm": {"28": url, "31": url}: the one for the highest Android version not above this TV's.
+                val dm = o.obj("dm")?.let { m -> m.map.keys.mapNotNull { k -> k.toIntOrNull()?.takeIf { it <= Build.VERSION.SDK_INT }?.let { it to m.str(k) } }.maxByOrNull { it.first }?.second }
+                if (code > BuildConfig.VERSION_CODE) State.Available(o.str("versionName") ?: "$code", o.str("notes"), apk, dm) else State.UpToDate
             }
         }
         _state.value = result.getOrElse { if (force) State.Failed(Texts.get(R.string.check_failed)) else State.Idle }
@@ -109,15 +112,25 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
                     }
                 }
             }
+            // The compilation profile: with it Android compiles the new version as it installs it, so it is quick
+            // from the first minute (without, it runs slowly until the TV compiles it some idle night). Small;
+            // the update goes in without it when it cannot be had.
+            val dm = available.dm?.let { url ->
+                runCatching {
+                    File(app.cacheDir, "update/boschtv.dm").apply { delete() }.also { f ->
+                        http.newCall(Request.Builder().url(url).build()).execute().use { r -> if (!r.isSuccessful) error("HTTP ${r.code}"); f.outputStream().use { r.body!!.byteStream().copyTo(it) } }
+                    }
+                }.getOrNull()
+            }
             // Opened while it downloaded: not now; the next time the app leaves the screen.
             if (auto && onScreen()) return@runCatching
-            commit(file, auto)
+            commit(file, dm, auto)
         }
         if (ok.isFailure) _state.value = State.Failed(Texts.get(R.string.download_failed))
         else _state.value = available   // stays offered until the new version is running
     }
 
-    private fun commit(apk: File, auto: Boolean) {
+    private fun commit(apk: File, dm: File?, auto: Boolean) {
         val installer = app.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
@@ -126,6 +139,8 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             apk.inputStream().use { input -> session.openWrite("boschtv.apk", 0, apk.length()).use { out -> input.copyTo(out); session.fsync(out) } }
+            // Named as the APK, with .dm: Android reads it as that APK's dex metadata.
+            dm?.inputStream()?.use { input -> session.openWrite("boschtv.dm", 0, dm.length()).use { out -> input.copyTo(out); session.fsync(out) } }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             val status = PendingIntent.getBroadcast(app, id, Intent(app, InstallResult::class.java).putExtra(EXTRA_AUTO, auto), flags)
             session.commit(status.intentSender)
