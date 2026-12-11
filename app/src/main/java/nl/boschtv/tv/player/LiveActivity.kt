@@ -1104,12 +1104,16 @@ private fun ChannelList(
                 when {
                     list == null -> Unit
                     list!!.isEmpty() -> Text(stringResource(R.string.no_guide_channel), style = MaterialTheme.typography.titleMedium, color = Ink.Muted, modifier = Modifier.padding(top = 14.dp))
-                    else -> list!!.take(8).forEachIndexed { i, p ->
+                    else -> list!!.take(8).let { shown -> shown.forEachIndexed { i, p ->
                         Row(Modifier.padding(top = if (i == 0) 16.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(hm(p.start), style = MaterialTheme.typography.titleMedium, color = if (i == 0) Ink.AccentSoft else Ink.Muted, modifier = Modifier.width(48.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(p.title, style = if (i == 0) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                                     color = if (i == 0) Ink.Text else Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                // A title on more than once (a biathlon day, a series): which one each is.
+                                if (i > 0 && shown.count { it.title == p.title } > 1) (p.subtitle ?: p.episode)?.let {
+                                    Text(it, style = MaterialTheme.typography.titleSmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                                 if (i == 0) {
                                     p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                     ProgressLine(p, Modifier.fillMaxWidth().padding(vertical = 6.dp))
@@ -1125,7 +1129,7 @@ private fun ChannelList(
                                 }
                             }
                         }
-                    }
+                    } }
                 }
                 Text(stringResource(R.string.guide_keys), style = MaterialTheme.typography.labelLarge, color = Ink.Muted, modifier = Modifier.padding(top = 22.dp))
             }

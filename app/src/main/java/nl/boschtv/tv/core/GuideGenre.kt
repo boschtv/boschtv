@@ -106,7 +106,7 @@ object GuideGenre {
     }
 
     private val newsTitle = Regex("""\b(journaal|nieuws|news|nachrichten|tagesschau|haberler|telediario)\b""")
-    private val sportTitle = Regex("""\b(voetbal|football|champions league|europa league|eredivisie|premier league|formule 1|formula 1|grand prix|darts|tennis|bundesliga|la liga|serie a)\b""")
+    private val sportTitle = Regex("""\b(voetbal|football|fussball|futbol|champions league|europa league|conference league|nations league|eredivisie|eerste divisie|keuken kampioen|knvb beker|jupiler|pro league|premier league|championship|fa cup|carabao cup|efl|bundesliga|dfb pokal|la ?liga|copa del rey|serie a|coppa italia|ligue 1|super lig|world cup|wk voetbal|ek voetbal|formule 1|formula 1|grand prix|motogp|darts|tennis|atp|wta|nba|nfl|nhl)\b""")
     private val matchUp = Regex("""\S\s+[-–]\s+\S""")
 
     /** Whether any of [mask] is in [bits]. */
