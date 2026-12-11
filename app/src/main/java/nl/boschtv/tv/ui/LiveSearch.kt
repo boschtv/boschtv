@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -140,7 +142,9 @@ fun LiveSearchPanel(onChannel: (LiveChannel) -> Unit, onAiring: (LiveChannel, Ai
     val firstKey = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(120); runCatching { firstKey.requestFocus() } }
     val hits = rememberLiveHits(text)
-    Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.75f to Ink.Bg.copy(alpha = 0.96f), 1f to Ink.Bg.copy(alpha = 0.8f))).padding(top = 48.dp)) {
+    // Focus stays in here: the page underneath must not be reached by going past an edge.
+    Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.75f to Ink.Bg.copy(alpha = 0.97f), 1f to Ink.Bg.copy(alpha = 0.9f)))
+        .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().padding(top = 48.dp)) {
         SearchKeyboard(text, { text = it }, firstKey, Modifier.width(300.dp).padding(start = 48.dp).focusRestorer { firstKey }, hint = stringResource(R.string.search_live_hint))
         LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = 28.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

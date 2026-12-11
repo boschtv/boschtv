@@ -509,4 +509,5 @@
     <string name="alert_won">%1$s kazandı</string>
     <string name="alerts_for_match">Bu maç için bildirimler</string>
     <string name="alerts_stop">Bildirimleri kapat</string>
+    <string name="search_live_title">Canlı TV\'de ara</string>
 </resources>

@@ -509,4 +509,5 @@
     <string name="alert_won">%1$s gewinnt</string>
     <string name="alerts_for_match">Benachrichtigungen für dieses Spiel</string>
     <string name="alerts_stop">Benachrichtigungen aus</string>
+    <string name="search_live_title">Live-TV durchsuchen</string>
 </resources>
