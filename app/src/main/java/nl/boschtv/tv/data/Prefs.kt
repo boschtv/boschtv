@@ -39,8 +39,11 @@ class Prefs(private val context: Context) {
         // v3: matches stored under their clubs (SportTitles): read once more after the update.
         val LAST_GUIDE = longPreferencesKey("last_guide_v3")
         // v2: matches stored under their clubs (SportTitles): a new name reads the free guide again once after the update.
-        val LAST_FREE_GUIDE = longPreferencesKey("last_free_guide_v2")
+        // v3: ESPN 1 found under the guide's "ESPN": read again once.
+        val LAST_FREE_GUIDE = longPreferencesKey("last_free_guide_v3")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
+        /** Matches with alerts on: "<ESPN id>@<until, ms>", one per line. */
+        val MATCH_ALERTS = stringPreferencesKey("match_alerts")
         val LAST_GROUP = stringPreferencesKey("last_group")
         // "live_ext" held "m3u8" for everyone before TS became the first choice: read under a new name, so that old value goes.
         val LIVE_EXT = stringPreferencesKey("live_format")
@@ -222,6 +225,8 @@ class Prefs(private val context: Context) {
     suspend fun lastTrends(): Long = context.store.data.first()[K.LAST_TRENDS] ?: 0L
     suspend fun markTrends() = context.store.edit { it[K.LAST_TRENDS] = System.currentTimeMillis() }
 
+    suspend fun matchAlerts(): String = context.store.data.first()[K.MATCH_ALERTS].orEmpty()
+    suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }
     suspend fun lastGuide(): Long = context.store.data.first()[K.LAST_GUIDE] ?: 0L
     suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
     /** The guide download was cut off because something started playing: it is due again. */

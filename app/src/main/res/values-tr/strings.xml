@@ -40,7 +40,7 @@
     <string name="sort_top">Popüler</string>
     <string name="search_prompt">Ne izlemek istersiniz?</string>
     <string name="search_in">%1$s içinde ara</string>
-    <string name="search_hint">Film ve dizi ara</string>
+    <string name="search_hint">Film, dizi ve TV ara</string>
     <string name="key_space">Boşluk</string>
     <string name="key_delete">Sil</string>
     <string name="key_clear">Temizle</string>
@@ -498,4 +498,15 @@
     <string name="break_full_time">Maç sonu</string>
     <string name="repeat">Tekrar</string>
     <string name="played_on">Oynandı: %1$s</string>
+    <string name="watch_again">Tekrar izle</string>
+    <string name="search_live_hint">Kanal, maç, program</string>
+    <string name="search_live_explain">Bir kanal, maç veya kulüp, bir lig, bir spor ya da bir program: şimdi yayında olan, sonra olan ve hâlâ tekrar izleyebileceğin.</string>
+    <string name="highlights">Özet</string>
+    <string name="full_match">Maçın tamamı</string>
+    <string name="alert_kickoff">Başlama vuruşu</string>
+    <string name="alert_started">Başladı</string>
+    <string name="alert_goal">Gol</string>
+    <string name="alert_won">%1$s kazandı</string>
+    <string name="alerts_for_match">Bu maç için bildirimler</string>
+    <string name="alerts_stop">Bildirimleri kapat</string>
 </resources>

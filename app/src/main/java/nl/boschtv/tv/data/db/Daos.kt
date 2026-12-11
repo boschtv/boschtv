@@ -187,6 +187,16 @@ interface ChannelDao {
         "WHERE p.start <= :now AND p.stop > :now GROUP BY $FAMILY ORDER BY MIN(c.sort)")
     suspend fun onNow(now: Long): List<Airing>
 
+    /**
+     * What the guide has with [q] in its title, its second line (the competition, the episode), its kind or its
+     * channel's name, from [from] to [to], soonest first ([latest]: latest first). Once per channel and time.
+     */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop > :from AND p.start < :to AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%' " +
+        "OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%') " +
+        "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END LIMIT :limit")
+    suspend fun searchAirings(q: String, from: Long, to: Long, exclude: Long, latest: Boolean, limit: Int): List<Airing>
+
     /** Every coming airing of a programme by its title, once per channel. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
         "WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit")

@@ -68,6 +68,8 @@ class Nav(
     val openBrowse: (BrowseArgs) -> Unit,
     val openService: (Service) -> Unit,
     val openLive: (Long?) -> Unit,
+    /** A programme's own page (watch, from the start, remind me, alerts), as a page of its own. */
+    val openProgramme: (nl.boschtv.tv.data.LiveChannel, nl.boschtv.tv.data.db.Airing) -> Unit = { _, _ -> },
 )
 
 /** Full-bleed artwork plus the essentials of whatever tile has focus. Purely local data: instant. */

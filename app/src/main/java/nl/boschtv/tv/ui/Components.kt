@@ -418,7 +418,8 @@ fun IconAction(
     // A button on a page (no size given, not plain) gets the new look; the player's buttons keep theirs.
     val page = size == Dp.Unspecified && !plain
     val size = if (size != Dp.Unspecified) size else if (plain) 36.dp else 31.dp
-    Column(Modifier.width(size), horizontalAlignment = Alignment.CenterHorizontally) {
+    // On a page the circle sits level with the main button beside it (34 dp high, the circle 31).
+    Column(Modifier.width(size).padding(top = if (page) 1.5.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             onClick = onClick,
             modifier = modifier.size(size).onFocusChanged { focused = it.isFocused },
