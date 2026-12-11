@@ -511,9 +511,9 @@
     <string name="alerts_stop">Benachrichtigungen aus</string>
     <string name="search_live_title">Live-TV durchsuchen</string>
     <string name="notifications">Benachrichtigungen</string>
-    <string name="notifications_on">Eingeschaltet</string>
+    <string name="notifications_on">Aktiviert</string>
     <string name="notifications_none_on">Nichts eingeschaltet. Halte OK auf einem Spiel oder einer Sendung auf der Live-TV-Seite gedrückt, um Benachrichtigungen oder eine Erinnerung zu erhalten.</string>
-    <string name="alerts_what">Anpfiff, Tore, Rote Karten, Abpfiff</string>
+    <string name="alerts_what">Spielalarme: Anpfiff, Tore, Rote Karten und Abpfiff.</string>
     <string name="reminder">Erinnerung</string>
     <string name="notifications_recent">Neueste</string>
     <string name="notifications_none">Noch keine Benachrichtigungen.</string>

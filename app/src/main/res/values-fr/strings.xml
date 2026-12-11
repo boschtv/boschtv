@@ -513,7 +513,7 @@
     <string name="notifications">Notifications</string>
     <string name="notifications_on">Activées</string>
     <string name="notifications_none_on">Rien d\'activé. Maintenez OK sur un match ou une émission de la page TV en direct pour des alertes ou un rappel.</string>
-    <string name="alerts_what">Coup d\'envoi, buts, cartons rouges, fin</string>
+    <string name="alerts_what">Alertes de match : coup d\'envoi, buts, cartons rouges et fin.</string>
     <string name="reminder">Rappel</string>
     <string name="notifications_recent">Récentes</string>
     <string name="notifications_none">Aucune notification pour l\'instant.</string>

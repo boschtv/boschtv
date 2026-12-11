@@ -511,9 +511,9 @@
     <string name="alerts_stop">Bildirimleri kapat</string>
     <string name="search_live_title">Canlı TV\'de ara</string>
     <string name="notifications">Bildirimler</string>
-    <string name="notifications_on">Açık</string>
+    <string name="notifications_on">Etkin</string>
     <string name="notifications_none_on">Açık bir şey yok. Bildirim veya hatırlatıcı için Canlı TV sayfasında bir maç ya da programın üzerinde OK tuşunu basılı tutun.</string>
-    <string name="alerts_what">Başlangıç, goller, kırmızı kartlar, bitiş</string>
+    <string name="alerts_what">Maç bildirimleri: başlangıç, goller, kırmızı kartlar ve bitiş.</string>
     <string name="reminder">Hatırlatıcı</string>
     <string name="notifications_recent">Son</string>
     <string name="notifications_none">Henüz bildirim yok.</string>

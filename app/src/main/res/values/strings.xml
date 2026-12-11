@@ -512,9 +512,9 @@
     <string name="alerts_stop">Stop alerts</string>
     <string name="search_live_title">Search live TV</string>
     <string name="notifications">Notifications</string>
-    <string name="notifications_on">Switched on</string>
+    <string name="notifications_on">Enabled</string>
     <string name="notifications_none_on">Nothing switched on. Hold OK on a match or a show on the Live TV page for alerts or a reminder.</string>
-    <string name="alerts_what">Kick-off, goals, red cards, the end</string>
+    <string name="alerts_what">Match alerts: kick-off, goals, red cards and the end.</string>
     <string name="reminder">Reminder</string>
     <string name="notifications_recent">Recent</string>
     <string name="notifications_none">No notifications yet.</string>

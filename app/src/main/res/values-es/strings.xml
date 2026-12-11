@@ -513,7 +513,7 @@
     <string name="notifications">Notificaciones</string>
     <string name="notifications_on">Activadas</string>
     <string name="notifications_none_on">Nada activado. Mantén pulsado OK sobre un partido o un programa en la página de TV en directo para recibir alertas o un recordatorio.</string>
-    <string name="alerts_what">Inicio, goles, tarjetas rojas, final</string>
+    <string name="alerts_what">Alertas de partido: inicio, goles, tarjetas rojas y final.</string>
     <string name="reminder">Recordatorio</string>
     <string name="notifications_recent">Recientes</string>
     <string name="notifications_none">Aún no hay notificaciones.</string>
