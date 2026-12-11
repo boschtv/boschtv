@@ -526,4 +526,7 @@
     <string name="channel_unsure_long">Ton guide indique seulement le championnat, pas ce match. Il peut être sur l\'une de ces chaînes, ou seulement sur une chaîne sans guide.</string>
     <string name="switching_show">Multiplex de tous les matchs</string>
     <string name="no_clip_unsure">On ne sait pas quelle chaîne diffuse ce match, il ne peut donc pas être revu</string>
+    <string name="replay_fetching">Chargement du replay…</string>
+    <string name="back_cancel">Retour : annuler</string>
+    <string name="clip_keys_back">◀ ▶ 10 s · OK pause · Retour</string>
 </resources>

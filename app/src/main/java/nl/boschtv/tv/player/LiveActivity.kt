@@ -294,26 +294,12 @@ class LiveActivity : ComponentActivity() {
     }
 
     /** A goal or card of a match again, as a clip (from a notification). False when it is not to be found. */
-    private suspend fun replayMoment(event: String, moment: String, channel: LiveChannel?): Boolean {
-        val m = runCatching { c.sport.today() }.getOrNull()?.firstOrNull { it.event.id == event } ?: return false
-        val parts = moment.split('|')
-        val kind = parts.getOrNull(0).orEmpty()
-        val minute = parts.getOrNull(1).orEmpty()
-        val player = parts.getOrNull(2).orEmpty()
-        val ofKind = m.event.moments.filter { it.kind.name == kind }
-        // The same goal, also when ESPN has since changed its minute ("45'" to "45'+2'") or written the name
-        // in full; one ESPN had not named yet: the latest of its kind.
-        val mo = ofKind.firstOrNull { nl.boschtv.tv.data.sport.MatchAlerts.momentKey(it) == moment }
-            ?: ofKind.firstOrNull { player.isNotBlank() && (it.player == player || it.player.endsWith(player.substringAfterLast(' '))) }
-            ?: ofKind.firstOrNull { minute.isNotBlank() && it.minute.substringBefore('\'') == minute.substringBefore('\'') }
-            ?: ofKind.lastOrNull()?.takeIf { player.isBlank() || ofKind.size == 1 } ?: return false
-        // Only from a channel known to show the match: from a guess it could be another match.
-        val sure = m.versions.filter { !it.guess && it.channel.archive }
-        if (sure.isEmpty()) { note(LiveNote(Texts.get(R.string.no_clip_unsure), m.event.title, null)); return true }
-        val ch = channel?.takeIf { c0 -> sure.any { it.channel.family == c0.family } } ?: sure.first().channel
-        watchClips(listOf(LiveSport.MatchMoment(m, mo, ch)))
-        return true
-    }
+    private suspend fun replayMoment(event: String, moment: String, channel: LiveChannel?): Boolean =
+        when (val f = Replays.find(c, event, moment, channel)) {
+            is Replays.Found.Moment -> { watchClips(listOf(f.mm)); true }
+            is Replays.Found.Unsure -> { note(LiveNote(Texts.get(R.string.no_clip_unsure), f.title, null)); true }
+            Replays.Found.Gone -> false
+        }
 
     private fun closeClip() {
         clipJob?.cancel()

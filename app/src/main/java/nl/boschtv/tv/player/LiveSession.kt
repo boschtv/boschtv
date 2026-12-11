@@ -451,6 +451,9 @@ class LiveSession(private val c: AppContainer) {
 
     fun release() { held?.invoke(); held = null }
 
+    /** A replay plays in front: the stream stays stopped, and the screen opens it again when it is back. */
+    fun forgetHold() { held = null }
+
     /** The programme's sound off while a clip plays over it. */
     fun mute(on: Boolean) { made?.volume = if (on) 0f else 1f }
 

@@ -35,6 +35,8 @@ import nl.boschtv.tv.data.sport.MatchAlerts
 import nl.boschtv.tv.data.sport.MatchAlerts.Change
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.Goal
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** "AZ 1 – 0 STU": the score of a match as an alert writes it; the session's name for F1. */
 fun scoreLine(e: SportEvent): String {
@@ -124,12 +126,42 @@ private fun OkHint(label: String) {
  * else its channel. From any screen; a film or series keeps its place.
  */
 fun openNotice(ctx: android.content.Context, event: String?, moment: String?, channel: nl.boschtv.tv.data.LiveChannel) {
-    if (event != null && moment != null && channel.archive) nl.boschtv.tv.player.Playback.liveMoment(ctx, channel.main.id, event, moment)
+    // A goal or card: fetched while you stay where you are, then played full screen (Back: back here).
+    if (event != null && moment != null && channel.archive) nl.boschtv.tv.player.Replays.start(ctx, event, moment, channel)
     else nl.boschtv.tv.player.Playback.live(ctx, channel.main.id)
+}
+
+/**
+ * A replay being fetched ([nl.boschtv.tv.player.Replays]): a small card in the corner, as the alerts; Back
+ * cancels it. Or that it could not be fetched, for a few seconds.
+ */
+@Composable
+fun ReplayCard(top: Boolean = false) {
+    val f = nl.boschtv.tv.player.Replays.state.collectAsState().value ?: return
+    Box(Modifier.fillMaxSize(), contentAlignment = if (top) Alignment.TopEnd else Alignment.BottomEnd) {
+        Row(Modifier.padding(28.dp).widthIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(Ink.Bg.copy(alpha = 0.92f))
+            .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!f.failed) {
+                val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "fetch").animateFloat(0.3f, 1f,
+                    androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(600), androidx.compose.animation.core.RepeatMode.Reverse), label = "fetch")
+                Box(Modifier.size(10.dp).graphicsLayer { alpha = pulse }.clip(androidx.compose.foundation.shape.CircleShape).background(Ink.Accent))
+            }
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (f.failed) f.label else stringResource(R.string.replay_fetching), style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!f.failed && f.label.isNotBlank()) Text(f.label, style = MaterialTheme.typography.bodySmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!f.failed) Text(stringResource(R.string.back_cancel), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, maxLines = 1)
+        }
+    }
 }
 
 /** The keys of an alert card on screen: OK opens it, Back puts it away. True when the key was the card's. */
 fun alertKey(ctx: android.content.Context, e: android.view.KeyEvent): Boolean {
+    // A replay being fetched: Back cancels it.
+    if (e.keyCode == android.view.KeyEvent.KEYCODE_BACK && nl.boschtv.tv.player.Replays.state.value?.failed == false) {
+        if (e.action == android.view.KeyEvent.ACTION_DOWN) nl.boschtv.tv.player.Replays.cancel()
+        return true
+    }
     val a = AlertOnScreen.shown.value ?: return false
     val ok = e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == android.view.KeyEvent.KEYCODE_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
     val ch = a.channel?.takeIf { a.change !is Change.FullTime && a.sure }
