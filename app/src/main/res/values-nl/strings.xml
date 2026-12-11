@@ -511,9 +511,9 @@
     <string name="alerts_stop">Meldingen uit</string>
     <string name="search_live_title">Zoeken in live tv</string>
     <string name="notifications">Meldingen</string>
-    <string name="notifications_on">Aan</string>
+    <string name="notifications_on">Ingeschakeld</string>
     <string name="notifications_none_on">Niets aan. Houd OK ingedrukt op een wedstrijd of programma op de Live TV-pagina voor meldingen of een herinnering.</string>
-    <string name="alerts_what">Aftrap, doelpunten, rode kaarten, einde</string>
+    <string name="alerts_what">Wedstrijdmeldingen: aftrap, doelpunten, rode kaarten en het einde.</string>
     <string name="reminder">Herinnering</string>
     <string name="notifications_recent">Recent</string>
     <string name="notifications_none">Nog geen meldingen.</string>

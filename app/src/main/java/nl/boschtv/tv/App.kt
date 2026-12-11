@@ -65,7 +65,12 @@ class AppContainer(private val app: Application) {
     val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
     val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
-    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope)
+    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope).apply {
+        airingName = { family, start ->
+            db.channels().airings(start, start + 1, 0L, 0L, 4000).firstOrNull { it.family == family && it.start == start }
+                ?.let { "${it.title} · ${it.channelName} · ${nl.boschtv.tv.player.dayTime(start)}" }
+        }
+    }
     val notices = nl.boschtv.tv.data.Notices(prefs, scope)
     val reminders = nl.boschtv.tv.data.Reminders(liveLibrary, live, scope, notices)
     /** The live TV player, shared by the Live TV page and the full screen. */

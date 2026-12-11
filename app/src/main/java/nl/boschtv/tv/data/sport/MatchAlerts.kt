@@ -44,6 +44,11 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
     /** What each alert that is on is called ("Elche - Sevilla · Ziggo Sport 2 · 21:00"), for the list of them. */
     val names: StateFlow<Map<String, String>> = _names
+    private val _matchOf = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Today's match each alert is for (scoreboard id): one match switched on twice (its tile, its airing) is one line. */
+    val matchOf: StateFlow<Map<String, String>> = _matchOf
+    /** The guide's name for an airing ("Heracles - Ajax · ESPN 1 · Sat 20:00"), for an alert of a match not today. */
+    var airingName: (suspend (family: String, start: Long) -> String?)? = null
 
     private val lock = Mutex()
     private val last = HashMap<String, SportEvent>()
@@ -55,6 +60,37 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
             _names.value = parseNames(prefs.alertNames()).filterKeys { it in _on.value }
         }
         watch()
+        // Alerts switched on before they had names (2.25.5): named from the scoreboard and the guide.
+        if (_on.value.keys.any { _names.value[it].isNullOrBlank() }) runCatching { fillNames() }
+    }
+
+    /**
+     * Names every alert that has none ("Elche - Sevilla · Ziggo Sport 2 · 21:00") and notes which of today's
+     * matches each is for. [today] when it was just read; else it is read now.
+     */
+    suspend fun fillNames(today: List<LiveSport.Match>? = null) {
+        val keys = _on.value.keys
+        if (keys.isEmpty()) return
+        val list = today ?: runCatching { sport.today() }.getOrNull().orEmpty()
+        val found = HashMap<String, String>()
+        val of = HashMap<String, String>()
+        for (m in list) for (k in keysOf(m)) if (k in keys) {
+            of[k] = m.event.id
+            val ch = m.versions.firstOrNull { k == key(it.channel.family, it.start) } ?: m.versions.firstOrNull()
+            found[k] = listOfNotNull(m.event.title, ch?.channel?.name, nl.boschtv.tv.player.hm(m.event.start)).joinToString(" · ")
+        }
+        for (k in keys) if (k !in found && _names.value[k].isNullOrBlank() && k.startsWith("a:")) {
+            val family = k.removePrefix("a:").substringBeforeLast('|')
+            val start = k.substringAfterLast('|').toLongOrNull() ?: continue
+            runCatching { airingName?.invoke(family, start) }.getOrNull()?.let { found[k] = it }
+        }
+        _matchOf.value = of
+        lock.withLock {
+            val missing = found.filterKeys { _names.value[it].isNullOrBlank() && it in _on.value }
+            if (missing.isEmpty()) return@withLock
+            _names.value = _names.value + missing
+            saveNames()
+        }
     }
 
     /** On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. */
@@ -72,6 +108,10 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         _on.value = map
         _names.value = _names.value.filterKeys { it in map }
         prefs.saveMatchAlerts(map.entries.joinToString("\n") { "${it.key}@${it.value}" })
+        saveNames()
+    }
+
+    private suspend fun saveNames() {
         prefs.saveAlertNames(_names.value.entries.joinToString("\n") { "${it.key}\t${it.value.replace('\n', ' ').replace('\t', ' ')}" })
     }
 
@@ -107,6 +147,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
             val keep = map.filter { (key, until) -> until > now && key !in done }
             if (keep.size != map.size) set(keep)
         }
+        fillNames(today)
     }
 
     companion object {

@@ -138,7 +138,11 @@ fun NotificationsPanel(onDone: () -> Unit, onOpen: (nl.boschtv.tv.data.Notices.N
     // What was on when the panel opened stays in the list, ticked or not, so a line switched off by mistake
     // is switched on again with the same OK.
     val alertsAtOpen = remember { alertsOn }
-    val namesAtOpen = remember { names }
+    // Names stay once seen: a line switched off keeps its name.
+    val shownNames = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    LaunchedEffect(names) { shownNames.putAll(names) }
+    LaunchedEffect(Unit) { runCatching { c.alerts.fillNames() } }
+    val matchOf by c.alerts.matchOf.collectAsState()
     val remindersAtOpen by produceState<List<ReminderEntity>?>(null) { value = c.liveLibrary.reminded().sortedBy { it.start } }
     val reminders by produceState<List<ReminderEntity>>(emptyList(), version) { value = c.liveLibrary.reminded() }
     val snap by produceState<nl.boschtv.tv.data.LiveChannels.Snapshot?>(null) { value = c.live.snapshot() }
@@ -146,17 +150,24 @@ fun NotificationsPanel(onDone: () -> Unit, onOpen: (nl.boschtv.tv.data.Notices.N
 
     SidePanel(stringResource(R.string.notifications), onDone, first = first, ready = remindersAtOpen != null) {
         panelHeading(Texts.get(R.string.notifications_on))
+        // One line per match: a match switched on from its tile and from its airing has two keys.
         val alertLines = alertsAtOpen.entries.sortedBy { nl.boschtv.tv.data.sport.MatchAlerts.soonest(mapOf(it.key to it.value)) }
+            .groupBy { matchOf[it.key] ?: it.key }.values.toList()
         val reminderLines = remindersAtOpen.orEmpty()
         if (alertLines.isEmpty() && reminderLines.isEmpty()) panelNote(Texts.get(R.string.notifications_none_on))
+        if (alertLines.isNotEmpty()) panelNote(Texts.get(R.string.alerts_what))
         var firstDone = false
-        alertLines.forEach { (key, until) ->
+        alertLines.forEach { group ->
             val isFirst = !firstDone.also { firstDone = true }
-            item(key = "a/$key") {
-                ChoiceRow(namesAtOpen[key] ?: names[key] ?: stringResource(R.string.alerts_for_match), key in alertsOn,
-                    { scope.launch { c.alerts.toggle(key, until, name = namesAtOpen[key]) } },
-                    if (isFirst) Modifier.focusRequester(first) else Modifier, icon = Sym.Notifications.vector(key in alertsOn),
-                    detail = stringResource(R.string.alerts_what))
+            val keys = group.map { it.key }
+            item(key = "a/${keys.first()}") {
+                val on = keys.any { it in alertsOn }
+                // "Elche - Sevilla" with "Ziggo Sport 2 · 21:00" below it.
+                val name = keys.firstNotNullOfOrNull { shownNames[it]?.takeIf(String::isNotBlank) }
+                ChoiceRow(name?.substringBefore(" · ") ?: stringResource(R.string.alerts_for_match), on,
+                    { scope.launch { group.forEach { (k, until) -> if ((k in c.alerts.on.value) == on) c.alerts.toggle(k, until, name = shownNames[k]) } } },
+                    if (isFirst) Modifier.focusRequester(first) else Modifier, icon = Sym.Notifications.vector(on),
+                    detail = name?.substringAfter(" · ", "")?.ifBlank { null })
             }
         }
         reminderLines.forEach { r ->
