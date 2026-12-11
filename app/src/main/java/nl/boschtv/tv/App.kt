@@ -66,6 +66,7 @@ class AppContainer(private val app: Application) {
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live) }
     val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
     val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope)
+    val reminders = nl.boschtv.tv.data.Reminders(liveLibrary, live, scope)
     /** The live TV player, shared by the Live TV page and the full screen. */
     val liveSession by lazy { nl.boschtv.tv.player.LiveSession(this) }
     val sync = SyncManager(db, client, prefs) { catalog.invalidate(); live.invalidate() }
@@ -232,6 +233,7 @@ class App : Application(), ImageLoaderFactory {
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
         container.alerts.start()
+        container.reminders.start()
         nl.boschtv.tv.system.UpdateWorker.schedule(this)
         // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

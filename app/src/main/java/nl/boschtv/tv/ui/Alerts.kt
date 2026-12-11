@@ -97,3 +97,44 @@ fun AlertToast() {
         }
     }
 }
+
+
+/**
+ * A reminder that is due ("Remind me"): a small card bottom right, as the alerts, on every screen. It takes no
+ * focus; the screen sends OK (watch now) and Back (put away) to [nl.boschtv.tv.data.Reminders] while it shows.
+ */
+@Composable
+fun ReminderCard(modifier: Modifier = Modifier) {
+    val c = rememberContainer()
+    val d = c.reminders.due.collectAsState().value ?: return
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+        Row(Modifier.padding(40.dp).widthIn(max = 620.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bg.copy(alpha = 0.92f))
+            .padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            d.channel.logo?.takeIf { it.isNotBlank() }?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 30.dp)) }
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.reminder_now, nl.boschtv.tv.player.hm(d.reminder.start)).uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+                Text(d.reminder.title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.channel.name, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("OK", style = MaterialTheme.typography.labelMedium, color = Ink.Bg,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Text).padding(horizontal = 7.dp, vertical = 2.dp))
+                Text(stringResource(R.string.watch_now), style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * The keys of a due reminder, for a screen's own key handling: OK watches it ([watch]), Back puts it away.
+ * True when the key was the reminder's.
+ */
+fun reminderKey(c: nl.boschtv.tv.AppContainer, e: android.view.KeyEvent, watch: (nl.boschtv.tv.data.LiveChannel) -> Unit): Boolean {
+    val d = c.reminders.due.value ?: return false
+    val ok = e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == android.view.KeyEvent.KEYCODE_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+    return when {
+        ok -> { if (e.action == android.view.KeyEvent.ACTION_UP) { c.reminders.done(); watch(d.channel) }; true }
+        e.keyCode == android.view.KeyEvent.KEYCODE_BACK -> { if (e.action == android.view.KeyEvent.ACTION_DOWN) c.reminders.done(); true }
+        else -> false
+    }
+}
