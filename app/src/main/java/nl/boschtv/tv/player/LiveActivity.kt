@@ -793,7 +793,7 @@ class LiveActivity : ComponentActivity() {
         ) {
             // Every page: its icon, its name, and the channel with what is on it.
             val about = listOfNotNull(ch?.name, s.programmes.getOrNull(0)?.title).joinToString(" · ")
-            fun title(text: String, icon: Sym) = item { PanelHeader(text, about, icon.vector(true)) }
+            fun title(text: String, @Suppress("UNUSED_PARAMETER") icon: Sym) = item { PanelHeader(text, about) }
             when (ui.page) {
                 SettingsPage.MAIN -> {
                     title(Texts.get(R.string.settings), Sym.Settings)

@@ -94,7 +94,7 @@ fun SidePanel(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            item { PanelHeader(title, subtitle, icon?.vector(true)) }
+            item { PanelHeader(title, subtitle) }
             content()
         }
     }

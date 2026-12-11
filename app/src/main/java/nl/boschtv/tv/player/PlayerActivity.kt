@@ -1047,14 +1047,13 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
         fun section(title: Int, all: List<TrackOption>, open: Boolean, onOpen: () -> Unit, top: Boolean, focusFirst: Boolean) {
             if (all.isEmpty()) return
             val shown = all.filter { open || !it.folded || it.selected }
-            val icon = when (title) { R.string.version -> Sym.Hd; R.string.subtitles -> Sym.Subtitles; else -> Sym.Audio }
-            item { PanelHeader(stringResource(title), icon = icon.vector(true), modifier = Modifier.padding(top = if (top) 0.dp else 14.dp)) }
+            item { if (top) PanelHeader(stringResource(title)) else nl.boschtv.tv.ui.PanelSection(stringResource(title), Modifier.padding(top = 6.dp)) }
             items(shown.size) { i ->
                 val o = shown[i]
                 ChoiceRow(o.label, o.selected, { o.select(); ui.tracksOpen = false }, if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier, detail = o.detail)
             }
             val hidden = all.size - shown.size
-            if (hidden > 0) item { ChoiceRow(stringResource(R.string.more_languages, hidden), false, onOpen, icon = Sym.ExpandMore.vector()) }
+            if (hidden > 0) item { ChoiceRow(stringResource(R.string.more_languages, hidden), false, onOpen, opens = true) }
         }
         val hasVersions = ui.versions.size > 1
         if (hasVersions) section(R.string.version, ui.versions, true, {}, top = true, focusFirst = true)
