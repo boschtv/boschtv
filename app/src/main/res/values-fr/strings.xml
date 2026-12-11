@@ -529,4 +529,6 @@
     <string name="replay_fetching">Chargement du replay…</string>
     <string name="back_cancel">Retour : annuler</string>
     <string name="clip_keys_back">◀ ▶ 10 s · OK pause · Retour</string>
+    <string name="more_info">Plus d’infos</string>
+    <string name="remove_from_continue">Retirer de « Continuer à regarder »</string>
 </resources>

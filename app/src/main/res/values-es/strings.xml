@@ -529,4 +529,6 @@
     <string name="replay_fetching">Cargando la repetición…</string>
     <string name="back_cancel">Atrás: cancelar</string>
     <string name="clip_keys_back">◀ ▶ 10 s · OK pausa · Atrás</string>
+    <string name="more_info">Más información</string>
+    <string name="remove_from_continue">Quitar de Seguir viendo</string>
 </resources>

@@ -330,6 +330,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 }
             }
         }
+        nl.boschtv.tv.ui.CardMenuHost(nav)
         nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
         nl.boschtv.tv.ui.ReplayCard()
