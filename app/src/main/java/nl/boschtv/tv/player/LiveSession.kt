@@ -47,9 +47,15 @@ data class StreamStats(
     val bitrate: Long, val buffered: Long, val stalls: Int,
 )
 
-/** A clip of a goal or a card starts this long before it (the broadcast runs a little behind ESPN's clock) and ends this long after. */
-const val CLIP_BEFORE_MS = 20_000L
-const val CLIP_AFTER_MS = 25_000L
+/**
+ * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
+ * (broadcast, then the provider's own restream), and the provider's catch-up has it at that later time.
+ * A clip of 20 s before to 25 s after the goal by ESPN's clock showed the chance before it, not the goal.
+ */
+const val CLIP_LAG_MS = 30_000L
+/** A clip starts this long before the moment as it is on TV, and ends this long after. */
+const val CLIP_BEFORE_MS = 25_000L
+const val CLIP_AFTER_MS = 30_000L
 /** Failed clip requests after which a run of clips stops asking the provider. */
 const val CLIP_MISSES = 3
 
@@ -392,6 +398,7 @@ class LiveSession(private val c: AppContainer) {
      */
     fun playClip(at: Long, label: String, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): Boolean {
         val ch = state.current ?: return false
+        val at = at + CLIP_LAG_MS
         if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return false
         state.hint = null
         openShift(ch, at - before)
@@ -409,7 +416,9 @@ class LiveSession(private val c: AppContainer) {
      */
     suspend fun clipSources(at: Long, channel: LiveChannel? = state.current, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): List<ClipSource> {
         val ch = channel ?: return emptyList()
-        if (!ch.archive || at >= System.currentTimeMillis() - 10_000) return emptyList()
+        val at = at + CLIP_LAG_MS
+        // Catch-up has a moment once it is over on TV.
+        if (!ch.archive || at + after >= System.currentTimeMillis() - 5_000) return emptyList()
         val playing = state.version?.copy?.takeIf { it.archive && ch.family == state.current?.family }
         val copies = (listOfNotNull(playing) + ch.copies.filter { it.archive }).distinctBy { it.id }
         val from = at - before
@@ -444,6 +453,19 @@ class LiveSession(private val c: AppContainer) {
 
     /** The programme's sound off while a clip plays over it. */
     fun mute(on: Boolean) { made?.volume = if (on) 0f else 1f }
+
+    /**
+     * The programme's picture off (a clip plays): its video decoder is let go, so the clip gets the box's
+     * hardware one. A box has one, and a second picture on the software decoder stutters. The programme
+     * itself goes on (live stays live), without sound and picture until the clip is closed.
+     */
+    fun picture(on: Boolean) {
+        val p = made ?: return
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !on).build()
+    }
+
+    /** When a moment at [at] (ESPN's clock) will be in catch-up, whole. */
+    fun clipReadyAt(at: Long, after: Long = CLIP_AFTER_MS): Long = at + CLIP_LAG_MS + after + 5_000
 
     /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
     fun skip(ms: Long) {

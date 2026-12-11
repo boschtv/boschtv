@@ -13,7 +13,7 @@ import nl.boschtv.tv.data.db.ReminderEntity
  * on (a film, a series, live TV, any page) instead of waiting until the main screens are back. [due] is the
  * one to show now: a small card in the corner, OK watches, Back puts it away; after a minute it goes by itself.
  */
-class Reminders(private val library: LiveLibrary, private val live: LiveChannels, private val scope: CoroutineScope) {
+class Reminders(private val library: LiveLibrary, private val live: LiveChannels, private val scope: CoroutineScope, private val notices: Notices) {
     data class Due(val reminder: ReminderEntity, val channel: LiveChannel)
 
     private val _due = MutableStateFlow<Due?>(null)
@@ -33,6 +33,7 @@ class Reminders(private val library: LiveLibrary, private val live: LiveChannels
         if (ch == null) { library.dismissReminder(r); return }
         val d = Due(r, ch)
         _due.value = d
+        notices.add(r.title, listOf(ch.name, nl.boschtv.tv.player.hm(r.start)).joinToString(" · "), ch.family)
         hide?.cancel()
         hide = scope.launch { delay(SHOWN_MS); if (_due.value === d) done() }
     }

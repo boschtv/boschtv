@@ -479,7 +479,7 @@
     <string name="replay_badge">REPETICIÓN</string>
     <string name="clip_back_live">Luego vuelve al directo · Atrás: directo ya</string>
     <string name="clip_keys">▲ más grande · OK pantalla completa · Atrás cerrar</string>
-    <string name="clip_keys_full">En pausa · OK ventana · Atrás cerrar</string>
+    <string name="clip_keys_full">◀ ▶ 10 s · OK pausa · Atrás: volver al canal</string>
     <string name="clip_fetching">Cargando %1$s…</string>
     <string name="moments">Momentos</string>
     <string name="moments_detail">Goles y tarjetas en tus canales con repetición. No se descarga nada hasta que elijas uno.</string>
@@ -510,4 +510,19 @@
     <string name="alerts_for_match">Avisos de este partido</string>
     <string name="alerts_stop">Quitar avisos</string>
     <string name="search_live_title">Buscar en la TV en directo</string>
+    <string name="notifications">Notificaciones</string>
+    <string name="notifications_on">Activadas</string>
+    <string name="notifications_none_on">Nada activado. Mantén pulsado OK sobre un partido o un programa en la página de TV en directo para recibir alertas o un recordatorio.</string>
+    <string name="alerts_what">Inicio, goles, tarjetas rojas, final</string>
+    <string name="reminder">Recordatorio</string>
+    <string name="notifications_recent">Recientes</string>
+    <string name="notifications_none">Aún no hay notificaciones.</string>
+    <string name="notifications_clear">Borrar la lista</string>
+    <string name="yesterday_at">Ayer %1$s</string>
+    <string name="favorite_channel">Canal favorito</string>
+    <string name="all_seasons">Todas las temporadas</string>
+    <plurals name="n_episodes"><item quantity="one">%d episodio</item><item quantity="other">%d episodios</item></plurals>
+    <string name="channel_unsure">Canal no seguro</string>
+    <string name="channel_unsure_long">La guía solo indica la liga, no qué canal emite este partido. Prueba estos canales.</string>
+    <string name="switching_show">Salta entre todos los partidos</string>
 </resources>

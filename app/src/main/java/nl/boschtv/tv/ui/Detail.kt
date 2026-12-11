@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +88,11 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     var season by remember(key) { mutableIntStateOf(-1) }
     /** A season chosen with the remote stays; until then the page follows the episode list as it comes in. */
     var seasonPicked by remember(key) { mutableStateOf(false) }
+    /** All seasons as a list, for a series with many of them. */
+    var seasonList by remember(key) { mutableStateOf(false) }
+    val seasonTab = remember { FocusRequester() }
+    // The year each season was first shown, where the provider says.
+    val seasonYears = remember(episodes) { episodes.filter { it.airedYear > 0 }.groupBy { it.season }.mapValues { (_, l) -> l.minOf { it.airedYear } } }
     /** Episodes added lately (a new season): marked NEW, and the page opens on their season. */
     val fresh = remember(episodes) { nl.boschtv.tv.data.newEpisodes(episodes) }
     val playFocus = remember { FocusRequester() }
@@ -243,12 +249,46 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             if (episodes.isNotEmpty()) {
                 val seasons = episodes.map { it.season }.distinct().sorted()
                 item("seasons") {
-                    LazyRow(Modifier.padding(top = 4.dp), contentPadding = PaddingValues(horizontal = EDGE - 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // Tabs, as in the menu bar: a line under the season that is open, white only where the remote is.
-                        items(seasons, key = { it }) { s ->
-                            val isNew = episodes.any { it.season == s && it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)]?.finished != true }
-                            NavItem(stringResource(R.string.season_n, s), s == season, dot = isNew) { season = s; seasonPicked = true }
+                    // Many seasons (South Park has 26): "All seasons" first opens them as a list, and the row goes
+                    // round, so Left on the first season reaches the last one.
+                    val many = seasons.size > 6
+                    val tabs = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val firstTab = remember { FocusRequester() }
+                    val lastTab = remember { FocusRequester() }
+                    val count = seasons.size + if (many) 1 else 0
+                    fun around(toEnd: Boolean) = scope.launch {
+                        tabs.scrollToItem(if (toEnd) count - 1 else 0); delay(60)
+                        runCatching { (if (toEnd) lastTab else firstTab).requestFocus() }
+                    }
+                    LazyRow(Modifier.padding(top = 4.dp), state = tabs, contentPadding = PaddingValues(horizontal = EDGE - 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (many) item("all") {
+                            NavItem(stringResource(R.string.all_seasons), false, Sym.List, modifier = Modifier.focusRequester(firstTab)
+                                .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { around(true); true } else false }) { seasonList = true }
                         }
+                        // Tabs, as in the menu bar: a line under the season that is open, white only where the remote is.
+                        itemsIndexed(seasons, key = { _, s -> s }) { i, s ->
+                            val isNew = episodes.any { it.season == s && it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)]?.finished != true }
+                            val first = i == 0 && !many
+                            val last = i == seasons.lastIndex
+                            val m = Modifier.then(if (first) Modifier.focusRequester(firstTab) else Modifier).then(if (last) Modifier.focusRequester(lastTab) else Modifier)
+                                .then(if (s == season) Modifier.focusRequester(seasonTab) else Modifier)
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when {
+                                        first && e.key == Key.DirectionLeft -> { around(true); true }
+                                        last && e.key == Key.DirectionRight -> { around(false); true }
+                                        else -> false
+                                    }
+                                }
+                            NavItem(seasonLabel(s, seasonYears[s]), s == season, dot = isNew, modifier = m) { season = s; seasonPicked = true }
+                        }
+                    }
+                    // The season chosen in the list: the row shows it, with the remote on it.
+                    LaunchedEffect(seasonList) {
+                        if (seasonList) return@LaunchedEffect
+                        val i = seasons.indexOf(season)
+                        if (i < 0 || !seasonPicked) return@LaunchedEffect
+                        tabs.scrollToItem((i + if (many) 1 else 0)); delay(60); runCatching { seasonTab.requestFocus() }
                     }
                 }
                 item("episodes") {
@@ -317,5 +357,27 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             } } }
         }
         }
+        if (seasonList) {
+            val seasons = episodes.map { it.season }.distinct().sorted()
+            val first = remember { FocusRequester() }
+            val last = remember { FocusRequester() }
+            val top = remember { FocusRequester() }
+            SidePanel(androidx.compose.ui.res.pluralStringResource(R.plurals.n_seasons, seasons.size, seasons.size), { seasonList = false }, first = first,
+                startAt = seasons.indexOf(season).coerceAtLeast(0), top = top, last = last) {
+                itemsIndexed(seasons) { i, s ->
+                    val n = episodes.count { it.season == s }
+                    // The open season takes the focus; Up on the first goes to the last and back round.
+                    ChoiceRow(stringResource(R.string.season_n, s), s == season, { season = s; seasonPicked = true; seasonList = false },
+                        Modifier.then(if (s == season) Modifier.focusRequester(first) else Modifier).then(if (i == seasons.lastIndex) Modifier.focusRequester(last) else Modifier)
+                            .then(if (i == 0) Modifier.focusRequester(top) else Modifier),
+                        detail = listOfNotNull(seasonYears[s]?.toString(), androidx.compose.ui.res.pluralStringResource(R.plurals.n_episodes, n, n)).joinToString(" · "))
+                }
+            }
+        }
     }
 }
+
+/** "Season 5 · 2001", or "Season 5" when the year is not known. */
+@Composable
+private fun seasonLabel(season: Int, year: Int?): String =
+    stringResource(R.string.season_n, season) + (year?.let { " · $it" } ?: "")

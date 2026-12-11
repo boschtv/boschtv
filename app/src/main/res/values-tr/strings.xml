@@ -479,7 +479,7 @@
     <string name="replay_badge">TEKRAR</string>
     <string name="clip_back_live">Sonra canlıya döner · Geri: hemen canlı</string>
     <string name="clip_keys">▲ büyüt · OK tam ekran · Geri kapat</string>
-    <string name="clip_keys_full">Duraklatıldı · OK pencere · Geri kapat</string>
+    <string name="clip_keys_full">◀ ▶ 10 sn · OK duraklat · Geri: kanala dön</string>
     <string name="clip_fetching">%1$s alınıyor…</string>
     <string name="moments">Anlar</string>
     <string name="moments_detail">Tekrar izlemeli kanallarındaki goller ve kartlar. Biri seçilene kadar hiçbir şey indirilmez.</string>
@@ -510,4 +510,19 @@
     <string name="alerts_for_match">Bu maç için bildirimler</string>
     <string name="alerts_stop">Bildirimleri kapat</string>
     <string name="search_live_title">Canlı TV\'de ara</string>
+    <string name="notifications">Bildirimler</string>
+    <string name="notifications_on">Açık</string>
+    <string name="notifications_none_on">Açık bir şey yok. Bildirim veya hatırlatıcı için Canlı TV sayfasında bir maç ya da programın üzerinde OK tuşunu basılı tutun.</string>
+    <string name="alerts_what">Başlangıç, goller, kırmızı kartlar, bitiş</string>
+    <string name="reminder">Hatırlatıcı</string>
+    <string name="notifications_recent">Son</string>
+    <string name="notifications_none">Henüz bildirim yok.</string>
+    <string name="notifications_clear">Listeyi temizle</string>
+    <string name="yesterday_at">Dün %1$s</string>
+    <string name="favorite_channel">Favori kanal</string>
+    <string name="all_seasons">Tüm sezonlar</string>
+    <plurals name="n_episodes"><item quantity="one">%d bölüm</item><item quantity="other">%d bölüm</item></plurals>
+    <string name="channel_unsure">Kanal belirsiz</string>
+    <string name="channel_unsure_long">Rehber yalnızca ligi gösteriyor, bu maçın hangi kanalda olduğunu değil. Bu kanalları deneyin.</string>
+    <string name="switching_show">Tüm maçlar arasında geçiş</string>
 </resources>

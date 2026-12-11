@@ -761,6 +761,8 @@ class PlayerActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // A reminder in the corner ("Remind me"): OK goes to its channel (where you were stays saved), Back puts it away.
         if (!ui.stillWatching && nl.boschtv.tv.ui.reminderKey(c, event) { ch -> Playback.live(this, ch.main.id) }) return true
+        // A match alert in the corner: OK plays the goal again (or goes to the match), Back puts it away.
+        if (!ui.stillWatching && nl.boschtv.tv.ui.alertKey(this, event)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
         unattended = 0
         if (ui.stillWatching) {
@@ -973,8 +975,9 @@ private fun VodScreen(
         if (ui.tracksOpen) TrackPanel(ui, Modifier.align(Alignment.CenterEnd))
         if (ui.stillWatching) StillWatching(ui, actions.keepWatching, onClose)
         // A match you asked alerts for: a goal, the score, also while a film plays.
-        nl.boschtv.tv.ui.AlertToast()
-        nl.boschtv.tv.ui.ReminderCard()
+        // At the top: over a film or series the subtitles are at the bottom.
+        nl.boschtv.tv.ui.AlertToast(top = true)
+        nl.boschtv.tv.ui.ReminderCard(top = true)
     }
 }
 

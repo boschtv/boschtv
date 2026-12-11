@@ -479,7 +479,7 @@
     <string name="replay_badge">REVOIR</string>
     <string name="clip_back_live">Puis retour au direct · Retour : direct maintenant</string>
     <string name="clip_keys">▲ plus grand · OK plein écran · Retour fermer</string>
-    <string name="clip_keys_full">En pause · OK fenêtre · Retour fermer</string>
+    <string name="clip_keys_full">◀ ▶ 10 s · OK pause · Retour à la chaîne</string>
     <string name="clip_fetching">Chargement de %1$s…</string>
     <string name="moments">Moments</string>
     <string name="moments_detail">Buts et cartons sur vos chaînes avec replay. Rien n\'est chargé avant que vous en choisissiez un.</string>
@@ -510,4 +510,19 @@
     <string name="alerts_for_match">Alertes pour ce match</string>
     <string name="alerts_stop">Arrêter les alertes</string>
     <string name="search_live_title">Rechercher à la TV</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_on">Activées</string>
+    <string name="notifications_none_on">Rien d\'activé. Maintenez OK sur un match ou une émission de la page TV en direct pour des alertes ou un rappel.</string>
+    <string name="alerts_what">Coup d\'envoi, buts, cartons rouges, fin</string>
+    <string name="reminder">Rappel</string>
+    <string name="notifications_recent">Récentes</string>
+    <string name="notifications_none">Aucune notification pour l\'instant.</string>
+    <string name="notifications_clear">Vider la liste</string>
+    <string name="yesterday_at">Hier %1$s</string>
+    <string name="favorite_channel">Chaîne favorite</string>
+    <string name="all_seasons">Toutes les saisons</string>
+    <plurals name="n_episodes"><item quantity="one">%d épisode</item><item quantity="other">%d épisodes</item></plurals>
+    <string name="channel_unsure">Chaîne incertaine</string>
+    <string name="channel_unsure_long">Le guide indique seulement le championnat, pas la chaîne de ce match. Essayez ces chaînes.</string>
+    <string name="switching_show">Multiplex de tous les matchs</string>
 </resources>

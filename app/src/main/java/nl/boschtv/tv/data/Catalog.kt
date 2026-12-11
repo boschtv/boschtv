@@ -292,6 +292,12 @@ class Catalog(
         val src = prefs.source()
         val root = client.obj(src, "get_series_info", "series_id" to t.sourceId.toString()) ?: return
         val out = ArrayList<EpisodeEntity>()
+        // The seasons' own air dates, for episodes that have none: [{"season_number": 5, "air_date": "2001-06-20"}].
+        val seasonYears = (root.map["seasons"] as? List<*>).orEmpty().mapNotNull { raw ->
+            val s = raw.asObj() ?: return@mapNotNull null
+            val n = s.int("season_number") ?: return@mapNotNull null
+            year(s.str("air_date"))?.let { n to it }
+        }.toMap()
         fun add(seasonHint: Int, list: Any?) {
             (list as? List<*>)?.forEach { raw ->
                 val e = raw.asObj() ?: return@forEach
@@ -305,6 +311,7 @@ class Catalog(
                     image = info?.str("movie_image") ?: info?.str("cover_big"),
                     plot = info?.str("plot")?.take(500),
                     addedTs = e.long("added") ?: airDate(info?.str("releasedate") ?: info?.str("air_date")),
+                    airedYear = year(info?.str("releasedate") ?: info?.str("air_date")) ?: seasonYears[e.int("season") ?: seasonHint] ?: 0,
                 )
             }
         }
@@ -321,6 +328,9 @@ class Catalog(
     }
 
     /** "2026-11-28" as Unix seconds (noon UTC); 0 when there is none. */
+    /** The year of a date like "2001-06-20"; null when there is none or it is nonsense. */
+    private fun year(s: String?): Int? = s?.take(4)?.toIntOrNull()?.takeIf { it in 1900..2100 }
+
     private fun airDate(s: String?): Long = runCatching { java.time.LocalDate.parse(s!!.take(10)).atTime(12, 0).toEpochSecond(java.time.ZoneOffset.UTC) }.getOrDefault(0L)
 
     /** Stream to preview a title with: the film itself, or the first episode of a series. */

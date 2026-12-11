@@ -12,7 +12,7 @@ import java.text.Normalizer
  * ("darts", "voetbal") or channel. Everything you can play: on now, still to come, and what aired on a channel
  * with catch-up. Every word typed must be found ("ajax psv" finds "PSV - Ajax").
  */
-class LiveSearch(private val db: AppDatabase, private val live: LiveChannels) {
+class LiveSearch(private val db: AppDatabase, private val live: LiveChannels, private val sport: nl.boschtv.tv.data.sport.LiveSport? = null) {
 
     data class Hit(val channel: LiveChannel, val airing: Airing)
 
@@ -39,10 +39,21 @@ class LiveSearch(private val db: AppDatabase, private val live: LiveChannels) {
             Hit(ch, a)
         }.distinctBy { it.airing.title.lowercase() to it.airing.start }
 
-        val coming = hits(db.channels().searchAirings(q, now, now + 8 * DAY, exclude, false, 800))
+        // Today's matches by their clubs: a guide that names only the league ("Keuken Kampioen Divisie") still finds them.
+        val matches = runCatching { sport?.today(now) }.getOrNull().orEmpty().filter { m ->
+            val e = m.event
+            m.over.not() && all(words, fold(listOfNotNull(e.title, e.leagueName, e.home?.name, e.away?.name).plus(e.home?.aliases.orEmpty()).plus(e.away?.aliases.orEmpty()).joinToString(" ")))
+        }.flatMap { m ->
+            m.versions.map { v ->
+                Hit(v.channel, Airing(v.channel.main.id, v.channel.name, v.channel.logo, v.channel.family, m.event.start, maxOf(v.stop, m.event.start + 2 * 3_600_000L),
+                    m.event.title, null, listOfNotNull(m.event.leagueName, if (v.guess) nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.channel_unsure) else null).joinToString(" · "),
+                    null, GuideGenre.SPORT, null, null, null))
+            }
+        }
+        val coming = matches + hits(db.channels().searchAirings(q, now, now + 8 * DAY, exclude, false, 800))
         val onNow = coming.filter { it.airing.start <= now }.sortedBy { it.channel.number }.take(30)
         // Each show once, at its next time (its page lists the others): a studio on every two hours fills no list.
-        val later = coming.filter { it.airing.start > now }.distinctBy { it.airing.title.lowercase() }.take(40)
+        val later = coming.filter { it.airing.start > now }.distinctBy { it.airing.title.lowercase() + if (it in matches) it.channel.family else "" }.take(40)
         // Aired, and still there: a channel with catch-up, within the days it keeps.
         val again = hits(db.channels().searchAirings(q, now - 7 * DAY, now, exclude, true, 400))
             .filter { h -> h.airing.stop <= now && h.channel.archive &&

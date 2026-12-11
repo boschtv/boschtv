@@ -480,7 +480,7 @@
     <string name="replay_badge">REPLAY</string>
     <string name="clip_back_live">Back to live when it ends · Back: live now</string>
     <string name="clip_keys">▲ bigger · OK full screen · Back close</string>
-    <string name="clip_keys_full">Paused · OK window · Back close</string>
+    <string name="clip_keys_full">◀ ▶ 10 s · OK pause · Back to the channel</string>
     <string name="clip_fetching">Fetching %1$s…</string>
     <string name="moments">Moments</string>
     <string name="moments_detail">Goals and cards on your channels with catch-up. Nothing is fetched until you pick one.</string>
@@ -511,4 +511,19 @@
     <string name="alerts_for_match">Alerts for this match</string>
     <string name="alerts_stop">Stop alerts</string>
     <string name="search_live_title">Search live TV</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_on">Switched on</string>
+    <string name="notifications_none_on">Nothing switched on. Hold OK on a match or a show on the Live TV page for alerts or a reminder.</string>
+    <string name="alerts_what">Kick-off, goals, red cards, the end</string>
+    <string name="reminder">Reminder</string>
+    <string name="notifications_recent">Recent</string>
+    <string name="notifications_none">No notifications yet.</string>
+    <string name="notifications_clear">Clear the list</string>
+    <string name="yesterday_at">Yesterday %1$s</string>
+    <string name="favorite_channel">Favorite channel</string>
+    <string name="all_seasons">All seasons</string>
+    <plurals name="n_episodes"><item quantity="one">%d episode</item><item quantity="other">%d episodes</item></plurals>
+    <string name="channel_unsure">Channel not sure</string>
+    <string name="channel_unsure_long">The guide only names the league, not which channel shows this match. Try these channels.</string>
+    <string name="switching_show">Switches between all matches</string>
 </resources>

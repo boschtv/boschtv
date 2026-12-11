@@ -44,6 +44,11 @@ class Prefs(private val context: Context) {
         val LAST_CHANNEL = longPreferencesKey("last_channel")
         /** Matches with alerts on: "<ESPN id>@<until, ms>", one per line. */
         val MATCH_ALERTS = stringPreferencesKey("match_alerts")
+        /** What each of those is called, for the list of what is on: "<key>\t<name>", one per line. */
+        val ALERT_NAMES = stringPreferencesKey("alert_names")
+        /** The notifications of the last days (alerts, reminders), newest first; see Notices. */
+        val NOTICES = stringPreferencesKey("notices")
+        val NOTICES_SEEN = longPreferencesKey("notices_seen")
         val LAST_GROUP = stringPreferencesKey("last_group")
         // "live_ext" held "m3u8" for everyone before TS became the first choice: read under a new name, so that old value goes.
         val LIVE_EXT = stringPreferencesKey("live_format")
@@ -227,6 +232,11 @@ class Prefs(private val context: Context) {
 
     suspend fun matchAlerts(): String = context.store.data.first()[K.MATCH_ALERTS].orEmpty()
     suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }
+    suspend fun alertNames(): String = context.store.data.first()[K.ALERT_NAMES].orEmpty()
+    suspend fun saveAlertNames(v: String) = context.store.edit { it[K.ALERT_NAMES] = v }
+    suspend fun notices(): String = context.store.data.first()[K.NOTICES].orEmpty()
+    suspend fun noticesSeen(): Long = context.store.data.first()[K.NOTICES_SEEN] ?: 0L
+    suspend fun saveNotices(v: String, seen: Long) = context.store.edit { it[K.NOTICES] = v; it[K.NOTICES_SEEN] = seen }
     suspend fun lastGuide(): Long = context.store.data.first()[K.LAST_GUIDE] ?: 0L
     suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
     /** The guide download was cut off because something started playing: it is due again. */

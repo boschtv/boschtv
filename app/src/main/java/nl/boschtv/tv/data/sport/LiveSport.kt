@@ -16,8 +16,11 @@ import nl.boschtv.tv.data.db.AppDatabase
  * channel banner come from.
  */
 class LiveSport(private val espn: Espn, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs) {
-    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long)
+    /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
+    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false)
     data class Match(val event: SportEvent, val versions: List<Version>) {
+        /** Which channel shows it is not known for sure: the tile says so, and OK offers them all. */
+        val unsure: Boolean get() = versions.any { it.guess }
         /** The channel to watch it on: the first in the viewer's language that is on air. */
         val best: Version get() = versions.first()
         /** Over: what its channels show now is something else. */
@@ -121,12 +124,14 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
             GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, country(a.family, content.home), a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
         }
         val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.locale.substringBefore('-')
-        val versions = MatchFinder.find(events, guide, viewer)
+        val named = MatchFinder.find(events, guide, viewer)
+        // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
+        val versions = named + MatchFinder.round(events, guide, named, viewer)
         android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
         return events.mapNotNull { e ->
             val list = versions[e.id].orEmpty().mapNotNull { v ->
                 val ch = snap.byFamily[v.channelKey] ?: v.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
-                Version(ch, v.language, v.start, v.stop)
+                Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
             }.distinctBy { it.channel.family }
             if (list.isEmpty()) null else Match(e, list)
         }

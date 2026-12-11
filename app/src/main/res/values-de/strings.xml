@@ -479,7 +479,7 @@
     <string name="replay_badge">WIEDERHOLUNG</string>
     <string name="clip_back_live">Danach wieder live · Zurück: jetzt live</string>
     <string name="clip_keys">▲ größer · OK Vollbild · Zurück schließen</string>
-    <string name="clip_keys_full">Pausiert · OK Fenster · Zurück schließen</string>
+    <string name="clip_keys_full">◀ ▶ 10 s · OK Pause · Zurück zum Sender</string>
     <string name="clip_fetching">%1$s wird geladen…</string>
     <string name="moments">Momente</string>
     <string name="moments_detail">Tore und Karten auf deinen Sendern mit Replay. Geladen wird erst, wenn du eins wählst.</string>
@@ -510,4 +510,19 @@
     <string name="alerts_for_match">Benachrichtigungen für dieses Spiel</string>
     <string name="alerts_stop">Benachrichtigungen aus</string>
     <string name="search_live_title">Live-TV durchsuchen</string>
+    <string name="notifications">Benachrichtigungen</string>
+    <string name="notifications_on">Eingeschaltet</string>
+    <string name="notifications_none_on">Nichts eingeschaltet. Halte OK auf einem Spiel oder einer Sendung auf der Live-TV-Seite gedrückt, um Benachrichtigungen oder eine Erinnerung zu erhalten.</string>
+    <string name="alerts_what">Anpfiff, Tore, Rote Karten, Abpfiff</string>
+    <string name="reminder">Erinnerung</string>
+    <string name="notifications_recent">Neueste</string>
+    <string name="notifications_none">Noch keine Benachrichtigungen.</string>
+    <string name="notifications_clear">Liste leeren</string>
+    <string name="yesterday_at">Gestern %1$s</string>
+    <string name="favorite_channel">Lieblingssender</string>
+    <string name="all_seasons">Alle Staffeln</string>
+    <plurals name="n_episodes"><item quantity="one">%d Folge</item><item quantity="other">%d Folgen</item></plurals>
+    <string name="channel_unsure">Sender unsicher</string>
+    <string name="channel_unsure_long">Der Guide nennt nur die Liga, nicht den Sender dieses Spiels. Probiere diese Sender.</string>
+    <string name="switching_show">Konferenz aller Spiele</string>
 </resources>

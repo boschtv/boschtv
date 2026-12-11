@@ -479,7 +479,7 @@
     <string name="replay_badge">HERHALING</string>
     <string name="clip_back_live">Daarna weer live · Terug: nu live</string>
     <string name="clip_keys">▲ groter · OK volledig scherm · Terug sluiten</string>
-    <string name="clip_keys_full">Gepauzeerd · OK venster · Terug sluiten</string>
+    <string name="clip_keys_full">◀ ▶ 10 s · OK pauze · Terug naar de zender</string>
     <string name="clip_fetching">%1$s ophalen…</string>
     <string name="moments">Momenten</string>
     <string name="moments_detail">Doelpunten en kaarten op je zenders met terugkijken. Er wordt pas iets opgehaald als je er een kiest.</string>
@@ -510,4 +510,19 @@
     <string name="alerts_for_match">Meldingen voor deze wedstrijd</string>
     <string name="alerts_stop">Meldingen uit</string>
     <string name="search_live_title">Zoeken in live tv</string>
+    <string name="notifications">Meldingen</string>
+    <string name="notifications_on">Aan</string>
+    <string name="notifications_none_on">Niets aan. Houd OK ingedrukt op een wedstrijd of programma op de Live TV-pagina voor meldingen of een herinnering.</string>
+    <string name="alerts_what">Aftrap, doelpunten, rode kaarten, einde</string>
+    <string name="reminder">Herinnering</string>
+    <string name="notifications_recent">Recent</string>
+    <string name="notifications_none">Nog geen meldingen.</string>
+    <string name="notifications_clear">Lijst wissen</string>
+    <string name="yesterday_at">Gisteren %1$s</string>
+    <string name="favorite_channel">Favoriete zender</string>
+    <string name="all_seasons">Alle seizoenen</string>
+    <plurals name="n_episodes"><item quantity="one">%d aflevering</item><item quantity="other">%d afleveringen</item></plurals>
+    <string name="channel_unsure">Zender onzeker</string>
+    <string name="channel_unsure_long">De gids noemt alleen de competitie, niet op welke zender deze wedstrijd is. Probeer deze zenders.</string>
+    <string name="switching_show">Schakelt tussen alle wedstrijden</string>
 </resources>
