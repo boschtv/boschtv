@@ -459,7 +459,7 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
               /** An on/off setting: a switch instead of a tick. */ toggle: Boolean? = null,
               /** Goes somewhere or opens a list: a chevron at the end. */ opens: Boolean = false,
               /** In place of [icon]: a picture of its own (a club crest). */ leading: (@Composable () -> Unit)? = null) {
-    val h = if (detail.isNullOrBlank()) 36.dp else 46.dp
+    val h = if (detail.isNullOrBlank()) 34.dp else 42.dp
     var focused by remember { mutableStateOf(false) }
     val on = toggle ?: selected
     Surface(
@@ -474,19 +474,19 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
     ) {
         Row(Modifier.fillMaxWidth().height(h).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null || icon != null) {
-                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                     if (leading != null) leading()
-                    else Icon(icon!!, contentDescription = null, modifier = Modifier.size(18.dp))
+                    else Icon(icon!!, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
                 Box(Modifier.width(12.dp))
             }
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium.let { if (on) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp).let { if (on) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else it }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // What it is underneath, smaller: "1080p · HEVC · 3.1 Mbps".
-                if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.graphicsLayer { alpha = 0.7f })
             }
-            if (!value.isNullOrBlank()) Text(value, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            if (!value.isNullOrBlank()) Text(value, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 10.dp).widthIn(max = 150.dp).clip(RoundedCornerShape(6.dp))
                     .background(if (focused) Ink.Bg.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 3.dp))
             when {
@@ -520,8 +520,8 @@ private fun PanelSwitch(on: Boolean, focused: Boolean, modifier: Modifier = Modi
 fun PanelHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier, line: Boolean = true) {
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()) {
         androidx.compose.foundation.layout.Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp), color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 14.sp), color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (line) Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).height(1.dp).background(Color.White.copy(alpha = 0.07f)))
     }
@@ -530,7 +530,7 @@ fun PanelHeader(title: String, subtitle: String? = null, modifier: Modifier = Mo
 /** A small heading between the groups of a panel. */
 @Composable
 fun PanelSection(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp), color = Ink.Muted,
+    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 1.2.sp), color = Ink.Muted,
         modifier = modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp))
 }
 
