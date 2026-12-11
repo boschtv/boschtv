@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -137,16 +138,28 @@ fun AiringHitRow(h: LiveSearch.Hit, onClick: () -> Unit, modifier: Modifier = Mo
  * at once; a programme opens its page (watch, from the start, remind me).
  */
 @Composable
-fun LiveSearchPanel(onChannel: (LiveChannel) -> Unit, onAiring: (LiveChannel, Airing) -> Unit) {
+fun LiveSearchPanel(onChannel: (LiveChannel) -> Unit, onAiring: (LiveChannel, Airing) -> Unit, covered: Boolean = false) {
     var text by remember { mutableStateOf("") }
     val firstKey = remember { FocusRequester() }
+    val results = remember { FocusRequester() }
+    var inResults by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120); runCatching { firstKey.requestFocus() } }
+    // A programme's page lay over the search and is closed: back to the result it was opened from.
+    var wasCovered by remember { mutableStateOf(covered) }
+    LaunchedEffect(covered) {
+        if (covered || !wasCovered) { wasCovered = covered; return@LaunchedEffect }
+        wasCovered = false
+        delay(60)
+        runCatching { if (inResults) results.requestFocus() else firstKey.requestFocus() }
+    }
     val hits = rememberLiveHits(text)
-    // Focus stays in here: the page underneath must not be reached by going past an edge.
+    // Focus stays in here: the page underneath must not be reached by going past an edge. While a programme's
+    // page lies over the search, the search lets go: that page has to be able to take the focus.
     Row(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg, 0.75f to Ink.Bg.copy(alpha = 0.97f), 1f to Ink.Bg.copy(alpha = 0.9f)))
-        .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().padding(top = 48.dp)) {
+        .focusProperties { if (covered) enter = { FocusRequester.Cancel } else exit = { FocusRequester.Cancel } }.focusGroup().padding(top = 48.dp)) {
         SearchKeyboard(text, { text = it }, firstKey, Modifier.width(300.dp).padding(start = 48.dp).focusRestorer { firstKey }, hint = stringResource(R.string.search_live_hint))
-        LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = 28.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().focusRequester(results).onFocusChanged { if (!covered) inResults = it.hasFocus }.focusRestorer(),
+            contentPadding = PaddingValues(start = 28.dp, end = 48.dp, top = 8.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 LiveSearch.words(text).sumOf { it.length } < 2 -> item { Text(stringResource(R.string.search_live_explain), style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }

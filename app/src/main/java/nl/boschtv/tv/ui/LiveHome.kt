@@ -446,7 +446,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         if (digits.isNotEmpty()) Text(digits, style = MaterialTheme.typography.displayLarge, color = Ink.Text,
             modifier = Modifier.align(Alignment.TopEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
         if (searching) {
-            LiveSearchPanel(onChannel = { ch -> searching = false; watch(ch) }, onAiring = { ch, a -> actions = ch to a })
+            LiveSearchPanel(onChannel = { ch -> searching = false; watch(ch) }, onAiring = { ch, a -> actions = ch to a }, covered = actions != null)
             androidx.activity.compose.BackHandler(actions == null) { searching = false }
         }
         actions?.let { (ch, a) ->

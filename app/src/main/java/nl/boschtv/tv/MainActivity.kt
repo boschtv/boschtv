@@ -259,9 +259,14 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         }
         if (k.eventTime - lastStep < gap) true else { lastStep = k.eventTime; false }
     }) {
-        // The tab stays composed underneath so its scroll position and focus survive.
+        // The tab stays composed underneath so its scroll position and focus survive. Once a page has fully
+        // come in over it, it is no longer drawn: a whole screen of pictures, fades (and a playing preview)
+        // painted every frame under a page that hides it, on a TV's small graphics chip.
         val front = layers.isEmpty() && !picker && !updating && !covered
-        Box(Modifier.fillMaxSize().gate(front)) {
+        // The pages that have finished coming in (and are not going): everything under them is hidden.
+        val opaque = remember { mutableStateListOf<Layer>() }
+        fun hiddenBelow(i: Int) = opaque.any { o -> layers.indexOf(o) > i }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(-1)) 0f else 1f }.gate(front)) {
             // Another tab comes in with a short fade, like a page opening, instead of a hard cut.
             androidx.compose.runtime.key(tab) {
             val seen = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -289,10 +294,14 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             // spot on both, so it seems to stay while the rest changes around it.
             val shown = remember(layer) { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(layer, leaving === layer) {
+                if (leaving === layer) opaque.remove(layer)
                 shown.animateTo(if (leaving === layer) 0f else 1f, tween(if (leaving === layer) LAYER_FADE_OUT else LAYER_FADE_IN))
+                // A title's page paints itself once its title is read: a moment more before the page under it goes.
+                if (leaving !== layer) { delay(300); if (layer !in opaque) opaque.add(layer) }
             }
+            androidx.compose.runtime.DisposableEffect(layer) { onDispose { opaque.remove(layer) } }
             // A title's page paints its own background, in the colour of its picture; a grid page gets the usual one.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier).gate(top)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(i)) 0f else shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier).gate(top)) {
                 val own = remember(layer) { FocusRequester() }
                 when (layer) {
                     is Layer.Detail -> DetailScreen(layer.key, nav, atEpisode = layer.atEpisode)

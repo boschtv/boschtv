@@ -100,8 +100,9 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
         }
         val previews by rememberContainer().prefs.previews.collectAsState(true to true)
         if (preview && previews.first) Preview(card, previews.second, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg, 0.34f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to bg)))
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).pictureFades(0.66f, 0.665f,
+            arrayOf(0f to bg, 0.34f to bg, 0.62f to bg.copy(alpha = 0.35f), 1f to Color.Transparent),
+            arrayOf(0f to bg.copy(alpha = 0.55f), fadeEnd * 0.26f to Color.Transparent, fadeEnd * 0.65f to Color.Transparent, fadeEnd to bg)))
 
         // While you move along a row the text fades out, and the title you stop on fades in with its
         // picture: never the previous title next to the new tile.
