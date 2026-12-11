@@ -88,9 +88,14 @@ class MainActivity : ComponentActivity() {
             BoschTheme {
                 val look by rememberContainer().prefs.look.collectAsState(nl.boschtv.tv.data.Look())
                 nl.boschtv.tv.ui.GlowTint.enabled = look.glow
-                androidx.compose.runtime.CompositionLocalProvider(nl.boschtv.tv.ui.LocalLook provides look) { Root(deepLink) { deepLink = null } }
+                // The one background under every screen. The window's own is dropped once this draws: otherwise the
+                // whole screen is painted twice for every frame, a real cost for a TV's small graphics chip.
+                Box(Modifier.fillMaxSize().background(Ink.Bg)) {
+                    androidx.compose.runtime.CompositionLocalProvider(nl.boschtv.tv.ui.LocalLook provides look) { Root(deepLink) { deepLink = null } }
+                }
             }
         }
+        window.decorView.post { window.setBackgroundDrawable(null) }
     }
 
     override fun onStart() {
@@ -242,7 +247,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     // A held arrow button repeats far faster than a list can show; steps beyond a steady pace are dropped, so
     // the list moves tile by tile, quicker than pressing yourself, instead of racing past in a blur.
     var lastStep by remember { mutableStateOf(0L) }
-    Box(Modifier.fillMaxSize().background(Ink.Bg).onPreviewKeyEvent { e ->
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         nl.boschtv.tv.ui.Holding.active = k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount > 0

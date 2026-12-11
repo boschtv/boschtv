@@ -476,16 +476,22 @@ class LiveSession(private val c: AppContainer) {
     /* ---------- once a second ---------- */
 
     private var stuckFor = 0
+    private var lastBuffered = 0L
 
     /**
-     * Loading while the connection should be delivering (not paused, nothing else being tried). A stream
-     * that played and then froze (it happens when the picture moves between the page and full screen on
-     * some boxes) opens again after four seconds; one that never started gets fifteen, as some channels
-     * are simply slow to start.
+     * Loading while the connection should be delivering (not paused, nothing else being tried) and nothing
+     * comes in. A stream that played and then froze (it happens when the picture moves between the page and
+     * full screen on some boxes) opens again after four seconds; one that never started gets fifteen, as
+     * some channels are simply slow to start. A stream that is still arriving is only filling up again:
+     * many lines send live TV at exactly the speed it plays, so after a hiccup that takes a few seconds,
+     * and opening it again then started the same wait over, again and again.
      */
     private fun unstick() {
         val p = made ?: return
-        val loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !state.paused && tuneJob?.isActive != true
+        val buffered = p.bufferedPosition
+        val arriving = buffered > lastBuffered
+        lastBuffered = buffered
+        val loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !state.paused && tuneJob?.isActive != true && !arriving
         stuckFor = if (loading) stuckFor + 1 else 0
         if (stuckFor < if (wasReady) 4 else 15) return
         stuckFor = 0
