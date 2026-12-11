@@ -39,4 +39,17 @@ class SportTitlesTest {
             "Hoogtepunten van de wedstrijden gespeeld in de UEFA Champions League."))
         assertEquals("Studio Sport" to null, SportTitles.of("Studio Sport", null, GuideGenre.SPORT, "Met alle wedstrijden van de dag."))
     }
+
+    @Test fun `a dash under a race, a show or a documentary is not a match`() {
+        fun of(t: String, s: String, cats: String) = SportTitles.of(t, s, GuideGenre.of(cats.split(","), t, s), null, cats.replace(",", " "))
+        assertEquals("Superprestige Veldrijden" to "Ruddervoorde - Mannen", of("Superprestige Veldrijden", "Ruddervoorde - Mannen", "Sport,Wielrennen"))
+        assertEquals("FIS Wereldbeker Langlaufen" to "Davos - Mannen en Vrouwen Teamsprint Vrije Stijl", of("FIS Wereldbeker Langlaufen", "Davos - Mannen en Vrouwen Teamsprint Vrije Stijl", "Sport,Wintersport"))
+        assertEquals("The Darts Show" to "All Access - World Cup Glory!", of("The Darts Show", "All Access - World Cup Glory!", "Sport,Darts"))
+        assertEquals("De sterkste man" to "Finland - Iceman (2026)", of("De sterkste man", "Finland - Iceman (2026)", "Sport,Krachtsport"))
+        assertEquals("Bundesliga Specials" to "Bayern Unleashed - Records In Red", of("Bundesliga Specials", "Bayern Unleashed - Records In Red", "Sport,Voetbal"))
+        assertEquals("ESPN DOC" to "Cor van der Hart - Mister Fortuna", of("ESPN DOC", "Cor van der Hart - Mister Fortuna", "Sport,Documentaire"))
+        assertEquals("New England Patriots - Minnesota Vikings" to "NFL", of("NFL", "New England Patriots - Minnesota Vikings", "Sport,American football"))
+        assertEquals("Chelsea v London City Lionesses" to "Live: WSL", of("Live: WSL", "Chelsea v London City Lionesses", "Sport,Voetbal"))
+        assertEquals("PSV - Telstar Voorbeschouwing" to "ESPN Live", of("ESPN Live", "PSV - Telstar Voorbeschouwing", "Sport,Voetbal"))
+    }
 }

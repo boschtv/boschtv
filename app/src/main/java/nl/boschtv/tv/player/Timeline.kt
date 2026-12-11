@@ -373,7 +373,8 @@ private fun ChannelRow(
                         if (w > 46.dp) Column(Modifier.align(Alignment.CenterStart).padding(horizontal = if (w > 30.dp) 10.dp else 2.dp)) {
                             Text((if (seg.start < t.windowStart) "‹ " else "") + label, style = MaterialTheme.typography.titleSmall,
                                 color = when { sel -> Ink.Bg; gone -> Ink.Muted; else -> Ink.Text }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (w > 80.dp) Text(hm((inner ?: seg.items.first()).start), style = MaterialTheme.typography.labelSmall,
+                            // The time, and what this one is: the episode, the race or the match under a title shared by many.
+                            if (w > 80.dp) Text((inner ?: seg.items.first()).let { p -> listOfNotNull(hm(p.start), (p.subtitle ?: p.episode)?.takeIf { seg.items.size == 1 || inner != null }).joinToString(" · ") }, style = MaterialTheme.typography.labelSmall,
                                 color = if (sel) Ink.Bg.copy(alpha = 0.7f) else Ink.Muted, maxLines = 1)
                         }
                         if (tint != null && w > 12.dp) Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp, vertical = 5.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(tint.copy(alpha = if (gone) 0.4f else 0.9f)))

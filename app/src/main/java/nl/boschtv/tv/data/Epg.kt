@@ -98,7 +98,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
 
     private fun entity(channelId: Long, p: nl.boschtv.tv.core.XmlTvProgramme, source: Int): ProgrammeEntity {
         val genres = nl.boschtv.tv.core.GuideGenre.of(p.categories, p.title, p.subtitle)
-        val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(p.title, p.subtitle, genres, p.description)
+        val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(p.title, p.subtitle, genres, p.description, p.categories.joinToString(" "))
         return ProgrammeEntity(
             channelId, p.start, p.stop, title.take(160), p.description?.take(400),
             subtitle = subtitle?.take(160),

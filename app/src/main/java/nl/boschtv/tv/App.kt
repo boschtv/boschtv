@@ -174,6 +174,9 @@ class AppContainer(private val app: Application) {
             if (sync.sync(src, shown = force).isSuccess) runCatching { library.refreshNextUp() }
         } else {
             delay(nl.boschtv.tv.data.Watching.START_GRACE_MS)   // the app just opened: most likely something is about to be chosen
+            // The free guide is one small file and may come in while something plays: it should not wait behind
+            // a catalog update that waits for the TV to be idle (someone watching all evening would never get it).
+            launch { refreshFreeGuide() }
             // Decided after the wait: an update that ran meanwhile (another start, the background job) counts.
             var plan = catalogUpdate()
             if (plan == CatalogUpdate.LATER) { nl.boschtv.tv.data.Watching.awaitIdle(); plan = catalogUpdate() }
