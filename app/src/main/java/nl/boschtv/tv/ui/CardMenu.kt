@@ -1,0 +1,69 @@
+package nl.boschtv.tv.ui
+
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import nl.boschtv.tv.R
+import nl.boschtv.tv.data.Card
+import nl.boschtv.tv.data.db.KIND_SERIES
+
+/**
+ * Holding OK on a film or series: what can be done with it without opening its page (play it, put it on
+ * My List, say whether you like it; in Continue watching, take it out of there). The tile gets the remote
+ * back when the menu closes.
+ */
+object CardMenu {
+    class Shown(val card: Card, val row: String?, val tile: FocusRequester?)
+    val shown = MutableStateFlow<Shown?>(null)
+    fun open(card: Card, row: String?, tile: FocusRequester?) { shown.value = Shown(card, row, tile) }
+}
+
+@Composable
+fun CardMenuHost(nav: Nav) {
+    val s = CardMenu.shown.collectAsState().value ?: return
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val card = s.card
+    var inList by remember(card.key) { mutableStateOf<Boolean?>(null) }
+    var liked by remember(card.key) { mutableStateOf<Boolean?>(null) }
+    var ready by remember(card.key) { mutableStateOf(false) }
+    LaunchedEffect(card.key) { inList = c.library.inList(card.key); liked = c.library.rating(card.key); ready = true }
+    // Closed: the tile it came from has the remote again. Gone somewhere else: nothing to give back.
+    fun close(back: Boolean = true) {
+        CardMenu.shown.value = null
+        if (back) s.tile?.let { t -> scope.launch { delay(60); runCatching { t.requestFocus() } } }
+    }
+    val inContinue = s.row == "continue" || card.progress != null
+    class Line(val label: String, val icon: Sym, val toggle: Boolean? = null, val detail: String? = null, val run: () -> Unit)
+    val lines = buildList {
+        add(Line(Texts.get(R.string.play), Sym.PlayArrow, detail = card.label.takeIf { card.progress != null }) { close(false); nav.resumeTitle(card.key) })
+        add(Line(Texts.get(R.string.more_info), Sym.Info) { close(false); nav.openTitle(card.key) })
+        add(Line(Texts.get(R.string.tab_my_list), Sym.BookmarkAdd, inList == true) { scope.launch { inList = c.library.toggleList(card.key) } })
+        add(Line(Texts.get(R.string.like), Sym.ThumbUp, liked == true) { scope.launch { liked = if (liked == true) null else true; c.library.rate(card.key, liked) } })
+        add(Line(Texts.get(R.string.dislike), Sym.ThumbDown, liked == false) { scope.launch { liked = if (liked == false) null else false; c.library.rate(card.key, liked) } })
+        if (inContinue) add(Line(Texts.get(R.string.remove_from_continue), Sym.Delete) {
+            close(false); scope.launch { c.library.removeFromContinue(card.key) }
+        })
+    }
+    val first = remember { FocusRequester() }
+    val kind = Texts.get(if (card.kind == KIND_SERIES) R.string.kind_series else R.string.kind_movie)
+    SidePanel(card.title, { close() }, subtitle = listOfNotNull(kind, card.year?.toString()).joinToString(" · "), first = first, ready = ready,
+        icon = if (card.kind == KIND_SERIES) Sym.List else Sym.Movie) {
+        itemsIndexed(lines) { i, l ->
+            ChoiceRow(l.label, false, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.toggle == true),
+                toggle = l.toggle, opens = l.toggle == null && l.icon != Sym.Delete, detail = l.detail)
+        }
+    }
+}

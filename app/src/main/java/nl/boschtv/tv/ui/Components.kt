@@ -579,7 +579,10 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     /** The wide look: selected, the tile grows to [FOCUS_WIDE_W] and shows its key art instead of the poster. */
     wideOnFocus: Boolean = false,
     /** Told the tile's width while it is selected (the row's ring follows it). */
-    onWidth: ((Dp) -> Unit)? = null) {
+    onWidth: ((Dp) -> Unit)? = null,
+    /** Holding OK: this, or else the film/series menu ([CardMenu]), told the row it is in ([menuRow]). */
+    onLongClick: (() -> Unit)? = null, menuRow: String? = null) {
+    val me = remember { FocusRequester() }
     // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
     var poster = card.poster
     if (poster.isNullOrBlank()) {
@@ -597,11 +600,11 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     val wide = wideOnFocus && selected
     val width = if (wide) FOCUS_WIDE_W else POSTER_W
     if (selected && onWidth != null) androidx.compose.runtime.SideEffect { onWidth(width) }
-    Tile(onClick, modifier.size(width, POSTER_H).focusRing(!framed).onFocusChanged {
+    Tile(onClick, modifier.size(width, POSTER_H).focusRing(!framed).focusRequester(me).onFocusChanged {
             val now = it.isFocused || it.hasFocus
             if (now && !selected) GlowTint.select(ctx, poster)
             selected = now
-        }, onFocus = onFocus, scale = 1f, ring = false) {
+        }, onFocus = onFocus, scale = 1f, ring = false, onLongClick = onLongClick ?: { CardMenu.open(card, menuRow, me) }) {
         Box(Modifier.fillMaxSize()) {
             if (wide) KeyArt(card.copy(poster = poster)) else Art(poster, card.title, Modifier.fillMaxSize())
             if (badge) card.newBadge?.let { word ->
@@ -711,9 +714,12 @@ fun KeyArt(card: Card, modifier: Modifier = Modifier) {
 
 /** A tile in a row of all-wide tiles (Settings › Look): the title's wide picture, at one of three sizes. */
 @Composable
-fun WideArtCard(card: Card, onClick: () -> Unit, width: Dp, height: Dp, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true) {
+fun WideArtCard(card: Card, onClick: () -> Unit, width: Dp, height: Dp, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, badge: Boolean = true,
+                onLongClick: (() -> Unit)? = null, menuRow: String? = null) {
     val ctx = LocalContext.current
-    Tile(onClick, modifier.size(width, height).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.poster) }, onFocus = onFocus, scale = 1f, ring = false) {
+    val me = remember { FocusRequester() }
+    Tile(onClick, modifier.size(width, height).focusRequester(me).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.poster) }, onFocus = onFocus, scale = 1f, ring = false,
+        onLongClick = onLongClick ?: { CardMenu.open(card, menuRow, me) }) {
         Box(Modifier.fillMaxSize()) {
             KeyArt(card)
             if (badge) card.newBadge?.let { word -> Text(word, style = MaterialTheme.typography.labelSmall, color = Color.White,
@@ -749,10 +755,13 @@ val WIDE_W = 236.dp
 val WIDE_H = 133.dp
 
 @Composable
-fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false, isNew: Boolean = false) {
+fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false, isNew: Boolean = false,
+             /** Holding OK opens the film/series menu ([CardMenu]), told this row. */ menuRow: String? = null) {
     val ctx = LocalContext.current
+    val me = remember { FocusRequester() }
     Column(Modifier.width(WIDE_W)) {
-        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus, onLongClick = onLongClick, scale = 1f, ring = false) {
+        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).focusRequester(me).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus,
+            onLongClick = onLongClick ?: menuRow?.let { r -> { CardMenu.open(card, r, me) } }, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
                 card.progress?.let { p ->
@@ -1123,15 +1132,16 @@ fun CardRow(
                         val c = row.cards[i]
                         val id = "${row.id}/${c.key}"
                         val focused = { ring.pos = pos; onFocus(c); onFocusId?.invoke(id); Unit }
+                        val hold = onLongClick?.let { f -> { f(c) } }
                         when (row.style) {
-                            RowStyle.WIDE -> WideCard(c, { onClick(c) }, entry, onFocus = focused, onLongClick = onLongClick?.let { { it(c) } }, framed = framed)
+                            RowStyle.WIDE -> WideCard(c, { onClick(c) }, entry, onFocus = focused, onLongClick = hold, framed = framed, menuRow = row.id)
                             RowStyle.TOP -> Box(Modifier.size(RANK_W, POSTER_H)) {
                                 RankNumeral(i + 1, Modifier.align(Alignment.BottomStart))
-                                PosterCard(c, { onClick(c) }, Modifier.align(Alignment.CenterEnd).then(entry), onFocus = focused, framed = framed)
+                                PosterCard(c, { onClick(c) }, Modifier.align(Alignment.CenterEnd).then(entry), onFocus = focused, framed = framed, onLongClick = hold, menuRow = row.id)
                             }
-                            else -> if (allWide) WideArtCard(c, { onClick(c) }, awW, awH, entry, onFocus = focused, badge = showNew)
+                            else -> if (allWide) WideArtCard(c, { onClick(c) }, awW, awH, entry, onFocus = focused, badge = showNew, onLongClick = hold, menuRow = row.id)
                                 else PosterCard(c, { onClick(c) }, entry, onFocus = focused, badge = showNew, framed = framed, wideOnFocus = widen,
-                                    onWidth = if (widen) { w -> ring.selW = w } else null)
+                                    onWidth = if (widen) { w -> ring.selW = w } else null, onLongClick = hold, menuRow = row.id)
                         }
                     }
                     if (loops) {
