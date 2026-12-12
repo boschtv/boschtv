@@ -54,6 +54,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,6 +141,16 @@ class VodUi {
     var episodes by mutableStateOf(false)
     /** Several episodes went by without anyone touching the remote: ask before starting another. */
     var stillWatching by mutableStateOf(false)
+    /** Subtitles downloaded from OpenSubtitles for this file (the file had none in the viewer's language). */
+    var online by mutableStateOf<OnlineSubs?>(null)
+    /** The downloaded subtitles are the ones on screen (not a track of the file, not off). */
+    var onlineOn by mutableStateOf(false)
+    /** The viewer's timing correction for the downloaded subtitles, in ms. */
+    var subOffset by mutableStateOf(0L)
+    /** Moves the downloaded subtitles one step earlier (-1) or later (+1). */
+    var shiftSubs by mutableStateOf<((Int) -> Unit)?>(null)
+    /** "Play the Dutch version": back from a sharper file shown with downloaded subtitles to the regular one. */
+    var useRegular by mutableStateOf<TrackOption?>(null)
 
     /** The "Skip intro" / "Skip recap" button while one is playing: its text and where it jumps to. */
     val skip: Pair<Int, Long>?
@@ -182,6 +193,9 @@ const val SKIP_SHOWN_MS = 8_000L
 /** This many stops to load within [STALL_WINDOW_MS] and the file is arriving slower than it plays. */
 const val STALLS_TOO_MANY = 3
 const val STALL_WINDOW_MS = 120_000L
+/** One press left or right on "Subtitle timing", and how far it goes at most. */
+const val TIMING_STEP_MS = 100L
+const val TIMING_MAX_MS = 60_000L
 const val STALL_TOO_LONG_MS = 20_000L
 /** How long the episodes of a season keep starting on the lighter copy before the best one is tried again. */
 const val LIGHTER_FOR_MS = 30 * 60_000L
@@ -247,6 +261,13 @@ class PlayerActivity : ComponentActivity() {
     private var checkSubs = false
     /** Moved to the regular file for want of subtitles: if that one has none either, the move is not remembered. */
     private var checkRegular = false
+    /** The playing file was checked for missing subtitles (see [fillGap]). */
+    private var gapChecked = false
+    /** Counts the files started, so a download that finishes after a switch is not put on the next file. */
+    private var fileGen = 0
+    /** Text tracks were switched off to show downloaded subtitles instead: on again for the next file. */
+    private var offForOnline = false
+    private var toldNoneLeft = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -271,6 +292,7 @@ class PlayerActivity : ComponentActivity() {
             }
             override fun onTracksChanged(tracks: Tracks) {
                 readTracks(tracks)
+                fillGap(tracks)
                 checkSubtitles(tracks)
                 // What the playing file really is, now that the player has read it.
                 if (ui.versions.size > 1) showVersions()
@@ -311,6 +333,9 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch { sleepCheck = c.prefs.sleepCheck.first() }
         lifecycleScope.launch {
             languages = listOf(c.prefs.content().home.locale.substringBefore('-'), Locale.getDefault().language, "en").distinct()
+            // The file's subtitles in the viewer's own language (Dutch is only the starting point of the player).
+            if (!released) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setPreferredTextLanguages(*codes(languages.first())).build()
             if (!released) readTracks(player.currentTracks)
         }
         lifecycleScope.launch {
@@ -590,15 +615,164 @@ class PlayerActivity : ComponentActivity() {
         }
         checkSubs = false
         if (fits) return
+        // Subtitles from OpenSubtitles keep the sharp picture, when kept on the TV from before or when a
+        // match is good enough to fit this file. Otherwise the regular file, which has them for sure.
+        val gen = fileGen
+        lifecycleScope.launch {
+            if (online(languages.first(), strict = true, gen)) return@launch
+            if (gen != fileGen || released) return@launch
+            // Only today's downloads ran out: the sharper version gets another go tomorrow.
+            toRegular(R.string.sharper_no_subs, remember = !c.onlineSubs.enabled || c.onlineSubs.downloadsLeft())
+        }
+    }
+
+    /** Back from a sharper file the player picked by itself to the regular one, at the same moment. */
+    private fun toRegular(why: Int?, remember: Boolean) {
         val t = title ?: return
-        checkRegular = true
-        if (episode == null) { toRegularFilm(R.string.sharper_no_subs, remember = true); return }
+        checkRegular = remember
+        if (episode == null) { toRegularFilm(why, remember); return }
         val ep = episode ?: return
         chosen = null; autoSharp = false
-        Playback.Quality.choose(this, t.key, Playback.Quality.REGULAR)
+        if (remember) Playback.Quality.choose(this, t.key, Playback.Quality.REGULAR)
         val at = player.currentPosition
         lifecycleScope.launch { startEpisode(ep, at); showVersions() }
-        notice(Texts.get(R.string.sharper_no_subs))
+        why?.let { notice(Texts.get(it)) }
+    }
+
+    /** Playing a sharper file the player picked by itself (a film's, or a series' listing). */
+    private fun autoSharper(): Boolean = filmSharp() || episode != null && autoSharp && copy?.listing != null && copy?.listing == chosen
+
+    private fun textInfos(tracks: Tracks) = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { g ->
+        (0 until g.length).map { i ->
+            val f = g.getTrackFormat(i)
+            nl.boschtv.tv.core.TrackInfo(f.language, f.label, forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || nl.boschtv.tv.core.TrackList.forced(f.label))
+        }
+    }
+
+    /** The sound playing is in [lang]. */
+    private fun audioIn(tracks: Tracks, lang: String): Boolean {
+        val want = nl.boschtv.tv.core.SubtitleCheck.norm(lang) ?: return false
+        return tracks.groups.any { g -> g.type == C.TRACK_TYPE_AUDIO && (0 until g.length).any { g.isTrackSelected(it) && nl.boschtv.tv.core.SubtitleCheck.norm(g.getTrackFormat(it).language) == want } }
+    }
+
+    /**
+     * A file without subtitles in the viewer's language, and not in their language either: the best that is
+     * there, in this order. Their language from OpenSubtitles; then English, from the file itself or else
+     * from OpenSubtitles (English beats nothing). A file of a listing made for the viewer's language that has
+     * no subtitle tracks at all is left alone: its subtitles are part of the picture.
+     */
+    private fun fillGap(tracks: Tracks) {
+        if (gapChecked || tracks.groups.none { it.type == C.TRACK_TYPE_VIDEO }) return
+        gapChecked = true
+        if (checkSubs) return   // a sharper file the player picked: [checkSubtitles] decides
+        val t = title ?: return
+        val home = languages.first()
+        if (audioIn(tracks, home)) return
+        val text = textInfos(tracks)
+        if (text.isEmpty()) { if (t.lang == 0) return }
+        else if (nl.boschtv.tv.core.SubtitleCheck.fits(text, home)) return
+        val gen = fileGen
+        lifecycleScope.launch {
+            if (online(home, strict = false, gen)) return@launch
+            val english = nl.boschtv.tv.core.SubtitleCheck.norm("en")
+            if (gen != fileGen || released || nl.boschtv.tv.core.SubtitleCheck.norm(home) == english) return@launch
+            if (fileTrack("en", player.currentTracks) || online("en", strict = false, gen)) notice(Texts.get(R.string.online_subs_english, languageName(home)))
+        }
+    }
+
+    /** Switches on the file's own (not forced) subtitle track in [lang]; false when it has none. */
+    private fun fileTrack(lang: String, tracks: Tracks): Boolean {
+        val want = nl.boschtv.tv.core.SubtitleCheck.norm(lang)
+        for (g in tracks.groups) if (g.type == C.TRACK_TYPE_TEXT) for (i in 0 until g.length) {
+            val f = g.getTrackFormat(i)
+            if (!g.isTrackSupported(i) || f.selectionFlags and C.SELECTION_FLAG_FORCED != 0) continue
+            if (nl.boschtv.tv.core.SubtitleCheck.norm(f.language) != want) continue
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Subtitles in [lang] from OpenSubtitles for what is playing: the ones kept on the TV, or else a download.
+     * [strict]: only a match good enough to fit a sharper file (the regular file is the alternative).
+     */
+    private suspend fun online(lang: String, strict: Boolean, gen: Int): Boolean {
+        val w = wanted(lang) ?: return false
+        val subs = c.onlineSubs
+        subs.saved(w.contentKey, lang)?.let { if (gen == fileGen && !released) showOnline(it, w); return gen == fileGen }
+        if (!subs.enabled) return false
+        if (!subs.downloadsLeft()) { if (!strict) noneLeft(); return false }
+        val found = subs.search(w)
+        if (gen != fileGen || released) return false
+        val fps = player.videoFormat?.frameRate?.takeIf { it > 0 }?.toDouble()
+        val quality = if ((player.videoFormat?.height ?: 0) >= 1700) "4K" else null
+        val pick = (if (strict) nl.boschtv.tv.core.SubtitlePick.good(found, fps, quality) else nl.boschtv.tv.core.SubtitlePick.best(found, fps, quality)) ?: return false
+        return when (val r = subs.download(w, pick)) {
+            is nl.boschtv.tv.data.DownloadResult.Done -> { if (gen == fileGen && !released) showOnline(r.saved, w); gen == fileGen }
+            nl.boschtv.tv.data.DownloadResult.NoneLeft -> { if (!strict) noneLeft(); false }
+            nl.boschtv.tv.data.DownloadResult.Failed -> false
+        }
+    }
+
+    private fun noneLeft() {
+        if (toldNoneLeft) return
+        toldNoneLeft = true
+        notice(Texts.get(R.string.online_subs_none_left))
+    }
+
+    /** What to ask OpenSubtitles for: the film, or the episode, by TMDB id when the catalog has one. */
+    private fun wanted(lang: String): nl.boschtv.tv.data.SubtitleWanted? {
+        val t = title ?: return null
+        val tmdb = Regex("""^[ms]:t(\d+)""").find(t.key)?.groupValues?.get(1)
+        val ep = episode
+        return if (ep == null) nl.boschtv.tv.data.SubtitleWanted(t.key, tmdb, false, t.name, t.year, language = lang)
+        else nl.boschtv.tv.data.SubtitleWanted("${ep.titleKey}:${ep.season}:${ep.number}", tmdb, true, t.name, t.year, ep.season, ep.number, lang)
+    }
+
+    private fun showOnline(saved: nl.boschtv.tv.data.SavedSubtitles, w: nl.boschtv.tv.data.SubtitleWanted) {
+        val fps = player.videoFormat?.frameRate?.takeIf { it > 0 }?.toDouble()
+        ui.online = OnlineSubs(saved.cues, nl.boschtv.tv.core.SubtitleCues.scale(saved.fps, fps), w.language, w.contentKey)
+        ui.subOffset = c.onlineSubs.offset(w.contentKey)
+        ui.shiftSubs = { step ->
+            ui.subOffset = (ui.subOffset + step * TIMING_STEP_MS).coerceIn(-TIMING_MAX_MS, TIMING_MAX_MS)
+            c.onlineSubs.setOffset(w.contentKey, ui.subOffset)
+        }
+        ui.useRegular = if (!autoSharper()) null else title?.let { t ->
+            TrackOption(Texts.get(R.string.use_version, languageName(languages.first())), false) { toRegular(null, remember = true) }
+        }
+        setOnline(true)
+        if (w.language == languages.first()) notice(Texts.get(R.string.online_subs_found, languageName(w.language)))
+    }
+
+    /** Downloaded subtitles on screen, or not; the file's own tracks go off while they are. */
+    private fun setOnline(on: Boolean) {
+        ui.onlineOn = on
+        if (on) {
+            offForOnline = true
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        }
+        readTracks(player.currentTracks)
+    }
+
+    /** A new file: downloaded subtitles belonged to the one before. */
+    private fun dropOnline() {
+        ui.online = null; ui.onlineOn = false; ui.shiftSubs = null; ui.useRegular = null
+        if (offForOnline) {
+            offForOnline = false
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+        }
+    }
+
+    /** "nl" in the TV's own language ("Dutch", "Nederlands", "néerlandais"). */
+    private fun languageName(code: String): String = Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).ifBlank { code }
+
+    /** A language as files write it: "nl", "nld" and the older "dut" alike. */
+    private fun codes(lang: String): Array<String> {
+        val three = runCatching { Locale(lang).isO3Language }.getOrNull()?.ifBlank { null }
+        val old = mapOf("nld" to "dut", "deu" to "ger", "fra" to "fre", "zho" to "chi", "fas" to "per", "ces" to "cze", "ell" to "gre", "ron" to "rum", "slk" to "slo", "sqi" to "alb")[three]
+        return listOfNotNull(lang, three, old).distinct().toTypedArray()
     }
 
     private fun notice(text: String) {
@@ -609,6 +783,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun start(url: String, positionMs: Long) {
         retries = 0; ui.error = null; settled = false
+        gapChecked = false; fileGen++; dropOnline()
         player.setMediaItem(Playback.item(url, ui.title, ui.subtitle), positionMs.coerceAtLeast(0))
         player.prepare()
         ui.position = positionMs.coerceAtLeast(0); ui.duration = 0; ui.switching = false
@@ -752,10 +927,18 @@ class PlayerActivity : ComponentActivity() {
             return order.mapIndexed { n, i -> TrackOption(labels[n], found[i].selected, folded = i in folded, select = found[i].select) }
         }
         ui.audio = options(C.TRACK_TYPE_AUDIO)
-        val text = options(C.TRACK_TYPE_TEXT)
-        ui.text = if (text.isEmpty()) emptyList() else listOf(TrackOption(Texts.get(R.string.off), text.none { it.selected }) {
+        val online = ui.online
+        // The file's own tracks: choosing one puts the downloaded subtitles away.
+        val text = options(C.TRACK_TYPE_TEXT).map { o -> if (online == null) o else o.copy(selected = o.selected && !ui.onlineOn, select = { ui.onlineOn = false; o.select(); readTracks(player.currentTracks) }) }
+        val downloaded = online?.let { s ->
+            listOf(TrackOption(Texts.get(R.string.track_online, languageName(s.language).replaceFirstChar(Char::uppercase)), ui.onlineOn) { setOnline(true) })
+        }.orEmpty()
+        val all = downloaded + text
+        ui.text = if (all.isEmpty()) emptyList() else listOf(TrackOption(Texts.get(R.string.off), all.none { it.selected }) {
+            ui.onlineOn = false
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-        }) + text
+            readTracks(player.currentTracks)
+        }) + all
     }
 
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
@@ -883,7 +1066,7 @@ private fun VodScreen(
             factory = { ctx -> PlayerView(ctx).apply { useController = false; this.player = player; isFocusable = false; hideOwnSubtitles() }.also(onView) },
             modifier = Modifier.fillMaxSize(),
         )
-        Subtitles(player)
+        Subtitles(player, online = ui.online?.takeIf { ui.onlineOn }, offsetMs = ui.subOffset)
         // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
         androidx.compose.runtime.LaunchedEffect(ui.playing) { if (ui.playing) { kotlinx.coroutines.delay(4000); ui.curtain = false } }
         // Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black.
@@ -1058,9 +1241,27 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
         val hasVersions = ui.versions.size > 1
         if (hasVersions) section(R.string.version, ui.versions, true, {}, top = true, focusFirst = true)
         section(R.string.subtitles, ui.text, allText, { allText = true }, top = !hasVersions, focusFirst = !hasVersions)
+        // Downloaded subtitles: their timing (left/right), and the way back to the file that has subtitles of its own.
+        ui.shiftSubs?.takeIf { ui.onlineOn }?.let { shift -> item { TimingRow(ui.subOffset, shift) } }
+        ui.useRegular?.let { o -> item { ChoiceRow(o.label, false, { o.select(); ui.tracksOpen = false }) } }
         // One audio track is no choice: not listed (the panel may be open for the version alone).
         section(R.string.audio, if (ui.audio.size > 1) ui.audio else emptyList(), allAudio, { allAudio = true }, top = !hasVersions && ui.text.isEmpty(), focusFirst = !hasVersions && ui.text.isEmpty())
     }
+}
+
+/** "Subtitle timing  +0.3 s": left makes the lines come earlier, right later; OK does nothing. */
+@Composable
+private fun TimingRow(offsetMs: Long, shift: (Int) -> Unit) {
+    val tenths = kotlin.math.abs(offsetMs) / 100
+    val value = (if (offsetMs > 0) "+" else if (offsetMs < 0) "−" else "") + "${tenths / 10}.${tenths % 10} s"
+    ChoiceRow(stringResource(R.string.subtitle_timing), false, {}, Modifier.onPreviewKeyEvent { e ->
+        if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        when (e.key) {
+            androidx.compose.ui.input.key.Key.DirectionLeft -> { shift(-1); true }
+            androidx.compose.ui.input.key.Key.DirectionRight -> { shift(1); true }
+            else -> false
+        }
+    }, detail = stringResource(R.string.subtitle_timing_hint), value = value)
 }
 
 /**

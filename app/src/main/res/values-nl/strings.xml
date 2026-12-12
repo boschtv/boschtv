@@ -89,8 +89,8 @@
     <string name="continue_watching">Verder kijken</string>
     <string name="gtv_note">De app biedt deze titels aan voor de rij Verder kijken. Of Google TV ze toont, bepaalt Google.</string>
     <string name="what_to_see">Wat wil je zien</string>
-    <string name="content_language">Taal van films, series en zenders</string>
-    <string name="other_langs_left_out">Andere talen worden weggelaten.</string>
+    <string name="content_language">Jouw taal: ondertiteling en aanbod</string>
+    <string name="other_langs_left_out">Het geluid blijft zoals het gemaakt is. Andere talen worden weggelaten.</string>
     <string name="english_fallback">Engelstalige films en series als aanvulling</string>
     <string name="english_fallback_hint">Alleen titels die er niet in het %1$s zijn.</string>
     <string name="english_live">Engelse tv-zenders (UK en VS)</string>
@@ -291,17 +291,6 @@
     <string name="previews">Previews</string>
     <string name="previews_on">Preview afspelen als je op een titel blijft staan</string>
     <string name="previews_sound">Previews met geluid</string>
-    <string name="look">Weergave</string>
-    <string name="look_glow">Gloed rond de geselecteerde tegel</string>
-    <string name="look_tiles">Tegels in rijen met posters</string>
-    <string name="look_tiles_posters">Posters</string>
-    <string name="look_tiles_selected">Breed als geselecteerd</string>
-    <string name="look_tiles_all">Alles breed</string>
-    <string name="look_tiles_hint">Brede tegels tonen de afbeelding van de titel met de naam erin, van TMDB.</string>
-    <string name="look_size">Grootte van brede tegels</string>
-    <string name="size_small">Klein</string>
-    <string name="size_medium">Middel</string>
-    <string name="size_large">Groot</string>
     <string name="skip_intro">Intro overslaan</string>
     <string name="skip_recap">Samenvatting overslaan</string>
     <!-- Profielen -->
@@ -532,4 +521,16 @@
     <string name="clip_keys_back">◀ ▶ 10 s · OK pauze · Terug</string>
     <string name="more_info">Meer info</string>
     <string name="remove_from_continue">Verwijderen uit Verder kijken</string>
+    <string name="track_online">%1$s · online</string>
+    <string name="online_subs_found">Ondertiteling in het %1$s van OpenSubtitles</string>
+    <string name="online_subs_english">Geen ondertiteling in het %1$s gevonden: Engelse in plaats daarvan</string>
+    <string name="online_subs_none_left">De ondertitel-downloads van vandaag zijn op: speelt zonder</string>
+    <string name="subtitle_timing">Timing ondertiteling</string>
+    <string name="subtitle_timing_hint">Links: eerder · Rechts: later</string>
+    <string name="use_version">Speel de versie in het %1$s</string>
+    <string name="your_language_title">Jouw taal</string>
+    <string name="your_language_hint">Ondertiteling komt in deze taal, en films, series en zenders van je provider in deze taal komen eerst. Het geluid blijft zoals het gemaakt is: een Engelse film speelt in het Engels, met ondertiteling in jouw taal. Nagesynchroniseerde versies worden niet voor je gekozen.</string>
+    <string name="your_language_example">Kijk je Engelse films met ondertiteling? Kies dan de taal van de ondertiteling.</string>
+    <string name="language_continue">Verder</string>
+    <string name="language_later">Je kunt dit later wijzigen in Instellingen.</string>
 </resources>

@@ -89,8 +89,8 @@
     <string name="continue_watching">Continuer à regarder</string>
     <string name="gtv_note">L\'application propose ces titres pour la rangée Continuer à regarder. C\'est Google qui décide si Google TV les affiche.</string>
     <string name="what_to_see">Ce que vous voulez voir</string>
-    <string name="content_language">Langue des films, séries et chaînes</string>
-    <string name="other_langs_left_out">Les autres langues sont écartées.</string>
+    <string name="content_language">Ta langue : sous-titres et catalogue</string>
+    <string name="other_langs_left_out">Le son reste d\'origine. Les autres langues sont écartées.</string>
     <string name="english_fallback">Films et séries en anglais en complément</string>
     <string name="english_fallback_hint">Uniquement les titres qui n\'existent pas en %1$s.</string>
     <string name="english_live">Chaînes TV anglophones (Royaume-Uni et États-Unis)</string>
@@ -291,17 +291,6 @@
     <string name="previews">Aperçus</string>
     <string name="previews_on">Lire un aperçu en restant sur un titre</string>
     <string name="previews_sound">Aperçus avec le son</string>
-    <string name="look">Apparence</string>
-    <string name="look_glow">Halo autour de la vignette sélectionnée</string>
-    <string name="look_tiles">Vignettes des rangées d\'affiches</string>
-    <string name="look_tiles_posters">Affiches</string>
-    <string name="look_tiles_selected">Large si sélectionnée</string>
-    <string name="look_tiles_all">Toutes larges</string>
-    <string name="look_tiles_hint">Les vignettes larges montrent l\'image du titre avec son nom, de TMDB.</string>
-    <string name="look_size">Taille des vignettes larges</string>
-    <string name="size_small">Petite</string>
-    <string name="size_medium">Moyenne</string>
-    <string name="size_large">Grande</string>
     <string name="skip_intro">Passer l\'intro</string>
     <string name="skip_recap">Passer le récap</string>
     <!-- Profils -->
@@ -532,4 +521,16 @@
     <string name="clip_keys_back">◀ ▶ 10 s · OK pause · Retour</string>
     <string name="more_info">Plus d’infos</string>
     <string name="remove_from_continue">Retirer de « Continuer à regarder »</string>
+    <string name="track_online">%1$s · en ligne</string>
+    <string name="online_subs_found">Sous-titres en %1$s d\'OpenSubtitles</string>
+    <string name="online_subs_english">Aucun sous-titre en %1$s trouvé : anglais à la place</string>
+    <string name="online_subs_none_left">Les téléchargements de sous-titres du jour sont épuisés : lecture sans</string>
+    <string name="subtitle_timing">Synchro des sous-titres</string>
+    <string name="subtitle_timing_hint">Gauche : plus tôt · Droite : plus tard</string>
+    <string name="use_version">Lire la version en %1$s</string>
+    <string name="your_language_title">Ta langue</string>
+    <string name="your_language_hint">Les sous-titres sont dans cette langue, et les films, séries et chaînes de ton fournisseur dans cette langue passent en premier. Le son reste d\'origine : un film anglais est en anglais, avec des sous-titres dans ta langue. Les versions doublées ne sont pas choisies pour toi.</string>
+    <string name="your_language_example">Tu regardes des films anglais avec sous-titres ? Choisis alors la langue des sous-titres.</string>
+    <string name="language_continue">Continuer</string>
+    <string name="language_later">Tu peux changer cela plus tard dans les Réglages.</string>
 </resources>

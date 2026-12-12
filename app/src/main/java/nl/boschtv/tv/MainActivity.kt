@@ -87,8 +87,7 @@ class MainActivity : ComponentActivity() {
         (application as App).container.refreshIfStale()
         setContent {
             BoschTheme {
-                val look by rememberContainer().prefs.look.collectAsState(nl.boschtv.tv.data.Look())
-                nl.boschtv.tv.ui.GlowTint.enabled = look.glow
+                val look = nl.boschtv.tv.data.Look()
                 // The one background under every screen. The window's own is dropped once this draws: otherwise the
                 // whole screen is painted twice for every frame, a real cost for a TV's small graphics chip.
                 Box(Modifier.fillMaxSize().background(Ink.Bg)) {
