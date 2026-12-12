@@ -253,6 +253,7 @@ private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Lon
     var name by remember { mutableStateOf(start.name) }
     var emoji by remember { mutableStateOf(start.avatar) }
     var color by remember { androidx.compose.runtime.mutableIntStateOf(start.color) }
+    var kids by remember { mutableStateOf(start.kids) }
     var note by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val nameField = remember { FocusRequester() }
@@ -272,7 +273,7 @@ private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Lon
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(stringResource(R.string.save), {
                     if (name.isBlank()) { note = needName; runCatching { nameField.requestFocus() } }
-                    else scope.launch { onDone(c.profiles.save(start.copy(name = name, avatar = emoji, color = color))) }
+                    else scope.launch { onDone(c.profiles.save(start.copy(name = name, avatar = emoji, color = color, kids = kids))) }
                 }, wide.focusRequester(save), primary = true, icon = Sym.Check)
                 Pill(stringResource(R.string.cancel), { onDone(null) }, wide, selected = true)
                 if (canDelete) {
@@ -332,6 +333,12 @@ private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Lon
                         }
                     }
                 }
+            }
+            // A child's profile: only children's titles, instead of a Kids tab in everyone's menu.
+            Label(stringResource(R.string.kids_profile))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Pill(stringResource(if (kids) R.string.on else R.string.off), { kids = !kids }, Modifier.width(72.dp), selected = true, primary = kids)
+                Text(stringResource(R.string.kids_profile_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.width(352.dp))
             }
             val hint = note ?: if (confirmDelete) stringResource(R.string.delete_profile_hint) else null
             hint?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft) }

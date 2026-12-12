@@ -5,7 +5,6 @@
     <string name="tab_movies">Filmler</string>
     <string name="tab_series">Diziler</string>
     <string name="tab_genres">Türler</string>
-    <string name="tab_kids">Çocuk</string>
     <string name="tab_my_list">Listem</string>
     <string name="tab_live">Canlı TV</string>
     <string name="search">Ara</string>
@@ -316,6 +315,8 @@
     <string name="profile_name">Ad</string>
     <string name="avatar">Avatar</string>
     <string name="colour">Renk</string>
+    <string name="kids_profile">Çocuk profili</string>
+    <string name="kids_profile_hint">Ana Sayfa, Filmler, Diziler ve Türler yalnızca çocuklara yönelik içerik gösterir.</string>
     <string name="save">Kaydet</string>
     <string name="cancel">İptal</string>
     <string name="delete_profile">Profili sil</string>

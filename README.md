@@ -11,7 +11,7 @@ of categories are never shown; the app reads them and builds proper pages from t
 | | |
 | --- | --- |
 | ![Top 10 films this week](docs/screenshots/top10.jpg) | ![A film with More like this](docs/screenshots/movie.jpg) |
-| ![A series with seasons and episodes](docs/screenshots/series.jpg) | ![The Kids tab](docs/screenshots/kids.jpg) |
+| ![A series with seasons and episodes](docs/screenshots/series.jpg) | ![A kids profile](docs/screenshots/kids.jpg) |
 
 BoschTV is a player. It contains no channels, films, series, playlists or provider, and this project
 does not sell, recommend or link to any. You log in with your own Xtream Codes subscription (server,
