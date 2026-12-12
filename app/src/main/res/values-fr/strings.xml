@@ -5,7 +5,6 @@
     <string name="tab_movies">Films</string>
     <string name="tab_series">Séries</string>
     <string name="tab_genres">Genres</string>
-    <string name="tab_kids">Jeunesse</string>
     <string name="tab_my_list">Ma liste</string>
     <string name="tab_live">TV en direct</string>
     <string name="search">Rechercher</string>
@@ -316,6 +315,8 @@
     <string name="profile_name">Nom</string>
     <string name="avatar">Avatar</string>
     <string name="colour">Couleur</string>
+    <string name="kids_profile">Profil enfant</string>
+    <string name="kids_profile_hint">Accueil, Films, Séries et Genres ne montrent que des titres pour enfants.</string>
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
     <string name="delete_profile">Supprimer le profil</string>

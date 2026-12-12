@@ -26,6 +26,8 @@ data class ProfileEntity(
     val avatar: String,
     val color: Int,
     val createdAt: Long = System.currentTimeMillis(),
+    /** A child's profile: Home, Films, Series and Genres only show titles from children's categories. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val kids: Boolean = false,
 )
 
 /**
@@ -149,7 +151,7 @@ interface ProfileDao {
         ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class,
         ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -181,6 +183,11 @@ abstract class UserDatabase : RoomDatabase() {
                         db.execSQL("CREATE TABLE IF NOT EXISTS `reminders` (`profileId` INTEGER NOT NULL, `family` TEXT NOT NULL, `start` INTEGER NOT NULL, `title` TEXT NOT NULL, `channelName` TEXT NOT NULL, PRIMARY KEY(`profileId`, `family`, `start`))")
                         db.execSQL("CREATE TABLE IF NOT EXISTS `live_saved` (`profileId` INTEGER NOT NULL, `family` TEXT NOT NULL, `start` INTEGER NOT NULL, `title` TEXT NOT NULL, `stop` INTEGER NOT NULL, `channelName` TEXT, `subtitle` TEXT, `description` TEXT, `image` TEXT, `savedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `family`, `start`, `title`))")
                         db.execSQL("CREATE INDEX IF NOT EXISTS `index_live_saved_profileId_savedAt` ON `live_saved` (`profileId`, `savedAt`)")
+                    }
+                }, object : androidx.room.migration.Migration(3, 4) {
+                    // A profile can be a child's profile.
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `kids` INTEGER NOT NULL DEFAULT 0")
                     }
                 })
                 .build()

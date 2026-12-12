@@ -54,6 +54,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.SyncState
@@ -131,7 +132,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.tab_home), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), GENRES(R.string.tab_genres), KIDS(R.string.tab_kids), MYLIST(R.string.tab_my_list), LIVE(R.string.tab_live), SETTINGS(R.string.settings) }
+private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.tab_home), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), GENRES(R.string.tab_genres), MYLIST(R.string.tab_my_list), LIVE(R.string.tab_live), SETTINGS(R.string.settings) }
 
 /** Screens stacked on top of the current tab. */
 private const val LAYER_FADE_IN = 260
@@ -168,8 +169,8 @@ private fun Root(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit) {
     // The app opens for whoever watched last; someone else switches with the picture in the top bar.
     var switching by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        // Another profile: start fresh on its home page, with its own rows.
-        androidx.compose.runtime.key(me.id) { Main(deepLink, onDeepLinkHandled, me, covered = switching) { switching = true } }
+        // Another profile (or one turned into a child's profile): start fresh on its home page, with its own rows.
+        androidx.compose.runtime.key(me.id, me.kids) { Main(deepLink, onDeepLinkHandled, me, covered = switching) { switching = true } }
         if (switching) nl.boschtv.tv.ui.ProfilesScreen(onClose = { switching = false }) { switching = false }
     }
 }
@@ -178,6 +179,7 @@ private fun Root(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit) {
 private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, profile: nl.boschtv.tv.data.db.ProfileEntity, covered: Boolean, onProfiles: () -> Unit) {
     val c = rememberContainer()
     val ctx = LocalContext.current
+    val kids = profile.kids
     // The app opens where it was left: on Home, or on Live TV for those who mostly watch live.
     var tab by remember { mutableStateOf(if (kotlinx.coroutines.runBlocking { c.prefs.startOnLive() }) Tab.LIVE else Tab.HOME) }
     LaunchedEffect(tab) { c.prefs.saveStartOnLive(tab == Tab.LIVE) }
@@ -292,11 +294,13 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             LaunchedEffect(Unit) { seen.animateTo(1f, tween(TAB_FADE)) }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }) {
             when (tab) {
-                Tab.HOME -> HomeScreen(null, scope, nav, content, active = front, onDeep = { barHidden = it })
-                Tab.MOVIES -> HomeScreen(KIND_MOVIE, scope, nav, content, active = front, onDeep = { barHidden = it })
-                Tab.SERIES -> HomeScreen(KIND_SERIES, scope, nav, content, active = front, onDeep = { barHidden = it })
-                Tab.GENRES -> BrowseScreen(BrowseArgs(stringResource(R.string.tab_genres), TitleQuery(services = scope?.bit ?: 0L), filters = true), nav, content)
-                Tab.KIDS -> HomeScreen(null, scope, nav, content, kids = true, active = front, onDeep = { barHidden = it })
+                // A child's profile sees only children's titles; nobody else gets a separate Kids tab.
+                Tab.HOME -> HomeScreen(null, scope, nav, content, kids = kids, active = front, onDeep = { barHidden = it })
+                Tab.MOVIES -> HomeScreen(KIND_MOVIE, scope, nav, content, kids = kids, active = front, onDeep = { barHidden = it })
+                Tab.SERIES -> HomeScreen(KIND_SERIES, scope, nav, content, kids = kids, active = front, onDeep = { barHidden = it })
+                Tab.GENRES -> BrowseScreen(BrowseArgs(stringResource(R.string.tab_genres), TitleQuery(services = scope?.bit ?: 0L,
+                    // Held apart from the genre filters, so choosing genres never brings the rest back.
+                    genresAny = if (kids) Genre.KIDS.bit else 0L), filters = true), nav, content)
                 Tab.MYLIST -> MyList(nav, content)
                 Tab.SEARCH -> SearchScreen(nav, content, scope, initial = searchFor)
                 Tab.SETTINGS -> SettingsScreen(content)
@@ -369,7 +373,7 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         ScopeButton(scope, onScope, Modifier.focusRequester(firstItem).focusProperties { left = lastItem })
         Spacer(Modifier.width(8.dp))
         NavItem("", selected == Tab.SEARCH, Sym.Search, stringResource(R.string.search), at(Tab.SEARCH)) { onSelect(Tab.SEARCH) }
-        for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.KIDS, Tab.MYLIST)) {
+        for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.MYLIST)) {
             NavItem(stringResource(t.label), selected == t, modifier = at(t)) { onSelect(t) }
         }
         Spacer(Modifier.weight(1f))
