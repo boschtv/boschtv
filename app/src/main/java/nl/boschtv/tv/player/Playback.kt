@@ -116,6 +116,24 @@ object Playback {
         }
     }
 
+    /**
+     * The subtitle languages a version's file turned out to have when it played ("nl,en"), so the panel of
+     * another version can offer them. Keyed per film file or per series listing; at most [SEEN_KEEP] kept.
+     */
+    fun seenText(ctx: Context, key: String): Set<String> =
+        seen(ctx).getString(key, null)?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+    fun seenText(ctx: Context, key: String, langs: List<String>) {
+        val p = seen(ctx)
+        val value = langs.joinToString(",")
+        if (p.getString(key, null) == value) return
+        p.edit().putString(key, value).apply()
+        if (p.all.size > SEEN_KEEP) p.edit().apply { p.all.keys.take(p.all.size - SEEN_KEEP).forEach(::remove) }.apply()
+    }
+
+    private const val SEEN_KEEP = 3000
+    private fun seen(ctx: Context) = ctx.applicationContext.getSharedPreferences("seen_tracks", Context.MODE_PRIVATE)
+
     /** Plays a YouTube trailer full screen inside the app (see [TrailerActivity]). */
     fun trailer(ctx: Context, youtubeId: String, name: String? = null, image: String? = null) {
         ctx.startActivity(Intent(ctx, TrailerActivity::class.java).putExtra(TrailerActivity.VIDEO, youtubeId)

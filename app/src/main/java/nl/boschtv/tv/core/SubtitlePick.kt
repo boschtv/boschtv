@@ -34,6 +34,10 @@ object SubtitlePick {
         all.filter { usable(it) && fpsFits(it.fps, fileFps) && (it.trusted || it.downloads >= GOOD_DOWNLOADS) }
             .maxByOrNull { score(it, fileFps, quality) }
 
+    /** Everything worth offering when the viewer picks for themselves, the likeliest first. */
+    fun ranked(all: List<SubCandidate>, fileFps: Double?, quality: String?): List<SubCandidate> =
+        all.filter(::usable).sortedByDescending { score(it, fileFps, quality) }
+
     private fun usable(c: SubCandidate) = !c.machine && !c.foreignOnly
 
     /** Same playing speed, or the subtitles do not say and the film is at film speed (the usual case). */

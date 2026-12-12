@@ -552,4 +552,16 @@
     <string name="os_phone_fill">Kullanıcı adını ve şifreni gir.</string>
     <string name="os_username">OpenSubtitles kullanıcı adı (e-posta değil)</string>
     <string name="os_no_email">E-posta adresini değil, OpenSubtitles kullanıcı adını kullan: OpenSubtitles uygulamalarda yalnızca kullanıcı adını kabul eder. opensubtitles.com\'daki profilinin en üstünde yazar.</string>
+    <string name="subs_in_version">%1$s · %2$s</string>
+    <string name="in_other_versions">Diğer sürümlerde</string>
+    <string name="search_online">Çevrimiçi ara…</string>
+    <string name="opensubtitles">OpenSubtitles</string>
+    <string name="searching_online">OpenSubtitles\'ta aranıyor…</string>
+    <string name="online_none_found">OpenSubtitles\'ta bir şey bulunamadı</string>
+    <string name="sub_downloads">%1$d indirme</string>
+    <string name="sub_fits">bu dosyaya uyuyor</string>
+    <string name="sub_other_speed">başka bir kare hızı için yapılmış</string>
+    <string name="sub_trusted">güvenilir</string>
+    <string name="sub_hearing">işitme engelliler için</string>
+    <string name="online_failed">İndirme başarısız. Başka birini dene.</string>
 </resources>
