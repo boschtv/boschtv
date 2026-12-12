@@ -548,6 +548,8 @@
     <string name="os_failed">OpenSubtitles\'a ulaşılamıyor. Daha sonra tekrar dene.</string>
     <string name="os_scan">Ya da telefonunla tara</string>
     <string name="os_phone_title">OpenSubtitles hesabı</string>
-    <string name="os_phone_hint">opensubtitles.com hesabınla giriş yap. İndirmeler o zaman tüm hane için günde 5 yerine bu hesaptan sayılır (ücretsiz hesapla günde 20).</string>
+    <string name="os_phone_hint">opensubtitles.com kullanıcı adın (e-posta adresin değil) ve şifrenle giriş yap. İndirmeler o zaman tüm hane için günde 5 yerine hesabından sayılır (ücretsiz hesapla günde 20).</string>
     <string name="os_phone_fill">Kullanıcı adını ve şifreni gir.</string>
+    <string name="os_username">OpenSubtitles kullanıcı adı (e-posta değil)</string>
+    <string name="os_no_email">E-posta adresini değil, OpenSubtitles kullanıcı adını kullan: OpenSubtitles uygulamalarda yalnızca kullanıcı adını kabul eder. opensubtitles.com\'daki profilinin en üstünde yazar.</string>
 </resources>

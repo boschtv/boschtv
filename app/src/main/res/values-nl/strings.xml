@@ -548,6 +548,8 @@
     <string name="os_failed">OpenSubtitles is niet bereikbaar. Probeer het later opnieuw.</string>
     <string name="os_scan">Of scan met je telefoon</string>
     <string name="os_phone_title">OpenSubtitles-account</string>
-    <string name="os_phone_hint">Log in met je account van opensubtitles.com. Downloads tellen dan voor dat account (20 per dag met een gratis account) in plaats van 5 per dag voor het hele huishouden.</string>
+    <string name="os_phone_hint">Log in met je gebruikersnaam van opensubtitles.com (niet je e-mailadres) en je wachtwoord. Downloads tellen dan voor jouw account (20 per dag met een gratis account) in plaats van 5 per dag voor het hele huishouden.</string>
     <string name="os_phone_fill">Vul je gebruikersnaam en wachtwoord in.</string>
+    <string name="os_username">OpenSubtitles-gebruikersnaam (niet je e-mail)</string>
+    <string name="os_no_email">Gebruik je OpenSubtitles-gebruikersnaam, niet je e-mailadres: OpenSubtitles accepteert in apps alleen de gebruikersnaam. Je vindt hem bovenaan je profiel op opensubtitles.com.</string>
 </resources>

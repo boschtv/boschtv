@@ -116,11 +116,12 @@ private class IptvForm(private val onSubmit: (Source) -> Unit) : PhoneForm {
 class SubtitlesForm(private val onSubmit: (String, String) -> Unit) : PhoneForm {
     override val title get() = Texts.get(R.string.os_phone_title)
     override fun fields() = """<p>${esc(Texts.get(R.string.os_phone_hint))}</p>
-<label for="user">${esc(Texts.get(R.string.username))}</label><input id="user" name="user" autocapitalize="off" autocomplete="username">
+<label for="user">${esc(Texts.get(R.string.os_username))}</label><input id="user" name="user" autocapitalize="off" autocomplete="off">
 <label for="pass">${esc(Texts.get(R.string.password))}</label><input id="pass" name="pass" type="password" autocomplete="current-password">"""
     override fun submit(form: Map<String, String>): String {
         val user = form["user"].orEmpty().trim(); val pass = form["pass"].orEmpty()
         if (user.isEmpty() || pass.isEmpty()) return Texts.get(R.string.os_phone_fill)
+        if ('@' in user) return Texts.get(R.string.os_no_email)
         onSubmit(user, pass)
         return Texts.get(R.string.setup_sent)
     }

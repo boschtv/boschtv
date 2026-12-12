@@ -548,6 +548,8 @@
     <string name="os_failed">OpenSubtitles est injoignable. Réessayez plus tard.</string>
     <string name="os_scan">Ou scannez avec votre téléphone</string>
     <string name="os_phone_title">Compte OpenSubtitles</string>
-    <string name="os_phone_hint">Connectez-vous avec votre compte opensubtitles.com. Les téléchargements comptent alors pour ce compte (20 par jour avec un compte gratuit) au lieu de 5 par jour pour tout le foyer.</string>
+    <string name="os_phone_hint">Connectez-vous avec votre nom d\'utilisateur opensubtitles.com (pas votre adresse e-mail) et votre mot de passe. Les téléchargements comptent alors pour votre compte (20 par jour avec un compte gratuit) au lieu de 5 par jour pour tout le foyer.</string>
     <string name="os_phone_fill">Saisissez votre nom d\'utilisateur et votre mot de passe.</string>
+    <string name="os_username">Nom d\'utilisateur OpenSubtitles (pas votre e-mail)</string>
+    <string name="os_no_email">Utilisez votre nom d\'utilisateur OpenSubtitles, pas votre adresse e-mail : dans les applis, OpenSubtitles n\'accepte que le nom d\'utilisateur. Il figure en haut de votre profil sur opensubtitles.com.</string>
 </resources>
