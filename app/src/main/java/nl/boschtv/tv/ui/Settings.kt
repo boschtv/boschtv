@@ -255,6 +255,8 @@ private fun OnlineSubtitlesSettings() {
     var status by remember { mutableStateOf<String?>(null) }
     fun signIn(u: String, p: String) {
         if (busy) return
+        // OpenSubtitles signs apps in by username only; an email address is refused as a wrong password.
+        if ('@' in u) { status = Texts.get(R.string.os_no_email); return }
         busy = true; status = Texts.get(R.string.logging_in)
         scope.launch {
             status = when (subs.signIn(u, p)) {
@@ -269,7 +271,7 @@ private fun OnlineSubtitlesSettings() {
     androidx.compose.runtime.DisposableEffect(Unit) { server.start(); onDispose { server.stop() } }
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(user, { user = it }, stringResource(R.string.username))
+            Field(user, { user = it }, stringResource(R.string.os_username))
             Field(pass, { pass = it }, stringResource(R.string.password), type = androidx.compose.ui.text.input.KeyboardType.Password, last = true, secret = true)
             Pill(if (busy) stringResource(R.string.busy) else stringResource(R.string.os_sign_in), { signIn(user, pass) }, selected = true, primary = true)
             status?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft) }

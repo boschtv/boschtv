@@ -548,6 +548,8 @@
     <string name="os_failed">No se puede conectar con OpenSubtitles. Inténtalo más tarde.</string>
     <string name="os_scan">O escanea con tu móvil</string>
     <string name="os_phone_title">Cuenta de OpenSubtitles</string>
-    <string name="os_phone_hint">Inicia sesión con tu cuenta de opensubtitles.com. Las descargas cuentan entonces para esa cuenta (20 al día con una cuenta gratuita) en lugar de 5 al día para todo el hogar.</string>
+    <string name="os_phone_hint">Inicia sesión con tu nombre de usuario de opensubtitles.com (no tu correo electrónico) y tu contraseña. Las descargas cuentan entonces para tu cuenta (20 al día con una cuenta gratuita) en lugar de 5 al día para todo el hogar.</string>
     <string name="os_phone_fill">Escribe tu usuario y tu contraseña.</string>
+    <string name="os_username">Usuario de OpenSubtitles (no tu correo)</string>
+    <string name="os_no_email">Usa tu nombre de usuario de OpenSubtitles, no tu correo electrónico: en las apps, OpenSubtitles solo acepta el nombre de usuario. Aparece arriba en tu perfil de opensubtitles.com.</string>
 </resources>
