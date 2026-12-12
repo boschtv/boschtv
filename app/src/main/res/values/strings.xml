@@ -90,8 +90,8 @@
     <string name="continue_watching">Continue watching</string>
     <string name="gtv_note">The app offers these titles for the Continue watching row. Whether Google TV shows them is up to Google.</string>
     <string name="what_to_see">What you want to see</string>
-    <string name="content_language">Language of movies, series and channels</string>
-    <string name="other_langs_left_out">Other languages are left out.</string>
+    <string name="content_language">Your language: subtitles and listings</string>
+    <string name="other_langs_left_out">The sound stays as it was made. Other languages are left out.</string>
     <string name="english_fallback">English movies and series as a fallback</string>
     <string name="english_fallback_hint">Only titles that don\'t exist in %1$s.</string>
     <string name="english_live">English TV channels (UK and US)</string>
@@ -292,17 +292,6 @@
     <string name="previews">Previews</string>
     <string name="previews_on">Play a preview when resting on a title</string>
     <string name="previews_sound">Previews with sound</string>
-    <string name="look">Look</string>
-    <string name="look_glow">Glow around the selected tile</string>
-    <string name="look_tiles">Tiles in poster rows</string>
-    <string name="look_tiles_posters">Posters</string>
-    <string name="look_tiles_selected">Wide when selected</string>
-    <string name="look_tiles_all">All wide</string>
-    <string name="look_tiles_hint">Wide tiles show the title\'s picture with its name in it, from TMDB.</string>
-    <string name="look_size">Size of wide tiles</string>
-    <string name="size_small">Small</string>
-    <string name="size_medium">Medium</string>
-    <string name="size_large">Large</string>
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
     <!-- Profiles -->
@@ -533,4 +522,16 @@
     <string name="clip_keys_back">◀ ▶ 10 s · OK pause · Back</string>
     <string name="more_info">More info</string>
     <string name="remove_from_continue">Remove from Continue watching</string>
+    <string name="track_online">%1$s · online</string>
+    <string name="online_subs_found">%1$s subtitles from OpenSubtitles</string>
+    <string name="online_subs_english">No %1$s subtitles found: English instead</string>
+    <string name="online_subs_none_left">Today\'s subtitle downloads are used up: playing without</string>
+    <string name="subtitle_timing">Subtitle timing</string>
+    <string name="subtitle_timing_hint">Left: earlier · Right: later</string>
+    <string name="use_version">Play the %1$s version</string>
+    <string name="your_language_title">Your language</string>
+    <string name="your_language_hint">Subtitles come in this language, and your provider\'s films, series and channels in this language come first. The sound stays as it was made: an English film plays in English, with subtitles in your language. Dubbed versions are not picked for you.</string>
+    <string name="your_language_example">Watching English films with subtitles? Then choose the language of the subtitles.</string>
+    <string name="language_continue">Continue</string>
+    <string name="language_later">You can change this later in Settings.</string>
 </resources>

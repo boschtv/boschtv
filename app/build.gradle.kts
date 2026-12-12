@@ -29,6 +29,8 @@ android {
         // TMDB read token for trending lists; lives in local.properties (tmdb.token=…), empty = feature off.
         buildConfigField("String", "TMDB_TOKEN", "\"${localProps.getProperty("tmdb.token", "")}\"")
         // Where the app looks for new versions (update.json). Empty = updater off.
+        // OpenSubtitles API key for subtitles a file lacks; local.properties (opensubtitles.apiKey=…), empty = feature off.
+        buildConfigField("String", "OPENSUBTITLES_KEY", "\"${localProps.getProperty("opensubtitles.apiKey", "")}\"")
         buildConfigField("String", "UPDATE_URL", "\"${localProps.getProperty("update.url", "")}\"")
     }
 

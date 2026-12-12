@@ -65,9 +65,6 @@ class Prefs(private val context: Context) {
         val SERVER_ZONE = stringPreferencesKey("server_zone")
         val PREVIEWS = booleanPreferencesKey("previews")
         val PREVIEW_SOUND = booleanPreferencesKey("preview_sound")
-        val LOOK_GLOW = booleanPreferencesKey("look_glow")
-        val LOOK_TILES = stringPreferencesKey("look_tiles")
-        val LOOK_WIDE_SIZE = intPreferencesKey("look_wide_size")
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
@@ -154,18 +151,6 @@ class Prefs(private val context: Context) {
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
 
-    /** How the rows look (try-outs, all off by default): the glow, the tiles in poster rows, the size of wide tiles. */
-    val look: Flow<Look> = context.store.data.map {
-        Look(
-            glow = it[K.LOOK_GLOW] ?: false,
-            tiles = it[K.LOOK_TILES]?.let { t -> runCatching { Tiles.valueOf(t) }.getOrNull() } ?: Tiles.WIDE_SELECTED,
-            wideSize = (it[K.LOOK_WIDE_SIZE] ?: 1).coerceIn(0, 2),
-        )
-    }.distinctUntilChanged()
-    suspend fun setLook(look: Look) = context.store.edit {
-        it[K.LOOK_GLOW] = look.glow; it[K.LOOK_TILES] = look.tiles.name; it[K.LOOK_WIDE_SIZE] = look.wideSize
-    }
-
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()
     suspend fun setSleepCheck(on: Boolean) = context.store.edit { it[K.SLEEP_CHECK] = on }
@@ -196,6 +181,11 @@ class Prefs(private val context: Context) {
         val now = System.currentTimeMillis()
         context.store.edit { if (it[K.TMDB_RULES_AT] == null) it[K.TMDB_RULES_AT] = now }
         return context.store.data.first()[K.TMDB_RULES_AT] ?: now
+    }
+
+    /** First login on this TV, before its language is asked: the TV's own language is the one chosen to start with. */
+    suspend fun startFromDeviceLanguage() = context.store.edit {
+        if (it[K.HOME_LANGUAGE] == null && it[K.HOST].isNullOrEmpty()) it[K.HOME_LANGUAGE] = nl.boschtv.tv.core.Language.ofDevice().name
     }
 
     suspend fun saveSource(s: Source) = context.store.edit {
@@ -291,7 +281,8 @@ class Prefs(private val context: Context) {
 enum class Tiles { POSTERS, WIDE_SELECTED, ALL_WIDE }
 
 /**
- * How the rows look, chosen in Settings. [glow]: light around the selected tile. [tiles]: see [Tiles].
+ * How the rows look. Fixed: the app decides its own look, and these defaults are it (the glow and the
+ * other tile layouts were try-outs; what a TV saved for them back then is ignored). [glow]: light around the selected tile. [tiles]: see [Tiles].
  * [wideSize]: 0 small, 1 medium, 2 large, for rows of all-wide tiles.
  */
 data class Look(val glow: Boolean = false, val tiles: Tiles = Tiles.WIDE_SELECTED, val wideSize: Int = 1) {

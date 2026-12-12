@@ -53,15 +53,24 @@ fun PlayerView.hideOwnSubtitles() { subtitleView?.visibility = View.GONE }
  * broadcast) are shown as they come.
  */
 @Composable
-fun Subtitles(player: Player, modifier: Modifier = Modifier) {
+fun Subtitles(player: Player, modifier: Modifier = Modifier, online: OnlineSubs? = null, offsetMs: Long = 0) {
     var cues by remember { mutableStateOf<List<Cue>>(emptyList()) }
-    DisposableEffect(player) {
+    DisposableEffect(player, online) {
         val listener = object : Player.Listener {
-            override fun onCues(group: CueGroup) { cues = group.cues }
+            override fun onCues(group: CueGroup) { if (online == null) cues = group.cues }
         }
         player.addListener(listener)
-        cues = player.currentCues.cues
+        cues = if (online == null) player.currentCues.cues else emptyList()
         onDispose { player.removeListener(listener) }
+    }
+    // Subtitles downloaded on their own: the lines for where the film is now, with the viewer's timing.
+    if (online != null) androidx.compose.runtime.LaunchedEffect(online, offsetMs) {
+        var shown: List<nl.boschtv.tv.core.SubCue>? = null
+        while (true) {
+            val now = online.cues.at(player.currentPosition, offsetMs, online.scale)
+            if (now != shown) { shown = now; cues = now.map { Cue.Builder().setText(tagged(it.text)).build() } }
+            kotlinx.coroutines.delay(50)
+        }
     }
     val pictures = cues.filter { it.bitmap != null }
     val texts = cues.filter { it.bitmap == null && !it.text.isNullOrBlank() }
@@ -99,6 +108,34 @@ fun Subtitles(player: Player, modifier: Modifier = Modifier) {
             if (bottom.isNotEmpty()) Lines(bottom, Alignment.BottomCenter, Modifier.padding(bottom = maxHeight * (EDGE - SIZE * 0.25f)))
         }
     }
+}
+
+/** Subtitles from OpenSubtitles being shown: the lines, how much to stretch them, and in which language. */
+class OnlineSubs(val cues: nl.boschtv.tv.core.SubtitleCues, val scale: Double, val language: String, val contentKey: String)
+
+/** <i>, <b> and <u> in a downloaded line, as the styles [annotated] keeps. */
+private fun tagged(text: String): CharSequence {
+    val out = android.text.SpannableStringBuilder()
+    val open = HashMap<Char, Int>()
+    var i = 0
+    while (i < text.length) {
+        val m = Regex("""^</?([ibu])>""").find(text.substring(i, minOf(text.length, i + 4)))
+        if (m != null) {
+            val k = m.groupValues[1][0]
+            if (!m.value.startsWith("</")) open[k] = out.length
+            else open.remove(k)?.let { s ->
+                val span: Any = when (k) { 'i' -> StyleSpan(Typeface.ITALIC); 'b' -> StyleSpan(Typeface.BOLD); else -> UnderlineSpan() }
+                if (s < out.length) out.setSpan(span, s, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            i += m.value.length
+        } else { out.append(text[i]); i++ }
+    }
+    // A tag left open runs to the end of the line.
+    open.forEach { (k, s) ->
+        val span: Any = when (k) { 'i' -> StyleSpan(Typeface.ITALIC); 'b' -> StyleSpan(Typeface.BOLD); else -> UnderlineSpan() }
+        if (s < out.length) out.setSpan(span, s, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return out
 }
 
 /** Letter height as a part of the screen height: about what streaming services use, a little under the player's own 5.3%. */

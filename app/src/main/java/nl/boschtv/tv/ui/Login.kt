@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,9 +76,21 @@ fun LoginScreen(add: Boolean = false) {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    /** The provider took the login: now the viewer's language, before the catalog is loaded in it. */
+    var accepted by remember { mutableStateOf<Source?>(null) }
+
+    fun load(src: Source) {
+        busy = true; status = Texts.get(R.string.logging_in)
+        scope.launch {
+            val result = c.sync.sync(src)
+            if (result.isSuccess) { c.prefs.saveSource(src); c.refreshIfStale() }
+            else { status = Texts.get(R.string.login_failed, result.exceptionOrNull()?.message ?: Texts.get(R.string.unknown_error)); accepted = null }
+            busy = false
+        }
+    }
 
     fun login(src: Source) {
-        if (busy) return
+        if (busy || accepted != null) return
         if (!src.isConfigured) { status = Texts.get(R.string.fill_in); return }
         busy = true; status = Texts.get(R.string.logging_in)
         scope.launch {
@@ -87,10 +100,13 @@ fun LoginScreen(add: Boolean = false) {
                 busy = false
                 return@launch
             }
-            val result = c.sync.sync(src)
-            if (result.isSuccess) { c.prefs.saveSource(src); c.refreshIfStale() }
-            else status = Texts.get(R.string.login_failed, result.exceptionOrNull()?.message ?: Texts.get(R.string.unknown_error))
+            // A quick check of the login first; the long catalog load waits for the viewer's language,
+            // because that decides which of the provider's listings it keeps.
+            val account = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.client.account(src) } }
+            val ok = account.getOrNull()
             busy = false
+            if (ok != null && ok.active) { status = null; accepted = src }
+            else status = Texts.get(R.string.login_failed, ok?.message ?: account.exceptionOrNull()?.message ?: Texts.get(R.string.unknown_error))
         }
     }
 
@@ -99,6 +115,9 @@ fun LoginScreen(add: Boolean = false) {
     LaunchedEffect(Unit) { delay(200); runCatching { first.requestFocus() } }
     val sync by c.sync.state.collectAsState()
     androidx.activity.compose.BackHandler(add) { c.adding.value = false }
+
+    val asking = accepted
+    if (asking != null && !busy) { LanguageStep { load(asking) }; return }
 
     Row(Modifier.fillMaxSize().background(Ink.Bg).padding(horizontal = 72.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(72.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -109,7 +128,7 @@ fun LoginScreen(add: Boolean = false) {
             Text(stringResource(if (add) R.string.add_subscription_title else R.string.login_title), style = MaterialTheme.typography.titleLarge, color = Ink.Soft, modifier = Modifier.padding(bottom = 8.dp))
             Field(host, { host = it }, stringResource(R.string.server_hint), type = KeyboardType.Uri)
             Field(user, { user = it }, stringResource(R.string.username))
-            Field(pass, { pass = it }, stringResource(R.string.password), last = true)
+            Field(pass, { pass = it }, stringResource(R.string.password), type = KeyboardType.Password, last = true, secret = true)
             Pill(if (busy) stringResource(R.string.busy) else stringResource(R.string.log_in), { login(Source.of(host, user, pass)) }, Modifier.padding(top = 8.dp).focusRequester(first), primary = true, height = 40.dp)
             val running = sync as? SyncState.Running
             if (busy && running != null) {
@@ -131,8 +150,38 @@ fun LoginScreen(add: Boolean = false) {
     }
 }
 
+/**
+ * After the first login: the viewer's language. It is the language of the subtitles and of the provider's
+ * listings, not of the sound, which stays as the film was made; said plainly, because someone who watches
+ * English films with Dutch subtitles would otherwise answer "English". The TV's own language is chosen first.
+ */
 @Composable
-internal fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, type: KeyboardType = KeyboardType.Text, last: Boolean = false, onDone: (() -> Unit)? = null) {
+private fun LanguageStep(onDone: () -> Unit) {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val content by c.prefs.content.collectAsState(nl.boschtv.tv.core.ContentPrefs())
+    val go = remember { FocusRequester() }
+    LaunchedEffect(Unit) { c.prefs.startFromDeviceLanguage(); delay(200); runCatching { go.requestFocus() } }
+    Column(Modifier.fillMaxSize().background(Ink.Bg).padding(horizontal = 72.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.ic_logo), "BoschTV", Modifier.size(52.dp))
+            Text("  boschtv", style = MaterialTheme.typography.displayMedium, color = Ink.Text)
+        }
+        Text(stringResource(R.string.your_language_title), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
+        Text(stringResource(R.string.your_language_hint), style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
+        Text(stringResource(R.string.your_language_example), style = MaterialTheme.typography.bodyLarge, color = Ink.AccentSoft, modifier = Modifier.widthIn(max = 760.dp))
+        androidx.compose.foundation.layout.FlowRow(Modifier.widthIn(max = 900.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (l in nl.boschtv.tv.core.Language.choices) {
+                Pill(l.title(), { if (l != content.home) scope.launch { c.prefs.saveContent(content.copy(home = l)) } }, selected = true, primary = l == content.home)
+            }
+        }
+        Pill(stringResource(R.string.language_continue), onDone, Modifier.padding(top = 10.dp).focusRequester(go), primary = true, height = 40.dp)
+        Text(stringResource(R.string.language_later), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+    }
+}
+
+@Composable
+internal fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, type: KeyboardType = KeyboardType.Text, last: Boolean = false, secret: Boolean = false, onDone: (() -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     val fm = LocalFocusManager.current
     val shape = RoundedCornerShape(14.dp)
@@ -140,6 +189,8 @@ internal fun Field(value: String, onChange: (String) -> Unit, hint: String, modi
         value = value, onValueChange = onChange, singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge.copy(color = Ink.Text),
         cursorBrush = SolidColor(Ink.Accent),
+        // A password shows as dots, also when it arrives from the phone: the TV is in view of the whole room.
+        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = if (last) ImeAction.Done else ImeAction.Next, autoCorrectEnabled = false),
         keyboardActions = if (onDone != null) androidx.compose.foundation.text.KeyboardActions(onDone = { onDone() }) else androidx.compose.foundation.text.KeyboardActions.Default,
         modifier = modifier.fillMaxWidth().height(54.dp)

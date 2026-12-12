@@ -89,8 +89,8 @@
     <string name="continue_watching">İzlemeye devam et</string>
     <string name="gtv_note">Uygulama bu içerikleri İzlemeye devam et satırı için sunar. Google TV\'nin bunları gösterip göstermeyeceğine Google karar verir.</string>
     <string name="what_to_see">Görmek istedikleriniz</string>
-    <string name="content_language">Film, dizi ve kanal dili</string>
-    <string name="other_langs_left_out">Diğer diller gösterilmez.</string>
+    <string name="content_language">Dilin: altyazı ve içerik</string>
+    <string name="other_langs_left_out">Ses yapıldığı gibi kalır. Diğer diller gösterilmez.</string>
     <string name="english_fallback">Yedek olarak İngilizce film ve diziler</string>
     <string name="english_fallback_hint">Yalnızca %1$s sürümü olmayan içerikler.</string>
     <string name="english_live">İngilizce TV kanalları (Birleşik Krallık ve ABD)</string>
@@ -291,17 +291,6 @@
     <string name="previews">Önizlemeler</string>
     <string name="previews_on">Bir içeriğin üzerinde durunca önizleme oynat</string>
     <string name="previews_sound">Sesli önizlemeler</string>
-    <string name="look">Görünüm</string>
-    <string name="look_glow">Seçili kutunun etrafında parıltı</string>
-    <string name="look_tiles">Afiş sıralarındaki kutular</string>
-    <string name="look_tiles_posters">Afişler</string>
-    <string name="look_tiles_selected">Seçilince geniş</string>
-    <string name="look_tiles_all">Hepsi geniş</string>
-    <string name="look_tiles_hint">Geniş kutular, başlığın adının yazdığı görselini TMDB\'den gösterir.</string>
-    <string name="look_size">Geniş kutuların boyutu</string>
-    <string name="size_small">Küçük</string>
-    <string name="size_medium">Orta</string>
-    <string name="size_large">Büyük</string>
     <string name="skip_intro">Girişi atla</string>
     <string name="skip_recap">Özeti atla</string>
     <!-- Profiller -->
@@ -532,4 +521,16 @@
     <string name="clip_keys_back">◀ ▶ 10 sn · OK duraklat · Geri</string>
     <string name="more_info">Daha fazla bilgi</string>
     <string name="remove_from_continue">İzlemeye devam et\'ten kaldır</string>
+    <string name="track_online">%1$s · çevrimiçi</string>
+    <string name="online_subs_found">OpenSubtitles\'tan %1$s altyazı</string>
+    <string name="online_subs_english">%1$s altyazı bulunamadı: yerine İngilizce</string>
+    <string name="online_subs_none_left">Bugünün altyazı indirme hakkı doldu: altyazısız oynatılıyor</string>
+    <string name="subtitle_timing">Altyazı zamanlaması</string>
+    <string name="subtitle_timing_hint">Sol: daha erken · Sağ: daha geç</string>
+    <string name="use_version">%1$s sürümünü oynat</string>
+    <string name="your_language_title">Dilin</string>
+    <string name="your_language_hint">Altyazılar bu dilde gelir ve sağlayıcının bu dildeki filmleri, dizileri ve kanalları önce gösterilir. Ses yapıldığı gibi kalır: İngilizce bir film İngilizce oynar, altyazısı senin dilinde olur. Dublajlı sürümler senin için seçilmez.</string>
+    <string name="your_language_example">İngilizce filmleri altyazıyla mı izliyorsun? O zaman altyazı dilini seç.</string>
+    <string name="language_continue">Devam</string>
+    <string name="language_later">Bunu daha sonra Ayarlar\'dan değiştirebilirsin.</string>
 </resources>

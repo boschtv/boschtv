@@ -81,6 +81,10 @@ class AppContainer(private val app: Application) {
     val watchNext = WatchNext(app, catalog, library)
     val updater = nl.boschtv.tv.system.Updater(app, http)
     val skips = nl.boschtv.tv.data.SkipTimes(http, BuildConfig.TMDB_TOKEN)
+    val onlineSubs = nl.boschtv.tv.data.OnlineSubtitles(
+        http, java.io.File(app.filesDir, "subtitles"), app.getSharedPreferences("online_subtitles", android.content.Context.MODE_PRIVATE),
+        BuildConfig.OPENSUBTITLES_KEY, "BoschTV v${BuildConfig.VERSION_NAME}",
+    )
     val sleep = nl.boschtv.tv.data.SleepTimer()
 
     init {
