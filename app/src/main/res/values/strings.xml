@@ -534,4 +534,21 @@
     <string name="your_language_example">Watching English films with subtitles? Then choose the language of the subtitles.</string>
     <string name="language_continue">Continue</string>
     <string name="language_later">You can change this later in Settings.</string>
+    <string name="os_section">Subtitles</string>
+    <string name="os_not_in_build">This build has no OpenSubtitles key, so subtitles are not downloaded.</string>
+    <string name="os_download">Download missing subtitles</string>
+    <string name="os_download_hint">From OpenSubtitles, only when a film or episode has none in your language.</string>
+    <string name="os_account">OpenSubtitles account</string>
+    <string name="os_account_hint">Without an account the whole household gets 5 downloads a day. Sign in with a free opensubtitles.com account for 20.</string>
+    <string name="os_none_left_until">No downloads left until %1$s.</string>
+    <string name="os_sign_in">Sign in</string>
+    <string name="os_sign_out">Sign out</string>
+    <string name="os_today">Downloads today</string>
+    <string name="os_left">%1$d of %2$d left</string>
+    <string name="os_wrong">Wrong username or password.</string>
+    <string name="os_failed">Could not reach OpenSubtitles. Try again later.</string>
+    <string name="os_scan">Or scan with your phone</string>
+    <string name="os_phone_title">OpenSubtitles account</string>
+    <string name="os_phone_hint">Sign in with your opensubtitles.com account. Downloads then count against it (20 a day with a free account) instead of 5 a day for the whole household.</string>
+    <string name="os_phone_fill">Enter your username and password.</string>
 </resources>

@@ -533,4 +533,21 @@
     <string name="your_language_example">İngilizce filmleri altyazıyla mı izliyorsun? O zaman altyazı dilini seç.</string>
     <string name="language_continue">Devam</string>
     <string name="language_later">Bunu daha sonra Ayarlar\'dan değiştirebilirsin.</string>
+    <string name="os_section">Altyazılar</string>
+    <string name="os_not_in_build">Bu sürümde OpenSubtitles anahtarı yok, bu yüzden altyazı indirilmez.</string>
+    <string name="os_download">Eksik altyazıları indir</string>
+    <string name="os_download_hint">OpenSubtitles\'tan, yalnızca bir film veya bölümde senin dilinde altyazı yoksa.</string>
+    <string name="os_account">OpenSubtitles hesabı</string>
+    <string name="os_account_hint">Hesap olmadan tüm hane günde 5 indirme alır. Ücretsiz bir opensubtitles.com hesabıyla giriş yaparsan 20 olur.</string>
+    <string name="os_none_left_until">%1$s saatine kadar indirme hakkı yok.</string>
+    <string name="os_sign_in">Giriş yap</string>
+    <string name="os_sign_out">Çıkış yap</string>
+    <string name="os_today">Bugünkü indirmeler</string>
+    <string name="os_left">%2$d hakkın %1$d tanesi kaldı</string>
+    <string name="os_wrong">Kullanıcı adı veya şifre yanlış.</string>
+    <string name="os_failed">OpenSubtitles\'a ulaşılamıyor. Daha sonra tekrar dene.</string>
+    <string name="os_scan">Ya da telefonunla tara</string>
+    <string name="os_phone_title">OpenSubtitles hesabı</string>
+    <string name="os_phone_hint">opensubtitles.com hesabınla giriş yap. İndirmeler o zaman tüm hane için günde 5 yerine bu hesaptan sayılır (ücretsiz hesapla günde 20).</string>
+    <string name="os_phone_fill">Kullanıcı adını ve şifreni gir.</string>
 </resources>

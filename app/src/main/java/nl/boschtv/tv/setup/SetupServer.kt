@@ -11,11 +11,21 @@ import java.net.Socket
 import java.net.URLDecoder
 import kotlin.concurrent.thread
 
+/** What the phone page asks for, and what happens with the answer (the message shown on the phone). */
+interface PhoneForm {
+    val title: String
+    /** The form's fields, as HTML. */
+    fun fields(): String
+    fun submit(form: Map<String, String>): String
+}
+
 /**
- * Tiny one-page web server so the IPTV login can be typed or pasted on a phone instead of with the
- * remote. Only runs while the login screen is open, on the local network.
+ * Tiny one-page web server so a login can be typed or pasted on a phone instead of with the remote.
+ * Only runs while the screen that asks for it is open, on the local network.
  */
-class SetupServer(private val onSubmit: (Source) -> Unit) {
+class SetupServer(private val form: PhoneForm) {
+    /** The IPTV login. */
+    constructor(onSubmit: (Source) -> Unit) : this(IptvForm(onSubmit))
     private var socket: ServerSocket? = null
     val port = 8765
 
@@ -54,9 +64,7 @@ class SetupServer(private val onSubmit: (Source) -> Unit) {
                 val i = it.indexOf('=')
                 if (i < 0) null else URLDecoder.decode(it.substring(0, i), "UTF-8") to URLDecoder.decode(it.substring(i + 1), "UTF-8")
             }.toMap()
-            val src = CredentialParser.parse(form["link"].orEmpty())
-                ?: Source.of(form["host"].orEmpty(), form["user"].orEmpty(), form["pass"].orEmpty())
-            message = if (src.isConfigured) { onSubmit(src); Texts.get(R.string.setup_sent) } else Texts.get(R.string.setup_fill)
+            message = this.form.submit(form)
         }
         val body = page(message).toByteArray()
         s.getOutputStream().apply {
@@ -67,20 +75,15 @@ class SetupServer(private val onSubmit: (Source) -> Unit) {
 
     private fun page(message: String) = """
 <!doctype html><html lang="${java.util.Locale.getDefault().language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${Texts.get(R.string.setup_title)}</title>
+<title>${esc(form.title)}</title>
 <style>body{font-family:system-ui,sans-serif;background:#0A0A24;color:#F2F5FC;margin:0;padding:24px;max-width:480px;margin:auto}
 h1{font-size:24px}label{display:block;margin:16px 0 6px;color:#C3C8E0;font-size:14px}
 input,textarea{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2A2960;background:#15143F;color:#F2F5FC;font-size:16px}
 button{margin-top:24px;width:100%;padding:16px;border:0;border-radius:28px;background:#2979FF;color:#fff;font-size:17px;font-weight:700}
 p{color:#9096B5;line-height:1.5}.msg{color:#7FB0FF;font-weight:600}</style>
-<h1>${Texts.get(R.string.setup_title)}</h1><p class="msg">$message</p>
-<form method="post" action="/"><label for="link">${Texts.get(R.string.setup_link)}</label>
-<textarea id="link" name="link" rows="3" autocapitalize="off"></textarea>
-<p>${Texts.get(R.string.setup_or)}</p>
-<label for="host">${Texts.get(R.string.server)}</label><input id="host" name="host" placeholder="${Texts.get(R.string.setup_example)}" autocapitalize="off">
-<label for="user">${Texts.get(R.string.username)}</label><input id="user" name="user" autocapitalize="off">
-<label for="pass">${Texts.get(R.string.password)}</label><input id="pass" name="pass" autocapitalize="off">
-<button type="submit">${Texts.get(R.string.setup_send)}</button></form></html>"""
+<h1>${esc(form.title)}</h1><p class="msg">${esc(message)}</p>
+<form method="post" action="/">${form.fields()}
+<button type="submit">${esc(Texts.get(R.string.setup_send))}</button></form></html>"""
 
     private fun localIp(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().asSequence()
@@ -88,4 +91,37 @@ p{color:#9096B5;line-height:1.5}.msg{color:#7FB0FF;font-weight:600}</style>
             .flatMap { it.inetAddresses.asSequence() }
             .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
     }.getOrNull()
+}
+
+/** Text for the page, with < > & " made harmless. */
+internal fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+/** The IPTV login: a link, or server, username and password. */
+private class IptvForm(private val onSubmit: (Source) -> Unit) : PhoneForm {
+    override val title get() = Texts.get(R.string.setup_title)
+    override fun fields() = """<label for="link">${esc(Texts.get(R.string.setup_link))}</label>
+<textarea id="link" name="link" rows="3" autocapitalize="off"></textarea>
+<p>${esc(Texts.get(R.string.setup_or))}</p>
+<label for="host">${esc(Texts.get(R.string.server))}</label><input id="host" name="host" placeholder="${esc(Texts.get(R.string.setup_example))}" autocapitalize="off">
+<label for="user">${esc(Texts.get(R.string.username))}</label><input id="user" name="user" autocapitalize="off">
+<label for="pass">${esc(Texts.get(R.string.password))}</label><input id="pass" name="pass" type="password" autocapitalize="off">"""
+    override fun submit(form: Map<String, String>): String {
+        val src = CredentialParser.parse(form["link"].orEmpty())
+            ?: Source.of(form["host"].orEmpty(), form["user"].orEmpty(), form["pass"].orEmpty())
+        return if (src.isConfigured) { onSubmit(src); Texts.get(R.string.setup_sent) } else Texts.get(R.string.setup_fill)
+    }
+}
+
+/** The viewer's own OpenSubtitles account: username and password. */
+class SubtitlesForm(private val onSubmit: (String, String) -> Unit) : PhoneForm {
+    override val title get() = Texts.get(R.string.os_phone_title)
+    override fun fields() = """<p>${esc(Texts.get(R.string.os_phone_hint))}</p>
+<label for="user">${esc(Texts.get(R.string.username))}</label><input id="user" name="user" autocapitalize="off" autocomplete="username">
+<label for="pass">${esc(Texts.get(R.string.password))}</label><input id="pass" name="pass" type="password" autocomplete="current-password">"""
+    override fun submit(form: Map<String, String>): String {
+        val user = form["user"].orEmpty().trim(); val pass = form["pass"].orEmpty()
+        if (user.isEmpty() || pass.isEmpty()) return Texts.get(R.string.os_phone_fill)
+        onSubmit(user, pass)
+        return Texts.get(R.string.setup_sent)
+    }
 }

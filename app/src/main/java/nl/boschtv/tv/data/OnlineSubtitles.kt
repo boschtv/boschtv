@@ -34,6 +34,12 @@ data class SubtitleWanted(
 /** Subtitles kept on the TV: the lines, and the frame rate they were made for. */
 class SavedSubtitles(val cues: SubtitleCues, val fps: Double?, val release: String)
 
+/** How a sign-in to OpenSubtitles went. */
+enum class SignIn { OK, WRONG, FAILED }
+
+/** Downloads left today and the day's allowance, as OpenSubtitles counts them for the signed-in account. */
+data class Quota(val remaining: Int, val allowed: Int)
+
 sealed interface DownloadResult {
     class Done(val saved: SavedSubtitles) : DownloadResult
     /** Today's downloads are used up (5 a day without an account). */
@@ -55,7 +61,22 @@ class OnlineSubtitles(
     private val apiKey: String,
     private val userAgent: String,
 ) {
-    val enabled get() = apiKey.isNotBlank()
+    /** Built with a key, and not switched off in Settings. */
+    val enabled get() = available && !prefs.getBoolean(OFF, false)
+    /** The build has a key: the feature exists at all. */
+    val available get() = apiKey.isNotBlank()
+    private val _on = kotlinx.coroutines.flow.MutableStateFlow(!prefs.getBoolean(OFF, false))
+    /** Downloading is switched on (Settings). */
+    val on: kotlinx.coroutines.flow.StateFlow<Boolean> = _on
+    fun setOn(value: Boolean) { prefs.edit().putBoolean(OFF, !value).apply(); _on.value = value }
+
+    private val _account = kotlinx.coroutines.flow.MutableStateFlow(prefs.getString(USER, null))
+    /**
+     * The viewer's own OpenSubtitles account (its username), or null: downloads then count against that
+     * account (20 a day for a free one) instead of the household's anonymous 5. The password is kept on the
+     * TV only to sign in again when OpenSubtitles lets the session expire.
+     */
+    val account: kotlinx.coroutines.flow.StateFlow<String?> = _account
     private val found = ConcurrentHashMap<String, List<SubCandidate>>()
 
     /** Downloads left are none until this moment (ms since 1970); 0 = there may be some. */
@@ -99,13 +120,19 @@ class OnlineSubtitles(
     suspend fun download(w: SubtitleWanted, c: SubCandidate): DownloadResult = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext DownloadResult.Failed
         if (!downloadsLeft()) return@withContext DownloadResult.NoneLeft
-        val answer = runCatching {
+        fun ask(): Pair<Int, JsonObj?>? = runCatching {
             val body = """{"file_id":${c.fileId}}""".toRequestBody("application/json".toMediaType())
-            http.newCall(request(BASE.toHttpUrl().newBuilder().addPathSegment("download").build()).post(body).build()).execute().use { r ->
+            val req = request(downloadUrl()).apply {
+                if (_account.value != null) prefs.getString(TOKEN, null)?.let { header("Authorization", "Bearer $it") }
+            }.post(body).build()
+            http.newCall(req).execute().use { r ->
                 val json = runCatching { JsonReader.of(r.body!!.source()).readJsonValue().asObj() }.getOrNull()
                 r.code to json
             }
-        }.getOrNull() ?: return@withContext DownloadResult.Failed
+        }.getOrNull()
+        var answer = ask() ?: return@withContext DownloadResult.Failed
+        // The account's session ran out: sign in again once, else the download would count as anonymous.
+        if (answer.first == 401 && _account.value != null && relogin()) answer = ask() ?: return@withContext DownloadResult.Failed
         val (code, json) = answer
         if (code == 406 || code == 429 && json?.str("message")?.contains("download", ignoreCase = true) == true) {
             noneLeft(json); return@withContext DownloadResult.NoneLeft
@@ -126,6 +153,77 @@ class OnlineSubtitles(
             tidy()
         }
         DownloadResult.Done(SavedSubtitles(cues, c.fps, c.release))
+    }
+
+    /** Signs in with the viewer's own account; a fresh day's allowance, so "none left" is forgotten. */
+    suspend fun signIn(user: String, pass: String): SignIn = withContext(Dispatchers.IO) {
+        if (!available || user.isBlank() || pass.isEmpty()) return@withContext SignIn.FAILED
+        val result = login(user.trim(), pass)
+        if (result == SignIn.OK) {
+            prefs.edit().putString(USER, user.trim()).putString(PASS, pass).remove(NONE_LEFT_UNTIL).apply()
+            _account.value = user.trim()
+        }
+        result
+    }
+
+    /** Forgets the account; downloads count against the household's anonymous allowance again. */
+    suspend fun signOut() = withContext(Dispatchers.IO) {
+        val token = prefs.getString(TOKEN, null)
+        prefs.edit().remove(USER).remove(PASS).remove(TOKEN).remove(HOST).remove(NONE_LEFT_UNTIL).apply()
+        _account.value = null
+        if (token != null) runCatching {
+            http.newCall(request(BASE.toHttpUrl().newBuilder().addPathSegment("logout").build()).header("Authorization", "Bearer $token").delete().build()).execute().close()
+        }
+    }
+
+    /** Today's downloads for the signed-in account; null without an account or without an answer. */
+    suspend fun quota(): Quota? = withContext(Dispatchers.IO) {
+        if (!available || _account.value == null) return@withContext null
+        fun ask(): Pair<Int, JsonObj?>? = runCatching {
+            val token = prefs.getString(TOKEN, null) ?: return@runCatching 401 to null
+            http.newCall(request(BASE.toHttpUrl().newBuilder().addPathSegment("infos").addPathSegment("user").build()).header("Authorization", "Bearer $token").get().build()).execute().use { r ->
+                r.code to runCatching { JsonReader.of(r.body!!.source()).readJsonValue().asObj() }.getOrNull()
+            }
+        }.getOrNull()
+        var answer = ask()
+        if (answer?.first == 401 && relogin()) answer = ask()
+        val data = answer?.second?.obj("data") ?: return@withContext null
+        val allowed = data.int("allowed_downloads") ?: return@withContext null
+        Quota(data.int("remaining_downloads") ?: allowed, allowed)
+    }
+
+    /** POST /login: keeps the session token and the server the account is meant to use. */
+    private fun login(user: String, pass: String): SignIn = runCatching {
+        val body = loginJson(user, pass).toRequestBody("application/json".toMediaType())
+        http.newCall(request(BASE.toHttpUrl().newBuilder().addPathSegment("login").build()).post(body).build()).execute().use { r ->
+            val json = runCatching { JsonReader.of(r.body!!.source()).readJsonValue().asObj() }.getOrNull()
+            val token = json?.str("token")
+            when {
+                r.isSuccessful && token != null -> {
+                    prefs.edit().putString(TOKEN, token).apply {
+                        val host = json.str("base_url")?.removePrefix("https://")?.removePrefix("http://")?.substringBefore('/')
+                        if (host.isNullOrBlank()) remove(HOST) else putString(HOST, host)
+                    }.apply()
+                    SignIn.OK
+                }
+                r.code == 401 || r.code == 400 -> SignIn.WRONG
+                else -> SignIn.FAILED
+            }
+        }
+    }.getOrDefault(SignIn.FAILED)
+
+    /** The session ran out: signs in again with the kept account. */
+    private fun relogin(): Boolean {
+        val user = prefs.getString(USER, null) ?: return false
+        val pass = prefs.getString(PASS, null) ?: return false
+        return login(user, pass) == SignIn.OK
+    }
+
+    /** The download address: the account's own server (VIP accounts get another one) or the usual one. */
+    private fun downloadUrl(): HttpUrl {
+        val host = prefs.getString(HOST, null)?.takeIf { _account.value != null && it.endsWith("opensubtitles.com") }
+        val base = if (host != null) "https://$host/api/v1" else BASE
+        return base.toHttpUrl().newBuilder().addPathSegment("download").build()
     }
 
     private fun noneLeft(json: JsonObj?) {
@@ -152,6 +250,11 @@ class OnlineSubtitles(
         const val BASE = "https://api.opensubtitles.com/api/v1"
         private const val NONE_LEFT_UNTIL = "none_left_until"
         private const val OFFSET = "offset:"
+        private const val OFF = "off"
+        private const val USER = "account_user"
+        private const val PASS = "account_pass"
+        private const val TOKEN = "account_token"
+        private const val HOST = "account_host"
         private const val KEEP = 300
 
         /**
@@ -171,6 +274,13 @@ class OnlineSubtitles(
                 }
             }
             return BASE.toHttpUrl().newBuilder().addPathSegment("subtitles").apply { p.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
+        }
+
+        /** {"username":…,"password":…}, with whatever the password holds escaped properly. */
+        fun loginJson(user: String, pass: String): String {
+            val buf = okio.Buffer()
+            com.squareup.moshi.JsonWriter.of(buf).use { w -> w.beginObject().name("username").value(user).name("password").value(pass).endObject() }
+            return buf.readUtf8()
         }
 
         /** The TV's language code as OpenSubtitles writes it (it splits Portuguese and Chinese). */

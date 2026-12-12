@@ -533,4 +533,21 @@
     <string name="your_language_example">Kijk je Engelse films met ondertiteling? Kies dan de taal van de ondertiteling.</string>
     <string name="language_continue">Verder</string>
     <string name="language_later">Je kunt dit later wijzigen in Instellingen.</string>
+    <string name="os_section">Ondertiteling</string>
+    <string name="os_not_in_build">Deze versie heeft geen OpenSubtitles-sleutel, dus ondertitels worden niet gedownload.</string>
+    <string name="os_download">Ontbrekende ondertitels downloaden</string>
+    <string name="os_download_hint">Van OpenSubtitles, alleen als een film of aflevering er geen heeft in jouw taal.</string>
+    <string name="os_account">OpenSubtitles-account</string>
+    <string name="os_account_hint">Zonder account krijgt het hele huishouden 5 downloads per dag. Log in met een gratis account van opensubtitles.com voor 20.</string>
+    <string name="os_none_left_until">Geen downloads meer tot %1$s.</string>
+    <string name="os_sign_in">Inloggen</string>
+    <string name="os_sign_out">Uitloggen</string>
+    <string name="os_today">Downloads vandaag</string>
+    <string name="os_left">%1$d van %2$d over</string>
+    <string name="os_wrong">Verkeerde gebruikersnaam of wachtwoord.</string>
+    <string name="os_failed">OpenSubtitles is niet bereikbaar. Probeer het later opnieuw.</string>
+    <string name="os_scan">Of scan met je telefoon</string>
+    <string name="os_phone_title">OpenSubtitles-account</string>
+    <string name="os_phone_hint">Log in met je account van opensubtitles.com. Downloads tellen dan voor dat account (20 per dag met een gratis account) in plaats van 5 per dag voor het hele huishouden.</string>
+    <string name="os_phone_fill">Vul je gebruikersnaam en wachtwoord in.</string>
 </resources>

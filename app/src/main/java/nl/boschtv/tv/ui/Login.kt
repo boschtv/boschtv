@@ -210,7 +210,7 @@ internal fun Field(value: String, onChange: (String) -> Unit, hint: String, modi
     )
 }
 
-private fun qrBitmap(text: String): Bitmap {
+internal fun qrBitmap(text: String): Bitmap {
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0)
     return Bitmap.createBitmap(m.width, m.height, Bitmap.Config.RGB_565).apply {
         for (x in 0 until m.width) for (y in 0 until m.height) setPixel(x, y, if (m[x, y]) 0xFF0A0A24.toInt() else 0xFFFFFFFF.toInt())

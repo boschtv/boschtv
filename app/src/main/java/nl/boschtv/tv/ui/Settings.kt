@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -153,6 +157,7 @@ fun SettingsScreen(focus: FocusRequester) {
                     Toggle(stringResource(R.string.previews_on), "", previews.first) { scope.launch { c.prefs.setPreviews(!previews.first, previews.second) } }
                     if (previews.first) Toggle(stringResource(R.string.previews_sound), "", previews.second) { scope.launch { c.prefs.setPreviews(true, !previews.second) } }
                 }
+                Section.SUBTITLES -> OnlineSubtitlesSettings()
                 Section.DATA -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill(stringResource(R.string.clear_history), { scope.launch { c.library.clearHistory(); note = Texts.get(R.string.history_cleared) } }, selected = true)
@@ -193,7 +198,7 @@ fun SettingsScreen(focus: FocusRequester) {
 /** The subjects of the settings page, in the order of the list. */
 private enum class Section(@androidx.annotation.StringRes val title: Int) {
     SUBSCRIPTION(R.string.subscription), CATALOG(R.string.catalog), CONTENT(R.string.what_to_see),
-    PLAYBACK(R.string.playback), DATA(R.string.data), APP(R.string.app),
+    PLAYBACK(R.string.playback), SUBTITLES(R.string.os_section), DATA(R.string.data), APP(R.string.app),
 }
 
 @Composable
@@ -211,5 +216,71 @@ private fun Toggle(title: String, hint: String, on: Boolean, onClick: () -> Unit
     Column {
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
         if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+    }
+}
+
+/**
+ * Subtitles from OpenSubtitles: on or off, and the viewer's own account. Without one, downloads count
+ * against the household's 5 a day; with a free account, against its 20. Signing in works on the phone
+ * (scan the code) or with the remote.
+ */
+@Composable
+private fun OnlineSubtitlesSettings() {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val subs = c.onlineSubs
+    if (!subs.available) { Text(stringResource(R.string.os_not_in_build), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted); return }
+    val on by subs.on.collectAsState()
+    val account by subs.account.collectAsState()
+    Toggle(stringResource(R.string.os_download), stringResource(R.string.os_download_hint), on) { subs.setOn(!on) }
+
+    Heading(stringResource(R.string.os_account))
+    val signedIn = account
+    if (signedIn != null) {
+        var quota by remember { mutableStateOf<nl.boschtv.tv.data.Quota?>(null) }
+        LaunchedEffect(signedIn) { quota = subs.quota() }
+        Info(stringResource(R.string.user), signedIn)
+        Info(stringResource(R.string.os_today), quota?.let { stringResource(R.string.os_left, it.remaining, it.allowed) } ?: "…")
+        Pill(stringResource(R.string.os_sign_out), { scope.launch { subs.signOut() } }, Modifier.padding(top = 8.dp), selected = true)
+        return
+    }
+    Text(stringResource(R.string.os_account_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+    if (!subs.downloadsLeft()) {
+        val time = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        Text(stringResource(R.string.os_none_left_until, time.format(Date(subs.noneLeftUntil))), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft)
+    }
+    var user by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    fun signIn(u: String, p: String) {
+        if (busy) return
+        busy = true; status = Texts.get(R.string.logging_in)
+        scope.launch {
+            status = when (subs.signIn(u, p)) {
+                nl.boschtv.tv.data.SignIn.OK -> null
+                nl.boschtv.tv.data.SignIn.WRONG -> Texts.get(R.string.os_wrong)
+                nl.boschtv.tv.data.SignIn.FAILED -> Texts.get(R.string.os_failed)
+            }
+            busy = false
+        }
+    }
+    val server = remember { nl.boschtv.tv.setup.SetupServer(nl.boschtv.tv.setup.SubtitlesForm { u, p -> user = u; pass = p; signIn(u, p) }) }
+    androidx.compose.runtime.DisposableEffect(Unit) { server.start(); onDispose { server.stop() } }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Field(user, { user = it }, stringResource(R.string.username))
+            Field(pass, { pass = it }, stringResource(R.string.password), type = androidx.compose.ui.text.input.KeyboardType.Password, last = true, secret = true)
+            Pill(if (busy) stringResource(R.string.busy) else stringResource(R.string.os_sign_in), { signIn(user, pass) }, selected = true, primary = true)
+            status?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft) }
+        }
+        val address = remember { server.address }
+        if (address != null) Column(Modifier.width(200.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val qr = remember(address) { qrBitmap(address) }
+            androidx.compose.foundation.Image(qr.asImageBitmap(), stringResource(R.string.qr_to, address),
+                Modifier.size(150.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+            Text(stringResource(R.string.os_scan), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        }
     }
 }

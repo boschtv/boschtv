@@ -533,4 +533,21 @@
     <string name="your_language_example">Schaust du englische Filme mit Untertiteln? Dann wähle die Sprache der Untertitel.</string>
     <string name="language_continue">Weiter</string>
     <string name="language_later">Du kannst das später in den Einstellungen ändern.</string>
+    <string name="os_section">Untertitel</string>
+    <string name="os_not_in_build">Diese Version hat keinen OpenSubtitles-Schlüssel, daher werden keine Untertitel heruntergeladen.</string>
+    <string name="os_download">Fehlende Untertitel herunterladen</string>
+    <string name="os_download_hint">Von OpenSubtitles, nur wenn ein Film oder eine Folge keine in deiner Sprache hat.</string>
+    <string name="os_account">OpenSubtitles-Konto</string>
+    <string name="os_account_hint">Ohne Konto bekommt der ganze Haushalt 5 Downloads pro Tag. Mit einem kostenlosen Konto bei opensubtitles.com sind es 20.</string>
+    <string name="os_none_left_until">Keine Downloads mehr bis %1$s.</string>
+    <string name="os_sign_in">Anmelden</string>
+    <string name="os_sign_out">Abmelden</string>
+    <string name="os_today">Downloads heute</string>
+    <string name="os_left">%1$d von %2$d übrig</string>
+    <string name="os_wrong">Falscher Benutzername oder falsches Passwort.</string>
+    <string name="os_failed">OpenSubtitles ist nicht erreichbar. Versuche es später erneut.</string>
+    <string name="os_scan">Oder mit dem Handy scannen</string>
+    <string name="os_phone_title">OpenSubtitles-Konto</string>
+    <string name="os_phone_hint">Melde dich mit deinem Konto bei opensubtitles.com an. Downloads zählen dann für dieses Konto (20 pro Tag mit einem kostenlosen Konto) statt 5 pro Tag für den ganzen Haushalt.</string>
+    <string name="os_phone_fill">Gib Benutzername und Passwort ein.</string>
 </resources>
