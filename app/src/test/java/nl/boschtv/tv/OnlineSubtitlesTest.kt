@@ -91,4 +91,12 @@ class OnlineSubtitlesTest {
         assertTrue(c.trusted)
         assertEquals(23.976, c.fps!!, 0.0)
     }
+
+    @Test fun loginBodyEscapesThePassword() {
+        assertEquals("""{"username":"floris","password":"a\"b\\c"}""", OnlineSubtitles.loginJson("floris", "a\"b\\c"))
+    }
+
+    @Test fun phonePageTextIsEscaped() {
+        assertEquals("&lt;b&gt; &amp; &quot;x&quot;", nl.boschtv.tv.setup.esc("<b> & \"x\""))
+    }
 }

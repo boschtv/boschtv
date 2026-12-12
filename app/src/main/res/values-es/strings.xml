@@ -533,4 +533,21 @@
     <string name="your_language_example">¿Ves películas inglesas con subtítulos? Elige entonces el idioma de los subtítulos.</string>
     <string name="language_continue">Continuar</string>
     <string name="language_later">Puedes cambiarlo más tarde en Ajustes.</string>
+    <string name="os_section">Subtítulos</string>
+    <string name="os_not_in_build">Esta versión no tiene clave de OpenSubtitles, así que no se descargan subtítulos.</string>
+    <string name="os_download">Descargar subtítulos que faltan</string>
+    <string name="os_download_hint">De OpenSubtitles, solo cuando una película o un episodio no los tiene en tu idioma.</string>
+    <string name="os_account">Cuenta de OpenSubtitles</string>
+    <string name="os_account_hint">Sin cuenta, todo el hogar tiene 5 descargas al día. Inicia sesión con una cuenta gratuita de opensubtitles.com para tener 20.</string>
+    <string name="os_none_left_until">No quedan descargas hasta las %1$s.</string>
+    <string name="os_sign_in">Iniciar sesión</string>
+    <string name="os_sign_out">Cerrar sesión</string>
+    <string name="os_today">Descargas hoy</string>
+    <string name="os_left">Quedan %1$d de %2$d</string>
+    <string name="os_wrong">Usuario o contraseña incorrectos.</string>
+    <string name="os_failed">No se puede conectar con OpenSubtitles. Inténtalo más tarde.</string>
+    <string name="os_scan">O escanea con tu móvil</string>
+    <string name="os_phone_title">Cuenta de OpenSubtitles</string>
+    <string name="os_phone_hint">Inicia sesión con tu cuenta de opensubtitles.com. Las descargas cuentan entonces para esa cuenta (20 al día con una cuenta gratuita) en lugar de 5 al día para todo el hogar.</string>
+    <string name="os_phone_fill">Escribe tu usuario y tu contraseña.</string>
 </resources>

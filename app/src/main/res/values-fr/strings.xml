@@ -533,4 +533,21 @@
     <string name="your_language_example">Tu regardes des films anglais avec sous-titres ? Choisis alors la langue des sous-titres.</string>
     <string name="language_continue">Continuer</string>
     <string name="language_later">Tu peux changer cela plus tard dans les Réglages.</string>
+    <string name="os_section">Sous-titres</string>
+    <string name="os_not_in_build">Cette version n\'a pas de clé OpenSubtitles : aucun sous-titre n\'est téléchargé.</string>
+    <string name="os_download">Télécharger les sous-titres manquants</string>
+    <string name="os_download_hint">Depuis OpenSubtitles, seulement quand un film ou un épisode n\'en a pas dans votre langue.</string>
+    <string name="os_account">Compte OpenSubtitles</string>
+    <string name="os_account_hint">Sans compte, tout le foyer a 5 téléchargements par jour. Connectez-vous avec un compte gratuit opensubtitles.com pour en avoir 20.</string>
+    <string name="os_none_left_until">Plus de téléchargements avant %1$s.</string>
+    <string name="os_sign_in">Se connecter</string>
+    <string name="os_sign_out">Se déconnecter</string>
+    <string name="os_today">Téléchargements aujourd\'hui</string>
+    <string name="os_left">%1$d sur %2$d restants</string>
+    <string name="os_wrong">Nom d\'utilisateur ou mot de passe incorrect.</string>
+    <string name="os_failed">OpenSubtitles est injoignable. Réessayez plus tard.</string>
+    <string name="os_scan">Ou scannez avec votre téléphone</string>
+    <string name="os_phone_title">Compte OpenSubtitles</string>
+    <string name="os_phone_hint">Connectez-vous avec votre compte opensubtitles.com. Les téléchargements comptent alors pour ce compte (20 par jour avec un compte gratuit) au lieu de 5 par jour pour tout le foyer.</string>
+    <string name="os_phone_fill">Saisissez votre nom d\'utilisateur et votre mot de passe.</string>
 </resources>
