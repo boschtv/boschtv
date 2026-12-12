@@ -553,4 +553,16 @@
     <string name="os_phone_fill">Enter your username and password.</string>
     <string name="os_username">OpenSubtitles username (not your email)</string>
     <string name="os_no_email">Use your OpenSubtitles username, not your email address: OpenSubtitles only accepts the username in apps. It is at the top of your profile on opensubtitles.com.</string>
+    <string name="subs_in_version">%1$s · %2$s</string>
+    <string name="in_other_versions">In other versions</string>
+    <string name="search_online">Search online…</string>
+    <string name="opensubtitles">OpenSubtitles</string>
+    <string name="searching_online">Searching OpenSubtitles…</string>
+    <string name="online_none_found">Nothing found on OpenSubtitles</string>
+    <string name="sub_downloads">%1$d downloads</string>
+    <string name="sub_fits">fits this file</string>
+    <string name="sub_other_speed">made for another frame rate</string>
+    <string name="sub_trusted">trusted</string>
+    <string name="sub_hearing">for the hard of hearing</string>
+    <string name="online_failed">Downloading failed. Try another one.</string>
 </resources>
