@@ -522,7 +522,7 @@
     <string name="clip_keys_back">◀ ▶ 10 s · OK pause · Back</string>
     <string name="more_info">More info</string>
     <string name="remove_from_continue">Remove from Continue watching</string>
-    <string name="track_online">%1$s · online</string>
+    <string name="track_online">%1$s · OpenSubtitles</string>
     <string name="online_subs_found">%1$s subtitles from OpenSubtitles</string>
     <string name="online_subs_english">No %1$s subtitles found: English instead</string>
     <string name="online_subs_none_left">Today\'s subtitle downloads are used up: playing without</string>

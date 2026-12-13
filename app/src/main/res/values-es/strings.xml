@@ -521,7 +521,7 @@
     <string name="clip_keys_back">◀ ▶ 10 s · OK pausa · Atrás</string>
     <string name="more_info">Más información</string>
     <string name="remove_from_continue">Quitar de Seguir viendo</string>
-    <string name="track_online">%1$s · en línea</string>
+    <string name="track_online">%1$s · OpenSubtitles</string>
     <string name="online_subs_found">Subtítulos en %1$s de OpenSubtitles</string>
     <string name="online_subs_english">No hay subtítulos en %1$s: en inglés</string>
     <string name="online_subs_none_left">Las descargas de subtítulos de hoy se han agotado: se reproduce sin ellos</string>
