@@ -1283,17 +1283,20 @@ fun Modifier.pictureFades(width: Float, height: Float, across: Array<Pair<Float,
  * shadow and a faint edge, only as tall as what is in it. [width] wide.
  */
 /** How much of the floating panels is tint; the rest is the picture behind them. */
-private const val PANEL_ALPHA = 0.84f
+private const val PANEL_ALPHA = 0.74f
 
 fun Modifier.floatingPanel(width: androidx.compose.ui.unit.Dp): Modifier = this
     .padding(28.dp)
     .width(width)
-    .shadow(28.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+    // No drop shadow: under see-through glass it would show as a dark smudge.
     .clip(RoundedCornerShape(22.dp))
-    // Tinted glass: the picture shows through a little, the words stay easy to read. No real blur: the video
-    // plays on its own layer (SurfaceView) that a blur cannot reach, and the Chromecast's GPU could not afford it.
-    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF14143A).copy(alpha = PANEL_ALPHA), Color(0xFF0A0A22).copy(alpha = PANEL_ALPHA + 0.04f))))
-    // A lighter top edge, so it lifts off the picture.
-    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.03f))), RoundedCornerShape(22.dp))
+    // Tinted glass: the picture shows through, the words stay easy to read. No real blur: the video plays on
+    // its own layer (SurfaceView) that a blur cannot reach, and the Chromecast's GPU could not afford it.
+    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF15153C).copy(alpha = PANEL_ALPHA), Color(0xFF0A0A22).copy(alpha = PANEL_ALPHA + 0.08f))))
+    // A faint sheen from the top-left corner, as light on glass.
+    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
+        start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(900f, 700f)))
+    // A bright rim along the top that fades down the sides: the edge of the glass.
+    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))), RoundedCornerShape(22.dp))
     // The remote stays in the panel: Down past the last line does not land on something behind it.
     .focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
