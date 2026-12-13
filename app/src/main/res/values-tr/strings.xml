@@ -521,7 +521,7 @@
     <string name="clip_keys_back">◀ ▶ 10 sn · OK duraklat · Geri</string>
     <string name="more_info">Daha fazla bilgi</string>
     <string name="remove_from_continue">İzlemeye devam et\'ten kaldır</string>
-    <string name="track_online">%1$s · çevrimiçi</string>
+    <string name="track_online">%1$s · OpenSubtitles</string>
     <string name="online_subs_found">OpenSubtitles\'tan %1$s altyazı</string>
     <string name="online_subs_english">%1$s altyazı bulunamadı: yerine İngilizce</string>
     <string name="online_subs_none_left">Bugünün altyazı indirme hakkı doldu: altyazısız oynatılıyor</string>

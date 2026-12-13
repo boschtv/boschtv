@@ -521,7 +521,7 @@
     <string name="clip_keys_back">◀ ▶ 10 s · OK pauze · Terug</string>
     <string name="more_info">Meer info</string>
     <string name="remove_from_continue">Verwijderen uit Verder kijken</string>
-    <string name="track_online">%1$s · online</string>
+    <string name="track_online">%1$s · OpenSubtitles</string>
     <string name="online_subs_found">Ondertiteling in het %1$s van OpenSubtitles</string>
     <string name="online_subs_english">Geen ondertiteling in het %1$s gevonden: Engelse in plaats daarvan</string>
     <string name="online_subs_none_left">De ondertitel-downloads van vandaag zijn op: speelt zonder</string>

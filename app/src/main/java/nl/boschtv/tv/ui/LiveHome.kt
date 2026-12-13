@@ -717,11 +717,14 @@ private fun RepeatHero(r: LiveSport.Repeat, a: Airing?) {
 }
 
 @Composable
-private fun MatchHero(m: LiveSport.Match) {
+private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSport.Match) {
     val e = m.event
+    // The minute goes with LIVE at the top ("LIVE 44' · EREDIVISIE · ESPN"): one line fewer, so a match with
+    // scorers still fits the space above the rows.
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (e.state == EventState.LIVE) LiveBadge()
-        Text(listOf(e.leagueName, if (m.unsure) Texts.get(R.string.channel_unsure) else m.best.channel.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
+        Text(listOfNotNull(e.clock?.takeIf { e.state == EventState.LIVE && it.isNotBlank() }, e.leagueName, if (m.unsure) Texts.get(R.string.channel_unsure) else m.best.channel.name).joinToString(" · ").uppercase(),
+            style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (e.sport == Sport.SOCCER && e.home != null && e.away != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -743,12 +746,15 @@ private fun MatchHero(m: LiveSport.Match) {
         Text(e.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top -> Text(top.take(3).joinToString("   ") { "${it.position}. ${it.shortName}" }, style = MaterialTheme.typography.titleMedium, color = Ink.Soft) }
     }
-    MetaLine(listOfNotNull(
-        when (e.state) { EventState.LIVE -> e.clock; EventState.PRE -> dayTime(e.start); EventState.DONE -> Texts.get(R.string.match_done) },
+    listOfNotNull(
+        when (e.state) { EventState.LIVE -> null; EventState.PRE -> dayTime(e.start); EventState.DONE -> Texts.get(R.string.match_done) },
         m.versions.size.takeIf { it > 1 && !m.unsure }?.let { Texts.get(R.string.live_versions, it) },
-    ))
-    if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.channel.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    ).takeIf { it.isNotEmpty() }?.let { MetaLine(it) }
+    if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false))
+    // The last line takes what room is left: what does not fit ends in …, never cut through under the rows.
+    Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.channel.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false))
 }
 
 fun scoreLine(m: LiveSport.Match): String {
