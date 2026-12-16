@@ -43,7 +43,7 @@ New versions are offered by the app itself (Settings → Check for updates).
   titles.
 - **Genres** with combinable filters for kind, year and sort order.
 - **Player.** Resume, "Skip intro" and "Skip recap", next episode when the credits start, subtitles and
-  audio tracks, fast skipping, and "Still watching?" after three episodes nobody touched the remote for. The TV switches to the film's own frame rate when its settings allow it.
+  audio tracks, fast skipping, playing at 1.25× to 2× speed, and "Still watching?" after three episodes nobody touched the remote for. The TV switches to the film's own frame rate when its settings allow it.
 - **Live TV.** Last channel on start, up/down zapping, number keys, channel lists, favourites, a
   timeline guide (press ▶), and watching a programme from its beginning where the provider allows it.
   OK brings up pause, skip, the channel list, the guide and a sleep timer; rewind works on channels with an archive.

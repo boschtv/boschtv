@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DefaultDataSource
@@ -11,6 +12,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -179,8 +182,17 @@ object Playback {
         android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && "goldfish" in it.name }
     }
 
-    /** [software]: a clip over the show, a second picture, which some boxes can only decode in software. */
-    fun player(ctx: Context, live: Boolean, software: Boolean = emulator): ExoPlayer {
+    /** The speeds a film or episode can play at. */
+    val SPEEDS = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+
+    /** "1.5×", with the comma of the TV's language ("1,5×"). */
+    fun speedLabel(speed: Float): String = java.text.DecimalFormat("0.##").format(speed) + "×"
+
+    /**
+     * [software]: a clip over the show, a second picture, which some boxes can only decode in software.
+     * [sound]: lets the screen have the sound decoded in the app, for playing at another speed (see [SoundRoute]).
+     */
+    fun player(ctx: Context, live: Boolean, software: Boolean = emulator, sound: SoundRoute? = null): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -243,6 +255,9 @@ object Playback {
                 out: ArrayList<androidx.media3.exoplayer.Renderer>,
             ) = super.buildVideoRenderers(context, EXTENSION_RENDERER_MODE_OFF, mediaCodecSelector, enableDecoderFallback,
                 eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean): AudioSink? =
+                super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParameters)?.let { if (sound != null) RoutedSink(it, sound) else it }
         }.setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).apply {
             if (software) setMediaCodecSelector { mime, secure, tunneling ->
@@ -269,6 +284,36 @@ object Playback {
         if (!title.isNullOrBlank()) b.setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).build())
         if (url.substringBefore('?').endsWith(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
         return b.build()
+    }
+}
+
+/**
+ * How a player's sound gets out. Dolby and DTS normally go to the TV as they are, and sound sent that way
+ * only plays at its own speed: the picture would keep to it and nothing would go faster. With [decode] on,
+ * the app decodes all sound itself, which can be played at any speed. A file that is already playing has to
+ * be opened again for a change to count.
+ */
+class SoundRoute {
+    @Volatile var decode = false
+    /** The sound playing now goes to the TV as it is. */
+    @Volatile var direct = false
+    /** Sound the TV could have taken as it is was kept from it, because [decode] was on. */
+    @Volatile var held = false
+}
+
+private class RoutedSink(sink: AudioSink, private val route: SoundRoute) : ForwardingAudioSink(sink) {
+    override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+
+    override fun getFormatSupport(format: Format): Int {
+        val support = super.getFormatSupport(format)
+        if (!route.decode || support == AudioSink.SINK_FORMAT_UNSUPPORTED || format.sampleMimeType == MimeTypes.AUDIO_RAW) return support
+        route.held = true
+        return AudioSink.SINK_FORMAT_UNSUPPORTED
+    }
+
+    override fun configure(config: AudioSink.AudioSinkConfig) {
+        route.direct = config.format.sampleMimeType != MimeTypes.AUDIO_RAW
+        super.configure(config)
     }
 }
 
