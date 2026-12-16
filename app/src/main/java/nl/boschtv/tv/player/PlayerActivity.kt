@@ -111,6 +111,11 @@ class VodUi {
     /** Episodes of this season still to come after this one; said above the next-episode button when 1 or 2. */
     var seasonLeft by mutableStateOf(0)
     var tracksOpen by mutableStateOf(false)
+    /** How fast it plays: one of [Playback.SPEEDS]. */
+    var speed by mutableStateOf(1f)
+    var speedOpen by mutableStateOf(false)
+    /** A side panel is open (subtitles and audio, or speed): it has the remote. */
+    val panelOpen get() = tracksOpen || speedOpen
     var audio by mutableStateOf<List<TrackOption>>(emptyList())
     var text by mutableStateOf<List<TrackOption>>(emptyList())
     /** The title's versions (a series' sharper listing, "4K"; a film's other files): switched to on the spot. */
@@ -283,11 +288,12 @@ class PlayerActivity : ComponentActivity() {
     private var pendingText: String? = null
     /** The downloaded subtitles on screen were put there by the player itself, not picked by the viewer. */
     private var autoOnline = false
+    private val sound = SoundRoute()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         countAsWatching()
-        player = Playback.player(this, live = false)
+        player = Playback.player(this, live = false, sound = sound)
         keepScreenOnWhilePlaying(player)
         frameRate = FrameRateMatch(this, player)
         // Lets the TV and a voice assistant ("pause the TV") see and steer what is playing.
@@ -355,7 +361,7 @@ class PlayerActivity : ComponentActivity() {
             }
         })
         setContent { BoschTheme { VodScreen(player, ui, ::toggle, ::restart, ::playNext, { scrub(it > 0, 0) }, { frameRate.view = it },
-            VodActions(::keepWatching)) { finish() } } }
+            VodActions(::keepWatching, ::setSpeed)) { finish() } } }
         lifecycleScope.launch { load() }
         lifecycleScope.launch { sleepCheck = c.prefs.sleepCheck.first() }
         lifecycleScope.launch {
@@ -389,7 +395,7 @@ class PlayerActivity : ComponentActivity() {
                     segmentsFor = ep.id
                     launch { ui.segments = c.skips.forEpisode(ep.titleKey, ep.season, ep.number, ui.duration) }
                 }
-                if (ui.visible && !ui.tracksOpen && ui.playing && !ui.scrubbing && System.currentTimeMillis() - ui.touched > 4500) { ui.visible = false; ui.seeking = false }
+                if (ui.visible && !ui.panelOpen && ui.playing && !ui.scrubbing && System.currentTimeMillis() - ui.touched > 4500) { ui.visible = false; ui.seeking = false }
                 if (++tick % 20 == 0 && ui.playing) save()
             }
         }
@@ -925,7 +931,7 @@ class PlayerActivity : ComponentActivity() {
         if (sleepCheck && ++unattended >= 3) {
             save(ended = true)
             player.pause()
-            ui.stillWatching = true; ui.visible = false; ui.tracksOpen = false
+            ui.stillWatching = true; ui.visible = false; ui.tracksOpen = false; ui.speedOpen = false
             // Nobody answers: they are asleep or gone. Leave the app so the stream is freed and the TV can sleep.
             stillJob?.cancel()
             stillJob = lifecycleScope.launch { delay(5 * 60_000L); if (ui.stillWatching) finishAffinity() }
@@ -945,10 +951,35 @@ class PlayerActivity : ComponentActivity() {
         if (ui.switching) return
         save(ended = true)
         ui.switching = true; ui.visible = false
+        // Every film and episode starts at normal speed; the new file opens with the TV's own sound again.
+        ui.speed = 1f; sound.decode = false; sound.held = false
+        player.setPlaybackSpeed(1f)
         lifecycleScope.launch { startEpisode(n, 0) }
     }
 
     private fun restart() { player.seekTo(0); player.play(); show() }
+
+    /**
+     * Plays at [speed] for the rest of this film or episode; the next one starts at normal speed. Sound that goes
+     * to the TV as it is (Dolby, DTS) cannot change speed, so the file is opened again at the same moment
+     * with its sound decoded in the app; back at normal speed it is opened once more, to give the TV its
+     * own sound back.
+     */
+    private fun setSpeed(speed: Float) {
+        if (released || speed == ui.speed) return
+        ui.speed = speed
+        val faster = speed != 1f
+        sound.decode = faster
+        player.setPlaybackSpeed(speed)
+        val reopen = if (faster) sound.direct else sound.held
+        sound.held = false
+        if (reopen && player.playbackState != Player.STATE_IDLE) {
+            sound.direct = false
+            val at = player.currentPosition
+            player.stop(); player.prepare(); player.seekTo(at)
+        }
+        show()
+    }
 
     private fun toggle() { if (player.isPlaying) player.pause() else player.play(); show() }
     private fun show() { ui.visible = true; ui.touched = System.currentTimeMillis() }
@@ -1106,11 +1137,12 @@ class PlayerActivity : ComponentActivity() {
             KeyEvent.KEYCODE_MEDIA_NEXT -> { playNext(); return true }
             KeyEvent.KEYCODE_BACK -> when {
                 ui.tracksOpen -> { ui.tracksOpen = false; return true }
+                ui.speedOpen -> { ui.speedOpen = false; return true }
                 ui.scrubbing -> { cancelScrub(); return true }
                 wasVisible && player.isPlaying -> { ui.visible = false; return true }
             }
         }
-        if (ui.tracksOpen) return super.dispatchKeyEvent(event)
+        if (ui.panelOpen) return super.dispatchKeyEvent(event)
         if (!wasVisible || ui.scrubbing || ui.seeking) when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> { scrub(false, event.repeatCount); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { scrub(true, event.repeatCount); return true }
@@ -1173,7 +1205,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() { super.onDestroy(); releasePlayer() }
 }
 
-class VodActions(val keepWatching: () -> Unit)
+class VodActions(val keepWatching: () -> Unit, val speed: (Float) -> Unit)
 
 @Composable
 private fun VodScreen(
@@ -1241,6 +1273,8 @@ private fun VodScreen(
                         if (ui.episodes) IconAction(Sym.List, stringResource(R.string.episodes), onClose, plain = true)
                         if (ui.text.isNotEmpty() || ui.audio.size > 1 || ui.versions.size > 1) IconAction(Sym.Subtitles,
                             stringResource(if (ui.versions.size > 1) R.string.subs_audio_version else R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
+                        // The speed itself is the button: "1×", "1.5×".
+                        IconAction(Sym.PlayArrow, stringResource(R.string.speed), { ui.speedOpen = true }, plain = true, glyph = Playback.speedLabel(ui.speed))
                     }
                 }
             }
@@ -1248,8 +1282,8 @@ private fun VodScreen(
         // After skipping the time bar keeps the remote (left/right go on skipping); otherwise Play/Pause has it.
         // While an intro or recap can be skipped, its button has it: that is what the key was for.
         val skippable = ui.floating is Floating.Skip
-        LaunchedEffect(ui.visible, ui.scrubbing, ui.tracksOpen, ui.seeking, skippable) {
-            if (ui.visible && !ui.scrubbing && !ui.tracksOpen && !ui.stillWatching) {
+        LaunchedEffect(ui.visible, ui.scrubbing, ui.panelOpen, ui.seeking, skippable) {
+            if (ui.visible && !ui.scrubbing && !ui.panelOpen && !ui.stillWatching) {
                 delay(80)
                 if (skippable && !ui.seeking) { delay(60); runCatching { floatFocus.requestFocus() } }
                 else runCatching { (if (ui.seeking) seekFocus else playFocus).requestFocus() }
@@ -1261,7 +1295,7 @@ private fun VodScreen(
         // What the button last said: it keeps saying that while it fades out, instead of emptying and shrinking.
         var lastFloating by remember { mutableStateOf(floating) }
         LaunchedEffect(floating) { if (floating != null) lastFloating = floating }
-        AnimatedVisibility(floating != null && !ui.scrubbing && !ui.tracksOpen && !ui.stillWatching, enter = fadeIn(), exit = fadeOut(),
+        AnimatedVisibility(floating != null && !ui.scrubbing && !ui.panelOpen && !ui.stillWatching, enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = if (ui.visible) 150.dp else 48.dp)) {
             when (val shown = floating ?: lastFloating) {
                 is Floating.Skip -> OverPicture(stringResource(shown.label), null, { player.seekTo(shown.to); ui.position = shown.to }, Modifier.focusRequester(floatFocus))
@@ -1291,6 +1325,7 @@ private fun VodScreen(
         }
 
         if (ui.tracksOpen) TrackPanel(ui, Modifier.align(Alignment.CenterEnd))
+        if (ui.speedOpen) SpeedPanel(ui, actions.speed, Modifier.align(Alignment.CenterEnd))
         if (ui.stillWatching) StillWatching(ui, actions.keepWatching, onClose)
         // A match you asked alerts for: a goal, the score, also while a film plays.
         // At the top: over a film or series the subtitles are at the bottom.
@@ -1384,6 +1419,20 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
         }
         // One audio track is no choice: not listed (the panel may be open for the version alone).
         section(R.string.audio, if (ui.audio.size > 1) ui.audio else emptyList(), allAudio, { allAudio = true }, top = !hasVersions && ui.text.isEmpty(), focusFirst = !hasVersions && ui.text.isEmpty())
+    }
+}
+
+/** How fast it plays: normal, or one of the quicker speeds. Opens on the one that is set. */
+@Composable
+private fun SpeedPanel(ui: VodUi, onPick: (Float) -> Unit, modifier: Modifier) {
+    val current = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(80); runCatching { current.requestFocus() } }
+    Column(modifier.floatingPanel(280.dp).padding(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        PanelHeader(stringResource(R.string.speed))
+        Playback.SPEEDS.forEach { s ->
+            ChoiceRow(if (s == 1f) stringResource(R.string.speed_normal) else Playback.speedLabel(s), s == ui.speed, { onPick(s); ui.speedOpen = false },
+                if (s == ui.speed) Modifier.focusRequester(current) else Modifier)
+        }
     }
 }
 

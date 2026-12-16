@@ -136,6 +136,8 @@
     <string name="pause">Pause</string>
     <string name="subs_audio">Sous-titres et audio</string>
     <string name="subs_audio_version">Sous-titres, audio et version</string>
+    <string name="speed">Vitesse</string>
+    <string name="speed_normal">Normale</string>
     <string name="version_regular">Normale</string>
     <string name="next_ep_in">Épisode suivant dans %1$d s</string>
     <string name="next_episode">Épisode suivant</string>
