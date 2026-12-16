@@ -44,7 +44,6 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     Settings(R.drawable.sym_settings, R.drawable.sym_settings_fill),
     SkipNext(R.drawable.sym_skip_next, R.drawable.sym_skip_next_fill),
     SpaceBar(R.drawable.sym_space_bar, R.drawable.sym_space_bar_fill),
-    Speed(R.drawable.sym_speed, R.drawable.sym_speed_fill),
     Star(R.drawable.sym_star, R.drawable.sym_star_fill),
     Subtitles(R.drawable.sym_subtitles, R.drawable.sym_subtitles_fill),
     SwapHoriz(R.drawable.sym_swap_horiz, R.drawable.sym_swap_horiz_fill),

@@ -1273,9 +1273,9 @@ private fun VodScreen(
                         if (ui.episodes) IconAction(Sym.List, stringResource(R.string.episodes), onClose, plain = true)
                         if (ui.text.isNotEmpty() || ui.audio.size > 1 || ui.versions.size > 1) IconAction(Sym.Subtitles,
                             stringResource(if (ui.versions.size > 1) R.string.subs_audio_version else R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
-                        // Lit while it is not at normal speed, and it says how fast: "Speed · 1.5×".
-                        IconAction(Sym.Speed, stringResource(R.string.speed) + if (ui.speed == 1f) "" else " · " + Playback.speedLabel(ui.speed),
-                            { ui.speedOpen = true }, active = ui.speed != 1f, plain = true)
+                        // The speed itself is the button ("1×", "1.5×"), lit while it is not normal.
+                        IconAction(Sym.PlayArrow, stringResource(R.string.speed), { ui.speedOpen = true }, active = ui.speed != 1f, plain = true,
+                            glyph = Playback.speedLabel(ui.speed))
                     }
                 }
             }

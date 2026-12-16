@@ -417,6 +417,8 @@ fun IconAction(
     plain: Boolean = false,
     /** False: no line underneath at all, for a button that sits inside a row of other things. */
     caption: Boolean = true,
+    /** A few characters in place of the icon, for a button that shows what is set ("1.5×"). */
+    glyph: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     // A button on a page (no size given, not plain) gets the new look; the player's buttons keep theirs.
@@ -437,7 +439,10 @@ fun IconAction(
                 contentColor = Ink.Text, focusedContentColor = Ink.Bg,
             ),
         ) {
-            Box(Modifier.size(size), contentAlignment = Alignment.Center) { Icon(icon.vector(focused || active), contentDescription = label, modifier = Modifier.size(size * when { plain -> 0.62f; page -> 0.55f; else -> 0.5f })) }
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+                if (glyph != null) Text(glyph, style = MaterialTheme.typography.labelLarge.copy(fontSize = if (glyph.length > 3) 11.sp else 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 1, softWrap = false)
+                else Icon(icon.vector(focused || active), contentDescription = label, modifier = Modifier.size(size * when { plain -> 0.62f; page -> 0.55f; else -> 0.5f }))
+            }
         }
         // Wider than the button it belongs to, so it is laid out without pushing the neighbours aside.
         if (caption) Text(
