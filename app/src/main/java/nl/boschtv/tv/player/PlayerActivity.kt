@@ -951,13 +951,16 @@ class PlayerActivity : ComponentActivity() {
         if (ui.switching) return
         save(ended = true)
         ui.switching = true; ui.visible = false
+        // Every film and episode starts at normal speed; the new file opens with the TV's own sound again.
+        ui.speed = 1f; sound.decode = false; sound.held = false
+        player.setPlaybackSpeed(1f)
         lifecycleScope.launch { startEpisode(n, 0) }
     }
 
     private fun restart() { player.seekTo(0); player.play(); show() }
 
     /**
-     * Plays at [speed] from here on, the next episodes included, until the player is closed. Sound that goes
+     * Plays at [speed] for the rest of this film or episode; the next one starts at normal speed. Sound that goes
      * to the TV as it is (Dolby, DTS) cannot change speed, so the file is opened again at the same moment
      * with its sound decoded in the app; back at normal speed it is opened once more, to give the TV its
      * own sound back.
