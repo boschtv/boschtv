@@ -440,7 +440,7 @@ fun IconAction(
             ),
         ) {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-                if (glyph != null) Text(glyph, style = MaterialTheme.typography.labelLarge.copy(fontSize = if (glyph.length > 3) 11.sp else 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 1, softWrap = false)
+                if (glyph != null) Text(glyph, style = MaterialTheme.typography.labelLarge.copy(fontSize = if (glyph.length > 4) 11.sp else 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), maxLines = 1, softWrap = false)
                 else Icon(icon.vector(focused || active), contentDescription = label, modifier = Modifier.size(size * when { plain -> 0.62f; page -> 0.55f; else -> 0.5f }))
             }
         }
