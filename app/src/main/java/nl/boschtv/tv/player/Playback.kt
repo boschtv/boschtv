@@ -229,7 +229,22 @@ object Playback {
             // limit), so a slow moment at the provider is ridden out instead of stopping the picture.
             DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 180_000, 1_500, 4_000).build()
         }
-        val renderers = DefaultRenderersFactory(ctx).setEnableDecoderFallback(true).apply {
+        // Dolby sound (AC-3, E-AC-3) and DTS usually go to the TV as they are, over HDMI. Bluetooth headphones
+        // cannot take them, and a Chromecast has no decoder of its own for them, so without this the sound
+        // stays silent. The FFmpeg decoder (media3-ffmpeg-decoder, found by the factory itself) turns them
+        // into plain sound, and only when the box's own route cannot: HDMI passthrough still comes first.
+        // Pictures keep to the box's own decoders: a film it cannot show moves to a lighter copy instead of
+        // crawling along in software.
+        val renderers = object : DefaultRenderersFactory(ctx) {
+            override fun buildVideoRenderers(
+                context: Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean, eventHandler: android.os.Handler,
+                eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener, allowedVideoJoiningTimeMs: Long,
+                out: ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) = super.buildVideoRenderers(context, EXTENSION_RENDERER_MODE_OFF, mediaCodecSelector, enableDecoderFallback,
+                eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+        }.setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).apply {
             if (software) setMediaCodecSelector { mime, secure, tunneling ->
                 androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, secure, tunneling).sortedBy { it.hardwareAccelerated }
             }
