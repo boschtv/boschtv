@@ -1,0 +1,6252 @@
+[
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": true
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.bool",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": false
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": 42
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": 5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": -0.5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": -4.9
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": "-Infinity"
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": 0.5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": 1.5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": 1000
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": 2.147483648E9
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": 2
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": 4.9
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": 42
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": 4.294967297E9
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": 5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": 9.223372036854776E18
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": 1.0E20
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": "Infinity"
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": "NaN"
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": -0
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": -1.0E19
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": 0.001
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": 1.0E-4
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": 1.0E-5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": 1.0E14
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": 1.0E15
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": 1.0E19
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": 1.0E21
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": 1.23456789012E11
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": 1.23456789E7
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": 1.5E300
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": 2.5
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": 3.0E9
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": 4.9E-324
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.double",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": "42"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": "7"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": "abc"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": "+.5e1"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": "+7"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": "--1"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": "-.5"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": "-4.9"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": "-Infinity"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": ".5"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": "0"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": "0x10"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": "1"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": "1,5"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": "1.5f"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": "1__0"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": "1e"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": "1e3"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": "2147483648"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": "2d"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": "4.9"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": "42"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": "4294967297"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": "5."
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": "7."
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": "9223372036854775807"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": "99999999999999999999"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": "Infinity"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": "NULL"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": "NaN"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": "TRUE"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": "abc"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": "abc1"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": "e1"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": "null"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": "true"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": "u00a042"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": "yes"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": "٣"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": "x"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": "y"
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.firstString",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": 42
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": 5
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": -4
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": 1000
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": -2147483648
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": 2
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": 4
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": 42
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": 5
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": 3
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": 276447232
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": -1530494976
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": -1097262572
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": 12345678
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": 2
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": -1294967296
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.int",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": [
+      [1]
+    ]
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": ["", " ", "x"]
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": [1, 2]
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": [null, 3, "y "]
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.list",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": []
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": 42
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": 5
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": -4
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": -9223372036854775808
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": 1000
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": 2147483648
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": 2
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": 4
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": 42
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": 4294967297
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": 5
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": 7
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": 9223372036854775807
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": 9223372036854775807
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": 9223372036854775807
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": 3
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": -1
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": -9223372036854775808
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": 1
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": 100000000000000
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": 1000000000000000
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": 9223372036854775807
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": 9223372036854775807
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": 123456789012
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": 12345678
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": 9223372036854775807
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": 2
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": 3000000000
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": 0
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.long",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": {
+      "a": 1
+    }
+  },
+  {
+    "fn": "JsonObj.obj",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": {}
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "  "
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "k"
+    ],
+    "result": "42"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "k"
+    ],
+    "result": "7"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "k"
+    ],
+    "result": "abc"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": ""
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "k"
+    ],
+    "result": "+.5e1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "k"
+    ],
+    "result": "+7"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "k"
+    ],
+    "result": "--1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "k"
+    ],
+    "result": "-.5"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "k"
+    ],
+    "result": "-4.9"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "k"
+    ],
+    "result": "-Infinity"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "k"
+    ],
+    "result": ".5"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "0"
+      },
+      "k"
+    ],
+    "result": "0"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "k"
+    ],
+    "result": "0x10"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "1"
+      },
+      "k"
+    ],
+    "result": "1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "k"
+    ],
+    "result": "1,5"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "k"
+    ],
+    "result": "1.5f"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "k"
+    ],
+    "result": "1__0"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "k"
+    ],
+    "result": "1e"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "k"
+    ],
+    "result": "1e3"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "k"
+    ],
+    "result": "2147483648"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "k"
+    ],
+    "result": "2d"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "k"
+    ],
+    "result": "4.9"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "42"
+      },
+      "k"
+    ],
+    "result": "42"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "k"
+    ],
+    "result": "4294967297"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "5."
+      },
+      "k"
+    ],
+    "result": "5."
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "7."
+      },
+      "k"
+    ],
+    "result": "7."
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "k"
+    ],
+    "result": "9223372036854775807"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "k"
+    ],
+    "result": "99999999999999999999"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "k"
+    ],
+    "result": "Infinity"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "k"
+    ],
+    "result": "NaN"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "k"
+    ],
+    "result": "TRUE"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "k"
+    ],
+    "result": "abc"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "k"
+    ],
+    "result": "abc1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "k"
+    ],
+    "result": "e1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "null"
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "true"
+      },
+      "k"
+    ],
+    "result": "true"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "k"
+    ],
+    "result": "u00a042"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "k"
+    ],
+    "result": "yes"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "k"
+    ],
+    "result": "٣"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": -0
+      },
+      "k"
+    ],
+    "result": "0"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": -1
+      },
+      "k"
+    ],
+    "result": "-1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "k"
+    ],
+    "result": "-1.0E19"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 0
+      },
+      "k"
+    ],
+    "result": "0"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "k"
+    ],
+    "result": "0.001"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1
+      },
+      "k"
+    ],
+    "result": "1"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "k"
+    ],
+    "result": "1.0E-4"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "k"
+    ],
+    "result": "1.0E-5"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "k"
+    ],
+    "result": "100000000000000"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "k"
+    ],
+    "result": "1.0E15"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "k"
+    ],
+    "result": "1.0E19"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "k"
+    ],
+    "result": "1.0E21"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "k"
+    ],
+    "result": "123456789012"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "k"
+    ],
+    "result": "1.23456789E7"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "k"
+    ],
+    "result": "1.5E300"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "k"
+    ],
+    "result": "2.5"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "k"
+    ],
+    "result": "3000000000"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "k"
+    ],
+    "result": "4.9E-324"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": []
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": false
+      },
+      "k"
+    ],
+    "result": "false"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": null
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": true
+      },
+      "k"
+    ],
+    "result": "true"
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str",
+    "args": [
+      {
+        "k": {}
+      },
+      "k"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "  "
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": " 42 "
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": " \t 7 "
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": " abc "
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": ""
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "+.5e1"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "+7"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "--1"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "-.5"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "-4.9"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "-Infinity"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": ".5"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "0"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "0x10"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "1"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "1,5"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "1.5f"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "1__0"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "1e"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "1e3"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "2147483648"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "2d"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "4.9"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "42"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "4294967297"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "5."
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "7."
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "9223372036854775807"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "99999999999999999999"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "Infinity"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "NULL"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "NaN"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "TRUE"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "abc"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "abc1"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "e1"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "null"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "true"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "u00a042"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "yes"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": "٣"
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": -0
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": -1
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": -1.0E19
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 0
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 0.001
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.0E-4
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.0E-5
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.0E14
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.0E15
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.0E19
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.0E21
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.23456789012E11
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.23456789E7
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 1.5E300
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 2.5
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 3.0E9
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": 4.9E-324
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": [
+          [1]
+        ]
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": ["", " ", "x"]
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": [1, 2]
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": []
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": [null, 3, "y "]
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": false
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": null
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": true
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": {
+          "a": 1
+        }
+      },
+      "other"
+    ],
+    "result": null
+  },
+  {
+    "fn": "JsonObj.str(missing)",
+    "args": [
+      {
+        "k": {}
+      },
+      "other"
+    ],
+    "result": null
+  }
+]

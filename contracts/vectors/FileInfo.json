@@ -1,0 +1,698 @@
+[
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": "0",
+        "video": []
+      }
+    ],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": "1,5"
+      }
+    ],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": "1e3"
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "1.0 Mbps",
+      "hdr": null,
+      "height": 0,
+      "kbps": 1000,
+      "resolution": null,
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": "2.5",
+        "video": {
+          "codec_name": "hevc",
+          "color_transfer": "arib-std-b67",
+          "disposition": {
+            "attached_pic": 0
+          },
+          "height": 720,
+          "width": 1280
+        }
+      }
+    ],
+    "result": {
+      "codec": "HEVC",
+      "describe": "720p · HEVC · HLG",
+      "hdr": "HLG",
+      "height": 720,
+      "kbps": 2,
+      "resolution": "720p",
+      "width": 1280
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": "4521",
+        "video": {
+          "codec_name": "h264",
+          "height": 800,
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264 · 4.5 Mbps",
+      "hdr": null,
+      "height": 800,
+      "kbps": 4521,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": "abc"
+      }
+    ],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 100,
+        "video": {
+          "codec_name": "AV1",
+          "height": 1080,
+          "side_data_list": [
+            {
+              "side_data_type": "DOVI configuration record"
+            }
+          ],
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "AV1",
+      "describe": "1080p · AV1 · Dolby Vision · 0.1 Mbps",
+      "hdr": "Dolby Vision",
+      "height": 1080,
+      "kbps": 100,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 1005
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "1.0 Mbps",
+      "hdr": null,
+      "height": 0,
+      "kbps": 1005,
+      "resolution": null,
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 12345,
+        "video": {
+          "codec_name": "h264",
+          "height": 1080,
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264 · 12.3 Mbps",
+      "hdr": null,
+      "height": 1080,
+      "kbps": 12345,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 150,
+        "video": {
+          "codec_name": "h264",
+          "height": 1080,
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264 · 0.2 Mbps",
+      "hdr": null,
+      "height": 1080,
+      "kbps": 150,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 200000,
+        "video": {
+          "codec_name": "vp9",
+          "height": 4320,
+          "width": 7680
+        }
+      }
+    ],
+    "result": {
+      "codec": "VP9",
+      "describe": "4K · VP9 · 200.0 Mbps",
+      "hdr": null,
+      "height": 4320,
+      "kbps": 200000,
+      "resolution": "4K",
+      "width": 7680
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 200001,
+        "video": {
+          "codec_name": "vp9",
+          "height": 4320,
+          "width": 7680
+        }
+      }
+    ],
+    "result": {
+      "codec": "VP9",
+      "describe": "4K · VP9",
+      "hdr": null,
+      "height": 4320,
+      "kbps": 200001,
+      "resolution": "4K",
+      "width": 7680
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 4.294967296E9,
+        "video": {
+          "codec_name": "h264",
+          "height": 1080,
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264",
+      "hdr": null,
+      "height": 1080,
+      "kbps": 0,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 4450
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "4.5 Mbps",
+      "hdr": null,
+      "height": 0,
+      "kbps": 4450,
+      "resolution": null,
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 4550
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "4.6 Mbps",
+      "hdr": null,
+      "height": 0,
+      "kbps": 4550,
+      "resolution": null,
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 8123,
+        "video": {
+          "codec_name": "h264",
+          "height": 1080,
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264 · 8.1 Mbps",
+      "hdr": null,
+      "height": 1080,
+      "kbps": 8123,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 8125,
+        "video": {
+          "codec_name": "h264",
+          "height": 1080,
+          "width": 1920
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264 · 8.1 Mbps",
+      "hdr": null,
+      "height": 1080,
+      "kbps": 8125,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 8200,
+        "video": {
+          "codec_name": "mjpeg",
+          "disposition": {
+            "attached_pic": 1
+          },
+          "height": 1500,
+          "width": 1000
+        }
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "8.2 Mbps",
+      "hdr": null,
+      "height": 0,
+      "kbps": 8200,
+      "resolution": null,
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 8200,
+        "video": {
+          "codec_name": "png",
+          "height": 2160,
+          "width": 3840
+        }
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "8.2 Mbps",
+      "hdr": null,
+      "height": 0,
+      "kbps": 8200,
+      "resolution": null,
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "bitrate": 99,
+        "video": {
+          "codec_name": "wmv3",
+          "height": 699,
+          "width": 1199
+        }
+      }
+    ],
+    "result": {
+      "codec": "WMV3",
+      "describe": "SD · WMV3",
+      "hdr": null,
+      "height": 699,
+      "kbps": 99,
+      "resolution": "SD",
+      "width": 1199
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": null
+      }
+    ],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "avc1",
+          "height": 1000,
+          "width": 0
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264",
+      "hdr": null,
+      "height": 1000,
+      "kbps": 0,
+      "resolution": "1080p",
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "dvhe",
+          "width": 3200
+        }
+      }
+    ],
+    "result": {
+      "codec": "DVHE",
+      "describe": "4K · DVHE · Dolby Vision",
+      "hdr": "Dolby Vision",
+      "height": 0,
+      "kbps": 0,
+      "resolution": "4K",
+      "width": 3200
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "h264",
+          "height": 1999,
+          "width": 3199
+        }
+      }
+    ],
+    "result": {
+      "codec": "H.264",
+      "describe": "1080p · H.264",
+      "hdr": null,
+      "height": 1999,
+      "kbps": 0,
+      "resolution": "1080p",
+      "width": 3199
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "h265",
+          "height": 0,
+          "width": 1800
+        }
+      }
+    ],
+    "result": {
+      "codec": "HEVC",
+      "describe": "1080p · HEVC",
+      "hdr": null,
+      "height": 0,
+      "kbps": 0,
+      "resolution": "1080p",
+      "width": 1800
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "hevc",
+          "codec_tag_string": "dvh1",
+          "height": 2160,
+          "width": 3840
+        }
+      }
+    ],
+    "result": {
+      "codec": "HEVC",
+      "describe": "4K · HEVC · Dolby Vision",
+      "hdr": "Dolby Vision",
+      "height": 2160,
+      "kbps": 0,
+      "resolution": "4K",
+      "width": 3840
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "hevc",
+          "color_transfer": "SMPTE2084",
+          "height": "٣٨٤٠",
+          "width": true
+        }
+      }
+    ],
+    "result": {
+      "codec": "HEVC",
+      "describe": "4K · HEVC · HDR10",
+      "hdr": "HDR10",
+      "height": 3840,
+      "kbps": 0,
+      "resolution": "4K",
+      "width": 0
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "hevc",
+          "color_transfer": "smpte2084",
+          "height": "2160",
+          "width": "3840"
+        }
+      }
+    ],
+    "result": {
+      "codec": "HEVC",
+      "describe": "4K · HEVC · HDR10",
+      "hdr": "HDR10",
+      "height": 2160,
+      "kbps": 0,
+      "resolution": "4K",
+      "width": 3840
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_name": "mpeg2video",
+          "height": 576,
+          "width": 720
+        }
+      }
+    ],
+    "result": {
+      "codec": "MPEG-2",
+      "describe": "SD · MPEG-2",
+      "hdr": null,
+      "height": 576,
+      "kbps": 0,
+      "resolution": "SD",
+      "width": 720
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "codec_tag_string": "DVA1",
+          "height": "1080",
+          "width": "1920.7"
+        }
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "1080p · Dolby Vision",
+      "hdr": "Dolby Vision",
+      "height": 1080,
+      "kbps": 0,
+      "resolution": "1080p",
+      "width": 1920
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {
+        "video": {
+          "height": 1,
+          "width": 1
+        }
+      }
+    ],
+    "result": {
+      "codec": null,
+      "describe": "SD",
+      "hdr": null,
+      "height": 1,
+      "kbps": 0,
+      "resolution": "SD",
+      "width": 1
+    }
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [
+      {}
+    ],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.of",
+    "args": [null],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [0, 0],
+    "result": null
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [0, 1000],
+    "result": "1080p"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [0, 1],
+    "result": "SD"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [0, 2000],
+    "result": "4K"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [0, 700],
+    "result": "720p"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [1, 0],
+    "result": "SD"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [1199, 699],
+    "result": "SD"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [1200, 0],
+    "result": "720p"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [1280, 720],
+    "result": "720p"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [1800, 0],
+    "result": "1080p"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [1920, 1080],
+    "result": "1080p"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [3200, 0],
+    "result": "4K"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [3840, 2160],
+    "result": "4K"
+  },
+  {
+    "fn": "FileInfo.resolution",
+    "args": [720, 576],
+    "result": "SD"
+  }
+]

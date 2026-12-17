@@ -1,0 +1,6222 @@
+[
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      []
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["d"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["e"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["f"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        },
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["d"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["e"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["f"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["d"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["e"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "d",
+      "kbps": 17000,
+      "listing": 4
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["f"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      []
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      []
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      []
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["d"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      []
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["e"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["f"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "a",
+          "kbps": 18586,
+          "listing": 1
+        },
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "a",
+      "kbps": 18586,
+      "listing": 1
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["d"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mkv",
+          "id": "d",
+          "kbps": 17000,
+          "listing": 4
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["e"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      ["a"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "a",
+        "kbps": 18586,
+        "listing": 1
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      ["b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "b",
+        "kbps": 7984,
+        "listing": 2
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      ["c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "c",
+        "kbps": 1948,
+        "listing": 3
+      },
+      []
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      ["d"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mkv",
+        "id": "d",
+        "kbps": 17000,
+        "listing": 4
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      ["e"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": "mp4",
+        "id": "e",
+        "kbps": 0,
+        "listing": 5
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c"]
+    ],
+    "result": {
+      "container": "mp4",
+      "id": "e",
+      "kbps": 0,
+      "listing": 5
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "c",
+      "kbps": 1948,
+      "listing": 3
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["f"]
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": "mp4",
+          "id": "e",
+          "kbps": 0,
+          "listing": 5
+        },
+        {
+          "container": "mkv",
+          "id": "b",
+          "kbps": 7984,
+          "listing": 2
+        },
+        {
+          "container": "mkv",
+          "id": "c",
+          "kbps": 1948,
+          "listing": 3
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      []
+    ],
+    "result": {
+      "container": "mkv",
+      "id": "b",
+      "kbps": 7984,
+      "listing": 2
+    }
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c", "d", "e", "f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b", "c"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["a", "b"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      ["f"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Copies.lighter",
+    "args": [
+      [
+        {
+          "container": null,
+          "id": "f",
+          "kbps": 1500000000,
+          "listing": 6
+        }
+      ],
+      {
+        "container": null,
+        "id": "f",
+        "kbps": 1500000000,
+        "listing": 6
+      },
+      []
+    ],
+    "result": null
+  }
+]
