@@ -15,6 +15,7 @@ import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.core.asObj
 import nl.boschtv.tv.data.db.AppDatabase
+import nl.boschtv.tv.data.db.CollectionEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.TrendEntity
@@ -153,6 +154,44 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         store(listId, keys)
         savePosters()
         keys
+    }
+
+    /** A film series: TMDB's name for it in the viewer's language, and its films in order of release. */
+    class FilmSeries(val id: Long, val name: String, val keys: List<String>)
+
+    private fun CollectionEntity.series() = if (id == 0L) null else FilmSeries(id, name, parts.split(',').filter { it.isNotEmpty() })
+
+    /** The film series these films are part of, as far as TMDB was asked before: nothing is asked now. */
+    suspend fun knownCollections(keys: List<String>): Map<String, FilmSeries?> = withContext(Dispatchers.IO) {
+        keys.chunked(500).flatMap { db.trends().collections(it) }.associate { it.titleKey to it.series() }
+    }
+
+    /**
+     * The film series [titleKey] is part of; null for a film that stands alone, a series, or without TMDB.
+     * Asked once per film series and kept for a month (a new part may come out), in the viewer's language.
+     */
+    suspend fun collection(titleKey: String): FilmSeries? = withContext(Dispatchers.IO) {
+        val m = tmdbKey.find(titleKey)?.takeIf { it.groupValues[1] == "m" } ?: return@withContext null
+        val locale = prefs.content().home.locale
+        val now = System.currentTimeMillis()
+        val stored = db.trends().collections(listOf(titleKey)).firstOrNull()
+        if (stored != null && (now - stored.at < TMDB_FRESH_MS || !enabled)) return@withContext stored.series()
+        if (!enabled) return@withContext null
+        val found = runCatching {
+            val id = item("movie/${m.groupValues[2]}?language=$locale")?.obj("belongs_to_collection")?.long("id")
+                ?: return@runCatching listOf(CollectionEntity(titleKey, 0, "", "", now))
+            val c = item("collection/$id?language=$locale")
+            val parts = c?.list("parts").orEmpty().mapNotNull { it.asObj() }
+                // Films without a date are not out yet: they go last.
+                .sortedBy { it.str("release_date")?.takeIf { d -> d.isNotBlank() } ?: "9999" }
+                .mapNotNull { key(it, "movie") }
+            val row = CollectionEntity(titleKey, id, c?.str("name").orEmpty(), parts.joinToString(","), now)
+            // Every film of the series gets the answer, so its other parts need not ask again.
+            (parts + titleKey).distinct().map { row.copy(titleKey = it) }
+        }.getOrNull() ?: return@withContext stored?.series()
+        db.trends().saveCollections(found)
+        savePosters()
+        found.first().series()
     }
 
     /** [recommendations] as far as they were fetched before: nothing is asked of TMDB. */

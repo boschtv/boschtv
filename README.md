@@ -38,7 +38,7 @@ New versions are offered by the app itself (Settings → Check for updates).
   is the fallback; every other language is left out. Works with the usual ways providers label things:
   `┃NL┃`, `[DE]`, `FR:`, `Movies | EN`, "Dutch Movies", "Turkse series".
 - **Home, Films, Series, Kids** with rows ordered by your taste, the time of day and the season; Top 10
-  and "new and popular" per streaming service from TMDB.
+  and "new and popular" per streaming service from TMDB; film series you started, with all their parts in order.
 - **Services.** Pick a service from the logo top left; the whole app then shows only that service's
   titles.
 - **Genres** with combinable filters for kind, year and sort order.
