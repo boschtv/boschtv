@@ -1,0 +1,323 @@
+/**
+ * ui/Notifications.kt: the side panel every list of choices is drawn in (SidePanel), and the list of
+ * notifications itself (NotificationsPanel): what is switched on, and what came in over the last days.
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { LiveChannel, Snapshot } from '../data/LiveChannels'
+import type { ReminderEntity } from '../data/db/LiveUser'
+import { MatchAlerts } from '../data/sport/MatchAlerts'
+import type { Notice } from '../data/Notices'
+import { hm } from '../player/TimelineClock'
+import { groupBy, sortedBy } from '../kit/collections'
+import { useBackHandler } from '../kit/focus/back'
+import { Cancel, focusEngine, type FocusRequester } from '../kit/focus/engine'
+import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
+import { useConst, useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
+import { Key, OK_KEYS } from '../kit/keys'
+import { LazyColumn } from '../kit/lazy/LazyList'
+import { LazyListState } from '../kit/lazy/LazyListState'
+import { orNull } from '../kit/scope'
+import { DP } from '../kit/stage'
+import { substringAfter, substringBefore } from '../kit/strings'
+import { ChoiceRow, floatingPanel, PanelHeader, PanelSection } from './components/Basics'
+import { useContainer } from './Components'
+import type { Sym } from './Sym'
+import { t, Texts } from './Texts'
+import css from './Notifications.module.css'
+
+/**
+ * A panel on the right, over a dimmed page, as the film player's: a title, then lines to choose from.
+ * The first line takes the focus; Back closes it. The lines are [children], each with its own React key
+ * (`LazyListScope.item(key = …)`).
+ */
+export function SidePanel(p: {
+  title: string
+  onDone: () => void
+  subtitle?: string | null
+  first?: FocusRequester
+  ready?: boolean
+  /** Shown in a blue tile next to the title (the Kotlin code passes it; the calm panels show none). */
+  icon?: Sym
+  /** The line [first] is on, to scroll to before it takes the focus (a list longer than the screen). */
+  startAt?: number
+  /** The first and last lines: with both, Up on the first goes to the last and Down on the last to the first. */
+  top?: FocusRequester | null
+  last?: FocusRequester | null
+  children: ReactNode[]
+}): JSX.Element {
+  const frame = useFocusRequester()
+  const ownFirst = useFocusRequester()
+  const first = p.first ?? ownFirst
+  const ready = p.ready ?? true
+  const startAt = p.startAt ?? 0
+  // The panel's own holding place for the remote: reachable by requestFocus only, as the Kotlin list that is
+  // focusable itself is: an arrow from a line never steps onto it.
+  const frameFocus = useConst(() => ({ requester: frame, canFocus: true }))
+  const state = useConst(() => new LazyListState())
+  const scope = useScope()
+  const header = 1
+  useEffect(() => {
+    // Until its lines are there the panel itself holds the focus, so nothing underneath moves.
+    if (!ready) {
+      frameFocus.canFocus = true
+      frame.requestFocus()
+      return
+    }
+    if (startAt > 0) state.scrollToItem(Math.max(startAt + header - 2, 0))
+    const timer = setTimeout(() => {
+      if (first.requestFocus()) frameFocus.canFocus = false
+      else {
+        frameFocus.canFocus = true
+        frame.requestFocus()
+      }
+    }, 80)
+    return () => clearTimeout(timer)
+  }, [ready, first, frame, frameFocus, startAt, state])
+  // Opened by holding OK: until OK is pressed anew, its repeats and its release do not press the first line.
+  const armed = useRef(false)
+  const latest = useRef(p)
+  latest.current = p
+  const focus = useMemo(
+    () => ({
+      exit: () => Cancel,
+      onPreviewKey: (e: { key: Key; action: 'down' | 'up'; repeatCount: number }) => {
+        if (!armed.current && OK_KEYS.has(e.key)) {
+          if (e.action === 'down' && e.repeatCount === 0) armed.current = true
+          else return true
+        }
+        // Back closes it at once, when the button is let go: left to the focus system, the first Back
+        // would only step out of the line to the panel around it.
+        if (e.key === Key.BACK) {
+          if (e.action === 'up') latest.current.onDone()
+          return true
+        }
+        const q = latest.current
+        const up = e.key === Key.DPAD_UP
+        if (!q.top || !q.last || e.action !== 'down' || (!up && e.key !== Key.DPAD_DOWN)) return false
+        if (focusEngine.moveFocus(up ? 'up' : 'down')) return true
+        // Past the end: to the other end, scrolled into view first (its line may not be built yet).
+        const down = !up
+        state.scrollToItem(down ? 0 : Math.max(state.layoutInfo.totalItemsCount - 1, 0))
+        scope.launch(async (s) => {
+          await s.delay(60)
+          ;(down ? q.top : q.last)?.requestFocus()
+        })
+        return true
+      },
+    }),
+    [state, scope],
+  )
+  useBackHandler(true, () => latest.current.onDone())
+  const items: ReactNode[] = [<PanelHeader key="header" title={p.title} subtitle={p.subtitle} />]
+  p.children.forEach((c) => items.push(c))
+  return (
+    <FocusGroup className={css.scrim} focus={focus} data-testid="side-panel">
+      <div className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }}>
+        <Focusable className={css.frame} focus={frameFocus} />
+        <LazyColumn
+          state={state}
+          count={items.length}
+          itemKey={(i) => {
+            const k = (items[i] as { key?: string | number | null } | null)?.key
+            return k === undefined || k === null ? i : k
+          }}
+          itemSize={(i) => (i === 0 ? 40 : 34)}
+          spacing={3}
+          contentPadding={{ start: 18, end: 18, top: 22, bottom: 22 }}
+          className={css.lines}
+        >
+          {(i) => items[i]}
+        </LazyColumn>
+      </div>
+    </FocusGroup>
+  )
+}
+
+/** A small heading between the groups of a [SidePanel]. */
+export function panelHeading(text: string): JSX.Element {
+  return <PanelSection key={'h/' + text} text={text} />
+}
+
+/** A line of explanation in a [SidePanel]. */
+export function panelNote(text: string): JSX.Element {
+  return (
+    <div key={'n/' + text} className={css.note}>
+      {text}
+    </div>
+  )
+}
+
+const weekdays: { [lang: string]: Intl.DateTimeFormat } = {}
+
+/** A calendar day as a number that grows by one a day in the TV's time zone (a day with a clock change is not 24 hours). */
+function dayNumber(ms: number): number {
+  const d = new Date(ms)
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000)
+}
+
+/** When a notification came: "20:15", "Yesterday 20:15", "Tue 20:15". */
+export function noticeTime(at: number, now: number = Date.now()): string {
+  const days = dayNumber(at) - dayNumber(now)
+  if (days === 0) return hm(at)
+  if (days === -1) return t('yesterday_at', hm(at))
+  const lang = Texts.language
+  const format = weekdays[lang] || (weekdays[lang] = new Intl.DateTimeFormat(lang, { weekday: 'short' }))
+  const name = format.format(new Date(at))
+  return name.charAt(0).toUpperCase() + name.slice(1) + ' ' + hm(at)
+}
+
+/**
+ * Every notification in one place: what is switched on (match alerts and reminders, each switched off
+ * with OK, and on again), and what came in over the last days (OK plays a goal again, or goes to the channel).
+ */
+export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Notice, channel: LiveChannel) => void }): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  useLaunched(() => {
+    c.notices.markSeen()
+  }, [])
+  const alertsOn = useFlow(c.alerts.on)
+  const names = useFlow(c.alerts.names)
+  const notices = useFlow(c.notices.list)
+  const version = useFlow(c.liveLibrary.version)
+  // What was on when the panel opened stays in the list, ticked or not, so a line switched off by mistake
+  // is switched on again with the same OK.
+  const alertsAtOpen = useConst(() => alertsOn)
+  // Names stay once seen: a line switched off keeps its name.
+  const [shownNames, setShownNames] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    setShownNames((prev) => {
+      const next = new Map(prev)
+      names.forEach((v, k) => next.set(k, v))
+      return next
+    })
+  }, [names])
+  useLaunched(async () => {
+    await orNull(() => c.alerts.fillNames())
+  }, [])
+  const matchOf = useFlow(c.alerts.matchOf)
+  const remindersAtOpen = useProduce<ReminderEntity[] | null>(null, async () => sortedBy(await c.liveLibrary.reminded(), (it) => it.start), [])
+  const reminders = useProduce<ReminderEntity[]>([], () => c.liveLibrary.reminded(), [version])
+  const snap = useProduce<Snapshot | null>(null, () => c.live.snapshot(), [])
+  const first = useFocusRequester()
+
+  // One line per match: a match switched on from its tile and from its airing has two keys.
+  const alertLines = Array.from(
+    groupBy(
+      sortedBy(Array.from(alertsAtOpen.entries()), (it) => MatchAlerts.soonest(new Map([[it[0], it[1]]]))),
+      (it) => matchOf.get(it[0]) ?? it[0],
+    ).values(),
+  )
+  const reminderLines = remindersAtOpen ?? []
+  const lines: ReactNode[] = []
+  lines.push(panelHeading(t('notifications_on')))
+  if (alertLines.length === 0 && reminderLines.length === 0) lines.push(panelNote(t('notifications_none_on')))
+  if (alertLines.length > 0) lines.push(panelNote(t('alerts_what')))
+  let firstDone = false
+  const takeFirst = (): boolean => {
+    const was = firstDone
+    firstDone = true
+    return !was
+  }
+  alertLines.forEach((group) => {
+    const isFirst = takeFirst()
+    const keys = group.map((it) => it[0])
+    const on = keys.some((k) => alertsOn.has(k))
+    // "Elche - Sevilla" with "Ziggo Sport 2 · 21:00" below it.
+    let name: string | null = null
+    for (const k of keys) {
+      const n = shownNames.get(k)
+      if (n !== undefined && n.trim() !== '') {
+        name = n
+        break
+      }
+    }
+    const detail = name !== null ? substringAfter(name, ' · ', '') : ''
+    lines.push(
+      <ChoiceRow
+        key={'a/' + keys[0]}
+        text={name !== null ? substringBefore(name, ' · ') : t('alerts_for_match')}
+        selected={on}
+        onClick={() => {
+          scope.launch(async () => {
+            for (const [k, until] of group) {
+              if (c.alerts.on.value.has(k) === on) await c.alerts.toggle(k, until, null, shownNames.get(k) ?? null)
+            }
+          })
+        }}
+        focus={isFirst ? { requester: first } : undefined}
+        icon="Notifications"
+        iconOn={on}
+        toggle={on}
+        detail={detail.trim() === '' ? null : detail}
+      />,
+    )
+  })
+  reminderLines.forEach((r) => {
+    const isFirst = takeFirst()
+    const on = reminders.some((it) => it.family === r.family && it.start === r.start)
+    lines.push(
+      <ChoiceRow
+        key={'r/' + r.family + '/' + r.start}
+        text={r.title}
+        selected={on}
+        onClick={() => {
+          scope.launch(async () => {
+            if (on) await c.liveLibrary.dismissReminder(r)
+            else await c.liveLibrary.restoreReminder(r)
+          })
+        }}
+        focus={isFirst ? { requester: first } : undefined}
+        icon="Bedtime"
+        iconOn={on}
+        toggle={on}
+        detail={[t('reminder'), r.channelName, noticeTime(r.start)].join(' · ')}
+      />,
+    )
+  })
+
+  lines.push(panelHeading(t('notifications_recent')))
+  if (notices.length === 0) lines.push(panelNote(t('notifications_none')))
+  notices.forEach((n, i) => {
+    const isFirst = takeFirst()
+    const ch = n.family !== null ? (snap?.byFamily.get(n.family) ?? null) : null
+    lines.push(
+      // A goal or card: OK plays it again; anything else: its channel.
+      <ChoiceRow
+        key={'n/' + n.at + '/' + i}
+        text={n.title}
+        selected={false}
+        onClick={() => {
+          if (ch !== null) {
+            p.onDone()
+            p.onOpen(n, ch)
+          }
+        }}
+        focus={isFirst ? { requester: first } : undefined}
+        icon={n.moment !== null ? 'Replay' : 'LiveTv'}
+        detail={[n.line, noticeTime(n.at)].filter((x) => x.trim() !== '').join(' · ')}
+        opens={ch !== null}
+      />,
+    )
+  })
+  if (notices.length > 0) {
+    lines.push(
+      <div key="clear" className={css.clear}>
+        <ChoiceRow
+          text={t('notifications_clear')}
+          selected={false}
+          onClick={() => {
+            c.notices.clear()
+          }}
+          icon="Delete"
+        />
+      </div>,
+    )
+  }
+
+  return (
+    <SidePanel title={t('notifications')} onDone={p.onDone} first={first} ready={remindersAtOpen !== null} icon="Notifications">
+      {lines}
+    </SidePanel>
+  )
+}

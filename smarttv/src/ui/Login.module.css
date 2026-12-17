@@ -1,0 +1,183 @@
+/* ui/Login.kt */
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-bg);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 72dp;
+  padding-right: 72dp;
+}
+
+/* Android shares the row with the phone sign-in (QR code, 300 dp, 72 dp apart): the fields are as wide
+   as they are there, because this build has no QR code to fill the rest. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 444dp;
+}
+
+.form > * + * {
+  margin-top: 12dp;
+}
+
+.logoRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  color: var(--ink-text);
+}
+
+.pre {
+  white-space: pre;
+}
+
+.title {
+  color: var(--ink-soft);
+  padding-bottom: 8dp;
+}
+
+.accentSoft {
+  color: var(--ink-accent-soft);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.text {
+  color: var(--ink-text);
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.loginButton {
+  margin-top: 20dp;
+}
+
+.bar {
+  align-self: stretch;
+  height: 6dp;
+  border-radius: 3dp;
+  overflow: hidden;
+  background: var(--ink-line);
+}
+
+.barFill {
+  height: 6dp;
+  background: var(--ink-accent);
+}
+
+/* The language step */
+.language {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-bg);
+  padding-left: 72dp;
+  padding-right: 72dp;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.language > * + * {
+  margin-top: 14dp;
+}
+
+.max760 {
+  max-width: 760dp;
+}
+
+.choices {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  /* 900 dp of Android's FlowRow, plus the margin the last tile of a line carries here. */
+  max-width: 906dp;
+  padding-top: 6dp;
+  margin-right: -6dp;
+  margin-bottom: -6dp;
+}
+
+.choices > * {
+  margin-right: 6dp;
+  margin-bottom: 6dp;
+}
+
+.continueButton {
+  margin-top: 10dp;
+}
+
+/* CatalogProgress */
+.progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-bg);
+  padding-left: 240dp;
+  padding-right: 240dp;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.progress > * + * {
+  margin-top: 12dp;
+}
+
+/* Field */
+.field {
+  position: relative;
+  align-self: stretch;
+  flex-shrink: 0;
+  height: 54dp;
+  border-radius: 14dp;
+  background: var(--ink-surface);
+  border: 2dp solid var(--ink-line);
+  padding-left: 16dp;
+  padding-right: 16dp;
+  display: flex;
+  align-items: center;
+}
+
+.field[data-focused] {
+  border-color: var(--ink-text);
+}
+
+.hint {
+  position: absolute;
+  left: 16dp;
+  right: 16dp;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-text);
+  caret-color: var(--ink-accent);
+  outline: none;
+  -webkit-appearance: none;
+  -webkit-user-select: text;
+  user-select: text;
+}

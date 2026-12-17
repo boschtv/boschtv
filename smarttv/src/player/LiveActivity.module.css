@@ -1,0 +1,30 @@
+/* LiveBadge: LiveRed (0xFFE5484D), white labelMedium, 4dp corners, 7dp across and 2dp up and down. */
+.liveBadge {
+  display: inline-block;
+  color: #ffffff;
+  background: #e5484d;
+  border-radius: 4dp;
+  padding: 2dp 7dp;
+}
+
+/* Tag: Ink.Soft labelMedium on 0x24FFFFFF, 5dp corners. */
+.tag {
+  display: inline-block;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.141);
+  border-radius: 5dp;
+  padding: 2dp 7dp;
+}
+
+/* ProgressLine: 4dp high, a round bar of Ink.Line with Ink.Accent filled to the share that has aired. */
+.progress {
+  height: 4dp;
+  border-radius: 2dp;
+  overflow: hidden;
+  background: var(--ink-line);
+}
+
+.progressDone {
+  height: 4dp;
+  background: var(--ink-accent);
+}

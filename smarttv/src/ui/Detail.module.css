@@ -1,0 +1,189 @@
+/* ui/Detail.kt. 1 dp = 2 px on the 1920 x 1080 stage (960 x 540 dp). */
+
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The tint's two fades carry z-indexes of their own: this keeps them under the page's content. */
+.tintHost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+/* The big picture: the top-right 66 % x 66.5 % of the screen, clipped, drifting inside the clip. */
+.backdrop {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 66%;
+  height: 66.5%;
+  overflow: hidden;
+}
+
+.drift {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.backdropImage {
+  width: 100%;
+  height: 100%;
+}
+
+.fades {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 66%;
+  height: 66.5%;
+}
+
+.column {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* Column(padding(start = EDGE, top = 40.dp), fillMaxWidth(0.52f), spacedBy(6.dp)) */
+.headerText {
+  padding-left: 48dp;
+  padding-top: 40dp;
+  width: 52%;
+}
+
+.headerText > * + * {
+  margin-top: 6dp;
+}
+
+.eyebrow {
+  color: var(--ink-accent-soft);
+}
+
+.plot {
+  height: 66dp;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cast {
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The buttons may run wider than the text column above them. */
+.buttons {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  width: 900dp;
+  padding-top: 10dp;
+}
+
+.buttons > * + * {
+  margin-left: 12dp;
+}
+
+.listBox {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  will-change: transform;
+}
+
+.list {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tabs {
+  padding-top: 4dp;
+  height: 38dp;
+}
+
+.failed {
+  color: var(--ink-soft);
+  padding-left: 48dp;
+  padding-top: 4dp;
+  padding-bottom: 12dp;
+}
+
+.similar {
+  padding-top: 6dp;
+}
+
+.castRow {
+  padding-top: 6dp;
+}
+
+.castTitleBox {
+  height: 26dp;
+  padding-left: 48dp;
+  display: flex;
+  align-items: center;
+}
+
+.castTitle {
+  font-size: 15sp;
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.person {
+  width: 92dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.photo {
+  width: 76dp;
+  height: 76dp;
+}
+
+.personName {
+  margin-top: 8dp;
+  max-width: 100%;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.personRole {
+  max-width: 100%;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

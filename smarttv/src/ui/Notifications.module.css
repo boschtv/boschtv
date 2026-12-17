@@ -1,0 +1,46 @@
+/* SidePanel (Notifications.kt), moved here from CardMenu's styles: the page dimmed to 40 %, the panel on the right, centred in height. */
+.scrim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(10, 10, 36, 0.4);
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.panel {
+  position: relative;
+}
+
+/* Holds the remote while the lines are not there yet. */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1dp;
+  height: 1dp;
+}
+
+/* As tall as its lines, at most the screen less the panel's margins (484 dp) and its 1 dp rim, which here takes room. */
+.lines {
+  max-height: 482dp;
+}
+
+/* A line of explanation in a panel (panelNote): bodySmall, Muted, 14dp across and 4dp up and down. */
+.note {
+  padding: 4dp 14dp;
+  font-family: var(--font);
+  font-size: 12sp;
+  line-height: 16sp;
+  letter-spacing: 0.4sp;
+  color: var(--ink-muted);
+}
+
+/* The "clear" line at the end of the notifications gets 10dp above it (Modifier.padding(top = 10.dp)). */
+.clear {
+  padding-top: 10dp;
+}

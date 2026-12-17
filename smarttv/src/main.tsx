@@ -11,6 +11,7 @@ import { fitStage } from './kit/stage'
 import { MainActivity } from './MainActivity'
 import { platform } from './platform'
 import type { Device } from './platform/Platform'
+import { alertsToNotices } from './ui/Alerts'
 import { Texts } from './ui/Texts'
 
 async function main(): Promise<void> {
@@ -29,7 +30,9 @@ async function main(): Promise<void> {
 
   // Application.onCreate(): one of everything, before the first screen is drawn.
   const unknown: Device = { model: '', os: '', uhd: false, hdr: false }
-  await App.onCreate({ device: await orDefault(unknown, () => platform.device()) })
+  const c = await App.onCreate({ device: await orDefault(unknown, () => platform.device()) })
+  // Every alert also goes in the list of notifications. Here and not in App.ts, which draws no text.
+  alertsToNotices(c)
 
   // The app in one page: MainActivity, and the players that open over it.
   createRoot(stage).render(

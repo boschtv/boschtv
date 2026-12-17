@@ -1,0 +1,1097 @@
+/**
+ * player/LiveSession.kt: the live TV player shared by the Live TV page and the full-screen live player.
+ *
+ * What is different from Android:
+ *  - The player is an [Engine] (Playback.player(true)). ExoPlayer's listeners are subscriptions to its
+ *    flows: onPlaybackStateChanged → playbackState, onPlayerError → error, onTracksChanged → tracks.
+ *    Media3 reports an error as STATE_IDLE plus onPlayerError; an engine as 'error' plus [Engine.error].
+ *  - `Handler.post` is a timer; `Job`s are child scopes of the session's [Scope].
+ *  - Track overrides are [Engine.selectTrack]. Where the TV cannot switch the sound of a stream
+ *    (Capabilities.audioSwitch) only the playing track is listed; where it cannot switch the picture off
+ *    (Capabilities.videoOff) [picture] leaves it on.
+ *  - [close] is new: the app keeps one session for good, as Android does; a test or a bench ends its own.
+ */
+import type { AppContainer } from '../App'
+import { ISO3, LOCALES } from '../core/LocaleData'
+import { KEnum } from '../core/Kt'
+import { TrackInfo, TrackList } from '../core/TrackList'
+import type { ChannelVersion, LiveChannel } from '../data/LiveChannels'
+import type { ProgrammeEntity } from '../data/db/Entities'
+import { Watching } from '../data/Watching'
+import { coerceAtLeast, coerceIn, distinct, distinctBy, firstOrNull, maxByOrNull } from '../kit/collections'
+import { MutableStateFlow } from '../kit/flow'
+import { Scope } from '../kit/scope'
+import { substringAfter } from '../kit/strings'
+import { t, Texts, type StringKey } from '../ui/Texts'
+import { TIME_UNSET, can, language, undecodable, type Engine, type PlaybackState, type Track, type Tracks } from './engine/Engine'
+import { Playback } from './Playback'
+import { TrackOption } from './PlayerActivity'
+
+export const GROUP_FAVORITES = '__fav'
+export const GROUP_ALL = '__all'
+
+/** How the picture fills the screen. Remembered per channel. */
+export class PictureSize extends KEnum<'ORIGINAL' | 'WIDE' | 'STANDARD' | 'STRETCH' | 'ZOOM'> {
+  static readonly ORIGINAL = new PictureSize('ORIGINAL', 0, 'size_original', 'size_original_detail')
+  static readonly WIDE = new PictureSize('WIDE', 1, 'size_16_9', null)
+  static readonly STANDARD = new PictureSize('STANDARD', 2, 'size_4_3', 'size_4_3_detail')
+  static readonly STRETCH = new PictureSize('STRETCH', 3, 'size_stretch', 'size_stretch_detail')
+  static readonly ZOOM = new PictureSize('ZOOM', 4, 'size_zoom', 'size_zoom_detail')
+  static get entries(): PictureSize[] {
+    return [PictureSize.ORIGINAL, PictureSize.WIDE, PictureSize.STANDARD, PictureSize.STRETCH, PictureSize.ZOOM]
+  }
+
+  private constructor(
+    name: 'ORIGINAL' | 'WIDE' | 'STANDARD' | 'STRETCH' | 'ZOOM',
+    ordinal: number,
+    readonly label: StringKey,
+    readonly detail: StringKey | null,
+  ) {
+    super(name, ordinal)
+  }
+}
+
+/** What the stream on screen is: for the info panel ("1920×1080 · 50 fps · H.264 · 7.8 Mbit/s"). */
+export class StreamStats {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+    readonly fps: number,
+    readonly videoCodec: string | null,
+    readonly audio: string | null,
+    readonly bitrate: number,
+    readonly buffered: number,
+    readonly stalls: number,
+  ) {}
+}
+
+/**
+ * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
+ * (broadcast, then the provider's own restream), and the provider's catch-up has it at that later time.
+ * A clip of 20 s before to 25 s after the goal by ESPN's clock showed the chance before it, not the goal.
+ */
+export const CLIP_LAG_MS = 30_000
+/** A clip starts this long before the moment as it is on TV, and ends this long after. */
+export const CLIP_BEFORE_MS = 25_000
+export const CLIP_AFTER_MS = 30_000
+/** Failed clip requests after which a run of clips stops asking the provider. */
+export const CLIP_MISSES = 3
+
+/** A moment of a match played again ("⚽ 23' Pavlidis"): from [from] to [to], clock times; then live again. */
+export class Clip {
+  constructor(readonly label: string, readonly from: number, readonly to: number) {}
+}
+
+/** Where a clip of the moment at [at] comes from: the catch-up list, and the clip's span in it (ms). */
+export class ClipSource {
+  constructor(readonly copy: number, readonly url: string, readonly from: number, readonly to: number) {}
+}
+
+/** Everything about live TV that outlives one screen: the Live TV page and the full screen share it. */
+export class LiveState {
+  /** A goal or a card being played again: a short piece from catch-up, back to live when it ends. */
+  readonly clip = new MutableStateFlow<Clip | null>(null)
+  readonly current = new MutableStateFlow<LiveChannel | null>(null)
+  readonly version = new MutableStateFlow<ChannelVersion | null>(null)
+  readonly versions = new MutableStateFlow<ChannelVersion[]>([])
+  /** What is on now (first) and next, as far as the guide knows. */
+  readonly programmes = new MutableStateFlow<ProgrammeEntity[]>([])
+  readonly buffering = new MutableStateFlow(true)
+  readonly problem = new MutableStateFlow<string | null>(null)
+  /** Set while watching a programme from its beginning instead of live. */
+  readonly replay = new MutableStateFlow<ProgrammeEntity | null>(null)
+  /** Paused or rewound: no longer at the live moment until Back, To live or another channel. */
+  readonly behind = new MutableStateFlow(false)
+  readonly paused = new MutableStateFlow(false)
+  /** How far behind live the picture is, while [behind]. */
+  readonly lagMs = new MutableStateFlow(0)
+  /** A short remark for the banner ("this channel cannot be rewound", "moved to the HD version"). */
+  readonly hint = new MutableStateFlow<string | null>(null)
+  /** The list up and down zap through. */
+  readonly zapGroup = new MutableStateFlow(GROUP_ALL)
+  readonly zapList = new MutableStateFlow<LiveChannel[]>([])
+  readonly audio = new MutableStateFlow<TrackOption[]>([])
+  readonly text = new MutableStateFlow<TrackOption[]>([])
+  readonly size = new MutableStateFlow<PictureSize>(PictureSize.ORIGINAL)
+  readonly stats = new MutableStateFlow<StreamStats | null>(null)
+  /** Families starred by the profile watching. */
+  readonly favorites = new MutableStateFlow<ReadonlySet<string>>(new Set())
+  /** The channel before this one: the "last channel" key goes back to it. */
+  readonly previous = new MutableStateFlow<LiveChannel | null>(null)
+  /** Changes whenever the picture starts again: a host can wait for the first frame. */
+  readonly opened = new MutableStateFlow(0)
+}
+
+/** Kotlin's Job: a launched piece of work that knows when it has finished (isActive). */
+class Job {
+  done = false
+  constructor(readonly scope: Scope) {}
+  get isActive(): boolean {
+    return !this.done && this.scope.active
+  }
+  cancel(): void {
+    this.scope.cancel()
+  }
+}
+
+/** Media3's STATE_IDLE: nothing loaded, stopped, or failed (an error leaves the player idle). */
+function idle(p: Engine): boolean {
+  const s: PlaybackState = p.playbackState.value
+  return s === 'idle' || s === 'error'
+}
+
+/**
+ * The live TV player, one for the whole app: the Live TV page plays the channel in its big picture, OK
+ * takes that same picture full screen, and Back brings it back to the page, without opening the stream
+ * again. A provider line usually allows one stream at a time: the moment nothing shows live TV (the app
+ * goes to the background, a film starts) the stream is closed, and opened again when live TV is back.
+ */
+export class LiveSession {
+  static readonly ClipSource = ClipSource
+
+  readonly state = new LiveState()
+  private readonly scope = new Scope()
+  private made: Engine | null = null
+  private tuneJob: Job | null = null
+  private attempt = 0
+  private tried = new Set<number>()
+  private ext = 'ts'
+  private shiftStart: number | null = null
+  private lag = 0
+  private pausedAt = 0
+  private readonly hosts = new Set<unknown>()
+  private readonly watchers = new Set<unknown>()
+  private counted = false
+  /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
+  private stalls: number[] = []
+  private wasReady = false
+
+  /** [makePlayer]: the engine to play in; a test gives a FakeEngine. */
+  constructor(
+    private readonly c: AppContainer,
+    private readonly makePlayer: () => Engine = () => Playback.player(true),
+  ) {
+    this.scope.launch(async (s) => {
+      for (;;) {
+        await s.delay(1000)
+        this.tick()
+      }
+    })
+    let asked = 0
+    const favorites = c.library.favoriteChannelIds()
+    const follow = (ids: ReadonlySet<number>) => {
+      const mine = ++asked
+      void c.live.snapshot().then((snap) => {
+        if (mine !== asked || !this.scope.active) return
+        const out = new Set<string>()
+        for (const ch of snap.all) if (ch.copies.some((it) => ids.has(it.id))) out.add(ch.family)
+        this.state.favorites.value = out
+      })
+    }
+    follow(favorites.value)
+    this.scope.invokeOnCancel(favorites.subscribe(follow))
+  }
+
+  private launch(block: (s: Scope) => Promise<void> | void): Job {
+    let job: Job | null = null
+    const s = this.scope.launch(async (inner) => {
+      try {
+        await block(inner)
+      } finally {
+        if (job) job.done = true
+      }
+    })
+    job = new Job(s)
+    return job
+  }
+
+  /** The player, made the first time live TV is shown. */
+  get player(): Engine {
+    if (this.made) return this.made
+    const p = this.makePlayer()
+    this.made = p
+    const state = this.state
+    const stops = [
+      p.playbackState.subscribe((s) => {
+        state.buffering.value = s === 'buffering'
+        if (s === 'ready') {
+          this.attempt = 0
+          state.problem.value = null
+          this.wasReady = true
+          state.opened.value = state.opened.value + 1
+        }
+        if (s === 'buffering' && this.wasReady && !state.paused.value) this.stalled()
+        if (s === 'ended') this.retry()
+      }),
+      p.error.subscribe((e) => {
+        if (e === null) return
+        if (undecodable(e)) this.beyondBox()
+        else this.retry()
+      }),
+      p.tracks.subscribe((tracks) => {
+        // A picture this box can't decode (a real 8K copy): the next copy at once, not after three tries.
+        if (tracks.video.length > 0 && !tracks.video.some((it) => it.supported)) this.beyondBox()
+        else this.readTracks(tracks)
+      }),
+    ]
+    this.scope.invokeOnCancel(() => stops.forEach((s) => s()))
+    return p
+  }
+
+  /** Whether something on screen shows live TV right now. */
+  get shown(): boolean {
+    return this.hosts.size > 0
+  }
+
+  /**
+   * A screen showing live TV came up ([host]: anything that stands for it). The stream opens again if it
+   * was closed while nothing showed it.
+   */
+  attach(host: unknown, watching: boolean = true): void {
+    const first = this.hosts.size === 0
+    this.hosts.add(host)
+    if (watching) this.watchers.add(host)
+    this.count()
+    const ch = this.state.current.value
+    if (first && this.made !== null && idle(this.made) && ch !== null && this.state.replay.value === null) {
+      this.attempt = 0
+      this.launch(() => this.open(ch))
+    }
+  }
+
+  /** The screen went. When none is left (checked once the next screen had its chance to come up) the stream closes. */
+  detach(host: unknown): void {
+    this.hosts.delete(host)
+    this.watchers.delete(host)
+    setTimeout(() => {
+      if (!this.scope.active) return
+      this.count()
+      if (this.hosts.size > 0) return
+      this.tuneJob?.cancel()
+      this.made?.stop() // closes the connection; pausing would keep the stream slot occupied
+    }, 0)
+  }
+
+  /**
+   * Counts as watching (catalog updates and app updates wait) only in full screen: the picture on the Live
+   * TV page is a preview, and the page may be left on for hours.
+   */
+  private count(): void {
+    const now = this.watchers.size > 0
+    if (now && !this.counted) {
+      this.counted = true
+      Watching.started()
+    }
+    if (!now && this.counted) {
+      this.counted = false
+      Watching.stopped()
+    }
+  }
+
+  /** The channel to show when live TV opens: [channelId] if given, else the last one watched, else the first. */
+  async start(channelId: number | null = null): Promise<void> {
+    const c = this.c
+    const state = this.state
+    const snap = await c.live.snapshot()
+    this.ext = await c.prefs.liveExt()
+    const [lastId, lastGroup] = await c.prefs.lastChannel()
+    const wanted = channelId !== null ? snap.of(channelId) : null
+    const lastFamily = await c.prefs.lastFamily()
+    const byFamily = (family: string | null | undefined): LiveChannel | null => (family ? (snap.byFamily.get(family) ?? null) : null)
+    const last = byFamily(lastFamily) ?? (lastId !== null ? snap.of(lastId) : null)
+    const ch = wanted ?? byFamily(state.current.value?.family) ?? last ?? firstOrNull(snap.all)
+    if (ch === null) {
+      state.problem.value = t('no_channels')
+      return
+    }
+    const group = (state.zapList.value.length > 0 ? state.zapGroup.value : null) ?? lastGroup ?? GROUP_ALL
+    const list = await this.channelsOf(group)
+    if (list.some((it) => it.family === ch.family)) {
+      state.zapGroup.value = group
+      state.zapList.value = list
+    } else {
+      state.zapGroup.value = GROUP_ALL
+      state.zapList.value = snap.all
+    }
+    if (
+      ch.family === state.current.value?.family &&
+      (this.made === null || !idle(this.made)) &&
+      (wanted === null || ch.has(wanted.main.id))
+    ) return
+    this.tune(ch, true)
+  }
+
+  async channelsOf(group: string): Promise<LiveChannel[]> {
+    const snap = await this.c.live.snapshot()
+    switch (group) {
+      case GROUP_FAVORITES:
+        return snap.all.filter((it) => this.state.favorites.value.has(it.family))
+      case GROUP_ALL:
+        return snap.all
+      default:
+        return snap.group(group)?.channels ?? snap.all
+    }
+  }
+
+  /** Switches to [ch] ([version]: a chosen copy, else the one to try first). Held up/down waits a beat before opening. */
+  tune(ch: LiveChannel, immediate: boolean = false, version: ChannelVersion | null = null): void {
+    const c = this.c
+    const state = this.state
+    const cur = state.current.value
+    if (cur !== null && cur.family !== ch.family) state.previous.value = cur
+    state.replay.value = null
+    this.toLive()
+    state.current.value = ch
+    state.problem.value = null
+    state.buffering.value = true
+    state.hint.value = null
+    if (version === null || state.version.value?.copy.id !== version.copy.id) {
+      this.tried.clear()
+      this.stalls = []
+      this.wasReady = false
+    }
+    this.tuneJob?.cancel()
+    this.tuneJob = this.launch(async (s) => {
+      if (!immediate) await s.delay(280)
+      this.attempt = 0
+      const versions = await s.guard(c.live.versions(ch))
+      state.versions.value = c.live.offered(ch)
+      state.version.value = version ?? firstOrNull(versions, (it) => !this.tried.has(it.copy.id)) ?? firstOrNull(versions)
+      const aspect = (await s.guard(c.live.setting(ch.family)))?.aspect
+      state.size.value = (aspect !== undefined && aspect !== null ? PictureSize.entries[aspect] : undefined) ?? PictureSize.ORIGINAL
+      this.open(ch)
+      await s.guard(c.prefs.saveLastFamily(ch.family, state.zapGroup.value))
+      const v = state.version.value
+      if (v !== null) await s.guard(c.prefs.saveLastChannel(v.copy.id, state.zapGroup.value))
+      state.programmes.value = await s.guard(this.schedule(ch, 2))
+    })
+  }
+
+  /** The viewer picked a version: it plays now and is remembered for this channel. */
+  chooseVersion(v: ChannelVersion): void {
+    const ch = this.state.current.value
+    if (ch === null) return
+    this.launch(() => this.c.live.saveSetting(ch.family, (it) => ({ ...it, version: v.label })))
+    this.tune(ch, true, v)
+  }
+
+  setSize(size: PictureSize): void {
+    this.state.size.value = size
+    const ch = this.state.current.value
+    if (ch === null) return
+    this.launch(() => this.c.live.saveSetting(ch.family, (it) => ({ ...it, aspect: size.ordinal })))
+  }
+
+  private open(ch: LiveChannel): void {
+    if (!this.shown) return
+    const copy = this.state.version.value?.copy ?? ch.main
+    this.toLive()
+    const player = this.player
+    player.setMediaItem(Playback.item(this.c.prefs.source.value.live(copy.id, this.ext), ch.name, null, true))
+    player.prepare()
+    player.playWhenReady = true
+  }
+
+  /** A channel's guide, with a programme cut in two by the guide joined again. */
+  async schedule(ch: LiveChannel, limit: number, from: number = Date.now()): Promise<ProgrammeEntity[]> {
+    const out: ProgrammeEntity[] = []
+    for (const p of await this.c.epg.upcoming(ch.main, limit + 2, from)) {
+      const last = out.length > 0 ? out[out.length - 1] : null
+      // One show cut in two parts is one; two matches under one title ("UEFA Europa League") are not.
+      if (last && last.title === p.title && last.subtitle === p.subtitle && p.start - last.stop < 60_000) out[out.length - 1] = { ...last, stop: p.stop }
+      else out.push(p)
+    }
+    return out.slice(0, limit)
+  }
+
+  /*
+   * Streams drop; a TV keeps trying. The second attempt switches container format; after that the next
+   * version of the channel is tried (another copy, often on another server), and only when every version
+   * failed does the screen say the channel is down. (Which errors are `undecodable`: engine/Engine.ts.)
+   */
+
+  /** The copy playing is more than this box decodes: the next one in line, without retrying this one. */
+  private beyondBox(): void {
+    const state = this.state
+    const ch = state.current.value
+    if (ch === null) return
+    const cur = state.version.value
+    if (cur === null) return
+    if (!this.shown || state.replay.value !== null || this.tried.has(cur.copy.id)) return
+    this.tried.add(cur.copy.id)
+    const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
+    if (next === null) return this.retry()
+    // eslint-disable-next-line no-console
+    console.info(`live: ${cur.label} is beyond this box, ${next.label} instead`)
+    this.attempt = 0
+    state.version.value = next
+    state.hint.value = t('version_moved', next.label)
+    this.launch(() => {
+      if (this.shown && state.current.value?.family === ch.family) this.open(ch)
+    })
+  }
+
+  private retry(): void {
+    const state = this.state
+    const ch = state.current.value
+    if (ch === null) return
+    if (!this.shown) return // never reconnect from the background: it would steal the single stream
+    if (state.replay.value !== null) {
+      state.problem.value = t('replay_failed')
+      return
+    }
+    // The archive piece ran out (caught up with live), or the memory of a pause is used up: live again.
+    if (state.behind.value) {
+      this.attempt = 0
+      this.launch(() => {
+        if (this.shown && state.current.value?.family === ch.family) this.open(ch)
+      })
+      return
+    }
+    this.attempt++
+    if (this.attempt === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
+    if (this.attempt >= 3) {
+      const v = state.version.value
+      if (v !== null) this.tried.add(v.copy.id)
+      const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
+      if (next !== null) {
+        this.attempt = 0
+        state.version.value = next
+        state.hint.value = t('version_moved', next.label)
+      } else if (this.attempt > 6) state.problem.value = t('channel_down')
+    }
+    const wait = Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
+    this.launch(async (s) => {
+      await s.delay(wait)
+      if (this.shown && state.current.value?.family === ch.family) this.open(ch)
+    })
+  }
+
+  /**
+   * The picture stopped to load again. Three times within two minutes on a sharp version: the next lighter
+   * one takes over (4K to Full HD), as a TV box would rather keep playing than keep the extra sharpness.
+   */
+  private stalled(): void {
+    const state = this.state
+    const now = Date.now()
+    this.stalls.push(now)
+    while (this.stalls.length > 0 && now - (this.stalls[0] as number) > 120_000) this.stalls.shift()
+    const cur = state.version.value
+    if (cur === null) return
+    if (this.stalls.length < 3 || state.behind.value || state.replay.value !== null) return
+    const lighter = maxByOrNull(
+      state.versions.value.filter((it) => it.tier < cur.tier && !this.tried.has(it.copy.id)),
+      (it) => it.tier,
+    )
+    if (lighter === null) return
+    this.stalls = []
+    this.tried.add(cur.copy.id)
+    state.version.value = lighter
+    state.hint.value = t('version_moved', lighter.label)
+    const ch = state.current.value
+    if (ch !== null) {
+      this.attempt = 0
+      this.launch(() => this.open(ch))
+    }
+  }
+
+  /* ---------- pause, rewind, from the start ---------- */
+
+  /** The clock time of the picture on screen. */
+  position(): number {
+    const start = this.shiftStart
+    if (start !== null) return start + this.player.currentPosition
+    if (this.state.paused.value) return this.pausedAt - this.lag
+    return Date.now() - this.lag
+  }
+
+  private toLive(): void {
+    this.shiftStart = null
+    this.lag = 0
+    this.state.behind.value = false
+    this.state.paused.value = false
+    this.state.lagMs.value = 0
+    this.state.clip.value = null
+  }
+
+  /** Back to the live moment of the current channel. */
+  goLive(): void {
+    const ch = this.state.current.value
+    if (ch !== null) this.tune(ch, true, this.state.version.value)
+  }
+
+  pause(): void {
+    const state = this.state
+    if (state.paused.value) return
+    if (state.replay.value === null && !state.behind.value) state.lagMs.value = 0
+    state.paused.value = true
+    if (state.replay.value === null) state.behind.value = true
+    this.pausedAt = Date.now()
+    this.player.pause()
+  }
+
+  resume(): void {
+    const state = this.state
+    if (!state.paused.value) return
+    const ch = state.current.value
+    if (ch === null) return
+    const onLiveStream = this.shiftStart === null && state.replay.value === null
+    const gap = Date.now() - this.pausedAt
+    if (onLiveStream) this.lag += gap
+    state.paused.value = false
+    // A short pause plays on from memory. After a longer one the stream has moved on: a channel with
+    // an archive goes on from there; one without plays what is still in memory and then returns to live.
+    if (onLiveStream && ch.archive && gap > 20_000) this.openShift(ch, Date.now() - this.lag)
+    else this.player.play()
+  }
+
+  togglePause(): void {
+    if (this.state.paused.value) this.resume()
+    else this.pause()
+  }
+
+  /** Watch a programme from its start through the provider's catch-up. */
+  replay(ch: LiveChannel, p: ProgrammeEntity): void {
+    const c = this.c
+    const state = this.state
+    const cur = state.current.value
+    if (cur !== null && cur.family !== ch.family) state.previous.value = cur
+    state.current.value = ch
+    state.replay.value = p
+    state.problem.value = null
+    state.buffering.value = true
+    this.tuneJob?.cancel()
+    this.tuneJob = this.launch(async (s) => {
+      const v = state.version.value
+      if (state.versions.value.length === 0 || v === null || !ch.has(v.copy.id)) {
+        state.versions.value = c.live.offered(ch)
+        const versions = await s.guard(c.live.versions(ch))
+        state.version.value = firstOrNull(versions, (it) => it.copy.archive) ?? firstOrNull(versions)
+      }
+      const playing = state.version.value?.copy
+      const copy = (playing && playing.archive ? playing : null) ?? firstOrNull(ch.copies, (it) => it.archive) ?? ch.main
+      const minutes = coerceIn(Math.floor((p.stop - p.start) / 60_000), 5, 360) + 5
+      const zone = await s.guard(c.prefs.serverZone())
+      const player = this.player
+      player.setMediaItem(Playback.item(c.prefs.source.value.timeshift(copy.id, p.start, minutes, zone)))
+      player.prepare()
+      player.playWhenReady = true
+      state.programmes.value = await s.guard(this.schedule(ch, 2))
+    })
+  }
+
+  /** Goes on from the provider's archive at [fromMs] (clock time): after a long pause, or when rewinding live TV. */
+  private openShift(ch: LiveChannel, fromMs: number): void {
+    const c = this.c
+    const state = this.state
+    const start = fromMs - (fromMs % 60_000) // catch-up addresses count in whole minutes
+    const minutes = coerceIn(Math.floor((Date.now() - start) / 60_000), 2, 360) + 3
+    this.shiftStart = start
+    this.lag = 0
+    state.behind.value = true
+    state.paused.value = false
+    state.problem.value = null
+    state.buffering.value = true
+    const playing = state.version.value?.copy
+    const copy = (playing && playing.archive ? playing : null) ?? firstOrNull(ch.copies, (it) => it.archive) ?? ch.main
+    this.tuneJob?.cancel()
+    this.tuneJob = this.launch(async (s) => {
+      const zone = await s.guard(c.prefs.serverZone())
+      const player = this.player
+      player.setMediaItem({ ...Playback.item(c.prefs.source.value.timeshift(copy.id, start, minutes, zone)), startPositionMs: fromMs - start })
+      player.prepare()
+      player.playWhenReady = true
+    })
+  }
+
+  /**
+   * A goal or a card of the match on the channel playing, as a short clip from the provider's catch-up:
+   * [before] ms before the moment ([at], clock time) to [after] ms after it, then live again by itself.
+   * False when the channel has no catch-up.
+   */
+  playClip(at: number, label: string, before: number = CLIP_BEFORE_MS, after: number = CLIP_AFTER_MS): boolean {
+    const ch = this.state.current.value
+    if (ch === null) return false
+    const onTv = at + CLIP_LAG_MS
+    if (!ch.archive || onTv >= Date.now() - 10_000) return false
+    this.state.hint.value = null
+    this.openShift(ch, onTv - before)
+    this.state.clip.value = new Clip(label, onTv - before, Math.min(onTv + after, Date.now() - 5_000))
+    return true
+  }
+
+  /**
+   * Where a moment can be fetched from, best first: the copy playing, then the channel's other copies with
+   * catch-up. A provider can mark catch-up that its servers then do not have, so one copy is not enough.
+   * [channel]: where the match is on, which need not be the channel playing.
+   */
+  async clipSources(
+    at: number,
+    channel: LiveChannel | null = this.state.current.value,
+    before: number = CLIP_BEFORE_MS,
+    after: number = CLIP_AFTER_MS,
+  ): Promise<ClipSource[]> {
+    const ch = channel
+    if (ch === null) return []
+    const onTv = at + CLIP_LAG_MS
+    // Catch-up has a moment once it is over on TV.
+    if (!ch.archive || onTv + after >= Date.now() - 5_000) return []
+    const v = this.state.version.value?.copy
+    const playing = v && v.archive && ch.family === this.state.current.value?.family ? v : null
+    const copies = distinctBy((playing ? [playing] : []).concat(ch.copies.filter((it) => it.archive)), (it) => it.id)
+    const from = onTv - before
+    const start = from - (from % 60_000)
+    const minutes = Math.floor((onTv + after - start) / 60_000) + 2
+    const source = this.c.prefs.source.value
+    const zone = await this.c.prefs.serverZone()
+    return copies.map((it) => new ClipSource(it.id, source.timeshift(it.id, start, minutes, zone), from - start, onTv + after - start))
+  }
+
+  private held: (() => void) | null = null
+
+  /**
+   * Frees the line's one stream for a moment (a clip being fetched): the picture stops, and [release]
+   * opens it again where it was. Live at the live moment goes on live; behind live or from the start,
+   * from the same place.
+   */
+  hold(): void {
+    const p = this.made
+    if (p === null) return
+    const ch = this.state.current.value
+    if (ch === null) return
+    const pos = p.currentPosition
+    if (this.state.replay.value !== null) {
+      this.held = () => {
+        p.prepare()
+        p.seekTo(pos)
+        p.play()
+      }
+    } else if (this.shiftStart !== null) {
+      const at = this.position()
+      this.held = () => this.openShift(ch, at)
+    } else this.held = () => this.goLive()
+    this.tuneJob?.cancel()
+    p.stop()
+  }
+
+  release(): void {
+    const h = this.held
+    this.held = null
+    if (h) h()
+  }
+
+  /** A replay plays in front: the stream stays stopped, and the screen opens it again when it is back. */
+  forgetHold(): void {
+    this.held = null
+  }
+
+  /** The programme's sound off while a clip plays over it. */
+  mute(on: boolean): void {
+    if (this.made) this.made.volume = on ? 0 : 1
+  }
+
+  /**
+   * The programme's picture off (a clip plays): its video decoder is let go, so the clip gets the box's
+   * hardware one. A box has one, and a second picture on the software decoder stutters. The programme
+   * itself goes on (live stays live), without sound and picture until the clip is closed.
+   * A TV that cannot switch the picture off (Capabilities.videoOff) leaves it on.
+   */
+  picture(on: boolean): void {
+    const p = this.made
+    if (p === null || !p.capabilities.videoOff) return
+    p.setVideoEnabled(on)
+  }
+
+  /** When a moment at [at] (ESPN's clock) will be in catch-up, whole. */
+  clipReadyAt(at: number, after: number = CLIP_AFTER_MS): number {
+    return at + CLIP_LAG_MS + after + 5_000
+  }
+
+  /** 30 seconds back or ahead ([ms]); ahead past the live moment is live again. */
+  skip(ms: number): void {
+    const state = this.state
+    const ch = state.current.value
+    if (ch === null) return
+    state.hint.value = null
+    const player = this.player
+    if (state.replay.value !== null) {
+      player.seekTo(coerceAtLeast(player.currentPosition + ms, 0))
+      if (state.paused.value) {
+        state.paused.value = false
+        player.play()
+      }
+      return
+    }
+    const now = Date.now()
+    const target = this.position() + ms
+    const start = this.shiftStart
+    const length = player.duration !== TIME_UNSET && player.duration > 0 ? player.duration : null
+    if (target >= now - 10_000) {
+      this.goLive() // caught up: live again
+      return
+    } else if (start !== null && target >= start && (length === null || target - start < length)) {
+      player.seekTo(target - start)
+      player.play()
+      state.paused.value = false
+    } else if (ch.archive) this.openShift(ch, target)
+    // No archive: only as far as the stream itself reaches back (a few seconds to a few minutes).
+    else if (ms < 0 && player.isSeekable && player.currentPosition > 5_000) {
+      const back = Math.min(-ms, player.currentPosition)
+      if (state.paused.value) {
+        this.lag += now - this.pausedAt
+        state.paused.value = false
+      }
+      player.seekTo(player.currentPosition - back)
+      player.play()
+      this.lag += back
+      state.behind.value = true
+    } else if (ms > 0 && start === null && player.isSeekable) {
+      if (state.paused.value) {
+        this.lag += now - this.pausedAt
+        state.paused.value = false
+      }
+      player.seekTo(player.currentPosition + ms)
+      player.play()
+      this.lag = coerceAtLeast(this.lag - ms, 0)
+    } else state.hint.value = t('no_rewind')
+    state.lagMs.value = coerceAtLeast(Date.now() - this.position(), 0)
+  }
+
+  /* ---------- once a second ---------- */
+
+  private stuckFor = 0
+  private lastBuffered = 0
+
+  /**
+   * Loading while the connection should be delivering (not paused, nothing else being tried) and nothing
+   * comes in. A stream that played and then froze (it happens when the picture moves between the page and
+   * full screen on some boxes) opens again after four seconds; one that never started gets fifteen, as
+   * some channels are simply slow to start. A stream that is still arriving is only filling up again:
+   * many lines send live TV at exactly the speed it plays, so after a hiccup that takes a few seconds,
+   * and opening it again then started the same wait over, again and again.
+   */
+  private unstick(): void {
+    const p = this.made
+    if (p === null) return
+    const buffered = p.bufferedPosition
+    const arriving = buffered > this.lastBuffered
+    this.lastBuffered = buffered
+    const loading =
+      p.playbackState.value === 'buffering' && p.playWhenReady && !this.state.paused.value && !(this.tuneJob?.isActive ?? false) && !arriving
+    this.stuckFor = loading ? this.stuckFor + 1 : 0
+    if (this.stuckFor < (this.wasReady ? 4 : 15)) return
+    this.stuckFor = 0
+    this.wasReady = false // a stream that stays stuck after this gets the longer wait, not a reopen every 4 s
+    const ch = this.state.current.value
+    if (ch === null) return
+    // eslint-disable-next-line no-console
+    console.info(`live: stuck loading, opening ${ch.name} again`)
+    if (this.state.replay.value !== null || this.shiftStart !== null) {
+      const at = p.currentPosition
+      p.stop()
+      p.prepare()
+      p.seekTo(at)
+      return
+    }
+    this.launch(() => this.open(ch))
+  }
+
+  private lastSaved = 0
+  private watchedSince = 0
+
+  /** The body of Kotlin's once-a-second loop in `init`. */
+  private tick(): void {
+    const state = this.state
+    if (state.behind.value && state.replay.value === null) state.lagMs.value = coerceAtLeast(Date.now() - this.position(), 0)
+    // A clip that has played to its end goes back to live.
+    const clip = state.clip.value
+    if (clip !== null && !state.paused.value && !state.buffering.value && this.position() >= clip.to) this.goLive()
+    if (!this.shown || this.made === null) {
+      this.watchedSince = 0
+      this.stuckFor = 0
+      return
+    }
+    this.readStats()
+    this.unstick()
+    // What is on changed (the next programme began): the banner and the page follow.
+    const now = state.programmes.value[0]
+    const ch = state.current.value
+    if (now !== undefined && now.stop < Date.now() && ch !== null) {
+      this.launch(async (s) => {
+        state.programmes.value = await s.guard(this.schedule(ch, 2))
+      })
+    }
+    this.remember()
+  }
+
+  /**
+   * Keeps what this profile watches, in full screen only (the page's picture is a preview). A channel is in
+   * "Continue watching" after a minute (zapping past it does not count); after that every half minute adds up, and a programme counts as
+   * one of "your shows" once it was watched for a while (a quick zap past it does not).
+   */
+  private savedFamily: string | null = null
+  private remember(): void {
+    const c = this.c
+    const ch = this.state.current.value
+    if (ch === null) return
+    const playing = (this.made?.isPlaying.value ?? false) && this.state.replay.value === null && this.counted
+    const now = Date.now()
+    if (!playing) {
+      this.watchedSince = 0
+      return
+    }
+    if (this.watchedSince === 0) {
+      this.watchedSince = now
+      this.lastSaved = now
+    }
+    const step = this.savedFamily !== ch.family ? 60_000 : 30_000
+    if (now - this.lastSaved < step) return
+    const add = now - this.lastSaved
+    const first = this.savedFamily !== ch.family
+    this.lastSaved = now
+    this.savedFamily = ch.family
+    const pos = this.position()
+    const p = firstOrNull(this.state.programmes.value.slice(0, 1), (it) => it.start <= pos && it.stop > pos)
+    this.launch(async (s) => {
+      const profile = await s.guard(c.profiles.id())
+      const dao = c.user.live()
+      const start = p?.start ?? 0
+      const had = await s.guard(dao.watch(profile, ch.family, start))
+      await s.guard(
+        dao.saveWatch({ profileId: profile, family: ch.family, channelName: ch.name, title: p?.title ?? null, start, watchedMs: (had?.watchedMs ?? 0) + add, updatedAt: now }),
+      )
+      if (first) c.liveLibrary.changed() // the Live TV page shows it in Continue watching
+    })
+  }
+
+  private readStats(): void {
+    const p = this.made
+    if (p === null) return
+    const v = p.videoFormat.value
+    const a = firstOrNull(p.tracks.value.audio, (it) => it.selected)
+    const stats = p.stats()
+    this.state.stats.value = new StreamStats(
+      v?.width ?? 0,
+      v?.height ?? 0,
+      v?.frameRate ?? 0,
+      LiveSession.codecName(v?.codec ?? null),
+      a !== null ? LiveSession.audioName(a) : null,
+      // The video format's bitrate first; the engine's measured one stands in for Media3's average bitrate.
+      firstOrNull([v?.bitrate ?? 0, stats.bitrate ?? 0], (it) => it > 0) ?? 0,
+      coerceAtLeast(stats.totalBufferedMs, 0),
+      this.stalls.length,
+    )
+  }
+
+  /* ---------- sound and subtitles ---------- */
+
+  /** The same sound and subtitle choice is applied once per stream, so a TV that does not report it cannot loop. */
+  private appliedFor = ''
+
+  private readTracks(tracks: Tracks): void {
+    const p = this.made
+    if (p === null) return
+    const c = this.c
+    const languages = distinct([Texts.language as string, 'nl', 'en'])
+    const options = (type: 'audio' | 'text'): TrackOption[] => {
+      interface Found {
+        info: TrackInfo
+        label: string
+        detail: string | null
+        selected: boolean
+        select: () => void
+      }
+      let list: Track[] = tracks[type]
+      // A TV that cannot change the sound of this stream: only what plays is listed, nothing to choose.
+      if (type === 'audio' && !can(p.capabilities.audioSwitch, p.mediaItem) && list.some((it) => it.selected)) list = list.filter((it) => it.selected)
+      const found: Found[] = []
+      list.forEach((f, i) => {
+        if (!f.supported) return
+        const info = new TrackInfo(f.language, f.label, f.forced, f.hearingImpaired || TrackList.hearingImpaired(f.label))
+        const shown = displayLanguage(language(f.language))
+        const lang = shown !== null ? shown.charAt(0).toUpperCase() + shown.slice(1) : null
+        const name = lang ?? f.label ?? t('track_n', i + 1)
+        // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
+        const detail = type === 'audio' ? LiveSession.audioName(f) : info.hearingImpaired ? t('track_sdh') : null
+        found.push({
+          info,
+          label: name,
+          detail,
+          selected: f.selected,
+          select: () => {
+            p.selectTrack(type, f.id)
+            const ch = this.state.current.value
+            if (ch !== null) {
+              this.launch(() => c.live.saveSetting(ch.family, (it) => (type === 'audio' ? { ...it, audio: f.language } : { ...it, subtitles: f.language })))
+            }
+          },
+        })
+      })
+      const order = TrackList.order(found.map((it) => it.info), languages)
+      // One sound track: its language tag is often the channel's country, not what is spoken (Comedy
+      // Central NL is tagged Dutch and speaks English, with Dutch subtitles in the picture).
+      const labels =
+        type === 'audio' && found.length === 1 ? [t('sound_original')] : TrackList.distinct(order.map((i) => (found[i] as Found).label))
+      return order.map((i, n) => {
+        const f = found[i] as Found
+        return new TrackOption(labels[n] as string, f.selected, false, f.detail, f.select)
+      })
+    }
+    this.state.audio.value = options('audio')
+    const text = options('text')
+    this.state.text.value =
+      text.length === 0
+        ? []
+        : [
+            new TrackOption(t('off'), !text.some((it) => it.selected), false, null, () => {
+              p.selectTrack('text', null)
+              const ch = this.state.current.value
+              if (ch !== null) this.launch(() => c.live.saveSetting(ch.family, (it) => ({ ...it, subtitles: null })))
+            }),
+          ].concat(text)
+    this.applySaved()
+  }
+
+  /** The sound and subtitle language chosen before for this channel, once its tracks are known. */
+  private applySaved(): void {
+    const ch = this.state.current.value
+    if (ch === null) return
+    this.launch(async (s) => {
+      const saved = await s.guard(this.c.live.setting(ch.family))
+      if (saved === null) return
+      const p = this.made
+      if (p === null) return
+      const tracks = p.tracks.value
+      const pairs: Array<['audio' | 'text', string | null]> = [
+        ['audio', saved.audio],
+        ['text', saved.subtitles],
+      ]
+      for (const [type, lang] of pairs) {
+        if (lang === null) continue
+        const list = tracks[type]
+        if (!list.some((it) => it.language === lang)) continue
+        if (list.some((it) => it.selected && it.language === lang)) continue
+        const mark = `${p.mediaItem?.uri ?? ''}|${type}|${lang}`
+        if (this.appliedFor.indexOf(mark) >= 0) continue
+        this.appliedFor = mark + '\n' + this.appliedFor.slice(0, 2000)
+        const it = list.filter((x) => x.language === lang)[0] as Track
+        p.selectTrack(type, it.id)
+      }
+    })
+  }
+
+  /** Next sound track (the remote's audio key). */
+  nextAudio(): void {
+    const l = this.state.audio.value
+    if (l.length > 1) (l[(l.findIndex((it) => it.selected) + 1) % l.length] as TrackOption).select()
+  }
+
+  /** Subtitles on and off (the remote's subtitle key): on is the first track in the viewer's language. */
+  toggleSubtitles(): void {
+    const l = this.state.text.value
+    if (l.length < 2) {
+      this.state.hint.value = t('no_subtitles')
+      return
+    }
+    if ((l[0] as TrackOption).selected) (l[1] as TrackOption).select()
+    else (l[0] as TrackOption).select()
+  }
+
+  /** Ends the session: the loop stops and the player is let go. The app's own session lives as long as the app. */
+  close(): void {
+    this.scope.cancel()
+    this.tuneJob?.cancel()
+    if (this.counted) {
+      this.counted = false
+      Watching.stopped()
+    }
+    this.made?.release()
+    this.made = null
+  }
+
+  static codecName(mime: string | null): string | null {
+    if (mime === null) return null
+    // Media3 gives a mime type ("video/avc"); an engine gives a codec string ("avc1.64001f", "H264").
+    const m = mime.toLowerCase()
+    if (m.indexOf('avc') >= 0 || m.indexOf('h264') >= 0) return 'H.264'
+    if (m.indexOf('hevc') >= 0 || m.indexOf('hvc') >= 0 || m.indexOf('hev') >= 0 || m.indexOf('h265') >= 0) return 'HEVC'
+    if (m.indexOf('mpeg2') >= 0) return 'MPEG-2'
+    if (m.indexOf('av01') >= 0 || m.indexOf('av1') >= 0) return 'AV1'
+    if (m.indexOf('vp9') >= 0 || m.indexOf('vp09') >= 0) return 'VP9'
+    return substringAfter(mime, '/')
+  }
+
+  static audioName(f: Pick<Track, 'codec' | 'channels'>): string {
+    let codec: string | null
+    switch (audioMime(f.codec)) {
+      case 'audio/ac3':
+        codec = 'Dolby Digital'
+        break
+      case 'audio/eac3':
+      case 'audio/eac3-joc':
+        codec = 'Dolby Digital Plus'
+        break
+      case 'audio/ac4':
+        codec = 'Dolby AC-4'
+        break
+      case 'audio/mp4a-latm':
+        codec = 'AAC'
+        break
+      case 'audio/mpeg':
+      case 'audio/mpeg-L2':
+        codec = 'MPEG'
+        break
+      case 'audio/vnd.dts':
+      case 'audio/vnd.dts.hd':
+        codec = 'DTS'
+        break
+      default:
+        codec = null
+    }
+    const n = f.channels
+    const layout = n === null ? null : n === 1 ? 'Mono' : n === 2 ? 'Stereo' : n === 6 ? '5.1' : n === 8 ? '7.1' : `${n} ch`
+    const out = [codec, layout].filter((it) => it !== null).join(' ')
+    return out.trim() === '' ? 'Audio' : out
+  }
+}
+
+/** Media3's sampleMimeType for the codec string an engine reports ("mp4a.40.2", "ac-3", "EAC3", "dts"). */
+function audioMime(codec: string | null): string | null {
+  if (codec === null) return null
+  const c = codec.toLowerCase()
+  if (c.indexOf('audio/') === 0) return c
+  if (c === 'ac-3' || c === 'ac3') return 'audio/ac3'
+  if (c === 'ec-3' || c === 'eac3' || c === 'e-ac-3') return 'audio/eac3'
+  if (c === 'ac-4' || c === 'ac4') return 'audio/ac4'
+  // mp4a.40.34 and mp4a.6b/69 are MPEG layer 3 in an MP4 wrapper; other mp4a codes are AAC.
+  if (c === 'mp3' || c === 'mpeg' || c === 'mp2' || c === 'mp4a.40.34' || c === 'mp4a.6b' || c === 'mp4a.69') return 'audio/mpeg'
+  if (c.indexOf('mp4a') === 0 || c === 'aac') return 'audio/mp4a-latm'
+  if (c.indexOf('dts') === 0 || c === 'dtsc' || c === 'dtsh') return 'audio/vnd.dts'
+  return null
+}
+
+/**
+ * Java's `Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())`: the language's name in the
+ * app's language. Old TVs have no Intl.DisplayNames; there the language's own name is used ("Nederlands").
+ */
+function displayLanguage(code: string | null): string | null {
+  if (code === null) return null
+  let base = (code.split('-')[0] as string).toLowerCase()
+  if (base.length === 3) {
+    for (const two in ISO3) if (ISO3[two] === base) { base = two; break }
+    // The bibliographic codes some files use ("dut", "ger", "fre").
+    const B: Record<string, string> = { dut: 'nl', ger: 'de', fre: 'fr', chi: 'zh', cze: 'cs', gre: 'el', per: 'fa', rum: 'ro', slo: 'sk', alb: 'sq', arm: 'hy', baq: 'eu', bur: 'my', geo: 'ka', ice: 'is', mac: 'mk', mao: 'mi', may: 'ms', tib: 'bo', wel: 'cy' }
+    if (B[base]) base = B[base] as string
+  }
+  const Display = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => { of(c: string): string | undefined } }).DisplayNames
+  if (Display) {
+    try {
+      const name = new Display([Texts.language], { type: 'language' }).of(base)
+      if (name && name !== base) return name
+    } catch (_e) {
+      // An unknown code: falls through.
+    }
+  }
+  for (const [c, english, own] of LOCALES) if (c === base) return Texts.language === 'en' ? english : own
+  return base.length === 3 || base.length === 2 ? code : null
+}

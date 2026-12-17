@@ -10,8 +10,8 @@
 import { useState, type ReactNode } from 'react'
 import { useFlow, useLaunched } from '../../kit/hooks'
 import { STAGE_H, STAGE_W } from '../../kit/stage'
-import { assTop, spans, type SubCue } from './Cues'
-import type { Cue, Engine, OnlineSubs } from './Engine'
+import { spans, type SubCue } from './Cues'
+import type { Cue, Engine } from './Engine'
 import css from './SubtitleLayer.module.css'
 
 /** Letter height as a part of the screen height: about what streaming services use, a little under the player's own 5.3%. */
@@ -20,7 +20,8 @@ const EDGE = 0.08
 
 export function SubtitleLayer(props: {
   engine: Engine
-  online?: OnlineSubs | null
+  /** What OnlineSubs (player/Subtitles.tsx) gives: the lines, how much to stretch them, which language. */
+  online?: { cues: { at(positionMs: number, offsetMs?: number, scale?: number): SubCue[] }; scale: number; language: string } | null
   offsetMs?: number
   /** The size of the picture's area in stage pixels (full screen when not given). */
   width?: number
@@ -38,7 +39,8 @@ export function SubtitleLayer(props: {
         const now = online.cues.at(engine.currentPosition, offsetMs, online.scale)
         if (shown === null || !sameCues(now, shown)) {
           shown = now
-          setDownloaded(now.map((c) => ({ text: c.text, top: assTop(c.text) })))
+          // Kotlin builds these cues with text only: no line set, so never near the top.
+          setDownloaded(now.map((c) => ({ text: c.text, top: false })))
         }
         await s.delay(50)
       }

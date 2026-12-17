@@ -178,9 +178,20 @@ type AnyActivity = Activity<any> // eslint-disable-line @typescript-eslint/no-ex
 
 const STEPS: LifecycleState[] = ['DESTROYED', 'CREATED', 'STARTED', 'RESUMED']
 
+/** Android's `android.R.anim.fade_in`: half a second, slowing down (decelerate_quad). */
+export const FADE_IN_MS = 500
+const FADE_IN = {
+  animationName: 'activity-fade-in',
+  animationDuration: FADE_IN_MS + 'ms',
+  animationTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+  animationFillMode: 'both',
+} as const
+
 class ActivityStack {
   /** Bottom first; the last one is in front. */
   readonly stack = new MutableStateFlow<ReadonlyArray<AnyActivity>>([])
+  /** The activity that is fading in right now: the one under it stays drawn until it has. */
+  readonly entering = new MutableStateFlow<AnyActivity | null>(null)
   /** The last activity finished: leave the app (set by main.tsx; Android ends the task). */
   onEmpty: () => void = () => {}
   private visible = true
@@ -255,6 +266,16 @@ class ActivityStack {
     if (this.stack.value.length === 0) this.onEmpty()
   }
 
+  /** See [overridePendingTransition]. */
+  fadeIn(): void {
+    const a = this.top
+    if (!a) return
+    this.entering.value = a
+    setTimeout(() => {
+      if (this.entering.value === a) this.entering.value = null
+    }, FADE_IN_MS)
+  }
+
   /** The app left the screen or came back (platform.onVisibility): Android's onStop / onStart of the activity in front. */
   setVisible(visible: boolean): void {
     if (visible === this.visible) return
@@ -268,6 +289,7 @@ class ActivityStack {
     this.stack.value = []
     this.visible = true
     this.onEmpty = () => {}
+    this.entering.value = null
   }
 
   /** onPause, when it is resumed. With the app off screen it is stopped already and stays so. */
@@ -325,6 +347,16 @@ export function startActivity<I>(cls: ActivityClass<I>, intent: I): void {
   activities.start(cls, intent)
 }
 
+/**
+ * `overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)`, called as on Android
+ * straight after [startActivity]: the activity just started fades in over the one it was started from,
+ * which stays drawn under it for as long (on Android it fades out there, which looks the same under a
+ * screen that covers it). Without it an activity is simply there.
+ */
+export function overridePendingTransition(_enter: 'fade_in', _exit: 'fade_out'): void {
+  activities.fadeIn()
+}
+
 // ---- React --------------------------------------------------------------------------------------
 
 const ActivityContext = createContext<AnyActivity | null>(null)
@@ -364,15 +396,15 @@ export function useLifecycleEventEffect(event: LifecycleEvent, onEvent: () => vo
 
 const FRAME = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' } as const
 
-function Frame(props: { activity: AnyActivity; front: boolean }): JSX.Element {
-  const { activity, front } = props
+function Frame(props: { activity: AnyActivity; front: boolean; fading: boolean }): JSX.Element {
+  const { activity, front, fading } = props
   const content = useFlow(activity.content)
   // Back with nothing open closes the activity, as on Android. Declared before anything inside draws, so
   // every BackHandler of the screen itself comes first.
   useBackHandler(true, () => activity.finish())
   return (
     <FocusGroup
-      style={{ ...FRAME, visibility: front ? 'visible' : 'hidden' }}
+      style={{ ...FRAME, visibility: front ? 'visible' : 'hidden', ...(fading ? FADE_IN : null) }}
       // The remote cannot go into an activity that is not in front. Asked at the moment itself, not when
       // last drawn: an activity closes and the one under it must take the remote in the same breath.
       focus={{ enter: () => (activities.top === activity ? undefined : Cancel) }}
@@ -386,12 +418,16 @@ function Frame(props: { activity: AnyActivity; front: boolean }): JSX.Element {
 /** Put once inside `<FocusRoot>`: draws every open activity, the one in front on top. */
 export function ActivityHost(): JSX.Element {
   const stack = useFlow(activities.stack)
+  const entering = useFlow(activities.entering)
+  const last = stack.length - 1
+  // While the one in front fades in, the one it was started from is still seen through it.
+  const fading = last >= 0 && entering === stack[last]
   return (
     <>
       {stack.map((a, i) => (
         <ActivityContext.Provider key={a.id} value={a}>
           <BackScopeContext.Provider value={a.backScope}>
-            <Frame activity={a} front={i === stack.length - 1} />
+            <Frame activity={a} front={i === last || (fading && i === last - 1)} fading={fading && i === last} />
           </BackScopeContext.Provider>
         </ActivityContext.Provider>
       ))}

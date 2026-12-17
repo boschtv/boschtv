@@ -3,7 +3,8 @@ import { act, createElement as h, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { focusEngine, FocusRequester, type FocusProps, type FocusState } from './engine'
-import { FocusGroup, FocusRoot, Focusable, useFocusRequester, useFocusState, useFocusNode } from './react'
+import { FocusGroup, FocusRoot, Focusable, useFocusRequester, useFocusState, useFocusNode, WheelSteps } from './react'
+import { Key } from '../keys'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -309,5 +310,62 @@ describe('state kept by the component', () => {
     act(() => host.querySelector('button')!.click())
     expect(seen.length).toBeGreaterThan(1)
     expect(new Set(seen).size).toBe(1)
+  })
+})
+
+describe('the wheel as steps of the remote', () => {
+  it('a notch of a mouse wheel is one step down; a small nudge is none', () => {
+    const w = new WheelSteps()
+    expect(w.turn(0, 4, 0, 0)).toBe(null)
+    expect(w.turn(0, 100, 0, 10)).toBe(Key.DPAD_DOWN)
+  })
+
+  it('steps no faster than a held arrow button, and keeps going while the wheel turns', () => {
+    const w = new WheelSteps()
+    const steps: number[] = []
+    // A trackpad: a stream of small moves, one every 16 ms, for a second.
+    for (let t = 0; t <= 1000; t += 16) if (w.turn(0, 30, 0, t) !== null) steps.push(t)
+    expect(steps.length).toBeGreaterThanOrEqual(4)
+    expect(steps.length).toBeLessThanOrEqual(5)
+    for (let i = 1; i < steps.length; i++) expect(steps[i] - steps[i - 1]).toBeGreaterThanOrEqual(220)
+  })
+
+  it('sideways goes along the row, the other way goes back, lines count as much as pixels', () => {
+    const w = new WheelSteps()
+    expect(w.turn(120, 3, 0, 0)).toBe(Key.DPAD_RIGHT)
+    expect(w.turn(-120, 0, 0, 400)).toBe(Key.DPAD_LEFT)
+    expect(w.turn(0, -3, 1, 800)).toBe(Key.DPAD_UP)
+  })
+
+  it('turning the wheel straight back steps at once; changing from down to sideways keeps the pace', () => {
+    const w = new WheelSteps()
+    expect(w.turn(0, 100, 0, 0)).toBe(Key.DPAD_DOWN)
+    expect(w.turn(0, 100, 0, 50)).toBe(null)
+    expect(w.turn(0, -100, 0, 100)).toBe(Key.DPAD_UP)
+    // A swipe that wobbles between down and sideways does not step faster for it.
+    expect(w.turn(100, 0, 0, 150)).toBe(null)
+    expect(w.turn(100, 0, 0, 260)).toBe(Key.DPAD_RIGHT)
+  })
+
+  it('what was left of one turn does not count for the next', () => {
+    const w = new WheelSteps()
+    expect(w.turn(0, 40, 0, 0)).toBe(null)
+    // Half a second later: a new turn, starting from nothing.
+    expect(w.turn(0, 40, 0, 500)).toBe(null)
+    expect(w.turn(0, 40, 0, 516)).toBe(Key.DPAD_DOWN)
+  })
+
+  it('a wheel over the app moves the remote one tile', () => {
+    mount(
+      h(FocusRoot, null,
+        h(Focusable, { 'data-testid': 'a', elementRef: at(0, 0) }),
+        h(Focusable, { 'data-testid': 'b', elementRef: at(0, 200) }),
+      ),
+    )
+    act(() => q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, screenX: 5, screenY: 5 })))
+    act(() => {
+      window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }))
+    })
+    expect(q('b').hasAttribute('data-focused')).toBe(true)
   })
 })

@@ -78,7 +78,11 @@ export interface LazyListProps {
   style?: CSSProperties
   children: (index: number) => ReactNode
   /** The remote landed on [index] (or something inside it). Called during the step, before any drawing. */
-  onFocusItem?: (index: number, node: FocusNode) => void
+  /**
+   * The remote landed on item [index]. [lies] is given only when the pointer chose it: the list stayed
+   * where it was, and the item lies this many stage pixels from the list's start edge.
+   */
+  onFocusItem?: (index: number, node: FocusNode, lies?: number) => void
   /** The remote left the list. */
   onFocusLeft?: () => void
   /** Drawn inside the moving track, over the items (a grid's sliding ring). */
@@ -103,6 +107,8 @@ interface Model {
   timer: ReturnType<typeof setTimeout> | null
   /** True once the track has been placed without a transition, so the next slide starts from there. */
   placed: boolean
+  /** The number of items changed in the last drawing: the built window is worked out again after it. */
+  recount: boolean
 }
 
 function makeLayout(p: LazyListProps, focused: number, sizes: number[] | null): AxisLayout {
@@ -145,7 +151,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
     const layout = makeLayout(props, -1, null)
     let scroll = state.scroll
     if (state.pending) scroll = clampScroll(layout.offsetOf(state.pending.index) - startPad(props) + state.pending.offset * DP, layout, viewport)
-    const model: Model = { props, layout, scroll, viewport, focused: -1, direction: 0, built: { from: 0, to: 0 }, sizes: null, timer: null, placed: false }
+    const model: Model = { props, layout, scroll, viewport, focused: -1, direction: 0, built: { from: 0, to: 0 }, sizes: null, timer: null, placed: false, recount: false }
     model.built = wantRange(windowInput(model, state, horizontal))
     m.current = model
   }
@@ -161,6 +167,9 @@ export function LazyList(props: LazyListProps): JSX.Element {
       if (model.sizes && model.sizes.length > props.count) model.sizes.length = props.count
       model.layout = makeLayout(props, model.focused, model.sizes)
       if (model.focused >= props.count) model.focused = -1
+      // The layout is new already; after this drawing the built window has to follow (items that came
+      // later, results of a search, are built without waiting for a step of the remote).
+      model.recount = true
     }
   }
 
@@ -261,6 +270,14 @@ export function LazyList(props: LazyListProps): JSX.Element {
         md.focused = index
         if (md.props.focusedItemSize !== undefined) api.relayout()
       }
+      if (focusEngine.byPointer) {
+        // Pointed at, not walked to: the tile is selected where it lies. Sliding it to its usual place
+        // would bring another tile under the pointer, which would take focus and slide in turn.
+        const stay = clampScroll(md.scroll, md.layout, md.viewport)
+        md.props.onFocusItem?.(index, to!, md.layout.offsetOf(index) - stay)
+        api.place(stay, false)
+        return
+      }
       md.props.onFocusItem?.(index, to!)
       const el = to!.element!
       const inner = offsetWithin(el, item, horizontal)
@@ -318,6 +335,8 @@ export function LazyList(props: LazyListProps): JSX.Element {
         }
       }
     }
+    const recount = md.recount
+    md.recount = false
     if (changed || !md.placed) {
       api.relayout()
       let target = clampScroll(md.scroll, md.layout, md.viewport)
@@ -326,7 +345,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
         state.pending = null
       }
       api.place(target, false)
-    } else if (props.count !== md.layout.count) {
+    } else if (recount || props.count !== md.layout.count) {
       api.relayout()
       api.place(clampScroll(md.scroll, md.layout, md.viewport), false)
     }

@@ -1,0 +1,193 @@
+/* ui/Settings.kt */
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding-left: 48dp;
+  padding-right: 48dp;
+  padding-top: 84dp;
+  display: flex;
+  flex-direction: row;
+}
+
+/* Subjects on the left */
+.subjects {
+  width: 230dp;
+  flex-shrink: 0;
+  margin-right: 40dp;
+  display: flex;
+  flex-direction: column;
+}
+
+.subjects > * + * {
+  margin-top: 4dp;
+}
+
+.heading1 {
+  color: var(--ink-text);
+  padding-bottom: 12dp;
+}
+
+.subject {
+  width: 100%;
+  height: 38dp;
+}
+
+.subjectBox {
+  width: 100%;
+  height: 100%;
+  padding-left: 14dp;
+  padding-right: 14dp;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* The chosen subject on the right */
+.content {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.stack {
+  padding-top: 56dp;
+  padding-bottom: 48dp;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.stack > * + * {
+  margin-top: 8dp;
+}
+
+.heading {
+  padding-top: 18dp;
+  color: var(--ink-muted);
+}
+
+.info {
+  display: flex;
+  flex-direction: row;
+}
+
+.infoLabel {
+  width: 150dp;
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.infoValue {
+  color: var(--ink-text);
+}
+
+.toggle {
+  align-self: stretch;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.toggle > * + * {
+  margin-left: 16dp;
+}
+
+.on {
+  width: 72dp;
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.line > * + * {
+  margin-left: 16dp;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: row;
+}
+
+.buttons > * + * {
+  margin-left: 8dp;
+}
+
+.flow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-right: -6dp;
+  margin-bottom: -6dp;
+}
+
+.flow > * {
+  margin-right: 6dp;
+  margin-bottom: 6dp;
+}
+
+.text {
+  color: var(--ink-text);
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.accentSoft {
+  color: var(--ink-accent-soft);
+}
+
+.note {
+  padding-top: 8dp;
+}
+
+.clamp2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.padTop8 {
+  margin-top: 8dp;
+}
+
+/* OpenSubtitles sign-in */
+.signIn {
+  padding-top: 8dp;
+  display: flex;
+  flex-direction: row;
+  align-self: stretch;
+}
+
+.signInForm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.signInForm > * + * {
+  margin-top: 10dp;
+}
+
+/* bodySmall: the TV Material default (12 / 16 sp, 0.4 sp spacing), which the app's own Typography leaves as it is. */
+.small {
+  font-family: var(--font);
+  font-size: 12sp;
+  line-height: 16sp;
+  font-weight: 400;
+  letter-spacing: 0.4sp;
+  color: var(--ink-muted);
+}

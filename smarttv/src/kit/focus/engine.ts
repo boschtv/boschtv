@@ -240,21 +240,27 @@ export class FocusEngine {
     this.setActive(null)
   }
 
-  private customEnter(group: FocusNode, direction: EnterDirection): boolean | undefined {
+  /** [exact]: the group may still refuse, but not send the remote to another tile (see [performRequestFocus]). */
+  private customEnter(group: FocusNode, direction: EnterDirection, exact = false): boolean | undefined {
     const enter = group.props.enter
     if (!enter || group.entering) return undefined
     group.entering = true
     try {
       const target = enter(direction)
       if (target === Cancel) return false
-      if (target instanceof FocusRequester) return target.requestFocus(direction)
+      if (!exact && target instanceof FocusRequester) return target.requestFocus(direction)
       return undefined
     } finally {
       group.entering = false
     }
   }
 
-  private performRequestFocus(target: FocusNode, direction: EnterDirection): boolean {
+  /**
+   * [exact] is the pointer's way: it names the very tile, so a group that would send the remote to the
+   * tile it was on before (a row, coming in from above) does not get to. A group that holds the remote
+   * in (an open panel) or keeps it out still does.
+   */
+  private performRequestFocus(target: FocusNode, direction: EnterDirection, exact = false): boolean {
     const from = this.active
     if (from === target) return true
     const fromChain = from ? chainOf(from) : []
@@ -269,14 +275,14 @@ export class FocusEngine {
       try {
         const t = group.props.exit(direction)
         if (t === Cancel) return false
-        if (t instanceof FocusRequester) return t.requestFocus(direction)
+        if (!exact && t instanceof FocusRequester) return t.requestFocus(direction)
       } finally {
         group.exiting = false
       }
     }
     // The groups it comes into, outermost first: each may refuse it or say where it lands.
     for (let i = common; i < toChain.length - 1; i++) {
-      const custom = this.customEnter(toChain[i], direction)
+      const custom = this.customEnter(toChain[i], direction, exact)
       if (custom !== undefined) return custom
     }
     this.setActive(target)
@@ -452,9 +458,36 @@ export class FocusEngine {
 
   // ---- pointer (LG's Magic Remote, a mouse while developing) ----------------------------------
 
+  /**
+   * True while a move that the pointer caused is being announced ([onMove]). A list leaves its scroll
+   * alone then. If it slid the tile to its usual place, another tile would come to lie under the
+   * resting pointer, take focus and slide too, and the row would run off by itself.
+   */
+  byPointer = false
+  private pointerX = NaN
+  private pointerY = NaN
+
+  /**
+   * The pointer is over [node], at this place on the screen. Counts only when the pointer itself moved:
+   * a browser also reports a resting pointer whenever what lies under it changes (a row that slides,
+   * a page that opens).
+   */
+  pointerAt(node: FocusNode, x: number, y: number): void {
+    if (x === this.pointerX && y === this.pointerY) return
+    this.pointerX = x
+    this.pointerY = y
+    this.pointerEnter(node)
+  }
+
   /** The pointer came over [node]: it takes focus when the screen it is on is the one in front. */
   pointerEnter(node: FocusNode): void {
-    if (node.canFocus && this.reachable(node)) this.performRequestFocus(node, 'enter')
+    if (!node.canFocus || !this.reachable(node)) return
+    this.byPointer = true
+    try {
+      this.performRequestFocus(node, 'enter', true)
+    } finally {
+      this.byPointer = false
+    }
   }
 
   pointerClick(node: FocusNode): void {

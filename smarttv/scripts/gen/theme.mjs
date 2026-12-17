@@ -14,6 +14,14 @@ function css(hex, file, line) {
   return `rgba(${r}, ${g}, ${b}, ${num(a / 255)})`
 }
 
+/** androidx.tv.material3's own type scale, for the styles an app may leave alone: name, size, weight, letter spacing, line height (sp). */
+const MATERIAL_DEFAULTS = [
+  ['displaySmall', 36, 400, 0, 44],
+  ['headlineSmall', 24, 400, 0, 32],
+  ['titleSmall', 14, 500, 0.1, 20],
+  ['bodySmall', 12, 400, 0.4, 16],
+]
+
 export function generateTheme() {
   const file = join(kotlin, 'ui/Theme.kt')
   const src = read(file)
@@ -48,6 +56,11 @@ export function generateTheme() {
     if (!weights.includes(weight)) throw new GenError(file, lineOf(src, src.indexOf(m[0])), `weight ${weight} is not in the Geist family`)
   }
   if (!types.length) throw new GenError(file, 0, 'no text styles found')
+  // What the app's Typography(...) does not set keeps the TV Material default on Android. The screens
+  // use those too (MaterialTheme.typography.titleSmall), so they are part of the theme here.
+  for (const [name, size, weight, letterSpacing, lineHeight] of MATERIAL_DEFAULTS) {
+    if (!types.some((t) => t.name === name)) types.push({ name, size, weight, letterSpacing, lineHeight })
+  }
 
   const ts = HEADER +
     `export const Ink = ${JSON.stringify(Object.fromEntries(colours), null, 2)} as const\n` +

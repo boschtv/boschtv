@@ -79,6 +79,8 @@ export interface RequestOptions {
   retry?: boolean
   /** The text encoding of the answer when it is not UTF-8 ("iso-8859-1"). Only fetch needs it; XMLHttpRequest follows the headers. */
   encoding?: string
+  /** The answer is a file of bytes (a .gz), read with [HttpResponse.bytes], not text. */
+  binary?: boolean
 }
 
 export interface HttpResponse {
@@ -95,6 +97,8 @@ export interface HttpResponse {
    * pieces are kept whole.
    */
   stream(onChunk: (text: string) => void | Promise<void>, encoding?: string): Promise<void>
+  /** The whole body as it came, for a file that is not text. Ask for it with `binary: true`. */
+  bytes(): Promise<Uint8Array>
   /** Stops the download (a body not read to the end). */
   close(): void
 }
@@ -166,7 +170,7 @@ export class Http {
       try {
         const res = useFetch
           ? await openFetch(target, method, headers, body, timeoutMs, scope)
-          : await openXhr(target, method, headers, body, timeoutMs, scope)
+          : await openXhr(target, method, headers, body, timeoutMs, scope, opts.binary === true)
         if (res.status < 200 || res.status > 299) {
           // Taken now: an aborted XMLHttpRequest forgets its status.
           const status = res.status
@@ -374,8 +378,42 @@ class FetchResponse implements HttpResponse {
       if (t) await onChunk(t)
       return
     }
-    const reader = body.getReader()
     const decoder = new TextDecoder(encoding || 'utf-8')
+    await this.read(body, async (piece) => {
+      const text = decoder.decode(piece, { stream: true })
+      if (text) await onChunk(text)
+    })
+    const tail = decoder.decode()
+    if (tail) await onChunk(tail)
+  }
+
+  async bytes(): Promise<Uint8Array> {
+    if (this.used) throw new Error('the body was already read')
+    this.used = true
+    const body = this.r.body
+    if (!body) {
+      const all = new Uint8Array(await this.r.arrayBuffer())
+      this.guard.done()
+      return all
+    }
+    const pieces: Uint8Array[] = []
+    let size = 0
+    await this.read(body, (piece) => {
+      pieces.push(piece)
+      size += piece.length
+    })
+    const all = new Uint8Array(size)
+    let at = 0
+    for (let i = 0; i < pieces.length; i++) {
+      all.set(pieces[i], at)
+      at += pieces[i].length
+    }
+    return all
+  }
+
+  /** Reads [body] to its end, piece by piece; every piece is news from the server for the timeout. */
+  private async read(body: ReadableStream<Uint8Array>, onPiece: (piece: Uint8Array) => void | Promise<void>): Promise<void> {
+    const reader = body.getReader()
     // Waits for the next piece, or for the guard to drop the request (timeout, cancel).
     const next = () =>
       new Promise<{ done: boolean; value?: Uint8Array }>((resolve, reject) => {
@@ -398,11 +436,8 @@ class FetchResponse implements HttpResponse {
         this.guard.touch()
         const r = await next()
         if (r.done) break
-        const text = decoder.decode(r.value, { stream: true })
-        if (text) await onChunk(text)
+        if (r.value) await onPiece(r.value)
       }
-      const tail = decoder.decode()
-      if (tail) await onChunk(tail)
     } finally {
       this.guard.done()
       this.pending = null
@@ -431,11 +466,12 @@ function openXhr(
   body: string | undefined,
   timeoutMs: number,
   scope: Scope | undefined,
+  binary: boolean,
 ): Promise<HttpResponse> {
   return new Promise<HttpResponse>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     let settled = false
-    const res: XhrResponse = new XhrResponse(xhr, url)
+    const res: XhrResponse = new XhrResponse(xhr, url, binary)
     const guard = new Guard(
       timeoutMs,
       scope,
@@ -451,7 +487,8 @@ function openXhr(
     res.guard = guard
     xhr.open(method, url, true)
     Object.keys(headers).forEach((k) => xhr.setRequestHeader(k, headers[k]))
-    xhr.responseType = 'text'
+    // Decided before sending: a request for text cannot give its bytes back afterwards.
+    xhr.responseType = binary ? 'arraybuffer' : 'text'
     xhr.onreadystatechange = () => {
       if (xhr.readyState === 2 && !settled && !guard.dropped) {
         // Headers are in: the status is known, the body follows.
@@ -511,6 +548,7 @@ class XhrResponse implements HttpResponse {
   constructor(
     private readonly xhr: XMLHttpRequest,
     readonly url: string,
+    private readonly binary: boolean = false,
   ) {}
 
   get status(): number {
@@ -554,7 +592,21 @@ class XhrResponse implements HttpResponse {
     return t.trim() ? (JSON.parse(t) as T) : null
   }
 
+  async bytes(): Promise<Uint8Array> {
+    if (!this.binary) throw new Error('asked for as text: pass `binary: true` to read bytes')
+    if (this.used) throw new Error('the body was already read')
+    this.used = true
+    for (;;) {
+      if (this.error) throw this.error
+      if (this.ended) return new Uint8Array((this.xhr.response as ArrayBuffer | null) ?? new ArrayBuffer(0))
+      await new Promise<void>((resolve) => {
+        this.wake = resolve
+      })
+    }
+  }
+
   async stream(onChunk: (text: string) => void | Promise<void>, encoding?: string): Promise<void> {
+    if (this.binary) throw new Error('asked for as bytes: read with bytes()')
     if (this.used) throw new Error('the body was already read')
     this.used = true
     for (;;) {

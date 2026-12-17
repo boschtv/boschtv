@@ -5,7 +5,31 @@
  * them. The player itself is still to be ported into this file.
  */
 import { Activity } from '../kit/activity'
+import type { ProgrammeEntity } from '../data/db/Entities'
+import { t } from '../ui/Texts'
 import { Todo } from '../ui/Todo'
+import css from './LiveActivity.module.css'
+
+/** The red of "LIVE", a live match's clock and a red card. */
+export const LiveRed = '#E5484D'
+
+export function LiveBadge(p: { className?: string }): JSX.Element {
+  return <span className={'text-labelMedium ' + css.liveBadge + (p.className ? ' ' + p.className : '')}>{t('live_badge')}</span>
+}
+
+export function Tag(p: { text: string; className?: string }): JSX.Element {
+  return <span className={'text-labelMedium ' + css.tag + (p.className ? ' ' + p.className : '')}>{p.text}</span>
+}
+
+/** How far into the programme it is, as a thin bar. */
+export function ProgressLine(p: { p: ProgrammeEntity; className?: string }): JSX.Element {
+  const f = Math.min(1, Math.max(0, (Date.now() - p.p.start) / Math.max(p.p.stop - p.p.start, 1)))
+  return (
+    <div className={css.progress + (p.className ? ' ' + p.className : '')}>
+      <div className={css.progressDone} style={{ width: f * 100 + '%' }} />
+    </div>
+  )
+}
 
 /** What the live player is opened with: the extras of Playback.live(), liveMoment() and liveReplay(). */
 export interface LiveIntent {

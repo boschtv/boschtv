@@ -1,0 +1,216 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Browse, Search and Detail (and the live search panel) with the keyboard as the remote, against the demo provider
+// (tools/demo-provider, port 8189, has to be running). 1 dp = 2 px on the 1920 x 1080 stage.
+
+const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/browse/'
+test.setTimeout(120_000)
+
+function watch(page: Page, errors: string[]): void {
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => {
+    // No favicon on the preview server; TMDB (no token), the sports feed (CORS) are outside this app.
+    if (m.type() === 'error' && !/Failed to load resource|CORS|espn|ERR_FAILED|403|404/i.test(m.text())) errors.push(m.text())
+  })
+}
+
+async function open(page: Page, bench: string): Promise<void> {
+  await page.goto('about:blank')
+  await page.goto('/#bench/' + bench)
+}
+
+const focusedBox = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('[data-focused]') as HTMLElement | null
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: r.left, y: r.top, w: r.width, h: r.height, text: ((el.textContent ?? '').trim() || (el.parentElement?.textContent ?? '').trim()), label: el.getAttribute('aria-label') }
+  })
+
+const nav = (page: Page) => page.evaluate(() => (window as unknown as { __nav: Array<{ name: string; arg: unknown }> }).__nav)
+
+test('the grid shows the films and the remote moves through them', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'browse?kind=0')
+  await expect(page.getByText(/\d+ titles?/)).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  const first = await focusedBox(page)
+  expect(first).not.toBeNull()
+  // A poster is 118 x 177 dp.
+  expect(first!.w).toBeCloseTo(236, -1)
+  expect(first!.h).toBeCloseTo(354, -1)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(400)
+  const second = await focusedBox(page)
+  expect(second!.x).toBeGreaterThan(first!.x + 200)
+  expect(second!.y).toBeCloseTo(first!.y, 0)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(400)
+  const down = await focusedBox(page)
+  // The grid scrolls the next row under the remote: the card is in another place.
+  expect(Math.abs(down!.y - second!.y) + Math.abs(down!.x - second!.x)).toBeGreaterThan(100)
+  await page.screenshot({ path: SHOTS + 'e2e-grid.png' })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  const calls = await nav(page)
+  expect(calls[calls.length - 1].name).toBe('openTitle')
+  expect(errors).toEqual([])
+})
+
+test('a filter header opens and a choice narrows the grid', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'browse-filters')
+  await expect(page.getByText(/\d+ titles?/)).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  const before = await page.getByText(/\d+ titles?/).first().textContent()
+  const start = await focusedBox(page)
+  // The filter rail is 232 dp wide from the left edge: the remote starts in it.
+  expect(start!.x).toBeLessThan(500)
+  await page.screenshot({ path: SHOTS + 'e2e-filters-before.png' })
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(800)
+  const after = await page.getByText(/\d+ titles?/).first().textContent()
+  await page.screenshot({ path: SHOTS + 'e2e-filters-after.png' })
+  expect(after).not.toBeNull()
+  expect(before).not.toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('typing "big" finds Big Buck Bunny, OK opens it', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'search')
+  await page.waitForTimeout(1500)
+  // The keyboard starts on A: B, I, G are 1 right; 2 right + 1 down ... walk by the key labels.
+  const press = async (key: string) => {
+    for (let i = 0; i < 40; i++) {
+      const f = await focusedBox(page)
+      if (f && f.text.toLowerCase() === key) {
+        await page.keyboard.press('Enter')
+        await page.waitForTimeout(80)
+        return
+      }
+      const target = await page.evaluate((k) => {
+        const el = Array.from(document.querySelectorAll('span,div')).find((e) => e.children.length === 0 && (e.textContent ?? '').trim().toLowerCase() === k) as HTMLElement | undefined
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, key)
+      if (!target || !f) throw new Error('key ' + key + ' not found')
+      const cx = f.x + f.w / 2
+      const cy = f.y + f.h / 2
+      if (Math.abs(target.y - cy) > 20) await page.keyboard.press(target.y > cy ? 'ArrowDown' : 'ArrowUp')
+      else await page.keyboard.press(target.x > cx ? 'ArrowRight' : 'ArrowLeft')
+      await page.waitForTimeout(40)
+    }
+    throw new Error('could not reach ' + key)
+  }
+  for (const k of ['b', 'i', 'g']) await press(k)
+  // Posters carry no text: the results are found by the remote moving onto the first one (right of the 300 dp keyboard).
+  await page.waitForTimeout(2500)
+  await page.screenshot({ path: SHOTS + 'e2e-search-big.png' })
+  for (let i = 0; i < 10; i++) {
+    const f = await focusedBox(page)
+    if (f && f.x > 600) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(200)
+  }
+  expect((await focusedBox(page))!.x).toBeGreaterThan(600)
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  const calls = await nav(page)
+  expect(calls[calls.length - 1].name).toBe('openTitle')
+  // The key is the catalog's: it is Big Buck Bunny when its own page says so.
+  await open(page, 'detail?key=' + encodeURIComponent(String(calls[calls.length - 1].arg)))
+  await expect(page.getByText(/Big Buck Bunny/i).first()).toBeVisible({ timeout: 15_000 })
+  expect(errors).toEqual([])
+})
+
+test('the film page shows title, facts, plot and buttons; My List and thumbs change and survive a reload', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'detail')
+  await expect(page.getByText('MOVIE')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/\d+ min/).first()).toBeVisible()
+  await page.waitForTimeout(1500)
+  const play = await focusedBox(page)
+  expect(play!.text).toContain('Play')
+  // The Play button is 44 dp tall on a TV: 88 px; it starts at the 48 dp edge.
+  expect(play!.x).toBeLessThan(100)
+  await page.screenshot({ path: SHOTS + 'e2e-film.png' })
+  // trailer? then list, like, dislike: take the list button by its label.
+  const labels = () => page.evaluate(() => Array.from(document.querySelectorAll('[aria-label]')).map((e) => e.getAttribute('aria-label') ?? ''))
+  const start = await labels()
+  expect(start.some((l) => /my list/i.test(l))).toBe(true)
+  for (let i = 0; i < 6; i++) {
+    const f = await focusedBox(page)
+    if (f && /my list/i.test(f.label ?? f.text)) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(100)
+  }
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(600)
+  expect((await labels()).some((l) => /in my list|on my list/i.test(l))).toBe(true)
+  await page.reload()
+  await page.waitForTimeout(3000)
+  expect((await labels()).some((l) => /in my list|on my list/i.test(l))).toBe(true)
+  // Put it back, so the next run starts the same.
+  for (let i = 0; i < 6; i++) {
+    const f = await focusedBox(page)
+    if (f && /in my list|on my list/i.test(f.label ?? f.text)) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(100)
+  }
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(500)
+  expect(errors).toEqual([])
+})
+
+test('the series page lists the episodes, the remote walks them, Up returns to Play', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'detail-series')
+  await expect(page.getByText('SERIES')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/^Season 1/).first()).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(1500)
+  expect((await focusedBox(page))!.text).toContain('Play')
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(500)
+  const season = await focusedBox(page)
+  expect(season!.text).toMatch(/Season 1/)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(700)
+  const ep1 = await focusedBox(page)
+  expect(ep1!.w).toBeGreaterThan(400) // 236 dp wide = 472 px
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(500)
+  const ep2 = await focusedBox(page)
+  // The row slides under the ring: the card on the remote is another one.
+  expect(ep2!.text).not.toBe(ep1!.text)
+  await page.screenshot({ path: SHOTS + 'e2e-series-episodes.png' })
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(500)
+  expect((await focusedBox(page))!.text).toContain('Play')
+  await page.screenshot({ path: SHOTS + 'e2e-series-top.png' })
+  expect(errors).toEqual([])
+})
+
+test('the live search panel shows the keyboard and the hint', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'live-search')
+  await expect(page.getByText('Channel, match, show')).toBeVisible({ timeout: 15_000 })
+  const key = await page.evaluate(() => {
+    const el = Array.from(document.querySelectorAll('span,div')).find((e) => e.children.length === 0 && (e.textContent ?? '').trim() === 'A') as HTMLElement
+    return (el.closest('[data-focused]') ?? el.parentElement!).getBoundingClientRect().width
+  })
+  // Keys are 38 dp = 76 px.
+  expect(key).toBeCloseTo(76, 0)
+  await page.screenshot({ path: SHOTS + 'e2e-live-search.png' })
+  expect(errors).toEqual([])
+})

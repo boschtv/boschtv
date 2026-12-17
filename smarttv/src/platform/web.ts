@@ -1,9 +1,22 @@
 import { DESKTOP_KEYS } from '../kit/keys'
 import { MseEngine } from '../player/engine/MseEngine'
+import { directFirst } from './directFirst'
 import type { Platform } from './Platform'
 
 /** The development proxy of `npm run dev` and `npm run preview` (scripts/dev-proxy.mjs). */
 const PROXY = '/__proxy?url='
+
+/**
+ * An https server that sends no CORS headers (the free TV guide's) may not be read by a page either:
+ * when the browser blocks the call, it goes through the proxy too. Only when the page itself came from
+ * the preview or dev server; a build opened from its files has no proxy to ask.
+ */
+const aroundBlocked = directFirst({
+  direct: (address, init) => fetch(address, init),
+  around: (address, init) => fetch(PROXY + encodeURIComponent(address), init),
+  online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  canGoAround: (address) => address.indexOf(PROXY) !== 0 && typeof location !== 'undefined' && location.protocol.indexOf('http') === 0,
+})
 
 /**
  * A desktop browser: for developing, for the automatic tests, and for trying the build in old
@@ -25,7 +38,7 @@ export const web: Platform = {
   },
 
   fetch(address, init) {
-    return fetch(address, init)
+    return aroundBlocked(address, init)
   },
 
   onVisibility(listener) {

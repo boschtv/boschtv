@@ -17,7 +17,6 @@
  */
 import { MutableStateFlow, SharedFlow, type StateFlow } from '../../kit/flow'
 import { substringBefore } from '../../kit/strings'
-import type { SubCue } from './Cues'
 
 /** Media3's C.TIME_UNSET: a duration or position nobody knows yet (a live stream has no duration). */
 export const TIME_UNSET = -9007199254740991
@@ -257,13 +256,6 @@ export interface Engine {
   setVideoEnabled(on: boolean): void
 
   stats(): EngineStats
-}
-
-/** Downloaded subtitles on screen: the lines, the viewer's timing and the frame-rate stretch (OnlineSubs). */
-export interface OnlineSubs {
-  cues: { at(positionMs: number, offsetMs?: number, scale?: number): SubCue[] }
-  scale: number
-  language: string
 }
 
 /* ---------- shared by the engines ---------- */

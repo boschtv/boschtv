@@ -2,24 +2,17 @@
  * ui/CardMenu.kt: holding OK on a film or series: what can be done with it without opening its page
  * (play it, put it on My List, say whether you like it; in Continue watching, take it out of there).
  * The tile gets the remote back when the menu closes.
- *
- * Also SidePanel from ui/Notifications.kt, the frame the menu is drawn in: Notifications.kt is not ported
- * yet; when it is, SidePanel moves there and this file imports it.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useBackHandler } from '../kit/focus/back'
-import { Cancel, focusEngine, type FocusRequester } from '../kit/focus/engine'
-import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
+import { useEffect, useState } from 'react'
+import type { FocusRequester } from '../kit/focus/engine'
+import { useFocusRequester } from '../kit/focus/react'
 import { MutableStateFlow } from '../kit/flow'
 import { useFlow, useScope } from '../kit/hooks'
-import { Key, OK_KEYS } from '../kit/keys'
-import { LazyColumn } from '../kit/lazy/LazyList'
-import { DP } from '../kit/stage'
-import { ChoiceRow, floatingPanel, PanelHeader } from './components/Basics'
+import { ChoiceRow } from './components/Basics'
 import { KIND_SERIES, type Card } from './components/types'
 import type { Sym } from './Sym'
 import { t } from './Texts'
-import css from './CardMenu.module.css'
+import { SidePanel } from './Notifications'
 
 export const CardMenu = {
   shown: new MutableStateFlow<CardMenuShown | null>(null),
@@ -144,86 +137,5 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
         />
       ))}
     </SidePanel>
-  )
-}
-
-/**
- * ui/Notifications.kt's SidePanel: a panel on the right, over a dimmed page, as the film player's: a
- * title, then lines to choose from. The first line takes the focus; Back closes it.
- */
-export function SidePanel(p: {
-  title: string
-  onDone: () => void
-  subtitle?: string | null
-  first?: FocusRequester
-  ready?: boolean
-  /** Shown next to the title (the Kotlin code passes it; the calm panels show none). */
-  icon?: Sym
-  /** The first and last lines: with both, Up on the first goes to the last and Down on the last to the first. */
-  top?: FocusRequester | null
-  last?: FocusRequester | null
-  children: ReactNode[]
-}): JSX.Element {
-  const frame = useFocusRequester()
-  const ownFirst = useFocusRequester()
-  const first = p.first ?? ownFirst
-  const ready = p.ready ?? true
-  useEffect(() => {
-    // Until its lines are there the panel itself holds the focus, so nothing underneath moves.
-    if (!ready) {
-      frame.requestFocus()
-      return
-    }
-    const timer = setTimeout(() => {
-      if (!first.requestFocus()) frame.requestFocus()
-    }, 80)
-    return () => clearTimeout(timer)
-  }, [ready, first, frame])
-  // Opened by holding OK: until OK is pressed anew, its repeats and its release do not press the first line.
-  const armed = useRef(false)
-  const latest = useRef(p)
-  latest.current = p
-  const focus = useMemo(
-    () => ({
-      exit: () => Cancel,
-      onPreviewKey: (e: { key: Key; action: 'down' | 'up'; repeatCount: number }) => {
-        if (!armed.current && OK_KEYS.has(e.key)) {
-          if (e.action === 'down' && e.repeatCount === 0) armed.current = true
-          else return true
-        }
-        // Back closes it at once, when the button is let go.
-        if (e.key === Key.BACK) {
-          if (e.action === 'up') latest.current.onDone()
-          return true
-        }
-        const q = latest.current
-        const up = e.key === Key.DPAD_UP
-        if (!q.top || !q.last || e.action !== 'down' || (!up && e.key !== Key.DPAD_DOWN)) return false
-        if (focusEngine.moveFocus(up ? 'up' : 'down')) return true
-        ;(up ? q.last : q.top).requestFocus()
-        return true
-      },
-    }),
-    [],
-  )
-  useBackHandler(true, () => latest.current.onDone())
-  const header = <PanelHeader title={p.title} subtitle={p.subtitle} />
-  const items = [header, ...p.children]
-  return (
-    <FocusGroup className={css.scrim} focus={focus} data-testid="side-panel">
-      <div className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }}>
-        <Focusable className={css.frame} focus={{ requester: frame }} />
-        <LazyColumn
-          count={items.length}
-          itemKey={(i) => i}
-          itemSize={(i) => (i === 0 ? 40 : 34)}
-          spacing={3}
-          contentPadding={{ start: 18, end: 18, top: 22, bottom: 22 }}
-          className={css.lines}
-        >
-          {(i) => items[i]}
-        </LazyColumn>
-      </div>
-    </FocusGroup>
   )
 }

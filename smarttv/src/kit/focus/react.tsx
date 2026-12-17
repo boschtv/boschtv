@@ -22,7 +22,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { KeyTracker, Key } from '../keys'
+import { KeyTracker, Key, now } from '../keys'
 import { Cancel, FocusNode, FocusRequester, focusEngine, type FocusProps, type FocusState } from './engine'
 
 const ParentContext = createContext<FocusNode>(focusEngine.root)
@@ -145,7 +145,8 @@ export function Focusable(props: FocusableProps): JSX.Element {
       {...rest}
       {...data}
       ref={setElement}
-      onMouseEnter={() => focusEngine.pointerEnter(node)}
+      onMouseEnter={(e) => focusEngine.pointerAt(node, e.screenX, e.screenY)}
+      onMouseMove={(e) => focusEngine.pointerAt(node, e.screenX, e.screenY)}
       onClick={() => focusEngine.pointerClick(node)}
     >
       {content}
@@ -219,7 +220,8 @@ export function useFocusable(options: { focus?: FocusProps; onClick?: () => void
     },
     [node],
   )
-  return { node, ref, pointer: { onMouseEnter: () => focusEngine.pointerEnter(node), onClick: () => focusEngine.pointerClick(node) } }
+  const at = (e: { screenX: number; screenY: number }) => focusEngine.pointerAt(node, e.screenX, e.screenY)
+  return { node, ref, pointer: { onMouseEnter: at, onMouseMove: at, onClick: () => focusEngine.pointerClick(node) } }
 }
 
 /** For a component that draws its own group element. Wrap its children in `<group.Provider>`. */
@@ -253,6 +255,54 @@ function typing(): boolean {
 /** Keys a text field keeps for itself while it is being typed in. Everything else still reaches the app. */
 const FIELD_KEEPS = new Set<number>([8, 46, 37, 39, 36, 35])
 
+/** How far a wheel has to turn for one step of the remote, in the pixels a browser reports. */
+const WHEEL_STEP_PX = 50
+/** The quickest the wheel steps: along a row, and from row to row (the pace of a held arrow button). */
+const WHEEL_ROW_MS = 150
+const WHEEL_PAGE_MS = 220
+/** A pause this long ends a turn of the wheel: what was left over of it does not count for the next. */
+const WHEEL_REST_MS = 250
+
+/**
+ * The wheel of a mouse, a trackpad or LG's pointer remote, as steps of the remote: down and up go from
+ * row to row, sideways goes along a row. So a wheel scrolls exactly the way the arrow buttons do, by
+ * the same rules, and nothing in the app has to know about wheels.
+ */
+export class WheelSteps {
+  private sum = 0
+  private axis = ''
+  private sign = 0
+  private last = -Infinity
+  private stepped = -Infinity
+
+  /** The arrow to press for this turn of the wheel at time [t] (ms), or null when it is not a step yet. */
+  turn(deltaX: number, deltaY: number, deltaMode: number, t: number): Key | null {
+    const vertical = Math.abs(deltaY) >= Math.abs(deltaX)
+    const raw = vertical ? deltaY : deltaX
+    if (raw === 0) return null
+    // A browser counts in pixels (0), lines (1) or pages (2).
+    const px = deltaMode === 1 ? raw * 40 : deltaMode === 2 ? raw * 400 : raw
+    const axis = vertical ? 'y' : 'x'
+    const sign = px > 0 ? 1 : -1
+    const turnedBack = axis === this.axis && sign !== this.sign
+    if (turnedBack || axis !== this.axis || t - this.last > WHEEL_REST_MS) this.sum = 0
+    // Turning the wheel back is a new wish, not the run-out of the last one: it steps at once.
+    if (turnedBack) this.stepped = -Infinity
+    this.axis = axis
+    this.sign = sign
+    this.last = t
+    this.sum += Math.abs(px)
+    if (this.sum < WHEEL_STEP_PX) return null
+    if (t - this.stepped < (vertical ? WHEEL_PAGE_MS : WHEEL_ROW_MS)) return null
+    this.sum = 0
+    this.stepped = t
+    if (vertical) return px > 0 ? Key.DPAD_DOWN : Key.DPAD_UP
+    return px > 0 ? Key.DPAD_RIGHT : Key.DPAD_LEFT
+  }
+}
+
+const ARROW_CODES: { [key: string]: number } = { [Key.DPAD_LEFT]: 37, [Key.DPAD_UP]: 38, [Key.DPAD_RIGHT]: 39, [Key.DPAD_DOWN]: 40 }
+
 /**
  * Put once around the whole app: feeds the remote's keys into the focus engine.
  */
@@ -279,13 +329,26 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
       tracker.reset()
       focusEngine.resetKeys()
     }
+    const wheel = new WheelSteps()
+    const onWheel = (e: WheelEvent) => {
+      if (typing()) return
+      // The page itself never scrolls: the app moves its own lists.
+      e.preventDefault()
+      const key = wheel.turn(e.deltaX, e.deltaY, e.deltaMode, now())
+      if (key === null) return
+      const press = { key, repeatCount: 0, eventTime: now(), keyCode: ARROW_CODES[key], native: null }
+      focusEngine.handleKey({ ...press, action: 'down' })
+      focusEngine.handleKey({ ...press, action: 'up' })
+    }
     window.addEventListener('keydown', onDown, true)
     window.addEventListener('keyup', onUp, true)
     window.addEventListener('blur', onBlur)
+    window.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       window.removeEventListener('keydown', onDown, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('wheel', onWheel)
     }
   }, [])
   return createElement(ParentContext.Provider, { value: focusEngine.root }, props.children)

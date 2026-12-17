@@ -64,6 +64,12 @@ export class RingRowState {
   readonly enter = new FocusRequester()
   /** Width of the selected tile, in a row where it can turn wide (null: as wide as the others). dp. */
   selW: number | null = null
+  /**
+   * Where the selected tile lies (dp from the row's left) when the pointer chose it: the row did not
+   * slide it to the ring, so the ring goes to the tile. Null with the remote: the ring's own place.
+   * Not in the Kotlin app, which has no pointer.
+   */
+  at: number | null = null
   private readonly requesters = new Map<number, FocusRequester>()
 
   /**
@@ -144,7 +150,8 @@ export function RingRow(p: RingRowProps): JSX.Element {
   const update = useCallback(() => {
     const q = latest.current
     const rw = q.ringW !== undefined && q.ringW !== q.tileW ? s.selW ?? q.tileW : q.tileW
-    const { x, slid } = ringTarget(q.loops, s.pos, q.count, q.tileW, rw, s.viewport)
+    const target = ringTarget(q.loops, s.pos, q.count, q.tileW, rw, s.viewport)
+    const x = s.at ?? target.x
     const out = RING_GAP + RING_W
     const r = ring.current
     if (r) {
@@ -157,8 +164,9 @@ export function RingRow(p: RingRowProps): JSX.Element {
       else b.removeAttribute('data-on')
     }
     const f = fade.current
-    if (f) {
-      if (slid > 0) f.setAttribute('data-slid', '')
+    // With the pointer the row stays where it is, and so does the fade at its left edge.
+    if (f && s.at === null) {
+      if (target.slid > 0) f.setAttribute('data-slid', '')
       else f.removeAttribute('data-slid')
     }
   }, [latest, s])
@@ -249,11 +257,12 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
 
   const count = loops ? n * LOOP_ROUNDS : n
   const onFocusItem = useCallback(
-    (pos: number) => {
+    (pos: number, _node?: FocusNode, lies?: number) => {
       const c = ctx.current
       const s = c.ring
       s.pos = pos
       s.focused = true
+      s.at = lies === undefined ? null : lies / DP
       const i = pos % n
       const isMore = style !== RowStyle.SERVICES && i === row.cards.length
       s.selW = widen && !isMore ? FOCUS_WIDE_W : tileW

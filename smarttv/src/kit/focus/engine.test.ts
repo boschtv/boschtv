@@ -706,6 +706,72 @@ describe('pointer (Magic Remote)', () => {
     expect(engine.active).toBeNull()
   })
 
+  it('counts only when the pointer itself moved, and says that the move came from the pointer', () => {
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100))
+    const moves: Array<[string, boolean]> = []
+    engine.onMove((to) => moves.push([to === a ? 'a' : to === b ? 'b' : '-', engine.byPointer]))
+    engine.pointerAt(a, 100, 100)
+    expect(engine.active).toBe(a)
+    // The row slid and another tile lies under the resting pointer: not a move.
+    engine.pointerAt(b, 100, 100)
+    expect(engine.active).toBe(a)
+    engine.pointerAt(b, 101, 100)
+    expect(engine.active).toBe(b)
+    expect(moves).toEqual([['a', true], ['b', true]])
+    expect(engine.byPointer).toBe(false)
+    // A step of the remote does not come from the pointer.
+    engine.moveFocus('left')
+    expect(moves[moves.length - 1]).toEqual(['a', false])
+  })
+
+  it('lands on the very tile pointed at, where a row would send the remote to the tile it was on before', () => {
+    const above = tile(engine.root, r(0, 0, 100, 100))
+    const remembered = new FocusRequester()
+    const row = group(engine.root, r(0, 200, 400, 100), { enter: () => remembered })
+    const first = tile(row, r(0, 200, 100, 100))
+    remembered.nodes.push(first)
+    const third = tile(row, r(200, 200, 100, 100))
+    const onClick = vi.fn()
+    third.onClick = onClick
+    engine.requestFocus(above)
+    // The remote, coming down into the row, lands where it was: the first tile.
+    engine.moveFocus('down')
+    expect(engine.active).toBe(first)
+    engine.requestFocus(above)
+    // The pointer lands where it points, and a click there is a click on that tile.
+    engine.pointerAt(third, 250, 250)
+    expect(engine.active).toBe(third)
+    engine.requestFocus(above)
+    engine.pointerClick(third)
+    expect(engine.active).toBe(third)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not leave a group that holds the remote in, nor enter one that keeps it out', () => {
+    const panel = group(engine.root, r(0, 0, 100, 100), { exit: () => Cancel })
+    const inPanel = tile(panel, r(0, 0, 100, 100))
+    const behind = tile(engine.root, r(300, 0, 100, 100))
+    const closed = group(engine.root, r(0, 300, 100, 100), { enter: () => Cancel })
+    const inClosed = tile(closed, r(0, 300, 100, 100))
+    engine.requestFocus(inPanel)
+    engine.pointerAt(behind, 350, 50)
+    expect(engine.active).toBe(inPanel)
+    engine.pointerAt(inClosed, 50, 350)
+    expect(engine.active).toBe(inPanel)
+  })
+
+  it('a row sending the remote elsewhere on the way out does not move the pointer either', () => {
+    const elsewhere = new FocusRequester()
+    const rail = group(engine.root, r(0, 0, 100, 400), { exit: () => elsewhere })
+    const inRail = tile(rail, r(0, 0, 100, 100))
+    elsewhere.nodes.push(tile(engine.root, r(200, 0, 100, 100)))
+    const pointed = tile(engine.root, r(400, 0, 100, 100))
+    engine.requestFocus(inRail)
+    engine.pointerAt(pointed, 450, 50)
+    expect(engine.active).toBe(pointed)
+  })
+
   it('pointerClick focuses and clicks, at once', () => {
     const onClick = vi.fn()
     const a = tile(engine.root, r(0, 0, 100, 100), {}, { onClick })

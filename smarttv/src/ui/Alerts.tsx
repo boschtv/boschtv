@@ -1,0 +1,269 @@
+/**
+ * ui/Alerts.kt: match alerts as they reach the viewer. The two lines an alert is written in (alertText),
+ * the bell beside a match, the card in the corner outside the live player (AlertToast), the cards for a
+ * replay being fetched and for a reminder that is due, and the keys of those cards.
+ */
+import { useEffect, type ReactNode } from 'react'
+import type { AppContainer } from '../App'
+import type { LiveChannel } from '../data/LiveChannels'
+import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { Goal, type SportEvent } from '../data/sport/Model'
+import { MutableStateFlow } from '../kit/flow'
+import type { FocusProps } from '../kit/focus/engine'
+import { useFlow, useScope } from '../kit/hooks'
+import { Image } from '../kit/Image'
+import { Key, type KeyEvent } from '../kit/keys'
+import { hm } from '../player/TimelineClock'
+import { Playback } from '../player/Playback'
+import { Replays } from '../player/Replays'
+import { IconAction, MainButton } from './components/Basics'
+import { useContainer } from './Components'
+import { goalText, momentText } from './MatchStats'
+import { t } from './Texts'
+import { ifBlank } from '../kit/strings'
+import css from './Alerts.module.css'
+
+/** "AZ 1 – 0 STU": the score of a match as an alert writes it; the session's name for F1. */
+export function scoreLine(e: SportEvent): string {
+  const h = e.home
+  const a = e.away
+  if (h === null || a === null) return e.title
+  return `${ifBlank(h.shortName, () => h.name)} ${h.score ?? 0} – ${a.score ?? 0} ${ifBlank(a.shortName, () => a.name)}`
+}
+
+const joinNotNull = (parts: Array<string | null | undefined>): string => parts.filter((x): x is string => x != null).join(' · ')
+
+/** An alert in two lines: what happened, and the score (or the match) with its channel. */
+export function alertText(a: MatchAlerts.Alert): [string, string] {
+  const e = a.event
+  const where = a.sure ? (a.channel?.name ?? null) : null
+  const c = a.change
+  if (c === MatchAlerts.Change.KickOff) {
+    return [
+      t(e.f1 !== null ? 'alert_started' : 'alert_kickoff') + ' · ' + e.title,
+      joinNotNull([e.leagueName.trim() === '' ? null : e.leagueName, where]),
+    ]
+  }
+  if (c instanceof MatchAlerts.Change.Scored) {
+    // "⚽ Goal Heracles · 23' Bakker": which side always (from the score), who when ESPN has said.
+    const side = c.moment.home ? e.home : e.away
+    const team = side ? ifBlank(side.shortName, () => side.name) : null
+    const who = c.moment.player.trim() !== '' ? goalText(new Goal(c.moment.minute, c.moment.player, c.moment.home, c.moment.penalty, c.moment.ownGoal)) : null
+    return [joinNotNull(['⚽ ' + [t('alert_goal'), team].filter((x): x is string => x !== null).join(' '), who]), joinNotNull([scoreLine(e), where])]
+  }
+  if (c instanceof MatchAlerts.Change.SentOff) return [momentText(c.moment), joinNotNull([scoreLine(e), where])]
+  if (c === MatchAlerts.Change.HalfTime) return [t('break_half_time'), scoreLine(e)]
+  if (c === MatchAlerts.Change.FullTime) return [t('break_full_time'), scoreLine(e)]
+  const f = c as MatchAlerts.Change.Finished
+  return [f.winner !== null ? t('alert_won', f.winner.name) : t('break_full_time'), e.title]
+}
+
+/**
+ * The bell beside a match: alerts for it on or off (kick-off, goals, red cards, half and full time),
+ * shown wherever you are in the app. [key_] and [until] from [MatchAlerts]; [event] when it is known already.
+ */
+export function AlertBell(p: {
+  key_: string
+  until: number
+  event?: SportEvent | null
+  /** The Modifier's focus part (a requester, neighbours). */
+  focus?: FocusProps
+  plain?: boolean
+  labelled?: boolean
+  name?: string | null
+}): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const on = useFlow(c.alerts.on).has(p.key_)
+  const toggle = () => {
+    scope.launch(async () => {
+      await c.alerts.toggle(p.key_, p.until, p.event ?? null, p.name ?? null)
+    })
+  }
+  // On a match's own page: a button with its name on it, next to Remind me, so it is found before kick-off.
+  if (p.labelled) {
+    return <MainButton text={t(on ? 'alerts_stop' : 'alerts_for_match')} onClick={toggle} focus={p.focus} icon="Notifications" primary={false} />
+  }
+  return <IconAction icon="Notifications" label={t(on ? 'alerts_stop' : 'alerts_for_match')} onClick={toggle} focus={p.focus} active={on} plain={p.plain} />
+}
+
+/** The alert on screen outside the live player, for the screen's keys (see [alertKey]). */
+export const AlertOnScreen = { shown: new MutableStateFlow<MatchAlerts.Alert | null>(null) }
+
+/** How long an alert card stays. */
+const ALERT_SHOWN_MS = 20_000
+
+/**
+ * Alerts as they come in, on a page that is not the live player (that shows them as its own notes):
+ * a card in the corner for 20 seconds. It takes no focus, so whatever you were doing goes on; OK on it
+ * plays a goal or card again (or goes to the match), Back puts it away. [top]: over a film or series,
+ * at the top, where it covers no subtitles.
+ */
+export function AlertToast(p: { top?: boolean }): JSX.Element | null {
+  const c = useContainer()
+  useEffect(() => {
+    const timers: Array<ReturnType<typeof setTimeout>> = []
+    const stop = c.alerts.alerts.collect((it) => {
+      AlertOnScreen.shown.value = it
+      timers.push(
+        setTimeout(() => {
+          if (AlertOnScreen.shown.value === it) AlertOnScreen.shown.value = null
+        }, ALERT_SHOWN_MS),
+      )
+    })
+    return () => {
+      stop()
+      timers.forEach(clearTimeout)
+    }
+  }, [c])
+  const a = useFlow(AlertOnScreen.shown)
+  if (a === null) return null
+  const [title, line] = alertText(a)
+  const goal = MatchAlerts.momentOf(a.change) !== null && a.channel?.archive === true && a.sure
+  return (
+    <Corner top={p.top} testId="alert-toast">
+      {a.channel?.logo && a.channel.logo.trim() !== '' ? <Image src={a.channel.logo} scale="fit" className={css.logo} /> : null}
+      <div className={css.texts}>
+        <div className={css.title + ' ' + css.oneLine}>{title}</div>
+        <div className={css.line + ' ' + css.oneLine}>{line}</div>
+      </div>
+      {a.channel !== null && a.sure && a.change !== MatchAlerts.Change.FullTime ? <OkHint label={t(goal ? 'match_moments' : 'watch_now')} /> : null}
+    </Corner>
+  )
+}
+
+/** The card's frame, the same for every card: in the corner, 28 dp from the edge, 440 dp at most. */
+function Corner(p: { top?: boolean; testId?: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className={css.corner + ' ' + (p.top ? css.top : css.bottom)}>
+      <div className={css.card} data-testid={p.testId}>
+        {p.children}
+      </div>
+    </div>
+  )
+}
+
+function OkHint(p: { label: string }): JSX.Element {
+  return (
+    <div className={css.okHint}>
+      <span className={'text-labelSmall ' + css.okKey}>OK</span>
+      <span className={'text-labelMedium ' + css.okLabel}>{p.label}</span>
+    </div>
+  )
+}
+
+/**
+ * Opens what a notification is about: a goal or card again (the live player fetches it from catch-up), or
+ * else its channel. From any screen; a film or series keeps its place.
+ */
+export function openNotice(event: string | null, moment: string | null, channel: LiveChannel): void {
+  // A goal or card: fetched while you stay where you are, then played full screen (Back: back here).
+  if (event !== null && moment !== null && channel.archive) Replays.start(event, moment, channel)
+  else Playback.live(channel.main.id)
+}
+
+/**
+ * A replay being fetched ([Replays]): a small card in the corner, as the alerts; Back cancels it. Or that
+ * it could not be fetched, for a few seconds.
+ */
+export function ReplayCard(p: { top?: boolean }): JSX.Element | null {
+  const f = useFlow(Replays.state)
+  if (f === null) return null
+  return (
+    <Corner top={p.top} testId="replay-card">
+      {!f.failed ? <div className={css.pulse} /> : null}
+      <div className={css.texts}>
+        <div className={css.title + ' ' + css.twoLines}>{f.failed ? f.label : t('replay_fetching')}</div>
+        {!f.failed && f.label.trim() !== '' ? <div className={css.line + ' ' + css.oneLine}>{f.label}</div> : null}
+      </div>
+      {!f.failed ? <div className={'text-labelMedium ' + css.cancel + ' ' + css.oneLine}>{t('back_cancel')}</div> : null}
+    </Corner>
+  )
+}
+
+const isOk = (e: KeyEvent): boolean => e.key === Key.DPAD_CENTER
+
+/** The keys of an alert card on screen: OK opens it, Back puts it away. True when the key was the card's. */
+export function alertKey(e: KeyEvent): boolean {
+  // A replay being fetched: Back cancels it.
+  if (e.key === Key.BACK && Replays.state.value?.failed === false) {
+    if (e.action === 'down') Replays.cancel()
+    return true
+  }
+  const a = AlertOnScreen.shown.value
+  if (a === null) return false
+  const ch = a.change !== MatchAlerts.Change.FullTime && a.sure ? a.channel : null
+  if (isOk(e) && ch !== null) {
+    if (e.action === 'up') {
+      AlertOnScreen.shown.value = null
+      const mo = MatchAlerts.momentOf(a.change)
+      openNotice(mo !== null ? a.event.id : null, mo !== null ? MatchAlerts.momentKey(mo) : null, ch)
+    }
+    return true
+  }
+  if (e.key === Key.BACK) {
+    if (e.action === 'down') AlertOnScreen.shown.value = null
+    return true
+  }
+  return false
+}
+
+/**
+ * A reminder that is due ("Remind me"): a small card bottom right, as the alerts, on every screen. It takes no
+ * focus; the screen sends OK (watch now) and Back (put away) to [Reminders] while it shows.
+ */
+export function ReminderCard(p: { top?: boolean }): JSX.Element | null {
+  const c = useContainer()
+  const d = useFlow(c.reminders.due)
+  if (d === null) return null
+  return (
+    <Corner top={p.top} testId="reminder-card">
+      {d.channel.logo && d.channel.logo.trim() !== '' ? <Image src={d.channel.logo} scale="fit" className={css.logo} /> : null}
+      <div className={css.texts}>
+        <div className={'text-labelSmall ' + css.due + ' ' + css.oneLine}>{t('reminder_now', hm(d.reminder.start)).toUpperCase()}</div>
+        <div className={css.title + ' ' + css.oneLine}>{d.reminder.title}</div>
+        <div className={css.line + ' ' + css.oneLine}>{d.channel.name}</div>
+      </div>
+      <OkHint label={t('watch_now')} />
+    </Corner>
+  )
+}
+
+/**
+ * The keys of a due reminder, for a screen's own key handling: OK watches it ([watch]), Back puts it away.
+ * True when the key was the reminder's.
+ */
+export function reminderKey(c: AppContainer, e: KeyEvent, watch: (channel: LiveChannel) => void): boolean {
+  const d = c.reminders.due.value
+  if (d === null) return false
+  if (isOk(e)) {
+    if (e.action === 'up') {
+      c.reminders.done()
+      watch(d.channel)
+    }
+    return true
+  }
+  if (e.key === Key.BACK) {
+    if (e.action === 'down') c.reminders.done()
+    return true
+  }
+  return false
+}
+
+/**
+ * App.kt's "Every alert also goes in the list of notifications": what the lead starts in main.tsx.
+ * Returns the function that stops it.
+ */
+export function alertsToNotices(c: AppContainer): () => void {
+  return c.alerts.alerts.collect((a) => {
+    const [title, line] = alertText(a)
+    const m = MatchAlerts.momentOf(a.change)
+    c.notices.add(
+      title,
+      line,
+      a.sure ? (a.channel?.family ?? null) : null,
+      m !== null && a.sure ? a.event.id : null,
+      m !== null && a.sure ? MatchAlerts.momentKey(m) : null,
+    )
+  })
+}

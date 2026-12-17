@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement as h, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
   Activity,
   ActivityHost,
+  FADE_IN_MS,
   Lifecycle,
   activities,
+  overridePendingTransition,
   startActivity,
   useLifecycleEventEffect,
   type LifecycleEvent,
@@ -144,6 +146,54 @@ describe('the activity stack', () => {
     act(() => activities.top!.finish())
     expect(host.querySelector('[data-activity="Player"]')).toBeNull()
     expect(main.style.visibility).toBe('visible')
+  })
+
+  it('a player that fades in is seen over the page it was started from, which hides when the fade is done', () => {
+    vi.useFakeTimers()
+    try {
+      start(Main, undefined)
+      act(() => {
+        startActivity(Player, { key: 'm1' })
+        overridePendingTransition('fade_in', 'fade_out')
+      })
+      const main = host.querySelector('[data-activity="Main"]') as HTMLElement
+      const player = host.querySelector('[data-activity="Player"]') as HTMLElement
+      expect(player.style.animationName).toBe('activity-fade-in')
+      expect(player.style.animationDuration).toBe(FADE_IN_MS + 'ms')
+      expect(main.style.visibility).toBe('visible')
+      // The page is seen, but the remote is with the player.
+      expect(main.style.animationName).toBe('')
+      act(() => {
+        vi.advanceTimersByTime(FADE_IN_MS)
+      })
+      expect(main.style.visibility).toBe('hidden')
+      expect(player.style.animationName).toBe('')
+      expect(player.style.visibility).toBe('visible')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a player closed while it fades in leaves the page as it was', () => {
+    vi.useFakeTimers()
+    try {
+      start(Main, undefined)
+      act(() => {
+        startActivity(Player, { key: 'm1' })
+        overridePendingTransition('fade_in', 'fade_out')
+      })
+      act(() => activities.top!.finish())
+      const main = host.querySelector('[data-activity="Main"]') as HTMLElement
+      expect(host.querySelector('[data-activity="Player"]')).toBeNull()
+      expect(main.style.visibility).toBe('visible')
+      expect(main.style.animationName).toBe('')
+      act(() => {
+        vi.advanceTimersByTime(FADE_IN_MS)
+      })
+      expect(main.style.visibility).toBe('visible')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('an activity that gives up in onCreate is never shown, and the one in front stays', () => {

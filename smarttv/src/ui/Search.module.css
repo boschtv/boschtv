@@ -1,0 +1,111 @@
+/* ui/Search.kt: the keyboard at the left (300 dp wide with 48 dp before it), the results taking the rest. */
+
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding-top: 84dp;
+  display: flex;
+  flex-direction: row;
+}
+
+.keyboard {
+  width: 300dp;
+  padding-left: 48dp;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.results {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.heading {
+  color: var(--ink-text);
+  padding-top: 10dp;
+}
+
+.none {
+  color: var(--ink-muted);
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  height: 177dp;
+}
+
+.cell {
+  position: relative;
+  flex-shrink: 0;
+  width: 118dp;
+  height: 177dp;
+  margin-right: 12dp;
+}
+
+/* The keys: 38 dp squares, 4 dp apart; under them space, delete and clear at 59 x 38 dp. */
+.keyboardColumn {
+  display: block;
+}
+
+.typed {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 48dp;
+}
+
+.typedText {
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--ink-text);
+}
+
+.hint {
+  color: var(--ink-muted);
+}
+
+.keyRow {
+  display: flex;
+  flex-direction: row;
+  margin-top: 4dp;
+}
+
+.keyRow > * + * {
+  margin-left: 4dp;
+}
+
+.lastRow {
+  margin-top: 8dp;
+}
+
+.key {
+  width: 38dp;
+  height: 38dp;
+}
+
+.wideKey {
+  width: 59dp;
+  height: 38dp;
+}
+
+.keyFace {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

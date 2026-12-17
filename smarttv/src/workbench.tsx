@@ -21,12 +21,14 @@
  * It is loaded only when asked for, so the app itself does not carry it at start.
  */
 import type { ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { App, type AppContainer } from './App'
 import { Source } from './data/xtream/Xtream'
 import { Activity, ActivityHost, startActivity } from './kit/activity'
-import { FocusRoot } from './kit/focus/react'
 import { sorted } from './kit/collections'
+import { MutableStateFlow, type StateFlow } from './kit/flow'
+import { FocusRoot } from './kit/focus/react'
+import { useFlow } from './kit/hooks'
 import { orDefault } from './kit/scope'
 import { platform } from './platform'
 import type { Device } from './platform/Platform'
@@ -37,9 +39,10 @@ export type Benches = Record<string, Bench>
 const DEMO_SERVER = 'http://127.0.0.1:8189'
 
 /** A bench is shown as an activity, so the players it starts open over it as they do in the app. */
-class BenchActivity extends Activity<{ content: () => ReactNode }> {
+class BenchActivity extends Activity<{ content: StateFlow<ReactNode> }> {
   override onCreate(): void {
-    this.setContent(this.intent.content)
+    const content = this.intent.content
+    this.setContent(() => <>{useFlow(content)}</>)
   }
 }
 
@@ -123,16 +126,21 @@ export async function workbench(stage: HTMLElement, hash: string): Promise<boole
     say(stage, (name ? 'No bench called "' + name + '".\n\n' : '') + 'Benches:\n' + (await benchNames()).map((n) => '  #bench/' + n).join('\n'))
     return true
   }
+  let root: Root | null = null
   try {
     const c = await benchContainer(params)
-    const content = await bench(params, c)
-    createRoot(stage).render(
+    root = createRoot(stage)
+    root.render(
       <FocusRoot>
         <ActivityHost />
       </FocusRoot>,
     )
-    startActivity(BenchActivity, { content: () => content })
+    // The bench's own screen first, still empty: an activity the bench starts opens over it, as in the app.
+    const content = new MutableStateFlow<ReactNode>(null)
+    startActivity(BenchActivity, { content })
+    content.value = await bench(params, c)
   } catch (e) {
+    root?.unmount()
     say(stage, 'The bench "' + name + '" could not start.\n\n' + (e instanceof Error ? e.stack ?? e.message : String(e)))
   }
   return true

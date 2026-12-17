@@ -1,0 +1,117 @@
+/* player/TrailerActivity.kt: black, the YouTube player filling it, and a cover (backdrop, gradient, spinner, title) until it plays. */
+
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+/* The page's `iframe{position:fixed;inset:0;width:100%;height:100%;border:0}`. */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+.cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+/* AsyncImage(image, ContentScale.Crop, alpha = 0.55) */
+.backdrop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.55;
+}
+
+/* Brush.verticalGradient(Transparent, Black 85%) */
+.gradient {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.85));
+}
+
+/* Column(Modifier.align(BottomStart).padding(48.dp), spacedBy(14.dp)) */
+.info {
+  position: absolute;
+  left: 48dp;
+  bottom: 48dp;
+  right: 48dp;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.info > * + * {
+  margin-top: 14dp;
+}
+
+.spinner {
+  width: 36dp;
+  height: 36dp;
+  animation: spin 1100ms linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Text(name, White, 30.sp, Bold, maxLines = 2, Ellipsis) */
+.name {
+  font-family: var(--font);
+  font-size: 30sp;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 80dp;
+}
+
+.trailer {
+  font-family: var(--font);
+  font-size: 16sp;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Android's Toast: a dark rounded note low on the screen. */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 64dp;
+  max-width: 1200dp;
+  padding: 10dp 22dp;
+  border-radius: 24dp;
+  background: rgba(50, 50, 50, 0.95);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 14sp;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 1000;
+}

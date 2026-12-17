@@ -46,6 +46,7 @@ import { CATALOG_FORMAT, SyncFailed, SyncManager } from './data/Sync'
 import { Trends } from './data/Trends'
 import { catalogUpdate, CatalogUpdate, Watching } from './data/Watching'
 import { IOException, XtreamClient, type Source } from './data/xtream/Xtream'
+import { LiveSession } from './player/LiveSession'
 import { dayTime } from './player/TimelineClock'
 import type { Device } from './platform/Platform'
 
@@ -177,6 +178,12 @@ export class AppContainer {
   get liveSearch(): LiveSearch {
     if (!this.search) this.search = new LiveSearch(this.db, this.live, this.sport)
     return this.search
+  }
+
+  private session: LiveSession | null = null
+  get liveSession(): LiveSession {
+    if (!this.session) this.session = new LiveSession(this)
+    return this.session
   }
 
   /**

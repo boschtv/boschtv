@@ -1,0 +1,390 @@
+/**
+ * ui/Settings.kt: a list of subjects on the left, the chosen one on the right.
+ *
+ * Left out, because only Android has them (PORTING.md): everything about app updates ("Check for
+ * updates", the update state), the "Google TV home screen" lines (WatchNext), and the phone sign-in for
+ * OpenSubtitles (QR code, SetupServer).
+ */
+import { useState, type ReactNode } from 'react'
+import { Language } from '../core/Language'
+import { ContentPrefs } from '../core/Taxonomy'
+import { SignIn, type Quota } from '../data/OnlineSubtitles'
+import { SyncFailed, SyncRunning } from '../data/Sync'
+import { BuildConfig } from '../BuildConfig'
+import { FocusRequester } from '../kit/focus/engine'
+import { FocusGroup } from '../kit/focus/react'
+import { useConst, useFlow, useLaunched, useScope } from '../kit/hooks'
+import { VerticalScroll } from '../kit/scroll'
+import { Pill, Tile, useContainer } from './Components'
+import { Field } from './Login'
+import { Sym } from './Sym'
+import { languageTitle, plural, t, type StringKey } from './Texts'
+import { Ink } from './Theme'
+import css from './Settings.module.css'
+
+/** The subjects of the settings page, in the order of the list. */
+const SECTIONS: ReadonlyArray<{ id: string; title: StringKey }> = [
+  { id: 'SUBSCRIPTION', title: 'subscription' },
+  { id: 'CATALOG', title: 'catalog' },
+  { id: 'CONTENT', title: 'what_to_see' },
+  { id: 'PLAYBACK', title: 'playback' },
+  { id: 'SUBTITLES', title: 'os_section' },
+  { id: 'DATA', title: 'data' },
+  { id: 'APP', title: 'app' },
+]
+
+const pad2 = (n: number) => (n < 10 ? '0' : '') + n
+const locale = () => (typeof navigator === 'undefined' ? undefined : navigator.language)
+/** "d MMMM yyyy" */
+const dateText = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+/** "HH:mm" */
+const clock = (d: Date) => pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+/** "d MMM HH:mm" */
+const timeText = (ms: number) => {
+  const d = new Date(ms)
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) + ' ' + clock(d)
+}
+
+export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const [note, setNote] = useState<string | null>(null)
+  const [confirmLogout, setConfirmLogout] = useState(false)
+  const setContent = (next: ContentPrefs) =>
+    scope.launch(async () => {
+      await c.prefs.saveContent(next)
+      setNote(t('settings_changed'))
+      c.refreshIfStale(true)
+    })
+
+  // A list of subjects on the left, the chosen one on the right: one thing at a time instead of a wall of options.
+  const [section, setSection] = useState('SUBSCRIPTION')
+  const requesters = useConst(() => {
+    const m: { [id: string]: FocusRequester } = {}
+    for (const s of SECTIONS) m[s.id] = new FocusRequester()
+    return m
+  })
+
+  return (
+    <div className={css.screen}>
+      <FocusGroup
+        className={css.subjects}
+        // Coming back from the right (or down from the menu bar) lands on the subject that is open.
+        focus={{ requester: p.focus, enter: () => requesters[section] }}
+      >
+        <span className={'text-headlineLarge ' + css.heading1}>{t('settings')}</span>
+        {SECTIONS.map((s) => (
+          <Tile
+            key={s.id}
+            onClick={() => setSection(s.id)}
+            onFocus={() => setSection(s.id)}
+            className={css.subject}
+            focus={{ requester: requesters[s.id] }}
+            scale={1.02}
+            color={s.id === section ? Ink.SurfaceHi : 'transparent'}
+            focusedColor={Ink.Text}
+            ring={false}
+            focusedContent={Ink.Bg}
+          >
+            <div className={css.subjectBox}>
+              <span className="text-titleMedium">{t(s.title)}</span>
+            </div>
+          </Tile>
+        ))}
+      </FocusGroup>
+      <VerticalScroll className={css.content} margin={8}>
+        <div className={css.stack}>
+          {section === 'SUBSCRIPTION' ? <SubscriptionSection /> : null}
+          {section === 'CATALOG' ? <CatalogSection /> : null}
+          {section === 'CONTENT' ? <ContentSection setContent={setContent} /> : null}
+          {section === 'PLAYBACK' ? <PlaybackSection /> : null}
+          {section === 'SUBTITLES' ? <OnlineSubtitlesSettings /> : null}
+          {section === 'DATA' ? <DataSection note={note} setNote={setNote} confirmLogout={confirmLogout} setConfirmLogout={setConfirmLogout} /> : null}
+          {section === 'APP' ? <AppSection /> : null}
+        </div>
+      </VerticalScroll>
+    </div>
+  )
+}
+
+function Heading(p: { text: string }): JSX.Element {
+  return <span className={'text-labelSmall ' + css.heading}>{p.text.toUpperCase()}</span>
+}
+
+function Info(p: { label: string; value: string }): JSX.Element {
+  return (
+    <div className={css.info}>
+      <span className={'text-titleMedium ' + css.infoLabel}>{p.label}</span>
+      <span className={'text-titleMedium ' + css.infoValue}>{p.value}</span>
+    </div>
+  )
+}
+
+function Toggle(p: { title: string; hint: string; on: boolean; onClick: () => void }): JSX.Element {
+  return (
+    <div className={css.toggle}>
+      <Pill text={t(p.on ? 'on' : 'off')} onClick={p.onClick} className={css.on} selected primary={p.on} />
+      <div>
+        <div className={'text-titleMedium ' + css.text}>{p.title}</div>
+        {p.hint !== '' ? <div className={'text-bodyMedium ' + css.muted}>{p.hint}</div> : null}
+      </div>
+    </div>
+  )
+}
+
+function Flow(p: { children?: ReactNode }): JSX.Element {
+  return <div className={css.flow}>{p.children}</div>
+}
+
+function SubscriptionSection(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const source = useFlow(c.prefs.source)
+  const account = useFlow(c.prefs.account)
+  const subs = useFlow(c.prefs.subscriptions)
+  const [forgetting, setForgetting] = useState<number | null>(null)
+  const validUntil =
+    account.expiresAt !== null ? (account.trial ? t('trial_suffix', dateText(account.expiresAt)) : dateText(account.expiresAt)) : t('unknown')
+  return (
+    <>
+      <Info label={t('server')} value={source.host.replace(/^http:\/\//, '').replace(/^https:\/\//, '')} />
+      <Info label={t('user')} value={source.username} />
+      <Info label={t('valid_until')} value={validUntil} />
+      <Info label={t('screens')} value={plural('n_screens', account.maxConnections)} />
+      {account.problem !== null ? <span className={'text-titleMedium ' + css.accentSoft}>{account.problem}</span> : null}
+      {/* More than one subscription (a second line, a backup): switch here. History and My List go along. */}
+      <Flow>
+        {subs.map((sub) =>
+          sub.id !== c.subscription ? (
+            <Fragment2 key={sub.id}>
+              <Pill text={t('switch_to', sub.label)} onClick={() => scope.launch(async () => c.switchTo(sub.id))} selected icon={Sym.SwapHoriz} />
+              <Pill
+                text={forgetting === sub.id ? t('sure_again') : t('forget')}
+                onClick={() => {
+                  if (forgetting === sub.id)
+                    scope.launch(async () => {
+                      await c.forget(sub.id)
+                      setForgetting(null)
+                    })
+                  else setForgetting(sub.id)
+                }}
+                selected
+                primary={forgetting === sub.id}
+              />
+            </Fragment2>
+          ) : null,
+        )}
+        <Pill text={t('add_subscription')} onClick={() => (c.adding.value = true)} selected icon={Sym.Add} />
+      </Flow>
+    </>
+  )
+}
+
+function Fragment2(p: { children?: ReactNode }): JSX.Element {
+  return <>{p.children}</>
+}
+
+function CatalogSection(): JSX.Element {
+  const c = useContainer()
+  const lastSync = useFlow(c.prefs.lastSync)
+  const sync = useFlow(c.sync.state)
+  const report = useFlow(c.prefs.syncReport)
+  const status =
+    sync instanceof SyncRunning
+      ? sync.message + ' ' + Math.trunc(sync.progress * 100) + '%'
+      : sync instanceof SyncFailed
+        ? t('failed_msg', sync.message)
+        : lastSync > 0
+          ? t('last_updated', timeText(lastSync))
+          : t('not_updated')
+  return (
+    <>
+      <div className={css.line}>
+        <Pill text={t('update_catalog')} onClick={() => c.refreshIfStale(true)} selected />
+        <span className={'text-titleMedium ' + css.soft}>{status}</span>
+      </div>
+      <span className={'text-bodyMedium ' + css.muted}>{t('auto_updates')}</span>
+      {report !== null ? <span className={'text-bodyMedium ' + css.soft + ' ' + css.clamp2}>{report}</span> : null}
+    </>
+  )
+}
+
+function ContentSection(p: { setContent: (c: ContentPrefs) => void }): JSX.Element {
+  const c = useContainer()
+  const content = useFlow(c.prefs.content)
+  const { setContent } = p
+  // Your language: kept, with English as fallback; every other language is left out.
+  const [choosing, setChoosing] = useState(false)
+  return (
+    <>
+      <div className={css.line}>
+        <Pill text={languageTitle(content.home)} onClick={() => setChoosing(!choosing)} selected icon={choosing ? Sym.ExpandLess : Sym.ExpandMore} />
+        <div>
+          <div className={'text-titleMedium ' + css.text}>{t('content_language')}</div>
+          <div className={'text-bodyMedium ' + css.muted}>{t('other_langs_left_out')}</div>
+        </div>
+      </div>
+      {choosing ? (
+        <Flow>
+          {Language.choices.map((l) => (
+            <Pill
+              key={l.name}
+              text={languageTitle(l)}
+              onClick={() => {
+                setChoosing(false)
+                if (l !== content.home) setContent(content.copy({ home: l }))
+              }}
+              selected={l === content.home}
+              primary={l === content.home}
+            />
+          ))}
+        </Flow>
+      ) : null}
+      {content.home !== Language.ENGLISH ? (
+        <>
+          <Toggle
+            title={t('english_fallback')}
+            hint={t('english_fallback_hint', languageTitle(content.home).split(' (')[0])}
+            on={content.english}
+            onClick={() => setContent(content.copy({ english: !content.english }))}
+          />
+          <Toggle title={t('english_live')} hint={t('english_live_hint')} on={content.englishLive} onClick={() => setContent(content.copy({ englishLive: !content.englishLive }))} />
+        </>
+      ) : null}
+      {content.home === Language.DUTCH ? <Toggle title={t('flemish')} hint="" on={content.belgian} onClick={() => setContent(content.copy({ belgian: !content.belgian }))} /> : null}
+    </>
+  )
+}
+
+function PlaybackSection(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const sleepCheck = useFlow(c.prefs.sleepCheck)
+  const previews = useFlow(c.prefs.previews)
+  return (
+    <>
+      <Toggle
+        title={t('still_watching_setting')}
+        hint={t('still_watching_hint')}
+        on={sleepCheck}
+        onClick={() => scope.launch(async () => c.prefs.setSleepCheck(!sleepCheck))}
+      />
+      <span className={'text-bodyMedium ' + css.muted}>{t('frame_rate_note')}</span>
+
+      <Heading text={t('previews')} />
+      <Toggle title={t('previews_on')} hint="" on={previews[0]} onClick={() => scope.launch(async () => c.prefs.setPreviews(!previews[0], previews[1]))} />
+      {previews[0] ? <Toggle title={t('previews_sound')} hint="" on={previews[1]} onClick={() => scope.launch(async () => c.prefs.setPreviews(true, !previews[1]))} /> : null}
+    </>
+  )
+}
+
+function DataSection(p: { note: string | null; setNote: (n: string | null) => void; confirmLogout: boolean; setConfirmLogout: (b: boolean) => void }): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  return (
+    <>
+      <div className={css.buttons}>
+        <Pill
+          text={t('clear_history')}
+          onClick={() =>
+            scope.launch(async () => {
+              await c.library.clearHistory()
+              p.setNote(t('history_cleared'))
+            })
+          }
+          selected
+        />
+        <Pill
+          text={p.confirmLogout ? t('sure_again') : t('log_out')}
+          onClick={() => {
+            if (p.confirmLogout) scope.launch(async () => c.logout())
+            else p.setConfirmLogout(true)
+          }}
+          selected
+          primary={p.confirmLogout}
+        />
+      </div>
+      {p.note !== null ? <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.note}>{p.note}</span> : null}
+    </>
+  )
+}
+
+function AppSection(): JSX.Element {
+  return (
+    <>
+      <Info label={t('version')} value={BuildConfig.VERSION_NAME} />
+      <span className={css.small}>{t('open_source')}</span>
+      {/* Required by TMDB's API terms. */}
+      <span className={css.small}>{t('tmdb_credit')}</span>
+      <span className={css.small}>{t('avatar_credit')}</span>
+    </>
+  )
+}
+
+/**
+ * Subtitles from OpenSubtitles: on or off, and the viewer's own account. Without one, downloads count
+ * against the household's 5 a day; with a free account, against its 20. Signing in works with the remote.
+ */
+function OnlineSubtitlesSettings(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const subs = c.onlineSubs
+  const on = useFlow(subs.on)
+  const account = useFlow(subs.account)
+  const [quota, setQuota] = useState<Quota | null>(null)
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  useLaunched(async (s) => {
+    if (account === null) return
+    setQuota(null)
+    setQuota(await s.guard(subs.quota()))
+  }, [account])
+
+  if (!subs.available) return <span className={'text-bodyMedium ' + css.muted}>{t('os_not_in_build')}</span>
+
+  const download = <Toggle title={t('os_download')} hint={t('os_download_hint')} on={on} onClick={() => void subs.setOn(!on)} />
+  if (account !== null) {
+    return (
+      <>
+        {download}
+        <Heading text={t('os_account')} />
+        <Info label={t('user')} value={account} />
+        <Info label={t('os_today')} value={quota !== null ? t('os_left', quota.remaining, quota.allowed) : '…'} />
+        <Pill text={t('os_sign_out')} onClick={() => scope.launch(async () => subs.signOut())} className={css.padTop8} selected />
+      </>
+    )
+  }
+  const signIn = (u: string, pw: string) => {
+    if (busy) return
+    // OpenSubtitles signs apps in by username only; an email address is refused as a wrong password.
+    if (u.indexOf('@') >= 0) {
+      setStatus(t('os_no_email'))
+      return
+    }
+    setBusy(true)
+    setStatus(t('logging_in'))
+    scope.launch(async () => {
+      const r = await subs.signIn(u, pw)
+      setStatus(r === SignIn.OK ? null : r === SignIn.WRONG ? t('os_wrong') : t('os_failed'))
+      setBusy(false)
+    })
+  }
+  return (
+    <>
+      {download}
+      <Heading text={t('os_account')} />
+      <span className={'text-bodyMedium ' + css.muted}>{t('os_account_hint')}</span>
+      {!subs.downloadsLeft() ? <span className={'text-bodyMedium ' + css.accentSoft}>{t('os_none_left_until', clock(new Date(subs.noneLeftUntil)))}</span> : null}
+      <div className={css.signIn}>
+        <div className={css.signInForm}>
+          <Field value={user} onChange={setUser} hint={t('os_username')} />
+          <Field value={pass} onChange={setPass} hint={t('password')} type="Password" last secret />
+          <Pill text={busy ? t('busy') : t('os_sign_in')} onClick={() => signIn(user, pass)} selected primary />
+          {status !== null ? <span className={'text-titleMedium ' + css.accentSoft}>{status}</span> : null}
+        </div>
+      </div>
+    </>
+  )
+}

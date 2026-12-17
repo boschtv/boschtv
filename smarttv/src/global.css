@@ -51,3 +51,22 @@ img {
 ::-webkit-scrollbar {
   display: none;
 }
+
+/* An activity that fades in over the one it was started from (kit/activity.tsx, overridePendingTransition). */
+@-webkit-keyframes activity-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes activity-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

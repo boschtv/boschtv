@@ -10,19 +10,18 @@
  *  - The constructor's `File` folder is a [KeyValue] store: the downloaded files (a few MB of gzip per
  *    country) are kept in IndexedDB, with the time they were last checked in place of the file's date.
  *  - The files are `.xml.gz`, sent as plain bytes (no Content-Encoding), so the browser does not unpack them.
- *    [gunzipText] does, behind one function. It uses the browser's `DecompressionStream` (Chromium 80 and
- *    up); on an older TV it needs a gzip library plugged in with [setGunzip]. The one to add is `fflate`
- *    (small, streaming, widely used) or `pako`; nothing is installed. Without either, [fetch] still works but
- *    reading fails, and the provider's own guide is used, as when the free guide is down.
- *  - Reading the bytes needs `HttpResponse.bytes()` in `kit/http.ts`, which does not exist yet: the Http
- *    class only gives text. Until it does, [fetch] answers null (the provider's guide is used).
+ *    [gunzipText] does, behind one function: with the browser's own `DecompressionStream` where there is
+ *    one (Chromium 80 and up), else with the `fflate` library (TVs from 2018 to 2021). Both give the text
+ *    in pieces, so the hundred MB of XML inside is never held as a whole. [setGunzip] plugs in another.
  *  - The server sends no CORS headers (checked December 2026): a page cannot read it, only a shell that
- *    fetches outside the page's rules (webOS and Tizen app packages may; a desktop browser may not).
+ *    fetches outside the page's rules (webOS and Tizen app packages may; a desktop browser goes through
+ *    the development proxy).
  */
 import { ContentPrefs } from '../core/Taxonomy'
 import { Language } from '../core/Language'
 import { Lang } from '../core/Text'
-import { HttpError, type Http, type HttpResponse } from '../kit/http'
+import { Gunzip } from 'fflate'
+import { HttpError, type Http } from '../kit/http'
 import { orNull } from '../kit/scope'
 import type { KeyValue } from './KeyValue'
 
@@ -46,7 +45,7 @@ export type Gunzipper = (bytes: Uint8Array) => AsyncIterable<Uint8Array>
 
 let gunzipper: Gunzipper | null = null
 
-/** Plugs in a gzip library for a TV whose browser has no `DecompressionStream`. */
+/** Plugs in another way to unpack gzip (a test, or a TV where neither of the two built in here will do). */
 export function setGunzip(fn: Gunzipper | null): void {
   gunzipper = fn
 }
@@ -54,7 +53,7 @@ export function setGunzip(fn: Gunzipper | null): void {
 /** A gzip file as text, in pieces (what `XmlTv.read` is fed with). Throws when this browser cannot unpack gzip. */
 export async function* gunzipText(bytes: Uint8Array): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8')
-  const pieces = gunzipper ? gunzipper(bytes) : nativeGunzip(bytes)
+  const pieces = gunzipper ? gunzipper(bytes) : hasNativeGunzip() ? nativeGunzip(bytes) : libraryGunzip(bytes)
   for await (const piece of pieces) {
     const text = decoder.decode(piece, { stream: true })
     if (text.length > 0) yield text
@@ -63,8 +62,42 @@ export async function* gunzipText(bytes: Uint8Array): AsyncGenerator<string> {
   if (rest.length > 0) yield rest
 }
 
+type NativeStream = new (format: string) => { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> }
+
+function hasNativeGunzip(): boolean {
+  return typeof (globalThis as { DecompressionStream?: NativeStream }).DecompressionStream === 'function'
+}
+
+/**
+ * How much of the packed file is unpacked in one go. 16 KB gives about 150 KB of XML: a real file of 2 MB
+ * (18 MB of XML, measured December 2026) takes 120 turns of a millisecond or two each on a laptop. How
+ * long a turn takes on a 2018 TV is not measured.
+ */
+const GUNZIP_STEP = 16 * 1024
+
+/**
+ * For a TV whose browser cannot unpack gzip itself. The packed file goes in a slice at a time and what
+ * comes out is handed on before the next slice, so the screen gets its turn and memory stays small.
+ */
+export async function* libraryGunzip(bytes: Uint8Array, step: number = GUNZIP_STEP): AsyncGenerator<Uint8Array> {
+  let out: Uint8Array[] = []
+  const gz = new Gunzip((piece) => {
+    if (piece.length > 0) out.push(piece)
+  })
+  for (let at = 0; at < bytes.length || at === 0; at += step) {
+    const last = at + step >= bytes.length
+    gz.push(bytes.subarray(at, Math.min(at + step, bytes.length)), last)
+    const ready = out
+    out = []
+    for (let i = 0; i < ready.length; i++) yield ready[i]
+    // The screen's turn (a remote key, a frame) before the next slice.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    if (last) return
+  }
+}
+
 async function* nativeGunzip(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
-  const Stream = (globalThis as { DecompressionStream?: new (format: string) => { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> } }).DecompressionStream
+  const Stream = (globalThis as { DecompressionStream?: NativeStream }).DecompressionStream
   if (!Stream) throw new Error('this browser cannot unpack gzip')
   const stream = new Stream('gzip')
   const writer = stream.writable.getWriter()
@@ -77,8 +110,6 @@ async function* nativeGunzip(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
     if (value) yield value
   }
 }
-
-type BytesResponse = HttpResponse & { bytes?(): Promise<Uint8Array> }
 
 export class ExtraGuide {
   constructor(private readonly http: Http, private readonly store: KeyValue) {}
@@ -122,11 +153,7 @@ export class ExtraGuide {
     const kept = await orNull(() => this.store.get<GuideFile>(this.keyOf(f)))
     if (kept && Date.now() - kept.checkedAt < 6 * 3600_000) return kept
     try {
-      const res = (await this.http.get(f.url, kept ? { headers: { 'If-Modified-Since': httpDate(kept.checkedAt) } } : {})) as BytesResponse
-      if (!res.bytes) {
-        res.close()
-        return kept
-      }
+      const res = await this.http.get(f.url, kept ? { binary: true, headers: { 'If-Modified-Since': httpDate(kept.checkedAt) } } : { binary: true })
       const bytes = await res.bytes()
       const file: GuideFile = { bytes, checkedAt: Date.now() }
       await orNull(() => this.store.set(this.keyOf(f), file))
