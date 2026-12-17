@@ -10,7 +10,7 @@ import type { LiveSport } from './LiveSport'
 import type { Prefs } from '../Prefs'
 import type { LiveChannel } from '../LiveChannels'
 import { Driver, EventState, Moment, MomentKind, SportEvent } from './Model'
-import { hm } from '../../player/Timeline'
+import { hm } from '../../player/TimelineClock'
 
 const HOUR = 3_600_000
 

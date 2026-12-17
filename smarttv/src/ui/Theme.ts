@@ -17,4 +17,15 @@ export function alpha(colour: string, a: number): string {
   throw new Error(`alpha(): cannot read the colour "${colour}"`)
 }
 
+/**
+ * `Color(0xFFE50914)`: a colour written the Android way (alpha, red, green, blue in one number), as a
+ * CSS colour. The data layer keeps such numbers as they are in Kotlin (a streaming service's colour).
+ */
+export function argb(colour: number): string {
+  const a = Math.floor(colour / 0x1000000) % 256
+  const rgb = colour % 0x1000000
+  if (a === 255) return '#' + ('000000' + rgb.toString(16)).slice(-6)
+  return `rgba(${Math.floor(rgb / 0x10000)}, ${Math.floor(rgb / 0x100) % 256}, ${rgb % 256}, ${round(a / 255)})`
+}
+
 const round = (a: number): string => String(Math.round(Math.min(1, Math.max(0, a)) * 1000) / 1000)

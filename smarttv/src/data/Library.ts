@@ -12,7 +12,7 @@
  *    sums of Float are not the same in another order, and equal scores keep the order they come in.
  */
 import { t } from '../ui/Texts'
-import { duration } from '../ui/components/Basics'
+import { duration } from '../ui/Format'
 import { Genre, Service } from '../core/Taxonomy'
 import { f32, maskHas } from '../core/Kt'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'

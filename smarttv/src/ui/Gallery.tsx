@@ -38,9 +38,13 @@ import {
   useRingHost,
   WithPivot,
   duration,
-  type Card,
-  type HomeRow,
+  Card,
+  HomeRow,
+  KIND_SERIES,
+  Service,
 } from './Components'
+import { TitleQuery } from '../data/Catalog'
+import { WhatsNew } from '../data/NewEpisodes'
 import { TitleOrLogo } from './HeroArt'
 import css from './Gallery.module.css'
 
@@ -90,60 +94,70 @@ function logoPicture(n: number): string {
   return svg(300, 100, '<text x="0" y="80" font-family="Georgia" font-style="italic" font-weight="700" font-size="76" fill="#f5e6c8">Logo ' + n + '</text>')
 }
 
-function makeCard(n: number, extra: Partial<Card> = {}): Card {
-  const kind = n % 3 === 0 ? 1 : 0
+/** What a row of the gallery wants different on its tiles. */
+interface CardExtra {
+  wideImage?: string | null
+  progress?: number | null
+  label?: string | null
+}
+
+function makeCard(n: number, extra: CardExtra = {}): Card {
+  // One in six is new (added yesterday, from this year), one in thirteen a series with a new season.
+  const fresh = n % 6 === 1
+  const newSeason = n % 13 === 2
+  const kind = n % 3 === 0 || newSeason ? KIND_SERIES : 0
+  const key = 'k' + n
+  if (newSeason) {
+    const seasons = new Set<string>()
+    WhatsNew.seasons.forEach((k) => seasons.add(k))
+    seasons.add(key)
+    WhatsNew.seasons = seasons
+  }
   // Some tiles have key art, some a backdrop with a logo laid on it, some no wide picture at all,
   // and one in eleven no poster: every way a tile can look.
   const look = n % 4
-  return {
-    key: 'k' + n,
+  return new Card(
+    key,
     kind,
-    title: 'Title number ' + n + (n % 5 === 0 ? ' with a rather long name that runs on' : ''),
-    year: 2020 + (n % 7),
-    poster: n % 11 === 10 ? null : posterPicture(n),
-    backdrop: look === 1 ? widePicture(n, false) : null,
-    keyArt: look === 0 ? widePicture(n, true) : look === 1 ? '' : null,
-    logo: look === 1 ? logoPicture(n) : '',
-    newBadge: n % 6 === 1 ? 'NEW' : n % 13 === 2 ? 'NEW SEASON' : null,
-    rating: 6 + (n % 4) * 0.7,
-    plot: 'What it is about, in a few lines.',
-    ...extra,
-  }
+    'Title number ' + n + (n % 5 === 0 ? ' with a rather long name that runs on' : ''),
+    fresh ? new Date().getFullYear() : 2020 + (n % 7),
+    n % 11 === 10 ? null : posterPicture(n),
+    look === 1 ? widePicture(n, false) : null,
+    6 + (n % 4) * 0.7,
+    0,
+    0,
+    0,
+    0,
+    fresh ? Math.floor(Date.now() / 1000) - 86400 : 0,
+    'What it is about, in a few lines.',
+    extra.progress ?? null,
+    extra.label ?? null,
+    extra.wideImage ?? null,
+    look === 1 ? logoPicture(n) : '',
+    look === 0 ? widePicture(n, true) : look === 1 ? '' : null,
+  )
 }
 
-function cards(from: number, count: number, extra?: (n: number) => Partial<Card>): Card[] {
+function cards(from: number, count: number, extra?: (n: number) => CardExtra): Card[] {
   const out: Card[] = []
   for (let n = from; n < from + count; n++) out.push(makeCard(n, extra ? extra(n) : {}))
   return out
 }
 
-const SERVICES = [
-  { name: 'S1', label: 'Service One', color: '#c0392b' },
-  { name: 'S2', label: 'Service Two', color: '#1f6feb' },
-  { name: 'S3', label: 'Service Three', color: '#0f9d58' },
-  { name: 'S4', label: 'Four', color: '#8e44ad' },
-  { name: 'S5', label: 'Service Five', color: '#d35400' },
-  { name: 'S6', label: 'Six', color: '#16a085' },
-]
-
 function makeRows(): HomeRow[] {
+  const continueCards = cards(100, 12, (n) => ({
+    wideImage: widePicture(n, false),
+    progress: n % 4 === 0 ? 1 : n % 4 === 1 ? 0.42 : n % 4 === 2 ? 0.01 : null,
+    label: n % 2 === 0 ? 'S2 E' + (n % 9) : null,
+  }))
   return [
-    {
-      id: 'continue',
-      title: 'Continue watching',
-      style: RowStyle.WIDE,
-      cards: cards(100, 12, (n) => ({
-        wideImage: widePicture(n, false),
-        progress: n % 4 === 0 ? 1 : n % 4 === 1 ? 0.42 : n % 4 === 2 ? 0.01 : null,
-        label: n % 2 === 0 ? 'S2 E' + (n % 9) : null,
-      })),
-    },
-    { id: 'top10-movies', title: 'Top 10 movies this week', style: RowStyle.TOP, cards: cards(200, 10) },
-    { id: 'popular', title: 'Popular right now (40 titles, loops)', cards: cards(1, 40), more: {} },
-    { id: 'short', title: 'A short row (6 titles, does not loop)', cards: cards(300, 6) },
-    { id: 'services', title: 'Choose your streaming service', style: RowStyle.SERVICES, cards: [], services: SERVICES },
-    { id: 'genre-action', title: 'Action (45 titles)', cards: cards(400, 45), more: {} },
-    { id: 'new-movies', title: 'Recently added (no New badges)', cards: cards(500, 20) },
+    new HomeRow('continue', 'Continue watching', continueCards, RowStyle.WIDE),
+    new HomeRow('top10-movies', 'Top 10 movies this week', cards(200, 10), RowStyle.TOP),
+    new HomeRow('popular', 'Popular right now (40 titles, loops)', cards(1, 40), RowStyle.POSTER, [], new TitleQuery()),
+    new HomeRow('short', 'A short row (6 titles, does not loop)', cards(300, 6)),
+    new HomeRow('services', 'Choose your streaming service', [], RowStyle.SERVICES, Service.entries.slice(0, 6)),
+    new HomeRow('genre-action', 'Action (45 titles)', cards(400, 45), RowStyle.POSTER, [], new TitleQuery()),
+    new HomeRow('new-movies', 'Recently added (no New badges)', cards(500, 20)),
   ]
 }
 

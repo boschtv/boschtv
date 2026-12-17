@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 import { Scope } from '../kit/scope'
 import { Texts } from '../ui/Texts'
@@ -12,8 +12,7 @@ import { Notices } from './Notices'
 import { MemoryStorage, Prefs } from './Prefs'
 import { Profiles } from './Profiles'
 import { Reminders } from './Reminders'
-
-vi.mock('../player/Timeline', () => ({ hm: (ms: number) => 'at ' + ms }))
+import { hm } from '../player/TimelineClock'
 
 beforeAll(() => Texts.init('en'))
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms))
@@ -42,13 +41,14 @@ describe('Reminders', () => {
   it('brings a reminder up when it is due, tells the notices, and does not bring it back once done', async () => {
     const { library, reminders, notices, scope } = await make()
     await tick()
-    await library.toggleReminder(airing('0/npo1', Date.now() + 30_000))
+    const start = Date.now() + 30_000
+    await library.toggleReminder(airing('0/npo1', start))
     reminders.start()
     await tick()
     const due = reminders.due.value!
     expect(due.reminder.title).toBe('Journaal')
     expect(due.channel.name).toBe('NPO 1')
-    expect(notices.list.value.map((n) => [n.title, n.line, n.family])).toEqual([['Journaal', expect.stringContaining('NPO 1 · at '), '0/npo1']])
+    expect(notices.list.value.map((n) => [n.title, n.line, n.family])).toEqual([['Journaal', 'NPO 1 · ' + hm(start), '0/npo1']])
     reminders.done()
     expect(reminders.due.value).toBeNull()
     await tick()

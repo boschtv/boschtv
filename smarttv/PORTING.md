@@ -54,6 +54,74 @@ services): use `bit(n)`, `maskOr`, `maskAnd` and `maskHas` from `src/core/Kt.ts`
 2^53. Masks that fit in 31 bits are the only ones where plain `|` is safe. Never write a BigInt (`0n`):
 a 2018 TV cannot read the file at all.
 
+## Screens
+
+A composable becomes a component with the same name. Its parameters become one props object with the
+Kotlin parameter names and the same defaults, so a call reads the same in both languages:
+
+    @Composable fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false)
+    export function DetailScreen(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
+
+(`key` and `ref` are React's own words: a parameter called `key` is `key_`.) A `modifier` parameter is
+left out, or becomes `className` / `style` when a caller really passes one.
+
+| Kotlin / Compose | Here |
+| --- | --- |
+| `val c = rememberContainer()` | `const c = useContainer()` (from `ui/Components`) |
+| `LocalContext.current`, a `ctx` parameter | dropped: `Playback.title(ctx, key)` is `Playback.title(key)` |
+| `Text(text, style = MaterialTheme.typography.titleMedium, color = Ink.Soft)` | `<span className="text-titleMedium">` with the colour in the CSS module (`color: var(--ink-soft)`) |
+| `Box`, `Row`, `Column`, `Spacer`, `Arrangement.spacedBy(8.dp)` | `<div>` with flexbox in the CSS module; margins instead of `gap` |
+| `AsyncImage` | `<Art>` (a title's picture) or `<Image>` from `kit/Image` |
+| `LazyRow`, `LazyColumn`, `LazyVerticalGrid`, `rememberLazyListState()` | the same names from `kit/lazy`; `CardRow` and friends from `ui/Components` |
+| `AnimatedVisibility(visible, enter = fadeIn(tween(260)), exit = fadeOut(tween(180)))` | `<AnimatedVisibility visible enter={260} exit={180}>` from `kit/anim` |
+| `Crossfade(tab, animationSpec = tween(180))` | `<Crossfade targetState={tab} ms={180}>` from `kit/anim` |
+| `animateFloatAsState`, `animateDpAsState` | a CSS transition on `transform` or `opacity` |
+| `CompositionLocalProvider(LocalX provides x)` | a React context with the same name |
+| `key(a, b) { Main(…) }` | `<Main key={a + '/' + b} … />` |
+| an `enum class` or `sealed interface` of a screen | a `KEnum` subclass (`core/Kt`) or a union of classes; never numbers |
+| a state class: `class VodUi { var panel by mutableStateOf(…) }`, `ui.panel = x` | `class VodUi { readonly panel = new MutableStateFlow(…) }`, `ui.panel.value = x`; a component reads it with `useFlow(ui.panel)` |
+
+Each screen has one CSS module next to it (`Home.tsx` + `Home.module.css`). Sizes, colours and timings are
+the Kotlin numbers, with the Kotlin line they come from findable by name. A screen never talks to the
+network or the database itself: it asks the container, as the Kotlin screen does.
+
+## Activities
+
+The browsing app is one activity and every player is another one that opens over it, as on Android
+(`src/kit/activity.tsx`). The classes port line by line:
+
+| Kotlin | Here |
+| --- | --- |
+| `class PlayerActivity : ComponentActivity()` | `class PlayerActivity extends Activity<PlayerIntent>` |
+| `override fun onCreate(…) { setContent { … } }` | `override onCreate() { this.setContent(() => <VodScreen … />) }` |
+| `onStart`, `onStop`, `onResume`, `onPause`, `onDestroy`, `onNewIntent` | the same |
+| `override fun dispatchKeyEvent(event): Boolean` | the same; `super.dispatchKeyEvent(event)` passes the key on to the screen |
+| `intent.getStringExtra(Playback.KEY)` | `this.intent.key` |
+| `Intent(ctx, X::class.java).putExtra(KEY, a)` + `startActivity` | `startActivity(X, { key: a })` |
+| `finish()`, `isFinishing`, `isDestroyed`, `lifecycleScope` | the same |
+| `LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { }` | `useLifecycleEventEffect('ON_RESUME', () => …)` |
+| `(application as App).container` | `App.container` |
+
+What an activity is opened with is one typed object (`PlayerIntent`), declared in the activity's file:
+each extra is a field, named after its constant in lower camel case (`REPLAY_START` is `replayStart`).
+The activity in front has the remote and Back; the ones underneath are stopped and stay as they were.
+
+## What only Android has
+
+Not ported, because a TV web app has no such thing. Where the Kotlin code calls one of these, the line
+is left out with a short note.
+
+| Android | Why not here |
+| --- | --- |
+| `system/Updater`, `UpdateWorker`, the update window and the dot on Settings | the TV's store (or a new package) brings a new version |
+| `system/WatchNext` | only Google TV has a "Continue watching" row on its home screen |
+| `setup/SetupServer`, the QR code on the login screen | a web app cannot serve a page to a phone |
+| `SyncWorker` (WorkManager) | a timer while the app is open: `AppContainer.scheduleSync()` |
+| voice search (`RecognizerIntent`), links from the launcher | each TV has its own way; none is wired yet |
+| `player/FrameRateMatch` | the TV matches the frame rate itself |
+| `SoundRoute` and the FFmpeg audio decoder (Bluetooth, Dolby) | the TV decodes and routes sound itself |
+| `GlowTint`'s and the hero's reading of pixels | works only for pictures the server lets a page read (TMDB's); others fall back to the plain look |
+
 ## Sizes
 
 Android TV draws 1080p at 2 pixels per dp. The app is drawn on a fixed 1920 × 1080 stage that is scaled
@@ -72,6 +140,18 @@ on those TVs and they cannot be translated. `npm run lint:compat` checks this.
 Animate only `transform` and `opacity`. Lists draw only the tiles near the selection. A step of the
 remote must not re-render a screen: the focused element gets `data-focused` (groups `data-has-focus`),
 so style focus in CSS.
+
+## Which folder may import which
+
+    core/      rules about text and catalogs      imports core and kit
+    data/      everything the app knows           imports core, kit, data, platform
+    kit/       Compose and coroutine idioms       imports kit
+    platform/  what differs per TV                imports kit and player/engine
+    player/, ui/, MainActivity                    import anything
+
+Nothing in `core/`, `data/` or `App.ts` imports a file with a screen in it (`.tsx`) or React. A screen
+that needs data asks the container; data never asks a screen. Text helpers both sides need live in a
+plain `.ts` file (`ui/Texts.ts`, `ui/Format.ts`, `player/TimelineClock.ts`). `npm run lint:layers` checks this.
 
 ## Focus
 
@@ -93,4 +173,6 @@ same change is made here.
     npm run dev         in a browser, with the keyboard as the remote
     npm test            unit tests
     npm run typecheck
+    npm run lint        old-TV check (lint:compat) and the folder rule (lint:layers)
     npm run build       dist/<platform>/
+    npm run e2e         the built app in a real browser, driven with the remote's keys

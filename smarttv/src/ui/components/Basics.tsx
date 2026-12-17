@@ -4,7 +4,8 @@
  *
  * Focus is styled in CSS (`[data-focused]`), so a step of the remote re-renders none of these.
  */
-import { type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
+import { App, type AppContainer } from '../../App'
 import { Cancel, type FocusProps, type FocusRequester } from '../../kit/focus/engine'
 import { Focusable } from '../../kit/focus/react'
 import { Image, type ContentScale } from '../../kit/Image'
@@ -17,6 +18,15 @@ import { DP } from '../../kit/stage'
 import { SymIcon, type Sym } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
+
+/** A container of its own for a test or the gallery, instead of the app's. */
+export const LocalContainer = createContext<AppContainer | null>(null)
+
+/** `rememberContainer()`: one of everything the app knows (src/App.ts). Every screen gets its data here. */
+export function useContainer(): AppContainer {
+  const given = useContext(LocalContainer)
+  return given !== null ? given : App.container
+}
 
 /** Corner of tiles and buttons: rounder than it was, closer to how current TV apps look. */
 export const CORNER = 14
@@ -393,11 +403,7 @@ export function MetaLine(p: { parts: ReadonlyArray<string | null | undefined>; c
   return <div className={css.metaLine + (p.className ? ' ' + p.className : '')}>{out}</div>
 }
 
-export function duration(secs: number): string {
-  if (secs <= 0) return ''
-  if (secs >= 3600) return t('duration_hm', Math.floor(secs / 3600), Math.floor((secs % 3600) / 60))
-  return t('duration_m', Math.floor(secs / 60))
-}
+export { duration } from '../Format'
 
 /**
  * One entry in a menu bar (the top bar, and the bar inside a streaming service). The page you are on is

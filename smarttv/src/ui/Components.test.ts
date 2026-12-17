@@ -17,6 +17,7 @@ import {
   SCROLL_MS,
   sized,
   wideArtUrls,
+  Card,
 } from './Components'
 import { Cancel } from '../kit/focus/engine'
 
@@ -113,11 +114,12 @@ describe('artwork', () => {
   })
 
   it('wide tiles: key art first, else another backdrop with the logo, else nothing', () => {
-    const base = { key: 'a', kind: 0, title: 'A', year: 2020, poster: 'p', backdrop: null }
-    expect(wideArtUrls({ ...base, keyArt: 'k' })).toEqual(['k', null])
-    expect(wideArtUrls({ ...base, keyArt: '', altBackdrop: 'alt', backdrop: 'b', logo: 'l' })).toEqual(['alt', 'l'])
-    expect(wideArtUrls({ ...base, keyArt: null, backdrop: 'b', logo: '' })).toEqual(['b', null])
-    expect(wideArtUrls(base)).toBe(null)
+    const card = (f: { backdrop?: string | null; logo?: string | null; keyArt?: string | null; altBackdrop?: string | null }) =>
+      new Card('a', 0, 'A', 2020, 'p', f.backdrop ?? null, 0, 0, 0, 0, 0, 0, null, null, null, null, f.logo ?? null, f.keyArt ?? null, f.altBackdrop ?? null)
+    expect(wideArtUrls(card({ keyArt: 'k' }))).toEqual(['k', null])
+    expect(wideArtUrls(card({ keyArt: '', altBackdrop: 'alt', backdrop: 'b', logo: 'l' }))).toEqual(['alt', 'l'])
+    expect(wideArtUrls(card({ keyArt: null, backdrop: 'b', logo: '' }))).toEqual(['b', null])
+    expect(wideArtUrls(card({}))).toBe(null)
   })
 
   it('pictureFades maps the screen-wide stops onto the picture box', () => {

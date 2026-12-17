@@ -13,6 +13,8 @@
     "test:watch": "vitest",
     "package": "node scripts/package.mjs",
     "lint:compat": "node scripts/lint-compat.mjs",
+    "lint:layers": "node scripts/lint-layers.mjs",
+    "lint": "node scripts/lint-compat.mjs && node scripts/lint-layers.mjs",
     "e2e": "playwright test"
   },
   "browserslist": [

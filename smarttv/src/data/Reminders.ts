@@ -6,7 +6,7 @@
  */
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
 import { orNull, type Scope } from '../kit/scope'
-import { hm } from '../player/Timeline'
+import { hm } from '../player/TimelineClock'
 import type { ReminderEntity } from './db/LiveUser'
 import type { LiveChannel, LiveChannels } from './LiveChannels'
 import type { LiveLibrary } from './LiveLibrary'

@@ -10,7 +10,7 @@ test('opens from file:// and the remote moves over the tiles', async ({ page }) 
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await page.goto(INDEX)
+  await page.goto(INDEX + '#sandbox')
 
   const focused = () => page.locator('[data-focused]')
   await expect(focused()).toHaveText('1.1')
@@ -41,5 +41,17 @@ test('opens from file:// and the remote moves over the tiles', async ({ page }) 
   // The app's own font is in use, loaded from the build's own files.
   const geist = await page.evaluate(() => document.fonts.check("600 30px 'Geist'"))
   expect(geist).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('the app itself starts from file://: the container opens and the first screen is drawn', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.goto(INDEX)
+  // Whatever the first screen is (login on a TV without a subscription), it is inside an activity.
+  await expect(page.locator('[data-activity]').first()).toBeVisible()
   expect(errors).toEqual([])
 })

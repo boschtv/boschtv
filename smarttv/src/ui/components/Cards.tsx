@@ -13,6 +13,7 @@ import { DP } from '../../kit/stage'
 import { CardMenu } from '../CardMenu'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
+import { argb } from '../Theme'
 import css from '../Components.module.css'
 import { Art, CORNER, sized, Tile } from './Basics'
 import type { Card, Service } from './types'
@@ -282,8 +283,8 @@ export const ServiceCard = memo(function ServiceCard(p: { service: Service; logo
       ring={false}
       shape={27}
       focusRing={27}
-      color={s.color}
-      focusedColor={s.color}
+      color={argb(s.color)}
+      focusedColor={argb(s.color)}
       focus={p.focus}
       className={css.serviceCard}
     >

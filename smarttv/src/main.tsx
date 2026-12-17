@@ -2,13 +2,15 @@ import './gen/fonts.css'
 import './gen/theme.css'
 import './global.css'
 import { createRoot } from 'react-dom/client'
+import { App } from './App'
+import { ActivityHost, activities, startActivity } from './kit/activity'
 import { FocusRoot } from './kit/focus/react'
 import { setKeyMap } from './kit/keys'
-import { Sandbox } from './kit/Sandbox'
+import { orDefault } from './kit/scope'
 import { fitStage } from './kit/stage'
-import { Lab } from './player/Lab'
+import { MainActivity } from './MainActivity'
 import { platform } from './platform'
-import { Gallery } from './ui/Gallery'
+import type { Device } from './platform/Platform'
 import { Texts } from './ui/Texts'
 
 async function main(): Promise<void> {
@@ -17,10 +19,29 @@ async function main(): Promise<void> {
   setKeyMap(platform.keys)
   Texts.init()
   await platform.init()
-  // Development screens, until the real ones are in: #gallery (components), #player-lab (video).
+
+  // One part or one screen on its own (#gallery, #bench/detail, ...): see workbench.tsx.
   const hash = window.location.hash
-  const screen = hash === '#gallery' ? <Gallery /> : hash === '#player-lab' ? <Lab /> : <Sandbox />
-  createRoot(stage).render(<FocusRoot>{screen}</FocusRoot>)
+  if (hash.length > 1) {
+    const { workbench } = await import('./workbench')
+    if (await workbench(stage, hash)) return
+  }
+
+  // Application.onCreate(): one of everything, before the first screen is drawn.
+  const unknown: Device = { model: '', os: '', uhd: false, hdr: false }
+  await App.onCreate({ device: await orDefault(unknown, () => platform.device()) })
+
+  // The app in one page: MainActivity, and the players that open over it.
+  createRoot(stage).render(
+    <FocusRoot>
+      <ActivityHost />
+    </FocusRoot>,
+  )
+  // Back on the first screen leaves the app, as on Android.
+  activities.onEmpty = () => platform.exit()
+  // Another app or the TV's home screen in front: the screens stop, as Android's do.
+  platform.onVisibility((visible) => activities.setVisible(visible))
+  startActivity(MainActivity, {})
 }
 
 void main()

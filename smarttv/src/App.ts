@@ -1,0 +1,400 @@
+/**
+ * App.kt: one of everything ([AppContainer]) and what happens when the app starts ([App.onCreate]).
+ *
+ * What is different from Android, each time because a TV web app has no such thing:
+ *  - The databases answer a moment later (IndexedDB), so the container is made with
+ *    `await AppContainer.create()` before the first screen is drawn. Android blocks for that read.
+ *  - No WatchNext (the Google TV home row), no Updater (the TV's store or a new package brings a new
+ *    version) and no phone-login server. Where App.kt calls them there is a one-line note.
+ *  - SyncWorker, the job that updates the catalog every eight hours, is a timer here ([scheduleSync]):
+ *    it runs only while the app is open. A TV keeps an app in the background for days, so it still runs.
+ *  - `restart()` saves what is not on disk yet and loads the page again.
+ *  - Every alert also goes in the list of notifications (App.onCreate): that needs the texts of
+ *    ui/Alerts, so it is wired in main.tsx. Nothing in this file may import from ui/: every screen
+ *    imports this file.
+ */
+import { BuildConfig } from './BuildConfig'
+import { MutableStateFlow } from './kit/flow'
+import { Http } from './kit/http'
+import { openIdb, type Idb } from './kit/idb'
+import { orDefault, orNull, Scope } from './kit/scope'
+import { Catalog, Enricher } from './data/Catalog'
+import { AppDatabase } from './data/db/AppDatabase'
+import { UserDatabase } from './data/db/UserDatabase'
+import { Epg } from './data/Epg'
+import { ExtraGuide } from './data/ExtraGuide'
+import { HomeCache } from './data/HomeCache'
+import { IdbKeyValue, type KeyValue } from './data/KeyValue'
+import { Library } from './data/Library'
+import { LiveArt } from './data/LiveArt'
+import { LiveChannels } from './data/LiveChannels'
+import { LiveLibrary } from './data/LiveLibrary'
+import { LiveSearch } from './data/LiveSearch'
+import { Notices } from './data/Notices'
+import { OnlineSubtitles, SUBTITLE_STORES } from './data/OnlineSubtitles'
+import { Prefetch } from './data/Prefetch'
+import { Prefs } from './data/Prefs'
+import { Profiles } from './data/Profiles'
+import { Recommender, type HomeRow } from './data/Recommender'
+import { Reminders } from './data/Reminders'
+import { SkipTimes } from './data/SkipTimes'
+import { SleepTimer } from './data/SleepTimer'
+import { Espn } from './data/sport/Espn'
+import { LiveSport } from './data/sport/LiveSport'
+import { MatchAlerts } from './data/sport/MatchAlerts'
+import { CATALOG_FORMAT, SyncFailed, SyncManager } from './data/Sync'
+import { Trends } from './data/Trends'
+import { catalogUpdate, CatalogUpdate, Watching } from './data/Watching'
+import { IOException, XtreamClient, type Source } from './data/xtream/Xtream'
+import { dayTime } from './player/TimelineClock'
+import type { Device } from './platform/Platform'
+
+/** What a test (or main.tsx) hands in instead of the real thing. Everything left out is made here. */
+export interface ContainerOptions {
+  prefs?: Prefs
+  db?: AppDatabase
+  user?: UserDatabase
+  http?: Http
+  /** Small things the app keeps for itself: the home rows of the last visit, the free guide's downloads. */
+  store?: KeyValue
+  /** Where downloaded subtitle files are kept. */
+  subtitleFiles?: Idb
+  /** What this TV is and can show. */
+  device?: Device
+  /** Starts the app again on the page it opens with. */
+  reload?: () => void
+}
+
+const HOUR = 3600_000
+
+/** Manual dependency container: one of everything, reachable through [App]. */
+export class AppContainer {
+  readonly scope = new Scope()
+
+  /** True while the login screen is up to add another subscription next to the one in use. */
+  readonly adding = new MutableStateFlow(false)
+
+  readonly client: XtreamClient
+  readonly catalog: Catalog
+  readonly profiles: Profiles
+  readonly library: Library
+  readonly trends: Trends
+  readonly recommender: Recommender
+  readonly homeCache: HomeCache
+  /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
+  readonly homeRows = new Map<string, HomeRow[]>()
+  readonly epg: Epg
+  readonly live: LiveChannels
+  readonly liveLibrary: LiveLibrary
+  readonly liveArt: LiveArt
+  readonly sport: LiveSport
+  readonly alerts: MatchAlerts
+  readonly notices: Notices
+  readonly reminders: Reminders
+  readonly sync: SyncManager
+  readonly enricher: Enricher
+  readonly prefetch: Prefetch
+  // WatchNext (the Continue watching row on the Google TV home screen) and Updater: Android only.
+  readonly skips: SkipTimes
+  readonly onlineSubs: OnlineSubtitles
+  readonly sleep = new SleepTimer()
+
+  private search: LiveSearch | null = null
+
+  private constructor(
+    readonly prefs: Prefs,
+    /** Which subscription is in use decides which catalog is opened. */
+    readonly subscription: number,
+    /** The catalog: replaceable. */
+    readonly db: AppDatabase,
+    /** What the people on this TV made themselves: kept through updates, logging out and another provider. */
+    readonly user: UserDatabase,
+    readonly http: Http,
+    readonly device: Device,
+    store: KeyValue,
+    subtitleFiles: Idb,
+    private readonly reload: () => void,
+  ) {
+    this.client = new XtreamClient(http)
+    this.catalog = new Catalog(db, this.client, prefs)
+    this.profiles = new Profiles(user, prefs, this.scope)
+    this.library = new Library(user, db.channels(), this.catalog, this.profiles)
+    this.trends = new Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
+    this.recommender = new Recommender(this.catalog, this.library, this.trends, this.scope)
+    this.homeCache = new HomeCache(store)
+    this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(episodes)
+    this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store))
+    // A TV app is drawn at 1080p also on a 4K panel, so the page cannot see what the panel can show: the TV says.
+    this.live = new LiveChannels(db, user, prefs, () => (device.uhd ? 3840 : 1920))
+    this.liveLibrary = new LiveLibrary(user, this.profiles)
+    this.liveArt = new LiveArt(this.catalog, this.trends)
+    this.sport = new LiveSport(new Espn(http), db, this.live, prefs)
+    this.alerts = new MatchAlerts(this.sport, prefs, this.scope)
+    this.alerts.airingName = async (family, start) => {
+      const airings = await db.channels().airings(start, start + 1, 0, 0, 4000)
+      const it = airings.find((a) => a.family === family && a.start === start)
+      return it ? `${it.title} · ${it.channelName} · ${dayTime(start)}` : null
+    }
+    this.notices = new Notices(prefs, this.scope)
+    this.reminders = new Reminders(this.liveLibrary, this.live, this.scope, this.notices)
+    this.sync = new SyncManager(db, this.client, prefs, () => {
+      this.catalog.invalidate()
+      this.live.invalidate()
+    })
+    this.enricher = new Enricher(db, this.catalog)
+    this.prefetch = new Prefetch(this.scope, db, this.catalog, this.trends)
+    this.skips = new SkipTimes(http, BuildConfig.TMDB_TOKEN)
+    this.onlineSubs = new OnlineSubtitles(http, subtitleFiles, store, BuildConfig.OPENSUBTITLES_KEY, `BoschTV v${BuildConfig.VERSION_NAME}`)
+
+    // Another profile starts watching: its own rows everywhere.
+    let watching: number | null = this.profiles.active.value ? this.profiles.active.value.id : null
+    this.profiles.active.subscribe((p) => {
+      if (!p || p.id === watching) return
+      const first = watching === null
+      watching = p.id
+      if (!first) this.library.changed()
+    })
+  }
+
+  /** Opens what is kept on the TV and makes one of everything. */
+  static async create(opts: ContainerOptions = {}): Promise<AppContainer> {
+    const prefs = opts.prefs ?? new Prefs()
+    // Which subscription is in use decides which catalog is opened: one small read before anything is shown.
+    const subscription = await prefs.activeSubscriptionNow()
+    const [db, user, store, subtitleFiles] = await Promise.all([
+      opts.db ?? AppDatabase.create(subscription),
+      opts.user ?? UserDatabase.create(),
+      opts.store ?? IdbKeyValue.open(),
+      opts.subtitleFiles ?? openIdb({ name: 'boschtv-subtitles', version: 1, stores: SUBTITLE_STORES }),
+    ])
+    // The full film list is tens of MB: three minutes without news from the server before giving up.
+    const http = opts.http ?? new Http({ timeoutMs: 180_000, retryOnConnectionFailure: true })
+    const device = opts.device ?? { model: '', os: '', uhd: false, hdr: false }
+    const reload = opts.reload ?? (() => window.location.reload())
+    return new AppContainer(prefs, subscription, db, user, http, device, store, subtitleFiles, reload)
+  }
+
+  get liveSearch(): LiveSearch {
+    if (!this.search) this.search = new LiveSearch(this.db, this.live, this.sport)
+    return this.search
+  }
+
+  /**
+   * Logging out ends the subscription on this TV, nothing else. The provider's catalog goes (another
+   * provider numbers its films, episodes and channels differently); profiles, history, My List, thumbs
+   * and favourite channels stay and line up again with the next catalog.
+   */
+  async logout(): Promise<void> {
+    const next = await this.prefs.logout()
+    await orNull(() => this.db.clearAllTables())
+    this.catalog.invalidate()
+    this.live.invalidate()
+    this.sync.version.value++
+    // Another saved subscription takes over, with its own catalog.
+    if (next !== null) await this.restart()
+  }
+
+  /** Forgets a saved subscription that is not in use, and the catalog that was built for it. */
+  async forget(id: number): Promise<void> {
+    if (id === this.subscription) return
+    await this.prefs.removeSubscription(id)
+    await orNull(() => AppDatabase.deleteDatabase(id))
+  }
+
+  /** Goes on with subscription [id]: the app starts again on that subscription's catalog. */
+  async switchTo(id: number): Promise<void> {
+    if (id === this.subscription) return
+    await this.prefs.activate(id)
+    await this.restart()
+  }
+
+  /** Checks a new login and, when it works, switches to it. Throws with a readable message when it does not. */
+  async addSubscription(src: Source): Promise<void> {
+    const account = await this.client.account(src)
+    if (!account.active) throw new IOException(account.message)
+    const id = await this.prefs.addSubscription(src)
+    this.adding.value = false
+    if (id !== this.subscription) await this.switchTo(id)
+  }
+
+  private async restart(): Promise<void> {
+    // What changed last is saved a moment later by itself; a reload would cut that off.
+    await orNull(() => Promise.all([this.db.flush(), this.user.flush()]))
+    this.reload()
+  }
+
+  /**
+   * The free guide for your country ([ExtraGuide]): every few hours and after a catalog update ([force]),
+   * also while something plays. It is one small file and it is what gives the Live TV page its pictures,
+   * its film and series rows and four days ahead, so it never waits for the provider's.
+   */
+  async refreshFreeGuide(force: boolean = false): Promise<void> {
+    if (!force && Date.now() - (await this.prefs.lastFreeGuide()) < 6 * HOUR) return
+    await this.prefs.markFreeGuide()
+    const stored = await orDefault(0, async () => this.epg.fillExtra(await this.prefs.contentNow(), false))
+    // Not reached (no network): try again in an hour rather than in six.
+    if (stored === 0) await this.prefs.markFreeGuide(Date.now() - 5 * HOUR)
+    else {
+      // New pictures and kinds: the Live TV page rebuilds.
+      this.live.invalidate()
+      this.sync.version.value++
+    }
+  }
+
+  /** The provider's whole programme guide, twice a day at most: it is one large download. Stops when something starts playing. */
+  async refreshGuide(): Promise<void> {
+    if (Date.now() - (await this.prefs.lastGuide()) < 12 * HOUR) return
+    await Watching.awaitIdle()
+    await this.prefs.markGuide() // also when it fails: a provider without a guide file is not asked again and again
+    try {
+      await this.epg.fillAll(true)
+    } catch (e) {
+      if (e instanceof Watching.Started) await this.prefs.unmarkGuide() // cut off, not failed: due again
+      throw e
+    }
+  }
+
+  /**
+   * Refresh on launch when the catalog is older than a few hours; never blocks the UI. Only what has to
+   * happen before anything can be shown (no catalog yet, or asked for in Settings) starts straight away.
+   * Everything else waits a minute after the app opens and until nothing plays. A catalog update that
+   * has started is finished, in the background: since only what changed is written it is mostly a
+   * download, and starting it over would only cost more. Descriptions, pictures and details do not wait
+   * for it. The timer ([scheduleSync]) follows the same rule.
+   */
+  refreshIfStale(force: boolean = false): Scope {
+    return this.scope.launch(async (s) => {
+      // (Android checks for a new version of the app here.)
+      s.launch(async () => {
+        await orNull(() => this.trends.loadLogos())
+      })
+      const src = await this.prefs.sourceNow()
+      if (!src.isConfigured) return
+      if (force || (await this.catalog.isEmpty())) {
+        // Asked for in Settings: its progress shows on every screen. A first catalog has its own screen.
+        if ((await this.sync.sync(src, force)).isSuccess) await orNull(() => this.library.refreshNextUp())
+      } else {
+        await s.delay(Watching.START_GRACE_MS) // the app just opened: most likely something is about to be chosen
+        // The free guide is one small file and may come in while something plays: it should not wait behind
+        // a catalog update that waits for the TV to be idle (someone watching all evening would never get it).
+        s.launch(() => this.refreshFreeGuide())
+        // Decided after the wait: an update that ran meanwhile (another start, the timer) counts.
+        let plan = await this.catalogUpdate()
+        if (plan === CatalogUpdate.LATER) {
+          await Watching.awaitIdle()
+          plan = await this.catalogUpdate()
+        }
+        if (plan !== CatalogUpdate.NOT_DUE) {
+          if ((await this.sync.sync(src)).isSuccess) await orNull(() => this.library.refreshNextUp())
+        }
+      }
+      this.refreshExtras(force)
+    })
+  }
+
+  /** Trending lists, the guide, details and TMDB lookups: each waits while something plays. */
+  private refreshExtras(force: boolean): Scope {
+    return this.scope.launch(async (s) => {
+      s.launch(() => this.refreshFreeGuide(force))
+      await Watching.awaitIdle()
+      // New trending lists: tell the screens to rebuild their rows.
+      if (await orDefault(false, () => this.trends.refresh(force))) this.sync.version.value++
+      s.launch(async () => {
+        await orNull(() => this.refreshGuide()) // a large download: nothing else waits for it
+      })
+      s.launch(async () => {
+        await orNull(() => this.enricher.run(200))
+      })
+      // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
+      s.launch(async () => {
+        let batches = 0
+        const done = await orDefault(0, () =>
+          this.trends.lookUp(4000, async () => {
+            if (++batches === 1) this.sync.version.value++
+          }),
+        )
+        if (done > 0 && batches > 1) this.sync.version.value++
+      })
+    })
+  }
+
+  /**
+   * Whether the catalog should be updated now ([catalogUpdate] in data/Watching). Ignoring that the app
+   * just opened: the caller waited for that already, or ([syncWork]) asks with [startGrace].
+   */
+  async catalogUpdate(startGrace: boolean = false): Promise<CatalogUpdate> {
+    return catalogUpdate(
+      Date.now() - (await this.prefs.lastSyncNow()),
+      (await this.prefs.catalogFormat()) !== CATALOG_FORMAT,
+      await this.prefs.syncUnfinished(),
+      Watching.active,
+      startGrace && Watching.justOpened(),
+    )
+  }
+
+  /**
+   * SyncWorker.doWork(): one run of the eight-hourly job. True: done until the next run. False: not now
+   * (something plays, the app just came to the screen, or the update failed), try again a little later.
+   */
+  async syncWork(attempt: number = 0): Promise<boolean> {
+    const src = await this.prefs.sourceNow()
+    if (!src.isConfigured) return true
+    // The TV just woke up and the app came to the screen, or something plays: not now. A timer that ran out
+    // during standby fires the moment the TV is switched on, which is exactly when the app is opened.
+    const plan = await this.catalogUpdate(true)
+    if (plan === CatalogUpdate.LATER) return false
+    const busy = Watching.active || Watching.justOpened()
+    let ok = true
+    if (plan !== CatalogUpdate.NOT_DUE) {
+      // Once started it is finished, also when something starts playing meanwhile: see refreshIfStale.
+      ok = (await this.sync.sync(src)).isSuccess
+      if (ok) await orNull(() => this.library.refreshNextUp())
+    }
+    // The rest downloads too: only while nothing plays and the app did not just open; otherwise the
+    // next run or app start does it.
+    if (ok && !busy && !Watching.active) {
+      await orNull(() => this.trends.refresh())
+      await orNull(() => this.refreshGuide())
+      await orNull(() => this.refreshFreeGuide())
+      await orNull(() => this.enricher.run(150))
+      await orNull(() => this.trends.lookUp(3000))
+    }
+    return ok || (this.sync.state.value instanceof SyncFailed && attempt > 2)
+  }
+
+  /**
+   * SyncWorker.schedule(): every eight hours, and when a run says "not now" again a quarter of an hour
+   * later, then half an hour, and so on (WorkManager's linear back-off).
+   */
+  scheduleSync(): Scope {
+    return this.scope.launch(async (s) => {
+      for (;;) {
+        await s.delay(8 * HOUR)
+        let attempt = 0
+        while (!(await orDefault(true, () => this.syncWork(attempt)))) {
+          attempt++
+          await s.delay(attempt * 15 * 60_000)
+        }
+      }
+    })
+  }
+}
+
+/** Android's Application object: where the one container lives. */
+export const App = {
+  container: undefined as unknown as AppContainer,
+
+  /**
+   * Application.onCreate(): makes the container and starts what runs for as long as the app does.
+   * (Texts.init() and the list of notifications are in main.tsx: see the note at the top of this file.)
+   */
+  async onCreate(opts: ContainerOptions = {}): Promise<AppContainer> {
+    const c = await AppContainer.create(opts)
+    App.container = c
+    c.scheduleSync()
+    c.alerts.start()
+    c.reminders.start()
+    c.notices.start()
+    return c
+  },
+}
