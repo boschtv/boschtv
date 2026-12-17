@@ -1144,7 +1144,7 @@ fun CardRow(
             ringW = if (widen) FOCUS_WIDE_W else tileW) { ring ->
         // The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles
         // whose pictures are only asked for when they come on screen.
-        FetchAhead(ring, row, wide, widen || allWide)
+        FetchAhead(ring, row, wide, widen || allWide, loops)
         // The poster of a Top 10 tile stops at the ring; its numeral stands left of it.
         WithPivot(if (top) EDGE + RANK_INSET else EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
@@ -1217,7 +1217,7 @@ fun CardRow(
 
 /** Reads where the ring is by itself, so the row around it is not rebuilt on every step. */
 @Composable
-private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: Boolean = false) {
+private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: Boolean = false, loops: Boolean = true) {
     val ctx = LocalContext.current
     val prefetch = rememberContainer().prefetch
     val glow = LocalLook.current.glow
@@ -1237,7 +1237,8 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: B
         // picture the moment the ring reaches it. In the rows above and below too, where the ring would land.
         if (widen) {
             val need = ArrayList<String>()
-            for (step in if (ring.focused) -2..8 else 0..1) {
+            // Behind the ring too: going back left, those tiles turn wide again.
+            for (step in if (ring.focused) -BEHIND..8 else 0..1) {
                 val c = cardAt(step)
                 if (c.keyArt == null) prefetch.needArt(c.key, soon = true)
                 val urls = wideArtUrls(c) ?: continue
@@ -1247,12 +1248,15 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: B
             WideWarm.hold(ctx, ring, need)
         }
         if (!ring.focused) return@LaunchedEffect
-        for (step in -2..AHEAD) {
+        // Left of the ring as well as right of it: memory lets go of the tiles you passed a while ago, and
+        // going back left they came on screen empty.
+        for (step in -BEHIND..AHEAD) {
             if (step == 0) continue
+            // A row with ends does not go round: nothing past its first or last tile.
+            if (!loops && ring.pos + step !in 0 until n) continue
             val c = cardAt(step)
             // The glow's colour for the tiles either side, so it is there when the ring lands.
-            if (glow && step <= 4) GlowTint.prepare(ctx, if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster)
-            if (step < 0) continue
+            if (glow && step in -2..4) GlowTint.prepare(ctx, if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster)
             val url = if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster
             Warm.picture(ctx, sized(url, if (wide) "w500" else "w342"))
         }
@@ -1261,6 +1265,8 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: B
 
 /** How many tiles ahead of the selection a row fetches pictures for. */
 private const val AHEAD = 12
+/** And how many behind it, for going back left. */
+private const val BEHIND = 5
 
 /** How many times an endless row repeats its cards: far more than anyone scrolls right in one go. */
 private const val LOOP_ROUNDS = 2000
