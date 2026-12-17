@@ -311,7 +311,10 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             val i = list.indexOfFirst { it.id == id }
             list.getOrNull(i)?.let { r ->
                 rowAt[r.id] = at
-                r.items.drop(at + 1).take(if (r.posters) 10 else 6).forEach { warmTile(ctx, r, it) }
+                // Right of the tile you are on, and left of it: going back left needs them just the same.
+                val reach = if (r.posters) 10 else 6
+                r.items.drop(at + 1).take(reach).forEach { warmTile(ctx, r, it) }
+                r.items.subList((at - reach).coerceAtLeast(0), at.coerceIn(0, r.items.size)).forEach { warmTile(ctx, r, it) }
             }
             for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(list.size - 1)) if (j != i) {
                 val r = list[j]
