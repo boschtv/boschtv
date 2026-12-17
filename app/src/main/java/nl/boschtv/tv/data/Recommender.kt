@@ -21,19 +21,22 @@ import kotlin.math.exp
 
 enum class RowStyle { POSTER, WIDE, SERVICES, TOP }
 
+/** How the id of a film series row starts ("col-1241"). */
+const val FILM_SERIES = "col-"
+
 /** About this many tiles of a row are on screen before you scroll it. */
 const val ROW_IN_VIEW = 7
 
 /**
  * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
  * row. It stays in every row it belongs to, but a title already in view in an earlier row moves back past
- * the first [ROW_IN_VIEW] tiles of the later ones. Continue watching, My List and the Top 10s keep their
- * own order: there the place means something.
+ * the first [ROW_IN_VIEW] tiles of the later ones. Continue watching, My List, the Top 10s and film series
+ * keep their own order: there the place means something.
  */
 fun spreadOut(rows: List<HomeRow>, inView: Int = ROW_IN_VIEW): List<HomeRow> {
     val shown = HashSet<String>()
     return rows.map { r ->
-        val fixed = r.style != RowStyle.POSTER || r.id == "mylist"
+        val fixed = r.style != RowStyle.POSTER || r.id == "mylist" || r.id.startsWith(FILM_SERIES)
         val out = if (fixed) r else {
             val (seen, fresh) = r.cards.partition { it.key in shown }
             if (seen.isEmpty()) r else r.copy(cards = fresh.take(inView) + seen + fresh.drop(inView))
@@ -83,6 +86,26 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         return neighbours(lists)
     }
 
+
+    /**
+     * The film series this profile is in the middle of: a film of it was watched and another part is still
+     * to see. One row per series, all its films this line has in order of release, most recently watched
+     * series first. A film TMDB was not asked about yet is asked afterwards, for the next time the rows are built.
+     */
+    private suspend fun filmSeries(taste: Taste): List<HomeRow> {
+        val films = taste.watched.filter { it.startsWith("m:t") }.take(60)
+        val known = trends.knownCollections(films)
+        val missing = films.filter { it !in known }
+        if (missing.isNotEmpty()) scope.launch {
+            for (key in missing.take(8)) { Watching.awaitIdle(); runCatching { trends.collection(key) } }
+        }
+        val series = films.mapNotNull { known[it] }.distinctBy { it.id }.filter { it.name.isNotBlank() }
+        val cards = catalog.byKeys(series.flatMap { it.keys }.distinct())
+        return series.mapNotNull { s ->
+            val parts = s.keys.mapNotNull { cards[it] }.filter { it.key !in taste.disliked }
+            if (parts.size >= 2 && parts.any { it.key !in taste.watched }) HomeRow(FILM_SERIES + s.id, s.name, parts) else null
+        }.take(3)
+    }
 
     /** This week's trending titles and their position, refreshed whenever the home rows are built. */
     @Volatile private var hot: Map<String, Int> = emptyMap()
@@ -172,6 +195,11 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             // The first one right under the recommendations; the others further down, between the general rows.
             because.firstOrNull()?.let { rows += it }
 
+            // Film series you are in the middle of. Not inside a streaming service or the kids tab: a
+            // series is rarely whole there.
+            val collections = if (!hub && kind != KIND_SERIES) filmSeries(taste) else emptyList()
+            collections.firstOrNull()?.let { rows += it }
+
             if (!hub) {
                 val mine = library.myList().filter { kind == null || it.kind == kind }
                 if (mine.isNotEmpty()) rows += HomeRow("mylist", Texts.get(R.string.row_my_list), mine)
@@ -211,6 +239,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             add("year", Texts.get(R.string.row_best_of, now.year), base.copy(year = now.year, sort = Sort.RATING, minRating = 6.5, limit = 40))
 
             rows += because.drop(1)
+            rows += collections.drop(1)
 
             if (!hub) {
                 val services = catalog.services().sortedByDescending { taste.service[it.ordinal] * 2f - it.ordinal * 0.05f }.take(5)
@@ -325,6 +354,13 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             .sortedByDescending { it.second }.take(90)
         val picks = spread(scored, 36, { it.genres }, { it.kind })
         return if (picks.size >= 6) HomeRow("foryou", Texts.get(R.string.row_for_you), picks) else null
+    }
+
+    /** The other films of the film series [key] is part of that this line has, in order of release, with the series' name. */
+    suspend fun filmSeries(key: String): Pair<String, List<Card>>? {
+        val s = trends.collection(key)?.takeIf { it.name.isNotBlank() } ?: return null
+        val cards = catalog.byKeys(s.keys)
+        return (s.name to s.keys.filter { it != key }.mapNotNull { cards[it] }).takeIf { it.second.isNotEmpty() }
     }
 
     /**

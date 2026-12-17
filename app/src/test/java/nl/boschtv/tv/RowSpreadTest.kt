@@ -41,4 +41,9 @@ class RowSpreadTest {
         assertEquals(listOf("a", "d"), rows[2].keys())
         assertEquals(listOf("e", "a"), rows[3].keys())
     }
+
+    @Test fun filmSeriesKeepsItsOrderOfRelease() {
+        val rows = spreadOut(listOf(row("action", "part1", "b"), row("col-10", "part1", "part2", "part3")), inView = 2)
+        assertEquals(listOf("part1", "part2", "part3"), rows[1].keys())
+    }
 }

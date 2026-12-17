@@ -12,9 +12,9 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         TitleEntity::class, EpisodeEntity::class, ChannelEntity::class, ChannelGroupEntity::class,
-        ProgrammeEntity::class, TrendEntity::class,
+        ProgrammeEntity::class, TrendEntity::class, CollectionEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -99,6 +99,11 @@ abstract class AppDatabase : RoomDatabase() {
                     // The year of each episode, for the season list ("Season 5 · 2001"). Filled in when a series is opened.
                     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `episodes` ADD COLUMN `airedYear` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }, object : androidx.room.migration.Migration(17, 18) {
+                    // Film series ("Harry Potter", "John Wick"): which films belong together, asked of TMDB for films you watch.
+                    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `collections` (`titleKey` TEXT NOT NULL, `id` INTEGER NOT NULL, `name` TEXT NOT NULL, `parts` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`titleKey`))")
                     }
                 })
                 .fallbackToDestructiveMigration()

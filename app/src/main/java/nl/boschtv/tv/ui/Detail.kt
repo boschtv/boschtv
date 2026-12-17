@@ -83,6 +83,8 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     var inList by remember(key) { mutableStateOf(false) }
     var liked by remember(key) { mutableStateOf<Boolean?>(null) }
     var similar by remember(key) { mutableStateOf<List<Card>>(emptyList()) }
+    /** The other films of the film series this one is part of, in order of release, under the series' name. */
+    var series by remember(key) { mutableStateOf<Pair<String, List<Card>>?>(null) }
     var trailer by remember(key) { mutableStateOf<String?>(null) }
     var cast by remember(key) { mutableStateOf<List<nl.boschtv.tv.data.Trends.Person>>(emptyList()) }
     var season by remember(key) { mutableIntStateOf(-1) }
@@ -117,6 +119,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         if (c.trends.lookUpOne(key)) title = c.catalog.title(key) ?: title
         episodes = c.catalog.episodes(key)
         loading = false
+        series = runCatching { c.recommender.filmSeries(key) }.getOrNull()
         title?.let { similar = c.recommender.similar(it.toCard()) }
         trailer = runCatching { c.trends.trailer(key) }.getOrNull()
         cast = runCatching { c.trends.cast(key) }.getOrDefault(emptyList())
@@ -346,6 +349,13 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                                 }
                             }
                         }
+                    }
+                }
+            }
+            series?.let { (name, films) ->
+                item("series") {
+                    Box(Modifier.padding(top = 6.dp)) {
+                        CardRow(HomeRow("series", name, films), onFocus = {}, onClick = { nav.openTitle(it.key) })
                     }
                 }
             }

@@ -210,3 +210,10 @@ data class Airing(
 /** Ranked lists from TMDB: "trend" (this week, everything) and "svc:<SERVICE>" (new and popular on a service in NL). */
 @Entity(tableName = "trending", primaryKeys = ["listId", "rank"])
 data class TrendEntity(val listId: String, val rank: Int, val titleKey: String)
+
+/**
+ * The film series a film is part of ("collection" at TMDB): its name, and its films in order of release
+ * as catalog keys, joined by commas. [id] 0: the film stands alone. [at]: when TMDB was asked.
+ */
+@Entity(tableName = "collections")
+data class CollectionEntity(@PrimaryKey val titleKey: String, val id: Long, val name: String, val parts: String, val at: Long)
