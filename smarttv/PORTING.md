@@ -106,6 +106,41 @@ What an activity is opened with is one typed object (`PlayerIntent`), declared i
 each extra is a field, named after its constant in lower camel case (`REPLAY_START` is `replayStart`).
 The activity in front has the remote and Back; the ones underneath are stopped and stay as they were.
 
+## Pointer and wheel
+
+The Android app only knows the remote. A TV app also meets LG's pointer remote, and on a laptop a mouse
+and a trackpad. `src/kit/focus` handles all of it; a screen writes nothing for it, as long as it keeps
+to these rules.
+
+- Pointing at a tile selects it **where it lies**. Nothing slides to it: if a row slid the tile to its
+  usual place, another tile would come to lie under the pointer, take the selection and slide in turn.
+  `focusEngine.byPointer` is true while such a move is announced. `LazyRow`, `LazyColumn`, the grid and
+  `VerticalScroll` already leave their scroll alone then. **Anything else that scrolls when the remote
+  lands somewhere (`focusEngine.onMove`) must return early when `focusEngine.byPointer` is set.**
+- The pointer names the very tile: a group's `enter` or `exit` rule that sends the remote to another
+  tile (a row that lands on the tile it was on before) is passed over. A rule that answers `Cancel`
+  (a panel that holds the remote in) still holds.
+- A pointer that rests does nothing, also when the page moves under it. Only a real movement counts.
+- A click is OK on the tile clicked.
+- The wheel (a mouse, a trackpad, LG's remote) presses the arrow keys: up and down from row to row,
+  sideways along a row, at the pace of a held arrow. So it follows every focus rule of the screen.
+- A row with one fixed ring (`CardRow`) moves its ring to the pointed tile (`RingRowState.at`), and back
+  to its own place at the next arrow step.
+
+`e2e/pointer.spec.ts` checks these on the gallery.
+
+## Small things the kit has
+
+- `src/kit/scroll.tsx`, `VerticalScroll`: Compose's `Column(Modifier.verticalScroll(...))`. Shows the
+  item the remote lands on. For long lists use `LazyColumn`.
+- `overridePendingTransition('fade_in', 'fade_out')` from `src/kit/activity.tsx`, called straight after
+  `startActivity` as on Android: the new activity fades in over the one under it (`Playback.trailer`,
+  `Playback.title`).
+- All fifteen text styles of the Material scale exist as classes (`text-titleSmall`, `text-bodySmall`,
+  `text-headlineSmall`, `text-displaySmall` too: the four the app's own `Typography` leaves at the TV
+  Material default). Use the class; do not write the sizes again in a screen's CSS.
+- A list that gets its items after it was first shown (results, a loaded page) builds them by itself.
+
 ## What only Android has
 
 Not ported, because a TV web app has no such thing. Where the Kotlin code calls one of these, the line
