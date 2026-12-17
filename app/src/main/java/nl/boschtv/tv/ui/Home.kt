@@ -199,6 +199,15 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         if (loaded) { delay(60); runCatching { first.requestFocus() } }
     }
 
+    val heroAhead = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    // The rows below the one you are on: their pictures are fetched before they come up, not as they do.
+    val widen = LocalLook.current.wideFocus
+    LaunchedEffect(rows, lastRow) {
+        val l = rows ?: return@LaunchedEffect
+        val i = l.indexOfFirst { it.id == lastRow }
+        for (r in l.subList((i + 1).coerceAtMost(l.size), (i + 4).coerceAtMost(l.size))) warmRow(ctx, r, widen)
+    }
+
     // The page colour, for the rows to fade the tile left of their ring into.
     val pageTint = remember { mutableStateOf(Ink.Bg) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -227,10 +236,17 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
                                         c.prefetch.want(next.map { it.key })
                                         // Their big picture and logo into the image cache, so they are there when you stop.
-                                        next.forEach { n ->
-                                            (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
-                                            // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-                                            n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+                                        // Not while the ring is still running along the row: these are the largest
+                                        // pictures there are, and decoding one for every tile passed kept the tiles'
+                                        // own pictures waiting.
+                                        heroAhead[0]?.cancel()
+                                        heroAhead[0] = scope.launch {
+                                            delay(120)
+                                            next.forEach { n ->
+                                                (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
+                                                // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+                                                n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+                                            }
                                         }
                                     }
                                 },

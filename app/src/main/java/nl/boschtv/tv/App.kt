@@ -279,6 +279,9 @@ class App : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient {
             container.http.newBuilder().readTimeout(20, TimeUnit.SECONDS)
+                // Its own queue, and a wider one than the usual five at a time per server: nearly every picture
+                // comes from one server, and a tile on screen waited behind the ones fetched ahead.
+                .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 32; maxRequestsPerHost = 12 })
                 .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build()) }
                 .build()
         }

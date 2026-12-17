@@ -302,6 +302,16 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     // The tile a programme's page (or a match's versions) was opened from: Back returns to it, not to a neighbour.
     var focusedRow by remember { mutableStateOf<String?>(null) }
     var focusedIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The pictures of the tiles further along the row you are on, and of the first tiles of the rows below it,
+    // are fetched before they come on screen, not as they do. Read as a flow: the page is not built again per move.
+    LaunchedEffect(list) {
+        snapshotFlow { focusedRow to focusedIndex }.collect { (id, at) ->
+            val i = list.indexOfFirst { it.id == id }
+            list.getOrNull(i)?.let { r -> r.items.drop(at + 1).take(if (r.posters) 10 else 6).forEach { warmTile(ctx, r, it) } }
+            for (r in list.subList((i + 1).coerceAtMost(list.size), (i + 4).coerceAtMost(list.size)))
+                r.items.take(if (r.posters) 8 else 5).forEach { warmTile(ctx, r, it) }
+        }
+    }
     val restore = remember { FocusRequester() }
     var restoreTo by remember { mutableStateOf<Pair<String, String>?>(null) }
     val overlay = actions != null || versionsOf != null || menuOf != null
@@ -772,6 +782,15 @@ fun languageName(code: String?): String? = code?.let {
 private fun Crest(url: String?, size: Int) {
     if (url != null) AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp))
     else Box(Modifier.size(size.dp))
+}
+
+/** The picture [item]'s tile shows, into memory: asked for exactly as [FilmPoster] and [LiveTile] ask for it. */
+private fun warmTile(ctx: android.content.Context, row: LiveRowData, item: LiveItem) {
+    when {
+        row.posters && item is ProgrammeTile -> item.art?.poster?.let { Warm.picture(ctx, it) } ?: GuideImages.warm(ctx, item.a.image, wide = false, width = 480)
+        item is ChannelTile -> GuideImages.warm(ctx, item.now?.image, wide = true, width = 640)
+        item is ProgrammeTile -> GuideImages.warm(ctx, item.a.image, wide = true, width = 640)
+    }
 }
 
 @Composable
