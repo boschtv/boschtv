@@ -1,0 +1,313 @@
+// @vitest-environment jsdom
+import { act, createElement as h, useState, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { focusEngine, FocusRequester, type FocusProps, type FocusState } from './engine'
+import { FocusGroup, FocusRoot, Focusable, useFocusRequester, useFocusState, useFocusNode } from './react'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let root: Root
+let host: HTMLElement
+
+beforeEach(() => {
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  focusEngine.clearFocus()
+  focusEngine.resetKeys()
+})
+
+const mount = (node: ReactNode) => act(() => root.render(node))
+
+/** jsdom has no layout: this gives an element a rectangle. */
+const at = (left: number, top: number, w = 100, h2 = 100) => (el: HTMLElement | null) => {
+  if (el) el.getBoundingClientRect = () => ({ left, top, right: left + w, bottom: top + h2, width: w, height: h2, x: left, y: top, toJSON() {} }) as DOMRect
+}
+
+const q = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLElement
+
+describe('Focusable', () => {
+  it('attaches its requester when drawn and detaches it when removed', () => {
+    const req = new FocusRequester()
+    mount(h(Focusable, { 'data-testid': 'a', focus: { requester: req }, elementRef: at(0, 0) }))
+    expect(req.nodes.length).toBe(1)
+    mount(h('div'))
+    expect(req.nodes.length).toBe(0)
+  })
+
+  it('takes several requesters, nulls ignored, and follows a changed one', () => {
+    const r1 = new FocusRequester()
+    const r2 = new FocusRequester()
+    mount(h(Focusable, { focus: { requester: [r1, null, r2] }, elementRef: at(0, 0) }))
+    expect([r1.nodes.length, r2.nodes.length]).toEqual([1, 1])
+    mount(h(Focusable, { focus: { requester: r2 }, elementRef: at(0, 0) }))
+    expect([r1.nodes.length, r2.nodes.length]).toEqual([0, 1])
+  })
+
+  it('requestFocus puts data-focused on the element, and moving away takes it off', () => {
+    const r1 = new FocusRequester()
+    const r2 = new FocusRequester()
+    mount(
+      h(
+        'div',
+        null,
+        h(Focusable, { 'data-testid': 'a', focus: { requester: r1 }, elementRef: at(0, 0) }),
+        h(Focusable, { 'data-testid': 'b', focus: { requester: r2 }, elementRef: at(200, 0) }),
+      ),
+    )
+    act(() => void r1.requestFocus())
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
+    expect(q('b').hasAttribute('data-focused')).toBe(false)
+    act(() => void r2.requestFocus())
+    expect(q('a').hasAttribute('data-focused')).toBe(false)
+    expect(q('b').hasAttribute('data-focused')).toBe(true)
+  })
+
+  it('a step of the remote re-renders nothing', () => {
+    let renders = 0
+    const req = new FocusRequester()
+    const req2 = new FocusRequester()
+    function Tile(props: { req: FocusRequester; id: string; x: number }) {
+      renders++
+      return h(Focusable, { 'data-testid': props.id, focus: { requester: props.req }, elementRef: at(props.x, 0) })
+    }
+    mount(h(FocusGroup, { 'data-testid': 'g' }, h(Tile, { req, id: 'a', x: 0 }), h(Tile, { req: req2, id: 'b', x: 200 })))
+    const before = renders
+    act(() => void req.requestFocus())
+    act(() => void focusEngine.moveFocus('right'))
+    act(() => void focusEngine.moveFocus('left'))
+    expect(renders).toBe(before)
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
+  })
+
+  it('a group with the remote inside has data-has-focus, and loses it when the remote leaves', () => {
+    const inside = new FocusRequester()
+    const outside = new FocusRequester()
+    mount(
+      h(
+        'div',
+        null,
+        h(FocusGroup, { 'data-testid': 'g', elementRef: at(0, 0, 300, 100) }, h(Focusable, { 'data-testid': 'a', focus: { requester: inside }, elementRef: at(0, 0) })),
+        h(Focusable, { 'data-testid': 'b', focus: { requester: outside }, elementRef: at(500, 0) }),
+      ),
+    )
+    act(() => void inside.requestFocus())
+    expect(q('g').hasAttribute('data-has-focus')).toBe(true)
+    expect(q('g').hasAttribute('data-focused')).toBe(false)
+    act(() => void outside.requestFocus())
+    expect(q('g').hasAttribute('data-has-focus')).toBe(false)
+  })
+
+  it('a function as children re-renders with the focus state', () => {
+    const req = new FocusRequester()
+    mount(h(Focusable, { focus: { requester: req }, elementRef: at(0, 0), children: (s: FocusState) => h('span', { 'data-testid': 'label' }, s.isFocused ? 'on' : 'off') }))
+    expect(q('label').textContent).toBe('off')
+    act(() => void req.requestFocus())
+    expect(q('label').textContent).toBe('on')
+  })
+
+  it('useFocusState follows the node', () => {
+    const req = new FocusRequester()
+    function Probe() {
+      const node = useFocusNode(false, { requester: req })
+      const s = useFocusState(node)
+      return h('div', { 'data-testid': 'p', ref: at(0, 0) }, String(s.isFocused) + String(s.hasFocus))
+    }
+    mount(h(Probe))
+    expect(q('p').textContent).toBe('falsefalse')
+    act(() => void req.requestFocus())
+    expect(q('p').textContent).toBe('truetrue')
+  })
+
+  it('onFocused fires when the remote lands, together with the caller\'s own onFocusChanged', () => {
+    const req = new FocusRequester()
+    const onFocused = vi.fn()
+    const changed = vi.fn()
+    mount(h(Focusable, { focus: { requester: req, onFocusChanged: changed }, onFocused, elementRef: at(0, 0) }))
+    act(() => void req.requestFocus())
+    expect(onFocused).toHaveBeenCalledTimes(1)
+    expect(changed).toHaveBeenCalledWith({ isFocused: true, hasFocus: true })
+    focusEngine.clearFocus()
+    expect(onFocused).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses the newest props and handlers after a re-render without re-attaching', () => {
+    const req = new FocusRequester()
+    const first = vi.fn()
+    const second = vi.fn()
+    mount(h(Focusable, { focus: { requester: req }, onClick: first, elementRef: at(0, 0) }))
+    act(() => void req.requestFocus())
+    mount(h(Focusable, { focus: { requester: req }, onClick: second, elementRef: at(0, 0) }))
+    act(() => {
+      focusEngine.dispatchKey({ key: 'DPAD_CENTER' as never, action: 'down', repeatCount: 0, eventTime: 0, keyCode: 13, native: null })
+      focusEngine.dispatchKey({ key: 'DPAD_CENTER' as never, action: 'up', repeatCount: 0, eventTime: 0, keyCode: 13, native: null })
+    })
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
+  it('a mouse over it focuses it, a click clicks', () => {
+    const onClick = vi.fn()
+    mount(h(Focusable, { 'data-testid': 'a', onClick, elementRef: at(0, 0) }))
+    act(() => {
+      q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    })
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
+    act(() => q('a').click())
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('removing the focused tile leaves the remote nowhere', () => {
+    const req = new FocusRequester()
+    mount(h(Focusable, { focus: { requester: req }, elementRef: at(0, 0) }))
+    act(() => void req.requestFocus())
+    expect(focusEngine.active).not.toBeNull()
+    mount(h('div'))
+    expect(focusEngine.active).toBeNull()
+  })
+})
+
+describe('FocusGroup gate', () => {
+  function layout(open: boolean, extra: FocusProps = {}) {
+    return h(
+      'div',
+      null,
+      h(Focusable, { 'data-testid': 'a', focus: { requester: a }, elementRef: at(0, 0) }),
+      h(FocusGroup, { 'data-testid': 'g', gate: open, focus: extra, elementRef: at(200, 0, 100, 100) }, h(Focusable, { 'data-testid': 'g1', focus: { requester: g1 }, elementRef: at(200, 0) })),
+      h(Focusable, { 'data-testid': 'b', focus: { requester: b }, elementRef: at(400, 0) }),
+    )
+  }
+  const a = new FocusRequester()
+  const g1 = new FocusRequester()
+  const b = new FocusRequester()
+
+  it('while closed the remote cannot come in, an arrow goes past the group', () => {
+    mount(layout(false))
+    act(() => void a.requestFocus())
+    act(() => void focusEngine.moveFocus('right'))
+    expect(q('b').hasAttribute('data-focused')).toBe(true)
+    expect(q('g1').hasAttribute('data-focused')).toBe(false)
+    expect(g1.requestFocus()).toBe(false)
+  })
+
+  it('while open the remote goes in', () => {
+    mount(layout(true))
+    act(() => void a.requestFocus())
+    act(() => void focusEngine.moveFocus('right'))
+    expect(q('g1').hasAttribute('data-focused')).toBe(true)
+  })
+
+  it('opening later lets it in; open still honours the group\'s own enter', () => {
+    mount(layout(false))
+    expect(g1.requestFocus()).toBe(false)
+    const own = vi.fn(() => undefined)
+    mount(layout(true, { enter: own }))
+    expect(g1.requestFocus()).toBe(true)
+    expect(own).toHaveBeenCalled()
+  })
+
+  it('a group without gate is always open', () => {
+    mount(h(FocusGroup, { elementRef: at(0, 0) }, h(Focusable, { focus: { requester: g1 }, elementRef: at(0, 0) })))
+    expect(g1.requestFocus()).toBe(true)
+  })
+})
+
+describe('FocusRoot', () => {
+  function key(type: 'keydown' | 'keyup', keyCode: number, target: EventTarget = window) {
+    const e = new KeyboardEvent(type, { keyCode, cancelable: true, bubbles: true } as KeyboardEventInit)
+    act(() => void target.dispatchEvent(e))
+    return e
+  }
+
+  it('turns the keyboard into remote keys: arrows move, OK clicks', () => {
+    const onClick = vi.fn()
+    const a = new FocusRequester()
+    const b = new FocusRequester()
+    mount(
+      h(
+        FocusRoot,
+        null,
+        h(Focusable, { 'data-testid': 'a', focus: { requester: a }, elementRef: at(0, 0) }),
+        h(Focusable, { 'data-testid': 'b', focus: { requester: b }, onClick, elementRef: at(200, 0) }),
+      ),
+    )
+    act(() => void a.requestFocus())
+    const e = key('keydown', 39)
+    expect(e.defaultPrevented).toBe(true)
+    key('keyup', 39)
+    expect(q('b').hasAttribute('data-focused')).toBe(true)
+    key('keydown', 13)
+    expect(onClick).not.toHaveBeenCalled()
+    key('keyup', 13)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('a held key counts repeats (the same keydown again is repeat 1)', () => {
+    const seen: number[] = []
+    const a = new FocusRequester()
+    mount(h(FocusRoot, null, h(Focusable, { focus: { requester: a, onKey: (e) => (e.action === 'down' && seen.push(e.repeatCount), false) }, elementRef: at(0, 0) })))
+    act(() => void a.requestFocus())
+    key('keydown', 77)
+    key('keydown', 77)
+    key('keydown', 77)
+    key('keyup', 77)
+    key('keydown', 77)
+    expect(seen).toEqual([0, 1, 2, 0])
+  })
+
+  it('leaves letters to a text field being typed in, but still gives the app Back', () => {
+    const onKey = vi.fn(() => false)
+    const a = new FocusRequester()
+    mount(h(FocusRoot, null, h(Focusable, { focus: { requester: a, onKey }, elementRef: at(0, 0) }), h('input', { 'data-testid': 'in' })))
+    act(() => void a.requestFocus())
+    const input = q('in') as HTMLInputElement
+    input.focus()
+    const e = new KeyboardEvent('keydown', { keyCode: 65, key: 'a', cancelable: true, bubbles: true } as KeyboardEventInit)
+    act(() => void input.dispatchEvent(e))
+    expect(onKey).not.toHaveBeenCalled()
+    const back = new KeyboardEvent('keydown', { keyCode: 27, key: 'Escape', cancelable: true, bubbles: true } as KeyboardEventInit)
+    act(() => void input.dispatchEvent(back))
+    expect(onKey).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops listening when removed', () => {
+    const onKey = vi.fn(() => false)
+    const a = new FocusRequester()
+    mount(h(FocusRoot, null, h(Focusable, { focus: { requester: a, onKey }, elementRef: at(0, 0) })))
+    act(() => void a.requestFocus())
+    mount(h('div'))
+    key('keydown', 77)
+    expect(onKey).not.toHaveBeenCalled()
+  })
+
+  it('a window blur forgets half-finished presses', () => {
+    const onClick = vi.fn()
+    const a = new FocusRequester()
+    mount(h(FocusRoot, null, h(Focusable, { focus: { requester: a }, onClick, elementRef: at(0, 0) })))
+    act(() => void a.requestFocus())
+    key('keydown', 13)
+    act(() => void window.dispatchEvent(new Event('blur')))
+    key('keyup', 13)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('state kept by the component', () => {
+  it('useFocusRequester gives the same requester on every drawing', () => {
+    const seen: FocusRequester[] = []
+    function C() {
+      seen.push(useFocusRequester())
+      const [, set] = useState(0)
+      return h('button', { onClick: () => set((n) => n + 1) })
+    }
+    mount(h(C))
+    act(() => host.querySelector('button')!.click())
+    expect(seen.length).toBeGreaterThan(1)
+    expect(new Set(seen).size).toBe(1)
+  })
+})

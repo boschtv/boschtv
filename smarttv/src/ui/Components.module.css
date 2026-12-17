@@ -1,0 +1,851 @@
+/* ui/Components.kt. Every focus look is here, on [data-focused] / [data-has-focus]: a step of the remote
+   only changes attributes. Only transform and opacity are animated.
+   Surface (tv-material3) scales in 300 ms on focus and back in 500 ms, cubic-bezier(0, 0, 0.2, 1). */
+
+.oneLine {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clamp3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+.center {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- Tile: a clickable Surface ------------------------------------------------------------- */
+
+.tile {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: var(--shape);
+  color: #c3c8e0;
+}
+
+.tile[data-focused] {
+  color: var(--focused-content, #f2f5fc);
+}
+
+.scales {
+  transition: transform 500ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.scales[data-focused] {
+  transform: scale(var(--scale));
+  transition-duration: 300ms;
+}
+
+/* The picture area: clipped to the tile's corners, in the tile's colour. */
+.surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--shape);
+  background: var(--color, #15143f);
+}
+
+.tile[data-focused] > .surface {
+  background: var(--focused-color, #1f1e5a);
+}
+
+/* Tile(ring = true): a 2.5 dp near-white border inside the shape while focused. */
+.tileBorder[data-focused] > .surface::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border: 2.5dp solid #f2f5fc;
+  border-radius: var(--shape);
+  pointer-events: none;
+}
+
+/* focusRing: 3 dp ring 1.5 dp outside the tile; fades in over 120 ms. */
+.focusRing::after {
+  content: '';
+  position: absolute;
+  left: -4.5dp;
+  top: -4.5dp;
+  right: -4.5dp;
+  bottom: -4.5dp;
+  border: 3dp solid #f2f5fc;
+  border-radius: var(--ring-corner);
+  opacity: 0;
+  transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+}
+
+.focusRing[data-focused]::after {
+  opacity: 1;
+}
+
+/* ---- icons that fill where the remote is --------------------------------------------------- */
+
+.iconPair {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.iconFocused {
+  display: none !important;
+}
+
+[data-focused] .iconFocused {
+  display: block !important;
+}
+
+[data-focused] .iconRest {
+  display: none !important;
+}
+
+/* ---- buttons -------------------------------------------------------------------------------- */
+
+.pill,
+.mainButton {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 14dp;
+  transition: transform 500ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.pill {
+  background: transparent;
+  color: #c3c8e0;
+}
+
+.pill.selected {
+  background: #1f1e5a;
+  color: #f2f5fc;
+}
+
+.pill.primary,
+.mainButton.primary {
+  background: #2979ff;
+  color: #f2f5fc;
+}
+
+.mainButton.wash {
+  background: rgba(255, 255, 255, 0.141);
+  color: #f2f5fc;
+}
+
+/* Focused: near-white with dark text, a soft blue light under it (FocusGlow: Accent 70 %, 10 dp). */
+.pill[data-focused],
+.mainButton[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+  transform: scale(1.03);
+  transition-duration: 300ms;
+  box-shadow: 0 0 10dp rgba(41, 121, 255, 0.7);
+}
+
+.pillRow {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.iconActionColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.iconAction {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #f2f5fc;
+  transition: transform 500ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.washFill {
+  background: rgba(255, 255, 255, 0.141);
+}
+
+.plain {
+  background: transparent;
+}
+
+.active {
+  background: #2979ff;
+}
+
+.iconAction[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+  transition-duration: 300ms;
+}
+
+.iconActionPage[data-focused] {
+  transform: scale(1.06);
+  box-shadow: 0 0 10dp rgba(41, 121, 255, 0.7);
+}
+
+.iconActionBar[data-focused] {
+  transform: scale(1.12);
+}
+
+/* The line underneath: only while the remote is on the button (or pinned). */
+.caption {
+  margin-top: 6dp;
+  white-space: nowrap;
+  color: #c3c8e0;
+  visibility: hidden;
+}
+
+.caption.pinned,
+.iconAction[data-focused] + .caption {
+  visibility: visible;
+}
+
+.iconAction[data-focused] + .caption {
+  color: #f2f5fc;
+}
+
+/* ---- panel lines ---------------------------------------------------------------------------- */
+
+.choiceRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 12dp;
+  border-radius: 10dp;
+  color: #c3c8e0;
+}
+
+.choiceRow.on {
+  color: #f2f5fc;
+}
+
+.choiceRow[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+}
+
+.choiceIcon {
+  width: 20dp;
+  height: 20dp;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.choiceText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.choiceLabel {
+  font-size: 12sp;
+  line-height: 16sp;
+  font-weight: 400;
+}
+
+.on .choiceLabel {
+  font-weight: 600;
+}
+
+.choiceDetail {
+  font-size: 11sp;
+  line-height: 14sp;
+  opacity: 0.7;
+}
+
+.chip {
+  margin-left: 10dp;
+  max-width: 150dp;
+  flex-shrink: 0;
+  border-radius: 6dp;
+  padding: 3dp 8dp;
+  font-size: 11sp;
+  line-height: 13.75sp;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.choiceRow[data-focused] .chip {
+  background: rgba(10, 10, 36, 0.08);
+}
+
+.tick {
+  margin-left: 10dp;
+  color: #7fb0ff;
+  flex-shrink: 0;
+}
+
+.choiceRow[data-focused] .tick {
+  color: #2979ff;
+}
+
+.chevron {
+  margin-left: 6dp;
+  opacity: 0.6;
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+
+/* PanelSwitch: 32 x 18 dp; the knob slides 14 dp (animateDpAsState's default spring, as a curve). */
+.switch {
+  position: relative;
+  margin-left: 10dp;
+  flex-shrink: 0;
+  width: 32dp;
+  height: 18dp;
+  padding: 2dp;
+  border-radius: 9dp;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.choiceRow[data-focused] .switch {
+  background: rgba(10, 10, 36, 0.2);
+}
+
+.switch.switchOn,
+.choiceRow[data-focused] .switch.switchOn {
+  background: #2979ff;
+}
+
+.knob {
+  display: block;
+  width: 14dp;
+  height: 14dp;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 220ms cubic-bezier(0.25, 0.4, 0.1, 1);
+}
+
+.switchOn .knob {
+  transform: translate3d(14dp, 0, 0);
+}
+
+.panelHeader {
+  width: 100%;
+}
+
+.panelHeaderText {
+  padding: 0 12dp 10dp 12dp;
+}
+
+.panelTitle {
+  font-size: 14sp;
+  font-weight: 600;
+  line-height: 18.75sp;
+  color: #f2f5fc;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.panelSubtitle {
+  font-size: 11sp;
+  line-height: 14sp;
+  color: #9096b5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.panelLine {
+  height: 1dp;
+  margin-bottom: 4dp;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.panelSection {
+  font-size: 10sp;
+  letter-spacing: 1.2sp;
+  color: #9096b5;
+  padding: 14dp 0 4dp 14dp;
+}
+
+/* floatingPanel: tinted glass (74 % to 82 %), a faint sheen from the top-left, a bright rim along the top. */
+.floatingPanel {
+  margin: 28dp;
+  border-radius: 22dp;
+  overflow: hidden;
+  border: 1dp solid rgba(255, 255, 255, 0.18);
+  border-top-color: rgba(255, 255, 255, 0.3);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  background-image: linear-gradient(127.9deg, rgba(255, 255, 255, 0.09) 0, rgba(255, 255, 255, 0) 570dp),
+    linear-gradient(to bottom, rgba(21, 21, 60, 0.74), rgba(10, 10, 34, 0.82));
+}
+
+/* ---- artwork and text ------------------------------------------------------------------------ */
+
+.art {
+  width: 100%;
+  height: 100%;
+  background: #15143f;
+}
+
+.artText {
+  width: 100%;
+  height: 100%;
+  padding: 8dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #1f1e5a;
+  color: #c3c8e0;
+}
+
+.dot {
+  display: block;
+  flex-shrink: 0;
+  width: 4dp;
+  height: 4dp;
+  border-radius: 50%;
+  background: #9096b5;
+}
+
+.metaLine {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.metaLine > * + * {
+  margin-left: 8dp;
+}
+
+.metaPart {
+  color: #c3c8e0;
+  white-space: nowrap;
+}
+
+/* ---- NavItem --------------------------------------------------------------------------------- */
+
+.navItem {
+  position: relative;
+  flex-shrink: 0;
+  height: 34dp;
+  border-radius: 14dp;
+  color: #9096b5;
+  transition: transform 500ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.navSelected {
+  color: #ffffff;
+}
+
+.navItem[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+  transform: scale(1.06);
+  transition-duration: 300ms;
+}
+
+.navInner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.navGap {
+  width: 7dp;
+  flex-shrink: 0;
+}
+
+.navDot {
+  width: 7dp;
+  height: 7dp;
+  margin-left: 7dp;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #2979ff;
+}
+
+.underline {
+  position: absolute;
+  bottom: 3dp;
+  left: 50%;
+  height: 3dp;
+  border-radius: 1.5dp;
+  background: #2979ff;
+  transform: translate3d(-50%, 0, 0);
+}
+
+.navItem[data-focused] .underline {
+  display: none;
+}
+
+/* ---- tiles ----------------------------------------------------------------------------------- */
+
+.poster {
+  width: 118dp;
+  height: 177dp;
+}
+
+/* The wide look: the selected tile is 16:9 at the posters' height, at once (no animation, as on Android). */
+.widens[data-focused] {
+  width: 315dp;
+}
+
+.posterArt {
+  width: 100%;
+  height: 100%;
+}
+
+/* A selected tile with a wide picture: the dark tile until its picture is in, never the stretched poster. */
+.widens[data-wide][data-focused] .posterArt {
+  visibility: hidden;
+}
+
+.wideArt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+.widens[data-focused] .wideArt,
+.keyArt .wideArt {
+  visibility: visible;
+}
+
+.keyArt {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #15143f;
+}
+
+.widePic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.widePic[data-loaded] {
+  opacity: 1;
+}
+
+.widePic[data-instant],
+.wideLogo[data-instant] {
+  transition: none;
+}
+
+.wideRest {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.widePic[data-loaded] ~ .wideRest {
+  opacity: 1;
+}
+
+.wideShadeDown {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.851) 100%);
+}
+
+.wideShadeAcross {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 60%);
+}
+
+.wideLogo {
+  position: absolute;
+  left: 12dp;
+  bottom: 12dp;
+  width: calc((100% - 24dp) * 0.55);
+  height: calc((100% - 24dp) * 0.36);
+  object-fit: contain;
+  object-position: left bottom;
+  opacity: 0;
+}
+
+.wideLogo[data-loaded] {
+  opacity: 1;
+}
+
+.newBadge {
+  position: absolute;
+  left: 6dp;
+  top: 6dp;
+  padding: 2dp 6dp;
+  border-radius: 4dp;
+  background: #2979ff;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Top 10: the numeral stands behind the poster's left edge, bright at the top and running out below. */
+.rankTile {
+  position: relative;
+  width: 182dp;
+  height: 177dp;
+}
+
+.rank {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  font-size: 132sp;
+  line-height: 132sp;
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: transparent;
+  background-image: linear-gradient(to bottom, #f2f5fc 0%, rgba(242, 245, 252, 0.8) 55%, rgba(242, 245, 252, 0.12) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transform: translate3d(-2dp, 18dp, 0);
+}
+
+.rankTwo {
+  font-size: 92sp;
+  letter-spacing: -9sp;
+  transform: translate3d(-10dp, 6dp, 0);
+}
+
+.rankPoster {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.wideCard {
+  width: 236dp;
+  display: flex;
+  flex-direction: column;
+}
+
+.wideTile {
+  width: 236dp;
+  height: 133dp;
+}
+
+.wideTitle {
+  padding-top: 10dp;
+  color: #f2f5fc;
+}
+
+.wideLabel {
+  color: #9096b5;
+}
+
+.newWord {
+  color: #7fb0ff;
+  font-weight: 600;
+}
+
+.wideDescription {
+  padding-top: 4dp;
+  color: #c3c8e0;
+}
+
+.dim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.349);
+}
+
+.doneTick {
+  position: absolute;
+  top: 8dp;
+  right: 8dp;
+  width: 28dp;
+  height: 28dp;
+  padding: 1.5dp;
+  border-radius: 50%;
+  border: 1.5dp solid rgba(0, 0, 0, 0.25);
+  background: #2979ff;
+  background-clip: content-box;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progressShade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44dp;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.702));
+}
+
+.progressTrack {
+  position: absolute;
+  left: 10dp;
+  right: 10dp;
+  bottom: 9dp;
+  height: 4dp;
+  border-radius: 2dp;
+  background: rgba(255, 255, 255, 0.349);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 2dp;
+  background: #f2f5fc;
+}
+
+.serviceCard {
+  width: 104dp;
+  height: 104dp;
+}
+
+.serviceInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.serviceName {
+  padding: 8dp;
+  color: #ffffff;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.serviceLogo {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.seeAll {
+  width: 118dp;
+  height: 177dp;
+}
+
+.seeAllText {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre-line;
+}
+
+/* ---- rows ------------------------------------------------------------------------------------ */
+
+.cardRow {
+  width: 100%;
+}
+
+.rowTitle {
+  height: 26dp;
+  padding-left: 48dp;
+  display: flex;
+  align-items: center;
+}
+
+.rowTitleText {
+  font-size: 15sp;
+  font-weight: 700;
+  line-height: 21.25sp;
+  color: #f2f5fc;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ringRow {
+  position: relative;
+  width: 100%;
+}
+
+/* The one ring of a row: moved by the row (transform), 160 ms fast-out-slow-in; fades in 120 ms. */
+.rowRing {
+  position: absolute;
+  left: 0;
+  border: 3dp solid #f2f5fc;
+  border-radius: 18.5dp;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 160ms cubic-bezier(0.4, 0, 0.2, 1), opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ringRow[data-on] > .rowRing {
+  opacity: 1;
+}
+
+/* The tile that slid out to the left of the ring fades into the page colour (set by the page as
+   --page-tint and --page-tint-clear, the same colour at alpha 0); only as tall as the tiles. */
+.rowFade {
+  position: absolute;
+  left: 0;
+  width: 40dp;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(to right, var(--page-tint, #0a0a24), var(--page-tint-clear, rgba(10, 10, 36, 0)));
+  transition: opacity 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.rowFade[data-slid] {
+  opacity: 0.9;
+}
+
+/* RingHostBox: one ring for a grid, inside its moving content. */
+.hostRing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 3dp solid #f2f5fc;
+  border-radius: 18.5dp;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 160ms cubic-bezier(0.4, 0, 0.2, 1), opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hostRing[data-visible] {
+  opacity: 1;
+}

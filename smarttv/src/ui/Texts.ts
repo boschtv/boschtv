@@ -1,0 +1,251 @@
+import { strings, LANGS } from '../gen/strings'
+import type { Lang, PluralKey, Quantity, StringKey } from '../gen/strings'
+
+export type { Lang, PluralKey, StringKey }
+
+/**
+ * The app's texts in the TV's language, for code outside the screens (home rows, status messages,
+ * errors). Screens use `t` too. The texts themselves are in app/src/main/res/values/strings.xml
+ * (English) and res/values-<language>/strings.xml (translations); `npm run gen` turns them into
+ * src/gen/strings.ts.
+ *
+ * The language is chosen the way Android does it: the first language of the TV's list (navigator.languages)
+ * that the app has a translation for; English when there is none. `Texts.init` is called again when
+ * the language changes (Android recreates the screen; here the app calls it and redraws).
+ */
+
+/** The language of a locale tag such as "nl", "nl-NL", "pt_BR": the part before the first - or _. */
+export function languageOf(tag: string): string {
+  return tag.split(/[-_]/)[0].toLowerCase()
+}
+
+/** The first of the tags that the app has a translation for; English when none. */
+export function resolveLanguage(tags: readonly string[]): Lang {
+  for (const tag of tags) {
+    const lang = languageOf(tag)
+    if ((LANGS as readonly string[]).includes(lang)) return lang as Lang
+  }
+  return 'en'
+}
+
+function deviceLanguages(): readonly string[] {
+  const nav = typeof navigator === 'undefined' ? undefined : navigator
+  if (!nav) return []
+  return nav.languages && nav.languages.length ? nav.languages : nav.language ? [nav.language] : []
+}
+
+let current: Lang = resolveLanguage(deviceLanguages())
+
+export const Texts = {
+  /** Picks the language: a tag or a list of tags (the TV's own languages when left out). Returns the language chosen. */
+  init(tags?: string | readonly string[]): Lang {
+    const list = tags === undefined ? deviceLanguages() : typeof tags === 'string' ? [tags] : tags
+    current = resolveLanguage(list)
+    return current
+  },
+  get language(): Lang { return current },
+  get(key: StringKey, ...args: unknown[]): string { return format(current, strings[current].s[key], args) },
+  plural(key: PluralKey, n: number): string { return pluralText(current, key, n) },
+}
+
+/** `stringResource(R.string.x, a)` and `Texts.get(R.string.x, a)`. */
+export function t(key: StringKey, ...args: unknown[]): string {
+  return Texts.get(key, ...args)
+}
+
+/** `pluralStringResource` / `Texts.plural(R.plurals.x, n)`: the text with n in it ("3 titles"). */
+export function plural(key: PluralKey, n: number): string {
+  return Texts.plural(key, n)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Plural rules (CLDR, for whole numbers), written out because Intl.PluralRules is missing on 2018 TVs.
+
+/** Which form of a plural the language uses for the whole number n. */
+export function pluralQuantity(lang: Lang, n: number): Quantity {
+  const i = Math.abs(Math.trunc(n))
+  switch (lang) {
+    case 'en':
+    case 'nl':
+    case 'de':
+    case 'tr':
+      return i === 1 ? 'one' : 'other'
+    case 'fr':
+      // "0 titre", "1 titre", "2 titres"; a whole million and up is "many".
+      if (i === 0 || i === 1) return 'one'
+      return i % 1000000 === 0 ? 'many' : 'other'
+    case 'es':
+      if (i === 1) return 'one'
+      return i !== 0 && i % 1000000 === 0 ? 'many' : 'other'
+  }
+}
+
+export function pluralText(lang: Lang, key: PluralKey, n: number): string {
+  const forms = strings[lang].p[key]
+  const text = forms[pluralQuantity(lang, n)] ?? forms.other
+  return format(lang, text, [n])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Formatting as Java's String.format does it, for what the app's texts use: %s %d %f %x, with
+// an argument index (%1$s), flags (- + 0 , space), width and precision, and %% and %n.
+
+const DECIMAL: Record<Lang, string> = { en: '.', nl: ',', de: ',', fr: ',', es: ',', tr: ',' }
+const GROUP: Record<Lang, string> = { en: ',', nl: '.', de: '.', fr: '\u202f', es: '.', tr: '.' }
+
+function group(digits: string, sep: string): string {
+  return digits.replace(/\B(?=(\d{3})+$)/g, sep)
+}
+
+export function format(lang: Lang, fmt: string, args: readonly unknown[]): string {
+  let next = 0
+  const directive = /%(?:(\d+)\$)?([-#+ 0,(]*)(\d+)?(?:\.(\d+))?([a-zA-Z%])/g
+  return fmt.replace(directive, (whole: string, index: string | undefined, flags: string, width: string | undefined, prec: string | undefined, conv: string) => {
+    if (conv === '%') return '%'
+    if (conv === 'n') return '\n'
+    const at = index !== undefined ? Number(index) - 1 : next++
+    if (at >= args.length) throw new Error(`Format specifier '${whole}' has no argument in "${fmt}"`)
+    const arg = args[at]
+    let body: string
+    switch (conv) {
+      case 's':
+      case 'S': {
+        body = String(arg)
+        if (prec !== undefined) body = body.slice(0, Number(prec))
+        if (conv === 'S') body = body.toUpperCase()
+        break
+      }
+      case 'd': {
+        // Kotlin's Long is a plain number here. A BigInt literal (0n) cannot be used: TVs from before
+        // 2019 stop reading the whole file at one.
+        if (typeof arg !== 'number' || !Number.isInteger(arg)) throw new Error(`%d needs a whole number, got ${String(arg)} in "${fmt}"`)
+        body = signed(arg < 0, String(Math.abs(arg)), flags, lang)
+        break
+      }
+      case 'x':
+      case 'X': {
+        if (typeof arg !== 'number' || !Number.isInteger(arg)) throw new Error(`%${conv} needs a whole number, got ${String(arg)} in "${fmt}"`)
+        body = (arg >>> 0).toString(16)
+        if (conv === 'X') body = body.toUpperCase()
+        break
+      }
+      case 'f': {
+        if (typeof arg !== 'number') throw new Error(`%f needs a number, got ${String(arg)} in "${fmt}"`)
+        const [whole0, frac] = Math.abs(arg).toFixed(prec === undefined ? 6 : Number(prec)).split('.')
+        const w = flags.includes(',') ? group(whole0, GROUP[lang]) : whole0
+        body = signed(arg < 0, w + (frac ? DECIMAL[lang] + frac : ''), flags, lang, true)
+        break
+      }
+      default:
+        throw new Error(`Unsupported format %${conv} in "${fmt}"`)
+    }
+    if (width !== undefined && body.length < Number(width)) {
+      const pad = Number(width) - body.length
+      if (flags.includes('-')) body += ' '.repeat(pad)
+      else if (flags.includes('0') && conv !== 's' && conv !== 'S') {
+        const m = /^[-+ ]?/.exec(body)![0]
+        body = m + '0'.repeat(pad) + body.slice(m.length)
+      } else body = ' '.repeat(pad) + body
+    }
+    return body
+  })
+}
+
+function signed(negative: boolean, magnitude: string, flags: string, lang: Lang, alreadyGrouped = false): string {
+  const digits = !alreadyGrouped && flags.includes(',') ? group(magnitude, GROUP[lang]) : magnitude
+  if (negative) return flags.includes('(') ? `(${digits})` : `-${digits}`
+  if (flags.includes('+')) return `+${digits}`
+  if (flags.includes(' ')) return ` ${digits}`
+  return digits
+}
+
+// ---------------------------------------------------------------------------------------------
+// Names of things, in the TV's language. Kotlin's enum extension functions are plain functions here,
+// and they take the enum's name ("ACTION") so this file does not depend on how core/Taxonomy,
+// core/Language and data/Catalog write their enums. A name that has no text is a compile error.
+
+export type GenreName =
+  | 'ACTION' | 'ADVENTURE' | 'COMEDY' | 'DRAMA' | 'THRILLER' | 'CRIME' | 'ROMANCE' | 'SCIFI' | 'FANTASY'
+  | 'HORROR' | 'MYSTERY' | 'FAMILY' | 'KIDS' | 'ANIMATION' | 'ANIME' | 'DOCUMENTARY' | 'HISTORY' | 'WAR'
+  | 'WESTERN' | 'MUSIC' | 'REALITY' | 'SPORT'
+export type MixName =
+  | 'ROMCOM' | 'ACTION_COMEDY' | 'CRIME_THRILLER' | 'SCIFI_ACTION' | 'ROMANTIC_DRAMA' | 'HORROR_COMEDY'
+  | 'CRIME_DRAMA' | 'WAR_DRAMA' | 'FANTASY_ADVENTURE' | 'FAMILY_ANIMATION' | 'MYSTERY_THRILLER'
+export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP'
+
+/** Genre names as shown, in the TV's language. `Genre.title()` */
+export const genreTitle = (genre: GenreName): string => t(`genre_${genre}`)
+
+/** `Mix.title()` */
+export const mixTitle = (mix: MixName): string => t(`mix_${mix}`)
+
+/** "Comedy, Romance": the first few genres of a title. (Kotlin's takes the mask; this takes the genres of the mask.) */
+export function genreLine(genres: readonly GenreName[], max = 3): string {
+  return genres.slice(0, max).map(genreTitle).join(', ')
+}
+
+const LANGUAGE_KEYS = {
+  DUTCH: 'lang_DUTCH', FLEMISH: 'lang_FLEMISH', ENGLISH: 'lang_ENGLISH', GERMAN: 'lang_GERMAN', FRENCH: 'lang_FRENCH',
+  SPANISH: 'lang_SPANISH', ITALIAN: 'lang_ITALIAN', PORTUGUESE: 'lang_PORTUGUESE', POLISH: 'lang_POLISH',
+  TURKISH: 'lang_TURKISH', ARABIC: 'lang_ARABIC',
+} as const satisfies Record<string, StringKey>
+
+/** Language names as shown; the ones that cannot be chosen keep their English name. `Language.title()` */
+export function languageTitle(language: { name: string; label: string }): string {
+  const key = (LANGUAGE_KEYS as Record<string, StringKey>)[language.name]
+  return key ? t(key) : language.label
+}
+
+/** `Sort.title()` */
+export function sortTitle(sort: SortName): string {
+  switch (sort) {
+    case 'NEW': return t('sort_new')
+    case 'RATING': return t('sort_rating')
+    case 'YEAR': return t('sort_year')
+    case 'AZ': return t('sort_az')
+    case 'TOP': return t('sort_top')
+  }
+}
+
+/** The label of a version that is just another file of the same title: the same as `COPY` in data/Catalog. */
+const COPY = 'copy'
+
+/**
+ * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
+ * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
+ * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ */
+export function versionNames(all: readonly { label: string; desc?: string | null }[], series: boolean): string[] {
+  let copies = 1
+  const seen = new Map<string, number>()
+  return all.map((v, i) => {
+    let name: string
+    if (i === 0) name = series ? t('version_regular') : versionLabel(v.label)
+    else if (v.label !== COPY) name = versionLabel(v.label)
+    else {
+      const named = (v.desc ?? '').split(' ').filter((tok) => tok.trim() !== '').map((tok) => {
+        switch (tok) {
+          case 'en': return t('version_english')
+          case 'multi': return t('version_multi')
+          case 'other': return t('version_other')
+          default: return versionLabel(tok)
+        }
+      }).join(' \u00b7 ')
+      name = named.trim() !== '' ? named : t('version_copy', ++copies)
+    }
+    const n = (seen.get(name) ?? 0) + 1
+    seen.set(name, n)
+    return n > 1 ? `${name} ${n}` : name
+  })
+}
+
+/** Version buttons on a film: stored as short tokens ("en", "dub", "4K"), shown in the TV's language. */
+export function versionLabel(token: string): string {
+  switch (token) {
+    case 'original': case 'Origineel': return t('version_original')
+    case 'en': case 'Engels': case 'Engels gesproken': return t('version_english')
+    case 'dub': case 'Nederlands gesproken': return t('version_dubbed')
+    case 'other': case 'Andere versie': return t('version_other')
+    default: return token // quality names (4K, Dolby Vision, HEVC) read the same everywhere
+  }
+}

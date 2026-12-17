@@ -1,0 +1,109 @@
+// The Kotlin app has no test for LiveSport; this checks how it joins ESPN's events and the guide, with fakes for both.
+import { describe, expect, it, vi } from 'vitest'
+import { ContentPrefs } from '../../core/Taxonomy'
+import type { AppDatabase } from '../db/AppDatabase'
+import type { Airing } from '../db/Entities'
+import type { LiveChannel, LiveChannels } from '../LiveChannels'
+import type { Prefs } from '../Prefs'
+import type { Espn } from './Espn'
+import { EspnParser } from './EspnParser'
+import { at, fixture } from './Fixtures'
+import { LiveSport } from './LiveSport'
+import { EventState, MomentKind } from './Model'
+
+const NOW = at('2026-12-09T20:53:00Z')
+const events = EspnParser.soccer(fixture('champions-league.json'))
+const arsenal = events.find((it) => it.id === '401915367')!
+
+const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive }) as unknown as LiveChannel
+
+function airing(family: string, name: string, title: string, subtitle: string | null, from: string, to: string, id: number = 1): Airing {
+  return { channelId: id, channelName: name, logo: null, family, start: at(from), stop: at(to), title, description: null, subtitle, categories: 'Sport|Voetbal', genres: 0, episode: null, image: null, year: null }
+}
+
+function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial<Espn> } = {}) {
+  const channels = opts.channels ?? [channel('0/ziggo-sport-2', 'Ziggo Sport 2', true), channel('2/tnt-1', 'TNT Sports 1')]
+  const airings = vi.fn(async (_from: number, _to: number, _genres: number, _without: number, _limit: number) =>
+    opts.guide ?? [
+      airing('0/ziggo-sport-2', 'Ziggo Sport 2', 'UEFA Champions League', 'Arsenal - Real Madrid', '2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z', 1),
+      airing('2/tnt-1', 'TNT Sports 1', 'Arsenal / Real Madrid', null, '2026-12-09T19:30:00Z', '2026-12-09T22:15:00Z', 2),
+    ])
+  const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), ...opts.espn } as unknown as Espn
+  const db = { channels: () => ({ airings }) } as unknown as AppDatabase
+  const live = {
+    async snapshot() {
+      return { byFamily: new Map(channels.map((it) => [it.family, it])), of: () => null }
+    },
+  } as unknown as LiveChannels
+  const prefs = { contentNow: async () => new ContentPrefs() } as unknown as Prefs
+  return { sport: new LiveSport(espn, db, live, prefs), espn, airings, channels }
+}
+
+describe('LiveSport', () => {
+  it('puts the channels of a match in the viewer\'s language first', async () => {
+    const { sport } = make()
+    const today = await sport.today(NOW)
+    const m = today.find((it) => it.event.id === arsenal.id)!
+    expect(m.versions.map((it) => it.channel.name)).toEqual(['Ziggo Sport 2', 'TNT Sports 1'])
+    expect(m.versions.map((it) => it.language)).toEqual(['nl', 'en'])
+    expect(m.best.channel.name).toBe('Ziggo Sport 2')
+    expect(m.unsure).toBe(false)
+    expect(m.over).toBe(false)
+    expect(m.onAir(NOW)).toBe(true)
+    // Only the matches a channel shows are left.
+    expect(today.map((it) => it.event.id)).toEqual([arsenal.id])
+  })
+
+  it('reads the guide and the scoreboard once a minute', async () => {
+    const { sport, espn, airings } = make()
+    await sport.today(NOW)
+    await sport.today(NOW + 59_000)
+    expect(espn.events).toHaveBeenCalledTimes(1)
+    expect(airings).toHaveBeenCalledTimes(1)
+    await sport.today(NOW + 61_000)
+    expect(espn.events).toHaveBeenCalledTimes(2)
+  })
+
+  it('never throws: a failed read gives the last list, or nothing', async () => {
+    let fail = false
+    const { sport } = make({ espn: { events: async () => { if (fail) throw new Error('down'); return events } } })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fail = true
+    expect(await sport.today(NOW)).toEqual([])
+    fail = false
+    expect((await sport.today(NOW + 61_000)).length).toBe(1)
+    fail = true
+    expect((await sport.today(NOW + 122_000)).length).toBe(1)
+  })
+
+  it('tells which match is on a channel now, and its moments when the channel has catch-up', async () => {
+    const withGoals = arsenal.copy({ moments: [{ kind: MomentKind.GOAL, minute: "2'", player: 'Mbappé', home: false, at: null, penalty: false, ownGoal: false }] })
+    const { sport } = make({ espn: { events: async () => [withGoals], summary: async () => null } })
+    expect((await sport.onChannel('0/ziggo-sport-2', at('2026-12-09T20:30:00Z')))?.event.id).toBe(arsenal.id)
+    expect(await sport.onChannel('0/ziggo-sport-2', at('2026-12-09T23:30:00Z'))).toBeNull()
+    const moments = await sport.moments()
+    expect(moments.map((it) => it.key)).toEqual([`${arsenal.id}|GOAL|2'|Mbappé`])
+    expect(moments[0]!.channel.name).toBe('Ziggo Sport 2')
+    // The scoreboard has no clock time: the summary is asked, and has none either.
+    expect(await sport.timeOf(moments[0]!)).toBeNull()
+  })
+
+  it('finds a played match when the guide shows it again later', async () => {
+    const played = arsenal.copy({ state: EventState.DONE, start: at('2026-12-08T20:00:00Z'), end: at('2026-12-08T22:00:00Z') })
+    const guide = [airing('0/ziggo-sport-2', 'Ziggo Sport 2', 'UEFA Champions League', 'Arsenal - Real Madrid', '2026-12-10T02:00:00Z', '2026-12-10T04:00:00Z')]
+    const { sport } = make({ guide, espn: { events: async () => [played] } })
+    const repeats = await sport.repeats(NOW)
+    expect(repeats.length).toBe(1)
+    expect(repeats[0]!.channel.family).toBe('0/ziggo-sport-2')
+    expect((await sport.repeatOn('0/ziggo-sport-2', at('2026-12-10T03:00:00Z'), at('2026-12-10T03:30:00Z')))?.event.id).toBe(arsenal.id)
+    expect(await sport.repeatOn('2/tnt-1', 0, Number.MAX_VALUE)).toBeNull()
+  })
+
+  it('a match the guide only names by its league is a guess', async () => {
+    const guide = [airing('0/ziggo-sport-2', 'Ziggo Sport 2', 'UEFA Champions League', null, '2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z')]
+    const { sport } = make({ guide })
+    const today = await sport.today(NOW)
+    expect(today.length).toBeGreaterThan(0)
+    expect(today.every((it) => it.unsure)).toBe(true)
+  })
+})

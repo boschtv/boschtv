@@ -1,0 +1,128 @@
+import { JsonObj, asObj } from '../../core/Json'
+import { Http } from '../../kit/http'
+import { orNull } from '../../kit/scope'
+import { EspnParser } from './EspnParser'
+import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, TableRow } from './Model'
+
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports'
+// Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
+const CORE = 'https://site.api.espn.com/apis/v2/sports'
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const LIVE = MINUTE
+
+interface Entry {
+  readonly at: number
+  readonly ttl: number
+  readonly value: unknown
+}
+
+/** At most [permits] jobs at a time (Kotlin's `Semaphore.withPermit`). */
+class Semaphore {
+  private free: number
+  private readonly waiting: Array<() => void> = []
+
+  constructor(permits: number) {
+    this.free = permits
+  }
+
+  async withPermit<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.free > 0) this.free--
+    else await new Promise<void>((resolve) => this.waiting.push(resolve))
+    try {
+      return await fn()
+    } finally {
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.free++
+    }
+  }
+}
+
+/** `yyyyMMdd` of a day in the TV's own time zone (Kotlin: `LocalDate.format(BASIC_ISO_DATE)`). */
+function basicIsoDate(d: Date): string {
+  const p = (n: number, w: number) => String(n).padStart(w, '0')
+  return p(d.getFullYear(), 4) + p(d.getMonth() + 1, 2) + p(d.getDate(), 2)
+}
+
+/** Short while a match is on or about to start, so the score keeps up; long when nothing will change. */
+function eventsTtl(events: SportEvent[]): number {
+  const now = Date.now()
+  if (events.some((it) => it.state === EventState.LIVE || (it.state === EventState.PRE && it.start - now < 15 * MINUTE))) return LIVE
+  if (events.some((it) => it.state === EventState.PRE && it.start - now < 3 * HOUR)) return 5 * MINUTE
+  return 30 * MINUTE
+}
+
+/**
+ * Scores, tables and F1 results from ESPN's free JSON API (unofficial, no key). Answers are kept in
+ * memory for a minute while something is live and longer otherwise. A failed request gives the last
+ * answer we had, or nothing: callers never see an exception.
+ *
+ * A day is a JavaScript `Date` (its date in the TV's time zone) where Kotlin has a `LocalDate`.
+ */
+export class Espn {
+  private readonly cache = new Map<string, Entry>()
+
+  /** One request per league: a few at a time is plenty and keeps ESPN friendly. */
+  private readonly gate = new Semaphore(4)
+
+  constructor(private readonly http: Http) {}
+
+  /** Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend. */
+  async events(date: Date = new Date()): Promise<SportEvent[]> {
+    const day = basicIsoDate(date)
+    const soccer = Leagues.soccer.map((lg: League) =>
+      this.cached(`${SITE}/soccer/${lg.code}/scoreboard?dates=${day}`, eventsTtl, (it) => EspnParser.soccer(it, lg)),
+    )
+    // F1 by date only answers on the days of the weekend itself; without a date it gives the current
+    // or next Grand Prix, which is what today wants.
+    const f1Url = day === basicIsoDate(new Date()) ? `${SITE}/racing/f1/scoreboard` : `${SITE}/racing/f1/scoreboard?dates=${day}`
+    const f1 = this.cached(f1Url, eventsTtl, (it) => EspnParser.f1(it))
+    const all = await Promise.all(soccer.concat([f1]))
+    const out: SportEvent[] = []
+    all.forEach((list) => (list ?? []).forEach((e) => out.push(e)))
+    return out
+  }
+
+  /** Stats, goals and red cards of a soccer match; null for F1 or when ESPN has nothing. */
+  async summary(event: SportEvent): Promise<MatchStats | null> {
+    if (event.sport !== Sport.SOCCER) return null
+    const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
+    return this.cached(`${SITE}/soccer/${event.league}/summary?event=${event.id}`, () => ttl, (it) => EspnParser.summary(it))
+  }
+
+  /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */
+  async table(league: string): Promise<TableRow[]> {
+    return (await this.cached(`${CORE}/soccer/${league}/standings`, () => 15 * MINUTE, (it) => EspnParser.table(it))) ?? []
+  }
+
+  async f1Standings(): Promise<F1Standings | null> {
+    return this.cached(`${CORE}/racing/f1/standings`, () => 6 * HOUR, (it) => {
+      const s = EspnParser.f1Standings(it)
+      return s.drivers.length > 0 ? s : null
+    })
+  }
+
+  private async cached<T>(url: string, ttl: (value: T) => number, parse: (root: JsonObj) => T | null): Promise<T | null> {
+    const hit = this.cache.get(url)
+    const now = Date.now()
+    if (hit !== undefined && now - hit.at < hit.ttl) return hit.value as T
+    const root = await this.gate.withPermit(() => this.get(url))
+    let fresh: T | null = null
+    if (root !== null) {
+      try {
+        fresh = parse(root)
+      } catch (e) {
+        fresh = null
+      }
+    }
+    if (fresh === null) return hit === undefined ? null : (hit.value as T)
+    this.cache.set(url, { at: now, ttl: ttl(fresh), value: fresh })
+    return fresh
+  }
+
+  private async get(url: string): Promise<JsonObj | null> {
+    // Only "accept": it is one of the headers a page may send without asking ESPN first (no preflight).
+    return orNull(async () => asObj(await (await this.http.get(url, { headers: { accept: 'application/json' } })).json()))
+  }
+}

@@ -1,0 +1,63 @@
+import type { Key } from '../kit/keys'
+import type { Engine } from '../player/engine/Engine'
+
+/**
+ * What differs between TVs. Everything else in the app is the same code on every platform.
+ *
+ * One implementation per platform lives next to this file (web.ts for a desktop browser, webos.ts,
+ * tizen.ts, vidaa.ts); index.ts picks the one this build is for.
+ */
+export interface Platform {
+  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa'
+
+  /** The remote's own key numbers, laid over the ones every TV shares (kit/keys.ts). */
+  readonly keys: Record<number, Key>
+
+  /** Runs once before the first screen: registers remote buttons, waits for the TV's own script. */
+  init(): Promise<void>
+
+  /** Leaves the app (Back on the first screen, pressed twice). */
+  exit(): void
+
+  /**
+   * The address to really ask for [url]. A TV app may call a provider's plain-HTTP address directly;
+   * a page in a desktop browser may not, so there it goes through the development proxy.
+   */
+  url(url: string): string
+
+  /**
+   * Makes the call itself: the browser's fetch, or on a TV whose page may not call a provider
+   * directly, that TV's own way around (a helper inside the app). Callers pass an address that
+   * already went through [url]. `kit/http.ts` is the only caller.
+   */
+  fetch(address: string, init?: RequestInit): Promise<Response>
+
+  /**
+   * Tells [listener] when the app goes to the background and when it comes back
+   * (Android: onStop / onStart). Returns the function that stops it.
+   */
+  onVisibility(listener: (visible: boolean) => void): () => void
+
+  /** Keeps the TV's screensaver away while a video plays. */
+  keepAwake(on: boolean): void
+
+  /** What this TV is and can show. */
+  device(): Promise<Device>
+
+  /**
+   * A new video player for this TV (player/engine): Html5Engine on webOS and VIDAA, AvplayEngine on
+   * Tizen, MseEngine in a desktop browser. Each screen that plays makes its own and releases it.
+   */
+  createEngine(): Engine
+}
+
+export interface Device {
+  /** The TV's model name, for the error log and for subtitle services that ask for a user agent. */
+  model: string
+  /** The platform's version, e.g. "webOS 6.0" or "Tizen 7.0". */
+  os: string
+  /** The panel can show 4K. */
+  uhd: boolean
+  /** The TV can show HDR. */
+  hdr: boolean
+}

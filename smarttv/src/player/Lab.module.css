@@ -1,0 +1,106 @@
+/* The player lab: a development screen, not part of the app. */
+
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960dp;
+  height: 540dp;
+  background: #000;
+}
+
+.full {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960dp;
+  height: 540dp;
+}
+
+/* The Live TV page's preview box: 66% of the width by 66.5% of the height, pinned top-right. */
+.preview,
+.previewSubs {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 633.6dp;
+  height: 359.1dp;
+}
+
+.panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 420dp;
+  padding: 20dp 24dp;
+  background: rgba(10, 10, 36, 0.78);
+  color: var(--ink-text);
+}
+
+.title {
+  font-size: 18sp;
+  font-weight: 700;
+  margin-bottom: 10dp;
+}
+
+.fields {
+  display: flex;
+  margin-bottom: 10dp;
+}
+
+.input,
+.seekInput {
+  height: 24dp;
+  padding: 0 8dp;
+  border: 1dp solid var(--ink-line);
+  border-radius: 6dp;
+  background: var(--ink-surface);
+  color: var(--ink-text);
+  font-size: 11sp;
+  font-family: inherit;
+}
+
+.input {
+  flex: 1;
+  margin-right: 6dp;
+}
+
+.seekInput {
+  width: 70dp;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 10dp;
+}
+
+.button {
+  padding: 4dp 9dp;
+  margin: 0 5dp 5dp 0;
+  border-radius: 6dp;
+  background: var(--ink-surface);
+  color: var(--ink-soft);
+  font-size: 11sp;
+}
+
+.button[data-focused] {
+  background: var(--ink-accent);
+  color: var(--ink-text);
+}
+
+.info {
+  font-size: 10sp;
+  line-height: 14sp;
+}
+
+.row {
+  display: flex;
+}
+
+.name {
+  flex: none;
+  width: 70dp;
+  color: var(--ink-muted);
+}

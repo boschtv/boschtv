@@ -1,0 +1,140 @@
+/**
+ * The catalog: what the IPTV provider offers, plus what TMDB says about it. All of it can be fetched
+ * again, so a version without a migration simply starts over. What people made themselves is in [UserDatabase].
+ *
+ * Room keeps this in SQLite; here the tables are in memory (see Table.ts) and saved to IndexedDB as
+ * snapshots (see Store.ts). The sync is the only writer.
+ */
+import { openIdb, type Idb } from '../../kit/idb'
+import {
+  type ChannelEntity, type ChannelGroupEntity, type EpisodeEntity, type ProgrammeEntity, type TitleEntity, type TrendEntity,
+} from './Entities'
+import { CatalogDao, ChannelDao, TrendDao } from './Daos'
+import { CATALOG_IDB_STORES, SnapshotStore, type RowMigration, type StoreOptions } from './Store'
+import { ProgrammeTable, Table } from './Table'
+
+export interface DatabaseOptions extends StoreOptions {
+  /** Which IndexedDB to use; tests pass their own. */
+  idb?: Idb
+  /** How long after the last change the snapshot is saved (default 3 s). */
+  saveDelayMs?: number
+  rowsPerChunk?: number
+  /** For tests of the upgrade path. */
+  schema?: number
+  migrations?: Record<number, RowMigration>
+}
+
+export class AppDatabase {
+  /** Room's `version`: the layout of the rows. Raise it with a step in [MIGRATIONS] (or let the catalog start over). */
+  static readonly VERSION = 17
+  static readonly NAME = 'boschtv2'
+
+  /** Steps from one schema version to the next. Nothing yet: the first web layout is Room's version 17. */
+  static readonly MIGRATIONS: Record<number, RowMigration> = {}
+
+  /** Each saved subscription has a catalog of its own, so switching between them needs no rebuilding. */
+  static nameFor(subscription: number): string {
+    return subscription === 0 ? AppDatabase.NAME : `${AppDatabase.NAME}-${subscription}`
+  }
+
+  readonly titleTable = new Table<TitleEntity>('titles', (t) => t.key)
+  /** Saved together by series, so opening a series rewrites one chunk. */
+  readonly episodeTable = new Table<EpisodeEntity>('episodes', (e) => e.id, { chunkKey: (e) => e.titleKey })
+  readonly channelTable = new Table<ChannelEntity>('channels', (c) => String(c.id))
+  readonly groupTable = new Table<ChannelGroupEntity>('channel_groups', (g) => g.id)
+  readonly programmeTable = new ProgrammeTable<ProgrammeEntity>('programmes')
+  readonly trendTable = new Table<TrendEntity>('trending', (t) => t.listId + '\u0000' + t.rank, { chunkKey: (t) => t.listId })
+
+  private tables() {
+    return [this.titleTable, this.episodeTable, this.channelTable, this.groupTable, this.programmeTable, this.trendTable]
+  }
+
+  private readonly daos = { catalog: new CatalogDao(this), channels: new ChannelDao(this), trends: new TrendDao(this) }
+
+  private constructor(
+    private readonly idb: Idb,
+    private readonly store: SnapshotStore,
+  ) {}
+
+  catalog(): CatalogDao {
+    return this.daos.catalog
+  }
+
+  channels(): ChannelDao {
+    return this.daos.channels
+  }
+
+  trends(): TrendDao {
+    return this.daos.trends
+  }
+
+  /** False when IndexedDB is not usable here: the catalog then lives in memory only and is gone when the app closes. */
+  get persistent(): boolean {
+    return this.idb.persistent
+  }
+
+  get persistenceProblem(): string | null {
+    return this.idb.fallbackReason ?? this.store.resetReason
+  }
+
+  /** Saving is behind (disk full or a failed write). */
+  get saving(): { failing: boolean } {
+    return { failing: this.store.failing }
+  }
+
+  /** Opens the catalog of [subscription] and reads what was saved. Never fails: at worst it starts empty. */
+  static async create(subscription = 0, opts: DatabaseOptions = {}): Promise<AppDatabase> {
+    const idb =
+      opts.idb ??
+      (await openIdb({
+        name: AppDatabase.nameFor(subscription),
+        version: 1,
+        stores: CATALOG_IDB_STORES,
+        onFallback: (r) => opts.onError && opts.onError(new Error(r), 'opening the catalog database'),
+      }))
+    const holder: { db?: AppDatabase } = {}
+    const tablesOf = () => {
+      const d = holder.db as AppDatabase
+      return [d.titleTable, d.episodeTable, d.channelTable, d.groupTable, d.programmeTable, d.trendTable]
+    }
+    // The tables exist before the store that saves them; a tiny proxy lets the store be made first.
+    const store = new SnapshotStore(idb, [], {
+      ...opts,
+      schema: opts.schema ?? AppDatabase.VERSION,
+      migrations: opts.migrations ?? AppDatabase.MIGRATIONS,
+    })
+    const db = new AppDatabase(idb, store)
+    holder.db = db
+    ;(store as unknown as { tables: unknown }).tables = tablesOf()
+    await store.load()
+    store.attach()
+    return db
+  }
+
+  /** Saves everything that changed now. */
+  flush(): Promise<void> {
+    return this.store.flush()
+  }
+
+  async close(): Promise<void> {
+    await this.store.close()
+    this.idb.close()
+  }
+
+  /** Room's `clearAllTables()`. */
+  async clearAllTables(): Promise<void> {
+    this.tables().forEach((t) => t.clear())
+    await this.flush()
+  }
+
+  /** Deletes the saved catalog of [subscription] (logging out, forgetting a subscription). */
+  static deleteDatabase(subscription: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      if (typeof indexedDB === 'undefined') return resolve()
+      const req = indexedDB.deleteDatabase(AppDatabase.nameFor(subscription))
+      req.onsuccess = () => resolve()
+      req.onerror = () => resolve()
+      req.onblocked = () => resolve()
+    })
+  }
+}

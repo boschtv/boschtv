@@ -1,0 +1,89 @@
+// The Kotlin app has no test for Espn; this one checks the caching and the failure rules its comment promises.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Http, HttpError } from '../../kit/http'
+import { Espn } from './Espn'
+import { EspnParser } from './EspnParser'
+import { fixture } from './Fixtures'
+import { EventState, Sport } from './Model'
+
+const NOW = Date.parse('2026-12-09T20:53:00Z')
+
+/** Answers by address: a recorded file, or a failure; counts the calls. */
+function fakeHttp(answer: (url: string) => unknown | Error) {
+  const urls: string[] = []
+  const http = {
+    async get(url: string) {
+      urls.push(url)
+      const a = answer(url)
+      if (a instanceof Error) throw a
+      return { json: async () => a }
+    },
+  } as unknown as Http
+  return { http, urls }
+}
+
+const championsLeague = fixture('champions-league.json').map
+
+describe('Espn', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('asksOnceForEveryLeagueAndOnceForF1 and keeps what it was told for a minute while a match is live', async () => {
+    const { http, urls } = fakeHttp((u) => (u.indexOf('/uefa.champions/') >= 0 ? championsLeague : {}))
+    const espn = new Espn(http)
+    const first = await espn.events(new Date(NOW))
+    expect(first.filter((it) => it.sport === Sport.SOCCER).length).toBe(9)
+    expect(urls.length).toBe(19)
+    expect(urls.filter((u) => u.indexOf('/racing/f1/scoreboard') >= 0)).toEqual(['https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard'])
+    expect(urls[0]).toMatch(/\/soccer\/ned\.1\/scoreboard\?dates=\d{8}$/)
+    await espn.events(new Date(NOW))
+    expect(urls.length).toBe(19)
+    // Live: the answer is a minute old at most. An empty answer has no live match: it is kept for half an hour.
+    vi.setSystemTime(NOW + 61_000)
+    await espn.events(new Date(NOW))
+    expect(urls.length).toBe(20)
+  })
+
+  it('aFailedRequestGivesTheLastAnswerOrNothing', async () => {
+    let down = false
+    const { http } = fakeHttp(() => (down ? new HttpError(503, 'x') : championsLeague))
+    const espn = new Espn(http)
+    const day = new Date(NOW)
+    expect((await espn.events(day)).length).toBeGreaterThan(0)
+    down = true
+    vi.setSystemTime(NOW + 10 * 60_000)
+    expect((await espn.events(day)).length).toBeGreaterThan(0)
+    expect(await new Espn(http).events(day)).toEqual([])
+  })
+
+  it('anAnswerThatCannotBeReadIsNotKept', async () => {
+    const { http } = fakeHttp(() => 'oops')
+    const espn = new Espn(http)
+    expect(await espn.events(new Date(NOW))).toEqual([])
+    expect(await espn.table('ned.1')).toEqual([])
+    expect(await espn.f1Standings()).toBeNull()
+  })
+
+  it('summaryIsOnlyForSoccer', async () => {
+    const { http, urls } = fakeHttp(() => fixture('summary-arsenal-real.json').map)
+    const espn = new Espn(http)
+    const cl = EspnParser.soccer(fixture('champions-league.json'))
+    const f1 = EspnParser.f1(fixture('f1-abu-dhabi.json'))
+    expect(await espn.summary(f1[0]!)).toBeNull()
+    expect(urls.length).toBe(0)
+    const live = cl.find((it) => it.state === EventState.LIVE)!
+    expect((await espn.summary(live))!.goals.length).toBe(6)
+    expect(urls).toEqual([`https://site.api.espn.com/apis/site/v2/sports/soccer/${live.league}/summary?event=${live.id}`])
+  })
+
+  it('tablesAndStandingsComeFromTheV2Path', async () => {
+    const { http, urls } = fakeHttp((u) => (u.indexOf('racing') >= 0 ? fixture('f1-standings.json').map : fixture('eredivisie-table.json').map))
+    const espn = new Espn(http)
+    expect((await espn.table('ned.1')).length).toBe(18)
+    expect((await espn.f1Standings())!.drivers[0]!.name).toBe('Kimi Antonelli')
+    expect(urls).toEqual(['https://site.api.espn.com/apis/v2/sports/soccer/ned.1/standings', 'https://site.api.espn.com/apis/v2/sports/racing/f1/standings'])
+  })
+})

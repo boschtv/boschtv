@@ -1,0 +1,12 @@
+// Counterpart of the Android build's BuildConfig: values fixed when the app is built.
+// The version comes from the repo's version.properties, the keys from local.properties or the
+// environment (never from a file in the repo).
+
+export const BuildConfig = {
+  VERSION_NAME: __VERSION_NAME__,
+  VERSION_CODE: __VERSION_CODE__,
+  TMDB_TOKEN: __TMDB_TOKEN__,
+  OPENSUBTITLES_KEY: __OPENSUBTITLES_KEY__,
+  /** Which TV platform this build is for; 'web' is the build for a desktop browser. */
+  PLATFORM: __PLATFORM__,
+} as const

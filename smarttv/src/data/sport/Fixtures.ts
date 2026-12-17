@@ -1,0 +1,33 @@
+// Recorded ESPN answers from 2026-12-09 (Champions League evening, early second half), for the tests.
+import { JsonObj, asObj } from '../../core/Json'
+import championsLeague from './fixtures/champions-league.json'
+import conferenceLeague from './fixtures/conference-league.json'
+import eredivisieTable from './fixtures/eredivisie-table.json'
+import f1AbuDhabi from './fixtures/f1-abu-dhabi.json'
+import f1SaoPauloSprint from './fixtures/f1-sao-paulo-sprint.json'
+import f1Standings from './fixtures/f1-standings.json'
+import scoreboardEuropaHalftime from './fixtures/scoreboard-europa-halftime.json'
+import summaryArsenalRealFinal from './fixtures/summary-arsenal-real-final.json'
+import summaryArsenalReal from './fixtures/summary-arsenal-real.json'
+
+const files: { [name: string]: unknown } = {
+  'champions-league.json': championsLeague,
+  'conference-league.json': conferenceLeague,
+  'eredivisie-table.json': eredivisieTable,
+  'f1-abu-dhabi.json': f1AbuDhabi,
+  'f1-sao-paulo-sprint.json': f1SaoPauloSprint,
+  'f1-standings.json': f1Standings,
+  'scoreboard-europa-halftime.json': scoreboardEuropaHalftime,
+  'summary-arsenal-real-final.json': summaryArsenalRealFinal,
+  'summary-arsenal-real.json': summaryArsenalReal,
+}
+
+/** `fixture("champions-league.json")` of the Kotlin tests. */
+export function fixture(name: string): JsonObj {
+  return asObj(files[name]) as JsonObj
+}
+
+/** `at("2026-12-09T20:00:00Z")`: the instant as epoch milliseconds. */
+export function at(iso: string): number {
+  return Date.parse(iso)
+}
