@@ -200,12 +200,15 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     }
 
     val heroAhead = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
-    // The rows below the one you are on: their pictures are fetched before they come up, not as they do.
+    // The rows below and above the one you are on: their pictures are fetched before they come on screen, not
+    // as they do. Above too: those were shown before, but memory lets go of them while you are further down.
     val widen = LocalLook.current.wideFocus
+    // Where each row stands (the tile you were on in it), by row id.
+    val rowAt = remember(kind, service) { HashMap<String, Int>() }
     LaunchedEffect(rows, lastRow) {
         val l = rows ?: return@LaunchedEffect
         val i = l.indexOfFirst { it.id == lastRow }
-        for (r in l.subList((i + 1).coerceAtMost(l.size), (i + 4).coerceAtMost(l.size))) warmRow(ctx, r, widen)
+        for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(l.size - 1)) if (j != i) warmRow(ctx, l[j], widen, rowAt[l[j].id] ?: 0)
     }
 
     // The page colour, for the rows to fade the tile left of their ring into.
@@ -230,7 +233,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                             CardRow(
                                 row = row,
                                 onFocus = { card ->
-                                    if (card != null) focused.value = card
+                                    if (card != null) { focused.value = card; rowAt[row.id] = row.cards.indexOf(card).coerceAtLeast(0) }
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)

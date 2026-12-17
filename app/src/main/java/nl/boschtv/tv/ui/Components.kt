@@ -710,15 +710,20 @@ object Warm {
 }
 
 /**
- * The first pictures of a row that is about to come on screen, into memory before it does: as many as fit
- * across the screen, and ([widen]) the wide picture of the tile the ring lands on.
+ * The pictures of a row that is about to come on screen, into memory before it does: as many as fit across
+ * the screen from the tile the row stands on ([from]: where you left it, the first one in a row not been to),
+ * and ([widen]) the wide picture of that tile, which the ring lands on.
  */
-fun warmRow(ctx: android.content.Context, row: HomeRow, widen: Boolean) {
+fun warmRow(ctx: android.content.Context, row: HomeRow, widen: Boolean, from: Int = 0) {
+    val n = row.cards.size
+    if (n == 0) return
     val wide = row.style == RowStyle.WIDE
-    row.cards.take(if (wide) 5 else 8).forEach { c ->
+    // One before it too: the tile left of the ring is still half in view.
+    for (step in -1 until minOf(n - 1, if (wide) 5 else 8)) {
+        val c = row.cards[Math.floorMod(from + step, n)]
         Warm.picture(ctx, sized(if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster, if (wide) "w500" else "w342"))
     }
-    if (widen && row.style == RowStyle.POSTER) row.cards.firstOrNull()?.let(::wideArtUrls)?.let { (pic, logo) ->
+    if (widen && row.style == RowStyle.POSTER) wideArtUrls(row.cards[Math.floorMod(from, n)])?.let { (pic, logo) ->
         WideWarm.warm(ctx, pic); logo?.let { WideWarm.warm(ctx, it) }
     }
 }
