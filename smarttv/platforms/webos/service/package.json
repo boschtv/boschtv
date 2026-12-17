@@ -1,0 +1,6 @@
+{
+  "name": "nl.boschtv.tv.relay",
+  "version": "1.0.0",
+  "description": "Provider relay of the BoschTV app: runs on the TV, listens on 127.0.0.1 only.",
+  "main": "service.js"
+}

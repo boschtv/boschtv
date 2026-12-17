@@ -1,0 +1,17 @@
+{
+  "a provider http://127.0.0.1:8089 XHR": "XHR status 0  in 12 ms",
+  "a provider http://127.0.0.1:8089 fetch": "fetch FAILED: TypeError Failed to fetch in 16 ms",
+  "b TMDB https XHR": "XHR status 401 {\"status_code\":7,\"status_message\":\"Invalid API key: You must be grante in 151 ms",
+  "b TMDB https fetch": "fetch status 401 {\"status_code\":7,\"status_message\":\"Invalid API key: You must be grante in 253 ms",
+  "c localStorage": "small write/read ok=true (v1797540874008), 512K-char write -> 524288",
+  "c storage.estimate": "quota 10240 MB, usage 0 MB",
+  "c IndexedDB 5 MB": "wrote and read back 5242880 bytes, content ok=true in 37 ms",
+  "e canPlayType (+ MediaSource)": "\nprobably   MSE yes   video/mp4; codecs=\"avc1.640028\"    |    probably   MSE yes   video/mp4; codecs=\"hvc1.1.6.L120.90\"\nprobably   MSE yes   video/mp4; codecs=\"hev1.1.6.L150.90\"    |    probably   MSE yes   video/mp4; codecs=\"av01.0.08M.08\"\nno   MSE no   video/mp4; codecs=\"dvh1.05.06\"    |    probably   MSE yes   video/webm; codecs=\"vp8\"\nprobably   MSE yes   video/webm; codecs=\"vp9\"    |    no   MSE yes   video/mp2t\nno   MSE yes   video/mp2t; codecs=\"avc1.640028,mp4a.40.2\"    |    maybe   MSE no   video/x-matroska\nprobably   MSE no   video/x-matroska; codecs=\"avc1.640028,mp4a.40.2\"    |    maybe   MSE no   application/vnd.apple.mpegurl\nmaybe   MSE no   application/x-mpegURL    |    no   MSE no   application/dash+xml\nprobably   MSE yes   audio/mp4; codecs=\"mp4a.40.2\"    |    probably   MSE yes   audio/mpeg\nno   MSE no   audio/mp4; codecs=\"ac-3\"    |    no   MSE no   audio/mp4; codecs=\"ec-3\"\nno   MSE no   audio/ac3    |    no   MSE no   audio/eac3\nno   MSE no   audio/mp4; codecs=\"dtsc\"    |    no   MSE no   audio/mp4; codecs=\"dtse\"\nno   MSE no   audio/mp4; codecs=\"dtsh\"    |    probably   MSE yes   audio/webm; codecs=\"opus\"\nprobably   MSE no   audio/ogg; codecs=\"vorbis\"    |    probably   MSE no   audio/flac",
+  "e tracks API": "audioTracks missing, textTracks present, videoTracks missing, MediaSource yes, ManagedMediaSource no",
+  "d page content over video": "video rect 420x236 at 602,422; element on top at overlay point = vover (see screenshot to confirm it is painted)",
+  "d video demo-provider film (http, redirect)": "DID NOT PLAY 0x0 t=0.0s audioTracks=n/a textTracks=0 after 15200 ms",
+  "d video MP4 H.264+AAC, Range requests": "PLAYS 1280x720 t=2.6s audioTracks=n/a textTracks=0 after 2801 ms",
+  "d video MP4 H.264+EAC3 5.1": "PLAYS 1280x720 t=2.8s audioTracks=n/a textTracks=0 after 2801 ms",
+  "d video HLS m3u8": "PLAYS 1280x720 t=2.7s audioTracks=n/a textTracks=0 after 2802 ms",
+  "d video MPEG-TS over http": "DID NOT PLAY 0x0 t=0.0s audioTracks=n/a textTracks=0 error code 4 after 402 ms"
+}

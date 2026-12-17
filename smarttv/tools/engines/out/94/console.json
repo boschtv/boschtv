@@ -1,0 +1,14 @@
+{
+  "engine": "94",
+  "image": "selenoid/chrome:94.0",
+  "messages": [
+    {
+      "level": "SEVERE",
+      "source": "network",
+      "time": 1797540330118,
+      "message": "http://host.docker.internal:18700/favicon.ico - Failed to load resource: the server responded with a status of 404 (File not found)"
+    }
+  ],
+  "uncaught": [],
+  "pageErrors": []
+}

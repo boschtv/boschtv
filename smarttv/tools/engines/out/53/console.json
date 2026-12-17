@@ -1,0 +1,20 @@
+{
+  "engine": "53",
+  "image": "selenoid/chrome:53.0",
+  "messages": [
+    {
+      "level": "SEVERE",
+      "source": "network",
+      "time": 1797540271713,
+      "message": "http://host.docker.internal:18700/favicon.ico 0:0 Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "level": "WARNING",
+      "source": "deprecation",
+      "time": 1797540273746,
+      "message": "http://host.docker.internal:18700/index.html 642:11 'KeyboardEvent.keyIdentifier' is deprecated and will be removed in M54, around October 2016. See https://www.chromestatus.com/features/5316065118650368 for more details."
+    }
+  ],
+  "uncaught": [],
+  "pageErrors": []
+}

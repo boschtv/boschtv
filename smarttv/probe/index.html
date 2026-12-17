@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BoschTV probe</title>
+<!--
+  BoschTV engine probe: what can the browser engine of this TV (or of this test lab) do?
+
+  One self-contained file. The page's own code is strictly ES5 and uses only old DOM
+  APIs, so it loads on Chromium 38+ and old WebKit. Everything newer is feature-tested.
+
+  Results: on screen (a 1920x1080 stage, scaled to fit the viewport), in
+  window.__probe (JSON-serialisable) and window.__probeDone (true once the
+  asynchronous checks have finished). Errors of the page itself: window.__probeErrors.
+
+  Query parameters, values URL-encoded (or edit DEFAULTS in the script when the page
+  is packaged into a TV app and cannot be given a query string):
+    ?http=<url>    plain-HTTP cross-origin URL without CORS headers: can fetch/XHR read the body?
+    ?https=<url>   the same over HTTPS
+    ?img=<url>     image to load through <img> (default: the ?http= URL)
+    ?play=<url>    play this URL in a <video> element in the corner and report what happens
+    ?avplay=1      play it with webapis.avplay (Samsung Tizen) when that exists
+    ?muted=1       start the video muted
+    ?report=<url>  POST the JSON results (text/plain) to this URL when the checks are done
+  Keys: every keydown is logged; OK/Enter repeats the network checks.
+-->
+<style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0A0A24; color: #ECECF8; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 20px; line-height: 26px; -webkit-text-size-adjust: none; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0A0A24;
+  -webkit-transform-origin: 0 0; transform-origin: 0 0; }
+#head { position: absolute; left: 24px; top: 10px; width: 1872px; height: 60px; line-height: 60px; white-space: nowrap; overflow: hidden; }
+#title { font-size: 34px; font-weight: bold; color: #FFFFFF; }
+#summary { font-size: 26px; margin-left: 28px; color: #8AB4FF; }
+#status { position: absolute; right: 0; top: 0; font-size: 24px; background: #0A0A24; padding-left: 20px; }
+.col { position: absolute; top: 80px; height: 990px; overflow: hidden; }
+.panel { margin-bottom: 12px; overflow: hidden; }
+h2 { margin: 0 0 6px 0; font-size: 24px; line-height: 30px; font-weight: bold; color: #8AB4FF; border-bottom: 2px solid #2C2C66; white-space: nowrap; overflow: hidden; }
+h2 small { font-size: 17px; font-weight: normal; color: #9090BC; margin-left: 10px; }
+.it { float: left; width: 50%; height: 25px; line-height: 25px; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it.third { width: 33.3%; }
+.it i { display: inline-block; width: 18px; height: 18px; line-height: 18px; margin-right: 7px; border-radius: 3px; text-align: center;
+  font-style: normal; font-weight: bold; font-size: 17px; color: #0A0A24; background: #FFC857; vertical-align: 1px; }
+.it b { font-weight: normal; color: #9090BC; margin-left: 7px; }
+.it.ok i { background: #4ADE80; }
+.it.no i { background: #FF5C7A; }
+.it.no { color: #FF9DB0; }
+.it.odd { text-decoration: underline; }
+.kv { clear: both; overflow: hidden; line-height: 27px; font-size: 20px; }
+.kv span { float: left; width: 122px; color: #9090BC; }
+.kv b { display: block; margin-left: 122px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ua { margin-top: 4px; max-height: 80px; overflow: hidden; font-size: 16px; line-height: 20px; color: #B4B4DC; word-wrap: break-word; }
+#lastkey { height: 84px; line-height: 84px; white-space: nowrap; overflow: hidden; }
+#lastkey .code { font-size: 72px; font-weight: bold; color: #FFFFFF; }
+#lastkey .name { font-size: 30px; color: #4ADE80; margin-left: 18px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { padding: 0; height: 25px; line-height: 25px; font-size: 19px; font-weight: normal; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th { font-size: 17px; color: #9090BC; }
+#keys td { height: 27px; line-height: 27px; font-size: 22px; }
+.g { color: #4ADE80; }
+.r { color: #FF7A93; }
+.a { color: #FFC857; }
+.d { color: #9090BC; }
+#videobox { position: absolute; right: 24px; bottom: 12px; width: 400px; height: 225px; background: #000000; border: 2px solid #2C2C66; display: none; }
+#videobox video, #videobox object { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="head"><span id="title">BoschTV probe</span><span id="summary"></span><span id="status" class="r">script did not run</span></div>
+  <div class="col" style="left:24px;width:430px">
+    <div class="panel"><h2>Environment</h2><div id="env"></div><div id="ua"></div></div>
+    <div class="panel"><h2>Keys <small>last 12 keydown events</small></h2>
+      <div id="lastkey"><span class="d">press a key on the remote</span></div>
+      <table id="keys"></table></div>
+  </div>
+  <div class="col" style="left:471px;width:520px"><div class="panel"><h2>JavaScript <small id="jsnote"></small></h2><div id="js"></div></div></div>
+  <div class="col" style="left:1008px;width:440px">
+    <div class="panel"><h2>CSS <small id="cssnote"></small></h2><div id="css"></div></div>
+    <div class="panel"><h2>Network <small>OK / Enter repeats</small></h2><div id="net"></div></div>
+    <div class="panel"><h2>Video</h2><div id="vid"></div></div>
+  </div>
+  <div class="col" style="left:1465px;width:431px"><div class="panel"><h2>Media</h2><table id="media"></table><div id="tracks"></div></div></div>
+  <div id="videobox"></div>
+</div>
+
+<script>
+// Kept apart from the main script so that even a syntax error in it shows up on screen.
+window.__probeErrors = [];
+window.onerror = function (message, source, line, column) {
+  var text = String(message) + ' (line ' + line + (column ? ':' + column : '') + ')';
+  var el = document.getElementById('status');
+  window.__probeErrors.push(text);
+  if (el) {
+    el.className = 'r';
+    while (el.firstChild) { el.removeChild(el.firstChild); }
+    el.appendChild(document.createTextNode('ERROR: ' + text));
+  }
+  return false;
+};
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  // Edit these when the page is packaged into a TV app and cannot be given a query string.
+  var DEFAULTS = { http: '', https: '', img: '', play: '', avplay: '', muted: '', report: '' };
+
+  var W = window, D = document, N = navigator, UA = String(N.userAgent || '');
+  var T0 = new Date().getTime();
+  var NET_MS = 8000, VIDEO_MS = 15000;
+  var KEY_NAMES = { 8: 'Backspace', 13: 'OK / Enter', 19: 'Pause', 27: 'Escape', 37: 'Left', 38: 'Up', 39: 'Right', 40: 'Down',
+    403: 'Red', 404: 'Green', 405: 'Yellow', 406: 'Blue', 412: 'Rewind', 413: 'Stop', 415: 'Play', 417: 'FastForward',
+    427: 'ChannelUp', 428: 'ChannelDown', 457: 'Info', 461: 'Back (webOS)', 10009: 'Back (Tizen)', 10182: 'Exit (Tizen)', 10252: 'PlayPause (Tizen)' };
+  var MEDIA_ERRORS = { 1: 'MEDIA_ERR_ABORTED', 2: 'MEDIA_ERR_NETWORK', 3: 'MEDIA_ERR_DECODE', 4: 'MEDIA_ERR_SRC_NOT_SUPPORTED' };
+  // Official engine tables, used when the user agent does not say which Chromium it is.
+  var TIZEN_ENGINES = { '3.0': 47, '4.0': 56, '5.0': 63, '5.5': 69, '6.0': 76, '6.5': 85, '7.0': 94, '8.0': 108, '9.0': 120, '10.0': 130 };
+  var WEBOS_VERSIONS = { 38: '3.x', 53: '4.x', 68: '5.x', 79: '6.x', 87: '22', 94: '23', 108: '24', 120: '25', 132: '26' };
+
+  var P = { version: 1, done: false, startedAt: new Date().toISOString(), durationMs: null, params: {}, env: {}, js: {}, css: {}, detail: {},
+    anomalies: [], media: {}, network: 'not tested', video: 'not tested', keys: [], keyCount: 0, errors: W.__probeErrors || [] };
+  var params, pending = 0, started = false, netRuns = 0, EVAL_OK;
+  W.__probe = P;
+  W.__probeDone = false;
+
+  // ---------- small helpers ----------
+  function byId(id) { return D.getElementById(id); }
+  function now() { return new Date().getTime(); }
+  function attempt(fn, fallback) { try { return fn(); } catch (e) { return fallback; } }
+  function errText(e) { return e ? String(e.name || 'Error') + (e.message ? ': ' + e.message : '') : 'unknown error'; }
+  function mb(bytes) { return Math.round(bytes / 1048576); }
+  function round1(n) { return Math.round(n * 10) / 10; }
+  function el(tag, cls, text) {
+    var e = D.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined && text !== null) { e.appendChild(D.createTextNode(String(text))); }
+    return e;
+  }
+  function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
+  function setText(node, text) { clear(node); node.appendChild(D.createTextNode(String(text))); }
+  function kv(parent, label, value, cls) {
+    var row = el('div', 'kv');
+    row.appendChild(el('span', '', label));
+    row.appendChild(el('b', cls || '', value));
+    parent.appendChild(row);
+  }
+  // Asynchronous checks: begin() returns close(), which is true only the first time
+  // (result or timeout, whichever comes first). __probeDone is set when all are closed.
+  function begin(ms, onTimeout) {
+    var open = true, timer;
+    function close() {
+      if (!open) { return false; }
+      open = false;
+      clearTimeout(timer);
+      setTimeout(settle, 0);
+      return true;
+    }
+    pending++;
+    timer = setTimeout(function () { if (close()) { attempt(onTimeout); } }, ms);
+    return close;
+  }
+  function settle() {
+    pending--;
+    if (pending === 0 && started) { finish(); }
+    renderStatus();
+  }
+
+  function readParams() {
+    var out = {}, parts = String(W.location.search || '').replace(/^\?/, '').split('&'), i, k, eq, name, value;
+    for (k in DEFAULTS) { if (DEFAULTS.hasOwnProperty(k)) { out[k] = DEFAULTS[k]; } }
+    for (i = 0; i < parts.length; i++) {
+      eq = parts[i].indexOf('=');
+      name = eq < 0 ? parts[i] : parts[i].substring(0, eq);
+      value = eq < 0 ? '1' : parts[i].substring(eq + 1);
+      if (name && DEFAULTS.hasOwnProperty(name)) { out[name] = attempt(function () { return decodeURIComponent(value); }, value); }
+    }
+    if (!out.img) { out.img = out.http; }
+    return out;
+  }
+
+  // ---------- environment ----------
+  function parseEngine() {
+    var e = { name: 'unknown', chromium: null, chromiumVersion: null, webkit: null, source: 'user agent', featureRange: null };
+    var w = /AppleWebKit\/([\d.]+)/.exec(UA);
+    var c = /(?:Chrome|Chromium|CriOS)\/((\d+)\.[\d.]+)/.exec(UA);
+    var t = /Tizen (\d+\.\d+)/.exec(UA);
+    // Samsung leaves out "Chrome/": "... (KHTML, like Gecko) 69.0.3497.106.1/5.5 TV Safari/537.36"
+    if (!c) { c = /\s((\d{2,3})\.\d+\.\d+\.\d+(?:\.\d+)?)\/[\d.]+ TV/.exec(UA); }
+    if (w) { e.name = 'webkit'; e.webkit = w[1]; }
+    if (c) {
+      e.name = 'chromium'; e.chromiumVersion = c[1]; e.chromium = parseInt(c[2], 10);
+    } else if (t && TIZEN_ENGINES[t[1]]) {
+      e.name = 'chromium'; e.chromium = TIZEN_ENGINES[t[1]]; e.source = 'Tizen ' + t[1] + ' engine table';
+    }
+    return e;
+  }
+  function isPrivate(name) { return /id$|uuid|serial|mac|address|duid|token|key/i.test(name); }
+  function detectPlatform(engine) {
+    var p = { name: 'browser', version: null, detail: {} }, hisense = [], k, t, info;
+    attempt(function () { for (k in W) { if (k.indexOf('Hisense_') === 0) { hisense.push(k); } } });
+    if (W.PalmSystem || W.webOS || W.webOSSystem || /Web0S|webOS/i.test(UA)) {
+      p.name = 'webos';
+      p.version = WEBOS_VERSIONS[engine.chromium] || null;
+      p.detail.PalmSystem = !!W.PalmSystem; p.detail.webOS = !!W.webOS; p.detail.webOSSystem = !!W.webOSSystem;
+      info = attempt(function () { return JSON.parse((W.PalmSystem || W.webOSSystem).deviceInfo); }, null);
+      if (info) {
+        for (k in info) { if (info.hasOwnProperty(k) && typeof info[k] !== 'object' && !isPrivate(k)) { p.detail[k] = info[k]; } }
+        p.version = info.platformVersion || p.version;
+      }
+    } else if (W.tizen || W.webapis || /Tizen/i.test(UA)) {
+      p.name = 'tizen';
+      t = /Tizen (\d+\.\d+)/.exec(UA);
+      p.version = attempt(function () { return W.tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version'); }, null) || (t ? t[1] : null);
+      p.detail.tizen = !!W.tizen; p.detail.webapis = !!W.webapis; p.detail.avplay = !!(W.webapis && W.webapis.avplay);
+      p.detail.model = attempt(function () { return W.webapis.productinfo.getRealModel(); }, null);
+      p.detail.firmware = attempt(function () { return W.webapis.productinfo.getFirmware(); }, null);
+      p.detail.registeredKeys = registerTizenKeys();
+    } else if (hisense.length || /VIDAA|Hisense/i.test(UA)) {
+      p.name = 'vidaa';
+      t = /VIDAA\/([\d.]+)/i.exec(UA);
+      p.version = t ? t[1] : null;
+      p.detail.globals = hisense;
+      for (k = 0; k < hisense.length; k++) { readHisense(hisense[k], p.detail); }
+    }
+    return p;
+  }
+  function readHisense(name, into) {
+    if (!/^Hisense_Get/.test(name) || isPrivate(name)) { return; }
+    attempt(function () {
+      var v;
+      if (typeof W[name] !== 'function' || W[name].length !== 0) { return; }
+      v = W[name]();
+      if (typeof v !== 'object' && typeof v !== 'function') { into[name] = v; }
+    });
+  }
+  // Samsung only delivers media, colour and number keys after they are registered. Volume stays with the TV.
+  function registerTizenKeys() {
+    return attempt(function () {
+      var keys = W.tizen.tvinputdevice.getSupportedKeys(), i, n = 0;
+      for (i = 0; i < keys.length; i++) {
+        if (!/^Volume/.test(keys[i].name)) { n += attempt(function () { W.tizen.tvinputdevice.registerKey(keys[i].name); return 1; }, 0); }
+      }
+      return n;
+    }, 0);
+  }
+  function readEnv() {
+    var e = P.env, s = W.screen || {}, mem = W.performance && W.performance.memory;
+    e.userAgent = UA;
+    e.engine = parseEngine();
+    e.platform = detectPlatform(e.engine);
+    e.scheme = String(W.location.protocol || '').replace(':', '');
+    e.url = String(W.location.href || '').split('?')[0];
+    e.screen = { width: s.width, height: s.height, availWidth: s.availWidth, availHeight: s.availHeight, colorDepth: s.colorDepth };
+    e.devicePixelRatio = W.devicePixelRatio === undefined ? null : W.devicePixelRatio;
+    e.language = N.language || null;
+    e.timeZone = attempt(function () { return new Intl.DateTimeFormat().resolvedOptions().timeZone; }, null) || null;
+    e.timezoneOffset = new Date().getTimezoneOffset();
+    e.clock = new Date().toISOString();
+    e.secureContext = W.isSecureContext === undefined ? null : W.isSecureContext;
+    e.online = N.onLine === undefined ? null : N.onLine;
+    e.hasFocus = attempt(function () { return D.hasFocus(); }, null);
+    e.hardwareConcurrency = N.hardwareConcurrency || null;
+    e.deviceMemory = N.deviceMemory || null;
+    e.memory = mem ? { usedJSHeapSize: mem.usedJSHeapSize, totalJSHeapSize: mem.totalJSHeapSize, jsHeapSizeLimit: mem.jsHeapSizeLimit } : null;
+    e.storage = null;
+    fit();
+  }
+  function fit() {
+    var w = W.innerWidth || D.documentElement.clientWidth || 1920, h = W.innerHeight || D.documentElement.clientHeight || 1080;
+    var scale = 'scale(' + Math.min(w / 1920, h / 1080) + ')', style = byId('stage').style;
+    style.webkitTransform = scale;
+    style.transform = scale;
+    P.env.viewport = { width: w, height: h };
+  }
+  function renderEnv() {
+    var e = P.env, box = byId('env'), g = e.engine, p = e.platform, s = e.screen, line;
+    clear(box);
+    line = g.chromium ? 'Chromium ' + (g.chromiumVersion || g.chromium) : (g.webkit ? 'WebKit ' + g.webkit : 'unknown');
+    kv(box, 'Engine', line + (g.source === 'user agent' ? '' : ' (' + g.source + ')'));
+    kv(box, 'Features', g.featureRange ? 'like Chromium ' + g.featureRange : 'checking', g.featureRange ? '' : 'd');
+    kv(box, 'Platform', p.name + (p.version ? ' ' + p.version : '') + (p.detail.modelName ? ' ' + p.detail.modelName : '') + (p.detail.model ? ' ' + p.detail.model : ''));
+    kv(box, 'Page', e.scheme + (e.secureContext === null ? '' : (e.secureContext ? ', secure context' : ', not a secure context')));
+    kv(box, 'Viewport', e.viewport.width + ' x ' + e.viewport.height + ' at ' + e.devicePixelRatio + 'x');
+    kv(box, 'Screen', s.width + ' x ' + s.height + ', ' + s.colorDepth + ' bit');
+    kv(box, 'CPU / RAM', (e.hardwareConcurrency || '?') + ' cores, ' + (e.deviceMemory ? e.deviceMemory + ' GB' : 'memory unknown'));
+    kv(box, 'JS heap', e.memory ? mb(e.memory.usedJSHeapSize) + ' of ' + mb(e.memory.jsHeapSizeLimit) + ' MB' : 'unknown', e.memory ? '' : 'd');
+    kv(box, 'Storage', e.storage ? mb(e.storage.usage) + ' of ' + mb(e.storage.quota) + ' MB' : 'unknown', e.storage ? '' : 'd');
+    kv(box, 'Locale', (e.language || '?') + ', ' + (e.timeZone || 'UTC offset ' + (-e.timezoneOffset) + ' min'));
+    kv(box, 'Clock', e.clock.replace('T', ' ').substring(0, 16) + ' UTC');
+    setText(byId('ua'), UA);
+    setText(byId('summary'), line + '  /  ' + p.name + (p.version ? ' ' + p.version : '') + '  /  ' + e.scheme + '  /  ' + e.viewport.width + ' x ' + e.viewport.height);
+  }
+
+  // ---------- JavaScript and CSS feature tables ----------
+  // Row: [id, label, first desktop Chromium that has it (0 = unknown), test]. A test returns
+  // true/false or [true/false, detail]; null means: asynchronous, filled in further down.
+  function syntax(code) {
+    var test = function () { return !!(new Function(code))(); };
+    test.syntax = true;
+    return test;
+  }
+  function has(owner, name) { return function () { return typeof owner()[name] === 'function'; }; }
+  function cssOk(prop, value) {
+    var style;
+    if (W.CSS && typeof W.CSS.supports === 'function') { return W.CSS.supports(prop, value); }
+    style = D.createElement('div').style;
+    style.cssText = prop + ':' + value;
+    return style.length > 0;
+  }
+  function cssDecl(prop, value) { return function () { return cssOk(prop, value); }; }
+  function cssPrefixed(prop, value) {
+    return function () { return cssOk(prop, value) || (cssOk('-webkit-' + prop, value) ? [true, '-webkit-'] : false); };
+  }
+  function cssValuePrefixed(prop, value) {
+    return function () { return cssOk(prop, value) || (cssOk(prop, '-webkit-' + value) ? [true, '-webkit-'] : false); };
+  }
+  function cssSelector(selector) { return function () { D.querySelector(selector); return true; }; }
+  // A keyframes rule with transform and opacity, applied to a real element: is it accepted?
+  function keyframesTransformOpacity() {
+    var st = D.createElement('style'), box = D.createElement('div'), cs, name, ok;
+    st.appendChild(D.createTextNode('@keyframes probeKf { from { opacity: 0; transform: translateX(0); } to { opacity: 1; transform: translateX(10px); } }'));
+    box.style.cssText = 'position:absolute;visibility:hidden;animation:probeKf 1s;-webkit-animation:probeKf 1s';
+    D.head.appendChild(st); D.body.appendChild(box);
+    cs = W.getComputedStyle(box);
+    name = cs.animationName || cs.webkitAnimationName;
+    ok = name === 'probeKf' && !!st.sheet && st.sheet.cssRules.length === 1;
+    D.body.removeChild(box); D.head.removeChild(st);
+    return ok;
+  }
+  function transitionKeepsProps() {
+    var box = D.createElement('div'), cs, p, ok;
+    box.style.cssText = 'position:absolute;visibility:hidden;transition:transform 1s, opacity 1s;-webkit-transition:transform 1s, opacity 1s';
+    D.body.appendChild(box);
+    cs = W.getComputedStyle(box);
+    p = cs.transitionProperty || cs.webkitTransitionProperty || '';
+    ok = /transform/.test(p) && /opacity/.test(p);
+    D.body.removeChild(box);
+    return ok;
+  }
+  // CSS.supports('gap') is true as soon as grid has it, so flex gap needs a real layout.
+  function flexGap() {
+    var box = D.createElement('div'), ok;
+    box.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+    box.appendChild(D.createElement('div'));
+    box.appendChild(D.createElement('div'));
+    D.body.appendChild(box);
+    ok = box.scrollHeight === 1;
+    D.body.removeChild(box);
+    return ok;
+  }
+
+  var JS = [
+    ['letConst', 'let / const', 41, syntax('"use strict"; let a = 1; const b = 2; return a + b === 3;')],
+    ['arrowFunctions', 'arrow functions', 45, syntax('return [1].map((x) => x + 1)[0] === 2;')],
+    ['classes', 'classes', 42, syntax('"use strict"; class A { constructor() { this.x = 1; } static s() { return 2; } } class B extends A {} return new B().x === 1 && B.s() === 2;')],
+    ['templateLiterals', 'template literals', 41, syntax('var a = 2; return `x${a}` === "x2";')],
+    ['destructuring', 'destructuring', 49, syntax('var {a, b: [c]} = {a: 1, b: [2]}; return a === 1 && c === 2;')],
+    ['spreadRest', 'spread / rest', 47, syntax('function f(...r) { return r.length; } return f(...[1, 2]) === 2 && [...[1], 2].length === 2;')],
+    ['defaultParams', 'default parameters', 49, syntax('function f(a = 2) { return a; } return f() === 2;')],
+    ['forOf', 'for-of', 38, syntax('var s = 0; for (var v of [1, 2]) { s += v; } return s === 3;')],
+    ['generators', 'generators', 39, syntax('function* g() { yield 1; } return g().next().value === 1;')],
+    ['exponent', 'a ** b', 52, syntax('return 2 ** 3 === 8;')],
+    ['asyncAwait', 'async / await', 55, syntax('async function f() { await 1; } return typeof f === "function";')],
+    ['objectSpread', 'object spread', 60, syntax('var a = {x: 1}; var b = {...a, y: 2}; return b.x === 1 && b.y === 2;')],
+    ['asyncIteration', 'for await', 63, syntax('async function f(a) { for await (var v of a) {} } return true;')],
+    ['dynamicImport', 'import()', 63, syntax('function f() { return import("data:text/javascript,"); } return true;')],
+    ['optionalCatch', 'catch without binding', 66, syntax('try { throw 1; } catch { return true; }')],
+    ['bigInt', 'BigInt', 67, syntax('return typeof BigInt(1) === "bigint" && 1n + 1n === 2n;')],
+    ['classFields', 'class fields', 72, syntax('class A { x = 1; } return new A().x === 1;')],
+    ['privateFields', 'class #private', 74, syntax('class A { #x = 1; get() { return this.#x; } } return new A().get() === 1;')],
+    ['optionalChaining', 'optional chaining ?.', 80, syntax('var a = null; return a?.b === undefined;')],
+    ['nullishCoalescing', 'nullish ??', 80, syntax('var a = null; return (a ?? 2) === 2;')],
+    ['logicalAssignment', '??=  ||=  &&=', 85, syntax('var a = null; a ??= 2; return a === 2;')],
+    ['modules', 'script type=module', 61, function () { return 'noModule' in D.createElement('script'); }],
+    ['promise', 'Promise', 33, function () { return typeof Promise === 'function' && typeof Promise.resolve === 'function'; }],
+    ['promiseFinally', 'Promise.finally', 63, has(function () { return Promise.prototype; }, 'finally')],
+    ['promiseAllSettled', 'Promise.allSettled', 76, has(function () { return Promise; }, 'allSettled')],
+    ['promiseAny', 'Promise.any', 85, has(function () { return Promise; }, 'any')],
+    ['symbol', 'Symbol', 38, function () { return typeof Symbol === 'function' && typeof Symbol.iterator === 'symbol'; }],
+    ['mapSetWeakMap', 'Map / Set / WeakMap', 38, function () { var m = new Map(), s = new Set(), w = new WeakMap(); m.set('a', 1); s.add(1); return m.get('a') === 1 && s.has(1) && !!w; }],
+    ['proxy', 'Proxy / Reflect', 49, function () { return typeof Reflect === 'object' && new Proxy({}, { get: function () { return 7; } }).x === 7; }],
+    ['objectEntries', 'Object.entries / values', 54, function () { return Object.entries({ a: 1 })[0][1] === 1 && Object.values({ a: 2 })[0] === 2; }],
+    ['objectFromEntries', 'Object.fromEntries', 73, function () { return Object.fromEntries([['a', 1]]).a === 1; }],
+    ['arrayIncludes', 'Array includes', 47, function () { return [1].includes(1); }],
+    ['arrayFlat', 'Array flat / flatMap', 69, function () { return [[1]].flat()[0] === 1; }],
+    ['arrayAt', 'Array / String at()', 92, function () { return [1, 2].at(-1) === 2; }],
+    ['stringPadStart', 'String padStart', 57, function () { return 'a'.padStart(2, '0') === '0a'; }],
+    ['stringReplaceAll', 'String replaceAll', 85, function () { return 'aa'.replaceAll('a', 'b') === 'bb'; }],
+    ['stringNormalize', 'String normalize', 34, function () { return 'e\u0301'.normalize('NFC') === '\u00e9'; }],
+    ['globalThis', 'globalThis', 71, function () { return typeof globalThis === 'object' && globalThis === W; }],
+    ['fetch', 'fetch', 42, function () { return typeof W.fetch === 'function'; }],
+    ['abortController', 'AbortController', 66, function () { var c = new AbortController(); c.abort(); return c.signal.aborted === true; }],
+    ['fetchBodyStream', 'fetch body stream', 52, null],
+    ['textDecoder', 'TextDecoder', 38, function () { return new TextDecoder('utf-8').decode(new Uint8Array([226, 130, 172])) === '\u20ac'; }],
+    ['url', 'URL + searchParams', 51, function () { return new URL('/b?c=1', 'http://a').searchParams.get('c') === '1'; }],
+    ['urlSearchParams', 'URLSearchParams', 49, function () { return new URLSearchParams('a=1&b=2').get('b') === '2'; }],
+    ['intersectionObserver', 'IntersectionObserver', 51, function () { return typeof IntersectionObserver === 'function'; }],
+    ['resizeObserver', 'ResizeObserver', 64, function () { return typeof ResizeObserver === 'function'; }],
+    ['requestIdleCallback', 'requestIdleCallback', 47, function () { return typeof W.requestIdleCallback === 'function'; }],
+    ['customElements', 'custom elements', 54, function () { return typeof W.customElements.define === 'function'; }],
+    ['indexedDB', 'indexedDB (opened)', 24, null],
+    ['localStorage', 'localStorage (written)', 4, function () { var k = '__boschtv_probe__', v; W.localStorage.setItem(k, '1'); v = W.localStorage.getItem(k); W.localStorage.removeItem(k); return v === '1'; }],
+    ['webAssembly', 'WebAssembly', 57, function () { var m = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return new WebAssembly.Instance(m) instanceof WebAssembly.Instance; }],
+    ['webAnimations', 'element.animate', 36, function () { return typeof D.createElement('div').animate === 'function'; }],
+    ['intlTimeZone', 'Intl timeZone', 24, function () { var s = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(Date.UTC(2020, 0, 1, 12, 0, 0))); return [s === '13:00', s]; }],
+    ['intlLocaleData', 'Intl nl-NL data', 24, function () { var s = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2020, 0, 1))); return [s === 'woensdag', s]; }],
+    ['intlPluralRules', 'Intl.PluralRules', 63, function () { return new Intl.PluralRules('en').select(1) === 'one'; }],
+    ['intlRelativeTimeFormat', 'Intl.RelativeTimeFormat', 71, function () { return typeof new Intl.RelativeTimeFormat('en').format(-1, 'day') === 'string'; }],
+    ['intlDisplayNames', 'Intl.DisplayNames', 81, function () { return new Intl.DisplayNames(['en'], { type: 'language' }).of('nl') === 'Dutch'; }],
+    ['stringMatchAll', 'String matchAll', 73, function () { return Array.from('a1b2'.matchAll(/\d/g)).length === 2; }],
+    ['arrayFlatMap', 'Array flatMap', 69, function () { return [1].flatMap(function (x) { return [x, x]; }).length === 2; }],
+    ['symbolAsyncIterator', 'Symbol.asyncIterator', 63, function () { return typeof Symbol.asyncIterator === 'symbol'; }],
+    ['textDecoderStream', 'TextDecoder stream:true', 38, function () { var d = new TextDecoder('utf-8'); var a = d.decode(new Uint8Array([226, 130]), { stream: true }); var b = d.decode(new Uint8Array([172]), { stream: true }); return a === '' && b === '\u20ac'; }],
+    ['intlFormatToParts', 'Intl formatToParts', 57, function () { var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(Date.UTC(2020, 0, 1, 12, 0, 0))); return [p.length > 0 && p[0].type === 'hour', p.length ? p[0].value : '']; }],
+    ['intlListFormat', 'Intl.ListFormat', 72, function () { return typeof new Intl.ListFormat('en').format(['a', 'b']) === 'string'; }],
+    ['intlCollator', 'Intl.Collator', 24, function () { return new Intl.Collator('nl', { numeric: true, sensitivity: 'base' }).compare('a2', 'a10') < 0; }],
+    ['pointerEvents', 'PointerEvent', 55, function () { return typeof W.PointerEvent === 'function'; }],
+    ['passiveListeners', 'passive listeners', 51, function () { var ok = false; var o = Object.defineProperty({}, 'passive', { get: function () { ok = true; return false; } }); W.addEventListener('probe-passive', function () {}, o); W.removeEventListener('probe-passive', function () {}, o); return ok; }],
+    ['idbGetAll', 'IDBObjectStore.getAll', 48, function () { return typeof IDBObjectStore.prototype.getAll === 'function'; }],
+    ['objectAssign', 'Object.assign / Array.from', 45, function () { return Object.assign({}, { a: 1 }).a === 1 && Array.from([1, 2]).length === 2; }],
+    ['readableStream', 'ReadableStream constructor', 52, function () { return typeof ReadableStream === 'function' && typeof new ReadableStream().getReader === 'function'; }],
+    ['regexDotAll', 'RegExp dotAll /s', 62, function () { return new RegExp('a.b', 's').test('a\nb'); }],
+    ['regexLookbehind', 'RegExp lookbehind', 62, function () { return new RegExp('(?<=a)b').test('ab'); }],
+    ['regexNamedGroups', 'RegExp named groups', 64, function () { return new RegExp('(?<y>\\d{4})').exec('2020').groups.y === '2020'; }],
+    ['regexUnicodeProps', 'RegExp \\p{L} with /u', 64, function () { return new RegExp('^\\p{L}$', 'u').test('\u00e9'); }],
+    ['structuredClone', 'structuredClone', 98, function () { return structuredClone({ a: [1] }).a[0] === 1; }],
+    ['queueMicrotask', 'queueMicrotask', 71, function () { return typeof queueMicrotask === 'function'; }],
+    ['keyboardEventKey', 'KeyboardEvent.key', 51, function () { return 'key' in KeyboardEvent.prototype; }],
+    ['performanceMemory', 'performance.memory', 7, function () { var m = W.performance.memory; return [typeof m.jsHeapSizeLimit === 'number', mb(m.jsHeapSizeLimit) + ' MB']; }],
+    ['storageEstimate', 'storage.estimate', 61, null],
+    ['hardwareConcurrency', 'hardwareConcurrency', 37, function () { return [typeof N.hardwareConcurrency === 'number', N.hardwareConcurrency]; }],
+    ['deviceMemory', 'deviceMemory', 63, function () { return [typeof N.deviceMemory === 'number', N.deviceMemory + ' GB']; }]
+  ];
+  var CSSX = [
+    ['customProperties', 'custom properties', 49, cssDecl('color', 'var(--a)')],
+    ['flexbox', 'flexbox', 29, cssValuePrefixed('display', 'flex')],
+    ['flexGap', 'flex gap', 84, flexGap],
+    ['grid', 'grid', 57, cssDecl('display', 'grid')],
+    ['aspectRatio', 'aspect-ratio', 88, cssDecl('aspect-ratio', '16 / 9')],
+    ['inset', 'inset', 87, cssDecl('inset', '0')],
+    ['clamp', 'clamp()', 79, cssDecl('width', 'clamp(1px, 2px, 3px)')],
+    ['minMax', 'min() / max()', 79, function () { return cssOk('width', 'min(1px, 2px)') && cssOk('width', 'max(1px, 2px)'); }],
+    ['sticky', 'position: sticky', 56, cssValuePrefixed('position', 'sticky')],
+    ['backdropFilter', 'backdrop-filter', 76, cssPrefixed('backdrop-filter', 'blur(4px)')],
+    ['objectFit', 'object-fit', 32, cssDecl('object-fit', 'cover')],
+    ['willChange', 'will-change', 36, cssDecl('will-change', 'transform')],
+    ['maskImage', 'mask-image', 120, cssDecl('mask-image', 'none')],
+    ['webkitMaskImage', '-webkit-mask-image', 4, cssDecl('-webkit-mask-image', 'none')],
+    ['fontVariationSettings', 'font-variation', 62, cssDecl('font-variation-settings', '"wght" 500')],
+    ['focusVisible', ':focus-visible', 86, cssSelector(':focus-visible')],
+    ['focusWithin', ':focus-within', 60, cssSelector(':focus-within')],
+    ['is', ':is()', 88, cssSelector(':is(a)')],
+    ['where', ':where()', 88, cssSelector(':where(a)')],
+    ['transitionTransform', 'transition on transform + opacity', 26, function () { return transitionKeepsProps(); }],
+    ['animationTransform', '@keyframes with transform + opacity', 43, function () { return keyframesTransformOpacity(); }],
+    ['has', ':has()', 105, cssSelector('a:has(b)')],
+    ['webkitLineClamp', '-webkit-line-clamp', 6, cssDecl('-webkit-line-clamp', '2')],
+    ['lineClamp', 'line-clamp', 0, cssDecl('line-clamp', '2')],
+    ['filterBlur', 'filter: blur()', 53, cssPrefixed('filter', 'blur(2px)')],
+    ['mixBlendMode', 'mix-blend-mode', 41, cssDecl('mix-blend-mode', 'screen')],
+    ['translate3d', 'translate3d', 36, cssPrefixed('transform', 'translate3d(1px, 1px, 0)')],
+    ['transition', 'transition', 26, cssPrefixed('transition', 'opacity 1s')],
+    ['animation', 'animation', 43, cssPrefixed('animation', 'a 1s')],
+    ['scrollBehavior', 'scroll-behavior', 61, cssDecl('scroll-behavior', 'smooth')],
+    ['scrollSnap', 'scroll-snap-type', 69, cssDecl('scroll-snap-type', 'x mandatory')],
+    ['overflowClip', 'overflow: clip', 90, cssDecl('overflow', 'clip')],
+    ['contain', 'contain', 52, cssDecl('contain', 'paint')],
+    ['contentVisibility', 'content-visibility', 85, cssDecl('content-visibility', 'auto')],
+    ['woff2', 'woff2 fonts', 36, null]
+  ];
+  var MEDIA = [
+    ['H.264 Baseline + AAC', 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"'],
+    ['H.264 Main + AAC', 'video/mp4; codecs="avc1.4D401F, mp4a.40.2"'],
+    ['H.264 High + AAC', 'video/mp4; codecs="avc1.640028, mp4a.40.2"'],
+    ['HEVC hvc1', 'video/mp4; codecs="hvc1.1.6.L120.90"'],
+    ['HEVC hev1', 'video/mp4; codecs="hev1.1.6.L120.90"'],
+    ['HEVC Main10 hvc1', 'video/mp4; codecs="hvc1.2.4.L150.B0"'],
+    ['AV1', 'video/mp4; codecs="av01.0.08M.08"'],
+    ['VP9 webm', 'video/webm; codecs="vp9"'],
+    ['MPEG-TS', 'video/mp2t'],
+    ['MPEG-TS + codecs', 'video/mp2t; codecs="avc1.640028, mp4a.40.2"'],
+    ['HLS vnd.apple.mpegurl', 'application/vnd.apple.mpegurl'],
+    ['HLS x-mpegURL', 'application/x-mpegURL'],
+    ['Matroska', 'video/x-matroska'],
+    ['Matroska + codecs', 'video/x-matroska; codecs="avc1.640028, mp4a.40.2"'],
+    ['AC-3 audio/ac3', 'audio/ac3'],
+    ['AC-3 in mp4', 'audio/mp4; codecs="ac-3"'],
+    ['E-AC-3 in mp4', 'audio/mp4; codecs="ec-3"'],
+    ['DTS in mp4', 'audio/mp4; codecs="dtsc"'],
+    ['DTS audio/vnd.dts', 'audio/vnd.dts'],
+    ['MP3 audio/mpeg', 'audio/mpeg'],
+    ['AAC audio/aac', 'audio/aac'],
+    ['AAC in mp4', 'audio/mp4; codecs="mp4a.40.2"'],
+    ['HE-AAC in mp4', 'audio/mp4; codecs="mp4a.40.5"'],
+    ['Opus webm', 'audio/webm; codecs="opus"']
+  ];
+
+  function addItem(parent, group, id, label, extraClass) {
+    var e = el('div', 'it' + (extraClass ? ' ' + extraClass : ''));
+    e.id = group + '-' + id;
+    e.appendChild(el('i', '', '~'));
+    e.appendChild(D.createTextNode(label));
+    e.appendChild(el('b', '', ''));
+    parent.appendChild(e);
+  }
+  function setItem(group, id, value, detail) {
+    var e = byId(group + '-' + id), state = value === true ? 'ok' : (value === false ? 'no' : '');
+    P[group][id] = value === true ? true : (value === false ? false : null);
+    if (detail !== undefined && detail !== null && detail !== '') { P.detail[group + '.' + id] = String(detail); }
+    if (!e) { return; }
+    e.className = e.className.replace(/ (ok|no|odd)\b/g, '') + (state ? ' ' + state : '');
+    setText(e.firstChild, value === true ? '+' : (value === false ? '-' : '?'));
+    setText(e.lastChild, detail === undefined || detail === null ? '' : detail);
+  }
+  function runTable(group, rows) {
+    var box = byId(group), i, test, v, why;
+    for (i = 0; i < rows.length; i++) { addItem(box, group, rows[i][0], rows[i][1]); }
+    for (i = 0; i < rows.length; i++) {
+      test = rows[i][3];
+      if (!test) { continue; }
+      if (test.syntax && !EVAL_OK) { setItem(group, rows[i][0], null, 'eval blocked'); continue; }
+      why = '';
+      try { v = test(); } catch (e) {
+        v = false;
+        // Not there is the normal case; anything else (SecurityError, CompileError, RangeError) says why.
+        if (e && e.name && !/^(ReferenceError|TypeError|SyntaxError)$/.test(e.name)) { why = e.name; }
+      }
+      if (v && typeof v === 'object') { setItem(group, rows[i][0], !!v[0], v[1]); } else { setItem(group, rows[i][0], !!v, why); }
+    }
+  }
+
+  // ---------- asynchronous checks ----------
+  function checkBodyStream() {
+    var close = begin(3000, function () { setItem('js', 'fetchBodyStream', false, 'timeout'); });
+    try {
+      // A real network response when the page itself came over http(s) (Chromium 56 has no
+      // body stream on a constructed Response, but streams real ones); else a constructed one.
+      var src = /^https?:/.test(W.location.protocol) ? W.fetch(W.location.href).then(function (res) { return res.body.getReader().read(); })
+        : new Response('probe').body.getReader().read();
+      src.then(function (r) {
+        if (close()) { setItem('js', 'fetchBodyStream', !!(r && r.value && r.value.length > 0)); }
+      }, function () { if (close()) { setItem('js', 'fetchBodyStream', false); } });
+    } catch (e) { if (close()) { setItem('js', 'fetchBodyStream', false); } }
+  }
+  function checkIndexedDb() {
+    var name = '__boschtv_probe__', idb, req;
+    var close = begin(4000, function () { setItem('js', 'indexedDB', false, 'timeout'); });
+    function fail(why) { if (close()) { setItem('js', 'indexedDB', false, why || ''); } }
+    try {
+      idb = W.indexedDB || W.webkitIndexedDB;
+      if (!idb) { fail(''); return; }
+      req = idb.open(name, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('s'); };
+      req.onerror = function () { fail(req.error ? req.error.name : 'error'); };
+      req.onsuccess = function () {
+        var db = req.result, get;
+        try {
+          get = db.transaction('s', 'readwrite').objectStore('s');
+          get.put('v', 'k');
+          get = get.get('k');
+          get.onerror = function () { db.close(); fail('read failed'); };
+          get.onsuccess = function () {
+            var ok = get.result === 'v';
+            db.close();
+            attempt(function () { idb.deleteDatabase(name); });
+            if (close()) { setItem('js', 'indexedDB', ok); }
+          };
+        } catch (e) { fail(e && e.name); }
+      };
+    } catch (e) { fail(e && e.name); }
+  }
+  function checkStorage() {
+    var close = begin(3000, function () { setItem('js', 'storageEstimate', false, 'timeout'); });
+    function legacy() {
+      // Chromium before 61 (webOS 4, Tizen 4): the prefixed quota API still gives the numbers.
+      attempt(function () {
+        N.webkitTemporaryStorage.queryUsageAndQuota(function (usage, quota) {
+          P.env.storage = { usage: usage, quota: quota, source: 'webkitTemporaryStorage' };
+          renderEnv();
+        });
+      });
+    }
+    try {
+      N.storage.estimate().then(function (e) {
+        if (!close()) { return; }
+        P.env.storage = { usage: e.usage, quota: e.quota, source: 'navigator.storage.estimate' };
+        setItem('js', 'storageEstimate', true, mb(e.quota) + ' MB');
+        renderEnv();
+      }, function () { if (close()) { setItem('js', 'storageEstimate', false); legacy(); } });
+    } catch (e) { if (close()) { setItem('js', 'storageEstimate', false); legacy(); } }
+  }
+  function checkWoff2() {
+    var font = 'd09GMgABAAAAAADwAAoAAAAAAiQAAACoAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAALAogOAE2AiQDBgsGAAQgBSAHIBuDAciO1EZ3I/mL5/+5/rfPnTt9/9Qa8H4cUUZxaRbh36LiKJoVh61XGzw6ufkpoeZBW4KphwFYIJGHB4LAY4hby++gW+6N1EN94I49v86yCpUdYgqeZrOWN34CMQg2tAmthdli0eePIwAKNIIRS4AGZFzdX9lbBUAQlm//f262/61o8PlYO/D1/X4FrWFFgdCQD9DpGJSxmFyjOAGUU4P0qigcNb82GAAA';
+    var close = begin(3000, function () { setItem('css', 'woff2', false, 'timeout'); });
+    try {
+      new FontFace('probe-woff2', 'url(data:font/woff2;base64,' + font + ') format("woff2")', {}).load().then(
+        function () { if (close()) { setItem('css', 'woff2', true); } },
+        function () { if (close()) { setItem('css', 'woff2', false); } });
+    } catch (e) { if (close()) { setItem('css', 'woff2', null, 'no FontFace'); } }
+  }
+
+  // ---------- media ----------
+  function runMedia() {
+    var v = D.createElement('video'), MS = W.MediaSource || W.WebKitMediaSource, table = byId('media'), box = byId('tracks');
+    var M = P.media, head = D.createElement('tr'), i, row, can, mse, names, rate;
+    function word(text, cls, width) { var c = el('td', cls, text); if (width) { c.style.width = width; } return c; }
+    M.mediaSource = !!MS; M.canPlayType = {}; M.mse = MS ? {} : null;
+    head.appendChild(el('th', '', 'type'));
+    head.appendChild(word('canPlayType', 'd', '112px'));
+    head.appendChild(word('MSE', 'd', '62px'));
+    table.appendChild(head);
+    for (i = 0; i < MEDIA.length; i++) {
+      can = attempt(function () { return String(v.canPlayType(MEDIA[i][1]) || ''); }, '');
+      mse = MS ? attempt(function () { return !!MS.isTypeSupported(MEDIA[i][1]); }, false) : null;
+      M.canPlayType[MEDIA[i][1]] = can;
+      if (MS) { M.mse[MEDIA[i][1]] = mse; }
+      row = D.createElement('tr');
+      row.appendChild(el('td', can || mse ? '' : 'd', MEDIA[i][0]));
+      row.appendChild(word(can || 'no', can === 'probably' ? 'g' : (can ? 'a' : 'r')));
+      row.appendChild(word(mse === null ? 'n/a' : (mse ? 'yes' : 'no'), mse === null ? 'd' : (mse ? 'g' : 'r')));
+      table.appendChild(row);
+    }
+    rate = attempt(function () { v.playbackRate = 1.5; return v.playbackRate === 1.5; }, false);
+    names = [['mediaSource', 'MediaSource', !!MS], ['audioTracks', 'audioTracks', 'audioTracks' in v], ['videoTracks', 'videoTracks', 'videoTracks' in v],
+      ['textTracks', 'textTracks', 'textTracks' in v], ['playbackRate', 'playbackRate', rate],
+      ['eme', 'EME', typeof N.requestMediaKeySystemAccess === 'function']];
+    for (i = 0; i < names.length; i++) {
+      addItem(box, 'media', names[i][0], names[i][1], 'third');
+      setItem('media', names[i][0], !!names[i][2]);
+    }
+  }
+
+  // ---------- keys ----------
+  function onKey(ev) {
+    var c, k;
+    ev = ev || W.event;
+    c = ev.keyCode;
+    k = { keyCode: c, key: ev.key === undefined ? null : ev.key, code: ev.code === undefined ? null : ev.code, which: ev.which,
+      name: KEY_NAMES[c] || null, repeat: !!ev.repeat, t: now() - T0 };
+    if (ev.keyIdentifier !== undefined) { k.keyIdentifier = ev.keyIdentifier; }
+    P.keys.push(k);
+    if (P.keys.length > 12) { P.keys.shift(); }
+    P.keyCount++;
+    renderKeys();
+    // Stay on screen: Back must not leave the page, arrows must not scroll it.
+    if ((c === 8 || c === 27 || c === 461 || c === 10009 || (c >= 37 && c <= 40)) && ev.preventDefault) { ev.preventDefault(); }
+    if (c === 13 && pending === 0 && P.network !== 'not tested') { W.__probeDone = false; P.done = false; runNetwork(); }
+  }
+  function renderKeys() {
+    var table = byId('keys'), last = P.keys[P.keys.length - 1], box = byId('lastkey'), i, k, row;
+    clear(box);
+    box.appendChild(el('span', 'code', last.keyCode));
+    box.appendChild(el('span', 'name', last.name || last.key || last.keyIdentifier || ''));
+    clear(table);
+    row = D.createElement('tr');
+    row.appendChild(el('th', '', 'keyCode')); row.appendChild(el('th', '', 'key')); row.appendChild(el('th', '', 'code'));
+    table.appendChild(row);
+    for (i = P.keys.length - 1; i >= 0; i--) {
+      k = P.keys[i];
+      row = D.createElement('tr');
+      row.appendChild(el('td', i === P.keys.length - 1 ? 'g' : '', k.keyCode));
+      row.appendChild(el('td', k.key === null ? 'd' : '', k.key === null ? (k.keyIdentifier || 'none') : k.key));
+      row.appendChild(el('td', k.code ? '' : 'd', k.code || 'none'));
+      table.appendChild(row);
+    }
+    setText(byId('status'), P.done ? statusText() : 'running');
+  }
+
+  // ---------- network ----------
+  function netRecord(kind, how, startedAt, result) {
+    result.ms = now() - startedAt;
+    if (kind === 'image') { P.network.image = result; } else { P.network[kind][how] = result; }
+    renderNet();
+  }
+  function testFetch(kind, url) {
+    var t = now(), close = begin(NET_MS, function () { netRecord(kind, 'fetch', t, { readable: false, error: 'timeout' }); });
+    if (typeof W.fetch !== 'function') { if (close()) { netRecord(kind, 'fetch', t, { readable: false, error: 'no fetch' }); } return; }
+    try {
+      W.fetch(url, { cache: 'no-store' }).then(function (res) {
+        return res.text().then(function (body) {
+          if (close()) { netRecord(kind, 'fetch', t, { readable: true, status: res.status, bytes: body.length }); }
+        });
+      }).then(null, function (e) {
+        // An opaque no-cors answer means: the server is reachable, only CORS hides the body.
+        var why = errText(e);
+        function done(reachable) { if (close()) { netRecord(kind, 'fetch', t, { readable: false, error: why, reachable: reachable }); } }
+        W.fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(function () { done(true); }, function () { done(false); });
+      });
+    } catch (e) { if (close()) { netRecord(kind, 'fetch', t, { readable: false, error: errText(e) }); } }
+  }
+  function testXhr(kind, url) {
+    var t = now(), x, close = begin(NET_MS, function () { netRecord(kind, 'xhr', t, { readable: false, error: 'timeout' }); attempt(function () { x.abort(); }); });
+    try {
+      x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.onload = function () { if (close()) { netRecord(kind, 'xhr', t, { readable: true, status: x.status, bytes: String(x.responseText || '').length }); } };
+      x.onerror = function () { if (close()) { netRecord(kind, 'xhr', t, { readable: false, error: 'blocked or unreachable' }); } };
+      x.send(null);
+    } catch (e) { if (close()) { netRecord(kind, 'xhr', t, { readable: false, error: errText(e) }); } }
+  }
+  function testImage(url) {
+    var t = now(), img = new Image(), close = begin(NET_MS, function () { netRecord('image', '', t, { url: url, loaded: false, error: 'timeout' }); });
+    img.onload = function () { if (close()) { netRecord('image', '', t, { url: url, loaded: true, width: img.naturalWidth || img.width, height: img.naturalHeight || img.height }); } };
+    img.onerror = function () { if (close()) { netRecord('image', '', t, { url: url, loaded: false, error: 'error event' }); } };
+    // A repeat must reach the network again, not the image cache.
+    img.src = netRuns > 1 ? url + (url.indexOf('?') < 0 ? '?' : '&') + '_probe=' + t : url;
+  }
+  function runNetwork() {
+    var kinds = ['http', 'https'], i, url;
+    if (!params.http && !params.https && !params.img) { P.network = 'not tested'; renderNet(); return; }
+    netRuns++;
+    P.network = { runs: netRuns };
+    for (i = 0; i < kinds.length; i++) {
+      url = params[kinds[i]];
+      if (url) { P.network[kinds[i]] = { url: url, fetch: 'pending', xhr: 'pending' }; testFetch(kinds[i], url); testXhr(kinds[i], url); }
+    }
+    if (params.img) { P.network.image = 'pending'; testImage(params.img); }
+    renderNet();
+  }
+  function netLine(box, label, r) {
+    if (r === 'pending') { kv(box, label, 'testing', 'a'); return; }
+    if (r.readable) { kv(box, label, 'body read: ' + r.status + ', ' + r.bytes + ' chars, ' + r.ms + ' ms', r.status >= 200 && r.status < 400 ? 'g' : 'a'); return; }
+    kv(box, label, (r.reachable ? 'CORS hides body: ' : 'failed: ') + r.error, 'r');
+  }
+  function renderNet() {
+    var box = byId('net'), n = P.network, kinds = ['http', 'https'], i, label;
+    clear(box);
+    if (n === 'not tested') { kv(box, 'Requests', 'not tested (?http= ?https=)', 'd'); return; }
+    for (i = 0; i < kinds.length; i++) {
+      label = kinds[i].toUpperCase();
+      if (n[kinds[i]]) { netLine(box, label + ' fetch', n[kinds[i]].fetch); netLine(box, label + ' XHR', n[kinds[i]].xhr); }
+      else { kv(box, label, 'not tested', 'd'); }
+    }
+    if (!n.image) { kv(box, 'Image', 'not tested', 'd'); }
+    else if (n.image === 'pending') { kv(box, 'Image', 'testing', 'a'); }
+    else if (n.image.loaded) { kv(box, 'Image', 'loaded ' + n.image.width + ' x ' + n.image.height + ', ' + n.image.ms + ' ms', 'g'); }
+    else { kv(box, 'Image', 'failed: ' + n.image.error, 'r'); }
+  }
+
+  // ---------- video ----------
+  function videoEvent(V, type) {
+    V.events.push({ type: type, t: now() - T0 });
+    if (V.events.length > 24) { V.events.shift(); }
+    renderVideo();
+  }
+  function playHtml5(url, box, V, settled) {
+    var v = D.createElement('video'), names = ['loadstart', 'loadedmetadata', 'loadeddata', 'canplay', 'playing', 'waiting', 'stalled', 'ended', 'error'], i, p;
+    function snapshot() {
+      V.currentTime = round1(v.currentTime || 0);
+      V.duration = isFinite(v.duration) ? round1(v.duration) : (v.duration === Infinity ? 'live' : null);
+      V.videoWidth = v.videoWidth; V.videoHeight = v.videoHeight; V.readyState = v.readyState; V.networkState = v.networkState; V.muted = v.muted;
+      if (v.webkitDecodedFrameCount !== undefined) {
+        V.decodedFrames = v.webkitDecodedFrameCount; V.droppedFrames = v.webkitDroppedFrameCount;
+        V.videoDecodedBytes = v.webkitVideoDecodedByteCount; V.audioDecodedBytes = v.webkitAudioDecodedByteCount;
+      }
+      renderVideo();
+    }
+    function onEvent(ev) {
+      if (ev.type === 'loadedmetadata') { V.loadedmetadata = true; }
+      if (ev.type === 'playing') { V.playing = true; }
+      if (ev.type === 'error') { V.error = v.error ? { code: v.error.code, message: v.error.message || MEDIA_ERRORS[v.error.code] || '' } : { code: 0, message: 'error event' }; }
+      snapshot();
+      videoEvent(V, ev.type);
+      if (ev.type === 'playing' || ev.type === 'error') { settled(); }
+    }
+    for (i = 0; i < names.length; i++) { v.addEventListener(names[i], onEvent, false); }
+    v.muted = params.muted === '1';
+    box.appendChild(v);
+    v.src = url;
+    p = attempt(function () { return v.play(); });
+    if (p && typeof p.then === 'function') {
+      p.then(null, function (e) {
+        // Desktop browsers refuse sound without a click; TVs do not. Retry once without sound.
+        if (e && e.name === 'NotAllowedError' && !v.muted) {
+          V.autoplayBlocked = true; v.muted = true;
+          attempt(function () { v.play().then(null, function () {}); });
+        } else if (!V.error) { V.playRejected = errText(e); renderVideo(); }
+      });
+    }
+    setInterval(snapshot, 1000);
+  }
+  function playAvplay(url, box, V, settled) {
+    var av = W.webapis.avplay, o = D.createElement('object'), r, f;
+    function fail(e) {
+      V.error = { code: (e && e.name) || String(e), message: (e && e.message) || '' };
+      videoEvent(V, 'error');
+      settled();
+    }
+    o.type = 'application/avplayer';
+    box.appendChild(o);
+    try {
+      av.open(url);
+      av.setListener({
+        onbufferingstart: function () { videoEvent(V, 'bufferingstart'); },
+        onbufferingcomplete: function () { videoEvent(V, 'bufferingcomplete'); },
+        oncurrentplaytime: function (ms) { V.currentTime = round1(ms / 1000); renderVideo(); },
+        onevent: function (type) { videoEvent(V, 'event ' + type); },
+        onerror: function (type) { fail({ name: String(type), message: 'avplay onerror' }); },
+        onstreamcompleted: function () { videoEvent(V, 'ended'); }
+      });
+      // AVPlay draws outside the page and counts in 1920x1080 pixels, whatever the page's own size is.
+      r = box.getBoundingClientRect();
+      f = 1920 / (W.innerWidth || 1920);
+      av.setDisplayRect(Math.round(r.left * f), Math.round(r.top * f), Math.round((r.right - r.left) * f), Math.round((r.bottom - r.top) * f));
+      av.prepareAsync(function () {
+        V.loadedmetadata = true;
+        V.duration = attempt(function () { return round1(av.getDuration() / 1000); }, null);
+        attempt(function () {
+          var info = av.getCurrentStreamInfo(), i, extra;
+          for (i = 0; i < info.length; i++) {
+            if (info[i].type === 'VIDEO') { extra = JSON.parse(info[i].extra_info); V.videoWidth = Number(extra.Width); V.videoHeight = Number(extra.Height); }
+          }
+        });
+        videoEvent(V, 'prepared');
+        try { av.play(); V.playing = true; videoEvent(V, 'playing'); settled(); } catch (e) { fail(e); }
+      }, fail);
+    } catch (e) { fail(e); }
+  }
+  function runVideo() {
+    var box = byId('videobox'), useAvplay = params.avplay === '1' && !!(W.webapis && W.webapis.avplay), close, V;
+    if (!params.play) { renderVideo(); return; }
+    V = { url: params.play, mode: useAvplay ? 'avplay' : 'html5', events: [], loadedmetadata: false, playing: false, error: null,
+      duration: null, videoWidth: null, videoHeight: null, currentTime: 0, muted: params.muted === '1' };
+    if (params.avplay === '1' && !useAvplay) { V.avplay = 'webapis.avplay not available'; }
+    P.video = V;
+    box.style.display = 'block';
+    close = begin(VIDEO_MS, function () { V.timedOut = true; renderVideo(); });
+    if (useAvplay) { playAvplay(params.play, box, V, close); } else { playHtml5(params.play, box, V, close); }
+    renderVideo();
+  }
+  function renderVideo() {
+    var box = byId('vid'), V = P.video, i, names = [];
+    clear(box);
+    if (V === 'not tested') { kv(box, 'Playback', 'not tested (?play=)', 'd'); return; }
+    if (V.error) { kv(box, 'State', 'error ' + V.error.code + ' ' + V.error.message, 'r'); }
+    else if (V.playing) { kv(box, 'State', 'playing ' + V.currentTime + ' s' + (V.muted ? ', muted' : ''), 'g'); }
+    else { kv(box, 'State', V.timedOut ? 'nothing after ' + (VIDEO_MS / 1000) + ' s' : (V.loadedmetadata ? 'metadata loaded' : 'loading'), V.timedOut ? 'r' : 'a'); }
+    kv(box, 'Player', V.mode + (V.avplay ? ' (' + V.avplay + ')' : '') + (V.autoplayBlocked ? ', sound blocked' : ''));
+    kv(box, 'Picture', V.videoWidth ? V.videoWidth + ' x ' + V.videoHeight : 'unknown', V.videoWidth ? '' : 'd');
+    kv(box, 'Duration', V.duration === null ? 'unknown' : (V.duration === 'live' ? 'live' : V.duration + ' s'), V.duration === null ? 'd' : '');
+    if (V.decodedFrames !== undefined) { kv(box, 'Decoded', V.decodedFrames + ' frames, audio ' + Math.round((V.audioDecodedBytes || 0) / 1024) + ' kB'); }
+    for (i = 0; i < V.events.length; i++) { names.push(V.events[i].type); }
+    kv(box, 'Events', names.join(' ') || 'none', 'd');
+  }
+
+  // ---------- summary ----------
+  // Compare every result with desktop Chromium: which version do the features add up to,
+  // and where does this engine differ from the Chromium its user agent claims to be?
+  function summarise() {
+    var groups = [['js', JS], ['css', CSSX]], lo = 0, hi = 9999, c = P.env.engine.chromium, g, i, row, value, e;
+    var soft = { storageEstimate: 1, deviceMemory: 1, performanceMemory: 1, hardwareConcurrency: 1, indexedDB: 1, localStorage: 1, webAssembly: 1, intlTimeZone: 1, intlLocaleData: 1 };
+    P.anomalies = [];
+    for (g = 0; g < groups.length; g++) {
+      for (i = 0; i < groups[g][1].length; i++) {
+        row = groups[g][1][i];
+        value = P[groups[g][0]][row[0]];
+        if (!row[2] || value === null || value === undefined) { continue; }
+        if (!soft[row[0]]) {
+          if (value && row[2] > lo) { lo = row[2]; }
+          if (!value && row[2] - 1 < hi) { hi = row[2] - 1; }
+        }
+        if (c && value !== (c >= row[2])) {
+          P.anomalies.push({ group: groups[g][0], id: row[0], since: row[2], expected: c >= row[2], actual: value });
+          e = byId(groups[g][0] + '-' + row[0]);
+          if (e && e.className.indexOf(' odd') < 0) { e.className += ' odd'; }
+        }
+      }
+    }
+    P.env.engine.featureRange = hi === 9999 ? lo + ' or newer' : (lo > hi ? 'no single version (has ' + lo + ', lacks ' + (hi + 1) + ')' : (lo === hi ? String(lo) : lo + ' to ' + hi));
+  }
+  function count(group) {
+    var yes = 0, all = 0, k;
+    for (k in P[group]) { if (P[group].hasOwnProperty(k)) { all++; if (P[group][k] === true) { yes++; } } }
+    return yes + ' of ' + all;
+  }
+  function statusText() {
+    return 'done in ' + P.durationMs + ' ms' + (P.anomalies.length ? ', ' + P.anomalies.length + ' unexpected (underlined)' : '') + (P.errors.length ? ', ' + P.errors.length + ' page errors' : '');
+  }
+  function renderStatus() {
+    var s = byId('status');
+    if (P.errors.length) { return; }
+    s.className = P.done ? (P.anomalies.length ? 'a' : 'g') : 'a';
+    setText(s, P.done ? statusText() : 'running, ' + pending + ' checks left');
+  }
+  function finish() {
+    P.durationMs = now() - T0;
+    summarise();
+    setText(byId('jsnote'), count('js'));
+    setText(byId('cssnote'), count('css'));
+    renderEnv();
+    P.done = true;
+    W.__probeDone = true;
+    renderStatus();
+    if (params.report) {
+      attempt(function () {
+        var x = new XMLHttpRequest();
+        x.open('POST', params.report, true);
+        x.setRequestHeader('Content-Type', 'text/plain');
+        x.send(JSON.stringify(P));
+      });
+    }
+  }
+
+  function main() {
+    var all = begin(60000, function () {});
+    params = readParams();
+    P.params = params;
+    EVAL_OK = attempt(function () { return (new Function('return 1'))() === 1; }, false);
+    readEnv();
+    renderEnv();
+    attempt(function () { runTable('js', JS); });
+    attempt(function () { runTable('css', CSSX); });
+    attempt(runMedia);
+    checkBodyStream();
+    checkIndexedDb();
+    checkStorage();
+    checkWoff2();
+    runNetwork();
+    runVideo();
+    started = true;
+    all();
+  }
+
+  D.addEventListener('keydown', onKey, false);
+  W.addEventListener('resize', function () { fit(); renderEnv(); }, false);
+  // Samsung: window.webapis only exists after this platform script has loaded.
+  if ((W.tizen || /Tizen/i.test(UA)) && !W.webapis) {
+    (function () {
+      var s = D.createElement('script'), ran = false;
+      function go() { if (!ran) { ran = true; main(); } }
+      s.onload = go;
+      s.onerror = go;
+      setTimeout(go, 2500);
+      s.src = '$WEBAPIS/webapis/webapis.js';
+      D.getElementsByTagName('head')[0].appendChild(s);
+    }());
+  } else {
+    main();
+  }
+}());
+</script>
+</body>
+</html>

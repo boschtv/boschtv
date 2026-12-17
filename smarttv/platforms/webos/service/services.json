@@ -1,0 +1,10 @@
+{
+  "id": "nl.boschtv.tv.relay",
+  "description": "Passes the provider's answers to the BoschTV app with the headers a page needs to read them",
+  "services": [
+    {
+      "name": "nl.boschtv.tv.relay",
+      "description": "Provider relay"
+    }
+  ]
+}
