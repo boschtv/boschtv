@@ -1,0 +1,6 @@
+{
+  "name": "nl.boschtv.tv.relay",
+  "version": "1.0.0",
+  "description": "Provider relay and phone setup of the BoschTV app: runs on the TV; the relay listens on 127.0.0.1, the phone setup on port 8765 while a screen asks for it.",
+  "main": "service.js"
+}

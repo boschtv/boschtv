@@ -1,0 +1,92 @@
+/* The page around the app. Everything the app draws sits on #stage, a fixed 1920 x 1080 surface
+   that is scaled to the screen (see kit/stage.ts). */
+
+/* Every element takes its font from its parent, also where something outside the app says otherwise:
+   LG's Simulator gives every element its own font and flattens every weight (scripts/postcss-weight.mjs). */
+html * {
+  font-family: inherit;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0a0a24;
+}
+
+body {
+  color: #f2f5fc;
+  font-weight: 400;
+  font-size: 14sp;
+  /* A line of text is as tall as its font, as on Android. See "Text: the height of a line" in PORTING.md. */
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* The remote moves the app's own focus (kit/focus), never the browser's. */
+*:focus {
+  outline: none;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* An activity that fades in over the one it was started from (kit/activity.tsx, overridePendingTransition). */
+@-webkit-keyframes activity-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes activity-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* While the remote's buttons are used the pointer sleeps (kit/focus) and its arrow is put away, as a TV
+   does with its pointer remote. Moving it brings it back. */
+html[data-pointer='off'],
+html[data-pointer='off'] * {
+  cursor: none !important;
+}
+
+/* Bold pieces of a subtitle line. */
+b,
+strong {
+  font-weight: 700;
+}

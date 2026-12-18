@@ -1,0 +1,64 @@
+/* A test screen for the kit: rows of tiles to move over. Not part of the app. */
+
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960dp;
+  height: 540dp;
+  padding: 32dp 48dp;
+  background: #0a0a24;
+}
+
+.title {
+  font-size: 22sp;
+  font-weight: 700;
+  margin-bottom: 4dp;
+}
+
+.hint {
+  color: #9096b5;
+  font-size: 13sp;
+  margin-bottom: 20dp;
+}
+
+.row {
+  display: flex;
+  margin-bottom: 20dp;
+}
+
+.tile {
+  position: relative;
+  flex: none;
+  width: 118dp;
+  height: 100dp;
+  margin-right: 12dp;
+  border-radius: 14dp;
+  background: #15143f;
+  color: #c3c8e0;
+  font-size: 15sp;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tile[data-focused] {
+  transform: scale(1.07);
+  background: #1f1e5a;
+  color: #f2f5fc;
+  box-shadow: 0 0 0 3dp #2979ff;
+}
+
+.row[data-has-focus] .tile {
+  color: #f2f5fc;
+}
+
+.log {
+  position: absolute;
+  left: 48dp;
+  bottom: 28dp;
+  color: #7fb0ff;
+  font-size: 14sp;
+}

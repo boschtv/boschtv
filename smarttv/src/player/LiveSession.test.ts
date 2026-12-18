@@ -1,0 +1,390 @@
+// LiveSession's rules, played against a FakeEngine: tuning, the retry ladder, stalls, pause into catch-up,
+// replays, skipping, holding the one stream, counting as watching, and the track lists.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AppContainer } from '../App'
+import { ChannelEntity, type ProgrammeEntity } from '../data/db/Entities'
+import type { ChannelSettingEntity } from '../data/db/LiveUser'
+import { ChannelVersion, LiveChannel, Snapshot } from '../data/LiveChannels'
+import { Watching } from '../data/Watching'
+import { Source } from '../data/xtream/Xtream'
+import { MutableStateFlow } from '../kit/flow'
+import { t, Texts } from '../ui/Texts'
+import { track, type PlayerError } from './engine/Engine'
+import { FakeEngine } from './engine/FakeEngine'
+import { CLIP_LAG_MS, LiveSession, PictureSize } from './LiveSession'
+
+const HOST = 'http://p'
+
+function copy(id: number, name: string, archive: boolean): ChannelEntity {
+  return ChannelEntity({ id, name, search: name.toLowerCase(), logo: null, groupId: 'g', epgId: null, num: id, sort: id, archive, gen: 0 })
+}
+
+/** Channel "a" in two versions (Full HD first, then HD) with catch-up; channel "b" without. */
+const a1 = copy(1, 'A FHD', true)
+const a2 = copy(2, 'A HD', true)
+const b1 = copy(3, 'B HD', false)
+const A = new LiveChannel('a', 'A', null, [a1, a2], 1, ['g'])
+const B = new LiveChannel('b', 'B', null, [b1], 2, ['g'])
+const versionsOf = (ch: LiveChannel) =>
+  ch.copies.map((it) => new ChannelVersion(it, it.name.split(' ')[1] as string, it.name.indexOf('FHD') >= 0 ? 3 : 2))
+
+const network: PlayerError = { kind: 'network', message: 'dropped' }
+
+function container() {
+  const settings = new Map<string, ChannelSettingEntity>()
+  const saved: unknown[] = []
+  const programmes: ProgrammeEntity[] = []
+  const c = {
+    live: {
+      snapshot: async () => new Snapshot([A, B], []),
+      versions: async (ch: LiveChannel) => versionsOf(ch),
+      offered: (ch: LiveChannel) => versionsOf(ch),
+      setting: async (family: string) => settings.get(family) ?? null,
+      saveSetting: async (family: string, change: (s: ChannelSettingEntity) => ChannelSettingEntity) => {
+        settings.set(family, change(settings.get(family) ?? { family, aspect: 0, version: null, audio: null, subtitles: null, updatedAt: 0 }))
+      },
+    },
+    prefs: {
+      liveExt: async () => 'ts',
+      lastChannel: async () => [null, null],
+      lastFamily: async () => null,
+      saveLastFamily: async () => {},
+      saveLastChannel: async () => {},
+      source: new MutableStateFlow(new Source(HOST, 'u', 'pw')),
+      serverZone: async () => 'UTC',
+    },
+    epg: { upcoming: async () => programmes },
+    library: { favoriteChannelIds: () => new MutableStateFlow<ReadonlySet<number>>(new Set([3])) },
+    user: { live: () => ({ watch: async () => null, saveWatch: async (h: unknown) => void saved.push(h) }) },
+    profiles: { id: async () => 1 },
+    liveLibrary: { changed: () => {} },
+  }
+  return { c: c as unknown as AppContainer, settings, saved, programmes }
+}
+
+describe('LiveSession', () => {
+  let engine: FakeEngine
+  let session: LiveSession
+  let fixture: ReturnType<typeof container>
+  const host = {}
+
+  /** Lets launched work and timers run. */
+  const run = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
+  const opened = () => engine.callsOf('setMediaItem').map((it) => it.slice('setMediaItem '.length))
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-17T20:00:00Z'))
+    Texts.init('en')
+    engine = new FakeEngine()
+    fixture = container()
+    session = new LiveSession(fixture.c, () => engine)
+    session.attach(host)
+    await session.start(1)
+    await run()
+  })
+
+  afterEach(() => {
+    session.close()
+    vi.useRealTimers()
+  })
+
+  it('tunesAndPlays', () => {
+    expect(opened()).toEqual([`${HOST}/live/u/pw/1.ts`])
+    expect(engine.mediaItem?.live).toBe(true)
+    expect(engine.playWhenReady).toBe(true)
+    expect(session.state.current.value).toBe(A)
+    expect(session.state.version.value?.copy.id).toBe(1)
+    expect(session.state.buffering.value).toBe(true)
+    engine.state('ready')
+    expect(session.state.buffering.value).toBe(false)
+    expect(session.state.opened.value).toBe(1)
+    expect(session.state.favorites.value).toEqual(new Set(['b']))
+  })
+
+  it('zapsWithAPauseAndRemembersThePrevious', async () => {
+    session.tune(B)
+    await run(200)
+    expect(opened().length).toBe(1) // held up/down waits a beat
+    await run(100)
+    expect(opened()[1]).toBe(`${HOST}/live/u/pw/3.ts`)
+    expect(session.state.previous.value).toBe(A)
+  })
+
+  it('retriesThenSwitchesFormatThenVersionThenGivesUp', async () => {
+    engine.fail(network)
+    await run(900)
+    expect(opened()[1]).toBe(`${HOST}/live/u/pw/1.ts`)
+    engine.fail(network)
+    await run(1800)
+    expect(opened()[2]).toBe(`${HOST}/live/u/pw/1.m3u8`) // the second attempt switches container format
+    engine.fail(network)
+    expect(session.state.version.value?.copy.id).toBe(2) // after that the next version
+    expect(session.state.hint.value).toBe(t('version_moved', 'HD'))
+    await run(900)
+    expect(opened()[3]).toBe(`${HOST}/live/u/pw/2.m3u8`)
+    for (let i = 1; i <= 6; i++) {
+      engine.fail(network)
+      await run(8000)
+      expect(session.state.problem.value).toBeNull()
+    }
+    engine.fail(network)
+    expect(session.state.problem.value).toBe(t('channel_down'))
+    // Still trying: a channel may come back.
+    await run(8000)
+    expect(opened().length).toBe(11)
+  })
+
+  it('aPictureBeyondTheBoxMovesOnAtOnce', async () => {
+    engine.fail({ kind: 'decoder', message: '' })
+    expect(session.state.version.value?.copy.id).toBe(2)
+    await run()
+    expect(opened()[1]).toBe(`${HOST}/live/u/pw/2.ts`)
+    // Tracks that say the same: the last version left is retried, not skipped.
+    engine.flows.tracks.value = { audio: [], video: [track('video', 'v', { supported: false })], text: [] }
+    await run(900)
+    expect(opened()[2]).toBe(`${HOST}/live/u/pw/2.ts`)
+  })
+
+  it('threeStallsInTwoMinutesMoveToALighterVersion', async () => {
+    engine.state('ready')
+    engine.state('buffering')
+    engine.state('ready')
+    await run(30_000)
+    engine.state('buffering')
+    engine.state('ready')
+    expect(session.state.version.value?.copy.id).toBe(1)
+    engine.state('buffering')
+    expect(session.state.version.value?.copy.id).toBe(2)
+    expect(session.state.hint.value).toBe(t('version_moved', 'HD'))
+    await run()
+    expect(opened()[opened().length - 1]).toBe(`${HOST}/live/u/pw/2.ts`)
+  })
+
+  it('stallsSpreadOverMoreThanTwoMinutesDoNot', async () => {
+    engine.state('ready')
+    for (let i = 0; i < 3; i++) {
+      engine.state('buffering')
+      engine.state('ready')
+      await run(70_000)
+    }
+    expect(session.state.version.value?.copy.id).toBe(1)
+  })
+
+  it('aShortPausePlaysOnFromMemory', async () => {
+    engine.state('ready')
+    session.pause()
+    expect(session.state.paused.value).toBe(true)
+    expect(session.state.behind.value).toBe(true)
+    await run(10_000)
+    session.resume()
+    expect(engine.callsOf('play').length).toBe(1)
+    expect(opened().length).toBe(1)
+    await run(1000)
+    expect(session.state.lagMs.value).toBeGreaterThanOrEqual(10_000)
+    expect(session.state.behind.value).toBe(true)
+  })
+
+  it('aLongPauseGoesOnFromCatchUp', async () => {
+    engine.state('ready')
+    const pausedAt = Date.now()
+    session.pause()
+    await run(45_000)
+    session.resume()
+    await run()
+    const from = pausedAt - (pausedAt % 60_000)
+    expect(opened()[1]).toMatch(new RegExp(`^${HOST}/timeshift/u/pw/\\d+/[^/]+/1\\.m3u8$`))
+    expect(engine.mediaItem?.startPositionMs).toBe(pausedAt - from)
+    expect(engine.mediaItem?.live).toBe(false)
+    expect(session.state.behind.value).toBe(true)
+    expect(session.state.paused.value).toBe(false)
+    expect(session.position()).toBe(pausedAt)
+    // The picture plays on from there: the lag stays the length of the pause.
+    engine.state('ready')
+    engine.currentPosition += 5000
+    await run(5000)
+    expect(session.state.lagMs.value).toBe(45_000)
+    session.goLive()
+    await run()
+    expect(session.state.behind.value).toBe(false)
+    expect(opened()[2]).toBe(`${HOST}/live/u/pw/1.ts`)
+  })
+
+  it('aChannelWithoutCatchUpRewindsOnlyAsFarAsTheStream', async () => {
+    session.tune(B, true)
+    await run()
+    engine.state('ready')
+    engine.currentPosition = 3000
+    session.skip(-30_000)
+    expect(session.state.hint.value).toBe(t('no_rewind'))
+    engine.currentPosition = 60_000
+    session.skip(-30_000)
+    expect(engine.callsOf('seekTo')).toEqual(['seekTo 30000'])
+    expect(session.state.behind.value).toBe(true)
+    expect(session.state.lagMs.value).toBe(30_000)
+    // Ahead past the live moment: live again.
+    session.skip(30_000)
+    await run()
+    expect(session.state.behind.value).toBe(false)
+  })
+
+  it('skipsBackIntoCatchUp', async () => {
+    engine.state('ready')
+    session.skip(-30_000)
+    await run()
+    expect(opened()[1]).toContain('/timeshift/')
+    expect(session.state.behind.value).toBe(true)
+    // Within the piece already open: a seek, not a new address.
+    engine.state('ready')
+    session.skip(-30_000)
+    expect(opened().length).toBe(2)
+    expect(engine.callsOf('seekTo').length).toBe(1)
+  })
+
+  it('replaysAProgrammeFromItsStart', async () => {
+    const start = Date.now() - 2 * 3600_000
+    const p = { channelId: 1, start, stop: start + 3600_000, title: 'News', subtitle: null } as ProgrammeEntity
+    session.replay(A, p)
+    await run()
+    expect(session.state.replay.value).toBe(p)
+    expect(opened()[1]).toBe(`${HOST}/timeshift/u/pw/65/2026-12-17:18-00/1.m3u8`)
+    engine.state('ready')
+    session.skip(30_000)
+    expect(engine.callsOf('seekTo')).toEqual(['seekTo 30000'])
+    engine.fail(network)
+    expect(session.state.problem.value).toBe(t('replay_failed'))
+  })
+
+  it('aClipPlaysFromCatchUpAndReturnsToLive', async () => {
+    const at = Date.now() - 10 * 60_000
+    expect(session.playClip(at, 'goal')).toBe(true)
+    await run()
+    expect(opened()[1]).toContain('/timeshift/')
+    expect(session.state.clip.value?.from).toBe(at + CLIP_LAG_MS - 25_000)
+    engine.state('ready')
+    engine.currentPosition += 60_000
+    await run(1000)
+    expect(session.state.clip.value).toBeNull()
+    expect(opened()[2]).toBe(`${HOST}/live/u/pw/1.ts`)
+    // Too recent, or a channel without catch-up: no clip.
+    expect(session.playClip(Date.now(), 'goal')).toBe(false)
+    expect(await session.clipSources(at, B)).toEqual([])
+    const sources = await session.clipSources(at)
+    expect(sources.map((it) => it.copy)).toEqual([1, 2])
+  })
+
+  it('holdsAndReleasesTheOneStream', async () => {
+    engine.state('ready')
+    session.hold()
+    expect(engine.callsOf('stop').length).toBe(1)
+    session.release()
+    await run()
+    expect(opened()[1]).toBe(`${HOST}/live/u/pw/1.ts`)
+    session.hold()
+    session.forgetHold()
+    session.release()
+    await run()
+    expect(opened().length).toBe(2)
+  })
+
+  it('countsAsWatchingOnlyInFullScreenAndClosesWhenNothingShowsIt', async () => {
+    const before = Watching.open.value
+    session.detach(host)
+    await run()
+    expect(Watching.open.value).toBe(before - 1)
+    expect(engine.callsOf('stop').length).toBe(1)
+    const page = {}
+    session.attach(page, false)
+    expect(Watching.open.value).toBe(before - 1)
+    await run()
+    expect(opened().length).toBe(2) // opened again
+    session.attach(host)
+    expect(Watching.open.value).toBe(before)
+  })
+
+  it('aStreamStuckLoadingOpensAgain', async () => {
+    engine.state('ready')
+    engine.state('buffering')
+    await run(4000)
+    expect(opened().length).toBe(2)
+  })
+
+  it('aStreamStillArrivingIsNotStuck', async () => {
+    engine.state('ready')
+    engine.state('buffering')
+    for (let i = 0; i < 6; i++) {
+      engine.bufferedPosition += 500
+      await run(1000)
+    }
+    expect(opened().length).toBe(1)
+  })
+
+  it('listsSoundAndSubtitles', async () => {
+    engine.flows.tracks.value = {
+      audio: [track('audio', 'a-nl', { language: 'nl', codec: 'ac-3', channels: 6, selected: true }), track('audio', 'a-en', { language: 'en', codec: 'mp4a.40.2', channels: 2 })],
+      video: [track('video', 'v', {})],
+      text: [track('text', 't-en', { language: 'en', label: 'English SDH' })],
+    }
+    const audio = session.state.audio.value
+    expect(audio.map((it) => it.label)).toEqual(['English', 'Dutch'])
+    expect(audio.map((it) => it.detail)).toEqual(['AAC Stereo', 'Dolby Digital 5.1'])
+    expect(audio[1]?.selected).toBe(true)
+    const text = session.state.text.value
+    expect(text.map((it) => it.label)).toEqual([t('off'), 'English'])
+    expect(text[0]?.selected).toBe(true)
+    expect(text[1]?.detail).toBe(t('track_sdh'))
+    session.toggleSubtitles()
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack text t-en'])
+    session.nextAudio()
+    await run()
+    expect(fixture.settings.get('a')?.subtitles).toBe('en')
+    expect(engine.callsOf('selectTrack')[1]).toBe('selectTrack audio a-en')
+    expect(fixture.settings.get('a')?.audio).toBe('en')
+  })
+
+  it('oneSoundTrackIsTheOriginalSound', () => {
+    engine.flows.tracks.value = { audio: [track('audio', 'a', { language: 'nl', selected: true })], video: [], text: [] }
+    expect(session.state.audio.value.map((it) => it.label)).toEqual([t('sound_original')])
+    expect(session.state.text.value).toEqual([])
+    session.toggleSubtitles()
+    expect(session.state.hint.value).toBe(t('no_subtitles'))
+  })
+
+  it('appliesTheSoundChosenBefore', async () => {
+    fixture.settings.set('a', { family: 'a', aspect: 4, version: null, audio: 'en', subtitles: null, updatedAt: 0 })
+    engine.flows.tracks.value = {
+      audio: [track('audio', 'a-nl', { language: 'nl', selected: true }), track('audio', 'a-en', { language: 'en' })],
+      video: [],
+      text: [],
+    }
+    await run()
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack audio a-en'])
+    session.goLive()
+    await run()
+    expect(session.state.size.value).toBe(PictureSize.ZOOM)
+  })
+
+  it('aTvThatCannotSwitchSoundListsOnlyWhatPlays', () => {
+    engine.capabilities = { ...engine.capabilities, audioSwitch: [] }
+    engine.flows.tracks.value = {
+      audio: [track('audio', 'a-nl', { language: 'nl', selected: true }), track('audio', 'a-en', { language: 'en' })],
+      video: [],
+      text: [],
+    }
+    expect(session.state.audio.value.length).toBe(1)
+  })
+
+  it('readsStats', async () => {
+    engine.flows.videoFormat.value = { width: 1920, height: 1080, frameRate: 50, codec: 'avc1.64002a', bitrate: 0 }
+    engine.statsNow = { ...engine.statsNow, bitrate: 7_800_000, totalBufferedMs: 2500 }
+    await run(1000)
+    const s = session.state.stats.value
+    expect(s?.videoCodec).toBe('H.264')
+    expect(s?.bitrate).toBe(7_800_000)
+    expect(s?.buffered).toBe(2500)
+    expect(LiveSession.codecName('video/hevc')).toBe('HEVC')
+    expect(LiveSession.codecName('video/x-unknown')).toBe('x-unknown')
+    expect(LiveSession.audioName({ codec: null, channels: null })).toBe('Audio')
+    expect(LiveSession.audioName({ codec: 'ec-3', channels: 8 })).toBe('Dolby Digital Plus 7.1')
+  })
+})

@@ -1,0 +1,55 @@
+Ready. Keys 1-9 run the buttons directly; Right arrow from the grid moves to the buttons, Enter runs one.
+--- (a) http://127.0.0.1:8089 from origin file://
+XHR 200 4ms {"user_info": {"auth": 1, "status": "Active", "exp_date": "1828915731", "is_trial": "0", "
+fetch 200 11ms {"user_info": {"auth": 1, "status": "Active", "exp_date": "1828915731", "is_trial": "0", "
+--- (b) https://api.themoviedb.org/3/configuration
+XHR 401 146ms {"status_code":7,"status_message":"Invalid API key: You must be granted a valid key.","suc
+fetch 401 252ms {"status_code":7,"status_message":"Invalid API key: You must be granted a valid key.","suc
+--- (c) storage
+localStorage ok: v1797541065970
+localStorage: 4 MB (1 MB strings) accepted
+storage.estimate quota=10737418240 usage=0
+indexedDB 5 MB read back: 5242880 bytes
+--- (d4) canPlayType
+maybe  video/mp4
+probably  video/mp4; codecs="avc1.640028"
+probably  video/mp4; codecs="hvc1.1.6.L153.B0"
+probably  video/mp4; codecs="hev1.1.6.L153.B0"
+probably  video/mp4; codecs="av01.0.08M.08"
+probably  video/webm; codecs="vp9"
+probably  video/webm; codecs="vp8"
+maybe  video/x-matroska
+-  video/mp2t
+-  video/mp2t; codecs="avc1.640028,mp4a.40.2"
+maybe  application/vnd.apple.mpegurl
+maybe  application/x-mpegURL
+-  application/dash+xml
+probably  audio/mp4; codecs="mp4a.40.2"
+probably  audio/mpeg
+-  audio/mp4; codecs="ac-3"
+-  audio/mp4; codecs="ec-3"
+-  audio/x-ac3
+-  audio/ac3
+-  audio/eac3
+-  audio/mp4; codecs="dtsc"
+-  audio/mp4; codecs="dtse"
+probably  audio/mp4; codecs="opus"
+probably  audio/ogg; codecs="vorbis"
+probably  audio/flac
+audioTracks: no  textTracks: supported  MediaSource: yes  isTypeSupported(avc+aac): true  hevc: true  eac3: false
+overlay test: the yellow text over the small video rectangle should be visible on top of the video (check the screenshot)
+--- (e) Samsung APIs
+webapis: undefined, avplay: no, tizen: undefined, tvinputdevice: no, application: no
+--- (d) play HLS
+video loadedmetadata t=0.0 1280x720
+video canplay t=0.0 1280x720
+video playing t=0.0 1280x720
+video stalled t=3.4 1280x720
+HLS: readyState=4 time=5.79 paused=false size=1280x720
+--- (d) play MPEG-TS
+video error code=4 t=0.0 0x0
+play() rejected: NotSupportedError: Failed to load because no supported source was found.
+MPEG-TS: readyState=0 time=0.00 paused=true size=0x0 ERROR 4
+--- (d) play provider film (302 to https mp4)
+video stalled t=0.0 0x0
+provider film (302 to https mp4): readyState=0 time=0.00 paused=false size=0x0

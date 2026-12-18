@@ -1,0 +1,202 @@
+/* MatchStats.kt: floatingPanel(460.dp), a list with 24 dp across and 22 dp up and down, 6 dp between lines. */
+.panel {
+  position: relative;
+  width: 460dp;
+}
+
+/* Holds the remote on the panel itself (the Kotlin list is focusable) when there is no moment to select. */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1dp;
+  height: 1dp;
+}
+
+/* As tall as its lines, at most the screen less the panel's margins. */
+.lines {
+  max-height: 482dp;
+}
+
+.head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.badge {
+  flex-shrink: 0;
+  margin-right: 8dp;
+}
+
+.league {
+  color: var(--ink-accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Row(fillMaxWidth, padding(top = 8.dp)): the two teams weigh the same, the score between them. */
+.score {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-top: 8dp;
+}
+
+.team {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.crest {
+  width: 48dp;
+  height: 48dp;
+  flex-shrink: 0;
+  margin-bottom: 8dp;
+}
+
+.teamName {
+  color: var(--ink-text);
+  text-align: center; /* cut after 2 lines in the markup (kit/Lines) */
+}
+
+.middle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* The markup adds text-displaySmall (36 / 44 sp regular). */
+.scoreLine {
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.clock {
+  white-space: nowrap;
+}
+
+/* Row(fillMaxWidth, padding(top = 4.dp), spacedBy(16.dp)): both sides weigh the same. */
+.events {
+  display: flex;
+  flex-direction: row;
+  padding-top: 4dp;
+}
+
+.sideEvents {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sideEvents > * + * {
+  margin-top: 4dp;
+}
+
+.homeEvents {
+  align-items: flex-end;
+}
+
+.awayEvents {
+  align-items: flex-start;
+}
+
+.event {
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* A red card: a 10 x 14 dp red rectangle with 2 dp corners and the minute and name beside it. */
+.red {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: 100%;
+}
+
+.redCard {
+  width: 10dp;
+  height: 14dp;
+  flex-shrink: 0;
+  margin-right: 6dp;
+  border-radius: 2dp;
+  background: #e5484d;
+}
+
+.statsTitle {
+  color: var(--ink-text);
+  padding-top: 10dp;
+}
+
+/* bodyLarge in Muted: "No numbers yet" or "…" while they load. */
+.none {
+  color: var(--ink-muted);
+}
+
+.source {
+  color: var(--ink-muted);
+  padding-top: 14dp;
+}
+
+/* StatRow: the numbers on a line (80 dp each side, the label between), a 4 dp bar below split by share.
+   The values are titleSmall, the label bodySmall: Android's own styles (Roboto), from the theme classes. */
+.statRow {
+  width: 100%;
+}
+
+.statValues {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.statHome {
+  width: 80dp;
+  flex-shrink: 0;
+  color: var(--ink-text);
+}
+
+.statAway {
+  width: 80dp;
+  flex-shrink: 0;
+  text-align: right;
+  color: var(--ink-text);
+}
+
+.statLabel {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.bar {
+  display: flex;
+  flex-direction: row;
+  height: 4dp;
+  margin-top: 3dp;
+}
+
+.barHome {
+  flex-basis: 0;
+  flex-shrink: 1;
+  border-radius: 2dp;
+  background: var(--ink-accent);
+}
+
+.barAway {
+  flex-basis: 0;
+  flex-shrink: 1;
+  margin-left: 4dp;
+  border-radius: 2dp;
+  background: #6b7194;
+}

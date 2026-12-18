@@ -35,6 +35,16 @@ The material icons in the app come from Google's Material Symbols (Apache Licens
 **Geist** by Vercel, in `app/src/main/res/font/geist.ttf`, under the
 [SIL Open Font License 1.1](licenses/Geist-OFL.txt).
 
+The smart TV app (`smarttv/`) also carries two fonts that an Android TV has of its own:
+
+- **Roboto** by Google, in `smarttv/public/fonts/roboto-*.woff2` (cut from Android's own file by
+  `smarttv/scripts/gen/cut_roboto.py`), under the [Apache License 2.0](licenses/Roboto-Apache-2.0.txt).
+- Three symbols of **Noto Sans Symbols** by Google, in `smarttv/public/fonts/symbols.woff2` (cut by
+  `smarttv/scripts/gen/cut_symbols.py`), under the [SIL Open Font License 1.1](licenses/NotoSansSymbols-OFL.txt).
+- The emoji the app draws (profile pictures, match signs), as the **Noto Color Emoji** v2.038 drawings Android shows, in
+  `smarttv/public/emoji/*.svg` (fetched by `smarttv/scripts/gen/fetch_emoji.mjs`), under the
+  [Apache License 2.0](licenses/NotoEmoji-Apache-2.0.txt).
+
 ## Profile avatars
 
 The illustrated avatars in `app/src/main/assets/avatars/` were made with [DiceBear](https://www.dicebear.com)

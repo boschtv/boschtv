@@ -1,0 +1,4527 @@
+[
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ger",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fre",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "English"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "dut",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "mul",
+          "name": "Flemish"
+        }
+      ],
+      "xx"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nld",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "und",
+          "name": "Nederlands"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "zxx",
+          "name": "Italiano"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "  "
+        }
+      ],
+      "xx"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Chinese"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      "xx"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Deutsch"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Dutch"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Español"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Français"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Greek"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Latin"
+        }
+      ],
+      "xx"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Nederlands"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Norwegian"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Polski"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Português"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Türkçe"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "dutch"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Ελληνικά"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Русский"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "العربية"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "日本語"
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "eng",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "de"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "en"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "fr"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": null
+        }
+      ],
+      "xx"
+    ],
+    "result": false
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      ""
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "de"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "en"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "fr"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "nl"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "nld"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "und"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.fits",
+    "args": [
+      [],
+      "xx"
+    ],
+    "result": true
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["  nl  "],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": [" "],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": [""],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["-nl"],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["Dut"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["NL"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["NLD"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["_nl"],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ab"],
+    "result": "abk"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["abcd"],
+    "result": "abcd"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ak"],
+    "result": "aka"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ar"],
+    "result": "ara"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ara"],
+    "result": "ara"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["bs"],
+    "result": "bos"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ces"],
+    "result": "ces"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["chi"],
+    "result": "zho"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["cs"],
+    "result": "ces"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["cy"],
+    "result": "cym"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["cze"],
+    "result": "ces"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["da"],
+    "result": "dan"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["de"],
+    "result": "deu"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["deu"],
+    "result": "deu"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["dut"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["el"],
+    "result": "ell"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ell"],
+    "result": "ell"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["en"],
+    "result": "eng"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["en-US"],
+    "result": "eng"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["eng"],
+    "result": "eng"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["english"],
+    "result": "english"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["fi"],
+    "result": "fin"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["fil"],
+    "result": "fil"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["fr"],
+    "result": "fra"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["fre"],
+    "result": "fra"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ger"],
+    "result": "deu"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["gr"],
+    "result": "gr"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["gre"],
+    "result": "ell"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["he"],
+    "result": "heb"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["hr"],
+    "result": "hrv"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ice"],
+    "result": "isl"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["id"],
+    "result": "ind"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["in"],
+    "result": "ind"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["is"],
+    "result": "isl"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["iw"],
+    "result": "heb"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ja"],
+    "result": "jpn"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ji"],
+    "result": "yid"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["jpn"],
+    "result": "jpn"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ko"],
+    "result": "kor"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["kor"],
+    "result": "kor"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["mac"],
+    "result": "mkd"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["mk"],
+    "result": "mkd"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["mul"],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["nb"],
+    "result": "nob"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["nl"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["nl-NL"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["nl_BE"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["nld"],
+    "result": "nld"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["nn"],
+    "result": "nno"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["no"],
+    "result": "nor"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["pl"],
+    "result": "pol"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["por"],
+    "result": "por"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["pt-BR"],
+    "result": "por"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ro"],
+    "result": "ron"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ron"],
+    "result": "ron"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["ru"],
+    "result": "rus"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["rum"],
+    "result": "ron"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["rus"],
+    "result": "rus"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["sr"],
+    "result": "srp"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["sv"],
+    "result": "swe"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["swe"],
+    "result": "swe"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["tl"],
+    "result": "tgl"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["tr"],
+    "result": "tur"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["tur"],
+    "result": "tur"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["und"],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["wel"],
+    "result": "cym"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["x"],
+    "result": "x"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["xx"],
+    "result": "xx"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["yi"],
+    "result": "yid"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["zh-Hans"],
+    "result": "zho"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["zxx"],
+    "result": null
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": ["zz"],
+    "result": "zz"
+  },
+  {
+    "fn": "SubtitleCheck.norm",
+    "args": [null],
+    "result": null
+  }
+]

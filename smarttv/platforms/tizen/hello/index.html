@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>BoschTV Tizen test page</title>
+<style>
+html,body{margin:0;padding:0;background:#101418;color:#e8eaed;font:20px/1.3 monospace;width:1920px;height:1080px;overflow:hidden}
+#info{position:absolute;left:20px;top:10px;width:540px;font-size:14px;word-break:break-all}
+#grid{position:absolute;left:20px;top:110px;width:520px}
+.box{float:left;width:150px;height:70px;margin:8px;background:#2a3038;border:3px solid #2a3038;box-sizing:border-box;text-align:center;line-height:64px}
+.box.on{border-color:#5aa9ff;background:#38506b}
+#keys{position:absolute;left:20px;top:490px;width:520px;height:570px;overflow:hidden;font-size:16px;background:#0a0d10;padding:6px;box-sizing:border-box}
+#buttons{position:absolute;left:580px;top:10px;width:330px}
+button{display:block;width:320px;height:46px;margin:0 0 8px 0;font:20px monospace;background:#2a3038;color:#fff;border:3px solid #444;box-sizing:border-box}
+button.on{border-color:#5aa9ff}
+#out{position:absolute;left:940px;top:10px;width:960px;height:700px;overflow:hidden;font-size:16px;background:#0a0d10;padding:6px;box-sizing:border-box;white-space:pre-wrap}
+#vwrap{position:absolute;left:940px;top:730px;width:480px;height:270px;background:#000}
+#vwrap video{position:absolute;left:0;top:0;width:480px;height:270px}
+#over{position:absolute;left:10px;top:200px;width:460px;height:60px;background:rgba(0,0,0,.6);color:#ff0;font-size:22px;line-height:60px;text-align:center}
+#hint{position:absolute;left:1440px;top:730px;width:470px;font-size:15px;color:#9aa0a6}
+</style>
+</head>
+<body>
+<div id="info"></div>
+<div id="grid"></div>
+<div id="keys"></div>
+<div id="buttons"></div>
+<div id="out"></div>
+<div id="vwrap"><div id="vslot"></div><div id="over">PAGE TEXT OVER VIDEO</div></div>
+<div id="hint">Arrows move the grid. Press ENTER on a grid box or on a button. Buttons: tab/up/down in the button column via keys 1-9 (see labels).</div>
+<script>
+(function () {
+  var DEMO = 'http://127.0.0.1:8089';
+  var SAMPLES = 'http://127.0.0.1:8095';
+  var $ = function (id) { return document.getElementById(id); };
+  var out = $('out'), keysEl = $('keys');
+  var outLines = [];
+  function log(s) {
+    outLines.push(s);
+    if (outLines.length > 38) outLines.shift();
+    out.textContent = outLines.join('\n');
+    try { console.log('[hello] ' + s); } catch (e) {}
+  }
+  function section(s) { log('--- ' + s); }
+
+  $('info').textContent = 'UA: ' + navigator.userAgent + '\nscreen ' + screen.width + 'x' + screen.height +
+    ' inner ' + window.innerWidth + 'x' + window.innerHeight + ' dpr ' + window.devicePixelRatio +
+    '\ntizen: ' + (typeof window.tizen) + '  webapis: ' + (typeof window.webapis) +
+    '  avplay: ' + (window.webapis && window.webapis.avplay ? 'yes' : 'no');
+
+  // ---- grid ----
+  var grid = $('grid'), boxes = [], pos = 0;
+  for (var i = 0; i < 12; i++) {
+    var b = document.createElement('div'); b.className = 'box'; b.textContent = String(i + 1);
+    grid.appendChild(b); boxes.push(b);
+  }
+  function mark() { for (var i = 0; i < boxes.length; i++) boxes[i].className = 'box' + (i === pos ? ' on' : ''); }
+  mark();
+
+  // ---- key log ----
+  var keyLines = [];
+  function keyLog(t, e) {
+    keyLines.push(t + ' keyCode=' + e.keyCode + ' key=' + e.key + ' code=' + e.code + ' rep=' + e.repeat);
+    if (keyLines.length > 30) keyLines.shift();
+    keysEl.textContent = keyLines.join('\n');
+  }
+
+  // ---- buttons ----
+  var tests = [];
+  var btnEls = [], sel = 0, focusIn = 'grid';
+  function addTest(name, fn) {
+    var b = document.createElement('button'); b.textContent = (tests.length + 1) + ' ' + name;
+    $('buttons').appendChild(b); btnEls.push(b); tests.push(fn);
+  }
+  function markBtn() { for (var i = 0; i < btnEls.length; i++) btnEls[i].className = (focusIn === 'btn' && i === sel) ? 'on' : ''; }
+
+  document.addEventListener('keydown', function (e) {
+    keyLog('down', e);
+    var k = e.keyCode;
+    if (k === 9 || k === 403 && false) { return; }
+    if (k === 37 || k === 38 || k === 39 || k === 40) {
+      if (focusIn === 'grid') {
+        if (k === 37 && pos % 4 > 0) pos--;
+        else if (k === 39 && pos % 4 < 3) pos++;
+        else if (k === 38 && pos >= 4) pos -= 4;
+        else if (k === 40 && pos < 8) pos += 4;
+        else if (k === 39) { focusIn = 'btn'; }
+        mark(); markBtn();
+      } else {
+        if (k === 38 && sel > 0) sel--;
+        else if (k === 40 && sel < btnEls.length - 1) sel++;
+        else if (k === 37) focusIn = 'grid';
+        mark(); markBtn();
+      }
+      e.preventDefault();
+    } else if (k === 13) {
+      if (focusIn === 'btn') tests[sel]();
+    } else if (k >= 49 && k <= 57) {
+      var n = k - 49; if (tests[n]) tests[n]();
+    }
+  }, false);
+  document.addEventListener('keyup', function (e) { keyLog('up  ', e); }, false);
+
+  // ---- helpers ----
+  function xhrGet(url, cb) {
+    var x = new XMLHttpRequest(), t0 = Date.now();
+    x.open('GET', url, true);
+    x.timeout = 15000;
+    x.onload = function () { cb(null, 'XHR ' + x.status + ' ' + (Date.now() - t0) + 'ms ' + (x.responseText || '').slice(0, 90)); };
+    x.onerror = function () { cb('XHR error (status ' + x.status + ') ' + (Date.now() - t0) + 'ms'); };
+    x.ontimeout = function () { cb('XHR timeout'); };
+    x.send();
+  }
+  function fetchGet(url, cb) {
+    if (typeof fetch !== 'function') { cb('fetch missing'); return; }
+    var t0 = Date.now();
+    fetch(url).then(function (r) {
+      return r.text().then(function (t) { cb(null, 'fetch ' + r.status + ' ' + (Date.now() - t0) + 'ms ' + t.slice(0, 90)); });
+    }, function (err) { cb('fetch error: ' + err); });
+  }
+
+  // ---- (a) plain-HTTP provider on another origin ----
+  addTest('(a) provider XHR+fetch', function () {
+    section('(a) ' + DEMO + ' from origin ' + location.origin);
+    var u = DEMO + '/player_api.php?username=demo&password=demo';
+    xhrGet(u, function (e, r) { log(e || r); });
+    fetchGet(u, function (e, r) { log(e || r); });
+  });
+
+  // ---- (b) HTTPS reachability ----
+  addTest('(b) HTTPS TMDB', function () {
+    section('(b) https://api.themoviedb.org/3/configuration');
+    var u = 'https://api.themoviedb.org/3/configuration';
+    xhrGet(u, function (e, r) { log(e || r); });
+    fetchGet(u, function (e, r) { log(e || r); });
+  });
+
+  // ---- (c) storage ----
+  addTest('(c) storage', function () {
+    section('(c) storage');
+    try {
+      localStorage.setItem('hello', 'v' + Date.now());
+      log('localStorage ok: ' + localStorage.getItem('hello'));
+    } catch (e) { log('localStorage FAILED ' + e); }
+    try {
+      var s = ''; for (var i = 0; i < 1024; i++) s += 'x'; var big = ''; for (var j = 0; j < 1024; j++) big += s;
+      var n = 0; try { for (; n < 20; n++) localStorage.setItem('big' + n, big); } catch (e2) { }
+      log('localStorage: ' + n + ' MB (1 MB strings) accepted');
+      for (var k = 0; k < 20; k++) localStorage.removeItem('big' + k);
+    } catch (e3) { log('localStorage size test failed ' + e3); }
+    if (!window.indexedDB) { log('indexedDB missing'); }
+    else {
+      var req = indexedDB.open('hello-db', 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
+      req.onerror = function () { log('indexedDB open error ' + req.error); };
+      req.onsuccess = function () {
+        var db = req.result, buf = new Uint8Array(5 * 1024 * 1024);
+        for (var i = 0; i < buf.length; i += 4096) buf[i] = i & 255;
+        var tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put(buf, 'five-mb');
+        tx.onerror = function () { log('indexedDB write error ' + tx.error); };
+        tx.oncomplete = function () {
+          var r = db.transaction('kv', 'readonly').objectStore('kv').get('five-mb');
+          r.onsuccess = function () {
+            var v = r.result; log('indexedDB 5 MB read back: ' + (v ? (v.byteLength || v.length) : 'nothing') + ' bytes');
+            db.close();
+          };
+        };
+      };
+    }
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (e) { log('storage.estimate quota=' + e.quota + ' usage=' + e.usage); },
+        function (e) { log('estimate error ' + e); });
+    } else log('navigator.storage.estimate: not available');
+  });
+
+  // ---- (d) video ----
+  var video = null;
+  function newVideo() {
+    if (video) { try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) { } if (video.parentNode) video.parentNode.removeChild(video); }
+    video = document.createElement('video');
+    video.muted = true; video.autoplay = false;
+    $('vwrap').insertBefore(video, $('over'));
+    var evs = ['loadedmetadata', 'canplay', 'playing', 'error', 'stalled', 'ended'];
+    for (var i = 0; i < evs.length; i++) (function (n) {
+      video.addEventListener(n, function () {
+        log('video ' + n + (n === 'error' && video.error ? ' code=' + video.error.code : '') +
+          ' t=' + video.currentTime.toFixed(1) + ' ' + video.videoWidth + 'x' + video.videoHeight);
+      }, false);
+    })(evs[i]);
+    return video;
+  }
+  function playUrl(label, url) {
+    section('(d) play ' + label);
+    var v = newVideo(); v.src = url;
+    var p = v.play(); if (p && p.catch) p.catch(function (e) { log('play() rejected: ' + e); });
+    setTimeout(function () {
+      log(label + ': readyState=' + v.readyState + ' time=' + v.currentTime.toFixed(2) + ' paused=' + v.paused +
+        ' size=' + v.videoWidth + 'x' + v.videoHeight + (v.error ? ' ERROR ' + v.error.code : ''));
+    }, 6000);
+  }
+  addTest('(d1) film from provider', function () { playUrl('provider film (302 to https mp4)', DEMO + '/movie/demo/demo/1000.mp4'); });
+  addTest('(d2) HLS sample', function () { playUrl('HLS', SAMPLES + '/hls/index.m3u8'); });
+  addTest('(d3) MPEG-TS sample', function () { playUrl('MPEG-TS', SAMPLES + '/sample.ts'); });
+  addTest('(d4) capabilities', function () {
+    section('(d4) canPlayType');
+    var v = document.createElement('video');
+    var types = ['video/mp4', 'video/mp4; codecs="avc1.640028"', 'video/mp4; codecs="hvc1.1.6.L153.B0"', 'video/mp4; codecs="hev1.1.6.L153.B0"',
+      'video/mp4; codecs="av01.0.08M.08"', 'video/webm; codecs="vp9"', 'video/webm; codecs="vp8"', 'video/x-matroska', 'video/mp2t', 'video/mp2t; codecs="avc1.640028,mp4a.40.2"',
+      'application/vnd.apple.mpegurl', 'application/x-mpegURL', 'application/dash+xml',
+      'audio/mp4; codecs="mp4a.40.2"', 'audio/mpeg', 'audio/mp4; codecs="ac-3"', 'audio/mp4; codecs="ec-3"', 'audio/x-ac3', 'audio/ac3', 'audio/eac3',
+      'audio/mp4; codecs="dtsc"', 'audio/mp4; codecs="dtse"', 'audio/mp4; codecs="opus"', 'audio/ogg; codecs="vorbis"', 'audio/flac'];
+    var line = [];
+    for (var i = 0; i < types.length; i++) line.push((v.canPlayType(types[i]) || '-') + '  ' + types[i]);
+    log(line.join('\n'));
+    log('audioTracks: ' + (v.audioTracks !== undefined ? 'supported' : 'no') + '  textTracks: ' + (v.textTracks !== undefined ? 'supported' : 'no') +
+      '  MediaSource: ' + (window.MediaSource ? 'yes' : 'no') + '  isTypeSupported(avc+aac): ' +
+      (window.MediaSource ? MediaSource.isTypeSupported('video/mp4; codecs="avc1.640028,mp4a.40.2"') : 'n/a') +
+      '  hevc: ' + (window.MediaSource ? MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L153.B0"') : 'n/a') +
+      '  eac3: ' + (window.MediaSource ? MediaSource.isTypeSupported('audio/mp4; codecs="ec-3"') : 'n/a'));
+    log('overlay test: the yellow text over the small video rectangle should be visible on top of the video (check the screenshot)');
+  });
+  addTest('(e) AVPlay present?', function () {
+    section('(e) Samsung APIs');
+    log('webapis: ' + (typeof window.webapis) + ', avplay: ' + (window.webapis && window.webapis.avplay ? 'yes' : 'no') +
+      ', tizen: ' + (typeof window.tizen) + ', tvinputdevice: ' + (window.tizen && tizen.tvinputdevice ? 'yes' : 'no') +
+      ', application: ' + (window.tizen && tizen.application ? 'yes' : 'no'));
+    if (window.tizen && tizen.tvinputdevice) {
+      try { var ks = tizen.tvinputdevice.getSupportedKeys(), names = []; for (var i = 0; i < ks.length; i++) names.push(ks[i].name + '=' + ks[i].code); log('supported keys: ' + names.join(' ')); }
+      catch (e) { log('getSupportedKeys failed ' + e); }
+    }
+  });
+  addTest('clear log', function () { outLines = []; out.textContent = ''; });
+
+  // Register every optional key (media, colour, channel, numbers) so they reach the page on a real TV.
+  try {
+    if (window.tizen && tizen.tvinputdevice) {
+      var all = tizen.tvinputdevice.getSupportedKeys(), reg = 0;
+      for (var q = 0; q < all.length; q++) { try { tizen.tvinputdevice.registerKey(all[q].name); reg++; } catch (e) { } }
+      log('registered ' + reg + ' keys');
+    }
+  } catch (e) { log('registerKey failed ' + e); }
+  focusIn = 'grid'; markBtn();
+  log('Ready. Keys 1-' + tests.length + ' run the buttons directly; Right arrow from the grid moves to the buttons, Enter runs one.');
+  // Auto-run mode: add ?auto to the URL (or in the app, nothing). Runs every test in turn, for screenshots.
+  if (/auto/.test(location.search + location.hash)) {
+    var order = [0, 1, 2, 6, 7, 4, 5, 3];
+    var step = 0;
+    (function next() { if (step < order.length) { var n = order[step++]; tests[n](); setTimeout(next, n >= 3 && n <= 5 ? 8000 : 1500); } })();
+  }
+})();
+</script>
+</body>
+</html>

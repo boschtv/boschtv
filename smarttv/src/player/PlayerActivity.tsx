@@ -1,0 +1,2394 @@
+/**
+ * player/PlayerActivity.kt: the film and series player.
+ *
+ * What is different from Android (each place has a short note too):
+ *  - ExoPlayer is the TV's [Engine] (Playback.player). Its vocabulary is Media3's, so the rules port line by
+ *    line. Media3 picks the sound and subtitle tracks itself from preferred languages; an engine has no such
+ *    setting, so [applyPreferred] makes the same choice once per file.
+ *  - Left out, Android only (PORTING.md "What only Android has"): FrameRateMatch, SoundRoute and the FFmpeg
+ *    audio decoder (a speed change does not reopen the file), the MediaSession for voice assistants, the
+ *    Watch Next row, Coil's image prefetch (a plain Image() load stands in).
+ *  - `finishAffinity()` (sleep timer, nobody answering "Still watching") closes every activity, which leaves
+ *    the app as on Android.
+ */
+import { memo, useEffect, useRef, useState } from 'react'
+import { App, type AppContainer } from '../App'
+import { ContentIds } from '../data/db/UserDatabase'
+import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Entities'
+import { backdrop, type Version } from '../data/Catalog'
+import { DownloadResult, SubtitleWanted, type SavedSubtitles } from '../data/OnlineSubtitles'
+import type { Segments } from '../data/SkipTimes'
+import { Copies, EpisodeCopy } from '../core/Copies'
+import { FileInfo } from '../core/FileInfo'
+import { defaultLocale } from '../core/Language'
+import { ISO3, LOCALES } from '../core/LocaleData'
+import { SubtitleCheck } from '../core/SubtitleCheck'
+import { SubtitleCues } from '../core/SubtitleCues'
+import { SubtitlePick, type SubCandidate } from '../core/SubtitlePick'
+import { TrackInfo, TrackList } from '../core/TrackList'
+import { Activity, activities } from '../kit/activity'
+import { AnimatedVisibility } from '../kit/anim'
+import { Lines } from '../kit/Lines'
+import { distinct, distinctBy } from '../kit/collections'
+import { MutableStateFlow } from '../kit/flow'
+import { Cancel, type FocusRequester } from '../kit/focus/engine'
+import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
+import { useConst, useFlow } from '../kit/hooks'
+import { Image } from '../kit/Image'
+import { Key, now, type KeyEvent } from '../kit/keys'
+import type { Scope } from '../kit/scope'
+import { VerticalScroll } from '../kit/scroll'
+import { DP } from '../kit/stage'
+import { AlertToast, ReminderCard, ReplayCard, alertKey, reminderKey } from '../ui/Alerts'
+import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
+import { TitleOrLogo } from '../ui/HeroArt'
+import { SymIcon } from '../ui/Sym'
+import { t, Texts, versionNames, type StringKey } from '../ui/Texts'
+import { TIME_UNSET, language as trackLanguage, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
+import { VideoSurface } from './engine/VideoSurface'
+import { LiveSession } from './LiveSession'
+import { Playback, clock, countAsWatching, keepScreenOnWhilePlaying } from './Playback'
+import { Replays } from './Replays'
+import { OnlineSubs, Subtitles } from './Subtitles'
+import css from './PlayerActivity.module.css'
+
+/**
+ * What the player is opened with: the extras of Playback.title() (KEY, EPISODE, RESTART, LISTING,
+ * STREAM, CONTAINER).
+ */
+export interface PlayerIntent {
+  key: string
+  episode?: string | null
+  restart?: boolean
+  /** A series played from another of its listings (a sharper one). */
+  listing?: number | null
+  stream?: number | null
+  container?: string | null
+}
+
+/** [folded]: not in the viewer's languages, so it sits behind "More languages" until asked for. */
+/** [detail]: a second, smaller line, what the file is ("1080p · HEVC · 3.1 Mbps"). */
+export class TrackOption {
+  constructor(
+    readonly label: string,
+    readonly selected: boolean,
+    readonly folded: boolean = false,
+    readonly detail: string | null = null,
+    readonly select: () => void = () => {},
+  ) {}
+
+  /** Kotlin's data class `copy(selected = …, select = …)`. */
+  copy(changes: { label?: string; selected?: boolean; folded?: boolean; detail?: string | null; select?: () => void }): TrackOption {
+    return new TrackOption(
+      changes.label ?? this.label,
+      changes.selected ?? this.selected,
+      changes.folded ?? this.folded,
+      changes.detail !== undefined ? changes.detail : this.detail,
+      changes.select ?? this.select,
+    )
+  }
+}
+
+/** Kotlin's `Floating.Skip`: "Skip intro" / "Skip recap", and where it jumps to. */
+export class FloatingSkip {
+  readonly kind = 'skip'
+  constructor(
+    readonly label: StringKey,
+    readonly to: number,
+  ) {}
+}
+
+/** Kotlin's `Floating.Next`. [inSeconds] null: no countdown yet (credits started), the button just offers the next episode. */
+export class FloatingNext {
+  readonly kind = 'next'
+  constructor(readonly inSeconds: number | null) {}
+}
+
+export type Floating = FloatingSkip | FloatingNext
+export const Floating = { Skip: FloatingSkip, Next: FloatingNext }
+
+/** How long "Skip intro" / "Skip recap" stays up by itself before it steps out of the way. */
+export const SKIP_SHOWN_MS = 8_000
+/** This many stops to load within [STALL_WINDOW_MS] and the file is arriving slower than it plays. */
+export const STALLS_TOO_MANY = 3
+export const STALL_WINDOW_MS = 120_000
+/** How long a starting stream gets to name its subtitle tracks before the player decides they are missing. */
+export const SETTLE_MS = 4_000
+/** How many of OpenSubtitles' files the panel lists per language. */
+export const ONLINE_SHOWN = 12
+/** One press left or right on "Subtitle timing", and how far it goes at most. */
+export const TIMING_STEP_MS = 100
+export const TIMING_MAX_MS = 60_000
+export const STALL_TOO_LONG_MS = 20_000
+/** How long the episodes of a season keep starting on the lighter copy before the best one is tried again. */
+export const LIGHTER_FOR_MS = 30 * 60_000
+/** How long the credits countdown runs before the next episode starts. */
+export const AUTO_NEXT_MS = 10_000
+
+/** Observable state of the film/series player. */
+export class VodUi {
+  readonly title = new MutableStateFlow('')
+  readonly subtitle = new MutableStateFlow<string | null>(null)
+  readonly playing = new MutableStateFlow(false)
+  readonly buffering = new MutableStateFlow(true)
+  readonly position = new MutableStateFlow(0)
+  readonly duration = new MutableStateFlow(0)
+  readonly visible = new MutableStateFlow(true)
+  /** While skipping: where we will land. The video itself only jumps once, when you stop pressing. */
+  readonly scrubTo = new MutableStateFlow<number | null>(null)
+  get scrubbing(): boolean {
+    return this.scrubTo.value !== null
+  }
+  /** When a key was last pressed. Nothing draws it, so it is a plain field. */
+  touched = 0
+  readonly error = new MutableStateFlow<string | null>(null)
+  /** A short line about what the player just did by itself; goes away again. */
+  readonly notice = new MutableStateFlow<string | null>(null)
+  readonly next = new MutableStateFlow<EpisodeEntity | null>(null)
+  /** Episodes of this season still to come after this one; said above the next-episode button when 1 or 2. */
+  readonly seasonLeft = new MutableStateFlow(0)
+  readonly tracksOpen = new MutableStateFlow(false)
+  /** How fast it plays: one of [Playback.SPEEDS]. */
+  readonly speed = new MutableStateFlow(1)
+  readonly speedOpen = new MutableStateFlow(false)
+  /** A side panel is open (subtitles and audio, or speed): it has the remote. */
+  get panelOpen(): boolean {
+    return this.tracksOpen.value || this.speedOpen.value
+  }
+  readonly audio = new MutableStateFlow<TrackOption[]>([])
+  readonly text = new MutableStateFlow<TrackOption[]>([])
+  /** The title's versions (a series' sharper listing, "4K"; a film's other files): switched to on the spot. */
+  readonly versions = new MutableStateFlow<TrackOption[]>([])
+  /** After skipping, left/right keep skipping until Up or Down goes to the buttons (as in the big streaming apps). */
+  readonly seeking = new MutableStateFlow(false)
+  /** Intro, recap and credits of the current episode, from TheIntroDB; null when unknown. */
+  readonly segments = new MutableStateFlow<Segments | null>(null)
+  /** Any key during the credits countdown keeps you in the credits. */
+  readonly stayInCredits = new MutableStateFlow(false)
+  /**
+   * The next episode is being opened: the old one's end is still in the player for a moment, while [next]
+   * already names the episode after that. Nothing about "next" shows until the new one is loaded.
+   */
+  readonly switching = new MutableStateFlow(false)
+  /** The remote is on "Keep watching" under the next-episode card: OK presses that, not the card. Nothing draws it. */
+  onKeep = false
+  /** What the film or episode is about; shown while paused. */
+  readonly plot = new MutableStateFlow<string | null>(null)
+  /** The title's own picture, in front of the black screen until the film's first picture is there. */
+  readonly image = new MutableStateFlow<string | null>(null)
+  /** The series' own wide picture: stands in for a next episode that has no still of its own. */
+  readonly seriesImage = new MutableStateFlow<string | null>(null)
+  /** TMDB's title logo, shown instead of the name in text; "" = none. */
+  readonly logo = new MutableStateFlow('')
+  readonly curtain = new MutableStateFlow(true)
+  /** Playing an episode of a series (not a film): the player offers its episode list. */
+  readonly episodes = new MutableStateFlow(false)
+  /** Several episodes went by without anyone touching the remote: ask before starting another. */
+  readonly stillWatching = new MutableStateFlow(false)
+  /** Subtitles downloaded from OpenSubtitles for this file (the file had none in the viewer's language). */
+  readonly online = new MutableStateFlow<OnlineSubs | null>(null)
+  /** The downloaded subtitles are the ones on screen (not a track of the file, not off). */
+  readonly onlineOn = new MutableStateFlow(false)
+  /** The viewer's timing correction for the downloaded subtitles, in ms. */
+  readonly subOffset = new MutableStateFlow(0)
+  /** Moves the downloaded subtitles one step earlier (-1) or later (+1). */
+  readonly shiftSubs = new MutableStateFlow<((step: number) => void) | null>(null)
+  /** "Play the Dutch version": back from a sharper file shown with downloaded subtitles to the regular one. */
+  readonly useRegular = new MutableStateFlow<TrackOption | null>(null)
+  /** Subtitles in the viewer's language or English that another version of this title has (seen when it played). */
+  readonly otherSubs = new MutableStateFlow<TrackOption[]>([])
+  /** "Search online…" in the subtitle panel; null when OpenSubtitles is off or this is not a film or episode. */
+  readonly searchOnline = new MutableStateFlow<(() => void) | null>(null)
+  /** What OpenSubtitles offers, once asked; empty while it is being asked. */
+  readonly onlineResults = new MutableStateFlow<TrackOption[] | null>(null)
+  readonly onlineSearching = new MutableStateFlow(false)
+
+  /** The "Skip intro" / "Skip recap" button while one is playing: its text and where it jumps to. */
+  get skip(): [StringKey, number] | null {
+    const s = this.segments.value
+    if (s === null) return null
+    const position = this.position.value
+    const r = s.recap
+    if (r !== null && position >= r.first && position < r.last - 1500) return ['skip_recap', r.last]
+    const i = s.intro
+    if (i !== null && position >= i.first && position < i.last - 1500) return ['skip_intro', i.last]
+    return null
+  }
+  /** The intro or recap only just began: its button is up by itself for a few seconds ([SKIP_SHOWN_MS]). */
+  readonly skipFresh = new MutableStateFlow(false)
+  /**
+   * The single button that floats over the picture: skip the intro or recap, or go to the next episode
+   * during the credits. It has the focus, so OK presses it. A skip button comes up by itself when its
+   * part begins and steps aside after a few seconds; any key brings it back, together with the controls,
+   * for as long as that part lasts.
+   */
+  get floating(): Floating | null {
+    const skip = this.skip
+    if (skip !== null && (this.skipFresh.value || this.visible.value)) return new FloatingSkip(skip[0], skip[1])
+    if (this.nearEnd && !this.stayInCredits.value) return new FloatingNext(this.nextIn)
+    return null
+  }
+  get creditsAt(): number | null {
+    return this.segments.value?.creditsAt ?? null
+  }
+  get inCredits(): boolean {
+    const at = this.creditsAt
+    return !this.switching.value && this.next.value !== null && at !== null && this.position.value >= at
+  }
+  get nearEnd(): boolean {
+    return !this.switching.value && this.next.value !== null && this.duration.value > 0 && (this.inCredits || this.duration.value - this.position.value < AUTO_NEXT_MS)
+  }
+  /** Seconds until the next episode starts by itself. */
+  get nextIn(): number {
+    if (this.inCredits && !this.stayInCredits.value) return Math.max(Math.trunc((AUTO_NEXT_MS - (this.position.value - (this.creditsAt as number))) / 1000), 0)
+    return Math.max(Math.trunc((this.duration.value - this.position.value) / 1000), 0)
+  }
+}
+
+/** Every activity closes, which leaves the app, as Android's finishAffinity() from the player. */
+function finishAffinity(): void {
+  const list = activities.stack.value.slice()
+  for (let i = list.length - 1; i >= 0; i--) list[i]!.finish()
+}
+
+export class PlayerActivity extends Activity<PlayerIntent> {
+  private get c(): AppContainer {
+    return App.container
+  }
+  private player!: Engine
+  readonly ui = new VodUi()
+  private title: TitleEntity | null = null
+  private episode: EpisodeEntity | null = null
+  private segmentsFor: string | null = null
+  private streamId = 0
+  private container: string | null = null
+  private retries = 0
+  // The line allows one stream. A player that is not on screen must hold no connection, and must never
+  // reconnect by itself: otherwise it steals the stream from whatever is being watched now.
+  private released = false
+  /** Whether it was playing when the screen was left (Home, the TV's screensaver): only then does it play on return. */
+  private wasPlaying = true
+  private onScreen = false
+  private scrubJob: Scope | null = null
+  private scrubStreak = 0
+  private frameWatch: Scope | null = null
+  private awaitingFrame = false
+  private lastScrubAt = 0
+  private sleepCheck = true
+  /** Episodes that started by themselves since the remote was last touched. */
+  private unattended = 0
+  private stillJob: Scope | null = null
+  private skipKind: StringKey | null = null
+  /** The viewer's languages for subtitles and sound, most wanted first: these head the track lists. */
+  private languages: string[] = distinct([defaultLocale().language, 'en'])
+  private skipSince = 0
+  /** The picture has been running since the last start or skip: loading from here on is a stall. */
+  private settled = false
+  /** When the picture stopped to load in the middle of playing, most recent last. */
+  private readonly stalls: number[] = []
+  /** The provider's files for the current episode; asked for once it stalls. */
+  private copies: EpisodeCopy[] | null = null
+  /** The file in use when it is not the episode's own. */
+  private copy: EpisodeCopy | null = null
+  private readonly triedCopies = new Set<string>()
+  /** Kotlin's `lighterJob?.isActive`: a launched scope here stays "active" after it ends, so this says it. */
+  private lighterRunning = false
+  private longStall: Scope | null = null
+  /** The file that was playing before the last switch, while the new one has yet to show a picture. */
+  private previous: EpisodeCopy | null = null
+  private unproven = false
+  private noticeJob: Scope | null = null
+  private toldSlow = false
+  /** The series listing chosen on the detail page (a sharper one); null plays the series' own. */
+  private chosen: number | null = null
+  /**
+   * The sharper version was picked by the player itself (nobody chose it): once its file is read, it is
+   * checked for the viewer's subtitles, and a stall or a file this TV cannot show sends it back to the regular one.
+   */
+  private autoSharp = false
+  /** The file now starting is an automatic sharper one whose subtitles are still to be checked. */
+  private checkSubs = false
+  /** Moved to the regular file for want of subtitles: if that one has none either, the move is not remembered. */
+  private checkRegular = false
+  /** The playing file was checked for missing subtitles (see [fillGap]). */
+  private gapChecked = false
+  /** Counts the files started, so a download that finishes after a switch is not put on the next file. */
+  private fileGen = 0
+  /** Text tracks were switched off to show downloaded subtitles instead: on again for the next file. */
+  private offForOnline = false
+  private toldNoneLeft = false
+  /** A subtitle language chosen from another version: switched on once that version's file is read. */
+  private pendingText: string | null = null
+  /** The downloaded subtitles on screen were put there by the player itself, not picked by the viewer. */
+  private autoOnline = false
+  /** The file whose sound and subtitles were chosen by [applyPreferred] (fileGen), per kind. */
+  private audioPreferredFor = -1
+  private textPreferredFor = -1
+  private lastState: PlaybackState = 'idle'
+  private stops: Array<() => void> = []
+
+  override onCreate(): void {
+    countAsWatching(this)
+    const player = Playback.player(false)
+    this.player = player
+    keepScreenOnWhilePlaying(this, player)
+    // FrameRateMatch and the MediaSession ("pause the TV" by voice) are Android's: left out.
+    const ui = this.ui
+    this.stops.push(
+      player.isPlaying.subscribe((isPlaying) => {
+        ui.playing.value = isPlaying
+      }),
+      player.playbackState.subscribe((state) => this.onPlaybackStateChanged(state)),
+      // Loading after a skip is expected; only loading in the middle of playing counts as a stall.
+      player.seeking.subscribe((seeking) => {
+        if (seeking) this.settled = false
+      }),
+      player.tracks.subscribe((tracks) => this.onTracksChanged(tracks)),
+      // Some engines know the picture's size only after they listed the tracks: a file counts as read from then.
+      player.videoFormat.subscribe((f) => {
+        if (f !== null && player.tracks.value.video.length === 0) this.onTracksChanged(player.tracks.value)
+      }),
+      player.renderedFirstFrame.collect(() => {
+        this.awaitingFrame = false
+        ui.curtain.value = false
+      }),
+      player.error.subscribe((e) => {
+        if (e !== null) this.onPlayerError(e)
+      }),
+    )
+    this.setContent(() => (
+      <VodScreen
+        player={player}
+        ui={ui}
+        onToggle={() => this.toggle()}
+        onRestart={() => this.restart()}
+        onNext={() => this.playNext()}
+        onSeek={(it) => this.scrub(it > 0, 0)}
+        actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s))}
+        onClose={() => this.finish()}
+      />
+    ))
+    this.lifecycleScope.launch((s) => this.load(s))
+    this.lifecycleScope.launch(() => {
+      this.sleepCheck = this.c.prefs.sleepCheck.value
+    })
+    this.lifecycleScope.launch(async (s) => {
+      const content = await s.guard(this.c.prefs.contentNow())
+      this.languages = distinct([content.home.locale.split('-')[0] as string, defaultLocale().language, 'en'])
+      // The file's subtitles in the viewer's own language (Dutch is only the starting point of the player).
+      if (!this.released) {
+        this.textPreferredFor = -1
+        this.applyPreferred(player.tracks.value)
+        this.readTracks(player.tracks.value)
+      }
+    })
+    this.lifecycleScope.launch(async (s) => {
+      let tick = 0
+      for (;;) {
+        await s.delay(500)
+        if (this.released || !this.onScreen) continue
+        // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
+        if (this.c.sleep.due()) {
+          this.save()
+          finishAffinity()
+          continue
+        }
+        if (ui.stillWatching.value || ui.switching.value) continue
+        ui.position.value = Math.max(player.currentPosition, 0)
+        const d = player.duration
+        ui.duration.value = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
+        // A skip button is "fresh" for a few seconds from the moment its intro or recap begins.
+        const kind = ui.skip?.[0] ?? null
+        const at = Date.now()
+        if (kind !== this.skipKind) {
+          this.skipKind = kind
+          this.skipSince = at
+        }
+        ui.skipFresh.value = kind !== null && at - this.skipSince < SKIP_SHOWN_MS
+        // Credits reached and nobody pressed Back: on to the next episode after the countdown.
+        const credits = ui.creditsAt
+        if (ui.inCredits && !ui.stayInCredits.value && credits !== null && ui.position.value - credits >= AUTO_NEXT_MS) this.autoNext()
+        // Skip times need the file's length to pick the right release: ask once it is known.
+        const ep = this.episode
+        if (ep !== null && ui.duration.value > 0 && this.segmentsFor !== ep.id) {
+          this.segmentsFor = ep.id
+          const length = ui.duration.value
+          s.launch(async (inner) => {
+            ui.segments.value = await inner.guard(this.c.skips.forEpisode(ep.titleKey, ep.season, ep.number, length))
+          })
+        }
+        if (ui.visible.value && !ui.panelOpen && ui.playing.value && !ui.scrubbing && Date.now() - ui.touched > 4500) {
+          ui.visible.value = false
+          ui.seeking.value = false
+        }
+        if (++tick % 20 === 0 && ui.playing.value) this.save()
+      }
+    })
+  }
+
+  /* ---------- the player's events (Player.Listener) ---------- */
+
+  private onPlaybackStateChanged(state: PlaybackState): void {
+    if (state === this.lastState) return
+    this.lastState = state
+    const ui = this.ui
+    ui.buffering.value = state === 'buffering'
+    if (state === 'buffering' && this.settled && this.player.playWhenReady) this.stalled()
+    // Media3 keeps an error in STATE_IDLE; an engine has a state of its own for it.
+    if (state === 'idle' || state === 'ended' || state === 'error') this.settled = false
+    if (state === 'ready') {
+      this.settled = true
+      this.unproven = false
+      this.longStall?.cancel()
+      this.retries = 0
+      ui.error.value = null
+    }
+    if (state === 'ended') this.onEnded()
+  }
+
+  private onTracksChanged(tracks: Tracks): void {
+    this.rememberTracks(tracks)
+    const lang = this.pendingText
+    if (lang !== null && this.hasVideo(tracks)) {
+      // Chosen from another version: that language, and nothing downloaded on top.
+      this.pendingText = null
+      this.gapChecked = true
+      this.checkSubs = false
+      this.textPreferredFor = this.fileGen
+      this.fileTrack(lang, tracks)
+    }
+    this.applyPreferred(tracks)
+    // A track chosen just now was already told (the engine reported the new list at once): that call did the rest.
+    if (this.player.tracks.value !== tracks) return
+    // The file's own track in the viewer's language turned up after all: it beats a download the
+    // player put on by itself (the viewer's own pick stays).
+    const ui = this.ui
+    if (ui.onlineOn.value && this.autoOnline && SubtitleCheck.fits(this.textInfos(tracks), this.languages[0]!)) {
+      ui.onlineOn.value = false
+      this.autoOnline = false
+      this.offForOnline = false
+      this.fileTrack(this.languages[0]!, tracks)
+    }
+    this.readTracks(tracks)
+    this.fillGap(tracks)
+    this.checkSubtitles(tracks)
+    // What the playing file really is, now that the player has read it.
+    if (ui.versions.value.length > 1) this.showVersions()
+  }
+
+  private onPlayerError(error: PlayerError): void {
+    void error
+    // Network hiccups are common on IPTV lines: retry from where we were a few times before giving up.
+    if (!this.onScreen || this.released) return
+    const player = this.player
+    // A lighter copy that will not play at all (a kind of video this TV cannot show): back to
+    // the one before, and never offer it again for this episode.
+    const back = this.previous
+    const ep = this.episode
+    if (this.filmSharp() && this.unproven) {
+      this.toRegularFilm(null)
+      return
+    }
+    if (this.unproven && back !== null && ep !== null) {
+      this.unproven = false
+      this.previous = null
+      // This TV cannot show it: not for the next episodes either.
+      const cp = this.copy
+      if (cp !== null) {
+        this.triedCopies.add(cp.id)
+        if (cp.listing === this.chosen) {
+          this.chosen = null
+          const ti = this.title
+          if (this.autoSharp && ti !== null) Playback.Quality.choose(ti.key, Playback.Quality.REGULAR)
+        }
+      }
+      this.showVersions()
+      Playback.lighter.delete(this.seasonKey(ep))
+      this.copy = back.id !== ep.id ? back : null
+      this.ui.notice.value = null
+      const at = player.currentPosition
+      this.lifecycleScope.launch(async () => this.start(this.c.prefs.source.value.episode(back.id, back.container), at))
+      return
+    }
+    if (this.retries++ < 3) {
+      const at = player.currentPosition
+      const wait = 1200 * this.retries
+      this.lifecycleScope.launch(async (s) => {
+        await s.delay(wait)
+        if (this.onScreen && !this.released) {
+          player.prepare()
+          player.seekTo(at)
+          player.play()
+        }
+      })
+    } else this.ui.error.value = t('play_failed')
+  }
+
+  /** A track list with the picture in it: the file has been read (Media3: a group of TRACK_TYPE_VIDEO). */
+  private hasVideo(tracks: Tracks): boolean {
+    return tracks.video.length > 0 || this.player.videoFormat.value !== null
+  }
+
+  /**
+   * Media3's own choice from the preferred languages (Playback.kt: films in English sound; subtitles in the
+   * viewer's language in all its spellings, [codes]; never an undetermined one). An engine has no such
+   * setting, so the same choice is made here, once per file and kind, leaving the viewer's picks alone.
+   */
+  private applyPreferred(tracks: Tracks): void {
+    const player = this.player
+    if (tracks.audio.length > 0 && this.audioPreferredFor !== this.fileGen) {
+      this.audioPreferredFor = this.fileGen
+      const english = codes('en')
+      const pick = tracks.audio.find((it) => it.supported && it.language !== null && english.indexOf(it.language.toLowerCase()) >= 0)
+      if (pick && !pick.selected && tracks.audio.length > 1) player.selectTrack('audio', pick.id)
+    }
+    if (tracks.text.length > 0 && this.textPreferredFor !== this.fileGen && !this.ui.onlineOn.value) {
+      this.textPreferredFor = this.fileGen
+      const want = codes(this.languages[0]!)
+      const pick = tracks.text.find((it) => it.supported && !it.forced && it.language !== null && want.indexOf(it.language.toLowerCase()) >= 0)
+      if (pick && !pick.selected) player.selectTrack('text', pick.id)
+    }
+  }
+
+  /* ---------- opening ---------- */
+
+  private async load(s: Scope): Promise<void> {
+    const c = this.c
+    const key = this.intent.key
+    if (!key) return this.finish()
+    const ti = await s.guard(c.catalog.title(key))
+    if (ti === null) return this.finish()
+    this.title = ti
+    const ui = this.ui
+    ui.image.value = backdrop(ti) ?? ti.poster
+    ui.seriesImage.value = backdrop(ti)
+    ui.logo.value = ti.tLogo ?? ''
+    const restart = this.intent.restart ?? false
+    // Started with a listing, or else the one chosen for this series before (its page, or this player), or
+    // else the sharpest this TV shows in the same language, with the same subtitles.
+    const asked = this.intent.listing ? this.intent.listing : null
+    const stored = Playback.Quality.of(key)
+    const all = c.catalog.allVersions(ti)
+    if (ti.kind !== KIND_MOVIE) {
+      const pick = asked ?? Playback.startVersion(c.catalog, ti)
+      this.chosen = pick !== null && all.slice(1).some((it) => it.streamId === pick) ? pick : null
+      this.autoSharp = asked === null && stored === null && this.chosen !== null
+    }
+    if (ti.kind === KIND_MOVIE) {
+      const saved = await s.guard(c.library.progress(ContentIds.movie(ti.key)))
+      // The version watched last time, as long as the provider still has it (another provider numbers them differently).
+      const savedStream = saved?.streamId != null && all.some((it) => it.streamId === saved.streamId) ? saved.streamId : null
+      const sharpId = Playback.startVersion(c.catalog, ti)
+      const sharp = sharpId === null ? null : (all.find((it) => it.streamId === sharpId) ?? null)
+      const given = this.intent.stream ? this.intent.stream : null
+      this.streamId = given ?? savedStream ?? sharp?.streamId ?? ti.sourceId
+      this.container =
+        this.intent.container ??
+        (saved !== null && savedStream === this.streamId ? saved.container : null) ??
+        (sharp !== null && sharp.streamId === this.streamId ? sharp.container : null) ??
+        ti.container
+      // Picked by the player itself: checked for subtitles, and the regular file is there to go back to.
+      this.autoSharp = sharp !== null && this.streamId === sharp.streamId && stored === null && given === null && savedStream === null
+      this.checkSubs = this.autoSharp
+      this.unproven = this.autoSharp
+      ui.title.value = ti.name
+      ui.subtitle.value = ti.year !== null ? String(ti.year) : null
+      ui.plot.value = ti.lPlot ?? ti.dPlot ?? ti.pPlot
+      this.start(c.prefs.source.value.movie(this.streamId, this.container), restart || saved?.finished === true ? 0 : (saved?.positionMs ?? 0))
+      this.showVersions()
+    } else {
+      if ((await s.guard(c.catalog.episodes(key))).length === 0) await s.guard(c.catalog.detail(key, 0))
+      const wanted = this.intent.episode ? await s.guard(c.catalog.episode(this.intent.episode)) : null
+      let ep: EpisodeEntity
+      let pos: number
+      if (wanted !== null) {
+        const p = await s.guard(c.library.progress(ContentIds.of(wanted)))
+        ep = wanted
+        pos = restart || p?.finished === true ? 0 : (p?.positionMs ?? 0)
+      } else {
+        const point = await s.guard(c.library.resumePoint(key))
+        if (point === null) return this.finish()
+        ep = point[0]
+        pos = point[1]
+      }
+      await s.guard(this.startEpisode(ep, restart ? 0 : pos))
+      this.showVersions()
+    }
+  }
+
+  /**
+   * What each version's file is (resolution, codec, HDR, weight), by stream id for a film and by listing for
+   * a series ([fileFor]: the episode it was asked for). Asked from the provider once the list is shown.
+   */
+  private readonly files = new Map<number, FileInfo>()
+  private fileFor: string | null = null
+  private filesJob: Scope | null = null
+
+  /** The details of all versions for the film or the current episode, in the background; the list is redrawn when they arrive. */
+  private askFiles(ti: TitleEntity, all: Version[]): void {
+    const forWhat = ti.kind === KIND_MOVIE ? ti.key : (this.episode?.id ?? null)
+    if (forWhat === null || forWhat === this.fileFor) return
+    this.fileFor = forWhat
+    this.files.clear()
+    this.filesJob?.cancel()
+    const c = this.c
+    this.filesJob = this.lifecycleScope.launch(async (s) => {
+      if (ti.kind === KIND_MOVIE) {
+        for (const v of all) {
+          const f = await s.guard(c.catalog.movieFile(v.streamId))
+          if (f !== null) this.files.set(v.streamId, f)
+        }
+      } else {
+        const ep = this.episode
+        if (ep === null) return
+        let got = this.copies
+        if (got === null) {
+          try {
+            got = await s.guard(c.catalog.episodeCopies(ep))
+          } catch (e) {
+            if (!s.active) throw e
+            got = null
+          }
+        }
+        got?.forEach((cp) => {
+          if (cp.file !== null) this.files.set(cp.listing === 0 ? ti.sourceId : cp.listing, cp.file)
+        })
+      }
+      if (this.fileFor === forWhat && this.files.size > 0) this.showVersions()
+    })
+  }
+
+  /** What a version's file is, leaving out what its name already says (no "4K" under "4K"). */
+  private fileLine(name: string, f: FileInfo | null | undefined): string | null {
+    if (!f) return null
+    const line = f
+      .describe()
+      .split(' · ')
+      .filter((p) => name.toLowerCase().indexOf(p.toLowerCase()) < 0)
+      .join(' · ')
+    return line.trim() === '' ? null : line
+  }
+
+  /**
+   * The choice of version in the subtitles panel. A series: its regular listing or a sharper one, which then
+   * stays the choice for the series (also on its page). A film: any of its files. Either way the switch
+   * happens where you are, at the same moment in the episode or film.
+   */
+  private showVersions(): void {
+    const ti = this.title
+    if (ti === null) return
+    const ui = this.ui
+    const c = this.c
+    const all = c.catalog.allVersions(ti)
+    if (all.length < 2) {
+      ui.versions.value = []
+      ui.otherSubs.value = []
+      return
+    }
+    this.askFiles(ti, all)
+    const names = versionNames(all, ti.kind !== KIND_MOVIE)
+    // The playing one as the player sees it; the others as the provider says.
+    const playing = ti.kind === KIND_MOVIE ? this.streamId : (this.copy?.listing ?? ti.sourceId)
+    const vf = this.player.videoFormat.value
+    const seen = vf !== null && vf.width > 0 ? vf : null
+    const lines = names.map((n, i) => {
+      const id = all[i]!.streamId
+      const f = id === playing && seen !== null ? fileInfoOf(seen, this.files.get(id)?.kbps ?? 0) : this.files.get(id)
+      return this.fileLine(n, f)
+    })
+    ui.versions.value =
+      ti.kind === KIND_MOVIE
+        ? all.map(
+            (v, i) =>
+              new TrackOption(names[i]!, v.streamId === this.streamId, false, lines[i] ?? null, () => {
+                if (v.streamId !== this.streamId) {
+                  this.autoSharp = false
+                  this.checkSubs = false
+                  this.unproven = false
+                  this.streamId = v.streamId
+                  this.container = v.container
+                  const at = this.player.currentPosition
+                  this.lifecycleScope.launch(async () => this.start(c.prefs.source.value.movie(v.streamId, v.container), at))
+                  this.showVersions()
+                }
+              }),
+          )
+        : all.map((v, i) => {
+            const listing = i === 0 ? null : v.streamId
+            return new TrackOption(names[i]!, listing === this.chosen, false, lines[i] ?? null, () => {
+              const ep = this.episode
+              if (listing !== this.chosen && ep !== null) {
+                this.chosen = listing
+                this.autoSharp = false
+                Playback.Quality.choose(ti.key, listing ?? Playback.Quality.REGULAR)
+                Playback.lighter.delete(this.seasonKey(ep))
+                const at = this.player.currentPosition
+                this.lifecycleScope.launch(async (s) => s.guard(this.startEpisode(ep, at)))
+                this.showVersions()
+              }
+            })
+          })
+    this.otherVersionSubs(names, all)
+  }
+
+  private async startEpisode(ep: EpisodeEntity, positionMs: number): Promise<void> {
+    const c = this.c
+    const ui = this.ui
+    this.episode = ep
+    ui.episodes.value = true
+    ui.plot.value = ep.plot
+    ui.title.value = this.title?.name ?? ''
+    ui.subtitle.value = t('episode_line', ep.season, ep.number, ep.name)
+    ui.next.value = await c.library.nextEpisode(ep.titleKey, ep.id)
+    // Its still is fetched now, so the next-episode card shows it the moment it comes up.
+    const still = ui.next.value?.image ?? ui.seriesImage.value
+    if (still) prefetch(sized(still, 'w780'))
+    ui.seasonLeft.value = await c.library.leftInSeason(ep)
+    ui.segments.value = null
+    ui.stayInCredits.value = false
+    this.segmentsFor = null
+    this.lighterRunning = false
+    this.longStall?.cancel()
+    this.copies = null
+    this.copy = null
+    this.triedCopies.clear()
+    this.stalls.length = 0
+    this.toldSlow = false
+    this.checkSubs = false
+    this.previous = null
+    this.unproven = false
+    // The episode before this one arrived too slowly a moment ago: start on the listing that did work.
+    // After [LIGHTER_FOR_MS] the best copy gets another go, so one slow spell does not cost the evening.
+    const light = Playback.lighter.get(this.seasonKey(ep))
+    if (light && now() < light[1]) {
+      const listing = light[0]
+      this.copies = await copiesOf(c, ep)
+      this.copy = this.copies?.find((it) => it.listing === listing && it.id !== ep.id) ?? null
+      if (this.copy !== null) {
+        this.previous = new EpisodeCopy(0, ep.id, ep.container, 0)
+        this.unproven = true
+      }
+    }
+    // The sharper listing chosen on the detail page, also for the episodes after this one. When it does not
+    // have this episode, the series' own file plays and the viewer is told.
+    const pick = this.chosen
+    if (this.copy === null && pick !== null) {
+      this.copies = await copiesOf(c, ep)
+      this.copy = this.copies?.find((it) => it.listing === pick && it.id !== ep.id) ?? null
+      if (this.copy !== null) {
+        this.previous = new EpisodeCopy(0, ep.id, ep.container, 0)
+        this.unproven = true
+        this.checkSubs = this.autoSharp
+      } else if (!this.autoSharp) this.notice(t('choice_missing'))
+    }
+    const cp = this.copy
+    this.start(c.prefs.source.value.episode(cp?.id ?? ep.id, cp !== null ? cp.container : ep.container), positionMs)
+  }
+
+  private seasonKey(ep: EpisodeEntity): string {
+    return `${ep.titleKey}:${ep.season}`
+  }
+
+  /* ---------- stalls and lighter copies ---------- */
+
+  /**
+   * The picture stopped to load while it was playing. Once is a hiccup; [STALLS_TOO_MANY] times in
+   * [STALL_WINDOW_MS], or once for longer than [STALL_TOO_LONG_MS], means the file arrives slower than
+   * it plays, and no amount of waiting fixes that.
+   * The same episode from another of the provider's listings is usually lighter and on another server:
+   * carry on there, at the same spot.
+   */
+  private stalled(): void {
+    const player = this.player
+    // A film started on its sharper file by the player itself: the regular one, at the same moment.
+    if (this.episode === null && this.filmSharp()) {
+      this.countStall()
+      this.longStall?.cancel()
+      this.longStall = this.lifecycleScope.launch(async (s) => {
+        await s.delay(STALL_TOO_LONG_MS)
+        if (this.settled && player.playWhenReady && player.playbackState.value === 'buffering') this.toRegularFilm('lighter_copy')
+      })
+      if (this.stalls.length >= STALLS_TOO_MANY) this.toRegularFilm('lighter_copy')
+      return
+    }
+    const ep = this.episode
+    if (ep === null) return
+    this.countStall()
+    // One stop that does not end is the same trouble as several short ones.
+    this.longStall?.cancel()
+    this.longStall = this.lifecycleScope.launch(async (s) => {
+      await s.delay(STALL_TOO_LONG_MS)
+      if (this.settled && player.playWhenReady && player.playbackState.value === 'buffering') this.lighter(ep)
+    })
+    if (this.stalls.length >= STALLS_TOO_MANY) this.lighter(ep)
+  }
+
+  private countStall(): void {
+    const at = now()
+    this.stalls.push(at)
+    while (this.stalls.length > 0 && this.stalls[0]! < at - STALL_WINDOW_MS) this.stalls.shift()
+  }
+
+  private lighter(ep: EpisodeEntity): void {
+    if (this.lighterRunning) return
+    this.stalls.length = 0
+    this.lighterRunning = true
+    this.lifecycleScope.launch(async (s) => {
+      try {
+        let all = this.copies
+        if (all === null) {
+          all = (await s.guard(copiesOf(this.c, ep))) ?? []
+          this.copies = all
+        }
+        if (this.released || !this.onScreen || this.episode?.id !== ep.id) return
+        const current = this.copy ?? all.find((it) => it.id === ep.id) ?? new EpisodeCopy(0, ep.id, ep.container, 0)
+        this.triedCopies.add(current.id)
+        const next = Copies.lighter(all, current, this.triedCopies)
+        if (next === null) {
+          if (!this.toldSlow) {
+            this.toldSlow = true
+            this.notice(t('slow_provider'))
+          }
+          return
+        }
+        this.previous = current
+        this.unproven = true
+        this.copy = next
+        Playback.lighter.set(this.seasonKey(ep), [next.listing, now() + LIGHTER_FOR_MS])
+        this.segmentsFor = null // another release: its intro and credits sit elsewhere
+        const at = this.player.currentPosition
+        this.start(this.c.prefs.source.value.episode(next.id, next.container), at)
+        this.notice(t('lighter_copy'))
+      } finally {
+        this.lighterRunning = false
+      }
+    })
+  }
+
+  /** Playing a film's sharper file that the player picked by itself. */
+  private filmSharp(): boolean {
+    const ti = this.title
+    return this.autoSharp && this.episode === null && ti !== null && this.streamId !== ti.sourceId
+  }
+
+  /**
+   * Back from the film's sharper file to its regular one, at the same moment. [why]: what the viewer is told
+   * (null: nothing, it never showed). It stays that way for this film when the subtitles were the reason.
+   */
+  private toRegularFilm(why: StringKey | null, remember: boolean = why === null): void {
+    const ti = this.title
+    if (ti === null) return
+    if (!this.filmSharp()) return
+    this.autoSharp = false
+    this.checkSubs = false
+    this.unproven = false
+    this.longStall?.cancel()
+    this.stalls.length = 0
+    if (remember) Playback.Quality.choose(ti.key, Playback.Quality.REGULAR)
+    this.streamId = ti.sourceId
+    this.container = ti.container
+    const at = this.player.currentPosition
+    this.lifecycleScope.launch(async () => {
+      this.start(this.c.prefs.source.value.movie(ti.sourceId, ti.container), at)
+      this.showVersions()
+    })
+    if (why !== null) this.notice(t(why))
+  }
+
+  /* ---------- subtitles: the sharper file's check, the gap, downloads ---------- */
+
+  /**
+   * The sharper file the player picked by itself, now read: without the viewer's subtitles (see
+   * [SubtitleCheck]) the regular one plays from the same moment, and stays the one for this film or series.
+   */
+  private checkSubtitles(tracks: Tracks): void {
+    if ((!this.checkSubs && !this.checkRegular) || !this.hasVideo(tracks)) return
+    const fits = SubtitleCheck.fits(this.textInfos(tracks), this.languages[0]!)
+    if (this.checkRegular) {
+      this.checkRegular = false
+      // No better here: the sharper one may play again next time.
+      if (!fits && this.title !== null) Playback.Quality.choose(this.title.key, null)
+      return
+    }
+    this.checkSubs = false
+    if (fits) return
+    // Subtitles from OpenSubtitles keep the sharp picture, when kept on the TV from before or when a
+    // match is good enough to fit this file. Otherwise the regular file, which has them for sure.
+    const gen = this.fileGen
+    this.lifecycleScope.launch(async (s) => {
+      // Tracks named a moment late (see [SETTLE_MS]): the sharp file may have the subtitles after all.
+      await s.delay(SETTLE_MS)
+      if (gen !== this.fileGen || this.released) return
+      if (SubtitleCheck.fits(this.textInfos(this.player.tracks.value), this.languages[0]!)) return
+      this.autoOnline = true
+      if (await s.guard(this.online(this.languages[0]!, true, gen))) return
+      if (gen !== this.fileGen || this.released) return
+      // Only today's downloads ran out: the sharper version gets another go tomorrow.
+      this.toRegular('sharper_no_subs', !this.c.onlineSubs.enabled || this.c.onlineSubs.downloadsLeft())
+    })
+  }
+
+  /** Back from a sharper file the player picked by itself to the regular one, at the same moment. */
+  private toRegular(why: StringKey | null, remember: boolean): void {
+    const ti = this.title
+    if (ti === null) return
+    this.checkRegular = remember
+    if (this.episode === null) {
+      this.toRegularFilm(why, remember)
+      return
+    }
+    const ep = this.episode
+    this.chosen = null
+    this.autoSharp = false
+    if (remember) Playback.Quality.choose(ti.key, Playback.Quality.REGULAR)
+    const at = this.player.currentPosition
+    this.lifecycleScope.launch(async (s) => {
+      await s.guard(this.startEpisode(ep, at))
+      this.showVersions()
+    })
+    if (why !== null) this.notice(t(why))
+  }
+
+  /** Playing a sharper file the player picked by itself (a film's, or a series' listing). */
+  private autoSharper(): boolean {
+    const listing = this.copy?.listing ?? null
+    return this.filmSharp() || (this.episode !== null && this.autoSharp && listing !== null && listing === this.chosen)
+  }
+
+  private textInfos(tracks: Tracks): TrackInfo[] {
+    return tracks.text.map((f) => new TrackInfo(f.language, f.label, f.forced || TrackList.forced(f.label)))
+  }
+
+  /** The sound playing is in [lang]. */
+  private audioIn(tracks: Tracks, lang: string): boolean {
+    const want = SubtitleCheck.norm(lang)
+    if (want === null) return false
+    return tracks.audio.some((f) => f.selected && SubtitleCheck.norm(f.language) === want)
+  }
+
+  /**
+   * A file without subtitles in the viewer's language, and not in their language either: the best that is
+   * there, in this order. Their language from OpenSubtitles; then English, from the file itself or else
+   * from OpenSubtitles (English beats nothing). A file of a listing made for the viewer's language that has
+   * no subtitle tracks at all is left alone: its subtitles are part of the picture.
+   */
+  private fillGap(tracks: Tracks): void {
+    if (this.gapChecked || !this.hasVideo(tracks)) return
+    this.gapChecked = true
+    if (this.checkSubs) return // a sharper file the player picked: [checkSubtitles] decides
+    const ti = this.title
+    if (ti === null) return
+    const home = this.languages[0]!
+    if (this.audioIn(tracks, home)) return
+    const text = this.textInfos(tracks)
+    // Burned-in subtitles are only expected in the title's own listing for the viewer's language, not in
+    // another version of it (an English-audio copy of a film that also has a Dutch listing has none).
+    if (text.length === 0) {
+      if (ti.lang === 0 && this.playingOwnListing(ti)) return
+    } else if (SubtitleCheck.fits(text, home)) return
+    const gen = this.fileGen
+    this.lifecycleScope.launch(async (s) => {
+      // A stream often names its subtitle tracks a moment after the picture starts: look again first,
+      // so a file that does have them never costs a download.
+      await s.delay(SETTLE_MS)
+      if (gen !== this.fileGen || this.released) return
+      if (SubtitleCheck.fits(this.textInfos(this.player.tracks.value), home)) return
+      this.autoOnline = true
+      if (await s.guard(this.online(home, false, gen))) return
+      const english = SubtitleCheck.norm('en')
+      if (gen !== this.fileGen || this.released || SubtitleCheck.norm(home) === english) return
+      if (this.fileTrack('en', this.player.tracks.value) || (await s.guard(this.online('en', false, gen)))) {
+        this.notice(t('online_subs_english', languageName(home)))
+      }
+    })
+  }
+
+  /** Switches on the file's own (not forced) subtitle track in [lang]; false when it has none. */
+  private fileTrack(lang: string, tracks: Tracks): boolean {
+    const want = SubtitleCheck.norm(lang)
+    for (const f of tracks.text) {
+      if (!f.supported || f.forced) continue
+      if (SubtitleCheck.norm(f.language) !== want) continue
+      this.player.selectTrack('text', f.id)
+      return true
+    }
+    return false
+  }
+
+  /**
+   * Subtitles in [lang] from OpenSubtitles for what is playing: the ones kept on the TV, or else a download.
+   * [strict]: only a match good enough to fit a sharper file (the regular file is the alternative).
+   */
+  private async online(lang: string, strict: boolean, gen: number): Promise<boolean> {
+    const w = this.wanted(lang)
+    if (w === null) return false
+    const subs = this.c.onlineSubs
+    const kept = await subs.saved(w.contentKey, lang)
+    if (kept !== null) {
+      if (gen === this.fileGen && !this.released) this.showOnline(kept, w)
+      return gen === this.fileGen
+    }
+    if (!subs.enabled) return false
+    if (!subs.downloadsLeft()) {
+      if (!strict) this.noneLeft()
+      return false
+    }
+    const found = await subs.search(w)
+    if (gen !== this.fileGen || this.released) return false
+    const vf = this.player.videoFormat.value
+    const fps = vf !== null && vf.frameRate > 0 ? vf.frameRate : null
+    const quality = (vf?.height ?? 0) >= 1700 ? '4K' : null
+    const pick = strict ? SubtitlePick.good(found, fps, quality) : SubtitlePick.best(found, fps, quality)
+    if (pick === null) return false
+    const r = await subs.download(w, pick)
+    if (r instanceof DownloadResult.Done) {
+      if (gen === this.fileGen && !this.released) this.showOnline(r.saved, w)
+      return gen === this.fileGen
+    }
+    if (r === DownloadResult.NoneLeft && !strict) this.noneLeft()
+    return false
+  }
+
+  private noneLeft(): void {
+    if (this.toldNoneLeft) return
+    this.toldNoneLeft = true
+    this.notice(t('online_subs_none_left'))
+  }
+
+  /** What to ask OpenSubtitles for: the film, or the episode, by TMDB id when the catalog has one. */
+  private wanted(lang: string): SubtitleWanted | null {
+    const ti = this.title
+    if (ti === null) return null
+    const m = /^[ms]:t(\d+)/.exec(ti.key)
+    const tmdb = m ? (m[1] as string) : null
+    const ep = this.episode
+    return ep === null
+      ? SubtitleWanted({ contentKey: ti.key, tmdbId: tmdb, episode: false, name: ti.name, year: ti.year, language: lang })
+      : SubtitleWanted({ contentKey: `${ep.titleKey}:${ep.season}:${ep.number}`, tmdbId: tmdb, episode: true, name: ti.name, year: ti.year, season: ep.season, number: ep.number, language: lang })
+  }
+
+  private showOnline(saved: SavedSubtitles, w: SubtitleWanted): void {
+    const ui = this.ui
+    const c = this.c
+    const vf = this.player.videoFormat.value
+    const fps = vf !== null && vf.frameRate > 0 ? vf.frameRate : null
+    ui.online.value = new OnlineSubs(saved.cues, SubtitleCues.scale(saved.fps, fps), w.language, w.contentKey)
+    // The stored offset is read from storage, which is not instant here: 0 until it is.
+    ui.subOffset.value = 0
+    this.lifecycleScope.launch(async (s) => {
+      const kept = await s.guard(c.onlineSubs.offset(w.contentKey))
+      if (ui.online.value?.contentKey === w.contentKey) ui.subOffset.value = kept
+    })
+    ui.shiftSubs.value = (step: number) => {
+      ui.subOffset.value = Math.min(Math.max(ui.subOffset.value + step * TIMING_STEP_MS, -TIMING_MAX_MS), TIMING_MAX_MS)
+      void c.onlineSubs.setOffset(w.contentKey, ui.subOffset.value)
+    }
+    ui.useRegular.value =
+      !this.autoSharper() || this.title === null
+        ? null
+        : new TrackOption(t('use_version', languageName(this.languages[0]!)), false, false, null, () => this.toRegular(null, true))
+    this.setOnline(true)
+    if (w.language === this.languages[0]) this.notice(t('online_subs_found', languageName(w.language)))
+  }
+
+  /** Downloaded subtitles on screen, or not; the file's own tracks go off while they are. */
+  private setOnline(on: boolean): void {
+    this.ui.onlineOn.value = on
+    if (on) {
+      this.offForOnline = true
+      this.player.selectTrack('text', null)
+    }
+    this.readTracks(this.player.tracks.value)
+  }
+
+  /** A new file: downloaded subtitles belonged to the one before. */
+  private dropOnline(): void {
+    const ui = this.ui
+    ui.online.value = null
+    ui.onlineOn.value = false
+    ui.shiftSubs.value = null
+    ui.useRegular.value = null
+    this.autoOnline = false
+    // Media3 turns the text track type on again here; an engine has no such switch: the next file's
+    // subtitles are chosen anew ([applyPreferred]).
+    if (this.offForOnline) this.offForOnline = false
+  }
+
+  /** The file playing is the title's own listing, not one of its other versions. */
+  private playingOwnListing(ti: TitleEntity): boolean {
+    if (ti.kind === KIND_MOVIE) {
+      const first = this.c.catalog.allVersions(ti)[0]
+      return first === undefined ? true : first.streamId === this.streamId
+    }
+    return this.copy === null
+  }
+
+  /** Where the subtitle languages of the playing file are kept: per film file, or per series listing (its episodes are alike). */
+  private tracksKey(): string | null {
+    const ti = this.title
+    if (ti === null) return null
+    return ti.kind === KIND_MOVIE ? `m:${this.streamId}` : `s:${this.copy?.listing ?? ti.sourceId}`
+  }
+
+  /** Notes which subtitle languages this file has, so the other versions' panels can offer them. */
+  private rememberTracks(tracks: Tracks): void {
+    if (!this.hasVideo(tracks)) return
+    const key = this.tracksKey()
+    if (key === null) return
+    const langs = distinct(
+      this.textInfos(tracks)
+        .filter((it) => !it.forced)
+        .map((it) => SubtitleCheck.norm(it.language))
+        .filter((it): it is string => it !== null),
+    )
+    Playback.seenText(key, langs)
+  }
+
+  /**
+   * "Dutch · Several languages": subtitles in the viewer's language (or English) that another version of
+   * this title has and the playing file has not. Known only for versions that played before on this TV;
+   * choosing one switches to that version at the same moment and turns the subtitles on.
+   */
+  private otherVersionSubs(names: string[], all: Version[]): void {
+    const ui = this.ui
+    if (this.title === null) {
+      ui.otherSubs.value = []
+      return
+    }
+    const ti = this.title
+    const here = new Set(
+      this.textInfos(this.player.tracks.value)
+        .filter((it) => !it.forced)
+        .map((it) => SubtitleCheck.norm(it.language))
+        .filter((it): it is string => it !== null),
+    )
+    const wanted = distinct([this.languages[0]!, 'en'].map((it) => SubtitleCheck.norm(it)).filter((it): it is string => it !== null))
+    const out: TrackOption[] = []
+    all.forEach((v, i) => {
+      const key = ti.kind === KIND_MOVIE ? `m:${v.streamId}` : `s:${i === 0 ? ti.sourceId : v.streamId}`
+      const playing = ui.versions.value[i]?.selected === true
+      if (playing) return
+      const has = Playback.seenText(key)
+      wanted
+        .filter((it) => has.has(it) && !here.has(it))
+        .forEach((lang) => {
+          out.push(
+            new TrackOption(t('subs_in_version', capitalize(languageName(lang)), names[i]), false, false, null, () => {
+              this.pendingText = lang
+              ui.versions.value[i]?.select()
+            }),
+          )
+        })
+    })
+    ui.otherSubs.value = out
+  }
+
+  /** Fills the panel's list with what OpenSubtitles has for this film or episode, in the viewer's language and English. */
+  private searchOnline(): void {
+    const ui = this.ui
+    const home = this.languages[0]!
+    const langs = distinctBy([home, 'en'], (it) => SubtitleCheck.norm(it))
+    const gen = this.fileGen
+    ui.onlineResults.value = []
+    ui.onlineSearching.value = true
+    this.lifecycleScope.launch(async (s) => {
+      const vf = this.player.videoFormat.value
+      const fps = vf !== null && vf.frameRate > 0 ? vf.frameRate : null
+      const quality = (vf?.height ?? 0) >= 1700 ? '4K' : null
+      const rows: TrackOption[] = []
+      for (const lang of langs) {
+        const w = this.wanted(lang)
+        if (w === null) continue
+        const found = await s.guard(this.c.onlineSubs.search(w))
+        SubtitlePick.ranked(found, fps, quality)
+          .slice(0, ONLINE_SHOWN)
+          .forEach((cand) => {
+            const detail = [
+              capitalize(languageName(lang)),
+              t('sub_downloads', cand.downloads),
+              t(SubtitlePick.fpsFits(cand.fps, fps) ? 'sub_fits' : 'sub_other_speed'),
+              cand.trusted ? t('sub_trusted') : null,
+              cand.hearingImpaired ? t('sub_hearing') : null,
+            ]
+              .filter((it): it is string => it !== null)
+              .join(' · ')
+            rows.push(new TrackOption(cand.release.trim() === '' ? t('track_online', languageName(lang)) : cand.release, false, false, detail, () => this.pickOnline(w, cand)))
+          })
+      }
+      if (gen !== this.fileGen || this.released) return
+      ui.onlineResults.value = rows
+      ui.onlineSearching.value = false
+    })
+  }
+
+  /** A subtitle file the viewer picked from the online list: downloaded (one of today's) and shown. */
+  private pickOnline(w: SubtitleWanted, cand: SubCandidate): void {
+    const gen = this.fileGen
+    this.lifecycleScope.launch(async (s) => {
+      const r = await s.guard(this.c.onlineSubs.download(w, cand))
+      if (r instanceof DownloadResult.Done) {
+        if (gen === this.fileGen && !this.released) {
+          this.autoOnline = false
+          this.showOnline(r.saved, w)
+        }
+      } else if (r === DownloadResult.NoneLeft) {
+        this.toldNoneLeft = false
+        this.noneLeft()
+      } else this.notice(t('online_failed'))
+    })
+  }
+
+  private notice(text: string): void {
+    const ui = this.ui
+    ui.notice.value = text
+    this.noticeJob?.cancel()
+    this.noticeJob = this.lifecycleScope.launch(async (s) => {
+      await s.delay(8000)
+      ui.notice.value = null
+    })
+  }
+
+  /* ---------- playing ---------- */
+
+  private start(url: string, positionMs: number): void {
+    const ui = this.ui
+    this.retries = 0
+    ui.error.value = null
+    this.settled = false
+    this.gapChecked = false
+    this.fileGen++
+    this.dropOnline()
+    ui.onlineResults.value = null
+    const player = this.player
+    player.setMediaItem({ ...Playback.item(url, ui.title.value, ui.subtitle.value), startPositionMs: Math.max(positionMs, 0) })
+    player.prepare()
+    ui.position.value = Math.max(positionMs, 0)
+    ui.duration.value = 0
+    ui.switching.value = false
+    player.playWhenReady = true
+    this.show()
+  }
+
+  private onEnded(): void {
+    this.save(true)
+    if (this.ui.next.value !== null) this.autoNext()
+    else this.finish()
+  }
+
+  /** The next episode starting by itself. After three in a row that nobody touched the remote for, ask first. */
+  private autoNext(): void {
+    const ui = this.ui
+    if (ui.stillWatching.value) return
+    if (this.sleepCheck && ++this.unattended >= 3) {
+      this.save(true)
+      this.player.pause()
+      ui.stillWatching.value = true
+      ui.visible.value = false
+      ui.tracksOpen.value = false
+      ui.speedOpen.value = false
+      // Nobody answers: they are asleep or gone. Leave the app so the stream is freed and the TV can sleep.
+      this.stillJob?.cancel()
+      this.stillJob = this.lifecycleScope.launch(async (s) => {
+        await s.delay(5 * 60_000)
+        if (ui.stillWatching.value) finishAffinity()
+      })
+      return
+    }
+    this.playNext()
+  }
+
+  private keepWatching(): void {
+    this.stillJob?.cancel()
+    this.ui.stillWatching.value = false
+    this.unattended = 0
+    this.playNext()
+  }
+
+  private playNext(): void {
+    const ui = this.ui
+    const n = ui.next.value
+    if (n === null) return
+    if (ui.switching.value) return
+    this.save(true)
+    ui.switching.value = true
+    ui.visible.value = false
+    // Every film and episode starts at normal speed. (Android also gives the TV its own sound back here.)
+    ui.speed.value = 1
+    this.player.setPlaybackSpeed(1)
+    this.lifecycleScope.launch(async (s) => s.guard(this.startEpisode(n, 0)))
+  }
+
+  private restart(): void {
+    this.player.seekTo(0)
+    this.player.play()
+    this.show()
+  }
+
+  /**
+   * Plays at [speed] for the rest of this film or episode; the next one starts at normal speed. (Android
+   * also opens the file again with its sound decoded in the app, as Dolby and DTS sent to the TV as they
+   * are cannot change speed; here the TV's player does the sound, and the speeds offered are the ones it
+   * plays: Engine.capabilities.speeds.)
+   */
+  private setSpeed(speed: number): void {
+    if (this.released || speed === this.ui.speed.value) return
+    this.ui.speed.value = speed
+    this.player.setPlaybackSpeed(speed)
+    this.show()
+  }
+
+  private toggle(): void {
+    if (this.player.isPlaying.value) this.player.pause()
+    else this.player.play()
+    this.show()
+  }
+
+  private show(): void {
+    this.ui.visible.value = true
+    this.ui.touched = Date.now()
+  }
+
+  /**
+   * Skipping, the way streaming apps do it: the bar and the clock move instantly and speed up the longer
+   * you keep going; the stream is only asked to jump once, shortly after the last press (or on OK).
+   */
+  private scrub(forward: boolean, repeat: number): void {
+    const player = this.player
+    const dur = player.duration
+    if (dur === TIME_UNSET || !(dur > 0) || !isFinite(dur)) return
+    const at = Date.now()
+    this.scrubStreak = at - this.lastScrubAt < 450 ? this.scrubStreak + 1 : 0
+    this.lastScrubAt = at
+    const pace = Math.max(repeat, this.scrubStreak)
+    const step = pace < 4 ? 10_000 : pace < 10 ? 30_000 : pace < 20 ? 60_000 : 180_000
+    const ui = this.ui
+    const from = ui.scrubTo.value ?? player.currentPosition
+    ui.scrubTo.value = Math.min(Math.max(from + (forward ? step : -step), 0), Math.max(dur - 3000, 0))
+    this.show()
+    this.scrubJob?.cancel()
+    this.scrubJob = this.lifecycleScope.launch(async (s) => {
+      await s.delay(900)
+      this.commitScrub()
+    })
+  }
+
+  private commitScrub(): void {
+    this.scrubJob?.cancel()
+    const ui = this.ui
+    const to = ui.scrubTo.value
+    if (to === null) return
+    this.player.seekTo(to)
+    ui.position.value = to
+    ui.scrubTo.value = null
+    this.player.play()
+    this.show()
+    ui.seeking.value = true
+    this.watchForPicture()
+  }
+
+  /**
+   * After a jump the picture sometimes does not come back: the TV's decoder fails to restart (sound and
+   * clock continue, screen black), or the stream stays stuck loading. If no frame shows up within a few
+   * seconds, reopen the stream at that position, once.
+   */
+  private watchForPicture(): void {
+    this.awaitingFrame = true
+    this.frameWatch?.cancel()
+    const player = this.player
+    this.frameWatch = this.lifecycleScope.launch(async (s) => {
+      const stuck = () => this.awaitingFrame && this.onScreen && !this.released && !this.ui.scrubbing
+      await s.delay(5000)
+      if (!stuck()) return
+      // Decoder came back without a picture: rebuild it. Still loading: give the stream a little longer.
+      if (player.playbackState.value !== 'ready') {
+        await s.delay(8000)
+        if (!stuck()) return
+      }
+      const at = player.currentPosition
+      player.stop()
+      player.prepare()
+      player.seekTo(at)
+      player.play()
+    })
+  }
+
+  private cancelScrub(): void {
+    this.scrubJob?.cancel()
+    this.ui.scrubTo.value = null
+  }
+
+  private save(ended: boolean = false): void {
+    if (this.released) return
+    const ti = this.title
+    if (ti === null) return
+    const player = this.player
+    const d = player.duration
+    const dur = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
+    const pos = ended && dur > 0 ? dur : player.currentPosition
+    const ep = this.episode
+    const c = this.c
+    const streamId = this.streamId
+    const container = this.container
+    c.scope.launch(async () => {
+      if (ep !== null) await c.library.saveEpisode(ep, pos, dur)
+      else await c.library.saveMovie(ti, streamId, container, pos, dur)
+    })
+  }
+
+  private readTracks(tracks: Tracks): void {
+    const ui = this.ui
+    const player = this.player
+    const options = (type: 'audio' | 'text'): TrackOption[] => {
+      interface Found {
+        info: TrackInfo
+        label: string
+        selected: boolean
+        select: () => void
+      }
+      const found: Found[] = []
+      tracks[type].forEach((f, i) => {
+        if (!f.supported) return
+        const info = new TrackInfo(f.language, f.label, f.forced || TrackList.forced(f.label), f.hearingImpaired || TrackList.hearingImpaired(f.label))
+        const shown = displayLanguage(trackLanguage(f.language))
+        const lang = shown !== null ? capitalize(shown) : null
+        // What kind of track it is in our own words; otherwise the file's own name when it adds something.
+        const kind = info.forced
+          ? t('track_forced')
+          : info.hearingImpaired
+            ? t('track_sdh')
+            : f.label !== null && lang !== null && f.label.toLowerCase() !== lang.toLowerCase() && f.label.length <= 28
+              ? f.label
+              : null
+        const label = [lang ?? f.label ?? t('track_n', i + 1), kind].filter((it): it is string => it !== null).join(' · ')
+        found.push({ info, label, selected: f.selected, select: () => player.selectTrack(type, f.id) })
+      })
+      const infos = found.map((it) => it.info)
+      const folded = TrackList.folded(infos, this.languages)
+      const order = TrackList.order(infos, this.languages)
+      const labels = TrackList.distinct(order.map((i) => found[i]!.label))
+      return order.map((i, n) => new TrackOption(labels[n]!, found[i]!.selected, folded.has(i), null, found[i]!.select))
+    }
+    ui.audio.value = options('audio')
+    ui.searchOnline.value = this.c.onlineSubs.enabled && this.title !== null ? () => this.searchOnline() : null
+    const online = ui.online.value
+    // The file's own tracks: choosing one puts the downloaded subtitles away.
+    const text = options('text').map((o) =>
+      online === null
+        ? o
+        : o.copy({
+            selected: o.selected && !ui.onlineOn.value,
+            select: () => {
+              ui.onlineOn.value = false
+              o.select()
+              this.readTracks(player.tracks.value)
+            },
+          }),
+    )
+    const downloaded =
+      online === null
+        ? []
+        : [
+            new TrackOption(t('track_online', capitalize(languageName(online.language))), ui.onlineOn.value, false, null, () => {
+              this.autoOnline = false
+              this.setOnline(true)
+            }),
+          ]
+    const all = text.concat(downloaded)
+    ui.text.value =
+      all.length === 0
+        ? []
+        : [
+            new TrackOption(t('off'), !all.some((it) => it.selected), false, null, () => {
+              ui.onlineOn.value = false
+              player.selectTrack('text', null)
+              this.readTracks(player.tracks.value)
+            }),
+          ].concat(all)
+  }
+
+  override dispatchKeyEvent(event: KeyEvent): boolean {
+    const ui = this.ui
+    const c = this.c
+    // A reminder in the corner ("Remind me"): OK goes to its channel (where you were stays saved), Back puts it away.
+    if (!ui.stillWatching.value && reminderKey(c, event, (ch) => Playback.live(ch.main.id))) return true
+    // A match alert in the corner: OK plays the goal again (or goes to the match), Back puts it away.
+    if (!ui.stillWatching.value && alertKey(event)) return true
+    if (event.action !== 'down') return super.dispatchKeyEvent(event)
+    this.unattended = 0
+    const key = event.key
+    if (ui.stillWatching.value) {
+      if (key === Key.BACK) {
+        this.finish()
+        return true
+      }
+      return super.dispatchKeyEvent(event)
+    }
+    const wasVisible = ui.visible.value
+    const floating = ui.floating // as it was before this key
+    ui.touched = Date.now()
+    const player = this.player
+    // The floating button: OK presses it; Back during the credits keeps you in the credits.
+    if (floating !== null && !wasVisible && !ui.scrubbing) {
+      const ok = key === Key.DPAD_CENTER
+      if (ok && floating instanceof FloatingSkip) {
+        player.seekTo(floating.to)
+        ui.position.value = floating.to
+        return true
+      }
+      if (ok && floating instanceof FloatingNext && !ui.onKeep) {
+        this.playNext()
+        return true
+      }
+      if (key === Key.BACK && floating instanceof FloatingNext) {
+        ui.stayInCredits.value = true
+        return true
+      }
+    }
+    // An intro or recap is playing but its button has stepped aside: the first OK, Up or Down only brings
+    // it back (with the controls), already selected, so a second OK skips.
+    if (floating === null && !wasVisible && !ui.scrubbing && ui.skip !== null && (key === Key.DPAD_CENTER || key === Key.DPAD_UP || key === Key.DPAD_DOWN)) {
+      this.show()
+      return true
+    }
+    const arrow = key === Key.DPAD_UP || key === Key.DPAD_DOWN || key === Key.DPAD_LEFT || key === Key.DPAD_RIGHT
+    if (floating instanceof FloatingNext && !wasVisible && arrow) return super.dispatchKeyEvent(event)
+    if (ui.inCredits) ui.stayInCredits.value = true
+    switch (key) {
+      case Key.MEDIA_PLAY_PAUSE:
+      case Key.MEDIA_PLAY:
+      case Key.MEDIA_PAUSE:
+        this.toggle()
+        return true
+      case Key.MEDIA_FAST_FORWARD:
+        this.scrub(true, event.repeatCount)
+        return true
+      case Key.MEDIA_REWIND:
+        this.scrub(false, event.repeatCount)
+        return true
+      case Key.MEDIA_NEXT:
+        this.playNext()
+        return true
+      case Key.BACK:
+        if (ui.tracksOpen.value) {
+          ui.tracksOpen.value = false
+          return true
+        }
+        if (ui.speedOpen.value) {
+          ui.speedOpen.value = false
+          return true
+        }
+        if (ui.scrubbing) {
+          this.cancelScrub()
+          return true
+        }
+        if (wasVisible && player.isPlaying.value) {
+          ui.visible.value = false
+          return true
+        }
+        break
+      default:
+        break
+    }
+    if (ui.panelOpen) return super.dispatchKeyEvent(event)
+    if (!wasVisible || ui.scrubbing || ui.seeking.value) {
+      switch (key) {
+        case Key.DPAD_LEFT:
+          this.scrub(false, event.repeatCount)
+          return true
+        case Key.DPAD_RIGHT:
+          this.scrub(true, event.repeatCount)
+          return true
+        case Key.DPAD_CENTER:
+          if (ui.scrubbing) {
+            this.commitScrub()
+            return true
+          }
+          if (!wasVisible || ui.seeking.value) {
+            this.toggle()
+            return true
+          }
+          break
+        case Key.DPAD_UP:
+        case Key.DPAD_DOWN:
+          if (ui.scrubbing) this.commitScrub()
+          ui.seeking.value = false // to the buttons
+          if (!wasVisible) {
+            this.show()
+            return true
+          }
+          break
+        default:
+          break
+      }
+    }
+    ui.visible.value = true
+    return super.dispatchKeyEvent(event)
+  }
+
+  private releasePlayer(): void {
+    if (this.released) return
+    this.save()
+    this.released = true
+    this.scrubJob?.cancel()
+    this.stops.forEach((s) => s())
+    this.stops = []
+    this.player.release()
+  }
+
+  /** A replay fetched from a notification: the film stops for the download, and goes on after the replay. */
+  private readonly replayHolder: Replays.Holder = {
+    hold: () => {
+      if (!this.released) {
+        this.wasPlaying = this.player.playWhenReady
+        this.save()
+        this.player.stop()
+      }
+    },
+    release: () => {
+      const state = this.player.playbackState.value
+      if (!this.released && (state === 'idle' || state === 'error')) {
+        this.player.playWhenReady = this.wasPlaying
+        this.player.prepare()
+      }
+    },
+    forget: () => {}, // onStart picks it up when the replay is closed
+  }
+
+  override onStart(): void {
+    super.onStart()
+    this.onScreen = true
+    Replays.holder = this.replayHolder
+    // Coming back to a player that was stopped in the background: pick the stream up again.
+    const state = this.player.playbackState.value
+    if (!this.released && this.title !== null && (state === 'idle' || state === 'error') && this.player.mediaItem !== null) {
+      // Paused when the screensaver came on: back on the same frame, still paused.
+      this.player.playWhenReady = this.wasPlaying
+      this.player.prepare()
+    }
+  }
+
+  override onPause(): void {
+    super.onPause()
+    // Closing the player frees the stream right away, before the next screen asks for one.
+    if (this.isFinishing) this.releasePlayer()
+  }
+
+  override onStop(): void {
+    super.onStop()
+    this.onScreen = false
+    if (Replays.holder === this.replayHolder) Replays.holder = null
+    // Stop, not pause: pause keeps the connection open.
+    if (!this.released) {
+      this.wasPlaying = this.player.playWhenReady
+      this.save()
+      this.player.stop()
+    }
+    // c.watchNext.publish(): Google TV's "Continue watching" row, Android only.
+  }
+
+  override onDestroy(): void {
+    super.onDestroy()
+    this.releasePlayer()
+  }
+}
+
+export class VodActions {
+  constructor(
+    readonly keepWatching: () => void,
+    readonly speed: (speed: number) => void,
+  ) {}
+}
+
+/* ---------- helpers that Kotlin gets from Media3, Locale and Coil ---------- */
+
+/** Kotlin's `FileInfo.of(format, kbps)`: what the player itself sees in the playing file. */
+export function fileInfoOf(f: VideoFormat, kbps: number): FileInfo {
+  const codec = LiveSession.codecName(f.codec)
+  const known = codec === 'HEVC' || codec === 'H.264' || codec === 'AV1' || codec === 'VP9' || codec === 'MPEG-2' ? codec : null
+  // Dolby Vision shows in the codec string; an engine does not tell HDR10 or HLG (Media3's colorInfo).
+  const dv = f.codec !== null && /^dv[he1]/i.test(f.codec)
+  return new FileInfo(Math.max(f.width, 0), Math.max(f.height, 0), dv ? 'HEVC' : known, dv ? 'Dolby Vision' : null, kbps)
+}
+
+/** The provider's files for an episode; null when it cannot be asked (runCatching { }.getOrNull()). */
+async function copiesOf(c: AppContainer, ep: EpisodeEntity): Promise<EpisodeCopy[] | null> {
+  try {
+    return await c.catalog.episodeCopies(ep)
+  } catch (_e) {
+    return null
+  }
+}
+
+/** Coil's enqueue: the picture is loaded now, so it is in the browser's cache when it is shown. */
+function prefetch(url: string | null): void {
+  if (url === null || typeof window === 'undefined' || typeof window.Image === 'undefined') return
+  const img = new window.Image()
+  img.src = url
+}
+
+function capitalize(s: string): string {
+  return s.length === 0 ? s : s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/** "nl" in the TV's own language ("Dutch", "Nederlands", "néerlandais"). */
+export function languageName(code: string): string {
+  return displayLanguage(code) ?? code
+}
+
+/** A language as files write it: "nl", "nld" and the older "dut" alike. */
+export function codes(lang: string): string[] {
+  const l = lang.toLowerCase()
+  const three = Object.prototype.hasOwnProperty.call(ISO3, l) ? (ISO3[l] as string) : null
+  const OLD: Record<string, string> = { nld: 'dut', deu: 'ger', fra: 'fre', zho: 'chi', fas: 'per', ces: 'cze', ell: 'gre', ron: 'rum', slk: 'slo', sqi: 'alb' }
+  const old = three !== null ? (OLD[three] ?? null) : null
+  return distinct([l, three, old].filter((it): it is string => it !== null))
+}
+
+/**
+ * Java's `Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())`: the language's name in the
+ * app's language. Old TVs have no Intl.DisplayNames; there the language's own name is used ("Nederlands").
+ * (The same as LiveSession's, which keeps it to itself.)
+ */
+function displayLanguage(code: string | null): string | null {
+  if (code === null) return null
+  let base = (code.split('-')[0] as string).toLowerCase()
+  if (base.length === 3) {
+    for (const two in ISO3) {
+      if (ISO3[two] === base) {
+        base = two
+        break
+      }
+    }
+    // The bibliographic codes some files use ("dut", "ger", "fre").
+    const B: Record<string, string> = { dut: 'nl', ger: 'de', fre: 'fr', chi: 'zh', cze: 'cs', gre: 'el', per: 'fa', rum: 'ro', slo: 'sk', alb: 'sq', arm: 'hy', baq: 'eu', bur: 'my', geo: 'ka', ice: 'is', mac: 'mk', mao: 'mi', may: 'ms', tib: 'bo', wel: 'cy' }
+    if (B[base]) base = B[base] as string
+  }
+  const Display = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => { of(c: string): string | undefined } }).DisplayNames
+  if (Display) {
+    try {
+      const name = new Display([Texts.language], { type: 'language' }).of(base)
+      if (name && name !== base) return name
+    } catch (_e) {
+      // An unknown code: falls through.
+    }
+  }
+  for (const [c2, english, own] of LOCALES) if (c2 === base) return Texts.language === 'en' ? english : own
+  return base.length === 3 || base.length === 2 ? code : null
+}
+
+/* ---------- the screen ---------- */
+
+function VodScreen(p: {
+  player: Engine
+  ui: VodUi
+  onToggle: () => void
+  onRestart: () => void
+  onNext: () => void
+  onSeek: (step: number) => void
+  actions: VodActions
+  onClose: () => void
+}): JSX.Element {
+  const { player, ui } = p
+  const playFocus = useFocusRequester()
+  const nextFocus = useFocusRequester()
+  const seekFocus = useFocusRequester()
+  const moreFocus = useFocusRequester()
+  const floatFocus = useFocusRequester()
+  const online = useFlow(ui.online)
+  const onlineOn = useFlow(ui.onlineOn)
+  const subOffset = useFlow(ui.subOffset)
+  const playing = useFlow(ui.playing)
+  const curtain = useFlow(ui.curtain)
+  const error = useFlow(ui.error)
+  const image = useFlow(ui.image)
+  const buffering = useFlow(ui.buffering)
+  const notice = useFlow(ui.notice)
+  const visible = useFlow(ui.visible)
+  const tracksOpen = useFlow(ui.tracksOpen)
+  const speedOpen = useFlow(ui.speedOpen)
+  const stillWatching = useFlow(ui.stillWatching)
+  // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
+  useEffect(() => {
+    if (!playing) return
+    const timer = setTimeout(() => {
+      ui.curtain.value = false
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [playing, ui])
+  return (
+    <div className={css.screen} data-testid="vod-player">
+      <VideoSurface engine={player} className={css.fill} testId="vod-video" />
+      <Subtitles player={player} online={onlineOn ? online : null} offsetMs={subOffset} className={css.fill} />
+      {/* Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black. */}
+      <AnimatedVisibility visible={curtain && error === null} enter={0} exit={450} fill>
+        <div className={css.curtain} data-testid="vod-curtain">
+          {image !== null && (
+            <div className={css.curtainImage}>
+              <Image src={image} scale="crop" />
+            </div>
+          )}
+          <div className={css.curtainShade} />
+        </div>
+      </AnimatedVisibility>
+      {buffering && error === null && <Spinner className={css.centre} />}
+      {notice !== null && <div className={'text-titleMedium ' + css.notice} data-testid="vod-notice">{notice}</div>}
+      <AnimatedVisibility visible={visible || error !== null} fill>
+        <Controls ui={ui} p={p} playFocus={playFocus} nextFocus={nextFocus} seekFocus={seekFocus} moreFocus={moreFocus} />
+      </AnimatedVisibility>
+      <FocusDirector ui={ui} playFocus={playFocus} seekFocus={seekFocus} floatFocus={floatFocus} />
+      <FloatingLayer ui={ui} player={player} onNext={p.onNext} floatFocus={floatFocus} />
+      {tracksOpen && <TrackPanel ui={ui} />}
+      {speedOpen && <SpeedPanel ui={ui} onPick={p.actions.speed} speeds={player.capabilities.speeds} />}
+      {stillWatching && <StillWatching ui={ui} onContinue={p.actions.keepWatching} onStop={p.onClose} />}
+      {/* A match you asked alerts for: a goal, the score, also while a film plays. At the top: over a film
+          or series the subtitles are at the bottom. */}
+      <AlertToast top />
+      <ReminderCard top />
+      <ReplayCard top />
+    </div>
+  )
+}
+
+/**
+ * After skipping the time bar keeps the remote (left/right go on skipping); otherwise Play/Pause has it.
+ * While an intro or recap can be skipped, its button has it: that is what the key was for.
+ */
+function FocusDirector(p: { ui: VodUi; playFocus: FocusRequester; seekFocus: FocusRequester; floatFocus: FocusRequester }): null {
+  const { ui } = p
+  const visible = useFlow(ui.visible)
+  const scrubbing = useFlow(ui.scrubTo) !== null
+  // Both read every time: a hook may not be skipped.
+  const tracksOpen = useFlow(ui.tracksOpen)
+  const speedOpen = useFlow(ui.speedOpen)
+  const panelOpen = tracksOpen || speedOpen
+  const seeking = useFlow(ui.seeking)
+  const stillWatching = useFlow(ui.stillWatching)
+  useFlow(ui.position)
+  useFlow(ui.segments)
+  useFlow(ui.skipFresh)
+  useFlow(ui.next)
+  useFlow(ui.stayInCredits)
+  useFlow(ui.switching)
+  const floating = ui.floating
+  const skippable = floating instanceof FloatingSkip
+  useEffect(() => {
+    if (!(visible && !scrubbing && !panelOpen && !stillWatching)) return
+    let inner: ReturnType<typeof setTimeout> | null = null
+    const outer = setTimeout(() => {
+      if (skippable && !seeking) inner = setTimeout(() => p.floatFocus.requestFocus(), 60)
+      else (seeking ? p.seekFocus : p.playFocus).requestFocus()
+    }, 80)
+    return () => {
+      clearTimeout(outer)
+      if (inner !== null) clearTimeout(inner)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, scrubbing, panelOpen, seeking, skippable])
+  // While the bar is hidden the floating button has the focus (white), so a single OK presses it.
+  const kind = floating === null ? null : floating.kind
+  useEffect(() => {
+    if (kind === null || visible) return
+    const timer = setTimeout(() => p.floatFocus.requestFocus(), 120)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, visible])
+  return null
+}
+
+const Controls = memo(function Controls(q: {
+  ui: VodUi
+  p: Parameters<typeof VodScreen>[0]
+  playFocus: FocusRequester
+  nextFocus: FocusRequester
+  seekFocus: FocusRequester
+  moreFocus: FocusRequester
+}): JSX.Element {
+  const { ui, p } = q
+  const title = useFlow(ui.title)
+  const logo = useFlow(ui.logo)
+  const subtitle = useFlow(ui.subtitle)
+  const playing = useFlow(ui.playing)
+  const buffering = useFlow(ui.buffering)
+  const error = useFlow(ui.error)
+  const plot = useFlow(ui.plot)
+  const scrubbing = useFlow(ui.scrubTo) !== null
+  const next = useFlow(ui.next)
+  const episodes = useFlow(ui.episodes)
+  const text = useFlow(ui.text)
+  const audio = useFlow(ui.audio)
+  const versions = useFlow(ui.versions)
+  const speed = useFlow(ui.speed)
+  const speeds = p.player.capabilities.speeds
+  return (
+    <div className={css.controls} data-testid="vod-controls">
+      <div className={css.heading}>
+        <TitleOrLogo title={title} logo={logo} textClass="text-headlineLarge" maxLines={1} />
+        {subtitle !== null && <div className={'text-titleMedium ' + css.subtitle}>{subtitle}</div>}
+        {/* Paused: what this film or episode is about. */}
+        {!playing && !buffering && error === null && plot !== null && <Lines max={3} className={'text-bodyLarge ' + css.plot} data-testid="vod-plot">{plot}</Lines>}
+      </div>
+      {error !== null && (
+        <div className={css.error} data-testid="vod-error">
+          <div className="text-titleLarge lines">{error}</div>
+          <div className={css.errorGap} />
+          <MainButton text={t('back')} onClick={p.onClose} />
+        </div>
+      )}
+      <div className={css.bottom}>
+        {/* Play sits in front of the time bar; the few other things are plain icons underneath, which
+            name themselves when the remote is on them. */}
+        <SeekBar ui={ui} onSeek={p.onSeek} focus={q.seekFocus} below={q.moreFocus}>
+          <IconAction
+            icon={playing ? 'Pause' : 'PlayArrow'}
+            label={t(playing ? 'pause' : 'play')}
+            onClick={p.onToggle}
+            focus={{ requester: q.playFocus, down: q.moreFocus }}
+            size={40}
+            caption={false}
+          />
+        </SeekBar>
+        {!scrubbing && (
+          <div className={css.buttons} data-testid="vod-buttons">
+            <IconAction icon="Replay" label={t('from_start')} onClick={p.onRestart} focus={{ requester: q.moreFocus }} plain />
+            {next !== null && <NextButton ui={ui} onNext={p.onNext} focus={q.nextFocus} />}
+            {/* A series: straight to its episode list (the page under the player). */}
+            {episodes && <IconAction icon="List" label={t('episodes')} onClick={p.onClose} plain />}
+            {(text.length > 0 || audio.length > 1 || versions.length > 1) && (
+              <IconAction
+                icon="Subtitles"
+                label={t(versions.length > 1 ? 'subs_audio_version' : 'subs_audio')}
+                onClick={() => {
+                  ui.tracksOpen.value = true
+                }}
+                plain
+              />
+            )}
+            {/* The speed itself is the button: "1×", "1.5×". Only where the TV's player can change it. */}
+            {speeds.length > 1 && (
+              <IconAction
+                icon="PlayArrow"
+                label={t('speed')}
+                onClick={() => {
+                  ui.speedOpen.value = true
+                }}
+                plain
+                glyph={Playback.speedLabel(speed)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+})
+
+function NextButton(p: { ui: VodUi; onNext: () => void; focus: FocusRequester }): JSX.Element {
+  const { ui } = p
+  useFlow(ui.position)
+  useFlow(ui.duration)
+  useFlow(ui.segments)
+  useFlow(ui.switching)
+  const stay = useFlow(ui.stayInCredits)
+  const counting = ui.nearEnd && !(ui.inCredits && stay)
+  return (
+    <IconAction
+      icon="SkipNext"
+      label={counting ? t('next_ep_in', ui.nextIn) : t('next_episode')}
+      onClick={p.onNext}
+      focus={{ requester: p.focus }}
+      pinned={counting}
+      plain
+    />
+  )
+}
+
+function SeekBar(p: { ui: VodUi; onSeek: (step: number) => void; focus: FocusRequester; below: FocusRequester; children: JSX.Element }): JSX.Element {
+  const { ui } = p
+  const position = useFlow(ui.position)
+  const duration = useFlow(ui.duration)
+  const scrubTo = useFlow(ui.scrubTo)
+  const shown = scrubTo ?? position
+  const f = duration > 0 ? Math.min(Math.max(shown / duration, 0), 1) : 0
+  const onSeek = useRef(p.onSeek)
+  onSeek.current = p.onSeek
+  const barFocus = useConst(() => ({
+    requester: p.focus,
+    // Down goes to the first button, not to whichever button happens to sit under the middle of the bar.
+    down: p.below,
+    onKey: (e: KeyEvent) => {
+      if (e.action !== 'down') return false
+      if (e.key === Key.DPAD_LEFT) {
+        onSeek.current(-1)
+        return true
+      }
+      if (e.key === Key.DPAD_RIGHT) {
+        onSeek.current(1)
+        return true
+      }
+      return false
+    },
+  }))
+  const delta = scrubTo !== null ? scrubTo - position : 0
+  return (
+    <>
+      {scrubTo !== null && (
+        <div className={css.target} data-testid="vod-target">
+          <span className="text-displayMedium">{clock(scrubTo)}</span>
+          <span className={'text-titleLarge ' + css.delta}>{(delta >= 0 ? '+' : '−') + clock(Math.abs(delta))}</span>
+        </div>
+      )}
+      <div className={css.seekRow}>
+        {p.children}
+        <span className={'text-titleMedium ' + css.time} data-testid="vod-elapsed">
+          {clock(shown)}
+        </span>
+        <Focusable className={css.bar + (scrubTo !== null ? ' ' + css.big : '')} focus={barFocus} data-testid="vod-bar">
+          <div className={css.track} />
+          <div className={css.progress} style={{ transform: 'scaleX(' + f + ')' }} data-testid="vod-fill" />
+          {/* Where you are, while the bar has the remote: left/right move it, Down goes to the buttons. */}
+          <div className={css.knob} style={{ left: f * 100 + '%' }} />
+        </Focusable>
+        <span className={'text-titleMedium ' + css.left}>{duration > 0 ? '-' + clock(duration - shown) : ''}</span>
+      </div>
+    </>
+  )
+}
+
+/** Skip intro / Skip recap / Next episode: one button over the picture, without the control bar. */
+function FloatingLayer(p: { ui: VodUi; player: Engine; onNext: () => void; floatFocus: FocusRequester }): JSX.Element {
+  const { ui, player } = p
+  const visible = useFlow(ui.visible)
+  const scrubbing = useFlow(ui.scrubTo) !== null
+  // Both read every time: a hook may not be skipped.
+  const tracksOpen = useFlow(ui.tracksOpen)
+  const speedOpen = useFlow(ui.speedOpen)
+  const panelOpen = tracksOpen || speedOpen
+  const stillWatching = useFlow(ui.stillWatching)
+  const seasonLeft = useFlow(ui.seasonLeft)
+  const next = useFlow(ui.next)
+  const seriesImage = useFlow(ui.seriesImage)
+  useFlow(ui.position)
+  useFlow(ui.duration)
+  useFlow(ui.segments)
+  useFlow(ui.skipFresh)
+  useFlow(ui.stayInCredits)
+  useFlow(ui.switching)
+  const floating = ui.floating
+  const show = floating !== null && !scrubbing && !panelOpen && !stillWatching
+  let shown: JSX.Element | null = null
+  if (floating instanceof FloatingSkip) {
+    const to = floating.to
+    shown = (
+      <OverPicture
+        text={t(floating.label)}
+        seconds={null}
+        onClick={() => {
+          player.seekTo(to)
+          ui.position.value = to
+        }}
+        focus={{ requester: p.floatFocus }}
+      />
+    )
+  } else if (floating instanceof FloatingNext) {
+    // Near the end of a season, the way Netflix says it: "2 episodes left", "1 episode left".
+    const left: StringKey | null = seasonLeft === 2 ? 'episodes_left_two' : seasonLeft === 1 ? 'episodes_left_one' : null
+    shown = (
+      <div className={css.nextColumn}>
+        {left !== null && <div className={'text-labelLarge ' + css.leftPill}>{t(left)}</div>}
+        {next !== null ? (
+          <NextCard next={next} image={next.image ?? seriesImage} seconds={floating.inSeconds} onClick={p.onNext} focus={{ requester: p.floatFocus }} />
+        ) : (
+          <OverPicture text={t('next_episode')} seconds={floating.inSeconds} onClick={p.onNext} focus={{ requester: p.floatFocus }} />
+        )}
+        {/* The credits were guessed too early, or you want to see them: stay in this episode. */}
+        <div className={css.keepGap} />
+        <MainButton
+          text={t('keep_watching_this')}
+          onClick={() => {
+            ui.stayInCredits.value = true
+            ui.onKeep = false
+          }}
+          focus={{
+            onFocusChanged: (s) => {
+              ui.onKeep = s.isFocused
+            },
+          }}
+          primary={false}
+        />
+      </div>
+    )
+  }
+  // What the button last said: AnimatedVisibility keeps drawing it while it fades out.
+  return (
+    <AnimatedVisibility visible={show} className={css.floating} style={{ bottom: (visible ? 150 : 48) * DP + 'px' }}>
+      {shown}
+    </AnimatedVisibility>
+  )
+}
+
+function TrackPanel(p: { ui: VodUi }): JSX.Element {
+  const { ui } = p
+  const first = useFocusRequester()
+  useEffect(() => {
+    const timer = setTimeout(() => first.requestFocus(), 80)
+    return () => clearTimeout(timer)
+  }, [first])
+  // The languages you did not ask for stay folded away until you open them.
+  const [allText, setAllText] = useState(false)
+  const [allAudio, setAllAudio] = useState(false)
+  const versions = useFlow(ui.versions)
+  const text = useFlow(ui.text)
+  const audio = useFlow(ui.audio)
+  const shiftSubs = useFlow(ui.shiftSubs)
+  const onlineOn = useFlow(ui.onlineOn)
+  const subOffset = useFlow(ui.subOffset)
+  const useRegular = useFlow(ui.useRegular)
+  const otherSubs = useFlow(ui.otherSubs)
+  const searchOnline = useFlow(ui.searchOnline)
+  const results = useFlow(ui.onlineResults)
+  const searching = useFlow(ui.onlineSearching)
+  const close = () => {
+    ui.tracksOpen.value = false
+  }
+  const items: JSX.Element[] = []
+  const section = (title: StringKey, all: TrackOption[], open: boolean, onOpen: () => void, top: boolean, focusFirst: boolean) => {
+    if (all.length === 0) return
+    const shown = all.filter((it) => open || !it.folded || it.selected)
+    items.push(top ? <PanelHeader key={'h/' + title} title={t(title)} /> : <div key={'h/' + title} className={css.sectionGap}><PanelSection text={t(title)} /></div>)
+    shown.forEach((o, i) => {
+      items.push(
+        <ChoiceRow
+          key={title + '/' + i + '/' + o.label}
+          text={o.label}
+          selected={o.selected}
+          onClick={() => {
+            o.select()
+            close()
+          }}
+          focus={i === 0 && focusFirst ? { requester: first } : undefined}
+          detail={o.detail}
+        />,
+      )
+    })
+    const hidden = all.length - shown.length
+    if (hidden > 0) items.push(<ChoiceRow key={title + '/more'} text={t('more_languages', hidden)} selected={false} onClick={onOpen} opens />)
+  }
+  const hasVersions = versions.length > 1
+  if (hasVersions) section('version', versions, true, () => {}, true, true)
+  section('subtitles', text, allText, () => setAllText(true), !hasVersions, !hasVersions)
+  // Downloaded subtitles: their timing (left/right), and the way back to the file that has subtitles of its own.
+  if (shiftSubs !== null && onlineOn) items.push(<TimingRow key="timing" offsetMs={subOffset} shift={shiftSubs} />)
+  if (useRegular !== null)
+    items.push(
+      <ChoiceRow
+        key="regular"
+        text={useRegular.label}
+        selected={false}
+        onClick={() => {
+          useRegular.select()
+          close()
+        }}
+      />,
+    )
+  // Subtitles another version has (it switches), then what OpenSubtitles offers (one download each).
+  section('in_other_versions', otherSubs, true, () => {}, false, false)
+  if (searchOnline !== null) {
+    if (results === null) items.push(<ChoiceRow key="search" text={t('search_online')} selected={false} onClick={searchOnline} opens />)
+    else {
+      items.push(
+        <div key="os" className={css.sectionGap}>
+          <PanelSection text={t('opensubtitles')} />
+        </div>,
+      )
+      if (searching) items.push(<ChoiceRow key="searching" text={t('searching_online')} selected={false} onClick={() => {}} />)
+      else if (results.length === 0) items.push(<ChoiceRow key="none" text={t('online_none_found')} selected={false} onClick={() => {}} />)
+      else
+        results.forEach((o, i) =>
+          items.push(
+            <ChoiceRow
+              key={'os/' + i}
+              text={o.label}
+              selected={false}
+              onClick={() => {
+                o.select()
+                close()
+              }}
+              detail={o.detail}
+            />,
+          ),
+        )
+    }
+  }
+  // One audio track is no choice: not listed (the panel may be open for the version alone).
+  const audioFirst = !hasVersions && text.length === 0
+  section('audio', audio.length > 1 ? audio : [], allAudio, () => setAllAudio(true), audioFirst, audioFirst)
+  return (
+    <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-tracks">
+      <VerticalScroll className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }} margin={18}>
+        <div className={css.panelLines}>{items}</div>
+      </VerticalScroll>
+    </FocusGroup>
+  )
+}
+
+/** How fast it plays: normal, or one of the quicker speeds. Opens on the one that is set. */
+function SpeedPanel(p: { ui: VodUi; onPick: (speed: number) => void; speeds: readonly number[] }): JSX.Element {
+  const { ui } = p
+  const current = useFocusRequester()
+  const speed = useFlow(ui.speed)
+  useEffect(() => {
+    const timer = setTimeout(() => current.requestFocus(), 80)
+    return () => clearTimeout(timer)
+  }, [current])
+  return (
+    <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-speed">
+      <div className={floatingPanel + ' ' + css.panel} style={{ width: 280 * DP + 'px' }}>
+        <div className={css.panelLines}>
+          <PanelHeader title={t('speed')} />
+          {Playback.SPEEDS.filter((s) => p.speeds.indexOf(s) >= 0).map((s) => (
+            <ChoiceRow
+              key={s}
+              text={s === 1 ? t('speed_normal') : Playback.speedLabel(s)}
+              selected={s === speed}
+              onClick={() => {
+                p.onPick(s)
+                ui.speedOpen.value = false
+              }}
+              focus={s === speed ? { requester: current } : undefined}
+            />
+          ))}
+        </div>
+      </div>
+    </FocusGroup>
+  )
+}
+
+/** "Subtitle timing  +0.3 s": left makes the lines come earlier, right later; OK does nothing. */
+function TimingRow(p: { offsetMs: number; shift: (step: number) => void }): JSX.Element {
+  const tenths = Math.trunc(Math.abs(p.offsetMs) / 100)
+  const value = (p.offsetMs > 0 ? '+' : p.offsetMs < 0 ? '−' : '') + `${Math.trunc(tenths / 10)}.${tenths % 10} s`
+  const shift = useRef(p.shift)
+  shift.current = p.shift
+  const focus = useConst(() => ({
+    onPreviewKey: (e: KeyEvent) => {
+      if (e.action !== 'down') return false
+      if (e.key === Key.DPAD_LEFT) {
+        shift.current(-1)
+        return true
+      }
+      if (e.key === Key.DPAD_RIGHT) {
+        shift.current(1)
+        return true
+      }
+      return false
+    },
+  }))
+  return <ChoiceRow text={t('subtitle_timing')} selected={false} onClick={() => {}} focus={focus} detail={t('subtitle_timing_hint')} value={value} testId="vod-timing" />
+}
+
+/**
+ * The one button that lies over the picture: "Skip intro", "Skip recap", "Next episode". Small, and as
+ * wide as its words: it does not change while it is up. Dark glass with a thin outline while the control bar has the remote, white once
+ * it has it itself. A countdown ([seconds] until the next episode starts) fills it from the left and
+ * shows its number where the arrow otherwise is.
+ */
+function OverPicture(p: { text: string; seconds: number | null; onClick: () => void; focus?: { requester: FocusRequester } }): JSX.Element {
+  const filled = p.seconds === null ? 0 : Math.min(Math.max(1 - (p.seconds * 1000) / AUTO_NEXT_MS, 0), 1)
+  return (
+    <Focusable className={css.over} onClick={p.onClick} focus={p.focus} data-testid="vod-over">
+      {p.seconds !== null && <div className={css.overFill} style={{ transform: 'scaleX(' + filled + ')' }} />}
+      <div className={css.overRow}>
+        <span className={'text-labelLarge ' + css.bold}>{p.text}</span>
+        {/* The same slot for the arrow and for the countdown's number, so the button never changes width. */}
+        <span className={css.slot}>{p.seconds !== null ? <span className="text-labelLarge">{p.seconds}</span> : <SymIcon sym="SkipNext" size={18} />}</span>
+      </div>
+    </Focusable>
+  )
+}
+
+/**
+ * The next episode, the way the big streaming apps show it near the end: its still, "Next episode" and
+ * which one it is. A countdown ([seconds] until it starts) runs along the bottom of the picture. Dark glass
+ * while the control bar has the remote, white once it has it itself.
+ */
+function NextCard(p: { next: EpisodeEntity; image: string | null; seconds: number | null; onClick: () => void; focus?: { requester: FocusRequester } }): JSX.Element {
+  const filled = p.seconds === null ? 0 : Math.min(Math.max(1 - (p.seconds * 1000) / AUTO_NEXT_MS, 0), 1)
+  return (
+    <Focusable className={css.nextCard} onClick={p.onClick} focus={p.focus} data-testid="vod-next-card">
+      <div className={css.still}>
+        {/* As sharp as the card is wide on a 4K screen; w300 looked soft. */}
+        <Art url={p.image} title={p.next.name} size="w780" className={css.fill} />
+        {p.seconds !== null && (
+          <div className={css.stillBar}>
+            <div className={css.stillFill} style={{ transform: 'scaleX(' + filled + ')' }} />
+          </div>
+        )}
+      </div>
+      <div className={css.nextText}>
+        <div className={css.nextRow}>
+          <span className={'text-labelLarge ' + css.bold + ' ' + css.grow}>{t('next_episode')}</span>
+          {p.seconds !== null && <span className="text-labelLarge">{p.seconds}</span>}
+        </div>
+        <div className={'text-bodySmall ' + css.nextName}>{t('episode_line', p.next.season, p.next.number, p.next.name)}</div>
+      </div>
+    </Focusable>
+  )
+}
+
+/** "Are you still watching?": the picture dimmed, the next episode waiting for a yes. */
+function StillWatching(p: { ui: VodUi; onContinue: () => void; onStop: () => void }): JSX.Element {
+  const { ui } = p
+  const focus = useFocusRequester()
+  const title = useFlow(ui.title)
+  const next = useFlow(ui.next)
+  useEffect(() => {
+    const timer = setTimeout(() => focus.requestFocus(), 120)
+    return () => clearTimeout(timer)
+  }, [focus])
+  const line = [title, next !== null ? t('episode_line', next.season, next.number, next.name) : null].filter((it): it is string => it !== null).join('  ·  ')
+  return (
+    <FocusGroup className={css.still_watching} focus={{ exit: () => Cancel }} data-testid="vod-still-watching">
+      <div className={css.stillColumn}>
+        <span className="text-displayMedium">{t('still_watching')}</span>
+        <span className={'text-titleLarge ' + css.stillLine}>{line}</span>
+        <div className={css.stillButtons}>
+          <MainButton text={t('keep_watching')} onClick={p.onContinue} focus={{ requester: focus }} icon="PlayArrow" />
+          <div className={css.buttonGap} />
+          <MainButton text={t('stop_watching')} onClick={p.onStop} primary={false} />
+        </div>
+      </div>
+    </FocusGroup>
+  )
+}
+
+/**
+ * Loading indicator: a comet. A bright head with a tail that fades out behind it, going round.
+ * The tail grows and shrinks as it goes (110° to 280°), which reads as effort rather than as a clock hand.
+ * Compose draws it with a sweep gradient; SVG has none, so a straight gradient across the circle stands in.
+ */
+export function Spinner(p: { className?: string; size?: number } = {}): JSX.Element {
+  const size = p.size ?? 46
+  // In a 46 box with a 3.5 stroke, as Kotlin's Canvas: the circle runs through the middle of the stroke.
+  const r = (46 - 3.5) / 2
+  const round = 2 * Math.PI * r
+  const arc = (deg: number) => (round * deg) / 360
+  // The head stays put while the tail grows: the dash's end is held at the same spot.
+  const dash = (deg: number) => `${arc(deg)} ${round}`
+  const offset = (deg: number) => String(arc(deg) - arc(280))
+  const spline = '0.4 0 0.2 1;0.4 0 0.2 1'
+  return (
+    <svg className={css.spinner + (p.className ? ' ' + p.className : '')} style={{ width: size * DP + 'px', height: size * DP + 'px' }} viewBox="0 0 46 46" aria-hidden data-testid="spinner">
+      <defs>
+        <linearGradient id="vod-comet" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="#2979FF" stopOpacity="0" />
+          <stop offset="0.6" stopColor="#2979FF" />
+          <stop offset="1" stopColor="#F2F5FC" />
+        </linearGradient>
+      </defs>
+      <circle cx="23" cy="23" r={r} fill="none" stroke="url(#vod-comet)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={dash(110)} strokeDashoffset={offset(110)}>
+        <animate attributeName="stroke-dasharray" values={`${dash(110)};${dash(280)};${dash(110)}`} dur="2800ms" repeatCount="indefinite" calcMode="spline" keySplines={spline} />
+        <animate attributeName="stroke-dashoffset" values={`${offset(110)};${offset(280)};${offset(110)}`} dur="2800ms" repeatCount="indefinite" calcMode="spline" keySplines={spline} />
+      </circle>
+    </svg>
+  )
+}

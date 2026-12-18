@@ -1,0 +1,311 @@
+/**
+ * The channel list with each channel once (LiveChannels.kt).
+ *
+ * Differences from Kotlin: the constructor's `Context` is gone; it only served [screenTier], which asked the
+ * window manager for the display's biggest mode. Here that is [display]: a function giving the longest side of
+ * the screen in physical pixels (default: the page's screen size times its pixel ratio; a shell that knows
+ * better, e.g. from `platform.device().uhd`, passes its own). `Dispatchers.Default` is just the body.
+ */
+import { ChannelCopies } from '../core/ChannelCopies'
+import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
+import { Language } from '../core/Language'
+import { Lang } from '../core/Text'
+import { compareBy, sortedBy, sortedByDescending, sortedWith, maxByOrNull } from '../kit/collections'
+import { Mutex, orDefault } from '../kit/scope'
+import { ifBlank, substringBefore, toIntOrNull } from '../kit/strings'
+import { Texts } from '../ui/Texts'
+import type { StringKey } from '../ui/Texts'
+import type { AppDatabase } from './db/AppDatabase'
+import type { ChannelEntity } from './db/Entities'
+import type { ChannelSettingEntity } from './db/LiveUser'
+import type { UserDatabase } from './db/UserDatabase'
+import type { Prefs } from './Prefs'
+
+/**
+ * A channel as the viewer sees it: once, with every copy the provider lists of it ("NPO 1 HD", "NPO 1 FHD
+ * 50FPS", "NPO 1 4K") as its versions. [number] is its place in the full list: what the number keys dial.
+ */
+export class LiveChannel {
+  constructor(
+    readonly family: string,
+    readonly name: string,
+    readonly logo: string | null,
+    /** In the provider's order; [LiveChannels.versions] gives the order to play them in. */
+    readonly copies: ChannelEntity[],
+    readonly number: number,
+    readonly groups: string[],
+  ) {}
+
+  /** The copy that stands for the channel where one is needed (favourites, the guide). */
+  get main(): ChannelEntity {
+    return this.copies[0] as ChannelEntity
+  }
+
+  get archive(): boolean {
+    return this.copies.some((it) => it.archive)
+  }
+
+  has(id: number): boolean {
+    return this.copies.some((it) => it.id === id)
+  }
+
+  copy(change: Partial<{ family: string; name: string; logo: string | null; copies: ChannelEntity[]; number: number; groups: string[] }>): LiveChannel {
+    const c = { family: this.family, name: this.name, logo: this.logo, copies: this.copies, number: this.number, groups: this.groups, ...change }
+    return new LiveChannel(c.family, c.name, c.logo, c.copies, c.number, c.groups)
+  }
+}
+
+/**
+ * A category of the channel list: the app's own ("Sport", "Kids", "Belgian channels"), never the provider's
+ * lists, which are packages and qualities ("Nederland Ultra", "Basis TV+"). Every channel is in one.
+ */
+export class LiveGroup {
+  constructor(readonly id: string, readonly name: string, readonly channels: LiveChannel[]) {}
+}
+
+/** One version of a channel in the choice of versions: the copy and what to call it. */
+export class ChannelVersion {
+  constructor(readonly copy: ChannelEntity, readonly label: string, readonly tier: number) {}
+}
+
+/** The channel list's categories, in the order shown. */
+export class Category {
+  static readonly entries: Category[] = []
+  private constructor(readonly name: string, readonly ordinal: number, private readonly labelKey: StringKey) {
+    Category.entries.push(this)
+  }
+  static readonly GENERAL = new Category('GENERAL', 0, 'cat_general')
+  static readonly SPORT = new Category('SPORT', 1, 'cat_sport')
+  static readonly FILMS = new Category('FILMS', 2, 'cat_films')
+  static readonly SERIES = new Category('SERIES', 3, 'cat_series')
+  static readonly KIDS = new Category('KIDS', 4, 'cat_kids')
+  static readonly DOCS = new Category('DOCS', 5, 'cat_docs')
+  static readonly NEWS = new Category('NEWS', 6, 'cat_news')
+  static readonly MUSIC = new Category('MUSIC', 7, 'cat_music')
+  static readonly REGIONAL = new Category('REGIONAL', 8, 'cat_belgium')
+  static readonly ENGLISH = new Category('ENGLISH', 9, 'cat_english')
+  static readonly OTHER = new Category('OTHER', 10, 'cat_other')
+  static readonly EVENTS = new Category('EVENTS', 11, 'cat_events')
+
+  get id(): string {
+    return 'k/' + this.name
+  }
+
+  label(home: Language): string {
+    return this === Category.REGIONAL && home === Language.FLEMISH ? Texts.get('cat_netherlands') : Texts.get(this.labelKey)
+  }
+
+  /** A channel of everything in another language goes under that language; a sport channel is sport in any. */
+  static of(kind: ChannelKind, lang: Lang): Category {
+    switch (kind) {
+      case ChannelKind.GENERAL:
+        switch (lang) {
+          case Lang.HOME: return Category.GENERAL
+          case Lang.REGIONAL: return Category.REGIONAL
+          case Lang.EN: return Category.ENGLISH
+          default: return Category.OTHER
+        }
+      case ChannelKind.SPORT: return Category.SPORT
+      case ChannelKind.FILMS: return Category.FILMS
+      case ChannelKind.SERIES: return Category.SERIES
+      case ChannelKind.KIDS: return Category.KIDS
+      case ChannelKind.DOCS: return Category.DOCS
+      case ChannelKind.NEWS: return Category.NEWS
+      case ChannelKind.MUSIC: return Category.MUSIC
+      default: return Category.EVENTS
+    }
+  }
+}
+
+const INT_MAX = 2147483647
+
+/** What the browser says the screen is: its longest side in real pixels (a 4K panel behind a 1080p page counts as 4K). */
+function defaultDisplay(): number {
+  if (typeof screen === 'undefined') return 1920
+  const ratio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1
+  return Math.max(screen.width, screen.height) * ratio
+}
+
+/** Kotlin's nested `LiveChannels.Snapshot`: a nested class has no type name in TypeScript, so it is a top-level `Snapshot`. */
+export class Snapshot {
+  readonly byFamily: Map<string, LiveChannel>
+  private readonly byId = new Map<number, LiveChannel>()
+
+  constructor(readonly all: LiveChannel[], readonly groups: LiveGroup[]) {
+    this.byFamily = new Map(all.map((it) => [it.family, it] as [string, LiveChannel]))
+    all.forEach((ch) => ch.copies.forEach((it) => this.byId.set(it.id, ch)))
+  }
+
+  of(channelId: number): LiveChannel | null {
+    return this.byId.get(channelId) ?? null
+  }
+
+  group(id: string): LiveGroup | null {
+    return this.groups.find((it) => it.id === id) ?? null
+  }
+}
+
+/**
+ * The channel list with each channel once. Built from the catalog the first time it is asked for after a
+ * catalog update, and kept in memory: a list of thousands of channels is merged in well under a second,
+ * but not on every key press.
+ */
+export class LiveChannels {
+  private readonly lock = new Mutex()
+  private cached: Snapshot | null = null
+  private settings = new Map<string, ChannelSettingEntity | null>()
+
+  constructor(
+    private readonly db: AppDatabase,
+    private readonly user: UserDatabase,
+    private readonly prefs: Prefs,
+    private readonly display: () => number = defaultDisplay,
+  ) {}
+
+  /** The catalog changed: the next [snapshot] is built again. */
+  invalidate(): void {
+    this.cached = null
+  }
+
+  async snapshot(): Promise<Snapshot> {
+    return this.cached ?? this.lock.withLock(async () => {
+      if (this.cached) return this.cached
+      const built = await this.build()
+      this.cached = built
+      return built
+    })
+  }
+
+  private async build(): Promise<Snapshot> {
+    const dao = this.db.channels()
+    const groupNames = new Map((await dao.groups()).map((it) => [it.id, it.name] as [string, string]))
+    const channels = await dao.all()
+    const families = new Map<string, ChannelEntity[]>()
+    for (const ch of channels) {
+      const f = this.familyOf(ch)
+      const list = families.get(f)
+      if (list) list.push(ch)
+      else families.set(f, [ch])
+    }
+    // What every channel shows over the next day, from the guide: what kind of channel it is.
+    const now = Date.now()
+    const guide = new Map<number, number[]>()
+    for (const it of await orDefault([], () => dao.genresBetween(now, now + 24 * 3600_000))) {
+      const list = guide.get(it.channelId)
+      if (list) list.push(it.genres)
+      else guide.set(it.channelId, [it.genres])
+    }
+    let n = 0
+    const kinds = new Map<string, ChannelKind>()
+    const all: LiveChannel[] = []
+    families.forEach((copies, family) => {
+      // The name as the best-labelled copy writes it, without what only one copy says.
+      const named = maxByOrNull(copies, (it) => ChannelCopies.quality(it.name).score) ?? (copies[0] as ChannelEntity)
+      const name = ChannelCopies.base(named.name)
+      const lists: string[] = []
+      for (const it of copies) {
+        const g = groupNames.get(it.groupId)
+        if (g !== undefined && lists.indexOf(g) < 0) lists.push(g)
+      }
+      const genres = maxByOrNull(copies.map((it) => guide.get(it.id) ?? []), (it) => it.length) ?? []
+      kinds.set(family, ChannelKinds.of(name, lists, genres))
+      let logo: string | null = null
+      for (const it of copies) {
+        if (it.logo !== null && it.logo.trim() !== '') { logo = it.logo; break }
+      }
+      all.push(new LiveChannel(family, name, logo, copies, ++n, []))
+    })
+    const home = await orDefault(Language.DUTCH, async () => (await this.prefs.contentNow()).home)
+    const categoryOf = new Map(all.map((it) => [it.family, Category.of(kinds.get(it.family) as ChannelKind, this.langOf(it.family))] as [string, Category]))
+    const byCategory = new Map<Category, LiveChannel[]>()
+    Category.entries.forEach((it) => byCategory.set(it, []))
+    for (const ch of all) (byCategory.get(categoryOf.get(ch.family) as Category) as LiveChannel[]).push(ch)
+    // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your own
+    // language first: the number keys find the same channel whatever order the provider lists them in.
+    const ordered: LiveChannel[] = []
+    byCategory.forEach((list, cat) => {
+      sortedWith(list, compareBy<LiveChannel>(
+        (it) => (cat === Category.GENERAL ? (ChannelKinds.dutchNumber(it.name) ?? INT_MAX) : INT_MAX),
+        (it) => this.langOf(it.family).ordinal,
+      )).forEach((it) => ordered.push(it))
+    })
+    const numbered = new Map<string, LiveChannel>()
+    ordered.forEach((ch, i) => numbered.set(ch.family, ch.copy({ number: i + 1 })))
+    const groups: LiveGroup[] = []
+    byCategory.forEach((list, cat) => {
+      if (list.length === 0) return
+      groups.push(new LiveGroup(cat.id, cat.label(home), sortedBy(list.map((it) => numbered.get(it.family) as LiveChannel), (it) => it.number)))
+    })
+    return new Snapshot(ordered.map((it) => numbered.get(it.family) as LiveChannel), groups)
+  }
+
+  private langOf(family: string): Lang {
+    const i = toIntOrNull(substringBefore(family, '/'))
+    const found: Lang | undefined = i === null ? undefined : Lang.entries[i]
+    return found ?? Lang.OTHER
+  }
+
+  /** What the catalog says, or for one from before families were kept, worked out from the name. */
+  private familyOf(ch: ChannelEntity): string {
+    return ifBlank(ch.family, () => ChannelCopies.family(0, ch.name))
+  }
+
+  /**
+   * The best copy for this screen: on a 4K TV the "8K" one, which is in practice a 4K picture at a much
+   * higher bitrate and looks sharper (a real 8K picture the box can't decode moves on to the next copy at
+   * once); Full HD otherwise, where a 4K copy only costs bandwidth.
+   */
+  private tier: number | null = null
+  get screenTier(): number {
+    if (this.tier === null) {
+      let mode = 1920
+      try { mode = this.display() || 1920 } catch (_e) { /* the default */ }
+      this.tier = mode >= 3000 ? 5 : mode >= 1600 ? 3 : 2
+    }
+    return this.tier
+  }
+
+  async setting(family: string): Promise<ChannelSettingEntity | null> {
+    if (this.settings.has(family)) return this.settings.get(family) as ChannelSettingEntity | null
+    const s = await this.user.live().setting(family)
+    this.settings.set(family, s)
+    return s
+  }
+
+  async saveSetting(family: string, change: (s: ChannelSettingEntity) => ChannelSettingEntity): Promise<void> {
+    const now = (await this.setting(family)) ?? { family, aspect: 0, version: null, audio: null, subtitles: null, updatedAt: 0 }
+    const next: ChannelSettingEntity = { ...change(now), updatedAt: Date.now() }
+    await this.user.live().saveSetting(next)
+    this.settings.set(family, next)
+  }
+
+  /**
+   * The versions of a channel in the order to try them: the one chosen before (by its label, so it is
+   * still found after another provider), else the best this screen shows, then the rest. When one fails
+   * the player moves on to the next.
+   */
+  async versions(ch: LiveChannel): Promise<ChannelVersion[]> {
+    const chosen = (await this.setting(ch.family))?.version ?? null
+    const labelled = ch.copies.map((it) => new ChannelVersion(it, this.label(it), ChannelCopies.quality(it.name).tier))
+    const ordered = ChannelCopies.order(labelled, (it) => it.copy.name, this.screenTier)
+    const first = chosen === null ? null : (ordered.find((it) => it.label === chosen) ?? null)
+    return first === null ? ordered : [first].concat(ordered.filter((it) => it !== first))
+  }
+
+  /** The version that plays when nothing was chosen: the best this screen shows (what the channel list tags it with). */
+  playsFirst(ch: LiveChannel): ChannelVersion {
+    return ChannelCopies.order(ch.copies.map((it) => new ChannelVersion(it, this.label(it), ChannelCopies.quality(it.name).tier)), (it) => it.copy.name, this.screenTier)[0] as ChannelVersion
+  }
+
+  /** The versions as they are offered to choose from: best first. */
+  offered(ch: LiveChannel): ChannelVersion[] {
+    return sortedByDescending(
+      ch.copies.map((it) => new ChannelVersion(it, this.label(it), ChannelCopies.quality(it.name).tier)),
+      (it) => ChannelCopies.quality(it.copy.name).score,
+    )
+  }
+
+  label(copy: ChannelEntity): string {
+    return ChannelCopies.label(ChannelCopies.quality(copy.name), Texts.get('version_standard'), Texts.get('version_backup'))
+  }
+}

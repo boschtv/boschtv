@@ -1,0 +1,81 @@
+/* The Gallery: a development screen of every component. */
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 960dp;
+  height: 540dp;
+  background: #0a0a24;
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.section {
+  padding: 8dp 0 16dp 0;
+}
+
+.heading {
+  height: 26dp;
+  padding-left: 48dp;
+  font-size: 15sp;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  color: #f2f5fc;
+}
+
+.grid {
+  height: 420dp;
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 10dp 48dp;
+}
+
+.gap {
+  width: 12dp;
+  flex-shrink: 0;
+}
+
+.gapSmall {
+  width: 4dp;
+  flex-shrink: 0;
+}
+
+.panel {
+  width: 360dp;
+  padding: 22dp 18dp;
+  margin-left: 48dp;
+}
+
+.panel > * + * {
+  margin-top: 3dp;
+}
+
+.logoLine {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  padding: 10dp 48dp;
+}
+
+/* What the last OK did, bottom right. */
+.log {
+  position: absolute;
+  right: 24dp;
+  bottom: 16dp;
+  padding: 6dp 12dp;
+  border-radius: 8dp;
+  background: rgba(31, 30, 90, 0.96);
+  color: #c3c8e0;
+  font-size: 12sp;
+}

@@ -1,0 +1,66 @@
+/* Moments.kt: floatingPanel(440.dp), a list with 22 dp all round, 6 dp between lines. */
+.panel {
+  position: relative;
+  width: 440dp;
+}
+
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1dp;
+  height: 1dp;
+}
+
+.lines {
+  max-height: 482dp;
+}
+
+/* The markup adds text-headlineSmall (24 / 32 sp regular). */
+.title {
+  color: var(--ink-text);
+}
+
+.detail {
+  color: var(--ink-muted);
+  padding-bottom: 8dp;
+}
+
+.none {
+  color: var(--ink-soft);
+}
+
+/* A match: its crests either side of the score; 14 dp above, 2 dp below. */
+.matchHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding-top: 14dp;
+  padding-bottom: 2dp;
+}
+
+.score {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 8dp;
+  color: var(--ink-text);
+  white-space: pre; /* "AZ  2 – 1  PSV": the two spaces of the Kotlin text are kept */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.channel {
+  color: var(--ink-muted);
+  padding-bottom: 4dp;
+}
+
+.crest {
+  width: 26dp;
+  height: 26dp;
+  flex-shrink: 0;
+}
+
+/* Column(spacedBy(6.dp)): the moment and, when open, its two choices. */
+.moment > * + * {
+  margin-top: 6dp;
+}

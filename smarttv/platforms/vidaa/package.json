@@ -1,0 +1,6 @@
+{
+  "name": "boschtv-vidaa-tools",
+  "private": true,
+  "description": "Dev tools for the VIDAA flow (icon maker only).",
+  "devDependencies": { "sharp": "^0.34.0" }
+}

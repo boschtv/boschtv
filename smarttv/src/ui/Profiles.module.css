@@ -1,0 +1,295 @@
+/* ui/Profiles.kt */
+.emoji {
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+.avatar {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatarArt {
+  position: absolute;
+  object-fit: contain;
+}
+
+.letter {
+  color: #ffffff;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.choice {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-bg);
+}
+
+.picker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.heading {
+  color: var(--ink-text);
+}
+
+.tiles {
+  display: flex;
+  flex-direction: row;
+  margin-top: 44dp;
+  margin-bottom: 44dp;
+}
+
+.tiles > * + * {
+  margin-left: 20dp;
+}
+
+.own {
+  margin-top: 16dp;
+  color: var(--ink-muted);
+}
+
+.profile {
+  width: 112dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.profileTile {
+  width: 112dp;
+  height: 112dp;
+}
+
+.centred {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.manageVeil {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 112dp;
+  height: 112dp;
+  background: rgba(10, 10, 36, 0.549);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+
+.name {
+  margin-top: 14dp;
+  max-width: 112dp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-muted);
+}
+
+.profileTile[data-focused] + .name {
+  color: var(--ink-text);
+}
+
+.addBox {
+  width: 112dp;
+  height: 112dp;
+  border: 2dp solid var(--ink-line);
+  border-radius: 31.36dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The editor */
+.editor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  padding-left: 72dp;
+  padding-right: 72dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.preview {
+  width: 200dp;
+  flex-shrink: 0;
+  margin-right: 56dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.previewName {
+  max-width: 200dp;
+  min-height: 27.5dp;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-text);
+  margin-top: 18dp;
+  margin-bottom: 22dp;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.buttons > * + * {
+  margin-top: 10dp;
+}
+
+.wide {
+  width: 200dp;
+}
+
+.options {
+  flex: 1;
+  height: 100%;
+  padding-top: 40dp;
+  padding-bottom: 40dp;
+}
+
+.options > .stack > * + * {
+  margin-top: 10dp;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.editTitle {
+  color: var(--ink-text);
+}
+
+.label {
+  padding-top: 10dp;
+  color: var(--ink-muted);
+}
+
+.tabs {
+  width: 440dp;
+  height: 44dp;
+}
+
+.tab {
+  width: 56dp;
+  height: 44dp;
+}
+
+.tabLabel {
+  color: var(--ink-text);
+}
+
+.letterChoice {
+  width: 104dp;
+  height: 104dp;
+}
+
+.letterText {
+  color: #ffffff;
+}
+
+.flow {
+  width: 448dp;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-bottom: -8dp;
+}
+
+.flow > * {
+  margin-right: 8dp;
+  margin-bottom: 8dp;
+}
+
+.picked {
+  width: 48dp;
+  height: 48dp;
+}
+
+.swatches {
+  display: flex;
+  flex-direction: row;
+}
+
+.swatches > * + * {
+  margin-left: 8dp;
+}
+
+.swatch {
+  width: 40dp;
+  height: 40dp;
+}
+
+.swatchDot {
+  width: 40dp;
+  height: 40dp;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+
+.kids {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.kids > * + * {
+  margin-left: 16dp;
+}
+
+.on {
+  width: 72dp;
+}
+
+.kidsHint {
+  width: 352dp;
+  color: var(--ink-muted);
+}
+
+.note {
+  color: var(--ink-accent-soft);
+}

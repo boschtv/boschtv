@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest'
+import { LANGS, strings } from '../gen/strings'
+import type { Lang, PluralKey } from '../gen/strings'
+import { Texts, format, genreTitle, languageTitle, plural, pluralQuantity, resolveLanguage, sortTitle, t, versionLabel, versionNames } from './Texts'
+// The converter's text rules, tested here because they decide what the strings say.
+// @ts-ignore: a plain JavaScript module
+import { androidText } from '../../scripts/gen/strings.mjs'
+
+const plurals: PluralKey[] = ['n_seasons', 'n_screens', 'n_titles', 'n_episodes']
+
+describe('plural rules', () => {
+  it('English, Dutch, German and Turkish: one only for 1', () => {
+    for (const lang of ['en', 'nl', 'de', 'tr'] as Lang[]) {
+      expect([0, 1, 2, 5, 21, 100, 1000000].map((n) => pluralQuantity(lang, n))).toEqual(['other', 'one', 'other', 'other', 'other', 'other', 'other'])
+    }
+  })
+  it('French: 0 and 1 are one, whole millions are many', () => {
+    expect([0, 1, 2, 21, 999999, 1000000, 2000000].map((n) => pluralQuantity('fr', n)))
+      .toEqual(['one', 'one', 'other', 'other', 'other', 'many', 'many'])
+  })
+  it('Spanish: 1 is one, whole millions are many, 0 is other', () => {
+    expect([0, 1, 2, 21, 1000000, 3000000, 1500000].map((n) => pluralQuantity('es', n)))
+      .toEqual(['other', 'one', 'other', 'other', 'many', 'many', 'other'])
+  })
+  it('every plural in every language reads right for 0, 1, 2 and 1000000', () => {
+    const expected: Record<Lang, Record<PluralKey, [string, string, string, string]>> = {
+      en: { n_seasons: ['0 seasons', '1 season', '2 seasons', '1000000 seasons'], n_screens: ['0 screens', '1 screen', '2 screens', '1000000 screens'], n_titles: ['0 titles', '1 title', '2 titles', '1000000 titles'], n_episodes: ['0 episodes', '1 episode', '2 episodes', '1000000 episodes'] },
+      nl: { n_seasons: ['0 seizoenen', '1 seizoen', '2 seizoenen', '1000000 seizoenen'], n_screens: ['0 schermen', '1 scherm', '2 schermen', '1000000 schermen'], n_titles: ['0 titels', '1 titel', '2 titels', '1000000 titels'], n_episodes: ['0 afleveringen', '1 aflevering', '2 afleveringen', '1000000 afleveringen'] },
+      de: { n_seasons: ['0 Staffeln', '1 Staffel', '2 Staffeln', '1000000 Staffeln'], n_screens: ['0 Bildschirme', '1 Bildschirm', '2 Bildschirme', '1000000 Bildschirme'], n_titles: ['0 Titel', '1 Titel', '2 Titel', '1000000 Titel'], n_episodes: ['0 Folgen', '1 Folge', '2 Folgen', '1000000 Folgen'] },
+      fr: { n_seasons: ['0 saison', '1 saison', '2 saisons', '1000000 saisons'], n_screens: ['0 écran', '1 écran', '2 écrans', '1000000 écrans'], n_titles: ['0 titre', '1 titre', '2 titres', '1000000 titres'], n_episodes: ['0 épisode', '1 épisode', '2 épisodes', '1000000 épisodes'] },
+      es: { n_seasons: ['0 temporadas', '1 temporada', '2 temporadas', '1000000 temporadas'], n_screens: ['0 pantallas', '1 pantalla', '2 pantallas', '1000000 pantallas'], n_titles: ['0 títulos', '1 título', '2 títulos', '1000000 títulos'], n_episodes: ['0 episodios', '1 episodio', '2 episodios', '1000000 episodios'] },
+      tr: { n_seasons: ['0 sezon', '1 sezon', '2 sezon', '1000000 sezon'], n_screens: ['0 ekran', '1 ekran', '2 ekran', '1000000 ekran'], n_titles: ['0 içerik', '1 içerik', '2 içerik', '1000000 içerik'], n_episodes: ['0 bölüm', '1 bölüm', '2 bölüm', '1000000 bölüm'] },
+    }
+    for (const lang of LANGS) {
+      Texts.init(lang)
+      for (const key of plurals) {
+        expect([0, 1, 2, 1000000].map((n) => plural(key, n)), `${lang} ${key}`).toEqual(expected[lang][key])
+      }
+    }
+  })
+})
+
+describe('language choice', () => {
+  it('takes the first language the app has, else English', () => {
+    expect(resolveLanguage(['nl-NL', 'en'])).toBe('nl')
+    expect(resolveLanguage(['it-IT', 'de_AT', 'fr'])).toBe('de')
+    expect(resolveLanguage(['ja', 'ko'])).toBe('en')
+    expect(resolveLanguage([])).toBe('en')
+    expect(Texts.init('TR-tr')).toBe('tr')
+    expect(Texts.language).toBe('tr')
+    Texts.init('en')
+  })
+  it('switching changes the texts', () => {
+    Texts.init('en')
+    expect(t('previews')).toBe('Previews')
+    Texts.init('nl')
+    expect(t('skip_intro')).toBe(strings.nl.s.skip_intro)
+    expect(t('skip_intro')).not.toBe('Skip intro')
+    Texts.init('en')
+  })
+})
+
+describe('format, one of every kind in every language', () => {
+  const sep: Record<Lang, [string, string]> = { en: [',', '.'], nl: ['.', ','], de: ['.', ','], fr: ['\u202f', ','], es: ['.', ','], tr: ['.', ','] }
+  for (const lang of LANGS) {
+    it(lang, () => {
+      Texts.init(lang)
+      const [g, d] = sep[lang]
+      // %s, %1$s, %d, %2$d, %%, \n as they occur in the app's own texts
+      expect(t('update_available', '2.31.0')).toContain('2.31.0')
+      expect(t('update_available', '2.31.0')).not.toContain('%')
+      expect(t('n_chosen', 7)).toContain('7')
+      expect(t('catalog_updating', 42)).toMatch(lang === 'tr' ? /%42/ : /42\s?%/)
+      expect(t('duration_hm', 2, 15)).toMatch(/2.*15/)
+      expect(t('phone_paste', 'http://x')).toContain('\nhttp://x')
+      expect(t('episode_line', 3, 4, 'Pilot')).toMatch(/3.*4.*Pilot/)
+      // forms that Java supports and the texts may use later
+      expect(format(lang, '%s', ['abc'])).toBe('abc')
+      expect(format(lang, '%2$s %1$s', ['a', 'b'])).toBe('b a')
+      expect(format(lang, '%d', [-5])).toBe('-5')
+      expect(format(lang, '%+d', [5])).toBe('+5')
+      expect(format(lang, '%02d:%02d', [3, 7])).toBe('03:07')
+      expect(format(lang, '%5d|%-5d|', [42, 42])).toBe('   42|42   |')
+      expect(format(lang, '%,d', [1234567])).toBe(`1${g}234${g}567`)
+      expect(format(lang, '%.1f', [3.14159])).toBe(`3${d}1`)
+      expect(format(lang, '%.2f', [-0.5])).toBe(`-0${d}50`)
+      expect(format(lang, '%08.3f', [3.14159])).toBe(`0003${d}142`)
+      expect(format(lang, '%x', [255])).toBe('ff')
+      expect(format(lang, '100%%', [])).toBe('100%')
+      expect(format(lang, 'a%nb', [])).toBe('a\nb')
+    })
+  }
+  it('stops on a missing or wrong argument, as Java does', () => {
+    expect(() => format('en', '%1$s %2$s', ['a'])).toThrow()
+    expect(() => format('en', '%d', ['x'])).toThrow()
+    expect(() => format('en', '%d', [1.5])).toThrow()
+  })
+  it('every text of every language formats with its arguments and leaves no directive behind', () => {
+    for (const lang of LANGS) {
+      for (const [key, text] of Object.entries(strings[lang].s)) {
+        const out = format(lang, text, [1, 2, 3, 4])
+        expect(out, `${lang} ${key}`).not.toMatch(/%\d*\$?[sd]/)
+      }
+      for (const forms of Object.values(strings[lang].p)) {
+        for (const text of Object.values(forms)) expect(format(lang, text, [5])).not.toContain('%')
+      }
+    }
+  })
+})
+
+describe('names', () => {
+  it('genre, language, sort and version names follow the language', () => {
+    Texts.init('en')
+    expect(genreTitle('SCIFI')).toBe(strings.en.s.genre_SCIFI)
+    expect(languageTitle({ name: 'DUTCH', label: 'Dutch' })).toBe(strings.en.s.lang_DUTCH)
+    expect(languageTitle({ name: 'KOREAN', label: 'Korean' })).toBe('Korean')
+    expect(sortTitle('AZ')).toBe(strings.en.s.sort_az)
+    expect(versionLabel('4K')).toBe('4K')
+    expect(versionLabel('dub')).toBe(strings.en.s.version_dubbed)
+    Texts.init('nl')
+    expect(genreTitle('SCIFI')).toBe(strings.nl.s.genre_SCIFI)
+    Texts.init('en')
+  })
+  it('version names are never two alike', () => {
+    Texts.init('en')
+    const names = versionNames([
+      { label: '4K' }, { label: 'copy', desc: '' }, { label: 'copy', desc: '' }, { label: 'copy', desc: 'en 4K' }, { label: 'copy', desc: 'en 4K' },
+    ], false)
+    expect(names).toEqual(['4K', 'Copy 2', 'Copy 3', `${strings.en.s.version_english} \u00b7 4K`, `${strings.en.s.version_english} \u00b7 4K 2`])
+    expect(versionNames([{ label: 'x' }], true)).toEqual([strings.en.s.version_regular])
+  })
+})
+
+describe('what the converter makes of Android text', () => {
+  const f = 'test.xml'
+  it('resolves escapes, entities, quotes and white space', () => {
+    expect(androidText("It\\'s", f, 1)).toBe("It's")
+    expect(androidText('a &amp; b', f, 1)).toBe('a & b')
+    expect(androidText('line\\nbreak\\ttab', f, 1)).toBe('line\nbreak\ttab')
+    expect(androidText('\\@home \\?', f, 1)).toBe('@home ?')
+    expect(androidText('caf\\u00e9', f, 1)).toBe('café')
+    expect(androidText('  a   b \n   c  ', f, 1)).toBe('a b c')
+    expect(androidText('"  keep   this  "', f, 1)).toBe('  keep   this  ')
+    expect(androidText('<![CDATA[<b>raw</b>  x]]>', f, 1)).toBe('<b>raw</b>  x')
+    expect(androidText('100%%', f, 1)).toBe('100%%')
+    expect(androidText('&#8230; &#x2026;', f, 1)).toBe('\u2026 \u2026')
+  })
+  it('refuses what Android refuses', () => {
+    expect(() => androidText("don't", f, 1)).toThrow(/apostrophe/)
+    expect(() => androidText('\\q', f, 1)).toThrow(/escape/)
+    expect(() => androidText('<b>x</b>', f, 1)).toThrow(/markup/)
+  })
+})

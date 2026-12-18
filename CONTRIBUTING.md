@@ -156,6 +156,10 @@ tools/release.sh 2.4.0 "What's new (shown in the app)"
 
 This raises `versionCode` in `version.properties`, builds and tests, and publishes `boschtv.apk` and
 `update.json` as a GitHub release. Installed copies compare `versionCode` and offer the update.
+The same release carries the packages for LG, Samsung and VIDAA TVs (`boschtv-lg.ipk`,
+`boschtv-samsung.wgt`, `boschtv-vidaa.zip`), built from `smarttv/` by the same script; that part needs
+Node.js and Python (see `smarttv/README.md`, "Releases"). `--dry-run` builds everything and publishes
+nothing.
 
 **Forks** publish their own releases the same way: set `RELEASE_REPO=you/your-fork` and point
 `update.url` at your fork. Each build only updates installs signed with the same key. Your users
@@ -181,3 +185,25 @@ Never commit logins, tokens, `local.properties`, provider names or brand logos.
 The app's texts are in `app/src/main/res/values/strings.xml` (English). To add a language, copy it to
 `values-<language code>/strings.xml` (for example `values-de`) and translate the texts; keep the
 `%1$s`-style placeholders. The app follows the TV's language automatically.
+
+## 10. The smart TV app
+
+The app for LG, Samsung and VIDAA TVs is in `smarttv/`: one TypeScript web app that mirrors the Android
+code file by file. A change to the Android app usually needs the same change there. It has never run on
+a real LG, Samsung or VIDAA TV.
+
+Check a change in `smarttv/` with:
+
+```
+cd smarttv
+npm run typecheck
+npm run lint
+npm test
+```
+
+CI runs these too, and builds the package for every TV. The browser tests (`npm run e2e`, needs Chrome)
+are not part of CI: run them yourself after a change in `smarttv/src/kit` or to a screen.
+
+Start with [smarttv/README.md](smarttv/README.md) (folders, commands, what each needs) and
+[smarttv/docs/adding-a-feature.md](smarttv/docs/adding-a-feature.md) (how to carry a feature over, in
+order). The feature list for all platforms is [FEATURES.md](FEATURES.md); update it in the same pull request.

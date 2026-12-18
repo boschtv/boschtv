@@ -1,0 +1,506 @@
+/* player/PlayerActivity.kt: VodScreen and its parts. Numbers are the Kotlin ones, named after where they come from. */
+
+/* Box(Modifier.fillMaxSize().background(Color.Black)) */
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--ink-text);
+  font-family: var(--font);
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The curtain: black, the title's picture at alpha 0.5, verticalGradient(0.35 Transparent, 1 0xD9000000). */
+.curtain {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+.curtainImage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.5;
+}
+
+.curtainShade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.851) 100%);
+}
+
+/* Spinner(Modifier.align(Alignment.Center)): 46 dp. */
+.centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin-left: -23dp;
+  margin-top: -23dp;
+}
+
+/* One turn in 1100 ms, linear. */
+.spinner {
+  display: block;
+  animation: vodSpin 1100ms linear infinite;
+}
+
+@keyframes vodSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ui.notice: TopEnd, padding(top 36, end 48), 0xCC000000 with 8 dp corners, padding(16, 10), one line. */
+.notice {
+  position: absolute;
+  top: 36dp;
+  right: 48dp;
+  padding: 10dp 16dp;
+  border-radius: 8dp;
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--ink-text);
+  white-space: nowrap;
+  max-width: 1000dp;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The controls: verticalGradient(0 0x99000000, 0.25 Transparent, 0.6 Transparent, 1 0xE6000000). */
+.controls {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.902) 100%);
+}
+
+/* Column(Modifier.padding(start = 48.dp, top = 36.dp).fillMaxWidth(0.7f)): 70 % of the 912 dp left, a whole
+   number of pixels as Compose makes it (1277, not 1276.8). */
+.heading {
+  position: absolute;
+  left: 48dp;
+  top: 36dp;
+  width: whole((960dp - 48dp) * 0.7);
+  color: var(--ink-text);
+}
+
+.subtitle {
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* bodyLarge, three lines, padding(top = 10.dp). */
+.plot {
+  margin-top: 10dp;
+  color: var(--ink-text);
+}
+
+/* ui.error: centred, the text and a Back button 16 dp apart. */
+.error {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.errorGap {
+  height: 16dp;
+}
+
+/* Column(Modifier.align(BottomStart).fillMaxWidth().padding(horizontal = 48.dp, vertical = 32.dp), spacedBy(14.dp)) */
+.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 32dp 48dp;
+  display: flex;
+  flex-direction: column;
+}
+
+.bottom > * + * {
+  margin-top: 14dp;
+}
+
+/* While skipping: the target in displayMedium and the difference in titleLarge AccentSoft, 12 dp apart, bottom-aligned. */
+.target {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  color: var(--ink-text);
+}
+
+.delta {
+  margin-left: 12dp;
+  padding-bottom: 6dp;
+  color: var(--ink-accent-soft);
+}
+
+/* SeekBar's Row: spacedBy(14.dp), centred. */
+.seekRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.seekRow > * + * {
+  margin-left: 14dp;
+}
+
+.time {
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.left {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* Modifier.weight(1f).height(18.dp) */
+.bar {
+  position: relative;
+  flex: 1 1 0;
+  height: 18dp;
+}
+
+/* 4 dp thin, 8 dp while it has the remote or while skipping; the track 0x55FFFFFF, the fill Accent (Text when big). */
+.track,
+.progress {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 4dp;
+  margin-top: -2dp;
+  border-radius: 4dp;
+}
+
+.track {
+  background: rgba(255, 255, 255, 0.333);
+}
+
+.progress {
+  background: var(--ink-accent);
+  transform-origin: left center;
+}
+
+.bar[data-focused] .track,
+.bar[data-focused] .progress,
+.big .track,
+.big .progress {
+  height: 8dp;
+  margin-top: -4dp;
+}
+
+.bar[data-focused] .progress,
+.big .progress {
+  background: var(--ink-text);
+}
+
+/* The knob: 18 dp, Text, at the position, only while big. */
+.knob {
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: 18dp;
+  height: 18dp;
+  margin-left: -9dp;
+  margin-top: -9dp;
+  border-radius: 50%;
+  background: var(--ink-text);
+}
+
+.bar[data-focused] .knob,
+.big .knob {
+  display: block;
+}
+
+/* The row of plain buttons: spacedBy(8.dp), centred. */
+.buttons {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.buttons > * + * {
+  margin-left: 8dp;
+}
+
+/* The floating button: BottomEnd, padding(end = 48.dp, bottom = 150 or 48 dp, set in the code). */
+.floating {
+  position: absolute;
+  right: 48dp;
+}
+
+.nextColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* "2 episodes left": labelLarge, padding(bottom 8), RoundedCornerShape(50), 0xB3000000, padding(12, 4). */
+.leftPill {
+  margin-bottom: 8dp;
+  padding: 4dp 12dp;
+  border-radius: 999dp;
+  background: rgba(0, 0, 0, 0.702);
+  color: var(--ink-text);
+}
+
+.keepGap {
+  height: 10dp;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+/* OverPicture: 34 dp high, 10 dp corners, 0xD90A0A24 with a 1 dp 0x73FFFFFF outline; white with Bg text and 1.04 when focused. */
+.over {
+  position: relative;
+  display: inline-block;
+  height: 34dp;
+  border-radius: 10dp;
+  overflow: hidden;
+  background: rgba(10, 10, 36, 0.851);
+  color: var(--ink-text);
+  transition: transform 150ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.over::after,
+.nextCard::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border: 1dp solid rgba(255, 255, 255, 0.451);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.over[data-focused] {
+  background: var(--ink-text);
+  color: var(--ink-bg);
+  transform: scale(1.04);
+}
+
+.over[data-focused]::after {
+  border-color: transparent;
+}
+
+/* The countdown fills it from the left: 0x33FFFFFF, Accent at 28 % when focused; tween(1000, Linear). */
+.overFill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.2);
+  transform-origin: left center;
+  transition: transform 1000ms linear;
+}
+
+.over[data-focused] .overFill {
+  background: rgba(41, 121, 255, 0.28);
+}
+
+.overRow {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 34dp;
+  padding: 0 10dp 0 14dp;
+  white-space: nowrap;
+}
+
+/* The same 22 dp slot for the arrow and the countdown's number, padding(start = 8.dp). */
+.slot {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 22dp;
+  margin-left: 8dp;
+}
+
+/* NextCard: 300 dp, 12 dp corners, the same glass; focused: Text, a 3 dp Text border, 1.04. */
+.nextCard {
+  position: relative;
+  width: 300dp;
+  border-radius: 12dp;
+  overflow: hidden;
+  background: rgba(10, 10, 36, 0.851);
+  color: var(--ink-text);
+  transition: transform 150ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.nextCard[data-focused] {
+  background: var(--ink-text);
+  color: var(--ink-bg);
+  transform: scale(1.04);
+}
+
+.nextCard[data-focused]::after {
+  border: 3dp solid var(--ink-text);
+}
+
+.still {
+  position: relative;
+  width: 100%;
+  height: 169dp;
+}
+
+/* The countdown along the bottom of the still: 4 dp, 0x59FFFFFF, Accent. */
+.stillBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4dp;
+  background: rgba(255, 255, 255, 0.349);
+}
+
+.stillFill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-accent);
+  transform-origin: left center;
+  transition: transform 1000ms linear;
+}
+
+.nextText {
+  padding: 10dp 14dp;
+}
+
+.nextRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.grow {
+  flex: 1 1 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nextName {
+  margin-top: 2dp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The side panels: Alignment.CenterEnd, floatingPanel(width).padding(horizontal = 14.dp, vertical = 18.dp), spacedBy(3.dp). */
+.panelHolder {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.panel {
+  box-sizing: border-box;
+  padding: 18dp 14dp;
+  max-height: 484dp;
+}
+
+/* A flex column, so the header line's 4 dp under it and the 3 dp between items add up as in Compose
+   (in a plain block the two margins collapse into one and the first row sat 6 px too high). */
+.panelLines {
+  display: flex;
+  flex-direction: column;
+}
+
+.panelLines > * + * {
+  margin-top: 3dp;
+}
+
+/* PanelSection(…, Modifier.padding(top = 6.dp)) */
+.sectionGap {
+  padding-top: 6dp;
+}
+
+/* StillWatching: 0xD9000000 over everything, centred, spacedBy(10.dp). */
+.still_watching {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.851);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.stillColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ink-text);
+}
+
+.stillColumn > * + * {
+  margin-top: 10dp;
+}
+
+.stillLine {
+  color: var(--ink-soft);
+  max-width: 1600dp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Row(Modifier.padding(top = 18.dp), spacedBy(12.dp)), after the column's 10 dp. */
+.stillColumn > .stillButtons {
+  display: flex;
+  flex-direction: row;
+  margin-top: 28dp;
+}
+
+.buttonGap {
+  width: 12dp;
+}

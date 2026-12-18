@@ -1,0 +1,234 @@
+/* MainActivity.kt: the shell (top bar, tab pages, pages over them, the scope picker, small notes). */
+
+.root {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-bg);
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bg {
+  background: var(--ink-bg);
+}
+
+/* A page fully covered by one over it: not drawn (graphicsLayer alpha 0, at once). */
+.hidden {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* key(tab): the new tab fades in over TAB_FADE (180 ms). */
+.tabPage {
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tabPage.seen {
+  opacity: 1;
+}
+
+/* ---- TopBar ---- */
+
+.topBar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+
+/* Box(fillMaxWidth().height(104.dp).background(verticalGradient(black 0.6, black 0.3, transparent))). */
+.shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 104dp;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0));
+}
+
+/* Row(padding(start = 48, end = 48, top = 20), CenterVertically, spacedBy(4.dp)). */
+.bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  padding: 20dp 48dp 0 48dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.bar > * + * {
+  margin-left: 4dp;
+}
+
+.item {
+  display: block;
+  flex-shrink: 0;
+}
+
+.spacer8 {
+  display: block;
+  width: 8dp;
+  flex-shrink: 0;
+}
+
+.weight {
+  display: block;
+  flex: 1 1 0;
+}
+
+/* ProfileButton: padding(start = 6.dp), size 40 dp, corner 12 dp, ring outside. */
+.profileAt {
+  padding-left: 6dp;
+  flex-shrink: 0;
+}
+
+.profile {
+  width: 40dp;
+  height: 40dp;
+}
+
+/* ScopeButton: height 48 dp, corner 16 dp, white with the page colour when focused, grows to 1.05. */
+.scope {
+  height: 48dp;
+  border-radius: 16dp;
+  background: transparent;
+  color: var(--ink-text);
+  flex-shrink: 0;
+  transform: scale(1);
+  transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.scope[data-focused] {
+  background: var(--ink-text);
+  color: var(--ink-bg);
+  transform: scale(1.05);
+}
+
+.scopeInner {
+  height: 48dp;
+  padding: 0 8dp 0 6dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.scopeLogo {
+  position: relative;
+  width: 36dp;
+  height: 36dp;
+  border-radius: 10dp;
+  overflow: hidden;
+}
+
+.expand {
+  margin-left: 4dp;
+}
+
+/* ---- ScopePicker ---- */
+
+.scrim {
+  background: rgba(10, 10, 36, 0.78);
+}
+
+/* Column(padding(start = 40, top = 76).width(668).background(Surface, 24 dp).padding(20)). */
+.picker {
+  position: absolute;
+  left: 40dp;
+  top: 76dp;
+  width: 668dp;
+  box-sizing: border-box;
+  padding: 20dp;
+  border-radius: 24dp;
+  background: var(--ink-surface);
+}
+
+.pickerTitle {
+  padding: 0 0 12dp 4dp;
+  color: var(--ink-text);
+}
+
+/* GridCells.Fixed(6), contentPadding 6 dp, spacedBy 12 dp across and 10 dp down. */
+.grid {
+  padding: 6dp;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.cell {
+  width: 92.67dp;
+  margin: 0 12dp 10dp 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cell:nth-child(6n) {
+  margin-right: 0;
+}
+
+.everything {
+  width: 88dp;
+  height: 88dp;
+}
+
+/* ServiceCard(…, modifier.size(88.dp)): the card's own 104 dp made 88. */
+.serviceAt > * {
+  width: 88dp !important;
+  height: 88dp !important;
+}
+
+.cellLabel {
+  margin-top: 6dp;
+  width: 100%;
+  text-align: center;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cellLabel.current {
+  color: var(--ink-text);
+}
+
+/* ---- notes ---- */
+
+/* SyncBadge: bottom right, padding 20, pill on Surface 0.9, padding 14 x 8. */
+.syncBadge {
+  position: absolute;
+  right: 20dp;
+  bottom: 20dp;
+  padding: 8dp 14dp;
+  border-radius: 999dp;
+  background: rgba(21, 20, 63, 0.9);
+  color: var(--ink-soft);
+}
+
+/* "Press Back again": bottom centre, 36 dp up. */
+.closingAt {
+  position: absolute;
+  left: 50%;
+  bottom: 36dp;
+  transform: translateX(-50%);
+}
+
+.closing {
+  padding: 10dp 18dp;
+  border-radius: 14dp;
+  background: rgba(31, 30, 90, 0.96);
+  color: var(--ink-text);
+  white-space: nowrap;
+}

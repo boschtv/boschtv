@@ -1,0 +1,32 @@
+{
+  "engine": "76",
+  "image": "selenoid/chrome:76.0",
+  "url": "http://localhost:18700/index.html",
+  "ok": true,
+  "protocol": "w3c",
+  "browserVersion": "76.0.3809.87",
+  "chromedriver": "76.0.3809.68 (420c9498db8ce8fcd190a954d51297672c1515d5-refs/branch-heads/3809@{#864})",
+  "keys": [
+    {
+      "key": "DOWN"
+    },
+    {
+      "key": "RIGHT"
+    },
+    {
+      "key": "OK"
+    },
+    {
+      "key": "BACK"
+    }
+  ],
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/76.0.3809.87 Safari/537.36",
+  "viewport": [
+    1920,
+    1080,
+    1
+  ],
+  "consoleMessages": 1,
+  "severe": 1,
+  "hasProbe": true
+}

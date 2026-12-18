@@ -1,0 +1,1067 @@
+[
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv><channel id=\"npo1.nl\"><display-name>NPO 1</display-name></channel><programme start=\"20261123200000 +0100\" stop=\"20261123203000 +0100\" channel=\"npo1.nl\"><title lang=\"nl\">Journaal</title><title lang=\"en\">News</title><desc>Het nieuws van &amp; vandaag.</desc></programme><programme start=\"20261123203000 +0100\" stop=\"20261123213000 +0100\" channel=\"other.de\"><title>Tatort</title></programme><programme start=\"20261123213000 +0100\" stop=\"20261123213000 +0100\" channel=\"npo1.nl\"><title>No length</title></programme><programme start=\"20261123220000 +0100\" stop=\"20261123230000 +0100\" channel=\"npo1.nl\"><desc>No title</desc></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "npo1.nl",
+          ["NPO 1"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv><channel id=\"npo1.nl\"><display-name>NPO 1</display-name></channel><programme start=\"20261123200000 +0100\" stop=\"20261123203000 +0100\" channel=\"npo1.nl\"><title lang=\"nl\">Journaal</title><title lang=\"en\">News</title><desc>Het nieuws van &amp; vandaag.</desc></programme><programme start=\"20261123203000 +0100\" stop=\"20261123213000 +0100\" channel=\"other.de\"><title>Tatort</title></programme><programme start=\"20261123213000 +0100\" stop=\"20261123213000 +0100\" channel=\"npo1.nl\"><title>No length</title></programme><programme start=\"20261123220000 +0100\" stop=\"20261123230000 +0100\" channel=\"npo1.nl\"><desc>No title</desc></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [
+        [
+          "npo1.nl",
+          ["NPO 1"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv><channel id=\"npo1.nl\"><display-name>NPO 1</display-name></channel><programme start=\"20261123200000 +0100\" stop=\"20261123203000 +0100\" channel=\"npo1.nl\"><title lang=\"nl\">Journaal</title><title lang=\"en\">News</title><desc>Het nieuws van &amp; vandaag.</desc></programme><programme start=\"20261123203000 +0100\" stop=\"20261123213000 +0100\" channel=\"other.de\"><title>Tatort</title></programme><programme start=\"20261123213000 +0100\" stop=\"20261123213000 +0100\" channel=\"npo1.nl\"><title>No length</title></programme><programme start=\"20261123220000 +0100\" stop=\"20261123230000 +0100\" channel=\"npo1.nl\"><desc>No title</desc></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "npo1.nl",
+          ["NPO 1"]
+        ]
+      ],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "npo1.nl",
+          "description": "Het nieuws van & vandaag.",
+          "episode": null,
+          "image": null,
+          "start": 1795460400000,
+          "stop": 1795462200000,
+          "subtitle": null,
+          "title": "Journaal",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv><channel id=\"npo1.nl\"><display-name>NPO 1</display-name></channel><programme start=\"20261123200000 +0100\" stop=\"20261123203000 +0100\" channel=\"npo1.nl\"><title lang=\"nl\">Journaal</title><title lang=\"en\">News</title><desc>Het nieuws van &amp; vandaag.</desc></programme><programme start=\"20261123203000 +0100\" stop=\"20261123213000 +0100\" channel=\"other.de\"><title>Tatort</title></programme><programme start=\"20261123213000 +0100\" stop=\"20261123213000 +0100\" channel=\"npo1.nl\"><title>No length</title></programme><programme start=\"20261123220000 +0100\" stop=\"20261123230000 +0100\" channel=\"npo1.nl\"><desc>No title</desc></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [
+        [
+          "npo1.nl",
+          ["NPO 1"]
+        ]
+      ],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "npo1.nl",
+          "description": "Het nieuws van & vandaag.",
+          "episode": null,
+          "image": null,
+          "start": 1795460400000,
+          "stop": 1795462200000,
+          "subtitle": null,
+          "title": "Journaal",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "other.de",
+          "description": null,
+          "episode": null,
+          "image": null,
+          "start": 1795462200000,
+          "stop": 1795465800000,
+          "subtitle": null,
+          "title": "Tatort",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tv>\n  <channel id=\"NPO.1.nl\"><display-name lang=\"nl\">NPO 1</display-name><display-name>NPO 1 HD</display-name><icon src=\"https://x/logo.png\" /></channel>\n  <programme start=\"20261209002500 +0000\" stop=\"20261209011000 +0000\" channel=\"NPO.1.nl\">\n    <title lang=\"nl\">Pauw &amp; De Wit</title>\n    <sub-title lang=\"nl\">Aflevering 167</sub-title>\n    <desc lang=\"nl\">Talkshow over de actualiteit.</desc>\n    <credits><actor>Jeroen Pauw</actor><director>X<icon src=\"https://x/person.jpg\"/></director></credits>\n    <date>2026</date>\n    <category lang=\"nl\">Talkshow</category><category>Talkshow</category><category>Nieuws</category>\n    <icon src=\"https://x/p.jpg\" />\n    <episode-num system=\"onscreen\">S2 E167</episode-num>\n  </programme>\n  <programme start=\"20261209011000 +0000\" stop=\"20261209020000 +0000\" channel=\"NPO.1.nl\"><title>Nieuws</title><episode-num system=\"onscreen\">E573486692</episode-num></programme>\n  <programme start=\"20261209020000 +0000\" stop=\"20261209030000 +0000\" channel=\"NPO.1.nl\"><title>Serie</title><episode-num system=\"xmltv_ns\">1.4.</episode-num></programme>\n  <programme start=\"20261209030000 +0000\" stop=\"20261209040000 +0000\" channel=\"NPO.1.nl\"><title>Seriej</title><episode-num system=\"xmltv_ns\">.5/10.0/1</episode-num><date>19990101</date><icon src=\"ftp://x\"/><icon src=\"http://later\"/></programme>\n  <programme start=\"20261209040000 +0000\" stop=\"20261209050000 +0000\" channel=\"NPO.1.nl\"><title>Ep</title><episode-num>E12/24</episode-num><episode-num>S1 E2</episode-num></programme>\n  <programme start=\"20261209050000 +0000\" stop=\"20261209060000 +0000\" channel=\"NPO.1.nl\"><title>Ep2</title><episode-num>s03e04</episode-num></programme>\n  <programme start=\"20261209060000 +0000\" stop=\"20261209070000 +0000\" channel=\"NPO.1.nl\"><title>Ep3</title><episode-num>S3</episode-num><date>x</date></programme>\n</tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "NPO.1.nl",
+          ["NPO 1", "NPO 1 HD"]
+        ]
+      ],
+      "programmes": [
+        {
+          "categories": ["Talkshow", "Nieuws"],
+          "channel": "NPO.1.nl",
+          "description": "Talkshow over de actualiteit.",
+          "episode": "S2 E167",
+          "image": "https://x/p.jpg",
+          "start": 1796775900000,
+          "stop": 1796778600000,
+          "subtitle": "Aflevering 167",
+          "title": "Pauw & De Wit",
+          "year": 2026
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": null,
+          "image": null,
+          "start": 1796778600000,
+          "stop": 1796781600000,
+          "subtitle": null,
+          "title": "Nieuws",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "S2 E5",
+          "image": null,
+          "start": 1796781600000,
+          "stop": 1796785200000,
+          "subtitle": null,
+          "title": "Serie",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "E6",
+          "image": "http://later",
+          "start": 1796785200000,
+          "stop": 1796788800000,
+          "subtitle": null,
+          "title": "Seriej",
+          "year": 1999
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "E12/24",
+          "image": null,
+          "start": 1796788800000,
+          "stop": 1796792400000,
+          "subtitle": null,
+          "title": "Ep",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "s03e04",
+          "image": null,
+          "start": 1796792400000,
+          "stop": 1796796000000,
+          "subtitle": null,
+          "title": "Ep2",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "S3",
+          "image": null,
+          "start": 1796796000000,
+          "stop": 1796799600000,
+          "subtitle": null,
+          "title": "Ep3",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tv>\n  <channel id=\"NPO.1.nl\"><display-name lang=\"nl\">NPO 1</display-name><display-name>NPO 1 HD</display-name><icon src=\"https://x/logo.png\" /></channel>\n  <programme start=\"20261209002500 +0000\" stop=\"20261209011000 +0000\" channel=\"NPO.1.nl\">\n    <title lang=\"nl\">Pauw &amp; De Wit</title>\n    <sub-title lang=\"nl\">Aflevering 167</sub-title>\n    <desc lang=\"nl\">Talkshow over de actualiteit.</desc>\n    <credits><actor>Jeroen Pauw</actor><director>X<icon src=\"https://x/person.jpg\"/></director></credits>\n    <date>2026</date>\n    <category lang=\"nl\">Talkshow</category><category>Talkshow</category><category>Nieuws</category>\n    <icon src=\"https://x/p.jpg\" />\n    <episode-num system=\"onscreen\">S2 E167</episode-num>\n  </programme>\n  <programme start=\"20261209011000 +0000\" stop=\"20261209020000 +0000\" channel=\"NPO.1.nl\"><title>Nieuws</title><episode-num system=\"onscreen\">E573486692</episode-num></programme>\n  <programme start=\"20261209020000 +0000\" stop=\"20261209030000 +0000\" channel=\"NPO.1.nl\"><title>Serie</title><episode-num system=\"xmltv_ns\">1.4.</episode-num></programme>\n  <programme start=\"20261209030000 +0000\" stop=\"20261209040000 +0000\" channel=\"NPO.1.nl\"><title>Seriej</title><episode-num system=\"xmltv_ns\">.5/10.0/1</episode-num><date>19990101</date><icon src=\"ftp://x\"/><icon src=\"http://later\"/></programme>\n  <programme start=\"20261209040000 +0000\" stop=\"20261209050000 +0000\" channel=\"NPO.1.nl\"><title>Ep</title><episode-num>E12/24</episode-num><episode-num>S1 E2</episode-num></programme>\n  <programme start=\"20261209050000 +0000\" stop=\"20261209060000 +0000\" channel=\"NPO.1.nl\"><title>Ep2</title><episode-num>s03e04</episode-num></programme>\n  <programme start=\"20261209060000 +0000\" stop=\"20261209070000 +0000\" channel=\"NPO.1.nl\"><title>Ep3</title><episode-num>S3</episode-num><date>x</date></programme>\n</tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [
+        [
+          "NPO.1.nl",
+          ["NPO 1", "NPO 1 HD"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tv>\n  <channel id=\"NPO.1.nl\"><display-name lang=\"nl\">NPO 1</display-name><display-name>NPO 1 HD</display-name><icon src=\"https://x/logo.png\" /></channel>\n  <programme start=\"20261209002500 +0000\" stop=\"20261209011000 +0000\" channel=\"NPO.1.nl\">\n    <title lang=\"nl\">Pauw &amp; De Wit</title>\n    <sub-title lang=\"nl\">Aflevering 167</sub-title>\n    <desc lang=\"nl\">Talkshow over de actualiteit.</desc>\n    <credits><actor>Jeroen Pauw</actor><director>X<icon src=\"https://x/person.jpg\"/></director></credits>\n    <date>2026</date>\n    <category lang=\"nl\">Talkshow</category><category>Talkshow</category><category>Nieuws</category>\n    <icon src=\"https://x/p.jpg\" />\n    <episode-num system=\"onscreen\">S2 E167</episode-num>\n  </programme>\n  <programme start=\"20261209011000 +0000\" stop=\"20261209020000 +0000\" channel=\"NPO.1.nl\"><title>Nieuws</title><episode-num system=\"onscreen\">E573486692</episode-num></programme>\n  <programme start=\"20261209020000 +0000\" stop=\"20261209030000 +0000\" channel=\"NPO.1.nl\"><title>Serie</title><episode-num system=\"xmltv_ns\">1.4.</episode-num></programme>\n  <programme start=\"20261209030000 +0000\" stop=\"20261209040000 +0000\" channel=\"NPO.1.nl\"><title>Seriej</title><episode-num system=\"xmltv_ns\">.5/10.0/1</episode-num><date>19990101</date><icon src=\"ftp://x\"/><icon src=\"http://later\"/></programme>\n  <programme start=\"20261209040000 +0000\" stop=\"20261209050000 +0000\" channel=\"NPO.1.nl\"><title>Ep</title><episode-num>E12/24</episode-num><episode-num>S1 E2</episode-num></programme>\n  <programme start=\"20261209050000 +0000\" stop=\"20261209060000 +0000\" channel=\"NPO.1.nl\"><title>Ep2</title><episode-num>s03e04</episode-num></programme>\n  <programme start=\"20261209060000 +0000\" stop=\"20261209070000 +0000\" channel=\"NPO.1.nl\"><title>Ep3</title><episode-num>S3</episode-num><date>x</date></programme>\n</tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "NPO.1.nl",
+          ["NPO 1", "NPO 1 HD"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tv>\n  <channel id=\"NPO.1.nl\"><display-name lang=\"nl\">NPO 1</display-name><display-name>NPO 1 HD</display-name><icon src=\"https://x/logo.png\" /></channel>\n  <programme start=\"20261209002500 +0000\" stop=\"20261209011000 +0000\" channel=\"NPO.1.nl\">\n    <title lang=\"nl\">Pauw &amp; De Wit</title>\n    <sub-title lang=\"nl\">Aflevering 167</sub-title>\n    <desc lang=\"nl\">Talkshow over de actualiteit.</desc>\n    <credits><actor>Jeroen Pauw</actor><director>X<icon src=\"https://x/person.jpg\"/></director></credits>\n    <date>2026</date>\n    <category lang=\"nl\">Talkshow</category><category>Talkshow</category><category>Nieuws</category>\n    <icon src=\"https://x/p.jpg\" />\n    <episode-num system=\"onscreen\">S2 E167</episode-num>\n  </programme>\n  <programme start=\"20261209011000 +0000\" stop=\"20261209020000 +0000\" channel=\"NPO.1.nl\"><title>Nieuws</title><episode-num system=\"onscreen\">E573486692</episode-num></programme>\n  <programme start=\"20261209020000 +0000\" stop=\"20261209030000 +0000\" channel=\"NPO.1.nl\"><title>Serie</title><episode-num system=\"xmltv_ns\">1.4.</episode-num></programme>\n  <programme start=\"20261209030000 +0000\" stop=\"20261209040000 +0000\" channel=\"NPO.1.nl\"><title>Seriej</title><episode-num system=\"xmltv_ns\">.5/10.0/1</episode-num><date>19990101</date><icon src=\"ftp://x\"/><icon src=\"http://later\"/></programme>\n  <programme start=\"20261209040000 +0000\" stop=\"20261209050000 +0000\" channel=\"NPO.1.nl\"><title>Ep</title><episode-num>E12/24</episode-num><episode-num>S1 E2</episode-num></programme>\n  <programme start=\"20261209050000 +0000\" stop=\"20261209060000 +0000\" channel=\"NPO.1.nl\"><title>Ep2</title><episode-num>s03e04</episode-num></programme>\n  <programme start=\"20261209060000 +0000\" stop=\"20261209070000 +0000\" channel=\"NPO.1.nl\"><title>Ep3</title><episode-num>S3</episode-num><date>x</date></programme>\n</tv>",
+      null
+    ],
+    "result": {
+      "channels": [
+        [
+          "NPO.1.nl",
+          ["NPO 1", "NPO 1 HD"]
+        ]
+      ],
+      "programmes": [
+        {
+          "categories": ["Talkshow", "Nieuws"],
+          "channel": "NPO.1.nl",
+          "description": "Talkshow over de actualiteit.",
+          "episode": "S2 E167",
+          "image": "https://x/p.jpg",
+          "start": 1796775900000,
+          "stop": 1796778600000,
+          "subtitle": "Aflevering 167",
+          "title": "Pauw & De Wit",
+          "year": 2026
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": null,
+          "image": null,
+          "start": 1796778600000,
+          "stop": 1796781600000,
+          "subtitle": null,
+          "title": "Nieuws",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "S2 E5",
+          "image": null,
+          "start": 1796781600000,
+          "stop": 1796785200000,
+          "subtitle": null,
+          "title": "Serie",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "E6",
+          "image": "http://later",
+          "start": 1796785200000,
+          "stop": 1796788800000,
+          "subtitle": null,
+          "title": "Seriej",
+          "year": 1999
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "E12/24",
+          "image": null,
+          "start": 1796788800000,
+          "stop": 1796792400000,
+          "subtitle": null,
+          "title": "Ep",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "s03e04",
+          "image": null,
+          "start": 1796792400000,
+          "stop": 1796796000000,
+          "subtitle": null,
+          "title": "Ep2",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "NPO.1.nl",
+          "description": null,
+          "episode": "S3",
+          "image": null,
+          "start": 1796796000000,
+          "stop": 1796799600000,
+          "subtitle": null,
+          "title": "Ep3",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\"?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv><programme channel=\"a\" start=\"20261101000000\" stop=\"20261101010000\"><title>One</title></programme><programme channel=\" \" start=\"20261101000000\" stop=\"20261101010000\"><title>Blank channel</title></programme><programme channel=\"a\" start=\"bad\" stop=\"20261101010000\"><title>Bad time</title></programme><programme channel=\"a\" start=\"20261101020000\" stop=\"20261101010000\"><title>Backwards</title></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\"?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv><programme channel=\"a\" start=\"20261101000000\" stop=\"20261101010000\"><title>One</title></programme><programme channel=\" \" start=\"20261101000000\" stop=\"20261101010000\"><title>Blank channel</title></programme><programme channel=\"a\" start=\"bad\" stop=\"20261101010000\"><title>Bad time</title></programme><programme channel=\"a\" start=\"20261101020000\" stop=\"20261101010000\"><title>Backwards</title></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "a",
+          "description": null,
+          "episode": null,
+          "image": null,
+          "start": 1793491200000,
+          "stop": 1793494800000,
+          "subtitle": null,
+          "title": "One",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\"?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv><programme channel=\"a\" start=\"20261101000000\" stop=\"20261101010000\"><title>One</title></programme><programme channel=\" \" start=\"20261101000000\" stop=\"20261101010000\"><title>Blank channel</title></programme><programme channel=\"a\" start=\"bad\" stop=\"20261101010000\"><title>Bad time</title></programme><programme channel=\"a\" start=\"20261101020000\" stop=\"20261101010000\"><title>Backwards</title></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<?xml version=\"1.0\"?><!DOCTYPE tv SYSTEM \"xmltv.dtd\"><tv><programme channel=\"a\" start=\"20261101000000\" stop=\"20261101010000\"><title>One</title></programme><programme channel=\" \" start=\"20261101000000\" stop=\"20261101010000\"><title>Blank channel</title></programme><programme channel=\"a\" start=\"bad\" stop=\"20261101010000\"><title>Bad time</title></programme><programme channel=\"a\" start=\"20261101020000\" stop=\"20261101010000\"><title>Backwards</title></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "a",
+          "description": null,
+          "episode": null,
+          "image": null,
+          "start": 1793491200000,
+          "stop": 1793494800000,
+          "subtitle": null,
+          "title": "One",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><!-- a comment <programme> --><channel id=\"x\" /><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"x\"><title>  Spaced\n   title  </title><sub-title>Sub</sub-title><sub-title>Second sub</sub-title><desc>long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text </desc></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "x",
+          []
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><!-- a comment <programme> --><channel id=\"x\" /><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"x\"><title>  Spaced\n   title  </title><sub-title>Sub</sub-title><sub-title>Second sub</sub-title><desc>long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text </desc></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [
+        [
+          "x",
+          []
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><!-- a comment <programme> --><channel id=\"x\" /><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"x\"><title>  Spaced\n   title  </title><sub-title>Sub</sub-title><sub-title>Second sub</sub-title><desc>long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text </desc></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "x",
+          []
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><!-- a comment <programme> --><channel id=\"x\" /><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"x\"><title>  Spaced\n   title  </title><sub-title>Sub</sub-title><sub-title>Second sub</sub-title><desc>long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text </desc></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [
+        [
+          "x",
+          []
+        ]
+      ],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "x",
+          "description": "long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text long text",
+          "episode": null,
+          "image": null,
+          "start": 1793491200000,
+          "stop": 1793494800000,
+          "subtitle": "Sub",
+          "title": "Spaced\n   title",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"a\"><display-name>A &lt;1&gt;</display-name></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"a\"><title><![CDATA[Rock & <Roll>]]></title><desc>caf&#233; &#x1F600; &apos;q&apos; &quot;z&quot; &unknown; end</desc><category>  </category><category>C1</category><category>C2</category><category>C3</category><category>C4</category><category>C5</category></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "a",
+          ["A <1>"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"a\"><display-name>A &lt;1&gt;</display-name></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"a\"><title><![CDATA[Rock & <Roll>]]></title><desc>caf&#233; &#x1F600; &apos;q&apos; &quot;z&quot; &unknown; end</desc><category>  </category><category>C1</category><category>C2</category><category>C3</category><category>C4</category><category>C5</category></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [
+        [
+          "a",
+          ["A <1>"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"a\"><display-name>A &lt;1&gt;</display-name></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"a\"><title><![CDATA[Rock & <Roll>]]></title><desc>caf&#233; &#x1F600; &apos;q&apos; &quot;z&quot; &unknown; end</desc><category>  </category><category>C1</category><category>C2</category><category>C3</category><category>C4</category><category>C5</category></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "a",
+          ["A <1>"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"a\"><display-name>A &lt;1&gt;</display-name></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"a\"><title><![CDATA[Rock & <Roll>]]></title><desc>caf&#233; &#x1F600; &apos;q&apos; &quot;z&quot; &unknown; end</desc><category>  </category><category>C1</category><category>C2</category><category>C3</category><category>C4</category><category>C5</category></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [
+        [
+          "a",
+          ["A <1>"]
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"c1\"><display-name>First</display-name><display-name>Second</display-name></channel><channel id=\"c2\"></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"c1\"><title>x</title><title>y</title><desc>d1</desc><desc>d2</desc></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "c1",
+          ["First", "Second"]
+        ],
+        [
+          "c2",
+          []
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"c1\"><display-name>First</display-name><display-name>Second</display-name></channel><channel id=\"c2\"></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"c1\"><title>x</title><title>y</title><desc>d1</desc><desc>d2</desc></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [
+        [
+          "c1",
+          ["First", "Second"]
+        ],
+        [
+          "c2",
+          []
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"c1\"><display-name>First</display-name><display-name>Second</display-name></channel><channel id=\"c2\"></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"c1\"><title>x</title><title>y</title><desc>d1</desc><desc>d2</desc></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [
+        [
+          "c1",
+          ["First", "Second"]
+        ],
+        [
+          "c2",
+          []
+        ]
+      ],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><channel id=\"c1\"><display-name>First</display-name><display-name>Second</display-name></channel><channel id=\"c2\"></channel><programme start=\"20261101000000\" stop=\"20261101010000\" channel=\"c1\"><title>x</title><title>y</title><desc>d1</desc><desc>d2</desc></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [
+        [
+          "c1",
+          ["First", "Second"]
+        ],
+        [
+          "c2",
+          []
+        ]
+      ],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "c1",
+          "description": "d1",
+          "episode": null,
+          "image": null,
+          "start": 1793491200000,
+          "stop": 1793494800000,
+          "subtitle": null,
+          "title": "x",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start='20261101000000' stop='20261101010000' channel='q'><title>Single quotes</title><desc>Tab\tinside</desc></programme><programme start=\"20261101010000\" stop=\"20261101020000\" channel=\"q\"><title>Résumé: Ünïcode — Тест 日本語 😀</title></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start='20261101000000' stop='20261101010000' channel='q'><title>Single quotes</title><desc>Tab\tinside</desc></programme><programme start=\"20261101010000\" stop=\"20261101020000\" channel=\"q\"><title>Résumé: Ünïcode — Тест 日本語 😀</title></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start='20261101000000' stop='20261101010000' channel='q'><title>Single quotes</title><desc>Tab\tinside</desc></programme><programme start=\"20261101010000\" stop=\"20261101020000\" channel=\"q\"><title>Résumé: Ünïcode — Тест 日本語 😀</title></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start='20261101000000' stop='20261101010000' channel='q'><title>Single quotes</title><desc>Tab\tinside</desc></programme><programme start=\"20261101010000\" stop=\"20261101020000\" channel=\"q\"><title>Résumé: Ünïcode — Тест 日本語 😀</title></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "q",
+          "description": "Tab\tinside",
+          "episode": null,
+          "image": null,
+          "start": 1793491200000,
+          "stop": 1793494800000,
+          "subtitle": null,
+          "title": "Single quotes",
+          "year": null
+        },
+        {
+          "categories": [],
+          "channel": "q",
+          "description": null,
+          "episode": null,
+          "image": null,
+          "start": 1793494800000,
+          "stop": 1793498400000,
+          "subtitle": null,
+          "title": "Résumé: Ünïcode — Тест 日本語 😀",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start=\"20261101000000 +0100\" stop=\"20261101010000 +0100\" channel=\"z\"><title>Z</title><icon src=\"https://img/1.jpg\"/><icon src=\"https://img/2.jpg\"/></programme></tv>",
+      "NPO.1.nl"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start=\"20261101000000 +0100\" stop=\"20261101010000 +0100\" channel=\"z\"><title>Z</title><icon src=\"https://img/1.jpg\"/><icon src=\"https://img/2.jpg\"/></programme></tv>",
+      "a"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start=\"20261101000000 +0100\" stop=\"20261101010000 +0100\" channel=\"z\"><title>Z</title><icon src=\"https://img/1.jpg\"/><icon src=\"https://img/2.jpg\"/></programme></tv>",
+      "npo1.nl"
+    ],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": [
+      "<tv><programme start=\"20261101000000 +0100\" stop=\"20261101010000 +0100\" channel=\"z\"><title>Z</title><icon src=\"https://img/1.jpg\"/><icon src=\"https://img/2.jpg\"/></programme></tv>",
+      null
+    ],
+    "result": {
+      "channels": [],
+      "programmes": [
+        {
+          "categories": [],
+          "channel": "z",
+          "description": null,
+          "episode": null,
+          "image": "https://img/1.jpg",
+          "start": 1793487600000,
+          "stop": 1793491200000,
+          "subtitle": null,
+          "title": "Z",
+          "year": null
+        }
+      ]
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["", "NPO.1.nl"],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["", "a"],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["", "npo1.nl"],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["", null],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["<tv></tv>", "NPO.1.nl"],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["<tv></tv>", "a"],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["<tv></tv>", "npo1.nl"],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.read",
+    "args": ["<tv></tv>", null],
+    "result": {
+      "channels": [],
+      "programmes": []
+    }
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["  20261123193000  "],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": [""],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["00000101000000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["00010101000000"],
+    "result": -62135596800000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["19000229000000"],
+    "result": -2203977600000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["19691231235959"],
+    "result": -1000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["19700101000000"],
+    "result": 0
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20000229000000"],
+    "result": 951782400000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20240229120000"],
+    "result": 1709208000000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["2026-11-23 19:30:00"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260023193000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260100193000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260101000000 +0000"],
+    "result": 1767225600000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260101000000 +0000\n"],
+    "result": 1767225600000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260101000000 -1800"],
+    "result": 1767290400000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260132193000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260229120000"],
+    "result": 1772280000000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260431120000"],
+    "result": 1777550400000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20260631120000"],
+    "result": 1782820800000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261122203000 +0100"],
+    "result": 1795375800000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123143000 -0500"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123190060"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["2026112319300"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000  +0100"],
+    "result": 1795458600000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 +0000"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 +01"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 +0100 extra"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 +0530"],
+    "result": 1795442400000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 +1800"],
+    "result": 1795397400000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 -0330"],
+    "result": 1795474800000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000 CET"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123193000+0100"],
+    "result": 1795458600000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["2026112319300a"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123196000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123199999"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123203000 +0100"],
+    "result": 1795462200000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123240000"],
+    "result": 1795478400000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123240001"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261123250000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261231235959 +0000"],
+    "result": 1798761599000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["20261323193000"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["21000229000000"],
+    "result": 4107456000000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["99991231235959"],
+    "result": 253402300799000
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["soon"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": ["２０２６１１２３１９３０００"],
+    "result": null
+  },
+  {
+    "fn": "XmlTv.time",
+    "args": [null],
+    "result": null
+  }
+]

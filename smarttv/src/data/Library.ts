@@ -1,0 +1,616 @@
+/**
+ * Watch progress, "Continue watching", next/new episodes, My List, thumbs and favourite channels, and what
+ * they say about a profile's taste. Every change to what a profile made goes through here.
+ *
+ * Differences from Kotlin:
+ *  - `withContext(Dispatchers.IO)` is gone (see the data rules); the work here is reading in-memory tables.
+ *  - [Library.favoriteChannelIds] is a StateFlow that follows the active profile and its favourites (Kotlin
+ *    builds a cold Flow for each collector). One is made on the first call and kept.
+ *  - [Library.toggleFavorite] takes a channel or its copies (Kotlin has two functions of that name).
+ *  - `Card.kindLabel` is the function [kindLabel].
+ *  - [Library.taste] goes over its titles in the order a JVM `HashMap` of their keys would (see [javaHashOrder]):
+ *    sums of Float are not the same in another order, and equal scores keep the order they come in.
+ */
+import { t } from '../ui/Texts'
+import { duration } from '../ui/Format'
+import { Genre, Service } from '../core/Taxonomy'
+import { f32, maskHas } from '../core/Kt'
+import { MutableStateFlow, type StateFlow } from '../kit/flow'
+import { coerceAtLeast, coerceIn, distinctBy, firstOrNull, groupBy, maxByOrNull, sortedByDescending, sortedWith } from '../kit/collections'
+import { isBlank } from '../kit/strings'
+import { orNull } from '../kit/scope'
+import type { ChannelDao } from './db/Daos'
+import { KIND_MOVIE, type ChannelEntity, type EpisodeEntity, type TitleEntity } from './db/Entities'
+import {
+  ContentIds, isEpisode, type FavoriteEntity, type ProgressEntity, type UserDatabase,
+} from './db/UserDatabase'
+import { Card, backdrop, type Catalog } from './Catalog'
+import type { Profiles } from './Profiles'
+import { DAYPARTS, daypart, engagement, genreAffinity } from './Ranking'
+
+/** A title the profile liked, to suggest more like it: how much, and whether with a thumbs up. */
+export class Seed {
+  constructor(
+    readonly card: Card,
+    readonly weight: number,
+    readonly liked: boolean,
+  ) {}
+}
+
+/**
+ * What we have learned about one profile's taste from what was watched, liked, saved and left alone.
+ * [genre] and [service] run from -1 (avoids) to 1 (favourite); see [genreAffinity] for how genres are
+ * measured against the catalog.
+ */
+export class Taste {
+  constructor(
+    readonly genre: number[],
+    readonly service: number[],
+    /** Everything started or finished: left out of the recommendation rows. */
+    readonly watched: ReadonlySet<string>,
+    readonly disliked: ReadonlySet<string>,
+    /** What was liked most and most recently, best first: the titles "Because you watched" starts from. */
+    readonly seeds: readonly Seed[] = [],
+    /** Started and left alone, or thumbs down: what they point to counts against a title. */
+    readonly dropped: ReadonlyArray<readonly [string, number]> = [],
+    /** Films against series: 1 only films, -1 only series, 0 both alike or too little to tell. */
+    readonly kind: number = 0,
+    /** The release year liked titles centre on, and how far they spread around it; null with too little to tell. */
+    readonly era: readonly [number, number] | null = null,
+    /** [genre] for what is watched in one part of the week ([daypart]); null where there is too little of it. */
+    readonly parts: ReadonlyArray<number[] | null> = new Array<number[] | null>(DAYPARTS).fill(null),
+    /** Seen to the end a good while ago and liked: worth offering again. */
+    readonly again: readonly string[] = [],
+  ) {}
+
+  get hasHistory(): boolean {
+    return this.watched.size > 0 || this.seeds.length > 0
+  }
+
+  /** [part]: the part of the week it is now; taste then leans a little towards what is watched at such times. */
+  genreScore(mask: number, part: number = -1): number {
+    const now = part >= 0 && part < this.parts.length ? this.parts[part] : null
+    let s = 0
+    let n = 0
+    for (const g of Genre.entries) {
+      if (!maskHas(mask, g.bit)) continue
+      const v = now !== null ? f32(f32(f32(0.7) * (this.genre[g.ordinal] as number)) + f32(f32(0.3) * (now[g.ordinal] as number))) : (this.genre[g.ordinal] as number)
+      s = f32(s + v)
+      n++
+    }
+    return n === 0 ? 0 : f32(s / f32(Math.sqrt(n)))
+  }
+
+  serviceScore(mask: number): number {
+    let s = 0
+    for (const v of Service.entries) if (maskHas(mask, v.bit)) s = Math.max(s, this.service[v.ordinal] as number)
+    return s
+  }
+
+  /** Between -1 and 1: how well a title's release year fits the years this profile watches. */
+  eraScore(year: number | null): number {
+    if (this.era === null || year === null) return 0
+    const [mean, sd] = this.era
+    const z = f32(f32(year - mean) / sd)
+    return coerceIn(f32(f32(f32(Math.exp(-0.5 * z * z)) * 2) - 1), -1, 1)
+  }
+}
+
+/** Kind of title as shown ("Film", "Series"): `Card.kindLabel`. */
+export function kindLabel(card: Card): string {
+  return t(card.kind === KIND_MOVIE ? 'kind_movie' : 'kind_series')
+}
+
+export class Library {
+  readonly version = new MutableStateFlow(0)
+  private favIds: MutableStateFlow<ReadonlySet<number>> | null = null
+
+  constructor(
+    private readonly user: UserDatabase,
+    private readonly channels: ChannelDao,
+    private readonly catalog: Catalog,
+    private readonly profiles: Profiles,
+  ) {}
+
+  private get dao() {
+    return this.user.library()
+  }
+
+  /** Everything read or written here is the active profile's. */
+  private pid(): Promise<number> {
+    return this.profiles.id()
+  }
+
+  /** Screens that show the library rebuild; also called when another profile starts watching. */
+  changed(): void {
+    this.version.value++
+  }
+
+  /** [contentId] comes from [ContentIds]. */
+  async progress(contentId: string): Promise<ProgressEntity | null> {
+    return this.dao.progress(await this.pid(), contentId)
+  }
+
+  async progressOf(titleKey: string): Promise<ProgressEntity[]> {
+    return this.dao.progressOf(await this.pid(), titleKey)
+  }
+
+  async saveMovie(t: TitleEntity, streamId: number, container: string | null, positionMs: number, durationMs: number): Promise<void> {
+    await this.save({
+      profileId: await this.pid(), contentId: ContentIds.movie(t.key), titleKey: t.key, season: null, number: null, label: null,
+      image: backdrop(t), streamId, container, positionMs, durationMs, finished: false, updatedAt: 0,
+    }, null, t.durationSecs * 1000)
+  }
+
+  async saveEpisode(e: EpisodeEntity, positionMs: number, durationMs: number): Promise<void> {
+    await this.save(this.episodeRow(await this.pid(), e, positionMs, durationMs), e, e.durationSecs * 1000)
+  }
+
+  private episodeRow(profile: number, e: EpisodeEntity, positionMs: number, durationMs: number): ProgressEntity {
+    return {
+      profileId: profile, contentId: ContentIds.of(e), titleKey: e.titleKey, season: e.season, number: e.number,
+      label: t('episode_line', e.season, e.number, e.name), image: e.image, streamId: null, container: null,
+      positionMs, durationMs, finished: false, updatedAt: 0,
+    }
+  }
+
+  /**
+   * The player may not know the length yet (still loading, just retried or switched copy, or a file that
+   * does not say): then the length saved before, or the catalog's, is kept. Saving 0 would empty the
+   * "Continue watching" bar and its time left.
+   */
+  private async save(p: ProgressEntity, episode: EpisodeEntity | null = null, knownMs: number = 0): Promise<void> {
+    const before = await this.dao.progress(p.profileId, p.contentId)
+    const dur = p.durationMs > 0 ? p.durationMs : before !== null && before.durationMs > 0 ? before.durationMs : coerceAtLeast(knownMs, 0)
+    // Under a minute in: not worth a "Continue watching" tile yet.
+    if (p.positionMs < 60_000 && before === null) return
+    const finished = dur > 0 && (p.positionMs >= dur * 0.93 || (dur - p.positionMs < 120_000 && dur > 600_000))
+    // Watching something again that was already seen keeps it seen: the checkmark stays, it does not
+    // come back in "Continue watching", and where the series goes on next is still decided by it.
+    if (keepsSeen(before === null ? null : before.finished, finished)) return
+    await this.dao.saveProgress({ ...p, durationMs: dur, finished, updatedAt: Date.now() })
+    if (finished && episode !== null) await this.queueNext(p.profileId, episode)
+    this.changed()
+  }
+
+  /** Finishing an episode puts the next one in "Continue watching". */
+  private async queueNext(profile: number, finished: EpisodeEntity): Promise<void> {
+    const next = await this.nextEpisode(finished.titleKey, finished.id)
+    if (next === null) return
+    if ((await this.dao.progress(profile, ContentIds.of(next))) === null) {
+      await this.dao.saveProgress({ ...this.episodeRow(profile, next, 0, next.durationSecs * 1000), updatedAt: Date.now() })
+    }
+  }
+
+  /**
+   * How many episodes of [ep]'s season still come after it; 0 when it is the last (or the season is
+   * too short for a countdown to mean anything).
+   */
+  async leftInSeason(ep: EpisodeEntity): Promise<number> {
+    const inSeason = (await this.catalog.episodes(ep.titleKey)).filter((e) => e.season === ep.season)
+    return inSeason.length < 3 ? 0 : inSeason.filter((e) => e.number > ep.number).length
+  }
+
+  async nextEpisode(titleKey: string, afterId: string): Promise<EpisodeEntity | null> {
+    const eps = await this.catalog.episodes(titleKey)
+    return eps[eps.findIndex((e) => e.id === afterId) + 1] ?? null
+  }
+
+  /**
+   * After a catalog refresh: every series we are fully caught up on gets its episode list re-checked,
+   * so a newly released episode shows up in "Continue watching" by itself. Done for every profile.
+   */
+  async refreshNextUp(): Promise<void> {
+    await this.catalog.refreshWhatsNew()
+    let added = false
+    for (const profile of await this.profiles.ids()) added = (await this.refreshNextUpOf(profile)) || added
+    if (added) this.changed()
+  }
+
+  private async refreshNextUpOf(profile: number): Promise<boolean> {
+    const bySeries = groupBy((await this.dao.recentProgress(profile, 400)).filter((p) => isEpisode(p)), (p) => p.titleKey)
+    let added = false
+    for (const [key, rows] of Array.from(bySeries.entries()).slice(0, 40)) {
+      if (rows.some((p) => !p.finished)) continue
+      const last = maxByOrNull(rows, (p) => (p.season ?? 0) * 10_000 + (p.number ?? 0))
+      if (last === null) continue
+      if ((await this.catalog.detail(key, 3600_000)) === null) continue
+      const eps = await this.catalog.episodes(key)
+      const lastAt = (last.season ?? 0) * 10_000 + (last.number ?? 0)
+      const next = firstOrNull(eps, (e) => e.season * 10_000 + e.number > lastAt)
+      if (next === null) continue
+      if ((await this.dao.progress(profile, ContentIds.of(next))) !== null) continue
+      await this.dao.saveProgress({
+        ...this.episodeRow(profile, next, 0, next.durationSecs * 1000),
+        label: next.season > (last.season ?? 0) ? t('new_season_n', next.season) : t('new_episode', next.season, next.number),
+        updatedAt: Date.now(),
+      })
+      added = true
+    }
+    return added
+  }
+
+  /** One tile per title: the most recent unfinished film or episode. */
+  async continueWatching(): Promise<Card[]> {
+    const rows = distinctBy(await this.shown((await this.dao.recentProgress(await this.pid(), 300)).filter((p) => !p.finished)), (p) => p.titleKey).slice(0, 30)
+    const cards = await this.catalog.byKeys(rows.map((p) => p.titleKey))
+    // An episode shows its own still, as in the episode list: the one stored now, which TMDB may have
+    // filled in after the tile was made (the "next episode" tile is made before its still is known).
+    const stills = new Map<string, Map<string, string | null>>()
+    for (const k of distinctBy(rows.filter((p) => isEpisode(p)).map((p) => p.titleKey), (x) => x)) {
+      const m = new Map<string, string | null>()
+      for (const e of await this.catalog.episodes(k)) m.set(`${e.season}:${e.number}`, e.image)
+      stills.set(k, m)
+    }
+    const out: Card[] = []
+    for (const p of rows) {
+      const c = cards.get(p.titleKey)
+      if (c === undefined) continue
+      const s = isEpisode(p) ? stills.get(p.titleKey)?.get(`${p.season}:${p.number}`) ?? null : null
+      const still = s !== null && !isBlank(s) ? s : null
+      out.push(c.copy({
+        progress: p.durationMs > 0 ? coerceIn(f32(f32(p.positionMs) / f32(p.durationMs)), 0, 1) : 0,
+        label: p.label ?? this.remaining(p), wideImage: still ?? p.image ?? c.backdrop,
+      }))
+    }
+    return out
+  }
+
+  private remaining(p: ProgressEntity): string | null {
+    const left = Math.trunc((p.durationMs - p.positionMs) / 60_000)
+    return p.durationMs > 0 && left > 0 ? t('min_left_short', duration(left * 60)) : null
+  }
+
+  async rawContinue(limit: number): Promise<ProgressEntity[]> {
+    return distinctBy(await this.shown((await this.dao.recentProgress(await this.pid(), 300)).filter((p) => !p.finished)), (p) => p.titleKey).slice(0, limit)
+  }
+
+  /** Where "Play" on a series should start: the unfinished episode, else the one after the last watched. */
+  async resumePoint(titleKey: string): Promise<[EpisodeEntity, number] | null> {
+    const eps = await this.catalog.episodes(titleKey)
+    if (eps.length === 0) return null
+    const rows = sortedByDescending(await this.dao.progressOf(await this.pid(), titleKey), (p) => p.updatedAt)
+    // The history knows an episode by season and number; which video that is comes from the current catalog.
+    const current = firstOrNull(rows, (p) => !p.finished)
+    const lastDone = firstOrNull(rows, (p) => p.finished)
+    const [e, isCurrent] = resumeEpisode(eps, current?.season ?? null, current?.number ?? null, lastDone?.season ?? null, lastDone?.number ?? null)
+    return [e, isCurrent ? (current as ProgressEntity).positionMs : 0]
+  }
+
+  /**
+   * Out of "Continue watching" only: what was watched stays watched, and the place in the episode or film
+   * is kept for when it is played again from its page.
+   */
+  async removeFromContinue(titleKey: string): Promise<void> {
+    await this.dao.hide({ profileId: await this.pid(), titleKey, at: Date.now() })
+    this.changed()
+  }
+
+  /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
+  private async shown(rows: ProgressEntity[]): Promise<ProgressEntity[]> {
+    const hidden = new Map<string, number>()
+    for (const h of await this.dao.hidden(await this.pid())) hidden.set(h.titleKey, h.at)
+    return freshInContinue(shownInContinue(rows, hidden), Date.now())
+  }
+
+  async clearHistory(): Promise<void> {
+    const profile = await this.pid()
+    await this.dao.clearAllProgress(profile)
+    await this.dao.clearHidden(profile)
+    this.changed()
+  }
+
+  async inList(key: string): Promise<boolean> {
+    return this.dao.inList(await this.pid(), key)
+  }
+
+  async toggleList(key: string): Promise<boolean> {
+    const profile = await this.pid()
+    const now = !(await this.dao.inList(profile, key))
+    if (now) await this.dao.addToList({ profileId: profile, titleKey: key, addedAt: Date.now() })
+    else await this.dao.removeFromList(profile, key)
+    this.changed()
+    return now
+  }
+
+  async myList(): Promise<Card[]> {
+    const keys = await this.dao.myList(await this.pid())
+    const cards = await this.catalog.byKeys(keys)
+    const out: Card[] = []
+    for (const k of keys) {
+      const c = cards.get(k)
+      if (c !== undefined) out.push(c)
+    }
+    return out
+  }
+
+  async rating(key: string): Promise<boolean | null> {
+    const r = await this.dao.rating(await this.pid(), key)
+    return r === null ? null : r.liked
+  }
+
+  async rate(key: string, liked: boolean | null): Promise<void> {
+    const profile = await this.pid()
+    if (liked === null) await this.dao.unrate(profile, key)
+    else await this.dao.rate({ profileId: profile, titleKey: key, liked, at: Date.now() })
+    this.changed()
+  }
+
+  /* ---------- favourite channels ---------- */
+
+  private async found(favorites: readonly FavoriteEntity[]): Promise<Map<FavoriteEntity, ChannelEntity[]>> {
+    const epg: string[] = []
+    for (const f of favorites) if (f.epgId !== null) epg.push(f.epgId)
+    return matchFavorites(favorites, await this.channels.byNames(favorites.map((f) => f.channel)), await this.channels.byEpgIds(epg))
+  }
+
+  /** The active profile's favourites as they are in the current channel list, in the order they were starred. */
+  async favoriteChannels(): Promise<ChannelEntity[]> {
+    const first: ChannelEntity[] = []
+    for (const list of (await this.found(await this.dao.favorites(await this.pid()))).values()) if (list.length > 0) first.push(list[0] as ChannelEntity)
+    return distinctBy(first, (c) => c.id)
+  }
+
+  /**
+   * Ids of every channel that shows a star for the active profile. Kotlin returns a cold Flow; this is one
+   * StateFlow that follows the active profile and changes whenever its favourites do.
+   */
+  favoriteChannelIds(): StateFlow<ReadonlySet<number>> {
+    if (this.favIds !== null) return this.favIds
+    const out = new MutableStateFlow<ReadonlySet<number>>(new Set())
+    this.favIds = out
+    let stop: () => void = () => {}
+    let round = 0
+    const compute = async (profile: number, mine: number) => {
+      const ids = new Set<number>()
+      for (const list of (await this.found(this.dao.observeFavorites(profile).value)).values()) for (const c of list) ids.add(c.id)
+      if (mine === round) out.value = ids
+    }
+    const follow = async () => {
+      const mine = ++round
+      stop()
+      const profile = await this.pid()
+      if (mine !== round) return
+      stop = this.dao.observeFavorites(profile).subscribe(() => {
+        void compute(profile, mine)
+      })
+      await compute(profile, mine)
+    }
+    this.profiles.active.subscribe(() => {
+      void follow()
+    })
+    void follow()
+    return out
+  }
+
+  /**
+   * Stars or unstars a channel with all its copies: whichever copy a favourite was made on (the HD one
+   * before channels were shown once), it goes. A new star is kept by the name of [copies]' first.
+   * Given one channel, only the favourite that channel stands for is removed.
+   */
+  async toggleFavorite(copies: ChannelEntity | readonly ChannelEntity[]): Promise<void> {
+    const profile = await this.pid()
+    if (!Array.isArray(copies)) {
+      const ch = copies as ChannelEntity
+      let starred: FavoriteEntity | null = null
+      for (const [f, list] of await this.found(await this.dao.favorites(profile))) {
+        if (list.some((c) => c.id === ch.id)) { starred = f; break }
+      }
+      if (starred !== null) await this.dao.removeFavorite(profile, starred.channel)
+      else if (!isBlank(ch.search)) await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Date.now() })
+      return
+    }
+    const list = copies as readonly ChannelEntity[]
+    const ids = new Set(list.map((c) => c.id))
+    const starred: FavoriteEntity[] = []
+    for (const [f, found] of await this.found(await this.dao.favorites(profile))) if (found.some((c) => ids.has(c.id))) starred.push(f)
+    if (starred.length > 0) {
+      for (const f of starred) await this.dao.removeFavorite(profile, f.channel)
+    } else {
+      const ch = firstOrNull(list, (c) => !isBlank(c.search))
+      if (ch !== null) await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Date.now() })
+    }
+  }
+
+  /** Titles never to suggest: anything this profile started or finished, and every thumbs down. */
+  async hidden(): Promise<Set<string>> {
+    const profile = await this.pid()
+    const keys = new Set((await this.dao.recentProgress(profile, 400)).map((p) => p.titleKey))
+    for (const r of await this.dao.ratings(profile)) if (!r.liked) keys.add(r.titleKey)
+    return keys
+  }
+
+  async taste(): Promise<Taste> {
+    const now = Date.now()
+    const profile = await this.pid()
+    // Per title: how much it was liked ([engagement]), when it was last watched, and whether it was finished.
+    const byTitle = new Map<string, ProgressEntity[]>()
+    for (const p of await this.dao.recentProgress(profile, 600)) {
+      const list = byTitle.get(p.titleKey)
+      if (list) list.push(p)
+      else byTitle.set(p.titleKey, [p])
+    }
+    const weight = new Map<string, number>()
+    byTitle.forEach((rows, key) => weight.set(key, engagement(rows, now)))
+    const ratings = await this.dao.ratings(profile)
+    // A thumb says it outright, whatever was or was not watched of it.
+    for (const r of ratings) weight.set(r.titleKey, r.liked ? f32(Math.max(weight.get(r.titleKey) ?? 0, 0) + f32(1.6)) : -1.5)
+    for (const k of await this.dao.myList(profile)) if (!weight.has(k)) weight.set(k, 0.5)
+
+    const order = javaHashOrder(Array.from(weight.keys()))
+    const cards = await this.catalog.byKeys(order)
+    const n = Genre.entries.length
+    const pos = new Array<number>(n).fill(0)
+    const neg = new Array<number>(n).fill(0)
+    const partPos: number[][] = []
+    for (let i = 0; i < DAYPARTS; i++) partPos.push(new Array<number>(n).fill(0))
+    const partCount = new Array<number>(DAYPARTS).fill(0)
+    const s = new Array<number>(Service.entries.length).fill(0)
+    let films = 0
+    let series = 0
+    const years: Array<[number, number]> = []
+    for (const key of order) {
+      const w = weight.get(key) as number
+      const c = cards.get(key)
+      if (c === undefined) continue
+      const gs = Genre.of(c.genres)
+      const share = f32(f32(Math.abs(w)) / f32(Math.sqrt(Math.max(gs.length, 1))))
+      for (const g of gs) {
+        if (w > 0) pos[g.ordinal] = f32((pos[g.ordinal] as number) + share)
+        else neg[g.ordinal] = f32((neg[g.ordinal] as number) + share)
+      }
+      if (w <= 0) continue
+      for (const v of Service.of(c.services)) s[v.ordinal] = f32((s[v.ordinal] as number) + w)
+      if (c.kind === KIND_MOVIE) films = f32(films + w)
+      else series = f32(series + w)
+      if (c.year !== null) years.push([c.year, w])
+      const rows = byTitle.get(key)
+      if (rows !== undefined) {
+        let at = rows[0] as ProgressEntity
+        for (const r of rows) if (r.updatedAt > at.updatedAt) at = r
+        const part = daypart(new Date(at.updatedAt))
+        for (const g of gs) (partPos[part] as number[])[g.ordinal] = f32(((partPos[part] as number[])[g.ordinal] as number) + share)
+        partCount[part] = (partCount[part] as number) + 1
+      }
+    }
+    const base = await orNull(() => this.catalog.genreShares())
+    let sMax = 0
+    for (const v of s) if (v > sMax) sMax = v
+    if (sMax > 0) for (let i = 0; i < s.length; i++) s[i] = f32((s[i] as number) / sMax)
+    const total = f32(films + series)
+    let yw = 0
+    for (const [, w] of years) yw += w
+    const yearWeight = f32(yw)
+    let era: [number, number] | null = null
+    if (years.length >= 4 && yearWeight > 0) {
+      let sum = 0
+      for (const [y, w] of years) sum += f32(y * w)
+      const mean = f32(f32(sum) / yearWeight)
+      let vs = 0
+      for (const [y, w] of years) vs += f32(f32(f32(y - mean) * f32(y - mean)) * w)
+      const variance = f32(f32(vs) / yearWeight)
+      era = [mean, coerceIn(f32(Math.sqrt(variance)), 4, 25)]
+    }
+    const liked = new Set(ratings.filter((r) => r.liked).map((r) => r.titleKey))
+    const lastAt = new Map<string, number>()
+    byTitle.forEach((rows, k) => lastAt.set(k, Math.max(...rows.map((r) => r.updatedAt))))
+    const seedList: Seed[] = []
+    for (const k of order) {
+      const w = weight.get(k) as number
+      if (!(w > f32(0.45))) continue
+      const c = cards.get(k)
+      if (c !== undefined && c.genres !== 0) seedList.push(new Seed(c, w, liked.has(k)))
+    }
+    const dropped: Array<[string, number]> = []
+    for (const k of order) if ((weight.get(k) as number) < 0) dropped.push([k, weight.get(k) as number])
+    const dislikedKeys = ratings.filter((r) => !r.liked).map((r) => r.titleKey)
+    const again: string[] = []
+    byTitle.forEach((rows, k) => {
+      const w = weight.get(k) ?? 0
+      const idle = now - (lastAt.get(k) as number)
+      const done = rows.some((r) => isEpisode(r)) ? rows.filter((r) => r.finished).length >= 4 : rows.some((r) => r.finished)
+      if (done && w > 0 && dislikedKeys.indexOf(k) < 0 && idle > (liked.has(k) ? 60 : 120) * 86_400_000) again.push(k)
+    })
+    return new Taste(
+      genreAffinity(pos, neg, base), s,
+      new Set(byTitle.keys()),
+      new Set(dislikedKeys),
+      // Best first: how much it was liked, with what was watched in the last weeks ahead of older favourites.
+      sortedByDescending(seedList, (sd) => f32(sd.weight + (now - (lastAt.get(sd.card.key) ?? 0) < 21 * 86_400_000 ? f32(0.5) : 0))),
+      dropped,
+      // With little to go on this stays near 0: three films in a row do not make someone a film-only viewer.
+      total > 0 ? f32(f32(f32(films - series) / total) * f32(total / f32(total + 4))) : 0,
+      era,
+      partPos.map((p, i) => ((partCount[i] as number) >= 4 ? genreAffinity(p, new Array<number>(n).fill(0), base) : null)),
+      again,
+    )
+  }
+}
+
+/** `String.hashCode()` of the JVM (a 32-bit Int). */
+export function javaStringHash(s: string): number {
+  let h = 0
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
+  return h
+}
+
+/**
+ * The keys in the order a JVM `HashMap<String, _>` that got them one by one would list them: by bucket
+ * (the string's hash with its high bits mixed in, in a table that doubles when it is three quarters full),
+ * and in the order they came within a bucket.
+ */
+export function javaHashOrder(keys: readonly string[]): string[] {
+  let cap = 16
+  while (keys.length > cap * 0.75) cap *= 2
+  const bucket = (k: string): number => {
+    const h = javaStringHash(k)
+    return ((h ^ (h >>> 16)) & (cap - 1)) >>> 0
+  }
+  const tagged = keys.map((k, i) => ({ k, i, b: bucket(k) }))
+  return sortedWith(tagged, (a, b) => a.b - b.b || a.i - b.i).map((x) => x.k)
+}
+
+/**
+ * Which channels of the current list each favourite stands for. A favourite is a channel name: every
+ * channel carrying that name ([byName], the list sorted as on screen) is it. Only when no channel has the
+ * name any more (another provider writes it differently) does the guide id decide, and then the first
+ * channel with that id ([byEpgId]) is taken, not all its HD and 4K variants. Favourites without a channel are left out.
+ */
+export function matchFavorites(
+  favorites: readonly FavoriteEntity[], byName: readonly ChannelEntity[], byEpgId: readonly ChannelEntity[],
+): Map<FavoriteEntity, ChannelEntity[]> {
+  const names = groupBy(byName, (c) => c.search)
+  const out = new Map<FavoriteEntity, ChannelEntity[]>()
+  for (const f of favorites) {
+    let list: ChannelEntity[] | undefined = names.get(f.channel)
+    if (list === undefined && f.epgId !== null) {
+      const id = f.epgId
+      const c = firstOrNull(byEpgId, (x) => x.epgId === id)
+      if (c !== null) list = [c]
+    }
+    if (list === undefined) continue
+    out.set(f, list)
+  }
+  return out
+}
+
+/**
+ * The episode to play and whether it is the one in progress. An episode this provider does not list
+ * (it numbers a season differently, or dropped one) never sends the viewer back to the start of the
+ * series: the first episode after that point is taken instead.
+ */
+export function resumeEpisode(eps: readonly EpisodeEntity[], season: number | null, number: number | null, doneSeason: number | null, doneNumber: number | null): [EpisodeEntity, boolean] {
+  const at = (e: EpisodeEntity) => e.season * 100_000 + e.number
+  if (season !== null && number !== null) {
+    const same = firstOrNull(eps, (e) => e.season === season && e.number === number)
+    if (same !== null) return [same, true]
+    const after = firstOrNull(eps, (e) => at(e) > season * 100_000 + number)
+    if (after !== null) return [after, false]
+  }
+  if (doneSeason !== null && doneNumber !== null) {
+    const after = firstOrNull(eps, (e) => at(e) > doneSeason * 100_000 + doneNumber)
+    if (after !== null) return [after, false]
+  }
+  return [eps[0] as EpisodeEntity, false]
+}
+
+/** A rewatch that has not reached the end again leaves an episode or film marked as seen. */
+export function keepsSeen(wasFinished: boolean | null, nowFinished: boolean): boolean {
+  return wasFinished === true && !nowFinished
+}
+
+/** Untouched for three months: no longer something you are in the middle of. */
+export const CONTINUE_MAX_AGE_MS = 90 * 24 * 3600 * 1000
+
+export function freshInContinue(rows: readonly ProgressEntity[], now: number): ProgressEntity[] {
+  return rows.filter((p) => now - p.updatedAt < CONTINUE_MAX_AGE_MS)
+}
+
+/** [rows] without the titles in [hidden] (title → when it was taken out), unless watched again after that. */
+export function shownInContinue(rows: ProgressEntity[], hidden: ReadonlyMap<string, number>): ProgressEntity[] {
+  if (hidden.size === 0) return rows
+  return rows.filter((p) => {
+    const at = hidden.get(p.titleKey)
+    return at === undefined ? true : p.updatedAt > at
+  })
+}

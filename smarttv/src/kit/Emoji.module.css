@@ -1,0 +1,30 @@
+/*
+ * An emoji as Android lays it out in a line of text of size S (Noto Color Emoji, measured on Android 14):
+ * the drawing is a square of 1.171875 x S, with 0.0366 x S of empty room left and right of it (the glyph's
+ * advance is 1.245 x S), and its bottom lies 0.2441 x S under the baseline. Em units, so it follows the font
+ * size of the text it stands in.
+ *
+ * The line must not feel the picture: Android's emoji font reaches 0.9277 above and 0.2441 under the baseline
+ * (the same as Roboto), inside Geist's 1.005 / 0.295, so a glyph never makes a line taller. A plain inline <img>
+ * would (in a line whose height is the font size, as the profile screens' Emoji sets it, it grows the line by
+ * 0.17 x S and shifts everything). So the box in the line is empty and sits on the baseline, one advance wide
+ * and no tall, and the picture hangs from it.
+ */
+.emoji {
+  display: inline-block;
+  position: relative;
+  width: 1.245em;
+  height: 0;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.picture {
+  position: absolute;
+  left: 0.0366em;
+  bottom: -0.2441em;
+  width: 1.171875em;
+  height: 1.171875em;
+  /* Not selectable, not draggable. */
+  pointer-events: none;
+}

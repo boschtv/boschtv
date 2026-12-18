@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.reference/
+test-results/
+playwright-report/
+*.ipk
+*.wgt
+# Generated from the Android app's resources by `npm run gen`.
+src/gen/
+public/gen/
+
+# Screenshots from the engine lab: made again by tools/engines/run.mjs.
+tools/engines/out/**/*.png
+
+# The subtitle test film: made by tools/provider/serve.py on its first start.
+tools/provider/.cache/

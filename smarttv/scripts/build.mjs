@@ -1,0 +1,52 @@
+// Builds the app for one platform, or for all of them.
+//
+//   node scripts/build.mjs            every platform
+//   node scripts/build.mjs webos      one platform
+//
+// The result in dist/<platform>/ is a folder of plain files that opens from file:// (a TV starts the
+// app from its own storage, not from a web server).
+
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const here = fileURLToPath(new URL('..', import.meta.url))
+const ALL = ['web', 'webos', 'tizen', 'vidaa']
+const wanted = process.argv.slice(2)
+const platforms = wanted.length > 0 ? wanted : ALL
+for (const p of platforms) {
+  if (!ALL.includes(p)) {
+    console.error(`Unknown platform "${p}". Use one of: ${ALL.join(', ')}`)
+    process.exit(1)
+  }
+}
+
+if (existsSync(here + 'scripts/gen.mjs')) {
+  const gen = spawnSync(process.execPath, ['scripts/gen.mjs'], { cwd: here, stdio: 'inherit' })
+  if (gen.status !== 0) process.exit(gen.status ?? 1)
+}
+
+for (const platform of platforms) {
+  console.log(`\n== ${platform} ==`)
+  // Vite lets one build run per project and stops a second one. A build into a folder of its own (OUT_DIR) shares
+  // nothing with another, and several of those do run at once (test runs side by side), so it skips that check.
+  const args = ['node_modules/vite/bin/vite.js', 'build'].concat(process.env.OUT_DIR ? ['--bypass-lock'] : [])
+  const build = spawnSync(process.execPath, args, {
+    cwd: here,
+    stdio: 'inherit',
+    env: { ...process.env, PLATFORM: platform },
+  })
+  if (build.status !== 0) process.exit(build.status ?? 1)
+
+  // From file:// a script or stylesheet marked `crossorigin` is refused: the page has no origin to
+  // compare with. The marks are of no use to an app that only loads its own files.
+  const out = process.env.OUT_DIR ?? `dist/${platform}`
+  const index = `${here}${out}/index.html`
+  const html = readFileSync(index, 'utf8')
+  const fixed = html.replace(/\s+crossorigin(="[^"]*")?/g, '')
+  if (fixed !== html) writeFileSync(index, fixed)
+  if (/type="module"/.test(fixed)) {
+    console.error(`${out}/index.html still has a module script: it will not load from file://`)
+    process.exit(1)
+  }
+}

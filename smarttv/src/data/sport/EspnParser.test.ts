@@ -1,0 +1,144 @@
+// Port of EspnParserTest.kt
+import { describe, expect, it } from 'vitest'
+import { JsonObj } from '../../core/Json'
+import { sortedBy } from '../../kit/collections'
+import { EspnParser } from './EspnParser'
+import { at, fixture } from './Fixtures'
+import { EventState, Leagues, MomentKind, SessionKind, Sport } from './Model'
+
+const cl = EspnParser.soccer(fixture('champions-league.json'), Leagues.soccer.find((it) => it.code === 'uefa.champions')!)
+
+describe('EspnParserTest', () => {
+  it('championsLeagueScoreboard', () => {
+    expect(cl.length).toBe(9)
+    const m = cl.find((it) => it.id === '401915367')!
+    expect(m.sport).toBe(Sport.SOCCER)
+    expect(m.leagueName).toBe('Champions League')
+    expect(m.state).toBe(EventState.LIVE)
+    expect(m.clock).toBe("53'")
+    expect(m.start).toBe(at('2026-12-09T20:00:00Z'))
+    expect(m.home!.name).toBe('Arsenal')
+    expect(m.home!.score).toBe(2)
+    expect(m.away!.name).toBe('Real Madrid')
+    expect(m.away!.score).toBe(4)
+    expect(m.away!.abbreviation).toBe('RMA')
+    expect(m.home!.logo!.startsWith('https://')).toBe(true)
+  })
+
+  it('finishedMatchAndNicknames', () => {
+    const betis = cl.find((it) => it.id === '401915283')!
+    expect(betis.state).toBe(EventState.DONE)
+    expect(betis.clock).toBe('FT')
+    expect(betis.home!.score).toBe(0)
+    const inter = cl.find((it) => it.id === '401915368')!.away!
+    expect(inter.name).toBe('Internazionale')
+    expect(inter.aliases.indexOf('Inter') >= 0 && inter.aliases.indexOf('Inter Milan') >= 0).toBe(true)
+    expect(cl.find((it) => it.id === '401915366')!.away!.aliases.indexOf('Atletico de Madrid') >= 0).toBe(true)
+  })
+
+  it('leagueFromTheAnswerWhenNotGiven', () => {
+    expect(EspnParser.soccer(fixture('champions-league.json'))[0]!.league).toBe('uefa.champions')
+  })
+
+  it('f1WeekendIsOneEventPerSession', () => {
+    const s = EspnParser.f1(fixture('f1-abu-dhabi.json'))
+    expect(s.map((it) => it.f1!.name)).toEqual(['Practice 1', 'Practice 2', 'Practice 3', 'Qualifying', 'Race'])
+    expect(s.every((it) => it.sport === Sport.F1 && it.state === EventState.DONE && it.home === null)).toBe(true)
+    const race = s[s.length - 1]!
+    expect(race.f1!.grandPrix).toBe('Abu Dhabi Grand Prix')
+    expect(race.f1!.circuit).toBe('Yas Marina Circuit')
+    expect(race.f1!.kind).toBe(SessionKind.RACE)
+    expect(race.start).toBe(at('2026-12-06T13:00:00Z'))
+    expect(race.f1!.top.map((it) => it.name)).toEqual(['Max Verstappen', 'Oscar Piastri', 'Kimi Antonelli'])
+    expect(race.f1!.top[0]!.country).toBe('Netherlands')
+    expect(s[1]!.f1!.number).toBe(2)
+  })
+
+  it('sprintWeekend', () => {
+    const s = EspnParser.f1(fixture('f1-sao-paulo-sprint.json'))
+    expect(s.map((it) => it.f1!.kind)).toEqual([SessionKind.PRACTICE, SessionKind.SPRINT_QUALIFYING, SessionKind.SPRINT, SessionKind.QUALIFYING, SessionKind.RACE])
+    expect(s[0]!.f1!.grandPrix).toBe('São Paulo Grand Prix')
+  })
+
+  it('eredivisieTable', () => {
+    const t = EspnParser.table(fixture('eredivisie-table.json'))
+    expect(t.length).toBe(18)
+    expect(t.map((it) => it.rank)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
+    const psv = t[0]!
+    expect(psv.team).toBe('PSV Eindhoven')
+    expect(psv.shortName).toBe('PSV')
+    expect([psv.played, psv.won, psv.drawn, psv.lost, psv.goalsFor, psv.goalsAgainst, psv.goalDifference, psv.points]).toEqual([15, 11, 2, 2, 50, 17, 33, 35])
+    expect(psv.note).toBe('Champions League')
+    expect(t[1]!.team).toBe('Ajax Amsterdam')
+  })
+
+  it('matchSummary', () => {
+    const s = EspnParser.summary(fixture('summary-arsenal-real.json'))!
+    expect(Math.abs(s.home.possession! - 51.7)).toBeLessThanOrEqual(0.01)
+    expect([s.home.shots, s.home.onTarget, s.home.corners, s.home.fouls, s.home.yellowCards, s.home.redCards]).toEqual([9, 3, 4, 8, 1, 0])
+    expect([s.away.shots, s.away.onTarget, s.away.corners, s.away.fouls]).toEqual([8, 5, 3, 3])
+    expect(s.goals.length).toBe(6)
+    expect(s.goals.filter((it) => it.home).length).toBe(2)
+    const first = s.goals[0]!
+    expect(first.scorer).toBe('Kylian Mbappé')
+    expect(first.minute).toBe("2'")
+    expect(first.home).toBe(false)
+    expect(s.goals[s.goals.length - 1]!.minute).toBe("45'+3'")
+    expect(s.goals[s.goals.length - 1]!.scorer).toBe('Jude Bellingham')
+    expect(s.redCards.length).toBe(0)
+  })
+
+  it('momentsHaveTheirClockTime', () => {
+    const s = EspnParser.summary(fixture('summary-arsenal-real-final.json'))!
+    const m = s.moments
+    expect(m.filter((it) => it.kind === MomentKind.GOAL).length).toBe(6)
+    expect(m.filter((it) => it.kind === MomentKind.YELLOW).length).toBe(5)
+    const first = m[0]!
+    expect(first.kind).toBe(MomentKind.GOAL)
+    expect(first.minute).toBe("2'")
+    expect(first.player).toBe('Kylian Mbappé')
+    expect(first.home).toBe(false)
+    expect(first.at).toBe(Date.parse('2026-12-09T20:02:15Z'))
+    const card = m.find((it) => it.kind === MomentKind.YELLOW)!
+    expect(card.minute).toBe("25'")
+    expect(card.home).toBe(true)
+    expect(sortedBy(m, (it) => it.at)).toEqual(m)
+  })
+
+  it('scoreboardMomentsAndHalfTime', () => {
+    const ev = EspnParser.soccer(fixture('scoreboard-europa-halftime.json'))
+    const az = ev.find((it) => it.home?.name.startsWith('AZ') === true)!
+    expect(az.atBreak).toBe(true)
+    expect(az.secondHalf).toBe(true)
+    expect(az.copy({ clock: "67'" }).secondHalf).toBe(true)
+    expect(az.copy({ clock: "45'+2'" }).secondHalf).toBe(false)
+    expect(az.copy({ clock: "12'" }).secondHalf).toBe(false)
+    expect(az.moments.map((it) => it.minute)).toEqual(["26'", "29'", "31'", "33'"])
+    expect(az.moments.every((it) => it.kind === MomentKind.YELLOW && it.at === null)).toBe(true)
+    expect(az.moments[0]!.player).toBe('Ro-Zangelo Daal')
+    expect(az.moments[0]!.home).toBe(true)
+    const jag = ev.find((it) => it.away?.name.indexOf('Palace') !== undefined && it.away!.name.indexOf('Palace') >= 0)!
+    const pen = jag.moments[jag.moments.length - 1]!
+    expect(pen.kind).toBe(MomentKind.GOAL)
+    expect(pen.penalty).toBe(true)
+    expect(pen.minute).toBe("45'+5'")
+    expect(jag.moments.filter((it) => it.kind === MomentKind.GOAL).length).toBe(3)
+  })
+
+  it('f1Championship', () => {
+    const s = EspnParser.f1Standings(fixture('f1-standings.json'))
+    expect(s.drivers[0]!.name).toBe('Kimi Antonelli')
+    expect(s.drivers[0]!.abbreviation).toBe('ANT')
+    expect(s.drivers[0]!.points).toBe(442)
+    expect(s.constructors[0]!.name).toBe('Mercedes')
+    expect(s.constructors[0]!.points).toBe(736)
+    expect(s.constructors[0]!.abbreviation).toBeNull()
+  })
+
+  it('nonsenseGivesNothing', () => {
+    expect(EspnParser.soccer(new JsonObj({ events: 'oops' })).length).toBe(0)
+    expect(EspnParser.f1(new JsonObj({})).length).toBe(0)
+    expect(EspnParser.table(new JsonObj({})).length).toBe(0)
+    expect(EspnParser.summary(new JsonObj({}))).toBeNull()
+  })
+})

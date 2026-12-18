@@ -1,0 +1,352 @@
+import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
+
+// The shell and Home against the demo provider (tools/demo-provider, 8189): MainActivity as the app
+// starts it (#bench/main), one home page on its own (#bench/home) and the logo (#bench/splash).
+// 1 dp is 2 px on the 1920 x 1080 stage.
+
+const SHOTS = shots('shell')
+const DP = 2
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => {
+    // A picture or stream the network did not give is not an error of the app.
+    if (m.type() === 'error' && m.text().indexOf('Failed to load resource') < 0) errors.push(m.text())
+  })
+  return errors
+}
+
+const focused = (page: Page) => page.locator('[data-focused]')
+const focusedKey = (page: Page) => focused(page).getAttribute('data-key')
+const focusedTestId = (page: Page) => focused(page).getAttribute('data-testid')
+
+async function openMain(page: Page): Promise<void> {
+  await page.goto('/#bench/main')
+  await expect(page.locator('[data-testid="home-rows"] [data-row]').first()).toBeVisible({ timeout: 30_000 })
+  await expect(focused(page)).toHaveCount(1, { timeout: 10_000 })
+  await expect.poll(() => focusedKey(page)).toBeTruthy()
+  // The stored rows are replaced by fresh ones a moment later, and the remote put on their first tile.
+  await page.waitForTimeout(1500)
+}
+
+async function box(page: Page, selector: string) {
+  const b = await page.locator(selector).first().boundingBox()
+  if (!b) throw new Error('not on screen: ' + selector)
+  return b
+}
+
+test('opens on Home with rows of real films; sizes of the top bar and the hero', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: SHOTS + 'home.png' })
+  expect(await page.locator('[data-testid="home-rows"] [data-key]').count()).toBeGreaterThan(3)
+  await expect(page.locator('[data-tab="HOME"]')).toBeVisible()
+
+  // Top bar: Row(padding(start = 48, end = 48, top = 20)); the logo button 48 dp high.
+  const scope = await box(page, '[data-testid="scope-button"]')
+  expect(scope.x).toBeCloseTo(48 * DP, -1)
+  expect(scope.height).toBeCloseTo(48 * DP, 0)
+  expect(scope.y + scope.height / 2).toBeCloseTo((20 + 24) * DP, -1)
+  const profile = await box(page, '[data-testid="profile-button"]')
+  expect(profile.width).toBeCloseTo(40 * DP, 0)
+  expect(profile.x + profile.width).toBeCloseTo(1920 - 48 * DP, -1)
+  // The shade behind the bar: 104 dp.
+  const shade = await page.locator('[data-testid="top-bar"] > div').first().boundingBox()
+  expect(shade!.height).toBeCloseTo(104 * DP, 0)
+
+  // Hero: the text 48 dp in and 84 dp down, 456 dp wide; the picture the right 66 % and top 66.5 %.
+  const text = await box(page, '[data-testid="hero-text"]')
+  expect(text.x).toBeCloseTo(48 * DP, 0)
+  expect(text.y).toBeCloseTo(84 * DP, 0)
+  expect(text.width).toBeCloseTo(456 * DP, 0)
+  const pic = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="hero"] > div:nth-child(2)') as HTMLElement
+    const r = el.getBoundingClientRect()
+    return { x: r.x, w: r.width, h: r.height }
+  })
+  expect(pic.x).toBeCloseTo(1920 * 0.34, -1)
+  expect(pic.h).toBeCloseTo(1080 * 0.665, -1)
+  // The rows start 51.5 % down while the bar shows (fillMaxHeight(0.485f) at the bottom).
+  const firstRow = await box(page, '[data-testid="home-rows"] [data-row]')
+  expect(firstRow.y).toBeCloseTo(1080 * (1 - 0.485), -1)
+  // The hero is about the tile the remote is on.
+  await expect.poll(() => page.locator('[data-testid="hero-text"]').getAttribute('data-key')).toBe(await focusedKey(page))
+  expect(errors).toEqual([])
+})
+
+test('Left/Right slides the row and the hero follows; Up reaches the bar and Down comes back to the same tile', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  const first = await focusedKey(page)
+  const firstX = (await focused(page).boundingBox())!.x
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedKey(page)).not.toBe(first)
+  await page.keyboard.press('ArrowRight')
+  const third = await focusedKey(page)
+  // The row slides under a ring that stays put.
+  await page.waitForTimeout(400)
+  expect((await focused(page).boundingBox())!.x).toBeCloseTo(firstX, -1)
+  await expect.poll(() => page.locator('[data-testid="hero-text"]').getAttribute('data-key'), { timeout: 3000 }).toBe(third)
+  await page.screenshot({ path: SHOTS + 'home-moved.png' })
+
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-HOME')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => focusedKey(page)).toBe(third)
+  // Down into the second row: the bar steps aside and the rows move up into its room.
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(600)
+  await expect(page.locator('[data-testid="top-bar"]')).toHaveCount(0)
+  await page.screenshot({ path: SHOTS + 'home-deep.png' })
+  // Back deep in the rows goes to the top row first, and the bar comes back.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="top-bar"]')).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('the tabs: OK on a bar item cross-fades to its page; Back returns to Home', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-HOME')
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-MOVIES')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-tab="MOVIES"]')).toHaveCount(1)
+  await page.waitForTimeout(60)
+  const mid = await page.locator('[data-tab="MOVIES"]').evaluate((el) => Number(getComputedStyle(el).opacity))
+  await page.screenshot({ path: SHOTS + 'tab-fade.png' })
+  expect(mid).toBeLessThan(1)
+  await expect.poll(() => page.locator('[data-tab="MOVIES"]').evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+  await expect(page.locator('[data-testid="home-rows"] [data-row]').first()).toBeVisible({ timeout: 20_000 })
+  await page.screenshot({ path: SHOTS + 'tab-movies.png' })
+  // The new page puts the remote on its first tile (HomeScreen, as in Kotlin); Back goes Home.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-tab="HOME"]')).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('OK on a tile opens the title over Home; Back closes it with the remote on the same tile', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  const key = await focusedKey(page)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: SHOTS + 'layer-open.png' })
+  // (Which element has the remote inside the page is the page's own business: DetailScreen asks for it.)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(0)
+  await expect.poll(() => focusedKey(page)).toBe(key)
+  expect(errors).toEqual([])
+})
+
+// Android (seen on the emulator, 2.32.3): the menu closes, the page opens; Back from the page gives the remote
+// back to the tile the menu was opened on. (MainActivity asks Home's column for the remote again when the
+// last page closes: the column holds it already, so nothing moves.)
+test('holding OK on a tile, More info, Back: the remote is on that tile again and stays there', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(400)
+  const key = await focusedKey(page)
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await expect(page.getByTestId('card-menu-0')).toHaveAttribute('data-focused', '')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('card-menu-1')).toHaveAttribute('data-focused', '')
+  await expect(page.getByTestId('card-menu-1')).toContainText('More info')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(0)
+  await expect.poll(() => focusedKey(page)).toBe(key)
+  // Still there after everything that asks for the remote when a page closes has had its turn.
+  await page.waitForTimeout(700)
+  expect(await focusedKey(page)).toBe(key)
+  expect(errors).toEqual([])
+})
+
+test('the scope picker opens from the logo and narrows Home; Back leaves the app after a second press', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => focusedTestId(page)).toBe('scope-button')
+  await page.screenshot({ path: SHOTS + 'scope-focused.png' })
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="scope-picker"]')).toBeVisible()
+  await expect.poll(() => focusedTestId(page)).toBe('scope-everything')
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: SHOTS + 'scope-picker.png' })
+  const services = page.locator('[data-testid="scope-picker"] [data-testid^="scope-"]:not([data-testid="scope-everything"])')
+  const n = await services.count()
+  if (n > 0) {
+    const name = (await services.first().getAttribute('data-testid'))!.slice('scope-'.length)
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-testid="scope-picker"]')).toHaveCount(0)
+    await page.waitForTimeout(1500)
+    await page.screenshot({ path: SHOTS + 'scope-' + name + '.png' })
+    // Back on a service's home page returns to everything.
+    await page.keyboard.press('Escape')
+  } else {
+    // Back closes it without changing anything.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-testid="scope-picker"]')).toHaveCount(0)
+  }
+  await page.waitForTimeout(300)
+  // Back with nothing left: the first only says so, the second leaves.
+  await page.keyboard.press('Escape')
+  await expect(page.getByText(/again/i)).toBeVisible()
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: SHOTS + 'back-again.png' })
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => window.__shellLeft === true)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('the splash', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/#bench/splash')
+  await expect(page.locator('[data-testid="splash"]')).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(900)
+  await page.screenshot({ path: SHOTS + 'splash.png' })
+  const mark = await box(page, '[data-testid="splash"] svg')
+  expect(mark.width).toBeCloseTo(84 * DP, -1)
+  expect(errors).toEqual([])
+})
+
+test('a home page of films on its own (#bench/home?kind=0)', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/#bench/home?kind=0')
+  await expect(page.locator('[data-testid="home-rows"] [data-row]').first()).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: SHOTS + 'home-films.png' })
+  expect(errors).toEqual([])
+})
+
+test('resting on a tile starts its preview in the hero; opening its page stops it', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  // 2.5 s of rest, then the film itself (archive.org through the preview's proxy), fading in on its first picture.
+  await expect(page.locator('[data-testid="hero-preview"]')).toHaveCount(1, { timeout: 8000 })
+  await expect.poll(() => page.locator('[data-testid="hero-preview"] video').evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(200)
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: SHOTS + 'preview.png' })
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="hero-preview"]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+// 2.32.1 to 2.32.3: the pictures of the rows below and above, and of the tiles left and right of the
+// selection, are fetched before they come on screen; each is asked of the network once.
+test('pictures are fetched ahead: the row below before it is reached, and none twice', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  const asked: string[] = []
+  page.on('request', (r) => {
+    if (r.resourceType() === 'image' && r.url().indexOf('image.tmdb.org') >= 0) asked.push(r.url())
+  })
+  await openMain(page)
+  await page.waitForTimeout(1500)
+  // The posters of the second row (w342), as many as fit across, were asked for before the remote went there.
+  const second = page.locator('[data-testid="home-rows"] [data-row]').nth(1)
+  const posters = await second.evaluate((row) =>
+    Array.from(row.querySelectorAll('[data-key] img')).map((i) => (i as HTMLImageElement).getAttribute('src') ?? '').filter((s) => s.indexOf('/w342/') >= 0).slice(0, 5))
+  expect(posters.length).toBeGreaterThan(0)
+  for (const p of posters) expect(asked).toContain(p)
+  // Right along the row, back left, down two rows and back up.
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(800)
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft')
+  await page.waitForTimeout(800)
+  for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(400)
+  }
+  await page.waitForTimeout(1500)
+  const twice = asked.filter((u, i) => asked.indexOf(u) !== i)
+  expect(twice).toEqual([])
+  expect(errors).toEqual([])
+})
+
+// 2.32.0: a film series row, on Home and on a film's page. The demo provider's films are in no film series at
+// TMDB, so the benches store a made-up one (Home.bench.tsx madeUpFilmSeries) as TMDB's answer would be stored.
+test('a film series row: on Home after the recommendations, on a film page between the cast and More like this', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  await page.goto('/#bench/home-series')
+  const row = page.locator('[data-row^="col-"]')
+  await expect(row).toHaveCount(1, { timeout: 30_000 })
+  await expect(row).toHaveAttribute('data-row', 'col-4242')
+  await expect(row.locator('[data-key]')).toHaveCount(4)
+  // Its own order: the film half watched first, though it is in view in Continue watching above.
+  const keys = await row.locator('[data-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+  const cont = await page.locator('[data-row="continue"] [data-key]').first().getAttribute('data-key')
+  expect(keys[0]).toBe(cont)
+  // A poster row like every other: title 26 dp, tiles 118 x 177 dp.
+  const tile = await row.locator('[data-key]').nth(1).boundingBox()
+  expect(tile!.width).toBeCloseTo(118 * DP, 0)
+  expect(tile!.height).toBeCloseTo(177 * DP, 0)
+
+  await page.goto('about:blank')
+  await page.goto('/#bench/detail-collection')
+  await expect(focused(page)).toHaveCount(1, { timeout: 30_000 })
+  await page.waitForTimeout(2500)
+  // Down from the buttons: the cast, then the film series.
+  const series = page.locator('[data-row="series"]')
+  for (let i = 0; i < 4 && !(await series.isVisible()); i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(500)
+  }
+  await expect(series).toBeVisible()
+  await expect(series.locator('[data-key]')).toHaveCount(3)
+  await expect(series).toContainText('Open Movie Collection')
+  // More like this, when the list has built it yet, lies below.
+  const similar = page.locator('[data-row="similar"]')
+  if ((await similar.count()) > 0) expect((await similar.boundingBox())!.y).toBeGreaterThan((await series.boundingBox())!.y)
+  await page.screenshot({ path: SHOTS + 'detail-collection.png' })
+  expect(errors).toEqual([])
+})
+
+test('rows built again draw their new cards; a row that comes back slid along lands on the nearest tile (as on Android)', async ({ page }) => {
+  test.setTimeout(90_000)
+  await openMain(page)
+  // Put the first film on My List from the tile menu (hold OK): the rows are built again, the titles seen
+  // in the rows above move to the back of "Recently added", and the remote stays on the place (Kotlin keys
+  // the tiles of an endless row by place), now on another film. The hero and the tile under the ring agree.
+  const first = await focusedKey(page)
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await page.waitForTimeout(800)
+  for (const k of ['ArrowDown', 'ArrowDown', 'Enter', 'Escape']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(500)
+  }
+  await page.waitForTimeout(2000)
+  const now = await focusedKey(page)
+  expect(now).not.toBe(first)
+  await expect(page.locator('[data-testid="hero-text"]')).toHaveAttribute('data-key', now!)
+
+  // Three tiles along, five rows down and back up: Compose keeps the row's scroll, not its ring, and the
+  // tile it was on is not built, so the remote lands on the nearest tile by centre: one further.
+  await page.goto('about:blank')
+  await openMain(page)
+  const row1 = page.locator('[data-testid="home-rows"] [data-row]').first()
+  const keys = await row1.locator('[data-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(450)
+  }
+  await page.waitForTimeout(800)
+  expect(await focusedKey(page)).toBe(keys[3])
+})

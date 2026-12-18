@@ -1,0 +1,119 @@
+/* ui/LiveSearch.kt */
+
+.oneLine {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.sectionLabel {
+  color: var(--ink-text);
+  padding-top: 10dp;
+  padding-bottom: 2dp;
+}
+
+.channelRow {
+  display: block;
+  width: 100%;
+  height: 60dp;
+}
+
+.airingRow {
+  display: block;
+  width: 100%;
+  height: 64dp;
+}
+
+/* Row(fillMaxSize, padding(horizontal = 16.dp), spacedBy(14.dp), centred). */
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 16dp;
+}
+
+.line > * + * {
+  margin-left: 14dp;
+}
+
+.number {
+  width: 48dp;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.logo {
+  position: relative;
+  width: 52dp;
+  height: 32dp;
+  flex-shrink: 0;
+}
+
+.channelName {
+  flex: 0.45 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.channelNow {
+  flex: 0.55 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.when {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 170dp;
+  flex-shrink: 0;
+}
+
+.when > * + * {
+  margin-left: 8dp;
+}
+
+.badge {
+  flex-shrink: 0;
+}
+
+.what {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The panel: gradient from the page colour, the keys at the left, the results taking the rest. */
+.panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  padding-top: 48dp;
+  background: linear-gradient(to right, #0a0a24 0%, rgba(10, 10, 36, 0.97) 75%, rgba(10, 10, 36, 0.9) 100%);
+}
+
+.keyboard {
+  width: 300dp;
+  padding-left: 48dp;
+  flex-shrink: 0;
+}
+
+.results {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}

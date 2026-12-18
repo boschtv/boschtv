@@ -1,0 +1,107 @@
+import type { Key } from '../kit/keys'
+import type { Engine } from '../player/engine/Engine'
+
+/**
+ * What differs between TVs. Everything else in the app is the same code on every platform.
+ *
+ * One implementation per platform lives next to this file (web.ts for a desktop browser, webos.ts,
+ * tizen.ts, vidaa.ts); index.ts picks the one this build is for.
+ */
+export interface Platform {
+  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa'
+
+  /** The remote's own key numbers, laid over the ones every TV shares (kit/keys.ts). */
+  readonly keys: Record<number, Key>
+
+  /** Runs once before the first screen: registers remote buttons, waits for the TV's own script. */
+  init(): Promise<void>
+
+  /** Leaves the app (Back on the first screen, pressed twice). */
+  exit(): void
+
+  /**
+   * The address to really ask for [url]. A TV app may call a provider's plain-HTTP address directly;
+   * a page in a desktop browser may not, so there it goes through the development proxy.
+   */
+  url(url: string): string
+
+  /**
+   * The inverse of [url]: the address a call to [address] (what [url] gave, or where such a call ended up
+   * after redirects) was really for. Only a platform whose [url] changes addresses has it (the desktop
+   * browser's proxy); without it an address is its own answer.
+   */
+  original?(address: string): string
+
+  /**
+   * Makes the call itself: the browser's fetch, or on a TV whose page may not call a provider
+   * directly, that TV's own way around (a helper inside the app). Callers pass an address that
+   * already went through [url]. `kit/http.ts` is the only caller.
+   */
+  fetch(address: string, init?: RequestInit): Promise<Response>
+
+  /**
+   * Tells [listener] when the app goes to the background and when it comes back
+   * (Android: onStop / onStart). Returns the function that stops it.
+   */
+  onVisibility(listener: (visible: boolean) => void): () => void
+
+  /** Keeps the TV's screensaver away while a video plays. */
+  keepAwake(on: boolean): void
+
+  /** What this TV is and can show. */
+  device(): Promise<Device>
+
+  /**
+   * A new video player for this TV (player/engine): Html5Engine on webOS and VIDAA, AvplayEngine on
+   * Tizen, MseEngine in a desktop browser. Each screen that plays makes its own and releases it.
+   */
+  createEngine(): Engine
+
+  /**
+   * The small web server on the home network that lets a phone type the login (setup/SetupServer):
+   * on Android the app serves it itself. Null where the TV cannot serve a page: a browser, VIDAA, and
+   * every TV whose app has no background service of its own (only LG's has one so far).
+   */
+  readonly phoneSetup?: PhoneSetup | null
+}
+
+/** What a phone sent to the setup page: one HTTP request. */
+export interface PhoneRequest {
+  /** "GET", "POST", ... as the phone wrote it. */
+  method: string
+  path: string
+  /** The body as text, at most 16 384 characters (what SetupServer.kt reads). */
+  body: string
+}
+
+/** The answer to a [PhoneRequest]. */
+export interface PhoneResponse {
+  status: number
+  headers: Record<string, string>
+  body: string
+}
+
+/** The phone-setup server of a TV (Android: SetupServer's socket). */
+export interface PhoneSetup {
+  /**
+   * Starts listening on [port] on the home network, while a screen that asks for it is open. Every
+   * request from a phone goes to [answer]; null from it closes the connection without an answer (as a
+   * broken request does on Android). Gives the address to show under the QR code
+   * ("http://192.168.1.20:8765"), or null when no phone could reach it (no network address, the port
+   * is taken, the service did not start).
+   */
+  start(port: number, answer: (request: PhoneRequest) => PhoneResponse | null): Promise<string | null>
+  /** Stops listening. Safe to call when it never started. */
+  stop(): void
+}
+
+export interface Device {
+  /** The TV's model name, for the error log and for subtitle services that ask for a user agent. */
+  model: string
+  /** The platform's version, e.g. "webOS 6.0" or "Tizen 7.0". */
+  os: string
+  /** The panel can show 4K. */
+  uhd: boolean
+  /** The TV can show HDR. */
+  hdr: boolean
+}

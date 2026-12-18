@@ -5,6 +5,9 @@
 #   tools/release.sh 2.3.0 "…" --dry-run              build and write dist/, publish nothing
 #   tools/release.sh 2.3.0 "…" --own-logos            also put your own logo files (app/src/main/assets/icons)
 #                                                     in the public app; by default releases use TMDB's logos only
+#   tools/release.sh 2.3.0 "…" --android-only         leave the LG, Samsung and VIDAA packages out. Only for a
+#                                                     Google TV fix that cannot wait: until the next full release
+#                                                     the download links in docs/install/ lead nowhere.
 #
 # Publishes to the GitHub repo in RELEASE_REPO (default boschtv/boschtv) as release
 # v<version>, with boschtv.apk, update.json and the APK's compilation profiles (boschtv-<api>.dm: installed
@@ -12,13 +15,20 @@
 # night). The app reads
 #   https://github.com/<repo>/releases/latest/download/update.json
 # so local.properties needs:  update.url=https://github.com/<repo>/releases/latest/download/update.json
+#
+# The same release carries the app for the other TVs (smarttv/, one shared app), built from the same
+# version: boschtv-lg.ipk, boschtv-samsung.wgt (not signed: a Samsung TV takes only what its owner signed
+# for it) and boschtv-vidaa.zip. Their names never change, so
+#   https://github.com/<repo>/releases/latest/download/boschtv-lg.ipk
+# is always the newest one; docs/install/ links to them. They need Node.js and, for the fonts, Python with
+# fonttools and brotli (smarttv/README.md). Nothing is published when their checks or builds fail.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NAME="${1:?Usage: tools/release.sh <version, e.g. 2.3.0> <release notes> [--dry-run]}"
+NAME="${1:?Usage: tools/release.sh <version, e.g. 2.3.0> <release notes> [--dry-run] [--own-logos] [--android-only]}"
 NOTES="${2:-}"
-DRY=""; OWN=""
-for a in "${@:3}"; do case "$a" in --dry-run) DRY="$a" ;; --own-logos) OWN="$a" ;; *) echo "Unknown option: $a" >&2; exit 1 ;; esac; done
+DRY=""; OWN=""; ONLY=""
+for a in "${@:3}"; do case "$a" in --dry-run) DRY="$a" ;; --own-logos) OWN="$a" ;; --android-only) ONLY="$a" ;; *) echo "Unknown option: $a" >&2; exit 1 ;; esac; done
 REPO="${RELEASE_REPO:-boschtv/boschtv}"
 
 : "${JAVA_HOME:=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
@@ -67,6 +77,36 @@ print(json.dumps({"versionCode": int(code), "versionName": name, "apk": apk, "dm
 PY
 echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/boschtv-*.dm 2>/dev/null | wc -l | tr -d ' ') profiles, update.json"
 
+# The other TVs. Checked like the Android app is (its unit tests ran above), then one package per TV.
+TVS=()
+rm -f dist/boschtv-lg.ipk dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
+if [ -z "$ONLY" ]; then
+    echo "Building the LG, Samsung and VIDAA packages…"
+    # Node on a Mac does not always know the system's certificates; npm then cannot download anything.
+    if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f /etc/ssl/cert.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem; fi
+    for d in smarttv smarttv/platforms/webos smarttv/platforms/vidaa; do
+        # What is installed has to be what the lock file says; installing again only when it is not.
+        [ "$d/node_modules/.package-lock.json" -nt "$d/package-lock.json" ] || (cd "$d" && npm ci --no-audit --no-fund)
+    done
+    # The old-TV check comes last: it then reads the built code too.
+    (cd smarttv && npm run gen && npm run typecheck && npm test && npm run package -- release && npm run lint)
+    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
+    echo "dist/ ready: $(for f in "${TVS[@]}"; do printf '%s (%s) ' "${f#dist/}" "$(du -h "$f" | cut -f1)"; done)"
+else
+    echo "Leaving the LG, Samsung and VIDAA packages out of this release (--android-only)."
+fi
+
 if [ "$DRY" = "--dry-run" ]; then echo "Dry run: nothing published."; exit 0; fi
-gh release create "v$NAME" dist/boschtv.apk dist/boschtv-*.dm dist/update.json --repo "$REPO" --title "BoschTV $NAME" --notes "${NOTES:-BoschTV $NAME}"
+# The notes are what the app shows; the release page also says which file is for which TV.
+BODY="${NOTES:-BoschTV $NAME}"
+if [ -z "$ONLY" ]; then BODY="$BODY
+
+**Which file is for which TV** ([how to install](https://github.com/$REPO/blob/main/docs/install/README.md))
+- Google TV, Android TV: \`boschtv.apk\`
+- LG (webOS): \`boschtv-lg.ipk\`
+- Samsung (Tizen): \`boschtv-samsung.wgt\`, to sign for your own TV before installing
+- Hisense and other VIDAA TVs: \`boschtv-vidaa.zip\`
+
+The other files are for the app's own updates."; fi
+gh release create "v$NAME" dist/boschtv.apk dist/boschtv-*.dm dist/update.json ${TVS[@]+"${TVS[@]}"} --repo "$REPO" --title "BoschTV $NAME" --notes "$BODY"
 echo "Published. Installed copies offer $NAME within a few hours, or right away via Settings > Check for updates."

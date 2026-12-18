@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BoschTV webOS hello</title>
+<meta name="viewport" content="width=1920, height=1080">
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #11103c; color: #f2f5fc; font: 22px/1.3 Arial, Helvetica, sans-serif; }
+  h2 { margin: 0 0 8px 0; font-size: 24px; color: #8fb4ff; }
+  .panel { position: absolute; background: #1b1a55; border: 2px solid #2d2c78; padding: 14px 18px; box-sizing: border-box; overflow: hidden; }
+  pre { margin: 0; font: 17px/1.25 Menlo, Consolas, monospace; white-space: pre-wrap; word-wrap: break-word; }
+  #info { left: 20px; top: 20px; width: 900px; height: 250px; }
+  #keys { left: 940px; top: 20px; width: 960px; height: 250px; }
+  #grid { left: 20px; top: 290px; width: 560px; height: 380px; }
+  #cells { position: relative; width: 520px; height: 300px; }
+  .cell { position: absolute; width: 118px; height: 90px; background: #2d2c78; border: 3px solid #2d2c78; box-sizing: border-box; text-align: center; line-height: 84px; font-size: 22px; }
+  .cell.on { background: #2979ff; border-color: #fff; }
+  #buttons { left: 600px; top: 290px; width: 1300px; height: 110px; }
+  .btn { display: inline-block; margin: 0 10px 0 0; padding: 6px 16px; background: #2979ff; color: #fff; border-radius: 8px; cursor: pointer; font-size: 21px; }
+  #preview { left: 600px; top: 420px; width: 420px; height: 260px; padding: 0; background: #000; }
+  #vid { position: absolute; left: 0; top: 0; width: 420px; height: 236px; background: #000; }
+  #vover { position: absolute; left: 10px; top: 168px; padding: 4px 10px; background: rgba(41, 121, 255, 0.85); color: #fff; font-size: 18px; border-radius: 6px; }
+  #vstate { left: 1040px; top: 420px; width: 860px; height: 250px; }
+  #results { left: 20px; top: 690px; width: 1880px; height: 370px; }
+  #results pre { font-size: 15px; line-height: 1.2; }
+</style>
+</head>
+<body>
+<div class="panel" id="info"><h2>Platform</h2><pre id="infotext">starting</pre></div>
+<div class="panel" id="keys"><h2>Remote keys (keydown / keyup)</h2><pre id="keylog">press a key</pre></div>
+<div class="panel" id="grid"><h2>Arrow keys move the highlight (OK = mark)</h2><div id="cells"></div></div>
+<div class="panel" id="buttons"><h2>Tests (click, or press 1 to 5 / colour keys; 0 = all)</h2>
+  <span class="btn" id="b1">1 Provider</span><span class="btn" id="b2">2 HTTPS</span><span class="btn" id="b3">3 Storage</span><span class="btn" id="b4">4 Video</span><span class="btn" id="b5">5 Codecs</span><span class="btn" id="b0">0 All</span>
+</div>
+<div class="panel" id="preview"><video id="vid" muted playsinline></video><div id="vover">page content over video</div></div>
+<div class="panel" id="vstate"><h2>Video state</h2><pre id="vtext">idle</pre></div>
+<div class="panel" id="results"><h2>Results</h2><pre id="restext">nothing run yet</pre></div>
+
+<script>
+(function () {
+  'use strict';
+  var PROVIDER = 'http://127.0.0.1:8089/player_api.php?username=demo&password=demo';
+  var FILM = 'http://127.0.0.1:8089/movie/demo/demo/1000.mp4';
+  var SAMPLES = 'http://127.0.0.1:8123/';
+  var TMDB = 'https://api.themoviedb.org/3/configuration';
+  var results = {};
+  var order = [];
+  window.__results = results;
+  window.__done = {};
+
+  function $(id) { return document.getElementById(id); }
+  function safe(fn, fallback) { try { return fn(); } catch (e) { return fallback === undefined ? ('error: ' + e.message) : fallback; } }
+  function put(name, value) { if (!(name in results)) { order.push(name); } results[name] = value; render(); }
+  function render() {
+    var out = [], i;
+    for (i = 0; i < order.length; i++) { out.push(order[i] + ': ' + results[order[i]]); }
+    $('restext').textContent = out.join('\n');
+  }
+  function launchParams() {
+    var s = safe(function () { return window.PalmSystem && window.PalmSystem.launchParams; }, '');
+    return s || '';
+  }
+
+  // ---- platform info
+  function info() {
+    var lines = [];
+    lines.push('UA     ' + navigator.userAgent);
+    lines.push('screen ' + screen.width + 'x' + screen.height + '  window ' + window.innerWidth + 'x' + window.innerHeight + '  dpr ' + window.devicePixelRatio);
+    var ps = window.PalmSystem || window.webOSSystem;
+    lines.push('webOS  PalmSystem=' + (window.PalmSystem ? 'yes' : 'no') + '  webOSSystem=' + (window.webOSSystem ? 'yes' : 'no') + '  launchParams=' + (launchParams() || '-'));
+    if (ps) {
+      lines.push('device ' + safe(function () { return ps.deviceInfo; }, '-'));
+      lines.push('locale ' + safe(function () { return ps.locale; }, '-') + '  id ' + safe(function () { return ps.identifier; }, '-'));
+    }
+    lines.push('online ' + navigator.onLine + '  lang ' + navigator.language + '  cookies ' + navigator.cookieEnabled);
+    lines.push('secureContext ' + (window.isSecureContext) + '  origin ' + location.origin + '  href ' + location.href);
+    $('infotext').textContent = lines.join('\n');
+  }
+
+  // ---- key log + grid
+  var log = [];
+  function keyLine(type, e) {
+    var s = type + ' keyCode=' + e.keyCode + ' key=' + e.key + ' code=' + (e.code || '-') + (e.repeat ? ' repeat' : '');
+    log.unshift(s);
+    if (log.length > 9) { log.length = 9; }
+    $('keylog').textContent = log.join('\n');
+  }
+  var COLS = 4, ROWS = 3, cur = 0, marked = {};
+  function buildGrid() {
+    var i, d, h = $('cells');
+    for (i = 0; i < COLS * ROWS; i++) {
+      d = document.createElement('div');
+      d.className = 'cell';
+      d.id = 'c' + i;
+      d.style.left = (i % COLS) * 130 + 'px';
+      d.style.top = Math.floor(i / COLS) * 100 + 'px';
+      d.textContent = String(i + 1);
+      h.appendChild(d);
+    }
+    paint();
+  }
+  function paint() {
+    var i;
+    for (i = 0; i < COLS * ROWS; i++) { $('c' + i).className = 'cell' + (i === cur ? ' on' : '') + (marked[i] ? ' mark' : ''); $('c' + i).style.textDecoration = marked[i] ? 'underline' : 'none'; }
+  }
+  function move(code) {
+    var c = cur % COLS, r = Math.floor(cur / COLS);
+    if (code === 37 && c > 0) { c--; } else if (code === 39 && c < COLS - 1) { c++; } else if (code === 38 && r > 0) { r--; } else if (code === 40 && r < ROWS - 1) { r++; }
+    cur = r * COLS + c; paint();
+  }
+  var keyMap = { 48: 'all', 49: 'provider', 50: 'https', 51: 'storage', 52: 'video', 53: 'codecs', 403: 'provider', 404: 'https', 405: 'storage', 406: 'video' };
+  function runNamed(n) {
+    if (n === 'provider') { testProvider(); } else if (n === 'https') { testHttps(); } else if (n === 'storage') { testStorage(); } else if (n === 'video') { testVideo(); } else if (n === 'codecs') { testCodecs(); } else if (n === 'all') { runAll(); }
+  }
+  document.addEventListener('keydown', function (e) {
+    keyLine('down', e);
+    if (e.keyCode >= 37 && e.keyCode <= 40) { move(e.keyCode); e.preventDefault(); }
+    else if (e.keyCode === 13) { marked[cur] = !marked[cur]; paint(); }
+    else if (keyMap[e.keyCode]) { runNamed(keyMap[e.keyCode]); }
+    else if (e.keyCode === 461 || e.keyCode === 8) { put('back key', 'received keyCode ' + e.keyCode + ' (app decides what Back does)'); }
+  }, false);
+  document.addEventListener('keyup', function (e) { keyLine('up  ', e); }, false);
+
+  // ---- helpers
+  function xhr(url, name, done) {
+    var t0 = new Date().getTime(), x = new XMLHttpRequest(), fin = false;
+    function end(msg) { if (fin) { return; } fin = true; done(msg + ' in ' + (new Date().getTime() - t0) + ' ms'); }
+    x.onreadystatechange = function () {
+      if (x.readyState === 4) { end('XHR status ' + x.status + ' ' + String(x.responseText).slice(0, 70).replace(/\s+/g, ' ')); }
+    };
+    x.ontimeout = function () { end('XHR timeout'); };
+    x.timeout = 15000;
+    safe(function () { x.open('GET', url, true); x.send(); }, null);
+  }
+  function fetchGet(url, done) {
+    var t0 = new Date().getTime();
+    if (!window.fetch) { done('fetch not available'); return; }
+    window.fetch(url).then(function (r) {
+      return r.text().then(function (b) { done('fetch status ' + r.status + ' ' + b.slice(0, 70).replace(/\s+/g, ' ') + ' in ' + (new Date().getTime() - t0) + ' ms'); });
+    }).then(null, function (e) { done('fetch FAILED: ' + (e && e.name) + ' ' + (e && e.message) + ' in ' + (new Date().getTime() - t0) + ' ms'); });
+  }
+  function two(url, label, name, cb) {
+    var left = 2;
+    function fin() { left--; if (left === 0 && cb) { cb(); } }
+    xhr(url, name, function (m) { put(label + ' XHR', m); fin(); });
+    fetchGet(url, function (m) { put(label + ' fetch', m); fin(); });
+  }
+
+  // ---- (a) provider on another origin, plain http
+  function testProvider(cb) { two(PROVIDER, 'a provider http://127.0.0.1:8089', 'p', function () { window.__done.provider = true; if (cb) { cb(); } }); }
+
+  // ---- (b) HTTPS
+  function testHttps(cb) { two(TMDB, 'b TMDB https', 't', function () { window.__done.https = true; if (cb) { cb(); } }); }
+
+  // ---- (c) storage
+  function testStorage(cb) {
+    put('c localStorage', safe(function () {
+      var big = new Array(1024 * 512 + 1).join('x'); // 512 K characters
+      localStorage.setItem('hello', 'v' + new Date().getTime());
+      var ok = localStorage.getItem('hello');
+      var n = 0;
+      try { localStorage.setItem('big', big); n = localStorage.getItem('big').length; localStorage.removeItem('big'); } catch (e2) { n = 'big write failed: ' + e2.name; }
+      return 'small write/read ok=' + (ok !== null) + ' (' + ok + '), 512K-char write -> ' + n;
+    }));
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (e) { put('c storage.estimate', 'quota ' + Math.round(e.quota / 1048576) + ' MB, usage ' + Math.round(e.usage / 1048576) + ' MB'); }, function (e) { put('c storage.estimate', 'rejected ' + e); });
+    } else { put('c storage.estimate', 'not available'); }
+    if (!window.indexedDB) { put('c IndexedDB 5 MB', 'indexedDB not available'); window.__done.storage = true; if (cb) { cb(); } return; }
+    var req = indexedDB.open('hello-db', 1), t0 = new Date().getTime();
+    function bad(m) { put('c IndexedDB 5 MB', m); window.__done.storage = true; if (cb) { cb(); } }
+    req.onupgradeneeded = function () { req.result.createObjectStore('blobs'); };
+    req.onerror = function () { bad('open failed: ' + (req.error && req.error.name)); };
+    req.onsuccess = function () {
+      var db = req.result, data = new Uint8Array(5 * 1024 * 1024), i;
+      for (i = 0; i < data.length; i += 4096) { data[i] = i & 255; }
+      var tx = db.transaction('blobs', 'readwrite');
+      tx.objectStore('blobs').put(data.buffer, 'five');
+      tx.onerror = function () { bad('write failed: ' + (tx.error && tx.error.name)); };
+      tx.oncomplete = function () {
+        var r = db.transaction('blobs', 'readonly').objectStore('blobs').get('five');
+        r.onsuccess = function () {
+          var got = r.result, ok = got && got.byteLength === 5 * 1024 * 1024 && new Uint8Array(got)[4096] === (4096 & 255);
+          db.close();
+          bad('wrote and read back ' + (got ? got.byteLength : 0) + ' bytes, content ok=' + ok + ' in ' + (new Date().getTime() - t0) + ' ms');
+        };
+        r.onerror = function () { bad('read failed'); };
+      };
+    };
+  }
+
+  // ---- (d) video
+  var v = $('vid');
+  var vstate = {};
+  function vrender() {
+    var lines = [], k;
+    for (k in vstate) { if (vstate.hasOwnProperty(k)) { lines.push(k + ': ' + vstate[k]); } }
+    $('vtext').textContent = lines.join('\n');
+  }
+  function snap(tag) {
+    vstate.source = tag;
+    vstate.size = v.videoWidth + 'x' + v.videoHeight;
+    vstate.time = (v.currentTime || 0).toFixed(1) + ' / ' + (isFinite(v.duration) ? v.duration.toFixed(1) : v.duration);
+    vstate.ready = v.readyState + ' network ' + v.networkState + ' paused ' + v.paused;
+    vstate.audioTracks = v.audioTracks ? v.audioTracks.length : 'API missing';
+    vstate.textTracks = v.textTracks ? v.textTracks.length : 'API missing';
+    vstate.error = v.error ? ('code ' + v.error.code + ' ' + (v.error.message || '')) : 'none';
+    vrender();
+  }
+  function playOne(label, url, ms, next) {
+    var started = new Date().getTime(), advanced = false, startTime = null, finished = false, errText = null;
+    v.pause(); v.removeAttribute('src'); v.load();
+    v.src = url; v.muted = true;
+    function finish() {
+      if (finished) { return; } finished = true;
+      clearInterval(iv);
+      snap(label);
+      var played = v.currentTime > 0.5 && !v.error;
+      put('d video ' + label, (played ? 'PLAYS' : 'DID NOT PLAY') + ' ' + v.videoWidth + 'x' + v.videoHeight + ' t=' + v.currentTime.toFixed(1) + 's audioTracks=' + (v.audioTracks ? v.audioTracks.length : 'n/a') + ' textTracks=' + (v.textTracks ? v.textTracks.length : 'n/a') + (v.error ? ' error code ' + v.error.code : '') + ' after ' + (new Date().getTime() - started) + ' ms');
+      v.pause();
+      next();
+    }
+    var iv = setInterval(function () { snap(label); if (v.currentTime > 2.5 || v.error) { finish(); } else if (new Date().getTime() - started > ms) { finish(); } }, 400);
+    var p = safe(function () { return v.play(); }, null);
+    if (p && p.then) { p.then(function () {}, function (e) { errText = e && e.name; }); }
+  }
+  function overlayCheck() {
+    var r = v.getBoundingClientRect(), o = $('vover'), ob = o.getBoundingClientRect();
+    var top = document.elementFromPoint(ob.left + 20, ob.top + 8);
+    put('d page content over video', 'video rect ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' at ' + Math.round(r.left) + ',' + Math.round(r.top) + '; element on top at overlay point = ' + (top ? (top.id || top.tagName) : 'none') + ' (see screenshot to confirm it is painted)');
+  }
+  function testVideo(cb) {
+    overlayCheck();
+    playOne('demo-provider film (http, redirect)', FILM, 15000, function () {
+      playOne('MP4 H.264+AAC, Range requests', SAMPLES + 'sample.mp4', 10000, function () {
+        playOne('MP4 H.264+EAC3 5.1', SAMPLES + 'eac3.mp4', 10000, function () {
+          playOne('HLS m3u8', SAMPLES + 'hls/index.m3u8', 12000, function () {
+            playOne('MPEG-TS over http', SAMPLES + 'sample.ts', 12000, function () {
+              window.__done.video = true; if (cb) { cb(); }
+            });
+          });
+        });
+      });
+    });
+  }
+  function testCodecs() {
+    var types = [
+      'video/mp4; codecs="avc1.640028"', 'video/mp4; codecs="hvc1.1.6.L120.90"', 'video/mp4; codecs="hev1.1.6.L150.90"', 'video/mp4; codecs="av01.0.08M.08"', 'video/mp4; codecs="dvh1.05.06"',
+      'video/webm; codecs="vp8"', 'video/webm; codecs="vp9"', 'video/mp2t', 'video/mp2t; codecs="avc1.640028,mp4a.40.2"', 'video/x-matroska', 'video/x-matroska; codecs="avc1.640028,mp4a.40.2"',
+      'application/vnd.apple.mpegurl', 'application/x-mpegURL', 'application/dash+xml',
+      'audio/mp4; codecs="mp4a.40.2"', 'audio/mpeg', 'audio/mp4; codecs="ac-3"', 'audio/mp4; codecs="ec-3"', 'audio/ac3', 'audio/eac3', 'audio/mp4; codecs="dtsc"', 'audio/mp4; codecs="dtse"', 'audio/mp4; codecs="dtsh"', 'audio/webm; codecs="opus"', 'audio/ogg; codecs="vorbis"', 'audio/flac'
+    ], out = [], i, el = document.createElement('video');
+    for (i = 0; i < types.length; i++) {
+      var c = safe(function () { return el.canPlayType(types[i]) || 'no'; }, 'error');
+      var m = (window.MediaSource && MediaSource.isTypeSupported) ? (MediaSource.isTypeSupported(types[i]) ? 'MSE yes' : 'MSE no') : 'MSE n/a';
+      out.push(c + '   ' + m + '   ' + types[i]);
+    }
+    var cols = [], j; for (j = 0; j < out.length; j += 2) { cols.push(out[j] + (out[j + 1] ? '    |    ' + out[j + 1] : '')); }
+    put('e canPlayType (+ MediaSource)', '\n' + cols.join('\n'));
+    put('e tracks API', 'audioTracks ' + (('audioTracks' in el) ? 'present' : 'missing') + ', textTracks ' + (('textTracks' in el) ? 'present' : 'missing') + ', videoTracks ' + (('videoTracks' in el) ? 'present' : 'missing') + ', MediaSource ' + (window.MediaSource ? 'yes' : 'no') + ', ManagedMediaSource ' + (window.ManagedMediaSource ? 'yes' : 'no'));
+    window.__done.codecs = true;
+  }
+
+  function runAll() {
+    testProvider(function () { testHttps(function () { testStorage(function () { testCodecs(); testVideo(function () { window.__done.all = true; }); }); }); });
+  }
+
+  // ---- wiring
+  var ids = { b1: 'provider', b2: 'https', b3: 'storage', b4: 'video', b5: 'codecs', b0: 'all' };
+  Object.keys(ids).forEach(function (id) { $(id).addEventListener('click', function () { runNamed(ids[id]); }, false); });
+  document.addEventListener('webOSRelaunch', function (e) { put('relaunch', 'webOSRelaunch event, params ' + safe(function () { return JSON.stringify(e.detail); }, '-')); info(); }, false);
+  document.addEventListener('visibilitychange', function () { put('visibility', document.visibilityState); }, false);
+  window.addEventListener('load', function () {
+    info(); buildGrid();
+    var auto = /[?&]auto=1/.test(location.search) || /auto/.test(launchParams());
+    if (auto) { runAll(); }
+  }, false);
+}());
+</script>
+</body>
+</html>

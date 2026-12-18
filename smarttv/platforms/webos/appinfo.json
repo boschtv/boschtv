@@ -1,0 +1,20 @@
+{
+  "id": "nl.boschtv.tv",
+  "version": "2.31.0",
+  "vendor": "BoschTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "BoschTV",
+  "appDescription": "Your own IPTV provider on the big screen",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "iconColor": "#11103C",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "handlesRelaunch": true,
+  "transparent": false,
+  "enablePigScreenSaver": true,
+  "requiredMemory": 400,
+  "requiredACG": []
+}

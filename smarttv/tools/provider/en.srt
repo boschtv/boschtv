@@ -1,0 +1,89 @@
+1
+00:00:02,000 --> 00:00:08,000
+A plain line of subtitles
+
+2
+00:00:10,000 --> 00:00:16,000
+The first line of two
+and the second line below it
+
+3
+00:00:18,000 --> 00:00:24,000
+This is one long line of subtitles that the player has to break by itself because it does not fit on a single line of the screen at this size
+
+4
+00:00:26,000 --> 00:00:32,000
+<i>Italic words</i>, <b>bold words</b> and <u>underlined words</u>
+
+5
+00:00:34,000 --> 00:00:40,000
+<font color="#ffff00">Yellow words</font> and white words
+
+6
+00:00:42,000 --> 00:00:48,000
+{\an8}A line at the top of the picture
+
+7
+00:00:50,000 --> 00:00:56,000
+- Who is there?
+- Nobody.
+
+8
+00:01:02,000 --> 00:01:08,000
+A plain line of subtitles
+
+9
+00:01:10,000 --> 00:01:16,000
+The first line of two
+and the second line below it
+
+10
+00:01:18,000 --> 00:01:24,000
+This is one long line of subtitles that the player has to break by itself because it does not fit on a single line of the screen at this size
+
+11
+00:01:26,000 --> 00:01:32,000
+<i>Italic words</i>, <b>bold words</b> and <u>underlined words</u>
+
+12
+00:01:34,000 --> 00:01:40,000
+<font color="#ffff00">Yellow words</font> and white words
+
+13
+00:01:42,000 --> 00:01:48,000
+{\an8}A line at the top of the picture
+
+14
+00:01:50,000 --> 00:01:56,000
+- Who is there?
+- Nobody.
+
+15
+00:02:02,000 --> 00:02:08,000
+A plain line of subtitles
+
+16
+00:02:10,000 --> 00:02:16,000
+The first line of two
+and the second line below it
+
+17
+00:02:18,000 --> 00:02:24,000
+This is one long line of subtitles that the player has to break by itself because it does not fit on a single line of the screen at this size
+
+18
+00:02:26,000 --> 00:02:32,000
+<i>Italic words</i>, <b>bold words</b> and <u>underlined words</u>
+
+19
+00:02:34,000 --> 00:02:40,000
+<font color="#ffff00">Yellow words</font> and white words
+
+20
+00:02:42,000 --> 00:02:48,000
+{\an8}A line at the top of the picture
+
+21
+00:02:50,000 --> 00:02:56,000
+- Who is there?
+- Nobody.

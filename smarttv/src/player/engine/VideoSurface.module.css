@@ -1,0 +1,7 @@
+/* The box the picture is drawn in. The screen places it; the engine fills it. */
+
+.surface {
+  position: absolute;
+  overflow: hidden;
+  background: #000;
+}

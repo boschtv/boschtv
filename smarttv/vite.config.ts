@@ -1,0 +1,91 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import legacy from '@vitejs/plugin-legacy'
+import react from '@vitejs/plugin-react'
+import autoprefixer from 'autoprefixer'
+import { defineConfig } from 'vitest/config'
+import { devProxy } from './scripts/dev-proxy.mjs'
+import { dpUnits } from './scripts/postcss-dp.mjs'
+import { androidLines } from './scripts/postcss-lines.mjs'
+import { fontWeights } from './scripts/postcss-weight.mjs'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const repo = fileURLToPath(new URL('..', import.meta.url))
+
+/** Reads a .properties file, the format of the Android build's own settings. */
+function properties(path: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!existsSync(path)) return out
+  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
+    const at = line.indexOf('=')
+    if (at > 0 && !line.trimStart().startsWith('#')) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+  }
+  return out
+}
+
+const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa']
+const platform = process.env.PLATFORM ?? 'web'
+if (!PLATFORMS.includes(platform)) throw new Error(`PLATFORM must be one of ${PLATFORMS.join(', ')}, not "${platform}"`)
+
+// One version for every platform: the Android app's.
+const version = properties(repo + 'version.properties')
+// Keys come from the environment or from the git-ignored local.properties, as in the Android build.
+const local = properties(repo + 'local.properties')
+const secret = (env: string, key: string) => process.env[env] ?? local[key] ?? ''
+
+// OUT_DIR and PORT let two people (or two test runs) build and serve side by side without
+// overwriting each other's dist/web.
+const outDir = process.env.OUT_DIR ?? `dist/${platform}`
+const previewPort = Number(process.env.PORT ?? 5184)
+// The old-browser lab (tools/engines) reaches this Mac under this name from inside Docker.
+const allowedHosts = ['host.docker.internal']
+// Text in fonts made for each size, as wide as on Android (scripts/gen/fonts.mjs). TEXT_GRID=0: as before.
+const textGrid = process.env.TEXT_GRID !== '0'
+
+export default defineConfig({
+  // Relative addresses: a TV opens the app from its own files, not from a web server.
+  base: './',
+  define: {
+    __PLATFORM__: JSON.stringify(platform),
+    __VERSION_NAME__: JSON.stringify(version.versionName ?? '0.0.0'),
+    __VERSION_CODE__: JSON.stringify(Number(version.versionCode ?? 0)),
+    __TMDB_TOKEN__: JSON.stringify(secret('TMDB_TOKEN', 'tmdb.token')),
+    __OPENSUBTITLES_KEY__: JSON.stringify(secret('OPENSUBTITLES_API_KEY', 'opensubtitles.apiKey')),
+    __TEXT_GRID__: JSON.stringify(textGrid),
+  },
+  plugins: [
+    react(),
+    // 2018 TVs run Chromium 53. The build is translated for it and written as classic scripts,
+    // because a TV loads the app from file:// where module scripts do not load.
+    legacy({ targets: ['chrome >= 53'], renderModernChunks: false }),
+    devProxy(),
+  ],
+  css: {
+    modules: {
+      // Home.module.css + .tile -> Home_tile_x1Yz: readable in the inspector, unique per file.
+      generateScopedName(local: string, file: string) {
+        const name = basename(file.split('?')[0]!).replace(/\.module\.\w+$/, '')
+        const hash = createHash('md5').update(relative(here, file.split('?')[0]!)).digest('hex').slice(0, 4)
+        return `${name}_${local}_${hash}`
+      },
+    },
+    postcss: { plugins: [fontWeights({ grid: textGrid }), androidLines(), dpUnits(), autoprefixer()] },
+  },
+  build: {
+    outDir,
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    sourcemap: false,
+    chunkSizeWarningLimit: 4000,
+  },
+  server: { host: '127.0.0.1', port: 5183, allowedHosts },
+  preview: { host: '127.0.0.1', port: previewPort, allowedHosts },
+  test: {
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+    environment: 'node',
+    restoreMocks: true,
+    css: { modules: { classNameStrategy: 'non-scoped' } },
+  },
+})

@@ -1,0 +1,77 @@
+import 'fake-indexeddb/auto'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { IDBFactory } from 'fake-indexeddb'
+import { Scope } from '../kit/scope'
+import { Texts } from '../ui/Texts'
+import { ProfileEntity, UserDatabase } from './db/UserDatabase'
+import { MemoryStorage, Prefs } from './Prefs'
+import { Profiles } from './Profiles'
+
+beforeAll(() => Texts.init('en'))
+const tick = () => new Promise((r) => setTimeout(r, 5))
+
+async function make() {
+  ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
+  const db = await UserDatabase.create()
+  const prefs = new Prefs(new MemoryStorage())
+  const profiles = new Profiles(db, prefs, new Scope())
+  await tick()
+  return { db, prefs, profiles }
+}
+
+describe('Profiles', () => {
+  it('always has a first profile, made on a first start', async () => {
+    const { profiles } = await make()
+    expect(profiles.all.value.map((p) => [p.id, p.name])).toEqual([[1, 'Me']])
+    expect((await profiles.id())).toBe(1)
+    expect(profiles.active.value!.id).toBe(1)
+  })
+
+  it('does not add a first profile when there already is one', async () => {
+    ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
+    const db = await UserDatabase.create()
+    await db.profiles().insert(ProfileEntity({ id: 4, name: 'Mine', avatar: 'x', color: 1 }))
+    const profiles = new Profiles(db, new Prefs(new MemoryStorage()), new Scope())
+    await tick()
+    expect(profiles.all.value.map((p) => p.id)).toEqual([4])
+  })
+
+  it('saves, trims the name to 20 characters, selects and falls back to the first when the chosen one is gone', async () => {
+    const { profiles } = await make()
+    const id = await profiles.save(ProfileEntity({ name: '  ' + 'x'.repeat(30) + '  ', avatar: 'y', color: 2 }))
+    expect(id).toBe(2)
+    expect(profiles.all.value[1].name).toBe('x'.repeat(20))
+    await profiles.select(2)
+    expect(profiles.active.value!.id).toBe(2)
+    await profiles.save({ ...profiles.all.value[1], name: 'Kid', kids: true })
+    expect(profiles.active.value!.kids).toBe(true)
+    await profiles.delete(2)
+    expect(profiles.active.value!.id).toBe(1) // 2 is gone: the first one
+  })
+
+  it('removes everything a profile made, and never the last profile', async () => {
+    const { profiles, db } = await make()
+    const kid = await profiles.save(ProfileEntity({ name: 'Kid', avatar: 'k', color: 0 }))
+    const lib = db.library()
+    await lib.addToList({ profileId: kid, titleKey: 'a', addedAt: 1 })
+    await lib.rate({ profileId: kid, titleKey: 'a', liked: true, at: 1 })
+    await lib.hide({ profileId: kid, titleKey: 'a', at: 1 })
+    await lib.addFavorite({ profileId: kid, channel: 'c', epgId: null, addedAt: 1 })
+    await lib.addToList({ profileId: 1, titleKey: 'keep', addedAt: 1 })
+    await profiles.delete(kid)
+    expect(await lib.myList(kid)).toEqual([])
+    expect(await lib.ratings(kid)).toEqual([])
+    expect(await lib.hidden(kid)).toEqual([])
+    expect(await lib.favorites(kid)).toEqual([])
+    expect(await lib.myList(1)).toEqual(['keep'])
+    await profiles.delete(1) // the last one cannot go
+    expect(await profiles.ids()).toEqual([1])
+  })
+
+  it('waits for the first profile on a cold start', async () => {
+    ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
+    const db = await UserDatabase.create()
+    const profiles = new Profiles(db, new Prefs(new MemoryStorage()), new Scope())
+    expect(await profiles.id()).toBe(1)
+  })
+})

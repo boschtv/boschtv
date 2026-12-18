@@ -1,0 +1,2750 @@
+[
+  {
+    "fn": "TrackList.distinct",
+    "args": [
+      ["", ""]
+    ],
+    "result": ["", " 2"]
+  },
+  {
+    "fn": "TrackList.distinct",
+    "args": [
+      ["English", "English", "Dutch", "English"]
+    ],
+    "result": ["English", "English 2", "Dutch", "English 3"]
+  },
+  {
+    "fn": "TrackList.distinct",
+    "args": [
+      ["a", "a 2", "a", "a"]
+    ],
+    "result": ["a", "a 2", "a 2", "a 3"]
+  },
+  {
+    "fn": "TrackList.distinct",
+    "args": [
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        }
+      ],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        }
+      ],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": [0, 1, 2, 3, 6, 7]
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": [0, 3, 6, 7]
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": [0, 3, 6, 7]
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.folded",
+    "args": [
+      [],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": [""],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Deaf-cc"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Doven"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Dutch (Forced)"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Dutch"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["English (CC)"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["English [SDH]"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["FORCÉ"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Forced-Dutch"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Forcé"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Forcée"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Foreign"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["HARD OF HEARING"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Hörgeschädigte"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Hörgeschädigten"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["Slechthorenden"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["cc"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["forced_nl"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["forcéd"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["forcés"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["forzados"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["occ"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": ["x forced"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.forced",
+    "args": [null],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": [""],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Deaf-cc"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Doven"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Dutch (Forced)"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Dutch"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["English (CC)"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["English [SDH]"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["FORCÉ"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Forced-Dutch"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Forcé"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Forcée"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Foreign"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["HARD OF HEARING"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Hörgeschädigte"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Hörgeschädigten"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["Slechthorenden"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["cc"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["forced_nl"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["forcéd"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["forcés"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["forzados"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["occ"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": ["x forced"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.hearingImpaired",
+    "args": [null],
+    "result": false
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": [0, 1]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": [0, 1]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["ja"]
+    ],
+    "result": [0, 1]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": [0, 1]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": null
+        }
+      ],
+      []
+    ],
+    "result": [0, 1]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": [0, 1, 2]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": [2, 0, 1]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["ja"]
+    ],
+    "result": [0, 1, 2]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": [0, 1, 2]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "NL",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "Nl-be",
+          "name": "x"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en-US",
+          "name": null
+        }
+      ],
+      []
+    ],
+    "result": [0, 1, 2]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["", "nl"]
+    ],
+    "result": [5, 4, 0, 1, 2, 3, 6, 7]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["en", "nl"]
+    ],
+    "result": [2, 1, 5, 4, 0, 3, 6, 7]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["ja"]
+    ],
+    "result": [0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      ["nl", "en"]
+    ],
+    "result": [5, 4, 2, 1, 0, 3, 6, 7]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "ar",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": true,
+          "language": "en",
+          "name": "English [SDH]"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "en",
+          "name": "English"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "de",
+          "name": null
+        },
+        {
+          "forced": true,
+          "hearingImpaired": false,
+          "language": "nl-NL",
+          "name": "Dutch (Forced)"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "nl",
+          "name": "Dutch"
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": "fr",
+          "name": null
+        },
+        {
+          "forced": false,
+          "hearingImpaired": false,
+          "language": null,
+          "name": "Commentary"
+        }
+      ],
+      []
+    ],
+    "result": [0, 1, 2, 3, 4, 5, 6, 7]
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [],
+      ["", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [],
+      ["en", "nl"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [],
+      ["ja"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [],
+      ["nl", "en"]
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.order",
+    "args": [
+      [],
+      []
+    ],
+    "result": []
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "",
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "",
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "",
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "",
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "",
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "NL",
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "NL",
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "NL",
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "NL",
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "NL",
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "Nl-be",
+        "name": "x"
+      },
+      ["", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "Nl-be",
+        "name": "x"
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "Nl-be",
+        "name": "x"
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "Nl-be",
+        "name": "x"
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "Nl-be",
+        "name": "x"
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "ar",
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "ar",
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "ar",
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "ar",
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "ar",
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "de",
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "de",
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "de",
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "de",
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "de",
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en",
+        "name": "English"
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en",
+        "name": "English"
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en",
+        "name": "English"
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en",
+        "name": "English"
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en",
+        "name": "English"
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en-US",
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en-US",
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en-US",
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en-US",
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "en-US",
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "fr",
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "fr",
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "fr",
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "fr",
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "fr",
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "nl",
+        "name": "Dutch"
+      },
+      ["", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "nl",
+        "name": "Dutch"
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "nl",
+        "name": "Dutch"
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "nl",
+        "name": "Dutch"
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": "nl",
+        "name": "Dutch"
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": "Commentary"
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": "Commentary"
+      },
+      ["en", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": "Commentary"
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": "Commentary"
+      },
+      ["nl", "en"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": "Commentary"
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": null
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": null
+      },
+      ["en", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": null
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": null
+      },
+      ["nl", "en"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": false,
+        "language": null,
+        "name": null
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": true,
+        "language": "en",
+        "name": "English [SDH]"
+      },
+      ["", "nl"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": true,
+        "language": "en",
+        "name": "English [SDH]"
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": true,
+        "language": "en",
+        "name": "English [SDH]"
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": true,
+        "language": "en",
+        "name": "English [SDH]"
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": false,
+        "hearingImpaired": true,
+        "language": "en",
+        "name": "English [SDH]"
+      },
+      []
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": true,
+        "hearingImpaired": false,
+        "language": "nl-NL",
+        "name": "Dutch (Forced)"
+      },
+      ["", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": true,
+        "hearingImpaired": false,
+        "language": "nl-NL",
+        "name": "Dutch (Forced)"
+      },
+      ["en", "nl"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": true,
+        "hearingImpaired": false,
+        "language": "nl-NL",
+        "name": "Dutch (Forced)"
+      },
+      ["ja"]
+    ],
+    "result": false
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": true,
+        "hearingImpaired": false,
+        "language": "nl-NL",
+        "name": "Dutch (Forced)"
+      },
+      ["nl", "en"]
+    ],
+    "result": true
+  },
+  {
+    "fn": "TrackList.wanted",
+    "args": [
+      {
+        "forced": true,
+        "hearingImpaired": false,
+        "language": "nl-NL",
+        "name": "Dutch (Forced)"
+      },
+      []
+    ],
+    "result": false
+  }
+]
