@@ -15,21 +15,27 @@ BoschTV is a player. It has no channels, films or series. You need your own IPTV
 ## How this works, in short
 
 LG lets you put your own apps on your TV through its free **Developer Mode** app. It is meant for
-app makers, but anyone with a free LG developer account can use it. You build the BoschTV package on
-your computer and send it to the TV over your home network.
+app makers, but anyone with a free LG developer account can use it. There is no LG setting like
+Google TV's "unknown sources": an app gets onto an LG TV only from LG's app store or from a computer
+through Developer Mode. So you need a computer **once**.
 
-Every release of the project carries a ready-made LG package, `boschtv-lg.ipk`. You download it
-(Part 2) and send it to the TV with LG's own command-line tools (Part 3). You can also build the
-package yourself (Part 2, way B; a few commands that you copy and paste). A ready-made file only saves
-you the build: it has not been tried on a real TV either.
+There are two ways. Pick the first one unless you like typing commands.
+
+- **The easy way (clicks, no commands):** a free program, **webOS Dev Manager**, puts the
+  **Homebrew Channel** on the TV. That is a small app store for apps outside LG's store. You add
+  BoschTV's list to it once, and from then on you install and update BoschTV **on the TV, with the
+  remote**, much like Downloader on Google TV. See "The easy way" below.
+- **The command-line way:** you send the `boschtv-lg.ipk` file to the TV with LG's own tools
+  (Parts 1 to 4 further down).
+
+Both are community or developer tools, not LG's app store. Both need Developer Mode, and Developer
+Mode has to be extended now and then (see "Keep it working").
 
 ## Questions people ask first
 
-**Do I need a computer every time?** For installing and for every update: yes. LG's tools run on a
-computer and talk to the TV over the network. Watching does not need the computer.
-Some people use **webOS Dev Manager** (a free desktop program from the "webOS Homebrew" community,
-for Windows, macOS and Linux) instead of typing commands. It is not made by LG, and it was not tried
-here.
+**Do I need a computer every time?** The easy way: only once, to put Homebrew Channel on the TV.
+After that you install and update BoschTV on the TV. The command-line way: for installing and for
+every update. Watching never needs the computer.
 
 **What happens when the Developer Mode session ends?** Developer Mode is switched off and LG
 removes the apps you installed with it, BoschTV included. Your login and list in it are gone too.
@@ -42,6 +48,87 @@ and that you need one account per TV.
 
 **How old may my TV be?** The app is built for webOS 4 and newer (LG TVs from 2018 on). LG's
 Developer Mode app needs webOS 3 or newer. None of these years has been tried on a real TV.
+
+## The easy way: Dev Manager and Homebrew Channel
+
+**[Not tried on a real TV yet]** for every step in this section. webOS Dev Manager and Homebrew
+Channel are made by the "webOS Homebrew" community, not by LG and not by this project. The screen
+names below come from their published pages and source code; your version may word them a little
+differently.
+
+What you need: the TV, a computer (Windows 10 or newer, macOS or Linux) on the same home network,
+a free LG developer account, your IPTV login, and about 30 minutes. No Node.js and no terminal.
+
+### Step 1: switch on Developer Mode on the TV
+
+Do [Part 1](#part-1-switch-on-developer-mode-on-the-tv) below (about 10 minutes). Keep the Developer
+Mode app open afterwards, with **Key Server** on, and keep the TV's **IP address** and the
+6-character **passphrase** at hand.
+
+### Step 2: connect webOS Dev Manager to the TV
+
+1. On the computer, download webOS Dev Manager from
+   https://github.com/webosbrew/dev-manager-desktop/releases/latest (under **Assets**):
+   - Windows: the file ending in `_x64_en-US.msi`
+   - Mac: the file ending in `_universal.dmg`
+   - Linux: the `.deb` (Ubuntu, Debian) or the `.AppImage` (other Linux)
+2. Install it and open it. On a Mac, if it will not open the first time, right-click it in
+   **Applications** and choose **Open**.
+3. Add your TV: give it a name (anything, like `Living room`), the TV's **IP address**, and the
+   **passphrase** from the Developer Mode app. If it asks for more, the port is `9922` and the user
+   is `prisoner`; these are the same for every LG TV.
+4. Dev Manager now shows your TV and its apps.
+
+### Step 3: put Homebrew Channel on the TV
+
+In Dev Manager, open the list of apps from the webOS Homebrew repository, find **Homebrew Channel**
+and install it. It appears in the TV's app row.
+
+(You can also skip Homebrew Channel: download `boschtv-lg.ipk` from
+https://github.com/boschtv/boschtv/releases/latest/download/boschtv-lg.ipk and install that file
+with Dev Manager's install button. Updates then also need the computer.)
+
+### Step 4: add BoschTV's list and install BoschTV, on the TV
+
+1. On the TV, open **Homebrew Channel**.
+2. Open its **Settings**, choose **Add repository**, and type this address with the remote
+   (it is long; type it carefully, everything in lower case):
+
+   ```
+   https://raw.githubusercontent.com/boschtv/boschtv/main/docs/install/lg.json
+   ```
+
+   Then press **Add repository**.
+3. Go back to the list of apps. **BoschTV** is now in it. Open it and press **Install**.
+4. Open BoschTV from the TV's app row and log in (Part 4 below).
+
+Typing the address with the remote is the slowest part. If you have the command-line tools set up
+(Part 3, steps 1 and 2), this opens Homebrew Channel with the address already filled in:
+
+```sh
+ares-launch --device mytv org.webosbrew.hbchannel -p '{"launchMode":"addRepository","url":"https://raw.githubusercontent.com/boschtv/boschtv/main/docs/install/lg.json"}'
+```
+
+### Updates, the easy way
+
+Open **Homebrew Channel** on the TV and open **BoschTV**. When there is a newer version the button
+says **Update**. Press it. No computer needed. (A new version shows up there shortly after it is
+released.)
+
+### What can go wrong
+
+- *Dev Manager cannot connect:* check the IP address and passphrase, that the computer and TV are on
+  the same network, and that **Key Server** is on in the Developer Mode app.
+- *"An error occured while downloading some repositories":* the address was mistyped. In Homebrew
+  Channel's Settings, select the wrong address to remove it, and add it again.
+- *BoschTV is not in the list:* go back to the list once more, or close Homebrew Channel and open it
+  again.
+- *Everything is gone after a few weeks:* the Developer Mode session ran out. See "Keep it working".
+
+## The command-line way
+
+The rest of this guide is the way with LG's own command-line tools. Part 1 (Developer Mode) and
+Part 4 (log in) are the same for the easy way.
 
 ## What you need
 
@@ -230,12 +317,16 @@ What can go wrong:
   network connection. The result is the same as above.
 - **One account, one TV:** signing in to the Developer Mode app on another TV ends the session on
   the first one.
-- Some community tools renew the session on a schedule (webOS Dev Manager can make a script for
-  it). They are not LG's and were not tried here.
+- webOS Dev Manager can make a script that renews the session on a schedule (its README calls it
+  "Scheduled Developer Mode renewal"; the script needs `curl`, `jq` and `ssh`, so it is for
+  computers that are on all the time). It is not LG's and was not tried here.
+- When the session has run out, Homebrew Channel is gone too. Do the easy way again from Step 1;
+  BoschTV's list then has to be added again.
 
 ## Update
 
-There is no automatic update on LG. To get a new version:
+The easy way: open Homebrew Channel on the TV and press **Update** on BoschTV (see "Updates, the
+easy way"). The command-line way:
 
 1. Get the newer package: download `boschtv-lg.ipk` again (Part 2, way A; the link always gives
    the newest release), or download the newer source code and build again (Part 2, way B).
@@ -288,6 +379,10 @@ Read on 2026-12-18:
 - LG sample documentation on web storage (data deleted on update or removal):
   https://github.com/webOS-TV-app-samples/WebStorage (from the earlier research in
   `smarttv/platforms/webos/README.md`; not re-read today)
-- webOS Dev Manager (community, not LG): https://github.com/webosbrew/dev-manager-desktop
+- webOS Dev Manager (community, not LG), README and release v1.99.21 (download files per system,
+  "Scheduled Developer Mode renewal"): https://github.com/webosbrew/dev-manager-desktop
+- Homebrew Channel (community, not LG), README and source code of version 0.8.0 (Settings, "Add
+  repository", the `addRepository` launch, the list format it reads, "Install" and "Update"):
+  https://github.com/webosbrew/webos-homebrew-channel
 - The local help of LG's tools 3.2.6 (`ares-install --help`, `ares-setup-device --help`,
   `ares-launch --help`), read on this Mac.
