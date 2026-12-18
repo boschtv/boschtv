@@ -20,7 +20,8 @@
 # version: boschtv-lg.ipk, boschtv-samsung.wgt (not signed: a Samsung TV takes only what its owner signed
 # for it) and boschtv-vidaa.zip. Their names never change, so
 #   https://github.com/<repo>/releases/latest/download/boschtv-lg.ipk
-# is always the newest one; docs/install/ links to them. They need Node.js and, for the fonts, Python with
+# is always the newest one; docs/install/ links to them.
+# It also writes docs/install/lg.json, the app list LG's Homebrew Channel reads (tools/lg-homebrew.py). They need Node.js and, for the fonts, Python with
 # fonttools and brotli (smarttv/README.md). Nothing is published when their checks or builds fail.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -79,7 +80,7 @@ echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/
 
 # The other TVs. Checked like the Android app is (its unit tests ran above), then one package per TV.
 TVS=()
-rm -f dist/boschtv-lg.ipk dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
+rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
 if [ -z "$ONLY" ]; then
     echo "Building the LG, Samsung and VIDAA packages…"
     # Node on a Mac does not always know the system's certificates; npm then cannot download anything.
@@ -91,6 +92,10 @@ if [ -z "$ONLY" ]; then
     # The old-TV check comes last: it then reads the built code too.
     (cd smarttv && npm run gen && npm run typecheck && npm test && npm run package -- release && npm run lint)
     for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
+    # The list LG's Homebrew Channel reads (docs/install/lg.md): commit docs/install/lg.json with
+    # version.properties, then TVs that added the list offer this version.
+    python3 tools/lg-homebrew.py "$NAME" dist/boschtv-lg.ipk "$REPO"
+    TVS+=("dist/boschtv-lg.manifest.json")
     echo "dist/ ready: $(for f in "${TVS[@]}"; do printf '%s (%s) ' "${f#dist/}" "$(du -h "$f" | cut -f1)"; done)"
 else
     echo "Leaving the LG, Samsung and VIDAA packages out of this release (--android-only)."
@@ -110,3 +115,4 @@ if [ -z "$ONLY" ]; then BODY="$BODY
 The other files are for the app's own updates."; fi
 gh release create "v$NAME" dist/boschtv.apk dist/boschtv-*.dm dist/update.json ${TVS[@]+"${TVS[@]}"} --repo "$REPO" --title "BoschTV $NAME" --notes "$BODY"
 echo "Published. Installed copies offer $NAME within a few hours, or right away via Settings > Check for updates."
+if [ -z "$ONLY" ]; then echo "Commit docs/install/lg.json (with version.properties): LG TVs with the Homebrew Channel list offer $NAME once it is on main."; fi

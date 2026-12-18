@@ -17,20 +17,23 @@ BoschTV is a player. It has no channels, films or series. You need your own IPTV
 ## How this works, in short
 
 Samsung lets app makers put their own apps on a TV in **Developer mode**. Anyone with a free
-Samsung account can do it, but it takes more work than on LG:
+Samsung account can do it. Samsung TVs have no setting like Google TV's "unknown sources", so an app
+from outside Samsung's store always comes in through Developer mode, from another device on your
+home network.
 
-- You need Samsung's free developer tool, **Tizen Studio**, on your computer.
-- The app must be **signed** (sealed with a digital certificate) with a certificate that names
-  **your TV**. Each Samsung TV has its own ID number, the **DUID** (Unique Device ID). Samsung's
-  certificate lists the DUIDs it is valid for, and a TV refuses an app whose certificate does not
-  list its own DUID.
+The app must be **signed** (sealed with a digital certificate) for **your TV**. Each Samsung TV has
+its own ID number, the **DUID** (Unique Device ID), and a TV refuses an app whose certificate does not
+list its own DUID. That is why the ready-made Samsung file, `boschtv-samsung.wgt`, is **not signed**:
+a package signed for one TV does not install on another.
 
-That is why the ready-made Samsung file is **not signed**: a package signed for one TV does not
-install on another. Every release of the project carries `boschtv-samsung.wgt`; you download it and
-sign it yourself, for your own TV, with your own certificate (Part 4). You do not need Node.js or
-the source code for that, but you do need Tizen Studio. You can also build and sign the package
-yourself (Part 4, way B). A ready-made file only saves you the build: it has not been tried on a
-real TV either.
+There are two ways. Pick the first one unless you like typing commands.
+
+- **The easy way (clicks, no commands):** the free program **Apps2Samsung** finds the TV, makes the
+  certificate after one Samsung sign-in, signs `boschtv-samsung.wgt` and installs it. It runs on a
+  computer, and also on an **Android phone or iPhone**, so you may not need a computer at all.
+  See "The easy way" below.
+- **The command-line way:** Samsung's own developer tool, **Tizen Studio**, on a computer
+  (Parts 1 to 6 further down). One to two hours the first time.
 
 ## Questions people ask first
 
@@ -49,12 +52,65 @@ every time the TV is fully switched off. **[Not tried on a real TV yet]**
 how long a TV certificate lasts. After it expires you make a new one and install again. Whether an
 app already on the TV stops working at that moment is not known.
 
-**Are there easier installers?** Yes, made by the community, not by Samsung. **Apps2Samsung**
-(for Windows, macOS, Linux, Android and iPhone; earlier known for installing Jellyfin) says it finds
-the TV, makes the certificate after a Samsung sign-in, and can install your own `.wgt` file. Docker
-images such as `nbubash/tizen-wgt-install` do the same from a command line. None of them was run
-here. They still need Developer mode, your TV's IP address and a certificate, and the same limits
-apply.
+**Are there easier installers?** Yes: Apps2Samsung, below ("The easy way"). It is made by the
+community, not by Samsung, and was not tried here. Docker images such as
+`nbubash/tizen-wgt-install` do the same from a command line. They all still need Developer mode,
+and the same limits apply.
+
+## The easy way: Apps2Samsung
+
+**[Not tried on a real TV yet]** for every step in this section. Apps2Samsung is made by the
+community, not by Samsung and not by this project. The screen names below come from its published
+pages (version 3.3.1); your version may word them a little differently.
+
+What you need: the TV (2019 or newer for BoschTV), a computer (Windows, macOS or Linux) **or** an
+Android phone or iPhone on the same home network, a free Samsung account
+(https://account.samsung.com), your IPTV login, and about 30 minutes.
+
+### Step 1: get Apps2Samsung and the BoschTV file
+
+1. Download Apps2Samsung from https://github.com/Apps2Samsung/Apps2Samsung/releases/latest (under
+   **Assets**, the file for your computer; for a phone, the project's front page says where to get
+   it). Take
+   the version marked stable, not the beta.
+2. Download `boschtv-samsung.wgt` on the **same** device:
+   https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt
+3. Find this device's own **IP address** (on a computer: the network settings; on a phone: Settings,
+   Wi-Fi, tap your network). You type it on the TV in Step 2.
+
+### Step 2: switch on Developer mode on the TV
+
+Do [Part 2](#part-2-switch-on-developer-mode-on-the-tv) below. Where it asks for your computer's IP
+address, type the IP address of the device that runs Apps2Samsung (Step 1, item 3). Restart the TV
+as described there.
+
+### Step 3: install BoschTV
+
+1. Open Apps2Samsung and pick your TV. If the TV is not ready (Developer mode off, the wrong IP
+   address on the TV, a restart still needed), Apps2Samsung says what is wrong.
+2. Choose to install **a file of your own** (not one from its catalog) and pick the downloaded
+   `boschtv-samsung.wgt`. Press **Install**.
+3. The first time, Apps2Samsung asks you to sign in to Samsung once. It uses that to make the
+   certificate for your TV, and reuses it for every later install.
+4. Open BoschTV from the TV's Apps panel and log in (Part 6 below).
+
+### Updates, the easy way
+
+Download `boschtv-samsung.wgt` again (the link always gives the newest version) and install it with
+Apps2Samsung the same way. No new sign-in is needed.
+
+### What can go wrong
+
+- *Apps2Samsung does not find the TV:* both must be on the same network, Developer mode must be on,
+  and the IP address typed on the TV must be the one of the device running Apps2Samsung. A phone
+  can get a new IP address now and then; type the new one on the TV.
+- *BoschTV is gone after switching the TV off:* see "Does the app stay on the TV?" above. Install
+  it again with Apps2Samsung; it takes a minute once the certificate exists.
+
+## The command-line way
+
+The rest of this guide is the way with Samsung's own Tizen Studio. Part 2 (Developer mode) and
+Part 6 (log in) are the same for the easy way.
 
 ## What you need
 
@@ -275,7 +331,8 @@ What can go wrong:
 
 ## Update
 
-There is no automatic update on Samsung. To get a new version:
+There is no automatic update on Samsung. The easy way: see "Updates, the easy way" above. The
+command-line way:
 
 1. Get the newer file and sign it again (Part 4), with the **same** profile: download
    `boschtv-samsung.wgt` again (way A; the link always gives the newest release) and sign it, or
@@ -334,7 +391,9 @@ Read on 2026-12-18:
 - Samsung Developers, "Becoming a Seller Office member" (Public Sellers: United States only; from the
   earlier research, not re-read today):
   https://developer.samsung.com/tv-seller-office/guides/membership/becoming-seller-office-member.html
-- Community, not Samsung: Apps2Samsung (https://github.com/Apps2Samsung/Apps2Samsung) and the
+- Community, not Samsung: Apps2Samsung, README, wiki "Quick start" and release v3.3.1 (Windows, macOS,
+  Linux, Android, iPhone; "your own .wgt or .tpk, and press Install"; one Samsung sign-in for the
+  certificate, reused; not for Orsay TVs before 2015) (https://github.com/Apps2Samsung/Apps2Samsung), and the
   Samsung Jellyfin Installer FAQ (Tizen TVs from 2015 on, not Orsay; 12345 under App Settings on
   Tizen 10): https://github.com/Jellyfin2Samsung/Samsung-Jellyfin-Installer/wiki/FAQ
 - The local help of Tizen CLI 2.5.25 (`tizen install --help`, `tizen install-permit --help`), read on
