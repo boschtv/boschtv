@@ -17,6 +17,7 @@ import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import { argb } from '../Theme'
 import css from '../Components.module.css'
+import own from './Cards.module.css'
 import type { AppContainer } from '../../App'
 import { Art, CORNER, sized, Tile, useContainer } from './Basics'
 import type { Card, Service } from './types'
@@ -101,7 +102,7 @@ const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: strin
       focusRing={ownRing ? CORNER : null}
       onLongClick={p.onLongClick ?? (() => CardMenu.open(card, p.menuRow ?? null, me))}
       focus={focus}
-      className={css.poster + (wide ? ' ' + css.widens : '')}
+      className={css.poster + ' ' + own.poster + (wide ? ' ' + css.widens : '')}
       data={{ 'data-wide': urls ? '' : undefined, 'data-key': card.key }}
     >
       <Art url={poster} title={card.title} className={css.posterArt} />

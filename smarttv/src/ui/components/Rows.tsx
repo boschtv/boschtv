@@ -373,8 +373,10 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   }), [ring])
 
   const renderItem = useCallback(
-    (idx: number) => <Slot idx={idx} n={n} ctx={ctx} loops={loops} showNew={showNew} widen={widen} more={more} />,
-    [ctx, n, loops, showNew, widen, more],
+    // [row]: rows built again (a title put on My List moves the ones seen above to the back) draw their new
+    // cards in place; an endless row keeps the remote on its place (Kotlin keys those tiles by position).
+    (idx: number) => <Slot idx={idx} n={n} ctx={ctx} row={row} loops={loops} showNew={showNew} widen={widen} more={more} />,
+    [ctx, n, row, loops, showNew, widen, more],
   )
 
   return (
@@ -410,9 +412,9 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
 })
 
 /** One place in a row. Memoised on its position: a step of the remote does not render it again. */
-const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: RowContext }; loops: boolean; showNew: boolean; widen: boolean; more: boolean }): JSX.Element {
+const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: RowContext }; row: HomeRow; loops: boolean; showNew: boolean; widen: boolean; more: boolean }): JSX.Element {
   const { props, ring } = p.ctx.current
-  const row = props.row
+  const row = p.row
   const style = row.style ?? RowStyle.POSTER
   const i = p.idx % p.n
   const pos = p.idx

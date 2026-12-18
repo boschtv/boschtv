@@ -233,11 +233,17 @@ test('a programme from catch-up plays with the seek bar; Right and Left skip 30 
   expect(real(errors)).toEqual([])
 })
 
-test('2007 shows its problem in plain words', async ({ page }) => {
-  test.setTimeout(60_000)
+test('2007 shows the spinner while it retries, and its problem in plain words after the retries', async ({ page }) => {
+  // As on Android: every attempt asks 13 times in about 10 s with the spinner up (Playback.player's loader
+  // policy, Engine.LoadRetry), then LiveSession.retry() waits 0.9 s, 1.8 s, ... and the seventh failed attempt
+  // says the channel is down: about 90 s (the reference emulator showed no message at 55 s).
+  test.setTimeout(180_000)
   const errors = watch(page)
   await open(page, 'channel=2007')
-  await expect(page.getByTestId('live-problem')).toHaveText(/isn.t working/, { timeout: 45_000 })
+  await expect(page.getByTestId('spinner')).toBeVisible({ timeout: 5_000 })
+  await page.waitForTimeout(45_000)
+  await expect(page.getByTestId('live-problem')).toHaveCount(0)
+  await expect(page.getByTestId('live-problem')).toHaveText(/isn.t working/, { timeout: 90_000 })
   await page.screenshot({ path: `${SHOTS}/2007.png` })
   expect(real(errors)).toEqual([])
 })

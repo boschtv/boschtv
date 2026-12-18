@@ -1,0 +1,8 @@
+/*
+ * PosterCard is Modifier.size(118.dp, 177.dp). Compose gives way to a tight width from the parent: in a
+ * grid cell (GridCells.Adaptive, Genres, Browse, Search) the poster is as wide as its cell, not 118 dp;
+ * its height stays 177 dp. In a row nothing forces a width, so it stays 118 dp.
+ */
+:global([data-cell]) > .poster {
+  width: 100%;
+}

@@ -14,6 +14,12 @@
  * The text is measured when it is first drawn, and again when the text, the style, the width found at a
  * later render, or the fonts that have arrived change. An element with no width (not laid out) is not
  * measured and shows its whole text until it is drawn again.
+ *
+ * In a box that takes its width from its text (an inline-block, a flex item that does not stretch) the cut
+ * text can be another width than the whole one. That is no reason to measure again, so the width is
+ * compared with the one the cut text was first seen in. Such a box is as wide as the room allows once its
+ * last line is cut (Compose makes it as wide as its widest line): give the text a width of its own where
+ * that shows.
  */
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type HTMLAttributes } from 'react'
 import { sortedBy } from './collections'
@@ -104,14 +110,22 @@ export function Lines(props: LinesProps): JSX.Element {
   const key = max + '\n' + (className ?? '') + '\n' + epoch + '\n' + text
   const [found, setFound] = useState<Found>(NOTHING)
   const fresh = found.key === key
+  // The width the element has with what was found drawn in it: -1 until that has been laid out once.
+  const shown = useRef({ of: NOTHING, width: -1 })
 
   useLayoutEffect(() => {
     const el = ref.current
     if (el === null || max <= 1) return
     const width = el.clientWidth
     if (fresh) {
+      if (shown.current.of !== found) {
+        // The first layout with this result drawn. A box that takes its width from its text is another
+        // width now than when the whole text was measured: that is this result's own width, not a change.
+        shown.current = { of: found, width }
+        return
+      }
       // The same text in another width: draw it whole once more and measure again.
-      if (found.width !== width) setFound(NOTHING)
+      if (shown.current.width !== width) setFound(NOTHING)
       return
     }
     if (width === 0) return

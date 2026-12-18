@@ -10,13 +10,23 @@ export default defineConfig({
   timeout: 30_000,
   workers: 1,
   reporter: [['list']],
-  // Serves dist/web with the development proxy, for tests that talk to the demo provider.
-  webServer: {
-    command: 'npx vite preview',
-    url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: true,
-    timeout: 30_000,
-  },
+  webServer: [
+    // Serves dist/web with the development proxy, for tests that talk to the demo provider.
+    {
+      command: 'npx vite preview',
+      url: `http://127.0.0.1:${port}`,
+      reuseExistingServer: true,
+      timeout: 30_000,
+    },
+    // The provider the tests log in to (tools/provider: the demo provider plus the subtitle test film).
+    // Its first start makes its test videos with ffmpeg, which takes a minute or two.
+    {
+      command: 'python3 tools/provider/serve.py 8189',
+      url: 'http://127.0.0.1:8189/player_api.php?username=demo&password=demo',
+      reuseExistingServer: true,
+      timeout: 300_000,
+    },
+  ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     channel: 'chrome',

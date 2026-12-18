@@ -13,6 +13,7 @@
 import { cleanCueText, assTop } from './Cues'
 import {
   EngineFlows,
+  LoadRetry,
   NO_TRACKS,
   TIME_UNSET,
   containerOf,
@@ -194,6 +195,9 @@ export class AvplayEngine implements Engine {
   private textOn: number | null = null
   private cueTimer: ReturnType<typeof setTimeout> | null = null
   private bufferingSince = 0
+  /** Failed opens of this stream in a row: retried as Media3's loader does, buffering meanwhile. */
+  private readonly retry = new LoadRetry()
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(options: AvplayOptions = {}) {
     this.options = options
@@ -272,11 +276,19 @@ export class AvplayEngine implements Engine {
   }
 
   prepare(): void {
+    if (!this.item) return
+    this.retry.reset()
+    this.cancelRetry()
+    this.open(true)
+  }
+
+  /** Opens the item: for a prepare ([fresh]), or again after a failed open (the state stays buffering). */
+  private open(fresh: boolean): void {
     const item = this.item
     if (!item) return
     this.teardown()
     const gen = ++this.gen
-    this.f.reset()
+    if (fresh) this.f.reset()
     this.f.playbackState.value = 'buffering'
     this.lastTime = item.startPositionMs ?? 0
     this.frameArmed = true
@@ -300,16 +312,14 @@ export class AvplayEngine implements Engine {
         if (start >= 1000) av.seekTo(start)
       }
     } catch (e) {
-      this.teardown()
-      this.f.fail(avError(nameOf(e), messageOf(e)))
+      this.fail(avError(nameOf(e), messageOf(e)))
       return
     }
     let done = false
     const timer = setTimeout(() => {
       if (done || gen !== this.gen) return
       done = true
-      this.teardown()
-      this.f.fail(avError('timeout', 'prepare did not answer'))
+      this.fail(avError('timeout', 'prepare did not answer'))
     }, this.options.prepareTimeoutMs ?? (item.live ? 20_000 : 30_000))
     av.prepareAsync(
       () => {
@@ -322,14 +332,15 @@ export class AvplayEngine implements Engine {
         if (done || gen !== this.gen) return
         done = true
         clearTimeout(timer)
-        this.teardown()
-        this.f.fail(avError(err.name, err.message))
+        this.fail(avError(err.name, err.message))
       },
     )
   }
 
   /** READY: the stream is open. Tracks and switches only count from PLAYING when prepared asynchronously (3). */
   private prepared(): void {
+    // The stream got somewhere: a later failure starts counting again (Media3 resets its count then).
+    this.retry.reset()
     this.readDuration()
     this.f.playbackState.value = 'ready'
     if (this.wantPlay) this.startPlaying()
@@ -443,6 +454,7 @@ export class AvplayEngine implements Engine {
   }
 
   stop(): void {
+    this.cancelRetry()
     this.teardown()
     this.gen++
     this.f.reset()
@@ -679,8 +691,26 @@ export class AvplayEngine implements Engine {
   private fail(e: PlayerError): void {
     // An HTTP status from onerrormsg is the better reason: keep it when onerror follows.
     if (this.f.error.value?.kind === 'http' && e.kind !== 'http') return
+    // The same failure told twice (onerrormsg, then onerror): the retry is already on its way.
+    if (this.retryTimer !== null) return
     this.teardown()
-    this.f.fail(e)
+    const wait = this.item ? this.retry.next(e) : null
+    if (wait === null) {
+      this.f.fail(e)
+      return
+    }
+    // Tried again as Media3's loader would (Engine.LoadRetry): ExoPlayer stays buffering all that time.
+    this.f.isPlaying.value = false
+    this.f.playbackState.value = 'buffering'
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      this.open(false)
+    }, wait)
+  }
+
+  private cancelRetry(): void {
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer)
+    this.retryTimer = null
   }
 
   /* ---------- the stream's own subtitles (5.7) ---------- */

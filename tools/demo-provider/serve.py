@@ -101,7 +101,7 @@ def api(q):
     if action == "get_live_categories":
         return [{"category_id": i, "category_name": n, "parent_id": 0} for i, n in channels.CATEGORIES.items()]
     if action == "get_live_streams":
-        return channels.live_streams(BASE[0], q.get("category_id", [None])[0])
+        return channels.live_streams(base(), q.get("category_id", [None])[0])
     if action in ("get_short_epg", "get_simple_data_table"):
         ch = channels.BY_ID.get(int(q.get("stream_id", ["0"])[0] or 0))
         if not ch:
@@ -112,8 +112,16 @@ def api(q):
     return {}
 
 
-# Where the server says it lives (for logo and stream addresses); set from the first request's Host header.
-BASE = [""]
+# Where the server lives as the client of this request sees it (for logo addresses): the request's own Host
+# header. A browser on this computer (127.0.0.1) and an Android emulator (10.0.2.2) then each get addresses
+# they can reach, also when both use the server at the same time. Kept per thread: a request has its own.
+HERE = threading.local()
+
+
+def base():
+    return getattr(HERE, "base", "")
+
+
 STALLS = {}
 LOCK = threading.Lock()
 TS_OPEN = {}      # channel id -> number of .ts connections open now
@@ -146,12 +154,11 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         parts = url.path.strip("/").split("/")
         host = self.headers.get("Host")
-        if host and not BASE[0]:
-            BASE[0] = f"http://{host}"
+        HERE.base = f"http://{host}" if host else ""
         if url.path == "/player_api.php":
             self.send(json.dumps(api(parse_qs(url.query))).encode(), "application/json")
         elif url.path == "/xmltv.php":
-            self.send(channels.xmltv(BASE[0]), "application/xml")
+            self.send(channels.xmltv(base()), "application/xml")
         elif parts[0] == "logo" and len(parts) == 2:
             self.send_file(media.logo_path(parts[1].split(".")[0]), "image/png")
         elif parts[0] == "live" and len(parts) == 4:

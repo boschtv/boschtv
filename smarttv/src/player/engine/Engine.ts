@@ -90,6 +90,56 @@ export function undecodable(e: PlayerError | null): boolean {
   return e !== null && (e.kind === 'decoder' || e.kind === 'format')
 }
 
+/**
+ * Playback.player's `patient` load-error policy, as Media3's Loader applies it to every load of a stream
+ * (the playlist, a piece, an MPEG-TS connection): `DefaultLoadErrorHandlingPolicy(12)` retries a failed
+ * load 12 times before the player reports the error, the first retry at once and every next one after
+ * `min((errorCount - 1) * 1000, 5000)` ms, capped at 900 ms by `patient`. All that time the player stays
+ * STATE_BUFFERING. An HTTP refusal (404 too: Media3's InvalidResponseCodeException is not one of the
+ * exceptions it gives up on at once), a broken connection and a timeout are retried; a stream that cannot
+ * be read or decoded is not. So a channel that answers 404 is asked 13 times in about 10 seconds per
+ * open, with the spinner on, before LiveSession.retry() even counts one attempt (seen on the reference
+ * emulator: every attempt of the demo's 2007 keeps the spinner up for about 10 s, .ts and .m3u8 alike).
+ * The engines keep to this, so the session's own counts and delays mean what they mean on Android.
+ */
+export const LOAD_RETRIES = 12
+
+/** The wait before the retry after the [errorCount]th failed load in a row (1 for the first). */
+export function loadRetryDelayMs(errorCount: number): number {
+  return Math.min((errorCount - 1) * 1000, 5000, 900)
+}
+
+/** Whether Media3's loader would retry a load that failed with [e]. */
+export function retriedByLoader(e: PlayerError): boolean {
+  if (e.kind === 'network' || e.kind === 'timeout') return true
+  // 416 is DataSourceException POSITION_OUT_OF_RANGE, which Media3 does not retry.
+  return e.kind === 'http' && e.status !== 416
+}
+
+/**
+ * Counts the failed loads of one stream in a row. [next] gives the wait before the next try, or null when
+ * the error is to be reported: not one the loader retries, or the 13th in a row. [reset] when the stream
+ * makes progress (it played: Media3 resets the count when a load got further) and on every new prepare.
+ */
+export class LoadRetry {
+  private errors = 0
+
+  reset(): void {
+    this.errors = 0
+  }
+
+  next(e: PlayerError): number | null {
+    if (!retriedByLoader(e) || this.errors >= LOAD_RETRIES) return null
+    this.errors++
+    return loadRetryDelayMs(this.errors)
+  }
+
+  /** The failed loads so far, for tests and the lab. */
+  get count(): number {
+    return this.errors
+  }
+}
+
 export type TrackType = 'audio' | 'video' | 'text'
 
 /** One track of the stream: what readTracks reads from a Media3 Format. */

@@ -30,6 +30,9 @@ On a Google TV, without a computer:
 
 New versions are offered by the app itself (Settings → Check for updates).
 
+LG (webOS), Samsung (Tizen) and VIDAA TVs: see [docs/install/](docs/install/README.md). That version
+has not been tried on a real LG, Samsung or VIDAA TV yet.
+
 ## What it does
 
 - **One catalog.** The same film listed in ten categories, three languages and four qualities becomes

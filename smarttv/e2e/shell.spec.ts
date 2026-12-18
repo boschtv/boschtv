@@ -287,3 +287,37 @@ test('a film series row: on Home after the recommendations, on a film page betwe
   await page.screenshot({ path: SHOTS + 'detail-collection.png' })
   expect(errors).toEqual([])
 })
+
+test('rows built again draw their new cards; a row that comes back slid along lands on the nearest tile (as on Android)', async ({ page }) => {
+  test.setTimeout(90_000)
+  await openMain(page)
+  // Put the first film on My List from the tile menu (hold OK): the rows are built again, the titles seen
+  // in the rows above move to the back of "Recently added", and the remote stays on the place (Kotlin keys
+  // the tiles of an endless row by place), now on another film. The hero and the tile under the ring agree.
+  const first = await focusedKey(page)
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await page.waitForTimeout(800)
+  for (const k of ['ArrowDown', 'ArrowDown', 'Enter', 'Escape']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(500)
+  }
+  await page.waitForTimeout(2000)
+  const now = await focusedKey(page)
+  expect(now).not.toBe(first)
+  await expect(page.locator('[data-testid="hero-text"]')).toHaveAttribute('data-key', now!)
+
+  // Three tiles along, five rows down and back up: Compose keeps the row's scroll, not its ring, and the
+  // tile it was on is not built, so the remote lands on the nearest tile by centre: one further.
+  await page.goto('about:blank')
+  await openMain(page)
+  const row1 = page.locator('[data-testid="home-rows"] [data-row]').first()
+  const keys = await row1.locator('[data-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(450)
+  }
+  await page.waitForTimeout(800)
+  expect(await focusedKey(page)).toBe(keys[3])
+})

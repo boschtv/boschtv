@@ -400,6 +400,11 @@
   color: #c3c8e0;
 }
 
+/* A width of its own: Lines measures the width it is given, and a box shrunk to its text keeps changing it. */
+.artTitle {
+  width: 100%;
+}
+
 .dot {
   display: block;
   flex-shrink: 0;

@@ -144,16 +144,89 @@ describe('Html5Engine', () => {
     expect(engine.playbackState.value).toBe('buffering')
   })
 
-  it('turns an element error into a kind, and asks the address for its HTTP status', async () => {
-    const { s, fire, engine } = make(async (url) => (url === '/proxy?http://h/gone.mp4' ? 404 : 200))
-    engine.setMediaItem({ uri: 'http://h/gone.mp4', live: false })
-    engine.prepare()
-    s.error = { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' } as MediaError
-    fire('error')
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(engine.playbackState.value).toBe('error')
-    expect(engine.error.value).toMatchObject({ kind: 'http', status: 404 })
+  it('turns an element error into a kind, asks the address for its HTTP status, and retries it as Media3 does', async () => {
+    vi.useFakeTimers()
+    try {
+      const { v, s, fire, engine } = make(async (url) => (url === '/proxy?http://h/gone.mp4' ? 404 : 200))
+      engine.setMediaItem({ uri: 'http://h/gone.mp4', live: false })
+      engine.prepare()
+      const fail = async () => {
+        s.error = { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' } as MediaError
+        fire('error')
+        await Promise.resolve()
+        await Promise.resolve()
+      }
+      // 12 retries (Engine.LoadRetry), buffering all the while and the address asked again each time.
+      for (let i = 0; i < 12; i++) {
+        await fail()
+        expect(engine.playbackState.value).toBe('buffering')
+        expect(engine.error.value).toBeNull()
+        s.src = ''
+        vi.advanceTimersByTime(900)
+        expect(v.src).toBe('/proxy?http://h/gone.mp4')
+      }
+      await fail()
+      expect(engine.playbackState.value).toBe('error')
+      expect(engine.error.value).toMatchObject({ kind: 'http', status: 404 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a stream that stops delivering without a waiting event is buffering once the playhead stands still', () => {
+    vi.useFakeTimers()
+    try {
+      const { s, fire, engine } = make()
+      engine.setMediaItem({ uri: 'http://h/live/8.ts', live: true })
+      engine.prepare()
+      engine.playWhenReady = true
+      s.readyState = 4
+      s.currentTime = 10
+      fire('canplay')
+      fire('playing')
+      expect(engine.playbackState.value).toBe('ready')
+      // The data stops: the element has the current frame only, and the playhead stops.
+      s.readyState = 2
+      vi.advanceTimersByTime(1000)
+      expect(engine.playbackState.value).toBe('buffering')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts playing once 1.5 s is loaded ahead, and after a stall once 4 s is (Playback.player load control)', () => {
+    vi.useFakeTimers()
+    try {
+      const { v, s, fire, engine } = make()
+      engine.setMediaItem({ uri: 'http://h/live/1.ts', live: true })
+      engine.prepare()
+      engine.playWhenReady = true
+      s.readyState = 4
+      s.currentTime = 0
+      s.buffered = [[0, 0.5]]
+      fire('canplay')
+      fire('playing')
+      // Held: still buffering, the element paused by the engine.
+      expect(engine.playbackState.value).toBe('buffering')
+      expect(s.paused).toBe(true)
+      s.buffered = [[0, 1.6]]
+      vi.advanceTimersByTime(200)
+      expect(engine.playbackState.value).toBe('ready')
+      expect(s.paused).toBe(false)
+      // A stall: now 4 s is wanted before it plays on.
+      s.currentTime = 1.6
+      fire('waiting')
+      expect(engine.playbackState.value).toBe('buffering')
+      s.buffered = [[0, 4]]
+      fire('canplay')
+      expect(engine.playbackState.value).toBe('buffering')
+      s.buffered = [[0, 5.7]]
+      vi.advanceTimersByTime(200)
+      expect(engine.playbackState.value).toBe('ready')
+      expect(v.play).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a decoder error needs no question to the provider', () => {

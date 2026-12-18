@@ -9,6 +9,7 @@ import { cleanCueText } from './Cues'
 import {
   EngineFlows,
   FrameRateMeter,
+  LoadRetry,
   NO_TRACKS,
   TIME_UNSET,
   containerOf,
@@ -45,6 +46,19 @@ export interface Html5Options {
 }
 
 const ALL: readonly Container[] = ['hls', 'ts', 'mp4', 'mkv', 'other']
+
+/**
+ * Playback.player's load control (`setBufferDurationsMs(…, 1_500, 4_000)`, live and films alike): ExoPlayer
+ * starts playing, and reports READY, once 1.5 s of picture is loaded ahead, and after a stall once 4 s is.
+ * A browser starts on the first frames; held back the same way, a live stream plays as far behind the
+ * signal as on Android (the info panel's buffer: 1 s there, 0 s without this) and rides out the same
+ * hiccups.
+ */
+const START_AHEAD_MS = 1_500
+const RESTART_AHEAD_MS = 4_000
+
+/** Containers whose frame rate Media3 reads from the file (MP4, Matroska, AVI ...): the measured one stands in. */
+const RATE_IN_FILE: readonly Container[] = ['mp4', 'mkv', 'other']
 
 /** The element's track lists, where the engine has them (webOS, VIDAA; Chrome only behind a flag). */
 interface MediaTrackLike {
@@ -95,6 +109,17 @@ export class Html5Engine implements Engine {
   /** Bumped on every prepare and stop: an answer for an earlier stream is dropped. */
   protected generation = 0
   private readonly listeners: Array<[EventTarget, string, () => void]> = []
+  /** Failed loads of this stream in a row: retried as Media3's loader does, buffering meanwhile. */
+  protected readonly retry = new LoadRetry()
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
+  /** Checks the playhead while playing: see [watchPlayhead]. */
+  private playheadTimer: ReturnType<typeof setInterval> | null = null
+  private playheadAt = -1
+  /** Paused by the load control ([enough]), not by the viewer: plays once enough is loaded. */
+  private held = false
+  /** Buffering after a stall (not after a start or a seek): the longer amount is wanted. */
+  private rebuffering = false
+  private holdTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(options: Html5Options = {}, video?: HTMLVideoElement) {
     this.resolve = options.resolve ?? ((u) => u)
@@ -174,6 +199,10 @@ export class Html5Engine implements Engine {
     if (this.prepared) this.unload()
     this.generation++
     this.prepared = true
+    this.retry.reset()
+    this.cancelRetry()
+    this.unhold()
+    this.rebuffering = false
     this.f.reset()
     this.f.playbackState.value = 'buffering'
     this.pendingStart = item.startPositionMs ?? 0
@@ -227,6 +256,8 @@ export class Html5Engine implements Engine {
   }
 
   private startPlaying(): void {
+    // The load control lets it play once enough is loaded.
+    if (this.held) return
     const v = this.video
     const p = v.play() as Promise<void> | undefined
     if (p && typeof p.catch === 'function') {
@@ -254,6 +285,7 @@ export class Html5Engine implements Engine {
     this.f.seeking.value = true
     this.firstFrameArmed = true
     this.meter.reset()
+    this.rebuffering = false
     if (this.f.playbackState.value !== 'error') this.f.playbackState.value = 'buffering'
     v.currentTime = Math.max(0, positionMs) / 1000
     this.f.position.value = Math.max(0, positionMs)
@@ -263,6 +295,9 @@ export class Html5Engine implements Engine {
     this.generation++
     if (this.prepared) this.unload()
     this.prepared = false
+    this.cancelRetry()
+    this.stopPlayhead()
+    this.unhold()
     this.stopFrames()
     this.setTextTrack(null)
     this.f.reset()
@@ -493,7 +528,9 @@ export class Html5Engine implements Engine {
     this.on(v, 'resize', () => active() && this.readFormat())
     this.on(v, 'loadeddata', () => active() && this.refreshTracks())
     this.on(v, 'waiting', () => {
-      if (active() && f.playbackState.value !== 'error') f.playbackState.value = 'buffering'
+      if (!active() || f.playbackState.value === 'error') return
+      if (f.playbackState.value === 'ready' && !f.seeking.value) this.rebuffering = true
+      f.playbackState.value = 'buffering'
     })
     this.on(v, 'seeking', () => {
       if (!active()) return
@@ -502,9 +539,18 @@ export class Html5Engine implements Engine {
     })
     const ready = () => {
       if (!active() || f.playbackState.value === 'error') return
-      if (v.readyState >= 3 || (v.readyState >= 2 && !v.paused)) {
+      if (v.readyState >= 3 || (v.readyState >= 2 && (!v.paused || this.held))) {
+        if (!this.enough()) {
+          this.hold()
+          return
+        }
+        this.unhold()
+        this.rebuffering = false
+        if (this.wantPlay && v.paused) this.startPlaying()
         f.playbackState.value = 'ready'
         f.seeking.value = false
+        // The stream got somewhere: a later failure starts counting again (Media3 resets its count then).
+        this.retry.reset()
       }
     }
     this.on(v, 'canplay', ready)
@@ -520,10 +566,12 @@ export class Html5Engine implements Engine {
       ready()
       this.refreshTracks()
       this.startFrames()
+      this.watchPlayhead()
     })
     this.on(v, 'pause', () => {
       f.isPlaying.value = false
       this.stopFrames()
+      this.stopPlayhead()
     })
     this.on(v, 'timeupdate', () => {
       if (!active()) return
@@ -532,7 +580,12 @@ export class Html5Engine implements Engine {
       if (this.firstFrameArmed && typeof v.requestVideoFrameCallback !== 'function' && v.readyState >= 2 && !v.paused) this.firstFrame()
       if (!v.paused && v.readyState >= 3 && f.playbackState.value === 'buffering') ready()
     })
-    this.on(v, 'progress', () => active() && (f.buffered.value = this.bufferedPosition))
+    this.on(v, 'progress', () => {
+      if (!active()) return
+      f.buffered.value = this.bufferedPosition
+      if (this.held) ready()
+    })
+    this.readyCheck = ready
     this.on(v, 'ended', () => {
       if (!active()) return
       f.isPlaying.value = false
@@ -554,17 +607,108 @@ export class Html5Engine implements Engine {
    * Reports [e]. A failure that may be the provider refusing is checked first ([Html5Options.probe]), so
    * the screen can tell "your line is full" from "no connection".
    */
-  protected failWith(e: PlayerError): void {
+  protected failWith(e: PlayerError, retry = true): void {
     const gen = this.generation
     const url = this.item ? this.resolve(this.item.uri) : null
     if (this.probe && url && (e.kind === 'network' || e.kind === 'source' || e.kind === 'format')) {
       this.probe(url)
         .then((status) => {
           if (gen !== this.generation) return
-          this.f.fail(status >= 400 ? { kind: 'http', status, message: `HTTP ${status}`, code: e.code } : e)
+          this.report(status >= 400 ? { kind: 'http', status, message: `HTTP ${status}`, code: e.code } : e, retry)
         })
-        .catch(() => gen === this.generation && this.f.fail(e))
-    } else this.f.fail(e)
+        .catch(() => gen === this.generation && this.report(e, retry))
+    } else this.report(e, retry)
+  }
+
+  /**
+   * A load failed with [e]: tried again the way Media3's loader does ([LoadRetry]: up to 12 times, buffering
+   * all the while, which is what ExoPlayer reports then), or reported as the error once that is used up.
+   * [retry] false: the library already retried it under the same policy (hls.js's pieces).
+   */
+  /** The element's readiness check, for the load control's timer. */
+  private readyCheck: () => void = () => {}
+
+  /** Enough loaded ahead to play (see [START_AHEAD_MS]). An element that tells nothing about it decides itself. */
+  private enough(): boolean {
+    const v = this.video
+    if (!v.buffered || v.buffered.length === 0) return true
+    const pos = Math.round(v.currentTime * 1000)
+    const buf = this.bufferedPosition
+    const d = this.duration
+    // A film loaded to its end plays whatever is left.
+    if (d !== TIME_UNSET && buf >= d - 250) return true
+    return buf - pos >= (this.rebuffering ? RESTART_AHEAD_MS : START_AHEAD_MS)
+  }
+
+  /** Keeps the picture still until [enough] is loaded; checks again as it loads. */
+  private hold(): void {
+    const v = this.video
+    if (!v.paused) {
+      this.held = true
+      v.pause()
+    } else if (this.wantPlay) this.held = true
+    // Checked again as it loads, also for a paused player: ExoPlayer is READY only once enough is loaded,
+    // whether it plays or not.
+    if (this.holdTimer === null) this.holdTimer = setInterval(() => (this.held || this.f.playbackState.value === 'buffering') && this.readyCheck(), 200)
+  }
+
+  private unhold(): void {
+    this.held = false
+    if (this.holdTimer !== null) clearInterval(this.holdTimer)
+    this.holdTimer = null
+  }
+
+  private report(e: PlayerError, retry: boolean): void {
+    const item = this.item
+    const wait = retry && item && this.prepared ? this.retry.next(e) : null
+    if (wait === null || !item) {
+      this.f.fail(e)
+      return
+    }
+    // A new generation: whatever the failed connection still sends is dropped.
+    const gen = ++this.generation
+    this.stopPlayhead()
+    this.unhold()
+    this.unload()
+    this.f.isPlaying.value = false
+    this.f.playbackState.value = 'buffering'
+    this.cancelRetry()
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      if (gen !== this.generation || !this.prepared) return
+      this.load(item, gen)
+    }, wait)
+  }
+
+  private cancelRetry(): void {
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer)
+    this.retryTimer = null
+  }
+
+  /**
+   * While it plays: a playhead that stands still with too little picture loaded is buffering, as ExoPlayer
+   * reports STATE_BUFFERING when its renderer runs out. The element's own 'waiting' says so in a desktop
+   * browser, but not every TV sends it when a live stream simply stops delivering (the demo's 2008).
+   */
+  private watchPlayhead(): void {
+    if (this.playheadTimer !== null) return
+    const v = this.video
+    this.playheadAt = -1
+    this.playheadTimer = setInterval(() => {
+      if (!this.prepared || v.paused) return
+      const t = v.currentTime
+      const still = t === this.playheadAt
+      this.playheadAt = t
+      if (still && v.readyState < 3 && this.f.playbackState.value === 'ready' && !this.f.seeking.value) {
+        this.rebuffering = true
+        this.f.playbackState.value = 'buffering'
+      }
+    }, 500)
+  }
+
+  private stopPlayhead(): void {
+    if (this.playheadTimer !== null) clearInterval(this.playheadTimer)
+    this.playheadTimer = null
   }
 
   protected readTimes(): void {
@@ -615,7 +759,9 @@ export class Html5Engine implements Engine {
       if (gen !== this.generation || !this.prepared) return
       if (this.firstFrameArmed) this.firstFrame()
       const fps = this.meter.add(meta.mediaTime)
-      if (fps > 0) this.mergeFormat({ frameRate: fps })
+      // Only where Media3 knows it from the file: its MPEG-TS readers never set a frame rate, and in HLS it
+      // is the playlist's FRAME-RATE (MseEngine). Kotlin shows what Media3 knows, nothing measured.
+      if (fps > 0 && this.item !== null && RATE_IN_FILE.indexOf(containerOf(this.item)) >= 0) this.mergeFormat({ frameRate: fps })
       if (!v.paused) this.frameHandle = v.requestVideoFrameCallback!(tick)
     }
     this.frameHandle = v.requestVideoFrameCallback(tick)

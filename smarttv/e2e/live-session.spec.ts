@@ -61,11 +61,12 @@ test('switching channel with up and down', async ({ page }) => {
 })
 
 test('2007 ends in a readable problem after the retries', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const errors: string[] = []
   await open(page, 2007, errors)
-  // 900 + 1800 + 2700 … up to 8000 ms apart: the seventh failure says the channel is down.
-  await expect(field(page, 'problem')).toHaveText(/\w+/, { timeout: 90_000 })
+  // 900 + 1800 + 2700 … up to 8000 ms apart: the seventh failure says the channel is down. Each attempt is
+  // itself about 10 s of the engine's retries (Engine.LoadRetry, as Media3's loader): about 90 s in all.
+  await expect(field(page, 'problem')).toHaveText(/\w+/, { timeout: 150_000 })
   await expect(field(page, 'problem')).not.toHaveText('-')
   await page.screenshot({ path: `${SHOTS}/2007-down.png` })
 })

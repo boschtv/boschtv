@@ -383,7 +383,7 @@ export function Art(p: { url: string | null | undefined; title: string; scale?: 
 function ArtText(p: { title: string; className?: string }): JSX.Element {
   return (
     <div className={css.artText + (p.className ? ' ' + p.className : '')}>
-      <Lines max={3} className={'text-labelLarge'}>
+      <Lines max={3} className={'text-labelLarge ' + css.artTitle}>
         {p.title}
       </Lines>
     </div>

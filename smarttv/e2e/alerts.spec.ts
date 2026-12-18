@@ -235,9 +235,9 @@ test('alert toast: every kind of alert, OK, Back, and it goes after 20 seconds',
     await expect(toast).toContainText(titles[i])
   }
   await page.keyboard.press('2')
-  await expect(toast.locator('img')).toHaveCount(1)
+  await expect(toast.locator('img[src*="emoji/"]')).toHaveCount(1)
   await page.keyboard.press('3')
-  await expect(toast.locator('img')).toHaveCount(1)
+  await expect(toast.locator('img[src*="emoji/"]')).toHaveCount(1)
   // A goal on a channel with catch-up: "Watch again"; a kick-off: "Watch now"; full time: no OK at all.
   await page.keyboard.press('2')
   await expect(toast).toContainText('OK')

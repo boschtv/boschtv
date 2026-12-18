@@ -133,33 +133,78 @@ describe('AvplayEngine', () => {
     expect(frames).toBe(2)
   })
 
-  it('sorts errors into the kinds the Kotlin code tells apart, and closes the player', () => {
+  it('retries a broken connection as Media3\'s loader does, buffering, and reports it at the 13th failure in a row', () => {
     startFilm()
     av.listener.onerror?.('PLAYER_ERROR_CONNECTION_FAILED')
-    expect(engine.playbackState.value).toBe('error')
-    expect(engine.error.value).toMatchObject({ kind: 'network', code: 'PLAYER_ERROR_CONNECTION_FAILED' })
+    // ExoPlayer stays STATE_BUFFERING while its loader retries (Engine.LoadRetry): closed, opened again at once.
+    expect(engine.playbackState.value).toBe('buffering')
+    expect(engine.error.value).toBeNull()
     expect(av.state).toBe('NONE')
-    // prepare() opens it again (LiveSession.retry).
+    vi.advanceTimersByTime(0)
+    expect(av.state).toBe('IDLE')
+    for (let i = 0; i < 11; i++) {
+      av.finishPrepare('InvalidAccessError')
+      expect(engine.playbackState.value).toBe('buffering')
+      vi.advanceTimersByTime(900)
+    }
+    av.finishPrepare('InvalidAccessError')
+    expect(engine.playbackState.value).toBe('error')
+    expect(engine.error.value).toMatchObject({ kind: 'network', code: 'InvalidAccessError' })
+    expect(av.state).toBe('NONE')
+    // prepare() opens it again (LiveSession.retry), counting from the start.
     engine.prepare()
     expect(av.state).toBe('IDLE')
     expect(engine.error.value).toBeNull()
   })
 
+  it('a stream that opened starts counting again: Media3 resets the count when a load got further', () => {
+    startFilm()
+    for (let i = 0; i < 20; i++) {
+      av.listener.onerror?.('PLAYER_ERROR_CONNECTION_FAILED')
+      vi.advanceTimersByTime(900)
+      av.finishPrepare()
+    }
+    expect(engine.error.value).toBeNull()
+    expect(engine.playbackState.value).toBe('ready')
+  })
+
   it('takes the HTTP status from onerrormsg and keeps it over the onerror that follows', () => {
     startFilm()
-    av.listener.onerrormsg?.('PLAYER_ERROR_CONNECTION_FAILED', '{"error_code": "PLAYER_ERROR_CONNECTION_FAILED","http_response_header": "HTTP/1.1 403 Forbidden"}')
-    av.listener.onerror?.('PLAYER_ERROR_CONNECTION_FAILED')
+    const refuse = () => {
+      av.listener.onerrormsg?.('PLAYER_ERROR_CONNECTION_FAILED', '{"error_code": "PLAYER_ERROR_CONNECTION_FAILED","http_response_header": "HTTP/1.1 403 Forbidden"}')
+      av.listener.onerror?.('PLAYER_ERROR_CONNECTION_FAILED')
+    }
+    // Told twice, counted once: the 13th refusal is reported, not the 7th.
+    for (let i = 0; i < 12; i++) {
+      refuse()
+      expect(engine.playbackState.value).toBe('buffering')
+      vi.advanceTimersByTime(900)
+    }
+    refuse()
     expect(engine.error.value).toMatchObject({ kind: 'http', status: 403 })
   })
 
-  it('fails a prepare that gets no answer, and one that is refused', () => {
+  it('retries a prepare that gets no answer; a refused format is reported at once', () => {
     engine.setMediaItem(LIVE)
     engine.prepare()
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(20_000)
+      expect(engine.playbackState.value).toBe('buffering')
+      vi.advanceTimersByTime(900)
+    }
     vi.advanceTimersByTime(20_000)
     expect(engine.error.value?.kind).toBe('timeout')
     engine.prepare()
     av.finishPrepare('NotSupportedError')
     expect(engine.error.value?.kind).toBe('format')
+  })
+
+  it('is buffering while AVPlay buffers mid-stream (a stream that stops delivering) and ready again after', () => {
+    startFilm()
+    av.listener.onbufferingstart?.()
+    expect(engine.playbackState.value).toBe('buffering')
+    av.listener.onbufferingcomplete?.()
+    expect(engine.playbackState.value).toBe('ready')
   })
 
   it('stops at the end of a film so the last picture does not stay', () => {

@@ -216,3 +216,44 @@ test('the live search panel shows the keyboard and the hint', async ({ page }) =
   await page.screenshot({ path: SHOTS + 'e2e-live-search.png' })
   expect(errors).toEqual([])
 })
+
+test('the microphone key opens an input in the place of the typed text; typing there is the search; Enter and Back end it on the key', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'search')
+  await page.waitForTimeout(1500)
+  // The bottom row has four keys of 59 x 38 dp (speak, space, delete, clear), as wide as the six letter keys.
+  const row = await page.evaluate(() => {
+    const keys = Array.from(document.querySelectorAll('[data-testid="search-speak"]'))
+    const mic = keys[0] as HTMLElement
+    const r = mic.getBoundingClientRect()
+    return { w: r.width, h: r.height, siblings: mic.parentElement!.children.length }
+  })
+  expect(row.siblings).toBe(4)
+  expect(row.w).toBeCloseTo(118, 0)
+  expect(row.h).toBeCloseTo(76, 0)
+  // A is the first key; six down is the last row, whose first key is the microphone.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(200)
+  await expect(page.locator('[data-testid="search-speak"][data-focused]')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  const input = page.locator('input[enterkeyhint="search"]')
+  await expect(input).toBeFocused()
+  await page.keyboard.type('big', { delay: 30 })
+  await expect(input).toHaveValue('big')
+  // What is typed there is the search: the results come as with the keys.
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: SHOTS + 'e2e-search-speak.png' })
+  await page.keyboard.press('Enter')
+  await expect(input).toHaveCount(0)
+  await expect(page.locator('[data-testid="search-speak"][data-focused]')).toHaveCount(1)
+  await expect(page.getByText('big', { exact: true }).first()).toBeVisible()
+  // Back also ends it, and keeps the text.
+  await page.keyboard.press('Enter')
+  await expect(input).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(input).toHaveCount(0)
+  await expect(page.locator('[data-testid="search-speak"][data-focused]')).toHaveCount(1)
+  await expect(page.getByText('big', { exact: true }).first()).toBeVisible()
+  expect(errors).toEqual([])
+})

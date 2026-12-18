@@ -103,6 +103,16 @@ export class MseEngine extends Html5Engine {
       // Live plays at its own speed: no catching up by playing faster.
       maxLiveSyncPlaybackRate: 1,
       liveDurationInfinity: true,
+      // The first playlist: no retries of hls.js's own (it would not retry a 404 at all); the engine retries
+      // it as Media3's loader does (Engine.LoadRetry), buffering meanwhile.
+      manifestLoadPolicy: {
+        default: {
+          maxTimeToFirstByteMs: 12_000,
+          maxLoadTimeMs: 20_000,
+          timeoutRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 },
+          errorRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 },
+        },
+      },
       // Retries close together, as Playback.player's `patient` policy.
       fragLoadPolicy: {
         default: {
@@ -146,7 +156,9 @@ export class MseEngine extends Html5Engine {
       hls.recoverMediaError()
       return
     }
-    this.failWith(hlsErrorKind({ type: data.type, details: data.details, response: data.response ? { code: data.response.code ?? 0 } : null, error: data.error }, !!this.mediaItem?.live))
+    // A piece hls.js gave up on was already retried under the same policy (fragLoadPolicy above).
+    const retried = /^frag/.test(String(data.details))
+    this.failWith(hlsErrorKind({ type: data.type, details: data.details, response: data.response ? { code: data.response.code ?? 0 } : null, error: data.error }, !!this.mediaItem?.live), !retried)
   }
 
   private loadTs(mpegts: MpegtsLib, item: MediaItem): void {
@@ -170,7 +182,9 @@ export class MseEngine extends Html5Engine {
     const E = mpegts.Events
     player.on(E.MEDIA_INFO, (info: Mpegts.MSEPlayerMediaInfo) => {
       this.tsInfo = info
-      this.mergeFormat({ width: info.width, height: info.height, frameRate: info.fps, codec: info.videoCodec ?? null, bitrate: info.videoDataRate ? info.videoDataRate * 1000 : 0 })
+      // No frame rate: mpegts.js reads one from the H.264 header, Media3's MPEG-TS readers do not, so Android
+      // never shows one for these streams.
+      this.mergeFormat({ width: info.width, height: info.height, codec: info.videoCodec ?? null, bitrate: info.videoDataRate ? info.videoDataRate * 1000 : 0 })
       this.refreshTracks()
     })
     player.on(E.STATISTICS_INFO, (s: Mpegts.MSEPlayerStatisticsInfo) => {
@@ -239,7 +253,7 @@ export class MseEngine extends Html5Engine {
     const info = this.tsInfo
     if (this.ts && info) {
       const audio = info.hasAudio !== false && info.audioCodec ? [track('audio', '0', { codec: info.audioCodec, channels: typeof info.audioChannelCount === 'number' ? info.audioChannelCount : null, selected: true })] : base.audio
-      const video = info.hasVideo !== false && info.videoCodec ? [track('video', '0', { codec: info.videoCodec, width: info.width ?? null, height: info.height ?? null, frameRate: info.fps ?? null, selected: true })] : base.video
+      const video = info.hasVideo !== false && info.videoCodec ? [track('video', '0', { codec: info.videoCodec, width: info.width ?? null, height: info.height ?? null, selected: true })] : base.video
       return { audio, video, text: base.text }
     }
     return base

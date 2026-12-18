@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { Key, type KeyEvent } from '../kit/keys'
+import { IME_CANCEL, IME_DONE, isImeCancel, isImeDone } from './components/Ime'
 import { clearText, deleteLast, KEYS, typeKey, typeSpace } from './Search'
 
 describe('the keyboard text rules', () => {
@@ -21,5 +23,19 @@ describe('the keyboard text rules', () => {
     expect(KEYS[25]).toBe('z')
     expect(KEYS[35]).toBe('0')
     expect(Math.ceil(KEYS.length / 6)).toBe(6)
+  })
+})
+
+describe('what the TVs send around their keyboard (components/Ime.ts)', () => {
+  const ev = (key: Key, keyCode: number) => ({ key, keyCode, action: 'down', repeatCount: 0 }) as unknown as KeyEvent
+  it('takes Enter, OK and Samsung 65376 as Done', () => {
+    expect(isImeDone(ev(Key.DPAD_CENTER, 13))).toBe(true)
+    expect(isImeDone(ev(Key.UNKNOWN, IME_DONE))).toBe(true)
+    expect(isImeDone(ev(Key.UNKNOWN, 65))).toBe(false)
+  })
+  it('takes Back and Samsung 65385 as Cancel', () => {
+    expect(isImeCancel(ev(Key.BACK, 27))).toBe(true)
+    expect(isImeCancel(ev(Key.UNKNOWN, IME_CANCEL))).toBe(true)
+    expect(isImeCancel(ev(Key.DPAD_CENTER, 13))).toBe(false)
   })
 })

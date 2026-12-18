@@ -352,12 +352,18 @@ export function LazyList(props: LazyListProps): JSX.Element {
   })
 
   const pad = props.contentPadding ?? {}
+  // The padding after the last item belongs to the content, as in Compose: a list that is as long as its
+  // content (a panel that grows with its lines) has it under its last item. Every item carries the spacing
+  // after it, the last one too: the track takes that one back, so it is as long as the layout says.
+  const afterLast = props.count > 0 ? -(props.spacing ?? 0) * DP + 'px' : 0
   const trackStyle: CSSProperties = horizontal
     ? {
         display: 'flex',
         flexDirection: 'row',
         alignItems: 'flex-start',
         paddingLeft: (pad.start ?? 0) * DP + 'px',
+        paddingRight: (pad.end ?? 0) * DP + 'px',
+        marginRight: afterLast,
         paddingTop: (pad.top ?? 0) * DP + 'px',
         paddingBottom: (pad.bottom ?? 0) * DP + 'px',
         willChange: 'transform',
@@ -367,6 +373,8 @@ export function LazyList(props: LazyListProps): JSX.Element {
         display: 'flex',
         flexDirection: 'column',
         paddingTop: (pad.top ?? 0) * DP + 'px',
+        paddingBottom: (pad.bottom ?? 0) * DP + 'px',
+        marginBottom: afterLast,
         paddingLeft: (pad.start ?? 0) * DP + 'px',
         paddingRight: (pad.end ?? 0) * DP + 'px',
         willChange: 'transform',

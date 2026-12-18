@@ -336,7 +336,7 @@
 /* Two lines of titleLarge: 44 px for the first and 43 for the second (gen/theme.css). */
 .logoName {
   min-width: 0;
-  max-height: 87px;
+  max-height: 43.5dp;
   overflow: hidden;
 }
 

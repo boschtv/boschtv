@@ -1,0 +1,44 @@
+# Install BoschTV on your TV
+
+BoschTV is a player. It has no channels, films or series of its own. You log in with your own IPTV
+subscription (server address, username and password, the "Xtream Codes" login most providers give
+out). This project does not sell, recommend or link to any provider.
+
+Your login, your history and your list stay on the TV. They are not sent to this project.
+
+## Which guide do I need?
+
+Find your TV brand, then open the guide for its system.
+
+| Your TV | System | Guide |
+| --- | --- | --- |
+| Chromecast with Google TV, Google TV streamer, Sony, Philips, TCL and other TVs with Google TV or Android TV | Google TV / Android TV | [google-tv.md](google-tv.md) |
+| LG | webOS | [lg.md](lg.md) |
+| Samsung | Tizen | [samsung.md](samsung.md) |
+| Hisense, and some Toshiba and Sharp TVs | VIDAA | [vidaa.md](vidaa.md) |
+
+Not sure? Look at the home screen. Google TV says "Google TV" or shows Google's apps row. LG
+has a row of app tiles at the bottom with "LG" in the settings. Samsung's home screen is called
+"Smart Hub". VIDAA TVs show "VIDAA" in the settings or the start screen.
+
+## At a glance
+
+| System | What you need | How long the first time | How often you must do it again | Tried on a real TV? |
+| --- | --- | --- | --- | --- |
+| Google TV | The TV and its remote. No computer. | About 10 minutes | Never. Updates come through the app. | **Yes**, every day on a Chromecast with Google TV |
+| LG webOS | A free LG developer account, a computer (Mac or Linux) on the same network, the TV | About 1 hour | The Developer Mode session must be extended before it runs out (LG staff say it can last up to 1000 hours, about 6 weeks). If it runs out, the app is removed and you install again. Every update needs the computer. | **No** |
+| Samsung Tizen | A free Samsung account, a computer (Mac or Linux) with Samsung's Tizen Studio, the TV | 1 to 2 hours | Not known. Samsung's own FAQ says apps installed this way are removed when the TV is switched off. The certificate also expires (Samsung does not say when). | **No** |
+| VIDAA | A web host you control, the TV | Not known | Not known | **No**. VIDAA is on hold in this project. |
+
+## Please read this first
+
+- **Only the Google TV app is in daily use.** The app for LG, Samsung and VIDAA has only run on a
+  laptop: in a desktop browser, in LG's and Samsung's simulators, and in old browser versions. It has
+  never run on a real LG, Samsung or VIDAA TV. Those guides mark every step that only a real TV can
+  confirm with **[Not tried on a real TV yet]**.
+- **There are no ready-made packages for LG, Samsung or VIDAA yet.** The project's releases hold
+  only the Google TV app. The LG, Samsung and VIDAA guides show how to build the package on your own
+  computer. Ready-made packages will be attached to the releases once the app has been tried on a
+  real TV.
+- If you try it on a real LG, Samsung or VIDAA TV, please open an issue on GitHub and say what
+  worked and what did not. That is the most useful help this project can get right now.

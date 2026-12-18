@@ -8,6 +8,7 @@ import { HomeRow, RowStyle } from '../../data/Recommender'
 import { cachedPicture, Warm, WideWarm } from './Cards'
 import { AHEAD, BEHIND, fetchAhead, RingRowState, warmRow } from './Rows'
 import { GuideImages } from '../GuideImage'
+import { FocusNode, focusEngine } from '../../kit/focus/engine'
 
 /** Every picture asked of the network, in order; [finish] answers one (loaded or failed). */
 let asked: string[] = []
@@ -182,5 +183,37 @@ describe('Warm and GuideImages.warm', () => {
     expect(GuideImages.choices(poster, true, 640)).toEqual([GuideImages.sized(poster, 640)])
     GuideImages.warm(poster, true, 640)
     expect(asked.length).toBe(2)
+  })
+})
+
+describe('RingRowState.entryShown', () => {
+  /** A tile at [left]..[left + 118] that is built (attached). */
+  const tile = (s: RingRowState, pos: number, left: number, attached = true) => {
+    const node = new FocusNode(focusEngine, false)
+    node.attached = attached
+    node.measure = () => ({ left, top: 0, right: left + 118, bottom: 177 })
+    s.requesterFor(pos).nodes.push(node)
+  }
+  const box = { left: 0, right: 1920 }
+
+  it('lands on the tile it was on when that tile is on screen, even partly', () => {
+    const s = new RingRowState()
+    s.pos = 3
+    tile(s, 3, -60)
+    expect(s.entryShown(box)).toBe(true)
+  })
+
+  it('a row that comes back slid along has no tile 0 on screen: the remote goes to the nearest tile', () => {
+    // Compose: the LazyRow scroll is saved, the RingRowState (pos 0) is not, and only the tiles on screen are built.
+    const s = new RingRowState()
+    tile(s, 0, -260)
+    expect(s.entryShown(box)).toBe(false)
+  })
+
+  it('a tile that is not built is no place to land', () => {
+    const s = new RingRowState()
+    tile(s, 0, 96, false)
+    expect(s.entryShown(box)).toBe(false)
+    expect(new RingRowState().entryShown(box)).toBe(false)
   })
 })
