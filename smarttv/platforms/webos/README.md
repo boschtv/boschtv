@@ -11,7 +11,7 @@ What is in this folder:
 | `hello/index.html` | One ES5 test page (no build step) |
 | `service/` | The provider relay (a JS service packed into the .ipk): `relay.js`, `service.js`, `services.json`, `package.json` |
 | `scripts/` | `setup.sh`, `package.sh`, `sim.sh`, `inspect.sh`, `cdp-sim.mjs`, `screenshot.sh`, `samples.sh`, `tv-install.sh`, `tv-launch.sh`, `proof-chrome.mjs` |
-| `proof/` | The package built from `hello/`, a Chrome stand-in screenshot, `results.md` |
+| `proof/` | What the `hello/` page showed: a Chrome stand-in screenshot, Simulator screenshots, `results.md` |
 
 ## Develop on a laptop
 

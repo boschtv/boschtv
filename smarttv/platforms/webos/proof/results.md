@@ -1,6 +1,7 @@
 # Proof results for webOS (hello page)
 
-Date: 2026-12-17. Package: `nl.boschtv.tv_2.31.0_all.ipk` (built from `hello/` with `scripts/package.sh hello`, checked here).
+Date: 2026-12-17. Package: `nl.boschtv.tv_2.31.0_all.ipk`, built from `hello/` with `scripts/package.sh hello` (checked here). The
+package is not kept in git: no package is, because a package of the app carries the build's keys. Make it again with that command.
 
 ## What ran where
 
