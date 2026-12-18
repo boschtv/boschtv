@@ -12,8 +12,8 @@
  *  - the boxes of colour wait in Java's PriorityQueue (a binary heap), in that heap's own order;
  *  - the six targets are filled in Palette's order, and a colour given to one is not given to the next.
  *
- * When Palette changes on Android, change this file with it. `Palette.test.ts` holds colours read from
- * the Android app's screen for pictures that are in the test.
+ * When Palette changes on Android, change this file with it. `Palette.test.ts` checks it against the
+ * colours the Android app shows for three real pictures (`Palette.fixtures.ts`).
  */
 
 const f = Math.fround
@@ -111,9 +111,12 @@ const DEFAULT_COLORS = 16
  * for each pixel (red, green, blue, alpha) as a canvas gives them, row after row, [width] pixels to a row.
  */
 export function paletteOf(pixels: ArrayLike<number>, width: number, height: number, maxColors: number = DEFAULT_COLORS): Palette {
-  const small = scaleBitmapDown(pixels, width, height)
-  const swatches = quantize(small, maxColors)
-  return generate(swatches)
+  return paletteOfSmall(scaleBitmapDown(pixels, width, height), maxColors)
+}
+
+/** The same for pixels that are small enough already: nothing is left out, whatever their number. */
+export function paletteOfSmall(pixels: ArrayLike<number>, maxColors: number = DEFAULT_COLORS): Palette {
+  return generate(quantize(pixels, maxColors))
 }
 
 /** The size Palette makes a picture before it counts colours: at most 112 x 112 pixels in area. */
@@ -129,7 +132,7 @@ export function scaledSize(width: number, height: number): [number, number] {
  * of the small one. Skia takes the pixel under the middle of the small pixel, and the one before it when
  * that middle lies exactly on a border (a picture made half as wide keeps columns 0, 2, 4...).
  */
-function scaleBitmapDown(pixels: ArrayLike<number>, width: number, height: number): ArrayLike<number> {
+export function scaleBitmapDown(pixels: ArrayLike<number>, width: number, height: number): ArrayLike<number> {
   const [w, h] = scaledSize(width, height)
   if (w === width && h === height) return pixels
   const out = new Uint8Array(w * h * 4)

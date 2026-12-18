@@ -85,13 +85,22 @@ export function TitleOrLogo(p: { title: string; logo: string | null | undefined;
   )
 }
 
+/**
+ * A canvas to read pixels back from. `willReadFrequently` keeps it in memory: a canvas on the graphics chip
+ * gives every colour back a step off here and there, and the colour worked out from it then differs from
+ * Google TV's. (Browsers that do not know the word keep a canvas this small in memory by themselves.)
+ */
+function context(c: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  return c.getContext('2d', { willReadFrequently: true })
+}
+
 /** The visible pixels of [img], sampled (60 across, 20 down), or null when they cannot be read. */
 function samplePixels(img: HTMLImageElement, across: number, down: number): Uint8ClampedArray | null {
   try {
     const c = document.createElement('canvas')
     c.width = across
     c.height = down
-    const g = c.getContext('2d')
+    const g = context(c)
     if (!g) return null
     g.drawImage(img, 0, 0, across, down)
     return g.getImageData(0, 0, across, down).data
@@ -102,11 +111,12 @@ function samplePixels(img: HTMLImageElement, across: number, down: number): Uint
 }
 
 /**
- * The size Coil decodes a picture at for `.size(across, down)` with no view to fill (BitmapFactoryDecoder):
- * halved while it is at least twice too large on a side (a JPEG decoder does that while reading), then
- * made to fit inside the box exactly, smaller or larger. A picture of exactly the asked size stays as it is.
+ * The sizes Coil decodes a picture at for `.size(across, down)` with no view to fill (BitmapFactoryDecoder):
+ * first halved while it is at least twice too large on a side (a JPEG decoder does that while reading),
+ * then made to fit inside the box exactly, smaller or larger. A picture of exactly the asked size stays
+ * as it is. Returns [width and height after the halving, width and height in the end].
  */
-export function coilSize(width: number, height: number, across: number, down: number): [number, number] {
+export function coilSize(width: number, height: number, across: number, down: number): [number, number, number, number] {
   const highestOneBit = (n: number) => {
     let bit = 0
     for (let b = 1; b <= n; b *= 2) bit = b
@@ -116,16 +126,72 @@ export function coilSize(width: number, height: number, across: number, down: nu
   const w = Math.max(1, Math.ceil(width / sample))
   const h = Math.max(1, Math.ceil(height / sample))
   const scale = Math.min(across / (width / sample), down / (height / sample))
-  if (scale === 1) return [w, h]
-  return [Math.max(1, Math.floor(w * scale + 0.5)), Math.max(1, Math.floor(h * scale + 0.5))]
+  if (scale === 1) return [w, h, w, h]
+  return [w, h, Math.max(1, Math.floor(w * scale + 0.5)), Math.max(1, Math.floor(h * scale + 0.5))]
 }
 
-/** The pixels of [img] as Coil hands them to Palette for `.size(across, down)`; null when its server forbids reading. */
-export function coilPixels(img: HTMLImageElement, across: number, down: number): { data: Uint8ClampedArray; width: number; height: number } | null {
-  const natural = [img.naturalWidth || across, img.naturalHeight || down]
-  const [width, height] = coilSize(natural[0], natural[1], across, down)
-  const data = samplePixels(img, width, height)
-  return data ? { data, width, height } : null
+export interface Pixels {
+  /** Four bytes for each pixel: red, green, blue, alpha. */
+  data: ArrayLike<number>
+  width: number
+  height: number
+}
+
+/** The pixels of [img] as Coil hands them to Palette for `.size(across, down)`; null when they cannot be read. */
+export function coilPixels(img: HTMLImageElement, across: number, down: number): Pixels | null {
+  const [w, h, width, height] = coilSize(img.naturalWidth || across, img.naturalHeight || down, across, down)
+  try {
+    const first = document.createElement('canvas')
+    first.width = w
+    first.height = h
+    const g = context(first)
+    if (!g) return null
+    g.drawImage(img, 0, 0, w, h)
+    if (width === w && height === h) return { data: g.getImageData(0, 0, w, h).data, width, height }
+    const second = document.createElement('canvas')
+    second.width = width
+    second.height = height
+    const g2 = context(second)
+    if (!g2) return null
+    g2.drawImage(first, 0, 0, width, height)
+    return { data: g2.getImageData(0, 0, width, height).data, width, height }
+  } catch (e) {
+    return null // a picture from a server that does not allow reading it
+  }
+}
+
+/**
+ * The pixels of the picture at [url] for Palette, from the same file the Android app gets.
+ *
+ * An <img> asks for a picture saying it also takes WebP, and TMDB then sends a WebP made from its JPEG:
+ * other pixels, and with them another colour than on Google TV (seen 2026-12-18: brown where Android has
+ * grey). Asked for plainly, as Coil asks, the server sends the JPEG itself, and a browser decodes that to
+ * the same pixels as Android. The address gets a mark of its own, so that the browser's cache can never
+ * answer with the WebP that an <img> was given for the same address.
+ *
+ * Null when the picture does not load or its server does not let a page read it (TMDB does).
+ */
+export function readPixels(url: string, across: number, down: number): Promise<Pixels | null> {
+  // No way to turn a file into a picture (a test without a browser): no colour, and no request either.
+  if (typeof fetch !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return Promise.resolve(null)
+  const plain = url.indexOf('//image.tmdb.org/') < 0 ? url : url + (url.indexOf('?') < 0 ? '?plain' : '&plain')
+  return fetch(plain, { mode: 'cors', credentials: 'omit' })
+    .then((res) => (res.ok ? res.blob() : null))
+    .then((blob) => {
+      if (!blob) return null
+      return new Promise<Pixels | null>((resolve) => {
+        const src = URL.createObjectURL(blob)
+        const img = new window.Image()
+        const done = (px: Pixels | null) => {
+          URL.revokeObjectURL(src)
+          resolve(px)
+        }
+        img.onload = () => done(coilPixels(img, across, down))
+        img.onerror = () => done(null)
+        img.src = src
+      })
+    })
+    .catch(() => null)
 }
 
 /** Relative luminance of an sRGB colour (ColorUtils.calculateLuminance). */
@@ -184,21 +250,14 @@ export function useTint(image: string | null | undefined, fallback: string): str
       return
     }
     let alive = true
-    const img = new window.Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => {
+    void readPixels(sized(image, 'w300') ?? image, 300, 169).then((px) => {
       if (!alive) return
-      const px = coilPixels(img, 300, 169)
       const c = px ? darkTint(paletteOf(px.data, px.width, px.height)) : null
       if (c) remember(image, c)
       setColour(c ?? fallback)
-    }
-    img.onerror = () => alive && setColour(fallback)
-    img.src = sized(image, 'w300') ?? image
+    })
     return () => {
       alive = false
-      img.onload = null
-      img.onerror = null
     }
   }, [image, fallback])
   return colour

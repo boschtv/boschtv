@@ -5,7 +5,7 @@
  * when the read is refused the colour is what Kotlin uses when it has no bitmap, Ink.AccentSoft.
  */
 import { MutableStateFlow } from '../kit/flow'
-import { coilPixels } from './HeroArt'
+import { readPixels as readPicture, type Pixels } from './HeroArt'
 import { hex, hslToHex, paletteOf, rgbToHsl } from './Palette'
 import { Ink } from './Theme'
 import { sized } from './components/Basics'
@@ -113,21 +113,9 @@ function readColour(c: string): [number, number, number] | null {
   return rgba ? [+rgba[1], +rgba[2], +rgba[3]] : null
 }
 
-export interface Pixels {
-  data: ArrayLike<number>
-  width: number
-  height: number
-}
-
 /** The pixels of the picture as Coil decodes it for `.size(46, 69)`, or null when it does not load or its server forbids reading it. */
 function readPixels(url: string): Promise<Pixels | null> {
-  return new Promise((resolve) => {
-    const img = new window.Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(coilPixels(img, 46, 69)) // null: a server that does not let a page read its pictures
-    img.onerror = () => resolve(null)
-    img.src = url
-  })
+  return readPicture(url, 46, 69)
 }
 
 // `cachedBitmap(ctx, url)` of GlowTint.kt is not ported: the browser keeps decoded pictures itself, and the
