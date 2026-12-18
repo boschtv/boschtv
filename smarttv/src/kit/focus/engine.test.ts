@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Key, type KeyEvent } from '../keys'
-import { Cancel, FocusEngine, FocusNode, FocusRequester, LONG_PRESS_MS, type FocusProps } from './engine'
+import { Cancel, FocusEngine, FocusNode, FocusRequester, LONG_PRESS_MS, type FocusProps, POINTER_WAKE_PX } from './engine'
 import type { Rect } from './search'
 
 const r = (left: number, top: number, w: number, h: number): Rect => ({ left, top, right: left + w, bottom: top + h })
@@ -688,6 +688,12 @@ describe('Back', () => {
   })
 })
 
+/** The pointer has been moved for real: it is in use (it starts asleep, and sleeps after every button of the remote). */
+function wakePointer(): void {
+  engine.pointerMoved(900, 900)
+  engine.pointerMoved(960, 960)
+}
+
 describe('pointer (Magic Remote)', () => {
   it('pointerEnter focuses a tile that can focus', () => {
     const a = tile(engine.root, r(0, 0, 100, 100))
@@ -707,6 +713,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('counts only when the pointer itself moved, and says that the move came from the pointer', () => {
+    wakePointer()
     const a = tile(engine.root, r(0, 0, 100, 100))
     const b = tile(engine.root, r(200, 0, 100, 100))
     const moves: Array<[string, boolean]> = []
@@ -726,6 +733,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('lands on the very tile pointed at, where a row would send the remote to the tile it was on before', () => {
+    wakePointer()
     const above = tile(engine.root, r(0, 0, 100, 100))
     const remembered = new FocusRequester()
     const row = group(engine.root, r(0, 200, 400, 100), { enter: () => remembered })
@@ -749,6 +757,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('does not leave a group that holds the remote in, nor enter one that keeps it out', () => {
+    wakePointer()
     const panel = group(engine.root, r(0, 0, 100, 100), { exit: () => Cancel })
     const inPanel = tile(panel, r(0, 0, 100, 100))
     const behind = tile(engine.root, r(300, 0, 100, 100))
@@ -762,6 +771,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('a row sending the remote elsewhere on the way out does not move the pointer either', () => {
+    wakePointer()
     const elsewhere = new FocusRequester()
     const rail = group(engine.root, r(0, 0, 100, 400), { exit: () => elsewhere })
     const inRail = tile(rail, r(0, 0, 100, 100))
@@ -773,6 +783,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('pointerClick focuses and clicks, at once', () => {
+    wakePointer()
     const onClick = vi.fn()
     const a = tile(engine.root, r(0, 0, 100, 100), {}, { onClick })
     const b = tile(engine.root, r(200, 0, 100, 100))
@@ -783,6 +794,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('pointerClick on a tile that cannot focus does not click', () => {
+    wakePointer()
     const onClick = vi.fn()
     const off = tile(engine.root, r(0, 0, 100, 100), { canFocus: false }, { onClick })
     engine.pointerClick(off)
@@ -790,6 +802,7 @@ describe('pointer (Magic Remote)', () => {
   })
 
   it('pointerClick is refused when an exit handler holds the remote in', () => {
+    wakePointer()
     const onClick = vi.fn()
     const inside = group(engine.root, r(0, 0, 100, 100), { exit: () => Cancel })
     const a = tile(inside, r(0, 0, 100, 100))
@@ -797,6 +810,80 @@ describe('pointer (Magic Remote)', () => {
     engine.requestFocus(a)
     engine.pointerClick(other)
     expect(onClick).not.toHaveBeenCalled()
+  })
+  it('starts asleep: a pointer that only lies over the page does not take the selection', () => {
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100))
+    engine.requestFocus(a)
+    expect(engine.pointerAwake).toBe(false)
+    // The browser reports the tile under a pointer that was never moved.
+    engine.pointerAt(b, 250, 50)
+    expect(engine.active).toBe(a)
+    // A hand that trembles.
+    engine.pointerAt(b, 252, 51)
+    engine.pointerAt(b, 258, 55)
+    expect(engine.active).toBe(a)
+    expect(engine.pointerAwake).toBe(false)
+    // Moved for real.
+    engine.pointerAt(b, 250 + POINTER_WAKE_PX, 50)
+    expect(engine.active).toBe(b)
+    expect(engine.pointerAwake).toBe(true)
+  })
+
+  it('a button of the remote puts the pointer to sleep until it is really moved away', () => {
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(0, 200, 100, 100))
+    const c = tile(engine.root, r(0, 400, 100, 100))
+    const awake: boolean[] = []
+    engine.onPointerAwake = (w) => awake.push(w)
+    wakePointer()
+    engine.pointerAt(a, 50, 50)
+    expect(engine.active).toBe(a)
+    engine.handleKey(down(Key.DPAD_DOWN))
+    engine.handleKey(up(Key.DPAD_DOWN))
+    expect(engine.active).toBe(b)
+    expect(engine.pointerAwake).toBe(false)
+    // The page slid: tile c now lies under the pointer, which did not move.
+    engine.pointerAt(c, 50, 50)
+    expect(engine.active).toBe(b)
+    // The hand trembles on the mouse.
+    engine.pointerAt(c, 52, 51)
+    engine.pointerAt(c, 49, 47)
+    expect(engine.active).toBe(b)
+    // Moved away from where it lay: it counts again, on the tile it is over.
+    engine.pointerAt(c, 50, 50 + POINTER_WAKE_PX)
+    expect(engine.active).toBe(c)
+    expect(awake).toEqual([true, false, true])
+  })
+
+  it('knows where the pointer lies also when it last moved over nothing that takes focus', () => {
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100))
+    wakePointer()
+    engine.requestFocus(a)
+    // Over the empty part of the page: only the root hears of it.
+    engine.pointerMoved(700, 300)
+    // A row slid a tile under the resting pointer: the browser reports it at that same place.
+    engine.pointerAt(b, 700, 300)
+    expect(engine.active).toBe(a)
+    engine.pointerAt(b, 701, 300)
+    expect(engine.active).toBe(b)
+  })
+
+  it('a click while the pointer sleeps only brings it back; the next one clicks', () => {
+    const onClick = vi.fn()
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100), {}, { onClick })
+    wakePointer()
+    engine.requestFocus(a)
+    engine.handleKey(down(Key.DPAD_UP))
+    engine.handleKey(up(Key.DPAD_UP))
+    engine.pointerClick(b)
+    expect(engine.active).toBe(b)
+    expect(onClick).not.toHaveBeenCalled()
+    expect(engine.pointerAwake).toBe(true)
+    engine.pointerClick(b)
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
 })
 

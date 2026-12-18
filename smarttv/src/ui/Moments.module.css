@@ -16,12 +16,8 @@
   max-height: 482dp;
 }
 
-/* headlineSmall, the TV Material default: 24 / 32 sp regular. */
+/* The markup adds text-headlineSmall (24 / 32 sp regular). */
 .title {
-  font-family: var(--font);
-  font-size: 24sp;
-  line-height: 32sp;
-  font-weight: 400;
   color: var(--ink-text);
 }
 

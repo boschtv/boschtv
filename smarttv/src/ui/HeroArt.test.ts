@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { darkTint, driftScaleAt, DRIFT_MS, hslToHex, palette, rgbToHsl, tooDarkPixels } from './HeroArt'
+import { darkTint, driftScaleAt, DRIFT_MS, tooDarkPixels } from './HeroArt'
+import { hslToHex, paletteOf, rgbToHsl } from './Palette'
 
 function pixels(colours: Array<[number, number, number, number]>): number[] {
   const out: number[] = []
@@ -23,7 +24,7 @@ describe('darkTint', () => {
       [220, 40, 40, 300],
       [90, 90, 100, 600],
     ])
-    const c = darkTint(palette(data))!
+    const c = darkTint(paletteOf(data, data.length / 4, 1))!
     const r = parseInt(c.slice(1, 3), 16)
     const g = parseInt(c.slice(3, 5), 16)
     const b = parseInt(c.slice(5, 7), 16)
@@ -34,7 +35,7 @@ describe('darkTint', () => {
   })
 
   it('nothing to go on: null (the page keeps its night blue)', () => {
-    expect(darkTint(palette(pixels([[0, 0, 0, 100]])))).toBe(null)
+    expect(darkTint(paletteOf(pixels([[0, 0, 0, 100]]), 100, 1))).toBe(null)
   })
 
   it('hsl and back', () => {

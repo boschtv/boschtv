@@ -4,8 +4,8 @@
  * with catch-up. Every word typed must be found ("ajax psv" finds "PSV - Ajax") (LiveSearch.kt).
  */
 import { GuideGenre } from '../core/GuideGenre'
-import { Regex } from '../core/Kt'
-import { LBmp, NdBmp } from '../core/UnicodeClasses'
+import { NBmp, Regex } from '../core/Kt'
+import { LBmp } from '../core/UnicodeClasses'
 import { compareBy, distinctBy, mapNotNull, maxByOrNull, sortedBy, sortedWith, take } from '../kit/collections'
 import { orNull } from '../kit/scope'
 import { toIntOrNull } from '../kit/strings'
@@ -16,8 +16,9 @@ import type { LiveChannel, LiveChannels } from './LiveChannels'
 import type { LiveSport } from './sport/LiveSport'
 
 const DAY = 86_400_000
-// \p{L}\p{N}: core/Kt knows no \p{N}, so the classes are written out (letters and decimal digits of the BMP; Nl/No such as "²" and astral letters count as separators here).
-const splitter = new RegExp('[^' + LBmp + NdBmp + ']+')
+// [^\p{L}\p{N}]+ with the classes written out (a negated class cannot hold astral members): letters and numbers
+// of the BMP; astral letters and digits count as separators here.
+const splitter = new RegExp('[^' + LBmp + NBmp + ']+')
 const split = { split: (s: string): string[] => s.split(splitter) }
 const marks = new Regex('\\p{M}+')
 

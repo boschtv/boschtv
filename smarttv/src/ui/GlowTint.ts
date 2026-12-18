@@ -1,12 +1,12 @@
 /**
  * ui/GlowTint.kt: the colour of the glow under the selected tile.
  *
- * Palette is Android's; here the colours come from `palette()` of HeroArt (the same quantise-and-split
- * method). A picture can only be read when its server allows it (TMDB does, most providers do not):
+ * Palette is Android's; here the colours come from Palette.ts, the same method line for line. A picture can only be read when its server allows it (TMDB does, most providers do not):
  * when the read is refused the colour is what Kotlin uses when it has no bitmap, Ink.AccentSoft.
  */
 import { MutableStateFlow } from '../kit/flow'
-import { hslToHex, palette, rgbToHsl, type Swatch } from './HeroArt'
+import { coilPixels } from './HeroArt'
+import { hex, hslToHex, paletteOf, rgbToHsl } from './Palette'
 import { Ink } from './Theme'
 import { sized } from './components/Basics'
 
@@ -25,7 +25,7 @@ export class GlowTintObject {
   private readonly known = new Map<string, string>()
   private readonly working = new Set<string>()
   /** Reads the pixels of a picture; replaced in tests. Null when the picture cannot be loaded or read. */
-  read: (url: string) => Promise<ArrayLike<number> | null> = readPixels
+  read: (url: string) => Promise<Pixels | null> = readPixels
 
   /** The tile with [poster] is selected: its colour now if known, else as soon as it is worked out. */
   select(poster: string | null): void {
@@ -57,7 +57,7 @@ export class GlowTintObject {
     void this.read(sized(poster, 'w92') ?? poster)
       .catch(() => null)
       .then((data) => {
-        const c = (data ? colourOf(data) : null) ?? Ink.AccentSoft
+        const c = (data ? colourOf(data.data, data.width, data.height) : null) ?? Ink.AccentSoft
         this.working.delete(poster)
         this.put(poster, c)
         if (this.current === poster) this.color.value = c
@@ -83,12 +83,11 @@ export class GlowTintObject {
 export const GlowTint = new GlowTintObject()
 
 /** `Palette.from(b).maximumColorCount(12)`: vibrant, light vibrant, dark vibrant, else the dominant colour. */
-export function colourOf(data: ArrayLike<number>): string {
-  const swatches = palette(data, 12)
-  const dominant = swatches.reduce<Swatch | null>((m, s) => (!m || s.population > m.population ? s : m), null)
-  const s = pick(swatches, VIBRANT) ?? pick(swatches, LIGHT_VIBRANT) ?? pick(swatches, DARK_VIBRANT) ?? dominant
+export function colourOf(data: ArrayLike<number>, width: number, height: number): string {
+  const p = paletteOf(data, width, height, 12)
+  const s = p.vibrantSwatch ?? p.lightVibrantSwatch ?? p.darkVibrantSwatch ?? p.dominantSwatch
   if (!s) return Ink.AccentSoft
-  return glowOf(hslToHex(s.hsl[0], s.hsl[1], s.hsl[2]))
+  return glowOf(hex(s.rgb))
 }
 
 /**
@@ -114,46 +113,18 @@ function readColour(c: string): [number, number, number] | null {
   return rgba ? [+rgba[1], +rgba[2], +rgba[3]] : null
 }
 
-// Palette's default targets, as far as colourOf uses them (same scoring as HeroArt's darkTint).
-interface Target { minS: number; s: number; maxS: number; minL: number; l: number; maxL: number }
-const VIBRANT: Target = { minS: 0.35, s: 1, maxS: 1, minL: 0.3, l: 0.5, maxL: 0.7 }
-const LIGHT_VIBRANT: Target = { minS: 0.35, s: 1, maxS: 1, minL: 0.55, l: 0.74, maxL: 1 }
-const DARK_VIBRANT: Target = { minS: 0.35, s: 1, maxS: 1, minL: 0, l: 0.26, maxL: 0.45 }
-
-function pick(swatches: Swatch[], t: Target): Swatch | null {
-  let best: Swatch | null = null
-  let bestScore = -1
-  const maxPop = swatches.reduce((m, s) => Math.max(m, s.population), 1)
-  for (const sw of swatches) {
-    const [, s, l] = sw.hsl
-    if (s < t.minS || s > t.maxS || l < t.minL || l > t.maxL) continue
-    const score = 0.24 * (1 - Math.abs(s - t.s)) + 0.52 * (1 - Math.abs(l - t.l)) + 0.24 * (sw.population / maxPop)
-    if (score > bestScore) {
-      bestScore = score
-      best = sw
-    }
-  }
-  return best
+export interface Pixels {
+  data: ArrayLike<number>
+  width: number
+  height: number
 }
 
-/** The pixels of a 46 x 69 copy of the picture, or null when it does not load or its server forbids reading it. */
-function readPixels(url: string): Promise<ArrayLike<number> | null> {
+/** The pixels of the picture as Coil decodes it for `.size(46, 69)`, or null when it does not load or its server forbids reading it. */
+function readPixels(url: string): Promise<Pixels | null> {
   return new Promise((resolve) => {
     const img = new window.Image()
     img.crossOrigin = 'anonymous'
-    img.onload = () => {
-      try {
-        const cv = document.createElement('canvas')
-        cv.width = 46
-        cv.height = 69
-        const g = cv.getContext('2d')
-        if (!g) return resolve(null)
-        g.drawImage(img, 0, 0, 46, 69)
-        resolve(g.getImageData(0, 0, 46, 69).data)
-      } catch (e) {
-        resolve(null) // a server that does not let a page read its pictures: the plain colour
-      }
-    }
+    img.onload = () => resolve(coilPixels(img, 46, 69)) // null: a server that does not let a page read its pictures
     img.onerror = () => resolve(null)
     img.src = url
   })

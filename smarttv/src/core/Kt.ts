@@ -4,7 +4,7 @@
  * letter is, what \w and \b match, how a Long mask is combined). See README.md in this folder.
  */
 import {
-  CfAstral, CfBmp, LAstral, LBmp, LlAstral, LlBmp, LmAstral, LmBmp, MAstral, MBmp, MnAstral, MnBmp, NdBmp,
+  CfAstral, CfBmp, LAstral, LBmp, LlAstral, LlBmp, LmAstral, LmBmp, MAstral, MBmp, MnAstral, MnBmp, NdAstral, NdBmp,
   SkAstral, SkBmp, SoAstral, SoBmp, WordBmp,
 } from './UnicodeClasses'
 
@@ -288,9 +288,20 @@ export const BE = '(?![' + WordBmp + '])'
 /** One ICU word character. */
 export const WORD = '[' + WordBmp + ']'
 
+/**
+ * `\p{N}`: the decimal digits (\p{Nd}) and the letter-like numbers and other numbers (\p{Nl}, \p{No}: "²", "½", "Ⅳ").
+ * Written out from Node's Unicode tables as contracts/generate-unicode.mjs does its classes (its output is
+ * what is imported above): Nl and No come from `[\p{Nl}\p{No}]` with the same helpers, Nd from the file.
+ */
+const NlNoBmp = '\u00B2-\u00B3\u00B9\u00BC-\u00BE\u09F4-\u09F9\u0B72-\u0B77\u0BF0-\u0BF2\u0C78-\u0C7E\u0D58-\u0D5E\u0D70-\u0D78\u0F2A-\u0F33\u1369-\u137C\u16EE-\u16F0\u17F0-\u17F9\u19DA\u2070\u2074-\u2079\u2080-\u2089\u2150-\u2182\u2185-\u2189\u2460-\u249B\u24EA-\u24FF\u2776-\u2793\u2CFD\u3007\u3021-\u3029\u3038-\u303A\u3192-\u3195\u3220-\u3229\u3248-\u324F\u3251-\u325F\u3280-\u3289\u32B1-\u32BF\uA6E6-\uA6EF\uA830-\uA835'
+const NlNoAstral = '\uD800[\uDD07-\uDD33\uDD40-\uDD78\uDD8A-\uDD8B\uDEE1-\uDEFB\uDF20-\uDF23\uDF41\uDF4A\uDFD1-\uDFD5]|\uD802[\uDC58-\uDC5F\uDC79-\uDC7F\uDCA7-\uDCAF\uDCFB-\uDCFF\uDD16-\uDD1B\uDDBC-\uDDBD\uDDC0-\uDDCF\uDDD2-\uDDFF\uDE40-\uDE48\uDE7D-\uDE7E\uDE9D-\uDE9F\uDEEB-\uDEEF\uDF58-\uDF5F\uDF78-\uDF7F\uDFA9-\uDFAF]|\uD803[\uDCFA-\uDCFF\uDE60-\uDE7E\uDF1D-\uDF26\uDF51-\uDF54\uDFC5-\uDFCB]|\uD804[\uDC52-\uDC65\uDDE1-\uDDF4]|\uD805[\uDF3A-\uDF3B]|\uD806[\uDCEA-\uDCF2]|\uD807[\uDC5A-\uDC6C\uDFC0-\uDFD4]|\uD809[\uDC00-\uDC6F\uDC75-\uDC7F\uDD50-\uDE86]|\uD81A[\uDF5B-\uDF61]|\uD81B[\uDE80-\uDE96\uDFF4-\uDFF6]|\uD834[\uDEC0-\uDED3\uDEE0-\uDEF3\uDF60-\uDF78]|\uD83A[\uDCC7-\uDCCF]|\uD83B[\uDC71-\uDCAB\uDCAD-\uDCAF\uDCB1-\uDCB4\uDD01-\uDD2D\uDD2F-\uDD3D]|\uD83C[\uDD00-\uDD0C]'
+export const NBmp = NdBmp + NlNoBmp
+export const NAstral = NdAstral + '|' + NlNoAstral
+
 type Property = { bmp: string; astral: string }
 const PROPERTIES: Record<string, Property> = {
   L: { bmp: LBmp, astral: LAstral },
+  N: { bmp: NBmp, astral: NAstral },
   Ll: { bmp: LlBmp, astral: LlAstral },
   Mn: { bmp: MnBmp, astral: MnAstral },
   M: { bmp: MBmp, astral: MAstral },

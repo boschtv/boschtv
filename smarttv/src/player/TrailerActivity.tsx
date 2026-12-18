@@ -24,6 +24,7 @@ import { Key, type KeyEvent } from '../kit/keys'
 import { platform } from '../platform'
 import { t } from '../ui/Texts'
 import { countAsWatching } from './Playback'
+import { Spinner } from './PlayerActivity'
 import css from './TrailerActivity.module.css'
 
 /** The extras VIDEO, NAME and IMAGE. */
@@ -204,7 +205,7 @@ function TrailerScreen(p: { id: string; name: string | null; image: string | nul
           )}
           <div className={css.gradient} />
           <div className={css.info}>
-            <Spinner />
+            <Spinner size={36} />
             {p.name !== null && <span className={css.name}>{p.name}</span>}
             <span className={css.trailer}>{t('trailer')}</span>
           </div>
@@ -222,22 +223,6 @@ function TrailerScreen(p: { id: string; name: string | null; image: string | nul
 function originFor(): string {
   const o = window.location.origin
   return o && o.indexOf('http') === 0 ? o : 'https://boschtv.github.io'
-}
-
-/** PlayerActivity.kt's Spinner: a comet going round, a bright head with a tail that fades out behind it. */
-function Spinner(): JSX.Element {
-  return (
-    <svg className={css.spinner} viewBox="0 0 46 46" aria-hidden>
-      <defs>
-        <linearGradient id="comet" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#2979FF" stopOpacity="0" />
-          <stop offset="0.6" stopColor="#2979FF" />
-          <stop offset="1" stopColor="#F2F5FC" />
-        </linearGradient>
-      </defs>
-      <circle cx="23" cy="23" r="21.25" fill="none" stroke="url(#comet)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="72 200" />
-    </svg>
-  )
 }
 
 let loading: Promise<YTApi> | null = null

@@ -1,0 +1,652 @@
+// PlayerActivity's rules, played against a FakeEngine: which file opens and where, retries and errors,
+// stalls and lighter copies, the sharper film falling back, versions, skipping with the remote, Back at
+// every level, saving, the skip and next-episode offers, "Still watching", the track lists, and online
+// subtitles filling a gap.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../App'
+import { EpisodeCopy } from '../core/Copies'
+import { SubCandidate } from '../core/SubtitlePick'
+import { SubtitleCues } from '../core/SubtitleCues'
+import { Version } from '../data/Catalog'
+import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
+import { DownloadResult, SavedSubtitles } from '../data/OnlineSubtitles'
+import { MemoryStorage } from '../data/Prefs'
+import { Segments } from '../data/SkipTimes'
+import { Source } from '../data/xtream/Xtream'
+import { ContentPrefs } from '../core/Taxonomy'
+import { Language } from '../core/Language'
+import { activities, startActivity } from '../kit/activity'
+import { MutableStateFlow } from '../kit/flow'
+import { focusEngine } from '../kit/focus/engine'
+import { Key, type KeyEvent } from '../kit/keys'
+import { Scope } from '../kit/scope'
+import { platform } from '../platform'
+import { t, Texts } from '../ui/Texts'
+import { track, type Track } from './engine/Engine'
+import { FakeEngine } from './engine/FakeEngine'
+import { Playback } from './Playback'
+import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
+
+const HOST = 'http://p'
+const source = new Source(HOST, 'u', 'pw')
+const movieUrl = (id: number, ext = 'mp4') => source.movie(id, ext)
+const episodeUrl = (id: string) => source.episode(id, 'mp4')
+
+const film = {
+  key: 'm:t100',
+  kind: 0,
+  sourceId: 1000,
+  name: 'Big Film',
+  year: 2008,
+  poster: 'http://img/poster.jpg',
+  container: 'mp4',
+  lang: 0,
+  tLogo: null,
+  lPlot: null,
+  dPlot: 'A film.',
+  pPlot: null,
+  pBackdrop: 'http://img/back.jpg',
+  dBackdrop: null,
+  tBackdrop: null,
+} as unknown as TitleEntity
+
+const series = { ...film, key: 's:t200', kind: 1, sourceId: 2000, name: 'A Series' } as unknown as TitleEntity
+
+const ep = (n: number, season = 1): EpisodeEntity => ({
+  id: 'e' + season + n,
+  titleKey: series.key,
+  season,
+  number: n,
+  name: 'Episode ' + n,
+  container: 'mp4',
+  durationSecs: 1800,
+  image: null,
+  plot: 'Plot ' + n,
+  addedTs: 0,
+  airedYear: 0,
+})
+
+interface Fake {
+  versions: Version[]
+  sharper: Version[]
+  progress: Map<string, unknown>
+  saved: string[]
+  episodes: EpisodeEntity[]
+  copies: EpisodeCopy[]
+  segments: Segments | null
+  online: { enabled: boolean; candidates: SubCandidate[]; downloads: string[] }
+  sleepCheck: boolean
+}
+
+let fake: Fake
+let engine: FakeEngine
+let engines: FakeEngine[]
+
+function container(): void {
+  fake = {
+    versions: [],
+    sharper: [],
+    progress: new Map(),
+    saved: [],
+    episodes: [ep(1), ep(2), ep(3)],
+    copies: [],
+    segments: null,
+    online: { enabled: false, candidates: [], downloads: [] },
+    sleepCheck: true,
+  }
+  App.container = {
+    scope: new Scope(),
+    catalog: {
+      title: async (key: string) => (key === film.key ? film : key === series.key ? series : null),
+      allVersions: (ti: TitleEntity) => (fake.versions.length > 0 ? fake.versions : [new Version(ti.sourceId, ti.container, '')]),
+      sharper: () => fake.sharper,
+      episodes: async () => fake.episodes,
+      detail: async () => series,
+      episode: async (id: string) => fake.episodes.find((e) => e.id === id) ?? null,
+      movieFile: async () => null,
+      episodeCopies: async () => fake.copies,
+    },
+    library: {
+      progress: async (id: string) => fake.progress.get(id) ?? null,
+      saveMovie: async (_t: TitleEntity, streamId: number, _c: string | null, pos: number, dur: number) => {
+        fake.saved.push(`movie ${streamId} ${pos}/${dur}`)
+      },
+      saveEpisode: async (e: EpisodeEntity, pos: number, dur: number) => {
+        fake.saved.push(`episode ${e.id} ${pos}/${dur}`)
+      },
+      nextEpisode: async (_k: string, after: string) => {
+        const i = fake.episodes.findIndex((e) => e.id === after)
+        return fake.episodes[i + 1] ?? null
+      },
+      leftInSeason: async (e: EpisodeEntity) => fake.episodes.filter((x) => x.season === e.season && x.number > e.number).length,
+      resumePoint: async () => [fake.episodes[0], 0],
+    },
+    skips: { forEpisode: async () => fake.segments },
+    onlineSubs: {
+      get enabled() {
+        return fake.online.enabled
+      },
+      downloadsLeft: () => true,
+      saved: async () => null,
+      search: async () => fake.online.candidates,
+      download: async (_w: unknown, c: SubCandidate) => {
+        fake.online.downloads.push(c.release)
+        return new DownloadResult.Done(new SavedSubtitles(SubtitleCues.parseSrt('1\n00:00:01,000 --> 00:00:02,000\nHallo\n'), 25, c.release))
+      },
+      offset: async () => 0,
+      setOffset: async () => {},
+    },
+    sleep: { due: () => false },
+    reminders: { due: new MutableStateFlow(null) },
+    prefs: {
+      get sleepCheck() {
+        return new MutableStateFlow(fake.sleepCheck)
+      },
+      contentNow: async () => new ContentPrefs(true, true, false, Language.DUTCH),
+      source: new MutableStateFlow(source),
+    },
+  } as never
+}
+
+const key = (k: Key, action: 'down' | 'up' = 'down', repeatCount = 0): KeyEvent => ({ key: k, action, repeatCount, eventTime: 0, keyCode: 0, native: null })
+
+/** Opens the player and lets it load. */
+async function open(intent: PlayerIntent): Promise<PlayerActivity> {
+  startActivity(PlayerActivity, intent)
+  await vi.advanceTimersByTimeAsync(1)
+  return activities.top as unknown as PlayerActivity
+}
+
+/** The engine reports the file read: picture, sound and the given subtitle tracks, then ready and playing. */
+function read(e: FakeEngine, text: Track[] = [], audio: Track[] = [track('audio', 'a0', { language: 'en', selected: true })]): void {
+  e.duration = 600_000
+  e.flows.tracks.value = { audio, video: [track('video', 'v0', { selected: true, width: 1920, height: 1080 })], text }
+  e.state('ready')
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  Texts.init('en')
+  Playback.storage = new MemoryStorage()
+  Playback.Quality.reset()
+  Playback.lighter.clear()
+  Playback.Screen.uhd = false
+  Playback.Screen.dv = false
+  engines = []
+  vi.spyOn(platform, 'createEngine').mockImplementation(() => {
+    engine = new FakeEngine()
+    engines.push(engine)
+    return engine
+  })
+  container()
+  activities.reset()
+})
+
+afterEach(() => {
+  for (const a of activities.stack.value.slice().reverse()) a.finish()
+  activities.reset()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('opening a film', () => {
+  it('starts at the saved position, at 0 when finished or when started over', async () => {
+    fake.progress.set('m:' + film.key, { positionMs: 60_000, finished: false, streamId: null, container: null })
+    await open({ key: film.key })
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000))
+    expect(engine.mediaItem?.startPositionMs).toBe(60_000)
+    expect(engine.playWhenReady).toBe(true)
+
+    activities.reset()
+    await open({ key: film.key, restart: true })
+    expect(engine.mediaItem?.startPositionMs).toBe(0)
+
+    activities.reset()
+    fake.progress.set('m:' + film.key, { positionMs: 590_000, finished: true, streamId: null, container: null })
+    await open({ key: film.key })
+    expect(engine.mediaItem?.startPositionMs).toBe(0)
+  })
+
+  it('closes when the title is unknown', async () => {
+    startActivity(PlayerActivity, { key: 'm:nothing' })
+    await vi.advanceTimersByTimeAsync(1)
+    expect(activities.stack.value.length).toBe(0)
+  })
+
+  it('takes the stream it was given, else the one watched last time, else the sharpest this TV shows', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', '4K')]
+    fake.sharper = [new Version(1001, 'mkv', '4K')]
+    Playback.Screen.uhd = true
+    await open({ key: film.key })
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+
+    activities.reset()
+    fake.progress.set('m:' + film.key, { positionMs: 5_000, finished: false, streamId: 1000, container: 'mp4' })
+    await open({ key: film.key })
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000))
+
+    activities.reset()
+    await open({ key: film.key, stream: 1001, container: 'mkv' })
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+  })
+})
+
+describe('errors', () => {
+  it('retries three times, 1.2, 2.4 and 3.6 s apart, then says it plainly', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 42_000
+    engine.clearCalls()
+    for (const wait of [1200, 2400, 3600]) {
+      engine.fail({ kind: 'network', message: 'x' })
+      await vi.advanceTimersByTimeAsync(wait - 1)
+      expect(engine.callsOf('prepare')).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(engine.calls).toEqual(['prepare', 'seekTo 42000', 'play'])
+      engine.clearCalls()
+      engine.flows.error.value = null
+    }
+    engine.fail({ kind: 'network', message: 'x' })
+    expect(a.ui.error.value).toBe(t('play_failed'))
+  })
+
+  it('an automatic sharper film that never showed a picture goes back to the regular one and stays there', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', '4K')]
+    fake.sharper = [new Version(1001, 'mkv', '4K')]
+    Playback.Screen.uhd = true
+    await open({ key: film.key })
+    engine.currentPosition = 7_000
+    engine.fail({ kind: 'format', message: 'hevc' })
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000))
+    expect(engine.mediaItem?.startPositionMs).toBe(7_000)
+    expect(Playback.Quality.of(film.key)).toBe(Playback.Quality.REGULAR)
+  })
+})
+
+describe('stalls', () => {
+  it('an automatic sharper film that stalls three times in two minutes plays the regular file, told, not remembered', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', '4K')]
+    fake.sharper = [new Version(1001, 'mkv', '4K')]
+    Playback.Screen.uhd = true
+    const a = await open({ key: film.key })
+    read(engine)
+    for (let i = 0; i < 2; i++) {
+      engine.state('buffering')
+      await vi.advanceTimersByTimeAsync(10_000)
+      engine.state('ready')
+    }
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    engine.state('buffering')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000))
+    expect(a.ui.notice.value).toBe(t('lighter_copy'))
+    expect(Playback.Quality.of(film.key)).toBe(null)
+  })
+
+  it('loading after a skip is no stall', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', '4K')]
+    fake.sharper = [new Version(1001, 'mkv', '4K')]
+    Playback.Screen.uhd = true
+    await open({ key: film.key })
+    read(engine)
+    for (let i = 0; i < 4; i++) {
+      engine.flows.seeking.value = true
+      engine.state('buffering')
+      engine.flows.seeking.value = false
+      engine.state('ready')
+    }
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+  })
+
+  it('an episode stuck loading for 20 s moves to a lighter copy at the same spot; the season keeps it', async () => {
+    fake.copies = [new EpisodeCopy(0, 'e11', 'mp4', 8000), new EpisodeCopy(7, 'x11', 'mp4', 3000), new EpisodeCopy(8, 'y11', 'mp4', 7000)]
+    const a = await open({ key: series.key, episode: 'e11' })
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e11'))
+    read(engine)
+    engine.currentPosition = 300_000
+    engine.state('buffering')
+    await vi.advanceTimersByTimeAsync(STALL_TOO_LONG_MS + 1)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('x11'))
+    expect(engine.mediaItem?.startPositionMs).toBe(300_000)
+    expect(a.ui.notice.value).toBe(t('lighter_copy'))
+    expect(Playback.lighter.get(series.key + ':1')?.[0]).toBe(7)
+    // The next episode starts on that listing straight away.
+    fake.copies = [new EpisodeCopy(0, 'e12', 'mp4', 8000), new EpisodeCopy(7, 'x12', 'mp4', 3000)]
+    a.dispatchKeyEvent(key(Key.MEDIA_NEXT))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('x12'))
+    expect(engine.mediaItem?.startPositionMs).toBe(0)
+  })
+
+  it('with no lighter copy the viewer is told once that the provider is slow', async () => {
+    fake.copies = [new EpisodeCopy(0, 'e11', 'mp4', 3000)]
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    for (let i = 0; i < 6; i++) {
+      engine.state('buffering')
+      await vi.advanceTimersByTimeAsync(1000)
+      engine.state('ready')
+    }
+    expect(a.ui.notice.value).toBe(t('slow_provider'))
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e11'))
+  })
+})
+
+describe('versions', () => {
+  it('lists the film files and switches at the same moment', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', '4K')]
+    const a = await open({ key: film.key })
+    read(engine)
+    const v = a.ui.versions.value
+    expect(v.map((it) => it.selected)).toEqual([true, false])
+    engine.currentPosition = 123_000
+    v[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    expect(a.ui.versions.value.map((it) => it.selected)).toEqual([false, true])
+  })
+
+  it('a series listing chosen in the player is remembered for the series and plays every episode', async () => {
+    fake.versions = [new Version(2000, null, ''), new Version(2001, null, '4K')]
+    fake.copies = [new EpisodeCopy(0, 'e11', 'mp4', 0), new EpisodeCopy(2001, 'k11', 'mkv', 0)]
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    a.ui.versions.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(source.episode('k11', 'mkv'))
+    expect(Playback.Quality.of(series.key)).toBe(2001)
+  })
+
+  it('the file the player reads describes itself, leaving out what its name says', () => {
+    const f = fileInfoOf({ width: 3840, height: 2160, frameRate: 24, codec: 'hvc1.2.4.L150', bitrate: 0 }, 18_000)
+    expect(f.describe()).toBe('4K · HEVC · 18.0 Mbps')
+    expect(fileInfoOf({ width: 3840, height: 2160, frameRate: 24, codec: 'dvh1.05.06', bitrate: 0 }, 0).describe()).toBe('4K · HEVC · Dolby Vision')
+  })
+})
+
+describe('the remote', () => {
+  it('skipping speeds up the longer you hold, jumps once 0.9 s after the last press, and plays on the bar', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 100_000
+    a.ui.visible.value = false
+    engine.clearCalls()
+    a.dispatchKeyEvent(key(Key.DPAD_RIGHT))
+    expect(a.ui.scrubTo.value).toBe(110_000)
+    for (let i = 1; i <= 5; i++) a.dispatchKeyEvent(key(Key.DPAD_RIGHT, 'down', i))
+    // Four steps of 10 s (repeat 0..3), then 30 s steps (repeat 4, 5).
+    expect(a.ui.scrubTo.value).toBe(100_000 + 4 * 10_000 + 2 * 30_000)
+    expect(engine.callsOf('seekTo')).toEqual([])
+    await vi.advanceTimersByTimeAsync(900)
+    expect(engine.callsOf('seekTo')).toEqual(['seekTo 200000'])
+    expect(a.ui.scrubTo.value).toBe(null)
+    expect(a.ui.seeking.value).toBe(true)
+    // Left and right go on skipping; Up goes to the buttons.
+    a.dispatchKeyEvent(key(Key.DPAD_LEFT))
+    expect(a.ui.scrubTo.value).toBe(190_000)
+    a.dispatchKeyEvent(key(Key.DPAD_UP))
+    expect(a.ui.seeking.value).toBe(false)
+    expect(engine.callsOf('seekTo')).toEqual(['seekTo 200000', 'seekTo 190000'])
+  })
+
+  it('keeps the target between 0 and 3 s before the end', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 595_000
+    a.ui.visible.value = false
+    a.dispatchKeyEvent(key(Key.MEDIA_FAST_FORWARD))
+    expect(a.ui.scrubTo.value).toBe(597_000)
+  })
+
+  it('Back closes a panel, then cancels a skip, then hides the controls, then leaves', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.play()
+    a.ui.tracksOpen.value = true
+    expect(a.dispatchKeyEvent(key(Key.BACK))).toBe(true)
+    expect(a.ui.tracksOpen.value).toBe(false)
+    a.ui.visible.value = false
+    a.dispatchKeyEvent(key(Key.DPAD_RIGHT))
+    expect(a.dispatchKeyEvent(key(Key.BACK))).toBe(true)
+    expect(a.ui.scrubTo.value).toBe(null)
+    expect(a.ui.visible.value).toBe(true)
+    expect(a.dispatchKeyEvent(key(Key.BACK))).toBe(true)
+    expect(a.ui.visible.value).toBe(false)
+    // Hidden: Back goes on to the screen, whose Back handler closes the activity when the button is let go.
+    const back = vi.spyOn(focusEngine, 'onBack')
+    a.dispatchKeyEvent(key(Key.BACK))
+    a.dispatchKeyEvent(key(Key.BACK, 'up'))
+    expect(back).toHaveBeenCalledTimes(1)
+  })
+
+  it('OK with the controls hidden pauses and plays; the media keys do too', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    a.ui.visible.value = false
+    a.dispatchKeyEvent(key(Key.DPAD_CENTER))
+    expect(engine.playWhenReady).toBe(false)
+    expect(a.ui.visible.value).toBe(true)
+    a.dispatchKeyEvent(key(Key.MEDIA_PLAY_PAUSE))
+    expect(engine.playWhenReady).toBe(true)
+  })
+
+  it('the controls hide 4.5 s after the last key while playing, not while paused', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    a.dispatchKeyEvent(key(Key.DPAD_DOWN))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(a.ui.visible.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(a.ui.visible.value).toBe(false)
+    engine.pause()
+    a.dispatchKeyEvent(key(Key.DPAD_DOWN))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(a.ui.visible.value).toBe(true)
+  })
+})
+
+describe('saving', () => {
+  it('saves every 10 s while playing, and on leaving', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 30_000
+    await vi.advanceTimersByTimeAsync(9_998)
+    expect(fake.saved).toEqual([])
+    await vi.advanceTimersByTimeAsync(2)
+    expect(fake.saved).toEqual(['movie 1000 30000/600000'])
+    a.finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved.length).toBe(2)
+    expect(engine.released).toBe(true)
+  })
+
+  it('stops (closing the connection) when the screen is left, and picks up on return as it was', async () => {
+    await open({ key: film.key })
+    read(engine)
+    activities.setVisible(false)
+    expect(engine.callsOf('stop')).toEqual(['stop'])
+    engine.clearCalls()
+    activities.setVisible(true)
+    expect(engine.calls).toEqual(['prepare'])
+    expect(engine.playWhenReady).toBe(true)
+  })
+})
+
+describe('skip intro and next episode', () => {
+  const ui = () => {
+    const u = new VodUi()
+    u.next.value = ep(2)
+    u.duration.value = 1_800_000
+    return u
+  }
+
+  it('offers "Skip recap" before "Skip intro", until 1.5 s before its end, by itself for 8 s and then on a key', () => {
+    const u = ui()
+    u.segments.value = new Segments({ first: 60_000, last: 120_000 }, { first: 0, last: 30_000 }, 1_700_000)
+    u.position.value = 10_000
+    u.skipFresh.value = true
+    expect(u.floating).toEqual(new FloatingSkip('skip_recap', 30_000))
+    u.position.value = 28_600
+    expect(u.floating).toBe(null)
+    u.position.value = 61_000
+    expect(u.floating).toEqual(new FloatingSkip('skip_intro', 120_000))
+    u.skipFresh.value = false
+    u.visible.value = false
+    expect(u.floating).toBe(null)
+    u.visible.value = true
+    expect(u.floating).toBeInstanceOf(FloatingSkip)
+  })
+
+  it('counts down 10 s from the credits, or the last seconds of a file without credits', () => {
+    const u = ui()
+    u.segments.value = new Segments(null, null, 1_700_000)
+    u.position.value = 1_703_000
+    expect(u.inCredits).toBe(true)
+    expect(u.floating).toEqual(new FloatingNext(7))
+    u.stayInCredits.value = true
+    expect(u.floating).toBe(null)
+    const v = ui()
+    v.position.value = 1_800_000 - 6_500
+    expect(v.nearEnd).toBe(true)
+    expect(v.nextIn).toBe(6)
+    v.switching.value = true
+    expect(v.floating).toBe(null)
+  })
+
+  it('looks up skip times once the length is known, and the countdown starts the next episode', async () => {
+    fake.segments = new Segments(null, null, 1_000_000)
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    engine.duration = 1_800_000
+    engine.currentPosition = 999_000
+    await vi.advanceTimersByTimeAsync(600)
+    expect(a.ui.segments.value?.creditsAt).toBe(1_000_000)
+    engine.currentPosition = 1_000_000 + AUTO_NEXT_MS
+    await vi.advanceTimersByTimeAsync(500)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
+    expect(fake.saved).toContain('episode e11 1800000/1800000')
+  })
+
+  it('Back during the credits card keeps you in the episode; OK starts the next one', async () => {
+    fake.segments = new Segments(null, null, 1_000_000)
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    engine.duration = 1_800_000
+    engine.currentPosition = 1_002_000
+    await vi.advanceTimersByTimeAsync(1000)
+    a.ui.visible.value = false
+    expect(a.ui.floating).toBeInstanceOf(FloatingNext)
+    a.dispatchKeyEvent(key(Key.BACK))
+    expect(a.ui.stayInCredits.value).toBe(true)
+    expect(a.ui.floating).toBe(null)
+    expect(activities.stack.value.length).toBe(1)
+    a.ui.stayInCredits.value = false
+    a.dispatchKeyEvent(key(Key.DPAD_CENTER))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
+  })
+
+  it('asks "Still watching?" before the third episode in a row that nobody touched the remote for', async () => {
+    fake.episodes = [ep(1), ep(2), ep(3), ep(4), ep(5)]
+    const a = await open({ key: series.key, episode: 'e11' })
+    for (let i = 0; i < 2; i++) {
+      read(engine)
+      engine.state('ended')
+      await vi.advanceTimersByTimeAsync(1)
+    }
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e13'))
+    read(engine)
+    engine.state('ended')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.stillWatching.value).toBe(true)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e13'))
+    // A key is someone: Keep watching plays on and starts the count again.
+    ;(a as unknown as { keepWatching(): void }).keepWatching()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.stillWatching.value).toBe(false)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e14'))
+  })
+
+  it('a film ends: saved as finished, and the player closes', async () => {
+    await open({ key: film.key })
+    read(engine)
+    engine.state('ended')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved).toContain('movie 1000 600000/600000')
+    expect(activities.stack.value.length).toBe(0)
+  })
+})
+
+describe('sound and subtitles', () => {
+  const sub = (id: string, language: string | null, fields: Partial<Track> = {}) => track('text', id, { language, ...fields })
+
+  it('lists Off first, the viewer\'s languages first, folds the rest of a long list, and picks Dutch by itself', async () => {
+    const a = await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [
+      sub('t0', 'de'),
+      sub('t1', 'en', { label: 'English SDH', hearingImpaired: true }),
+      sub('t2', 'fr'),
+      sub('t3', 'nl'),
+      sub('t4', 'es'),
+      sub('t5', 'it'),
+      sub('t6', 'nl', { forced: true }),
+      sub('t7', 'pl', { supported: false }),
+    ])
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack text t3'])
+    const text = a.ui.text.value
+    expect(text.map((o) => o.label)).toEqual(['Off', 'Dutch', 'Dutch · ' + t('track_forced'), 'English · ' + t('track_sdh'), 'German', 'French', 'Spanish', 'Italian'])
+    expect(text.map((o) => o.selected)).toEqual([false, true, false, false, false, false, false, false])
+    expect(text.map((o) => o.folded)).toEqual([false, false, false, false, true, true, true, true])
+    text[0]!.select()
+    expect(a.ui.text.value[0]!.selected).toBe(true)
+  })
+
+  it('prefers English sound when the file has it', async () => {
+    await open({ key: film.key })
+    read(engine, [], [track('audio', 'a0', { language: 'nl', selected: true }), track('audio', 'a1', { language: 'eng' })])
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack audio a1'])
+  })
+
+  it('a file without the viewer\'s subtitles gets them from OpenSubtitles after 4 s, the file\'s own tracks off', async () => {
+    fake.online.enabled = true
+    fake.online.candidates = [new SubCandidate(1, 'nl', 'Big.Film.2008.1080p', 25, 900, true)]
+    const a = await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [sub('t0', 'de')])
+    await vi.advanceTimersByTimeAsync(3_999)
+    expect(fake.online.downloads).toEqual([])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(fake.online.downloads).toEqual(['Big.Film.2008.1080p'])
+    expect(a.ui.onlineOn.value).toBe(true)
+    expect(a.ui.online.value?.language).toBe('nl')
+    expect(engine.callsOf('selectTrack text')).toEqual(['selectTrack text null'])
+    expect(a.ui.notice.value).toBe(t('online_subs_found', 'Dutch'))
+    expect(a.ui.text.value.map((o) => o.label)).toEqual(['Off', 'German', t('track_online', 'Dutch')])
+    // Timing: 0.1 s a step, at most a minute.
+    const shift = a.ui.shiftSubs.value!
+    shift(1)
+    shift(1)
+    expect(a.ui.subOffset.value).toBe(200)
+    for (let i = 0; i < 700; i++) shift(-1)
+    expect(a.ui.subOffset.value).toBe(-60_000)
+  })
+
+  it('a file whose sound is already the viewer\'s language gets nothing added', async () => {
+    fake.online.enabled = true
+    fake.online.candidates = [new SubCandidate(1, 'nl', 'x', 25, 900, true)]
+    await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [], [track('audio', 'a0', { language: 'nld', selected: true })])
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(fake.online.downloads).toEqual([])
+  })
+
+  it('names a language in all its spellings', () => {
+    expect(codes('nl')).toEqual(['nl', 'nld', 'dut'])
+    expect(codes('en')).toEqual(['en', 'eng'])
+  })
+})

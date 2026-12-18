@@ -78,6 +78,15 @@
   margin-top: 6dp;
 }
 
+/*
+ * The collapsed header ends a few dp into the plot's first line (the plot starts 6 dp under the meta line and the
+ * header is cut a little lower), so the top of its letters showed as a cut-off line. Collapsed, the plot is
+ * not there: the header is only the title and the facts.
+ */
+.header[data-collapsed] .plot {
+  opacity: 0;
+}
+
 .eyebrow {
   color: var(--ink-accent-soft);
 }

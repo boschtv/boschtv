@@ -6,6 +6,8 @@
  * shows its wide picture, which the row fetched ahead and put in place without React ([warmWide]).
  */
 import { memo, useMemo, type ReactNode } from 'react'
+import { MutableStateFlow } from '../../kit/flow'
+import { useLaunched, useFlow } from '../../kit/hooks'
 import type { FocusProps, FocusRequester } from '../../kit/focus/engine'
 import { useFocusRequester } from '../../kit/focus/react'
 import { preload } from '../../kit/Image'
@@ -15,7 +17,8 @@ import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import { argb } from '../Theme'
 import css from '../Components.module.css'
-import { Art, CORNER, sized, Tile } from './Basics'
+import type { AppContainer } from '../../App'
+import { Art, CORNER, sized, Tile, useContainer } from './Basics'
 import type { Card, Service } from './types'
 
 export const POSTER_W = 118
@@ -62,10 +65,29 @@ export interface PosterCardProps {
 }
 
 export const PosterCard = memo(function PosterCard(p: PosterCardProps): JSX.Element {
+  return p.card.poster == null || p.card.poster.trim() === '' ? <PosterFound {...p} /> : <PosterTile {...p} poster={p.card.poster} />
+})
+
+/**
+ * No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in. Only
+ * these tiles listen to the posters that arrive, so the others do not draw again for them.
+ */
+const NO_POSTERS = new MutableStateFlow<ReadonlyMap<string, string>>(new Map())
+
+function PosterFound(p: PosterCardProps): JSX.Element {
+  // The gallery and component tests draw tiles without an app behind them: no one to ask, nothing comes in.
+  const prefetch = (useContainer() as AppContainer | undefined)?.prefetch
+  const key = p.card.key
+  useLaunched(() => prefetch?.needPosters([key]), [prefetch, key])
+  const found = useFlow(prefetch ? prefetch.posters : NO_POSTERS)
+  return <PosterTile {...p} poster={found.get(key) ?? null} />
+}
+
+const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: string | null }): JSX.Element {
   useRenderCount()
   const me = useFocusRequester()
   const card = p.card
-  const poster = card.poster
+  const poster = p.poster
   const wide = p.wideOnFocus === true
   const urls = wide ? wideArtUrls(card) : null
   const focus = useMemo(() => withRequester(p.focus, me), [p.focus, me])

@@ -39,7 +39,7 @@ test('opens from file:// and the remote moves over the tiles', async ({ page }) 
   await expect(page.getByTestId('log')).toHaveText('Back')
 
   // The app's own font is in use, loaded from the build's own files.
-  const geist = await page.evaluate(() => document.fonts.check("600 30px 'Geist'"))
+  const geist = await page.evaluate(() => document.fonts.check("600 30px 'Geist 600'"))
   expect(geist).toBe(true)
   expect(errors).toEqual([])
 })

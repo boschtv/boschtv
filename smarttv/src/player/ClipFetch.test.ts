@@ -91,16 +91,45 @@ function server(lists: Record<string, string> = {}) {
       if (path.endsWith('.m3u8')) {
         const body = lists[path] ?? '#EXTM3U\n#EXTINF:60.0,\np0.ts\n#EXTINF:60.0,\np1.ts\n#EXTINF:60.0,\np2.ts\n'
         if (body === '404') throw new HttpError(404, url)
-        return { status: 200, url, header: () => null, text: async () => body, json: async () => null, bytes: async () => new Uint8Array(0), stream: async () => {}, close: () => asked.push('close ' + path) }
+        return { status: 200, url, address: url, header: () => null, text: async () => body, json: async () => null, bytes: async () => new Uint8Array(0), stream: async () => {}, close: () => asked.push('close ' + path) }
       }
       if (path.indexOf('missing') >= 0) throw new HttpError(404, url)
-      return { status: 200, url, header: () => null, text: async () => '', json: async () => null, bytes: async () => new Uint8Array(0), stream: async () => {}, close: () => asked.push('close ' + path) }
+      return { status: 200, url, address: url, header: () => null, text: async () => '', json: async () => null, bytes: async () => new Uint8Array(0), stream: async () => {}, close: () => asked.push('close ' + path) }
+    },
+  } as unknown as Http
+  return { http, asked }
+}
+
+/** Like [server], but a list asked at one address is answered from another (a provider redirecting catch-up). */
+function redirecting(from: string, to: string, list: string) {
+  const asked: string[] = []
+  const http = {
+    async get(url: string): Promise<HttpResponse> {
+      asked.push(url)
+      const there = url === from
+      return {
+        status: 200, url, address: there ? to : url, header: () => null, text: async () => (url.endsWith('.m3u8') ? list : ''),
+        json: async () => null, bytes: async () => new Uint8Array(0), stream: async () => {}, close: () => {},
+      }
     },
   } as unknown as Http
   return { http, asked }
 }
 
 describe('ClipFetch.resolve', () => {
+  it('names the pieces against the address the list came from after a redirect', async () => {
+    const s = redirecting('http://cdn.example/t/list.m3u8', 'http://edge7.example/k/list.m3u8', '#EXTINF:60.0,\np0.ts\n#EXTINF:60.0,\np1.ts\n')
+    const play = await ClipFetch.resolve(s.http, 'http://cdn.example/t/list.m3u8', 10_000, 20_000)
+    expect(play?.url).toBe('http://cdn.example/t/list.m3u8')
+    expect(s.asked).toEqual(['http://cdn.example/t/list.m3u8', 'http://edge7.example/k/p0.ts'])
+  })
+
+  it('follows a list of qualities against the address the master came from', async () => {
+    const s = redirecting('http://cdn.example/t/list.m3u8', 'http://edge7.example/k/list.m3u8', '#EXT-X-STREAM-INF:BANDWIDTH=1\nhd/index.m3u8\n')
+    await ClipFetch.resolve(s.http, 'http://cdn.example/t/list.m3u8', 10_000, 20_000)
+    expect(s.asked[1]).toBe('http://edge7.example/k/hd/index.m3u8')
+  })
+
   it('names the window around the moment and asks the provider for one piece only', async () => {
     const s = server()
     // A card 49 s into the first minute: 29 s..74 s, with the margins 26 s..76 s.

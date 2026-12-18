@@ -1,0 +1,510 @@
+/* ui/LiveHome.kt: the Live TV page (hero, rows, tiles) and its digit overlay. */
+
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.text {
+  color: var(--ink-text);
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.oneLine {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clamp2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gapRight8 {
+  margin-right: 8dp;
+}
+
+.gapLeft6 {
+  margin-left: 6dp;
+}
+
+.pad8 {
+  padding-top: 8dp;
+}
+
+.pad10 {
+  padding-top: 10dp;
+}
+
+/* ---- the hero: LiveHero ------------------------------------------------------------------------- */
+
+.hero {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Alignment.TopEnd, fillMaxWidth(PICTURE_W = 0.66), fillMaxHeight(PICTURE_H = 0.665), clipToBounds. */
+.picture {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 66%;
+  height: 66.5%;
+  overflow: hidden;
+}
+
+/* The still picture over the video: alpha 1 - video, tween(400); Ink.Bg under it while the video plays. */
+.still {
+  opacity: 1;
+  transition: opacity 400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.still.stillOff {
+  opacity: 0;
+}
+
+.bg {
+  background: var(--ink-bg);
+}
+
+.surface {
+  background: var(--ink-surface);
+}
+
+/* fadeEnd 0.665 to 0.52 (tween 250) as two fades: the compact one comes in over the usual one. */
+.normalFade {
+  opacity: 1;
+  transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.normalFade.off {
+  opacity: 0;
+}
+
+.compactFade {
+  opacity: 0;
+  transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.compactFade.on {
+  opacity: 1;
+}
+
+/*
+ * Column(padding(start = EDGE, top = top).fillMaxWidth(0.5f).heightIn(max = room - top - 14.dp)
+ * .clipToBounds(), spacedBy(6.dp)): 0.5 of (960 - 48) dp wide. top and the height limit are set inline.
+ */
+.heroText {
+  position: absolute;
+  left: 48dp;
+  width: 456dp;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.heroText > * {
+  flex-shrink: 0;
+  margin-bottom: 6dp;
+}
+
+.eyebrowRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.eyebrow {
+  color: var(--ink-accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heroTitle {
+  color: var(--ink-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The description takes what room is left (weight(1f, fill = false)), and ends in …. */
+.heroText > .plot {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.plot {
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Box(width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) with Ink.Accent filled. */
+.heroProgress {
+  width: 260dp;
+  height: 4dp;
+  border-radius: 2dp;
+  overflow: hidden;
+  background: var(--ink-line);
+}
+
+.heroProgressFill {
+  height: 4dp;
+  background: var(--ink-accent);
+}
+
+/* Crest(56) – score – Crest(56), spacedBy(16.dp). */
+.crestRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.crestGap {
+  margin: 0 16dp;
+  white-space: nowrap;
+}
+
+/* ---- the rows ------------------------------------------------------------------------------------ */
+
+/*
+ * Alignment.BottomStart, fillMaxHeight(share), share 0.485 or 0.585 deep in the rows (tween 250).
+ * Always the larger height, slid down by the difference (0.1 of 540 dp) while the bar shows: only a
+ * transform moves (as Home does).
+ */
+.rails {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 58.5%;
+  transform: translateY(54dp);
+  transition: transform 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.rails.deep {
+  transform: translateY(0);
+}
+
+.nothing {
+  padding: 48dp;
+  color: var(--ink-muted);
+}
+
+/* LiveRow: Column(fillMaxWidth().padding(bottom = ROW_PAD_BOTTOM)). */
+.row {
+  width: 100%;
+  padding-bottom: 10dp;
+}
+
+/* Box(height(ROW_TITLE_H).padding(start = EDGE)), titleLarge at ROW_TITLE_SP. */
+.rowTitle {
+  height: 26dp;
+  padding-left: 48dp;
+  display: flex;
+  align-items: center;
+}
+
+.rowTitleText {
+  font-size: 15sp;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ---- tiles --------------------------------------------------------------------------------------- */
+
+/* LiveTile: Column(width(WIDE_W)), the tile WIDE_W x WIDE_H. */
+.wideColumn {
+  width: 236dp;
+  display: flex;
+  flex-direction: column;
+}
+
+.wideTile {
+  width: 236dp;
+  height: 133dp;
+}
+
+/* FilmPoster: Column(width(POSTER_W)), the tile POSTER_W x POSTER_H. */
+.posterColumn {
+  width: 118dp;
+  display: flex;
+  flex-direction: column;
+}
+
+.posterTile {
+  width: 118dp;
+  height: 177dp;
+}
+
+/* verticalGradient(Transparent, 0xE6000000) under the title of a poster without a poster. */
+.posterShade {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.902));
+}
+
+.posterTitle {
+  position: absolute;
+  left: 8dp;
+  right: 8dp;
+  bottom: 8dp;
+  color: var(--ink-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The NOW / time chip on a poster: labelSmall white, 6 dp corners, LiveRed or 0xD90A0A24, 6 x 2 dp. */
+.chip {
+  position: absolute;
+  left: 6dp;
+  top: 6dp;
+  color: #ffffff;
+  border-radius: 6dp;
+  padding: 2dp 6dp;
+  background: rgba(10, 10, 36, 0.851);
+  white-space: nowrap;
+}
+
+.chipLive {
+  background: #e5484d;
+}
+
+/* A channel tile with a picture: 0x66000000 at the top, clear, 0xB3000000 at the bottom. */
+.channelShade {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.702));
+}
+
+/* Without a picture: clear to 0xB3000000. */
+.plainShade {
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.702));
+}
+
+/* The logo in a dark pill at the top left: padding(8), 8 dp corners, 0xB3000000, 8 x 4 dp, spacedBy(6). */
+.logoPill {
+  position: absolute;
+  left: 8dp;
+  top: 8dp;
+  max-width: 204dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border-radius: 8dp;
+  background: rgba(0, 0, 0, 0.702);
+  padding: 4dp 8dp;
+}
+
+.logoSmall {
+  width: 48dp;
+  height: 26dp;
+}
+
+/* The logo, large, in the middle: 160 x 84 dp. */
+.logoLarge {
+  position: absolute;
+  left: 38dp;
+  top: 24.5dp;
+  width: 160dp;
+  height: 84dp;
+}
+
+.logoName {
+  position: absolute;
+  left: 12dp;
+  right: 12dp;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* A programme without a picture: the channel's logo, 110 x 60 dp at 80 %, in the middle. */
+.logoMid {
+  position: absolute;
+  left: 63dp;
+  top: 36.5dp;
+  width: 110dp;
+  height: 60dp;
+  opacity: 0.8;
+}
+
+/* With a picture: the logo 44 x 26 dp in the top right corner, 8 dp in. */
+.logoCorner {
+  position: absolute;
+  right: 8dp;
+  top: 8dp;
+  width: 44dp;
+  height: 26dp;
+}
+
+.topStart {
+  position: absolute;
+  left: 8dp;
+  top: 8dp;
+}
+
+.topEnd {
+  position: absolute;
+  right: 8dp;
+  top: 8dp;
+}
+
+/* The favourite's star: padding(10), 18 dp, Ink.Accent. */
+.star {
+  position: absolute;
+  right: 10dp;
+  top: 10dp;
+  color: var(--ink-accent);
+  display: flex;
+}
+
+.bell {
+  position: absolute;
+  right: 10dp;
+  top: 10dp;
+  color: var(--ink-text);
+  display: flex;
+}
+
+.tagRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Progress: padding(start 10, end 10, bottom 9), 4 dp, 0x59FFFFFF with Ink.Text, round. */
+.tileProgress {
+  position: absolute;
+  left: 10dp;
+  right: 10dp;
+  bottom: 9dp;
+  height: 4dp;
+  border-radius: 2dp;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.349);
+}
+
+.tileProgressFill {
+  height: 4dp;
+  border-radius: 2dp;
+  background: var(--ink-text);
+}
+
+/* MatchBand at the bottom of a tile: 8 dp from the left, 16 dp from the bottom. */
+.bandAt {
+  position: absolute;
+  left: 8dp;
+  bottom: 16dp;
+  max-width: 220dp;
+}
+
+/* 10 dp corners, 0xCC0A0A24, 10 x 6 dp, spacedBy(10). */
+.matchBand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  border-radius: 10dp;
+  background: rgba(10, 10, 36, 0.8);
+  padding: 6dp 10dp;
+}
+
+.matchBand > * + * {
+  margin-left: 10dp;
+}
+
+/* ShortcutTile: linearGradient(0xFF2A2370, 0xFF14123A), icon 44 dp, name titleLarge, spacedBy(10). */
+.shortcutBg {
+  background: linear-gradient(135deg, #2a2370, #14123a);
+}
+
+.shortcut {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-text);
+}
+
+.shortcutName {
+  margin-top: 10dp;
+}
+
+/* MatchTile: linearGradient(0xFF14354F, 0xFF1B1446); crests 48 dp around the score, spacedBy(14). */
+.matchBg {
+  background: linear-gradient(135deg, #14354f, #1b1446);
+}
+
+.matchCenter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.matchScore {
+  margin: 0 14dp;
+  white-space: nowrap;
+}
+
+/* OverTag: labelLarge white on 0xD90A0A24, 6 dp corners, 8 x 3 dp. */
+.overTag {
+  display: inline-block;
+  color: #ffffff;
+  border-radius: 6dp;
+  padding: 3dp 8dp;
+  background: rgba(10, 10, 36, 0.851);
+  white-space: nowrap;
+}
+
+/* The digits typed: displayLarge, TopEnd, padding(40), 16 dp corners, Ink.Bg at 85 %, 24 x 8 dp. */
+.digits {
+  position: absolute;
+  right: 40dp;
+  top: 40dp;
+  color: var(--ink-text);
+  border-radius: 16dp;
+  background: rgba(10, 10, 36, 0.85);
+  padding: 8dp 24dp;
+}

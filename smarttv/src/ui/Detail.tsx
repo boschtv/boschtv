@@ -34,11 +34,9 @@ import {
   NavItem,
   pictureFades,
   railEdge,
-  RING_GAP,
-  RING_W,
   RingRow,
   RingRowState,
-  ringTarget,
+  updateRing,
   ROW_PAD_BOTTOM,
   ROW_PAD_TOP,
   ROW_TITLE_H,
@@ -372,7 +370,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
         {/* Full header while you are on its buttons; once you move down into seasons and episodes it
             collapses to the title line so the list gets the room. Going back up expands it again.
             The full header leaves room for the line that names the focused button. */}
-        <div className={css.header} style={{ height: headerHeight * DP + 'px' }}>
+        <div className={css.header} style={{ height: headerHeight * DP + 'px' }} data-collapsed={inRows ? '' : undefined}>
           <div className={css.headerText}>
             <div className={'text-labelSmall ' + css.eyebrow}>{eyebrow}</div>
             <TitleOrLogo title={t0.name} logo={t0.tLogo} textClass="text-displayMedium" color={Ink.Text} onLines={(n) => setTitleLines(n === 0 ? 2 : n)} />
@@ -567,24 +565,6 @@ function SeasonList(p: {
 
 // ---- the episodes --------------------------------------------------------------------------------
 
-/** Where the ring of a [RingRow] stands: the same numbers as RingRow's own update, for a row whose list this file draws. */
-function moveRing(box: HTMLElement | null, s: RingRowState, count: number): void {
-  const row = box ? (box.querySelector('[data-ring-row]') as HTMLElement | null) : null
-  const ring = row ? (row.querySelector('[data-ring]') as HTMLElement | null) : null
-  if (!row || !ring) return
-  const { x, slid } = ringTarget(false, s.pos, count, WIDE_W, WIDE_W, s.viewport)
-  const out = RING_GAP + RING_W
-  ring.style.transform = 'translate3d(' + (x - out) * DP + 'px,0,0)'
-  ring.style.width = (WIDE_W + out * 2) * DP + 'px'
-  if (s.focused) row.setAttribute('data-on', '')
-  else row.removeAttribute('data-on')
-  const fade = ring.previousElementSibling as HTMLElement | null
-  if (fade) {
-    if (slid > 0) fade.setAttribute('data-slid', '')
-    else fade.removeAttribute('data-slid')
-  }
-}
-
 /** The episodes of the season in a row under one fixed ring, as the rows of the home screen: they slide under it. */
 function EpisodesRow(p: {
   titleKey: string
@@ -609,17 +589,16 @@ function EpisodesRow(p: {
   }, [current, p.season])
   // The same fixed ring as the rows on the home screen: the episodes slide under it.
   const ring = useConst(() => new RingRowState())
-  const box = useRef<HTMLDivElement | null>(null)
   const count = shown.length
   const focus = useMemo<FocusProps>(() => ({ enter: () => (ring.enterHeld ? ring.requesterFor(ring.pos) : undefined) }), [ring])
   const onFocusItem = (pos: number, _node: FocusNode) => {
     ring.pos = pos
     ring.focused = true
-    moveRing(box.current, ring, count)
+    updateRing(ring)
   }
   const onFocusLeft = () => {
     ring.focused = false
-    moveRing(box.current, ring, count)
+    updateRing(ring)
   }
   const onInfo = (info: ListInfo) => {
     ring.viewport = info.viewport / DP
@@ -649,7 +628,7 @@ function EpisodesRow(p: {
     )
   }
   return (
-    <div ref={box}>
+    <div>
       <RingRow count={count} loops={false} tileW={WIDE_W} tileH={WIDE_H} top={12} state={ring}>
         <WithPivot pivot={EDGE}>
           <LazyRow

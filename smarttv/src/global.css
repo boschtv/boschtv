@@ -1,6 +1,12 @@
 /* The page around the app. Everything the app draws sits on #stage, a fixed 1920 x 1080 surface
    that is scaled to the screen (see kit/stage.ts). */
 
+/* Every element takes its font from its parent, also where something outside the app says otherwise:
+   LG's Simulator gives every element its own font and flattens every weight (scripts/postcss-weight.mjs). */
+html * {
+  font-family: inherit;
+}
+
 html,
 body {
   margin: 0;
@@ -13,7 +19,7 @@ body {
 
 body {
   color: #f2f5fc;
-  font-family: 'Geist', 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 400;
   font-size: 14sp;
   line-height: 1.25;
   -webkit-font-smoothing: antialiased;
@@ -69,4 +75,17 @@ img {
   to {
     opacity: 1;
   }
+}
+
+/* While the remote's buttons are used the pointer sleeps (kit/focus) and its arrow is put away, as a TV
+   does with its pointer remote. Moving it brings it back. */
+html[data-pointer='off'],
+html[data-pointer='off'] * {
+  cursor: none !important;
+}
+
+/* Bold pieces of a subtitle line. */
+b,
+strong {
+  font-weight: 700;
 }

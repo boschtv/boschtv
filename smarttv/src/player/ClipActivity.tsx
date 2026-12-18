@@ -143,7 +143,7 @@ function ClipScreen(p: { player: Engine; label: string; from: number; to: number
       <VideoSurface engine={player} className={css.video} />
       <div className={css.badge}>
         <span className={'text-labelMedium ' + css.replay}>{t('replay_badge')}</span>
-        <span className={css.label}>{label}</span>
+        <span className={'text-titleSmall ' + css.label}>{label}</span>
       </div>
       <span className={'text-labelLarge ' + css.keys}>{t('clip_keys_back')}</span>
       <div className={css.track}>

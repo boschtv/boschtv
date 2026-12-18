@@ -1,0 +1,110 @@
+// Port of the rowRank tests of LiveRowsAndStatsTest.kt (statLines and goalText are in MatchStats.test.ts),
+// plus the page's own rules: which match a tile shows, the score line, the language of a version, airingKind.
+import { describe, expect, it } from 'vitest'
+import { GuideGenre } from '../core/GuideGenre'
+import type { Airing } from '../data/db/Entities'
+import type { LiveChannel } from '../data/LiveChannels'
+import { LiveSport } from '../data/sport/LiveSport'
+import { EventState, Sport, SportEvent, Team } from '../data/sport/Model'
+import { sortedBy } from '../kit/collections'
+import { ChannelTile, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile } from './LiveHome'
+import { airingKind } from './ProgrammePage'
+
+const ch = (family: string, name: string = family) => ({ family, name, archive: false }) as unknown as LiveChannel
+
+function airing(o: Partial<Airing> = {}): Airing {
+  return {
+    channelId: 1, channelName: 'NPO 1', logo: null, family: '0/npo1', start: 0, stop: 3_600_000, title: 'Show', description: null,
+    subtitle: null, categories: null, genres: 0, episode: null, image: null, year: null, ...o,
+  }
+}
+
+const team = (name: string, score: number | null) => new Team(name, name, name, name.slice(0, 3).toUpperCase(), [], null, score)
+
+function match(state: EventState, versions: LiveSport.Version[], start = 1_000_000): LiveSport.Match {
+  const e = new SportEvent('1', Sport.SOCCER, 'ned.1', 'Eredivisie', start, start + 2 * 3_600_000, state, '', team('Ajax', 2), team('PSV', 1))
+  return new LiveSport.Match(e, versions)
+}
+
+describe('rowRank', () => {
+  it('programmes on now and tonight come before the film genres', () => {
+    const ids = ['g/k/SPORT', 'films/64', 'tv/series', 'films/now', 'tonight/shows', 'now/tv', 'continue', 'tv/music']
+    expect(sortedBy(ids, rowRank)).toEqual(['continue', 'now/tv', 'films/now', 'tonight/shows', 'tv/series', 'films/64', 'tv/music', 'g/k/SPORT'])
+  })
+
+  it('the channel rows come before the films', () => {
+    const ids = ['films/now', 'popular', 'tonight/tv', 'g/k/GENERAL', 'films/64', 'favorites', 'now/tv', 'continue', 'g/k/SPORT']
+    expect(sortedBy(ids, rowRank)).toEqual(['continue', 'now/tv', 'favorites', 'g/k/GENERAL', 'popular', 'tonight/tv', 'films/now', 'films/64', 'g/k/SPORT'])
+  })
+})
+
+describe('tile keys', () => {
+  it('are the Kotlin keys', () => {
+    expect(new ChannelTile(ch('0/npo1'), null).key).toBe('c/0/npo1')
+    expect(new ProgrammeTile(airing({ start: 5, title: 'Nieuws' }), null).key).toBe('p/0/npo1/5/Nieuws')
+    expect(new ShortcutTile(true).key).toBe('s/guide')
+    expect(new ShortcutTile(false).key).toBe('s/channels')
+    expect(new ShortcutTile(false, true).key).toBe('s/search')
+    expect(new MatchTile(match(EventState.PRE, [])).key).toBe('m/1')
+  })
+
+  it('programme() keeps what the guide said', () => {
+    const p = programme(airing({ title: 'Journaal', episode: 'S1 E2', year: 2020 }))
+    expect([p.title, p.episode, p.year, p.channelId]).toEqual(['Journaal', 'S1 E2', 2020, 1])
+  })
+})
+
+describe('matchOn', () => {
+  const espn = ch('0/espn')
+  const m = match(EventState.LIVE, [new LiveSport.Version(espn, 'nl', 10 * 60_000, 120 * 60_000)])
+
+  it('finds the match a channel shows at those times', () => {
+    expect(matchOn([m], '0/espn', 20 * 60_000, 30 * 60_000)).toBe(m)
+    expect(matchOn([m], '0/other', 20 * 60_000, 30 * 60_000)).toBeNull()
+    expect(matchOn([m], null, 20 * 60_000, 30 * 60_000)).toBeNull()
+  })
+
+  it('counts a build-up that ends up to half an hour before kick-off', () => {
+    // Kick-off at 10 min: a programme ending at minute -15 counts, one ending at -25 does not.
+    expect(matchOn([m], '0/espn', -60 * 60_000, -15 * 60_000)).toBe(m)
+    expect(matchOn([m], '0/espn', -60 * 60_000, -25 * 60_000)).toBeNull()
+    // After the match no more.
+    expect(matchOn([m], '0/espn', 120 * 60_000, 150 * 60_000)).toBeNull()
+  })
+})
+
+describe('scoreLine', () => {
+  it('is the kick-off before, the score after', () => {
+    const start = new Date(2026, 11, 18, 20, 45).getTime()
+    expect(scoreLine(match(EventState.PRE, [], start))).toBe('20:45')
+    expect(scoreLine(match(EventState.LIVE, []))).toBe('2 – 1')
+  })
+})
+
+describe('languageName', () => {
+  it('names the language in brackets, with its country', () => {
+    expect(languageName(null)).toBeNull()
+    expect(languageName('nl')).toMatch(/^\([A-Z][a-z]+\)$/)
+    expect(languageName('nl-BE')).toMatch(/^\([A-Z][a-z]+ BE\)$/)
+  })
+})
+
+describe('airingKind', () => {
+  const shown = airing({ title: 'Ajax - PSV', genres: GuideGenre.SPORT, subtitle: 'Eredivisie' })
+
+  it('tells highlights from the whole match', () => {
+    const short = airing({ title: 'Ajax - PSV', genres: GuideGenre.SPORT, stop: 30 * 60_000 })
+    const summary = airing({ title: 'Ajax - PSV', genres: GuideGenre.SPORT, stop: 90 * 60_000, description: '  Samenvatting van de wedstrijd' })
+    const whole = airing({ title: 'Ajax - PSV', genres: GuideGenre.SPORT, stop: 110 * 60_000 })
+    expect(airingKind(short, shown)).toBe('Highlights')
+    expect(airingKind(summary, shown)).toBe('Highlights')
+    expect(airingKind(whole, shown)).toBe('Full match')
+  })
+
+  it('names another episode, and nothing when nothing differs', () => {
+    const a = airing({ subtitle: 'Part one', episode: 'S1 E1' })
+    expect(airingKind(airing({ subtitle: 'Part two', episode: 'S1 E2' }), a)).toBe('Part two')
+    expect(airingKind(airing({ subtitle: 'Part one', episode: 'S1 E2' }), a)).toBe('S1 E2')
+    expect(airingKind(airing({ subtitle: 'Part one', episode: 'S1 E1' }), a)).toBeNull()
+  })
+})

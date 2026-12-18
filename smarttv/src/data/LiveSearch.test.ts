@@ -32,6 +32,8 @@ describe('LiveSearch', () => {
     expect(LiveSearch.fold('Élan ÀÉ')).toBe('elan ae')
     expect(LiveSearch.words('  Pauw & De-Wit, 2026! ')).toEqual(['pauw', 'de', 'wit', '2026'])
     expect(LiveSearch.words('...')).toEqual([])
+    // \p{N} is every kind of number, not only the decimal digits: a fraction or a Roman numeral is part of a word.
+    expect(LiveSearch.words('Formule ½ finale ⅳ')).toEqual(['formule', '½', 'finale', 'ⅳ'])
     // A longer word may also be found inside a word.
     expect(has('league', 'Europaleague')).toBe(true)
     expect(has('eur', 'Europaleague')).toBe(true)

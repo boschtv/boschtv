@@ -182,12 +182,7 @@
   margin-top: 10dp;
 }
 
-/* bodySmall: the TV Material default (12 / 16 sp, 0.4 sp spacing), which the app's own Typography leaves as it is. */
+/* The markup adds text-bodySmall. */
 .small {
-  font-family: var(--font);
-  font-size: 12sp;
-  line-height: 16sp;
-  font-weight: 400;
-  letter-spacing: 0.4sp;
   color: var(--ink-muted);
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { wakePointer } from './pointer-helpers'
 
 // A mouse, a trackpad or LG's pointer remote over the gallery (#gallery). Pointing at a tile selects it
 // where it lies; nothing slides by itself; the wheel steps the way the arrow buttons do.
@@ -122,43 +123,98 @@ test('a click selects and opens, like OK, and the browser scrolls nothing by its
   const tile = top10(page, 3)
   const key = await tile.getAttribute('data-key')
   const box = (await tile.boundingBox())!
+  await wakePointer(page)
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect.poll(() => focusedKey(page)).toBe(key)
   await expect(page.getByTestId('log')).toContainText('Click')
   expect(await scrolled(page)).toEqual([])
 })
 
-test('in a poster row the pointed tile turns wide where it lies, and the next arrow step brings the row back to its ring', async ({ page }) => {
-  await open(page)
-  // Bring the poster row on screen the remote's way, then point at its fourth tile.
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
-  await page.waitForTimeout(700)
-  expect(await rowOf(page)).toBe('row-popular')
-  const before = await tracks(page)
-  const tile = page.locator('[data-testid="row-popular"] [data-key]').nth(3)
-  const box = (await tile.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await page.mouse.move(x, y, { steps: 3 })
-  const key = await tile.getAttribute('data-key')
-  await expect.poll(() => focusedKey(page)).toBe(key)
-  await page.waitForTimeout(500)
-  expect(await tracks(page)).toBe(before)
-  // Still under the pointer, wide now, with the ring around it.
-  const wide = (await page.locator('[data-focused]').boundingBox())!
-  expect(wide.x).toBeLessThanOrEqual(x)
-  expect(wide.x + wide.width).toBeGreaterThanOrEqual(x)
-  expect(wide.width).toBeGreaterThan(box.width)
-  const ring = (await page.locator('[data-testid="row-popular"] [data-ring]').boundingBox())!
-  expect(ring.x).toBe(wide.x - 9)
-  expect(ring.width).toBe(wide.width + 18)
+const arrowHidden = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-pointer') === 'off')
 
-  // The remote again: the row slides the next tile to the ring's own place at the left.
+test('after an arrow button the mouse sleeps: the page sliding under it and a trembling hand change nothing', async ({ page }) => {
+  await open(page)
+  // The hand brings the mouse over the rows and leaves it there.
+  const pointed = await pointAt(page, 4)
+  const rest = (await top10(page, 4).boundingBox())!
+  const x = rest.x + rest.width / 2
+  const y = rest.y + rest.height / 2
+  expect(await arrowHidden(page)).toBe(false)
+
+  // Down, down with the arrow buttons: every row lands where the buttons say, though each step slides
+  // other tiles under the mouse.
+  // Ends on the row of posters, whose tiles all stay the same width (a tile that widens when selected
+  // moves its neighbours, and the last check below wants a tile that stays where it is).
+  for (const arrow of ['ArrowDown', 'ArrowDown', 'ArrowUp']) {
+    const before = await rowOf(page)
+    await page.keyboard.press(arrow)
+    await page.waitForTimeout(500)
+    const row = await rowOf(page)
+    expect(row).not.toBe(before)
+    expect(await arrowHidden(page)).toBe(true)
+    const landed = await focusedKey(page)
+    // A hand on a mouse never lies quite still.
+    for (const [dx, dy] of [[2, 1], [-3, 2], [4, -3]]) {
+      await page.mouse.move(x + dx, y + dy)
+      await page.waitForTimeout(80)
+    }
+    expect(await focusedKey(page)).toBe(landed)
+    expect(await rowOf(page)).toBe(row)
+  }
+  expect(await focusedKey(page)).not.toBe(pointed)
+
+  expect(await rowOf(page)).toBe('row-popular')
+  const byButtons = await focusedKey(page)
+  // Moved for real, into the row the buttons are on: the arrow is back and the tile under it is selected.
+  // (Which tile that is cannot be told beforehand: the selected tile of this row is wide, so the tiles
+  // shift when the selection changes.)
+  const to = await page.evaluate(() => {
+    const row = document.querySelector('[data-focused]')!.closest('[data-testid^="row-"]')!
+    const r = (row.querySelectorAll('[data-key]')[2] as HTMLElement).getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await expect.poll(() => arrowHidden(page)).toBe(false)
+  await page.waitForTimeout(600)
+  const under = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('[data-key]')?.getAttribute('data-key') ?? null, [to.x, to.y])
+  expect(under).not.toBeNull()
+  expect(await focusedKey(page)).toBe(under)
+  expect(under).not.toBe(byButtons)
+  expect(await rowOf(page)).toBe('row-popular')
+})
+
+test('a click with a mouse that sleeps only selects; the next click opens', async ({ page }) => {
+  await open(page)
+  // With the buttons to the row of posters, so it stands where the buttons put a row.
+  for (let i = 0; i < 6 && (await rowOf(page)) !== 'row-popular'; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(400)
+  }
+  expect(await rowOf(page)).toBe('row-popular')
+  const posters = page.locator('[data-testid="row-popular"] [data-key]')
+  const third = (await posters.nth(3).boundingBox())!
+  const x = third.x + third.width / 2
+  const y = third.y + third.height / 2
+  await page.mouse.move(x - 120, y - 80)
+  await page.mouse.move(x, y, { steps: 5 })
+  await expect.poll(() => focusedKey(page)).toBe(await posters.nth(3).getAttribute('data-key'))
+  // The buttons take over: the row slides a whole number of tiles, so another poster lies under the mouse.
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(700)
-  const next = (await page.locator('[data-focused]').boundingBox())!
-  expect(next.x).toBe(48 * 2)
-  const ringAfter = (await page.locator('[data-testid="row-popular"] [data-ring]').boundingBox())!
-  expect(ringAfter.x).toBe(next.x - 9)
+  const byButtons = await focusedKey(page)
+  const under = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('[data-key]')?.getAttribute('data-key') ?? null, [x, y])
+  expect(under).not.toBeNull()
+  expect(under).not.toBe(byButtons)
+  expect(await arrowHidden(page)).toBe(true)
+  await page.getByTestId('log').evaluate((el) => (el.textContent = ''))
+  // A click where the mouse lies, with its arrow put away: it only comes back and selects.
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => focusedKey(page)).toBe(under)
+  await page.waitForTimeout(300)
+  expect(await page.getByTestId('log').textContent()).not.toContain('Click')
+  expect(await arrowHidden(page)).toBe(false)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByTestId('log')).toContainText('Click')
 })

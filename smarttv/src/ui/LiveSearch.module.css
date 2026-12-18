@@ -10,15 +10,6 @@
   color: var(--ink-muted);
 }
 
-/* The default titleSmall of the TV Material theme, which the app's own type scale does not set: 14 sp, medium. */
-.titleSmall {
-  font-family: var(--font);
-  font-size: 14sp;
-  font-weight: 500;
-  line-height: 20sp;
-  letter-spacing: 0.1sp;
-}
-
 .sectionLabel {
   color: var(--ink-text);
   padding-top: 10dp;

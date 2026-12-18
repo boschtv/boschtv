@@ -86,7 +86,7 @@ export function ChannelHitRow(p: { ch: LiveChannel; onClick: () => void; classNa
     null,
     async (s) => {
       await s.delay(250)
-      return (await s.guard(orNull(() => c.epg.upcoming(ch.main, 1))))?.[0]?.title ?? null
+      return (await s.guard(orNull(() => c.liveSession.schedule(ch, 1))))?.[0]?.title ?? null
     },
     [ch.family],
   )
@@ -132,7 +132,7 @@ export function AiringHitRow(p: { h: Hit; onClick: () => void; className?: strin
         <div className={css.logo}>{logo && logo.trim() !== '' ? <Image src={logo} scale="fit" /> : null}</div>
         <div className={css.when}>
           {onNow ? <LiveBadge className={css.badge} /> : null}
-          <span className={css.titleSmall + ' ' + css.oneLine}>{onNow ? hm(a.start) + ' – ' + hm(a.stop) : dayTime(a.start)}</span>
+          <span className={'text-titleSmall ' + css.oneLine}>{onNow ? hm(a.start) + ' – ' + hm(a.stop) : dayTime(a.start)}</span>
         </div>
         <div className={css.what}>
           <div className={'text-titleMedium ' + css.oneLine}>{a.title}</div>

@@ -115,23 +115,24 @@ export const ClipFetch = {
     let list = resolve(url, url)
     if (list === null) return null
     let text: string
+    // Where the list came from after redirects: its pieces are named against that address, as OkHttp's
+    // request.url does (a provider may send catch-up to another server).
+    let base = list
     let hops = 0
     for (;;) {
       try {
-        // Http gives no address after a redirect (HttpResponse.url is the one asked for), where OkHttp's
-        // request.url does: the pieces are resolved against the address asked. Providers redirect to
-        // another host with whole addresses; the player follows redirects itself anyway.
         const r = await http.get(list, { scope })
+        base = r.address
         text = await r.text()
       } catch (e) {
         if (scope && !scope.active) throw e
         return null
       }
-      const next = ClipFetch.variant(list, text)
+      const next = ClipFetch.variant(base, text)
       if (next === null || hops++ >= 2) break
       list = next
     }
-    const pieces = ClipFetch.pieces(list, text)
+    const pieces = ClipFetch.pieces(base, text)
     const wanted = ClipFetch.needed(pieces, from - MARGIN_BEFORE, to + MARGIN_AFTER)
     if (wanted.length === 0) return null
     try {

@@ -340,15 +340,30 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
       focusEngine.handleKey({ ...press, action: 'down' })
       focusEngine.handleKey({ ...press, action: 'up' })
     }
+    // Every movement of the pointer, so the engine knows where it lies also when it is over nothing that
+    // takes focus. Not in the capture phase: a tile under the pointer has to hear of the movement first.
+    const onPointer = (e: MouseEvent) => focusEngine.pointerMoved(e.screenX, e.screenY)
+    // While the remote's buttons are used the pointer sleeps, and its arrow is put away (global.css).
+    const html = document.documentElement
+    const showPointer = (awake: boolean) => {
+      if (awake) html.removeAttribute('data-pointer')
+      else html.setAttribute('data-pointer', 'off')
+    }
+    focusEngine.onPointerAwake = showPointer
+    showPointer(focusEngine.pointerAwake)
     window.addEventListener('keydown', onDown, true)
     window.addEventListener('keyup', onUp, true)
     window.addEventListener('blur', onBlur)
     window.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('mousemove', onPointer)
     return () => {
       window.removeEventListener('keydown', onDown, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('mousemove', onPointer)
+      focusEngine.onPointerAwake = null
+      html.removeAttribute('data-pointer')
     }
   }, [])
   return createElement(ParentContext.Provider, { value: focusEngine.root }, props.children)

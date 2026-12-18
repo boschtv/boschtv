@@ -375,6 +375,7 @@ export class FocusEngine {
    */
   /** Where a key from the remote comes in: the screen in front first, then [dispatchKey]. */
   handleKey(e: KeyEvent): boolean {
+    if (e.action === 'down') this.pointerRests()
     return this.interceptKey ? this.interceptKey(e) : this.dispatchKey(e)
   }
 
@@ -456,7 +457,7 @@ export class FocusEngine {
     this.backDown = false
   }
 
-  // ---- pointer (LG's Magic Remote, a mouse while developing) ----------------------------------
+  // ---- pointer (LG's pointer remote, a mouse, a trackpad) ---------------------------------------
 
   /**
    * True while a move that the pointer caused is being announced ([onMove]). A list leaves its scroll
@@ -464,19 +465,80 @@ export class FocusEngine {
    * resting pointer, take focus and slide too, and the row would run off by itself.
    */
   byPointer = false
+  /** Where the pointer last was, over anything. Not known until it first moves. */
   private pointerX = NaN
   private pointerY = NaN
+  /** Where the pointer lay when the remote's buttons were last used. */
+  private restX = NaN
+  private restY = NaN
+  /**
+   * The remote's buttons are in use and the pointer lies where it was left. It counts again only after
+   * it has really been moved away from that spot ([POINTER_WAKE_PX]): a hand that trembles on a mouse,
+   * or a page that slides under a pointer that lies still, must not take the selection away from the
+   * buttons. A TV does the same with its pointer remote: it puts the pointer away at a button press.
+   * It starts asleep, because a browser also reports a pointer that only happens to lie over the page.
+   */
+  private asleep = true
+  /** Told when the pointer falls asleep (false) and wakes (true): the page hides its arrow meanwhile. */
+  onPointerAwake: ((awake: boolean) => void) | null = null
+
+  get pointerAwake(): boolean {
+    return !this.asleep
+  }
+
+  /** Back to how an app starts: asleep, lying nobody knows where. For tests. */
+  resetPointer(): void {
+    this.pointerX = this.pointerY = this.restX = this.restY = NaN
+    this.asleep = true
+    this.byPointer = false
+  }
+
+  /** A button of the remote was pressed: the pointer rests from now, where it lies. */
+  private pointerRests(): void {
+    this.restX = this.pointerX
+    this.restY = this.pointerY
+    if (this.asleep) return
+    this.asleep = true
+    this.onPointerAwake?.(false)
+  }
+
+  private pointerWakes(): void {
+    if (!this.asleep) return
+    this.asleep = false
+    this.onPointerAwake?.(true)
+  }
 
   /**
-   * The pointer is over [node], at this place on the screen. Counts only when the pointer itself moved:
-   * a browser also reports a resting pointer whenever what lies under it changes (a row that slides,
-   * a page that opens).
+   * The pointer is reported at this place on the screen. Says whether that is a movement that counts:
+   * not when it lies where it lay (a browser reports a resting pointer again whenever what is under it
+   * changes: a row that slides, a page that opens), and not while it sleeps.
    */
-  pointerAt(node: FocusNode, x: number, y: number): void {
-    if (x === this.pointerX && y === this.pointerY) return
+  private pointerTo(x: number, y: number): boolean {
+    if (x === this.pointerX && y === this.pointerY) return false
     this.pointerX = x
     this.pointerY = y
-    this.pointerEnter(node)
+    if (!this.asleep) return true
+    if (this.restX !== this.restX) {
+      // First seen while asleep: this is where it lies.
+      this.restX = x
+      this.restY = y
+      return false
+    }
+    const dx = x - this.restX
+    const dy = y - this.restY
+    if (dx * dx + dy * dy < POINTER_WAKE_PX * POINTER_WAKE_PX) return false
+    this.pointerWakes()
+    return true
+  }
+
+  /** Every movement of the pointer, also over nothing that takes focus (the root reports them all). */
+  pointerMoved(x: number, y: number): void {
+    this.pointerTo(x, y)
+  }
+
+  /** The pointer is over [node], at this place on the screen. Counts only as [pointerTo] says. */
+  pointerAt(node: FocusNode, x: number, y: number): void {
+    if (this.pointerTo(x, y)) this.pointerEnter(node)
   }
 
   /** The pointer came over [node]: it takes focus when the screen it is on is the one in front. */
@@ -490,11 +552,20 @@ export class FocusEngine {
     }
   }
 
+  /**
+   * A click on [node]. While the pointer sleeps its arrow is put away and the page may have moved under
+   * it, so the first click only brings it back and selects what it is over; the next one clicks.
+   */
   pointerClick(node: FocusNode): void {
+    const slept = this.asleep
+    this.pointerWakes()
     if (this.active !== node) this.pointerEnter(node)
-    if (this.active === node) node.onClick?.()
+    if (!slept && this.active === node) node.onClick?.()
   }
 }
+
+/** How far the pointer has to be moved (screen pixels) before it counts again after the remote was used. */
+export const POINTER_WAKE_PX = 12
 
 function bounding(nodes: FocusNode[]): Rect | null {
   let out: Rect | null = null

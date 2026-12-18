@@ -11,6 +11,12 @@ import { Key } from '../keys'
 let root: Root
 let host: HTMLElement
 
+/** The pointer has been moved for real, so it is in use (it starts asleep). */
+function wakePointer(): void {
+  focusEngine.pointerMoved(900, 900)
+  focusEngine.pointerMoved(960, 960)
+}
+
 beforeEach(() => {
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -21,6 +27,7 @@ afterEach(() => {
   host.remove()
   focusEngine.clearFocus()
   focusEngine.resetKeys()
+  focusEngine.resetPointer()
 })
 
 const mount = (node: ReactNode) => act(() => root.render(node))
@@ -155,10 +162,25 @@ describe('Focusable', () => {
   it('a mouse over it focuses it, a click clicks', () => {
     const onClick = vi.fn()
     mount(h(Focusable, { 'data-testid': 'a', onClick, elementRef: at(0, 0) }))
+    wakePointer()
     act(() => {
       q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     })
     expect(q('a').hasAttribute('data-focused')).toBe(true)
+    act(() => q('a').click())
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('a pointer that was never moved does not take the selection, and its first click only selects', () => {
+    const onClick = vi.fn()
+    mount(h(Focusable, { 'data-testid': 'a', onClick, elementRef: at(0, 0) }))
+    act(() => {
+      q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, screenX: 40, screenY: 40 }))
+    })
+    expect(q('a').hasAttribute('data-focused')).toBe(false)
+    act(() => q('a').click())
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
+    expect(onClick).not.toHaveBeenCalled()
     act(() => q('a').click())
     expect(onClick).toHaveBeenCalledTimes(1)
   })
@@ -362,10 +384,20 @@ describe('the wheel as steps of the remote', () => {
         h(Focusable, { 'data-testid': 'b', elementRef: at(0, 200) }),
       ),
     )
+    wakePointer()
     act(() => q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, screenX: 5, screenY: 5 })))
+    expect(document.documentElement.hasAttribute('data-pointer')).toBe(false)
     act(() => {
       window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }))
     })
     expect(q('b').hasAttribute('data-focused')).toBe(true)
+    // A step is the remote's: the pointer sleeps and its arrow is put away, until it is moved for real.
+    expect(document.documentElement.getAttribute('data-pointer')).toBe('off')
+    act(() => q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, screenX: 7, screenY: 6 })))
+    expect(q('b').hasAttribute('data-focused')).toBe(true)
+    act(() => window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, screenX: 300, screenY: 300 })))
+    expect(document.documentElement.hasAttribute('data-pointer')).toBe(false)
+    act(() => q('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, screenX: 302, screenY: 300 })))
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
   })
 })

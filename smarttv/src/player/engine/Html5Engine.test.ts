@@ -205,5 +205,10 @@ describe('helpers', () => {
     expect(cueTop(-1, true)).toBe(false)
     expect(cueTop(10, false)).toBe(true)
     expect(cueTop(90, false)).toBe(false)
+    // Anchored at its end (Kotlin's nearTop): a line that ends at that height is not near the top.
+    expect(cueTop(10, false, 'end')).toBe(false)
+    expect(cueTop(10, false, 'start')).toBe(true)
+    expect(cueTop(10, false, 'center')).toBe(true)
+    expect(cueTop(0, true, 'end')).toBe(true) // a line number is not a height
   })
 })

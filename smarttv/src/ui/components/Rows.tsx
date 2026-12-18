@@ -202,6 +202,14 @@ export function RingRow(p: RingRowProps): JSX.Element {
 /** The update function of each row's ring, so the row's list can call it on a step. */
 const rowUpdaters = new WeakMap<RingRowState, () => void>()
 
+/**
+ * Moves the ring and the fade of the [RingRow] drawn for [s] to where [s] says (its position and whether the
+ * remote is in the row). For a screen that draws the row's list itself and so gets the focus callbacks itself.
+ */
+export function updateRing(s: RingRowState): void {
+  rowUpdaters.get(s)?.()
+}
+
 export interface CardRowProps {
   row: HomeRow
   onFocus: (card: Card | null) => void

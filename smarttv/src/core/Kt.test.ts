@@ -38,6 +38,15 @@ describe('Kt', () => {
     expect(re.find('x act')?.start).toBe(2)
   })
 
+  it('\\p{N} is every number: digits, fractions, Roman numerals, superscripts', () => {
+    const n = new Regex('^\\p{N}$')
+    for (const c of ['7', '٣', '½', 'Ⅳ', '²', '𝟘']) expect(n.containsMatchIn(c)).toBe(true)
+    for (const c of ['a', ' ', '-', 'é']) expect(n.containsMatchIn(c)).toBe(false)
+    // Inside a class, with letters.
+    expect(new Regex('^[\\p{L}\\p{N}]+$').containsMatchIn('Ajax½')).toBe(true)
+    expect(new Regex('^[\\p{L}\\p{N}]+$').containsMatchIn('Ajax-1')).toBe(false)
+  })
+
   it('does not share a global expression between calls', () => {
     const re = new Regex('a')
     expect(re.findAll('aXa').length).toBe(2)

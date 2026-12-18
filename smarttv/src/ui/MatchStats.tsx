@@ -141,7 +141,7 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
     <div className={css.score}>
       <TeamSide logo={e.home?.logo ?? null} name={e.home?.shortName ?? e.home?.name ?? ''} />
       <div className={css.middle}>
-        <div className={css.scoreLine}>{scoreLine(m.event)}</div>
+        <div className={'text-displaySmall ' + css.scoreLine}>{scoreLine(m.event)}</div>
         <div className={'text-titleMedium ' + css.clock} style={{ color: e.state === EventState.LIVE ? '#E5484D' : 'var(--ink-muted)' }}>
           {e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : dayTime(e.start)}
         </div>

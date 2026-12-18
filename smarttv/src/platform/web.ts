@@ -37,6 +37,17 @@ export const web: Platform = {
     return url.slice(0, 5) === 'http:' ? PROXY + encodeURIComponent(url) : url
   },
 
+  original(address) {
+    // The proxy keeps redirects inside itself, so an answer's address is the proxy's with the real one in it.
+    const at = address.indexOf(PROXY)
+    if (at < 0) return address
+    try {
+      return decodeURIComponent(address.slice(at + PROXY.length))
+    } catch (_ignored) {
+      return address
+    }
+  },
+
   fetch(address, init) {
     return aroundBlocked(address, init)
   },

@@ -72,25 +72,12 @@
   overflow: hidden;
 }
 
-/*
- * MaterialTheme.typography.titleSmall and bodySmall are the TV Material defaults (the app's own Typography
- * does not set them): 14 / 20 sp medium with 0.1 sp spacing, and 12 / 16 sp regular with 0.4 sp.
- */
+/* The markup adds text-titleSmall and text-bodySmall; only the colours are here. */
 .title {
-  font-family: var(--font);
-  font-size: 14sp;
-  line-height: 20sp;
-  font-weight: 500;
-  letter-spacing: 0.1sp;
   color: var(--ink-text);
 }
 
 .line {
-  font-family: var(--font);
-  font-size: 12sp;
-  line-height: 16sp;
-  font-weight: 400;
-  letter-spacing: 0.4sp;
   color: var(--ink-soft);
 }
 

@@ -85,7 +85,13 @@ export interface RequestOptions {
 
 export interface HttpResponse {
   readonly status: number
+  /** The address that was asked for. */
   readonly url: string
+  /**
+   * The address the answer came from, after redirects (OkHttp's `response.request.url`): where relative
+   * addresses in the body (a playlist's pieces) are resolved from. The address asked when the engine does not say.
+   */
+  readonly address: string
   header(name: string): string | null
   /** The whole body as text. */
   text(encoding?: string): Promise<string>
@@ -160,6 +166,9 @@ export class Http {
       headers['Content-Type'] = 'application/x-www-form-urlencoded'
     }
     const target = (this.o.rewrite ?? platform.url)(url)
+    // Only the platform's own rewriting can be undone by the platform.
+    const back = this.o.rewrite ? undefined : platform.original
+    const original = (address: string): string => (back ? back.call(platform, address) : address)
     const timeoutMs = opts.timeoutMs ?? this.o.timeoutMs
     const retry = (opts.retry ?? this.o.retryOnConnectionFailure) && method === 'GET'
     const scope = opts.scope
@@ -169,8 +178,8 @@ export class Http {
       if (scope && !scope.active) throw new Cancelled()
       try {
         const res = useFetch
-          ? await openFetch(target, method, headers, body, timeoutMs, scope)
-          : await openXhr(target, method, headers, body, timeoutMs, scope, opts.binary === true)
+          ? await openFetch(target, url, original, method, headers, body, timeoutMs, scope)
+          : await openXhr(target, url, original, method, headers, body, timeoutMs, scope, opts.binary === true)
         if (res.status < 200 || res.status > 299) {
           // Taken now: an aborted XMLHttpRequest forgets its status.
           const status = res.status
@@ -288,6 +297,8 @@ class Guard {
 
 function openFetch(
   url: string,
+  asked: string,
+  original: (address: string) => string,
   method: string,
   headers: Record<string, string>,
   body: string | undefined,
@@ -323,7 +334,7 @@ function openFetch(
         }
         guard.touch()
         settled = true
-        resolve(new FetchResponse(r, url, guard))
+        resolve(new FetchResponse(r, asked, r.url && r.url !== '' ? original(r.url) : asked, guard))
       },
       (e) => {
         if (settled || guard.dropped) return
@@ -342,6 +353,7 @@ class FetchResponse implements HttpResponse {
   constructor(
     private readonly r: Response,
     readonly url: string,
+    readonly address: string,
     private readonly guard: Guard,
   ) {
     this.status = r.status
@@ -461,6 +473,8 @@ class FetchResponse implements HttpResponse {
 
 function openXhr(
   url: string,
+  asked: string,
+  original: (address: string) => string,
   method: string,
   headers: Record<string, string>,
   body: string | undefined,
@@ -471,7 +485,7 @@ function openXhr(
   return new Promise<HttpResponse>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     let settled = false
-    const res: XhrResponse = new XhrResponse(xhr, url, binary)
+    const res: XhrResponse = new XhrResponse(xhr, asked, original, binary)
     const guard = new Guard(
       timeoutMs,
       scope,
@@ -548,8 +562,15 @@ class XhrResponse implements HttpResponse {
   constructor(
     private readonly xhr: XMLHttpRequest,
     readonly url: string,
+    private readonly original: (address: string) => string,
     private readonly binary: boolean = false,
   ) {}
+
+  /** `responseURL` is empty on engines that do not tell it. */
+  get address(): string {
+    const at = this.xhr.responseURL
+    return at && at !== '' ? this.original(at) : this.url
+  }
 
   get status(): number {
     return this.xhr.status

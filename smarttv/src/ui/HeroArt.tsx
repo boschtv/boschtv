@@ -3,11 +3,11 @@
  * big picture.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { sortedWith } from '../kit/collections'
 import { Image } from '../kit/Image'
 import { now } from '../kit/keys'
 import { sized } from './components/Basics'
 import { Ink } from './Theme'
+import { hslToHex, paletteOf, type Palette } from './Palette'
 import css from './HeroArt.module.css'
 
 /** Height of the title logo: between one and two lines of the title in text. dp. */
@@ -101,6 +101,33 @@ function samplePixels(img: HTMLImageElement, across: number, down: number): Uint
   }
 }
 
+/**
+ * The size Coil decodes a picture at for `.size(across, down)` with no view to fill (BitmapFactoryDecoder):
+ * halved while it is at least twice too large on a side (a JPEG decoder does that while reading), then
+ * made to fit inside the box exactly, smaller or larger. A picture of exactly the asked size stays as it is.
+ */
+export function coilSize(width: number, height: number, across: number, down: number): [number, number] {
+  const highestOneBit = (n: number) => {
+    let bit = 0
+    for (let b = 1; b <= n; b *= 2) bit = b
+    return bit
+  }
+  const sample = Math.max(1, highestOneBit(Math.floor(width / across)), highestOneBit(Math.floor(height / down)))
+  const w = Math.max(1, Math.ceil(width / sample))
+  const h = Math.max(1, Math.ceil(height / sample))
+  const scale = Math.min(across / (width / sample), down / (height / sample))
+  if (scale === 1) return [w, h]
+  return [Math.max(1, Math.floor(w * scale + 0.5)), Math.max(1, Math.floor(h * scale + 0.5))]
+}
+
+/** The pixels of [img] as Coil hands them to Palette for `.size(across, down)`; null when its server forbids reading. */
+export function coilPixels(img: HTMLImageElement, across: number, down: number): { data: Uint8ClampedArray; width: number; height: number } | null {
+  const natural = [img.naturalWidth || across, img.naturalHeight || down]
+  const [width, height] = coilSize(natural[0], natural[1], across, down)
+  const data = samplePixels(img, width, height)
+  return data ? { data, width, height } : null
+}
+
 /** Relative luminance of an sRGB colour (ColorUtils.calculateLuminance). */
 export function luminance(r: number, g: number, b: number): number {
   const lin = (v: number) => {
@@ -161,8 +188,8 @@ export function useTint(image: string | null | undefined, fallback: string): str
     img.crossOrigin = 'anonymous'
     img.onload = () => {
       if (!alive) return
-      const data = samplePixels(img, 300, 169)
-      const c = data ? darkTint(palette(data)) : null
+      const px = coilPixels(img, 300, 169)
+      const c = px ? darkTint(paletteOf(px.data, px.width, px.height)) : null
       if (c) remember(image, c)
       setColour(c ?? fallback)
     }
@@ -234,197 +261,15 @@ export function PageTint(p: { art: string | null | undefined }): JSX.Element {
   return <TintLayer colour={c} gradient />
 }
 
-// ---- Palette, as far as darkTint uses it ----------------------------------------------------------
-
-export interface Swatch {
-  rgb: [number, number, number]
-  hsl: [number, number, number]
-  population: number
-}
-
-export function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  const rf = r / 255
-  const gf = g / 255
-  const bf = b / 255
-  const max = Math.max(rf, gf, bf)
-  const min = Math.min(rf, gf, bf)
-  const delta = max - min
-  const l = (max + min) / 2
-  let h = 0
-  let s = 0
-  if (max !== min) {
-    if (max === rf) h = ((gf - bf) / delta) % 6
-    else if (max === gf) h = (bf - rf) / delta + 2
-    else h = (rf - gf) / delta + 4
-    s = delta / (1 - Math.abs(2 * l - 1))
-  }
-  h = (h * 60) % 360
-  if (h < 0) h += 360
-  return [h, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, l))]
-}
-
-export function hslToHex(h: number, s: number, l: number): string {
-  const c = (1 - Math.abs(2 * l - 1)) * s
-  const m = l - 0.5 * c
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
-  const hi = Math.floor(h / 60)
-  let r = 0
-  let g = 0
-  let b = 0
-  switch (hi) {
-    case 0: r = c + m; g = x + m; b = m; break
-    case 1: r = x + m; g = c + m; b = m; break
-    case 2: r = m; g = c + m; b = x + m; break
-    case 3: r = m; g = x + m; b = c + m; break
-    case 4: r = x + m; g = m; b = c + m; break
-    default: r = c + m; g = m; b = x + m; break
-  }
-  const hex = (v: number) => {
-    const n = Math.round(Math.min(1, Math.max(0, v)) * 255)
-    return (n < 16 ? '0' : '') + n.toString(16)
-  }
-  return '#' + hex(r) + hex(g) + hex(b)
-}
-
-/**
- * The colours of a picture, Android's Palette way in short: pixels quantised to 5 bits per channel,
- * the boxes of colour split at their median until there are 16 (`maximumColorCount(16)`), near-black,
- * near-white and skin-like colours left out (Palette's default filter).
- */
-export function palette(data: ArrayLike<number>, maxColors = 16): Swatch[] {
-  const hist = new Map<number, number>()
-  for (let i = 0; i + 3 < data.length; i += 4) {
-    if (data[i + 3] < 128) continue
-    const q = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3)
-    hist.set(q, (hist.get(q) ?? 0) + 1)
-  }
-  const colours: number[] = []
-  hist.forEach((_, q) => {
-    const [r, g, b] = [((q >> 10) & 31) << 3, ((q >> 5) & 31) << 3, (q & 31) << 3]
-    if (!filtered(rgbToHsl(r, g, b))) colours.push(q)
-  })
-  type Box = number[]
-  const boxes: Box[] = [colours]
-  const channel = (q: number, c: number) => (c === 0 ? (q >> 10) & 31 : c === 1 ? (q >> 5) & 31 : q & 31)
-  const volume = (box: Box) => {
-    let v = 1
-    for (let c = 0; c < 3; c++) {
-      let lo = 31
-      let hi = 0
-      for (const q of box) {
-        const x = channel(q, c)
-        if (x < lo) lo = x
-        if (x > hi) hi = x
-      }
-      v *= hi - lo + 1
-    }
-    return v
-  }
-  while (boxes.length < maxColors) {
-    // Split the box with the largest volume that can still be split.
-    let at = -1
-    let best = 0
-    boxes.forEach((b, i) => {
-      const v = b.length > 1 ? volume(b) : 0
-      if (v > best) {
-        best = v
-        at = i
-      }
-    })
-    if (at < 0) break
-    const box = boxes[at]
-    // Along its widest channel, at the median of the population.
-    let widest = 0
-    let span = -1
-    for (let c = 0; c < 3; c++) {
-      let lo = 31
-      let hi = 0
-      for (const q of box) {
-        const x = channel(q, c)
-        if (x < lo) lo = x
-        if (x > hi) hi = x
-      }
-      if (hi - lo > span) {
-        span = hi - lo
-        widest = c
-      }
-    }
-    const sortedBox = sortedWith(box, (x, y) => channel(x, widest) - channel(y, widest) || x - y)
-    let total = 0
-    for (const q of sortedBox) total += hist.get(q)!
-    let run = 0
-    let cut = 0
-    for (let i = 0; i < sortedBox.length - 1; i++) {
-      run += hist.get(sortedBox[i])!
-      cut = i
-      if (run >= total / 2) break
-    }
-    boxes.splice(at, 1, sortedBox.slice(0, cut + 1), sortedBox.slice(cut + 1))
-  }
-  const out: Swatch[] = []
-  for (const box of boxes) {
-    if (box.length === 0) continue
-    let r = 0
-    let g = 0
-    let b = 0
-    let pop = 0
-    for (const q of box) {
-      const n = hist.get(q)!
-      r += channel(q, 0) * n
-      g += channel(q, 1) * n
-      b += channel(q, 2) * n
-      pop += n
-    }
-    const rgb: [number, number, number] = [Math.round((r / pop) * 8.2258), Math.round((g / pop) * 8.2258), Math.round((b / pop) * 8.2258)]
-    const hsl = rgbToHsl(rgb[0], rgb[1], rgb[2])
-    if (filtered(hsl)) continue
-    out.push({ rgb, hsl, population: pop })
-  }
-  return out
-}
-
-/** Palette's default filter: not near black, not near white, not on the "I line" of skin tones. */
-function filtered(hsl: [number, number, number]): boolean {
-  const [h, s, l] = hsl
-  return l <= 0.05 || l >= 0.95 || (h >= 10 && h <= 37 && s <= 0.82)
-}
-
-interface Target {
-  minS: number
-  s: number
-  maxS: number
-  minL: number
-  l: number
-  maxL: number
-}
-
-const VIBRANT: Target = { minS: 0.35, s: 1, maxS: 1, minL: 0.3, l: 0.5, maxL: 0.7 }
-const DARK_VIBRANT: Target = { minS: 0.35, s: 1, maxS: 1, minL: 0, l: 0.26, maxL: 0.45 }
-const MUTED: Target = { minS: 0, s: 0.3, maxS: 0.4, minL: 0.3, l: 0.5, maxL: 0.7 }
-
-function pick(swatches: Swatch[], t: Target): Swatch | null {
-  let best: Swatch | null = null
-  let bestScore = -1
-  const maxPop = swatches.reduce((m, s) => Math.max(m, s.population), 1)
-  for (const sw of swatches) {
-    const [, s, l] = sw.hsl
-    if (s < t.minS || s > t.maxS || l < t.minL || l > t.maxL) continue
-    const score = 0.24 * (1 - Math.abs(s - t.s)) + 0.52 * (1 - Math.abs(l - t.l)) + 0.24 * (sw.population / maxPop)
-    if (score > bestScore) {
-      bestScore = score
-      best = sw
-    }
-  }
-  return best
-}
+// ---- the colour of a picture --------------------------------------------------------------------
 
 /** The page colour of a picture: vibrant, else dark vibrant, muted or dominant; saturation at most 0.6, lightness 0.11. */
-export function darkTint(swatches: Swatch[]): string | null {
-  const dominant = swatches.reduce<Swatch | null>((m, s) => (!m || s.population > m.population ? s : m), null)
-  const swatch = pick(swatches, VIBRANT) ?? pick(swatches, DARK_VIBRANT) ?? pick(swatches, MUTED) ?? dominant
+export function darkTint(p: Palette): string | null {
+  const swatch = p.vibrantSwatch ?? p.darkVibrantSwatch ?? p.mutedSwatch ?? p.dominantSwatch
   if (!swatch) return null
   const [h, s] = swatch.hsl
-  return hslToHex(h, Math.min(s, 0.6), 0.11) // not garish; dark enough for white text on top
+  // Not garish; dark enough for white text on top. (0.6f and 0.11f: Kotlin's floats.)
+  return hslToHex(h, Math.min(s, Math.fround(0.6)), Math.fround(0.11))
 }
 
 // ---- the drift of the big picture --------------------------------------------------------------

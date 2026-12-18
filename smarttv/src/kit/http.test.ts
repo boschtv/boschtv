@@ -47,6 +47,9 @@ beforeAll(async () => {
           res.write(bytes.subarray(2, 5))
           setTimeout(() => res.end(bytes.subarray(5)), 5)
         }, 5)
+      } else if (url.startsWith('/redirect')) {
+        res.writeHead(302, { Location: '/json?moved=1' })
+        res.end()
       } else if (url.startsWith('/slow')) {
         // Never answers.
       } else if (url.startsWith('/stall')) {
@@ -183,6 +186,54 @@ describe('Http without AbortController (Chromium before 66)', () => {
       await expect(p).rejects.toBeInstanceOf(Cancelled)
       await new Promise((r) => setTimeout(r, 400))
       expect(cancelled).toHaveBeenCalledTimes(2) // both late answers were thrown away
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+for (const transport of ['fetch', 'xhr'] as const) {
+  describe('Http answer address over ' + transport, () => {
+    const http = new Http({ transport, rewrite: identity, timeoutMs: 2000 })
+
+    it('is the address asked when nothing redirected', async () => {
+      const r = await http.get(base + '/json')
+      expect(r.address).toBe(base + '/json')
+      r.close()
+    })
+
+    it('is the address the answer came from after a redirect', async () => {
+      const r = await http.get(base + '/redirect')
+      expect(r.url).toBe(base + '/redirect')
+      expect(r.address).toBe(base + '/json?moved=1')
+      expect(await r.text()).toBe('{"a":1}')
+    })
+  })
+}
+
+describe('Http answer address through the development proxy', () => {
+  it('reads the real address out of the proxy address a redirect ended at', async () => {
+    vi.stubGlobal('fetch', async () => {
+      const r = new Response('x')
+      Object.defineProperty(r, 'url', { value: 'http://localhost:5184/__proxy?url=' + encodeURIComponent('http://other.example/c/list.m3u8?t=1') })
+      return r
+    })
+    try {
+      const r = await new Http({ transport: 'fetch' }).get('http://provider.example/list.m3u8')
+      expect(r.url).toBe('http://provider.example/list.m3u8')
+      expect(r.address).toBe('http://other.example/c/list.m3u8?t=1')
+      r.close()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('falls back to the address asked when the engine says none', async () => {
+    vi.stubGlobal('fetch', async () => new Response('x'))
+    try {
+      const r = await new Http({ transport: 'fetch' }).get('http://provider.example/a')
+      expect(r.address).toBe('http://provider.example/a')
+      r.close()
     } finally {
       vi.unstubAllGlobals()
     }

@@ -454,9 +454,9 @@ export class Html5Engine implements Engine {
     const out: Cue[] = []
     if (active) {
       for (let i = 0; i < active.length; i++) {
-        const c = active[i] as TextTrackCue & { text?: string; line?: number | 'auto'; snapToLines?: boolean }
+        const c = active[i] as TextTrackCue & { text?: string; line?: number | 'auto'; snapToLines?: boolean; lineAlign?: string }
         if (!c.text) continue
-        out.push({ text: cleanCueText(c.text), top: cueTop(c.line, c.snapToLines) })
+        out.push({ text: cleanCueText(c.text), top: cueTop(c.line, c.snapToLines, c.lineAlign) })
       }
     }
     this.f.cues.value = out
@@ -650,10 +650,15 @@ export function mediaError(e: MediaError): PlayerError {
   }
 }
 
-/** A cue line counted from the top (VTT `line`): in the top half of the picture. */
-export function cueTop(line: number | 'auto' | undefined, snapToLines: boolean | undefined): boolean {
+/**
+ * A cue line counted from the top (VTT `line`): in the top half of the picture. As `nearTop` in Subtitles.tsx
+ * (Kotlin): a line in percent counts only when its end is not what sits at that height ([lineAlign] "end":
+ * the line ends there, so it hangs above it, which is the bottom half's way of asking), a line number from
+ * 0 up counts from the top, a negative one from the bottom.
+ */
+export function cueTop(line: number | 'auto' | undefined, snapToLines: boolean | undefined, lineAlign?: string): boolean {
   if (typeof line !== 'number') return false
-  if (snapToLines === false) return line < 50
+  if (snapToLines === false) return lineAlign !== 'end' && line < 50
   return line >= 0
 }
 

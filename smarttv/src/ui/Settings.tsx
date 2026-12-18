@@ -313,10 +313,10 @@ function AppSection(): JSX.Element {
   return (
     <>
       <Info label={t('version')} value={BuildConfig.VERSION_NAME} />
-      <span className={css.small}>{t('open_source')}</span>
+      <span className={'text-bodySmall ' + css.small}>{t('open_source')}</span>
       {/* Required by TMDB's API terms. */}
-      <span className={css.small}>{t('tmdb_credit')}</span>
-      <span className={css.small}>{t('avatar_credit')}</span>
+      <span className={'text-bodySmall ' + css.small}>{t('tmdb_credit')}</span>
+      <span className={'text-bodySmall ' + css.small}>{t('avatar_credit')}</span>
     </>
   )
 }

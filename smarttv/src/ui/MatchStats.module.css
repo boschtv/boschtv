@@ -75,12 +75,8 @@
   flex-shrink: 0;
 }
 
-/* MaterialTheme.typography.displaySmall: the TV Material default, 36 / 44 sp regular. */
+/* The markup adds text-displaySmall (36 / 44 sp regular). */
 .scoreLine {
-  font-family: var(--font);
-  font-size: 36sp;
-  line-height: 44sp;
-  font-weight: 400;
   color: var(--ink-text);
   white-space: nowrap;
 }

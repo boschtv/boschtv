@@ -26,6 +26,13 @@ export interface Platform {
   url(url: string): string
 
   /**
+   * The inverse of [url]: the address a call to [address] (what [url] gave, or where such a call ended up
+   * after redirects) was really for. Only a platform whose [url] changes addresses has it (the desktop
+   * browser's proxy); without it an address is its own answer.
+   */
+  original?(address: string): string
+
+  /**
    * Makes the call itself: the browser's fetch, or on a TV whose page may not call a provider
    * directly, that TV's own way around (a helper inside the app). Callers pass an address that
    * already went through [url]. `kit/http.ts` is the only caller.

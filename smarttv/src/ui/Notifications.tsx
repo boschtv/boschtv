@@ -141,7 +141,7 @@ export function panelHeading(text: string): JSX.Element {
 /** A line of explanation in a [SidePanel]. */
 export function panelNote(text: string): JSX.Element {
   return (
-    <div key={'n/' + text} className={css.note}>
+    <div key={'n/' + text} className={'text-bodySmall ' + css.note}>
       {text}
     </div>
   )

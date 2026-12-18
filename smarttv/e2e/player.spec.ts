@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
+import { wakePointer } from './pointer-helpers'
 
 // Plays short sample files in the player lab of the built app (dist/web through `vite preview`, whose
 // proxy fetches plain-HTTP addresses for the page, as a provider's would be).
@@ -104,6 +105,8 @@ async function open(page: Page, url: string): Promise<string[]> {
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto('/#player-lab')
   await expect(page.getByTestId('lab-state')).toHaveText('idle')
+  // This test presses the lab's buttons with the mouse.
+  await wakePointer(page)
   await page.getByTestId('lab-url').fill(url)
   await button(page, 'Open').click()
   await expect(page.getByTestId('lab-state')).toHaveText('ready', { timeout: 30_000 })
@@ -176,6 +179,7 @@ test('MPEG-TS through mpegts.js: plays, pauses, seeks, lists the tracks', async 
 test('a missing film is an error with its HTTP status', async ({ page }) => {
   await page.goto('/#player-lab')
   await page.getByTestId('lab-url').fill(`${BASE}/nothing/here.mp4`)
+  await wakePointer(page)
   await button(page, 'Open').click()
   await expect(page.getByTestId('lab-state')).toHaveText('error', { timeout: 30_000 })
   await expect(page.getByTestId('lab-error')).toContainText('http 404')

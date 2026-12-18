@@ -28,3 +28,749 @@
   height: 4dp;
   background: var(--ink-accent);
 }
+
+/* ---- common */
+.oneLine {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.twoLines {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.threeLines {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.accent {
+  color: var(--ink-accent);
+}
+
+.accentSoft {
+  color: var(--ink-accent-soft);
+}
+
+.red {
+  color: #e5484d;
+}
+
+/* ---- Screen: Box(fillMaxSize().background(Color.Black)) */
+.screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--ink-text);
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.picture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.center {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* align(Alignment.BottomCenter), fillMaxWidth */
+.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* align(Alignment.CenterEnd): the panels on the right. */
+.centerEnd {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* slideInHorizontally { -it / 3 } + fadeIn, slideOutHorizontally { -it / 3 } + fadeOut */
+.slideLeft {
+  animation: fromLeft 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slideLeft[data-leaving] {
+  transform: translateX(-33.3%);
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.slideRight {
+  animation: fromRight 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slideRight[data-leaving] {
+  transform: translateX(33.3%);
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+@keyframes fromLeft {
+  from {
+    transform: translateX(-33.3%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes fromRight {
+  from {
+    transform: translateX(33.3%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* headlineMedium, clip(16.dp), Ink.Bg 85 %, padding(24.dp) */
+.problem {
+  max-width: 800dp;
+  padding: 24dp;
+  border-radius: 16dp;
+  background: rgba(10, 10, 36, 0.85);
+  text-align: center;
+}
+
+/* displayLarge, BottomEnd, padding(40.dp), clip(16.dp), Ink.Bg 85 %, padding(24.dp, 8.dp) */
+.digits {
+  position: absolute;
+  right: 40dp;
+  bottom: 40dp;
+  padding: 8dp 24dp;
+  border-radius: 16dp;
+  background: rgba(10, 10, 36, 0.85);
+}
+
+/* ---- Banner: verticalGradient(clear, 0xF00A0A24), padding(start 48, end 48, top 72, bottom 40), spacedBy(20.dp) */
+.banner {
+  display: flex;
+  align-items: center;
+  padding: 72dp 48dp 40dp 48dp;
+  background: linear-gradient(to bottom, rgba(10, 10, 36, 0), rgba(10, 10, 36, 0.94));
+}
+
+.bannerItem + .bannerItem {
+  margin-left: 20dp;
+}
+
+.bannerLogo {
+  flex-shrink: 0;
+  width: 72dp;
+  height: 48dp;
+}
+
+/* Column(weight(1f), spacedBy(4.dp)) */
+.bannerText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bannerText > * + * {
+  margin-top: 4dp;
+}
+
+/* Row(spacedBy(10.dp)) */
+.bannerName {
+  display: flex;
+  align-items: center;
+}
+
+.nameItem {
+  flex-shrink: 0;
+  margin-left: 10dp;
+}
+
+.half {
+  width: 50%;
+}
+
+.score {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scoreRow {
+  display: flex;
+  align-items: center;
+}
+
+.scoreRow > * + * {
+  margin-left: 10dp;
+}
+
+.crest {
+  width: 36dp;
+  height: 36dp;
+}
+
+/* ---- PlaybackBar: verticalGradient(0 to 0x99000000, 0.25 to clear, 0.6 to clear, 1 to 0xE6000000) */
+.bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.9) 100%);
+}
+
+/* padding(start = 48.dp, top = 36.dp).fillMaxWidth(0.7f): 0.7 of what is left after the 48 dp. */
+.barTop {
+  position: absolute;
+  left: 48dp;
+  top: 36dp;
+  width: 638dp;
+}
+
+.barTopRow {
+  display: flex;
+  align-items: center;
+}
+
+.barTag {
+  flex-shrink: 0;
+  margin-right: 10dp;
+}
+
+.barChannel {
+  color: var(--ink-accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.barDescription {
+  margin-top: 10dp;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* Column(align(BottomStart).fillMaxWidth().padding(horizontal = 48.dp, vertical = 32.dp), spacedBy(14.dp)) */
+.barBottom {
+  position: absolute;
+  left: 48dp;
+  right: 48dp;
+  bottom: 32dp;
+}
+
+.barSeek {
+  display: flex;
+  align-items: center;
+}
+
+.barSeek > * + * {
+  margin-left: 14dp;
+}
+
+.barTime {
+  flex-shrink: 0;
+}
+
+.barBadge {
+  flex-shrink: 0;
+}
+
+/* Box(weight(1f).height(18.dp)): three 4 dp bars on top of each other, and the live moment as a 3 x 14 dp mark. */
+.track {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 18dp;
+  position: relative;
+}
+
+.trackAll,
+.trackLive,
+.trackPos {
+  position: absolute;
+  left: 0;
+  top: 7dp;
+  height: 4dp;
+  border-radius: 2dp;
+}
+
+.trackAll {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.trackLive {
+  background: rgba(255, 255, 255, 0.333);
+}
+
+.trackPos {
+  background: var(--ink-accent);
+}
+
+.liveMark {
+  position: absolute;
+  top: 2dp;
+  width: 3dp;
+  height: 14dp;
+  border-radius: 2dp;
+  background: #e5484d;
+}
+
+/* Row(spacedBy(8.dp)), 14 dp under the seek line */
+.barActions {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 14dp;
+}
+
+.barActions > * + * {
+  margin-left: 8dp;
+}
+
+/* ---- SettingsPanel: floatingPanel(360.dp), contentPadding(14.dp, 18.dp), spacedBy(3.dp) */
+.settingsPanel {
+  width: 360dp;
+}
+
+/* The screen less the panel's 28 dp on either side, less its 1 dp rim. */
+.panelScroll {
+  max-height: 482dp;
+}
+
+.panelScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.settingsLines {
+  padding: 18dp 14dp;
+}
+
+.settingsLines > * + * {
+  margin-top: 3dp;
+}
+
+/* ---- InfoPanel: floatingPanel(400.dp), contentPadding(22.dp), spacedBy(8.dp) */
+.infoPanel {
+  position: relative;
+  width: 400dp;
+}
+
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1dp;
+  height: 1dp;
+}
+
+.infoLines {
+  max-height: 438dp;
+  overflow: hidden;
+  padding: 22dp;
+}
+
+.infoLines > * + * {
+  margin-top: 8dp;
+}
+
+/* fillMaxWidth().aspectRatio(16f / 9f).clip(12.dp) */
+.infoImage {
+  display: block;
+  width: 356dp;
+  height: 200dp;
+  border-radius: 12dp;
+  overflow: hidden;
+}
+
+.infoLines > .stream {
+  margin-top: 22dp;
+}
+
+.infoRow {
+  display: flex;
+}
+
+.infoKey {
+  flex-shrink: 0;
+  width: 120dp;
+  margin-right: 12dp;
+}
+
+/* ---- NoteCard: padding(28.dp).widthIn(max = 440.dp).clip(10.dp), Ink.Bg 90 %, padding(14.dp, 9.dp), spacedBy(2.dp) */
+.note {
+  position: absolute;
+  top: 28dp;
+  max-width: 412dp;
+  padding: 9dp 14dp;
+  border-radius: 10dp;
+  background: rgba(10, 10, 36, 0.9);
+}
+
+.noteRight {
+  right: 28dp;
+}
+
+.noteLeft {
+  left: 28dp;
+}
+
+.noteRow {
+  display: flex;
+  align-items: center;
+  margin-top: 2dp;
+}
+
+.noteText {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* labelSmall, Ink.Bg on Ink.Text, clip(4.dp), padding(7.dp, 2.dp), 10 dp after the text */
+.ok {
+  flex-shrink: 0;
+  margin-left: 10dp;
+  padding: 2dp 7dp;
+  border-radius: 4dp;
+  background: var(--ink-text);
+  color: var(--ink-bg);
+}
+
+/* ---- ClipLoading: BottomEnd, padding(40.dp), clip(14.dp), Ink.Bg 88 %, padding(18.dp, 14.dp), spacedBy(12.dp) */
+.clipLoading {
+  position: absolute;
+  right: 40dp;
+  bottom: 40dp;
+  display: flex;
+  align-items: center;
+  padding: 14dp 18dp;
+  border-radius: 14dp;
+  background: rgba(10, 10, 36, 0.88);
+}
+
+.pulse {
+  flex-shrink: 0;
+  width: 12dp;
+  height: 12dp;
+  margin-right: 12dp;
+  border-radius: 6dp;
+  background: var(--ink-accent);
+  animation: pulse 600ms linear infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- ClipBadge: TopStart, padding(40.dp), clip(14.dp), Ink.Bg 82 %, padding(18.dp, 14.dp), width(360.dp), spacedBy(8.dp) */
+.clipBadge {
+  position: absolute;
+  left: 40dp;
+  top: 40dp;
+  width: 360dp;
+  padding: 14dp 18dp;
+  border-radius: 14dp;
+  background: rgba(10, 10, 36, 0.82);
+}
+
+.clipBadge > * + * {
+  margin-top: 8dp;
+}
+
+.clipBadgeRow {
+  display: flex;
+  align-items: center;
+}
+
+.replayBadge {
+  flex-shrink: 0;
+  margin-right: 10dp;
+  padding: 2dp 7dp;
+  border-radius: 4dp;
+  background: var(--ink-accent);
+  color: #fff;
+}
+
+.clipBadgeTrack {
+  display: block;
+  height: 4dp;
+  border-radius: 2dp;
+  overflow: hidden;
+  background: var(--ink-line);
+}
+
+/* ---- ClipWindow: BottomEnd, padding(40.dp) (none full screen), clip(14.dp) (none), black */
+.clipWindow {
+  position: absolute;
+  right: 40dp;
+  bottom: 40dp;
+  border-radius: 14dp;
+  overflow: hidden;
+  background: #000;
+}
+
+.clipFull {
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  border-radius: 0;
+}
+
+/* fillMaxWidth().aspectRatio(16f / 9f) */
+.clipPicture {
+  position: relative;
+  height: 0;
+  padding-top: 56.25%;
+}
+
+/* TopStart, padding(12.dp) (40 full screen), clip(8.dp), Ink.Bg 78 %, padding(10.dp, 6.dp), spacedBy(8.dp) */
+.clipLabel {
+  position: absolute;
+  left: 12dp;
+  top: 12dp;
+  max-width: 80%;
+  display: flex;
+  align-items: center;
+  padding: 6dp 10dp;
+  border-radius: 8dp;
+  background: rgba(10, 10, 36, 0.78);
+}
+
+.clipLabelFull {
+  left: 40dp;
+  top: 40dp;
+}
+
+.replaySmall {
+  flex-shrink: 0;
+  margin-right: 8dp;
+  padding: 1dp 6dp;
+  border-radius: 4dp;
+  background: var(--ink-accent);
+  color: #fff;
+}
+
+.clipTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4dp;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.clipKeysFull {
+  position: absolute;
+  left: 40dp;
+  bottom: 28dp;
+  padding: 6dp 12dp;
+  border-radius: 8dp;
+  background: rgba(10, 10, 36, 0.78);
+}
+
+.clipKeys {
+  padding: 8dp 14dp;
+  color: var(--ink-muted);
+  background: rgba(10, 10, 36, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- ChannelList: horizontalGradient(0 to Bg, 0.7 to Bg 94 %, 1 to Bg 55 %) */
+.channelList {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  background: linear-gradient(to right, #0a0a24 0%, rgba(10, 10, 36, 0.94) 70%, rgba(10, 10, 36, 0.55) 100%);
+}
+
+/* LazyColumn(width(206.dp).fillMaxHeight(), contentPadding(start 28, top 36, bottom 36, end 8), spacedBy(4.dp)) */
+.groupsPane {
+  flex-shrink: 0;
+  width: 206dp;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 36dp 8dp 36dp 28dp;
+}
+
+.groupsPane::-webkit-scrollbar {
+  display: none;
+}
+
+.fillButton > * {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.searchButton {
+  margin: 8dp 0 8dp;
+}
+
+.groupRow {
+  margin-top: 4dp;
+}
+
+/* LazyColumn(width(390.dp).fillMaxHeight(), contentPadding(12.dp, 36.dp), spacedBy(6.dp)) */
+.channelsPane {
+  flex-shrink: 0;
+  position: relative;
+  width: 390dp;
+  height: 100%;
+}
+
+.channelsList {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.noChannels {
+  position: absolute;
+  left: 12dp;
+  top: 36dp;
+  right: 12dp;
+  padding: 16dp;
+}
+
+.channelTile {
+  width: 100%;
+  height: 60dp;
+}
+
+/* Row(fillMaxSize().padding(horizontal = 14.dp), spacedBy(12.dp)) */
+.channelLine {
+  display: flex;
+  align-items: center;
+  height: 60dp;
+  box-sizing: border-box;
+  padding: 0 14dp;
+}
+
+.channelNumber {
+  flex-shrink: 0;
+  width: 44dp;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.channelLogo {
+  flex-shrink: 0;
+  width: 44dp;
+  height: 30dp;
+  margin-left: 12dp;
+}
+
+.channelName {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: 12dp;
+}
+
+.channelVersion {
+  flex-shrink: 0;
+  margin-left: 12dp;
+  white-space: nowrap;
+}
+
+.channelStar {
+  flex-shrink: 0;
+  margin-left: 12dp;
+}
+
+/* Column(weight(1f).fillMaxHeight().padding(start = 20.dp, end = 40.dp, top = 40.dp)) */
+.schedulePane {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 40dp 40dp 0 20dp;
+  overflow: hidden;
+}
+
+/* Row(spacedBy(14.dp)): the time 48 dp wide */
+.scheduleRow {
+  display: flex;
+}
+
+.scheduleTime {
+  flex-shrink: 0;
+  width: 48dp;
+  margin-right: 14dp;
+}
+
+.scheduleText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.scheduleProgress {
+  margin: 6dp 0;
+}
+
+.scheduleButtons {
+  display: flex;
+  align-items: center;
+  margin-top: 8dp;
+}
+
+.gap10 {
+  flex-shrink: 0;
+  width: 10dp;
+}
+
+.noGuide {
+  margin-top: 14dp;
+}
+
+.guideKeys {
+  margin-top: 22dp;
+}

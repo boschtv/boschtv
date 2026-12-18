@@ -282,7 +282,7 @@ function FilterHeader(p: { name: string; value: string; open: boolean; requester
         <div className={css.headerRow}>
           <div className={css.headerText}>
             <div className={'text-labelSmall ' + css.headerName}>{p.name.toUpperCase()}</div>
-            <div className={css.titleSmall + ' ' + css.headerValue}>{p.value}</div>
+            <div className={'text-titleSmall ' + css.headerValue}>{p.value}</div>
           </div>
           <SymIcon sym={p.open ? 'ExpandLess' : 'ExpandMore'} size={20} />
         </div>
