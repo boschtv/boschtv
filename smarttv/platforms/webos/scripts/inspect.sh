@@ -13,6 +13,9 @@ set -e
 src="$(pick_folder "$1")"; ver="${2:-22}"; port="${3:-9322}"
 app="$(stage_app "$src")"
 dir="$(sim_dir "$ver")"
-bin="$(ls -d "$dir"/*.app)/Contents/MacOS/$(basename "$(ls -d "$dir"/*.app)" .app | sed 's/_[0-9.]*$//')"
+# The program is the one file in Contents/MacOS: "webOS_TV_22_Simulator", but "webOS_TV_26_Simulator_1.5.0".
+macos="$(ls -d "$dir"/*.app)/Contents/MacOS"
+bin="$macos/$(ls "$macos" | head -1)"
+[ -x "$bin" ] || { echo "No Simulator program in $macos" >&2; exit 1; }
 nohup "$bin" "$app" '{}' --remote-debugging-port="$port" >/dev/null 2>&1 &
 echo "Simulator $ver started, pid $!, DevTools on http://127.0.0.1:$port/json"
