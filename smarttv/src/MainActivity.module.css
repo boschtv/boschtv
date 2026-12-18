@@ -232,3 +232,62 @@
   color: var(--ink-text);
   white-space: nowrap;
 }
+
+/* The update window (UpdatePrompt): Box(fillMaxSize, Bg 0.8, centred) > Column(width 560, Surface, 24 dp,
+   padding 32, spacedBy 12). Spacing with margins: old TVs have no flex gap. */
+.updateScrim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 36, 0.8);
+}
+
+.updateCard {
+  width: 560dp;
+  box-sizing: border-box;
+  padding: 32dp;
+  border-radius: 24dp;
+  background: var(--ink-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.updateCard > * + * {
+  margin-top: 12dp;
+}
+
+.updateTitle {
+  color: var(--ink-text);
+}
+
+.updateSoft {
+  color: var(--ink-soft);
+}
+
+.updateMuted {
+  color: var(--ink-muted);
+}
+
+.updateTrack {
+  position: relative;
+  height: 6dp;
+  border-radius: 3dp;
+  background: var(--ink-line);
+  overflow: hidden;
+}
+
+.updateBar {
+  height: 6dp;
+  border-radius: 3dp;
+  background: var(--ink-accent);
+}
+
+.updateButtons {
+  display: flex;
+  flex-direction: row;
+  padding-top: 8dp;
+}
+
+.updateGap {
+  width: 10dp;
+}

@@ -1,7 +1,7 @@
 import { Key } from '../kit/keys'
 import { AvplayEngine } from '../player/engine/AvplayEngine'
 import { directFirst, type Fetcher } from './directFirst'
-import type { Device, Platform } from './Platform'
+import { UpdateRefused, type Device, type Platform } from './Platform'
 
 /**
  * Samsung Tizen TV. Facts and what is still unproven are in platforms/tizen/README.md.
@@ -294,6 +294,14 @@ export function createTizen(env: TizenEnv): Platform {
     // Samsung's papers leave it doubtful for a store app (src/setup/SetupServer.ts, "Samsung"), and
     // nobody could try it on a Samsung TV, so the login screen shows no QR card here.
     phoneSetup: null,
+
+    // A Samsung TV installs only a package signed for it by its owner: the app can say a new version is
+    // out, not install it (docs/install/samsung.md, Apps2Samsung).
+    selfUpdate: {
+      installs: false,
+      install: () => Promise.reject(new UpdateRefused('install', 'a Samsung TV installs only what its owner signed')),
+      openStore: async () => false,
+    },
   }
   return platform
 }

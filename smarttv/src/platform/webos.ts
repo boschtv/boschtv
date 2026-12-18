@@ -1,7 +1,7 @@
 import { Key } from '../kit/keys'
 import { Html5Engine } from '../player/engine/Html5Engine'
 import { directFirst, type Fetcher } from './directFirst'
-import type { Device, PhoneRequest, PhoneResponse, PhoneSetup, Platform } from './Platform'
+import { UpdateRefused, type Device, type PhoneRequest, type PhoneResponse, type PhoneSetup, type Platform, type SelfUpdate } from './Platform'
 
 /**
  * LG webOS TV. Facts and what is still unproven are in platforms/webos/README.md.
@@ -27,6 +27,12 @@ const SETUP = 'luna://nl.boschtv.tv.relay/setup'
 const SETUP_REPLY = 'luna://nl.boschtv.tv.relay/setupReply'
 const SETUP_STOP = 'luna://nl.boschtv.tv.relay/setupStop'
 const NETWORK = 'luna://com.webos.service.connectionmanager/getStatus'
+const UPDATE = 'luna://nl.boschtv.tv.relay/update'
+const LAUNCH = 'luna://com.webos.applicationManager/launch'
+/** webOS Homebrew Channel's app id: the way to update by hand when the app's own update is refused. */
+export const HOMEBREW_CHANNEL = 'org.webosbrew.hbchannel'
+/** How long the service may stay silent while it downloads before the update counts as failed. */
+const UPDATE_SILENCE_MS = 90_000
 /** How long the network's own answer may take before the service's list of addresses is used. */
 const NETWORK_TIMEOUT_MS = 2000
 
@@ -233,6 +239,63 @@ export function createPhoneSetup(env: WebosEnv): PhoneSetup {
   }
 }
 
+/**
+ * The app's own update on webOS: the service (platforms/webos/service/update.js) downloads the package,
+ * checks it and hands it to the TV's installer, as Homebrew Channel does. When that is refused the page
+ * offers Homebrew Channel itself ([openStore]).
+ */
+export function createSelfUpdate(env: WebosEnv): SelfUpdate {
+  return {
+    installs: true,
+    install(url, sha256, progress, onInstalling) {
+      return new Promise<void>((resolve, reject) => {
+        const b = env.newBridge()
+        if (!b) return reject(new UpdateRefused('install', 'no Luna bridge: not a webOS TV'))
+        let done = false
+        let installing = false
+        let timer: ReturnType<typeof setTimeout> | null = null
+        const end = (error: UpdateRefused | null) => {
+          if (done) return
+          done = true
+          if (timer) clearTimeout(timer)
+          b.cancel()
+          if (error) reject(error)
+          else resolve()
+        }
+        // Quiet for too long while downloading: the service is gone. Once installing, the TV ends the app
+        // anyway, so silence then is what success looks like.
+        const watch = () => {
+          if (timer) clearTimeout(timer)
+          timer = installing ? null : setTimeout(() => end(new UpdateRefused('download', 'no answer from the service')), UPDATE_SILENCE_MS)
+        }
+        b.onservicecallback = (json) => {
+          let r: { returnValue?: boolean; progress?: number; installing?: boolean; installed?: boolean; failed?: string; errorText?: string } = {}
+          try {
+            r = JSON.parse(json)
+          } catch (_ignored) {
+            // Handled as a refusal below.
+          }
+          if (r.returnValue === false || r.failed) {
+            return end(new UpdateRefused(r.failed === 'install' ? 'install' : 'download', r.errorText || 'refused'))
+          }
+          if (r.installed) return end(null)
+          if (r.installing) {
+            installing = true
+            onInstalling()
+          } else if (typeof r.progress === 'number') progress(r.progress)
+          watch()
+        }
+        watch()
+        b.call(UPDATE, JSON.stringify({ token: env.token(), url, sha256, subscribe: true }))
+      })
+    },
+    async openStore() {
+      const r = await callOnce<{ returnValue?: boolean }>(env, LAUNCH, { id: HOMEBREW_CHANNEL }, RELAY_TIMEOUT_MS)
+      return r !== null
+    },
+  }
+}
+
 export function createWebos(env: WebosEnv): Platform {
   let relay: Promise<string> | null = null
   let relayBridge: LunaBridge | null = null
@@ -357,6 +420,8 @@ export function createWebos(env: WebosEnv): Platform {
     },
 
     phoneSetup: createPhoneSetup(env),
+
+    selfUpdate: createSelfUpdate(env),
   }
   return platform
 }

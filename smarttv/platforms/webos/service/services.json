@@ -1,10 +1,10 @@
 {
   "id": "nl.boschtv.tv.relay",
-  "description": "Passes the provider's answers to the BoschTV app with the headers a page needs to read them, and serves the phone setup page on the home network while the login screen is open",
+  "description": "Passes the provider's answers to the BoschTV app with the headers a page needs to read them, and serves the phone setup page on the home network while the login screen is open, and installs the app's own updates",
   "services": [
     {
       "name": "nl.boschtv.tv.relay",
-      "description": "Provider relay and phone setup"
+      "description": "Provider relay, phone setup and app update"
     }
   ]
 }

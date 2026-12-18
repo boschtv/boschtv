@@ -163,7 +163,7 @@ is left out with a short note.
 
 | Android | Why not here |
 | --- | --- |
-| `system/Updater`, `UpdateWorker`, the update window and the dot on Settings | a TV web app cannot install itself: a new version is a new package from the release, installed the way the first one was (`docs/install/`) |
+| `UpdateWorker`, and an update that goes in by itself in the background | the TV closes the app while it installs, so an update only starts when the viewer presses **Update now** |
 | `system/WatchNext` | only Google TV has a "Continue watching" row on its home screen |
 | `SyncWorker` (WorkManager) | a timer while the app is open: `AppContainer.scheduleSync()` |
 | links from the launcher (a search or a title opened from the TV's home screen) | each TV has its own way; none is wired yet |
@@ -171,7 +171,15 @@ is left out with a short note.
 | `SoundRoute` and the FFmpeg audio decoder (Bluetooth, Dolby) | the TV decodes and routes sound itself |
 | `GlowTint`'s and the hero's reading of pixels | works only for pictures the server lets a page read (TMDB's); others fall back to the plain look |
 
-Two things are ported in another shape:
+Three things are ported in another shape:
+
+- **The app's own update.** `system/Updater.kt` is `src/system/Updater.ts`, with the same states plus
+  `Installing` and `Refused`. It reads the list LG's Homebrew Channel reads (`docs/install/lg.json`, written
+  by `tools/release.sh`) instead of `update.json`, and compares version names. How the TV takes the new
+  version is `platform.selfUpdate`: on LG the app's service (`platforms/webos/service/update.js`) downloads
+  the package and hands it to the TV's installer, as Homebrew Channel does; when the TV refuses, the window
+  offers Homebrew Channel. On Samsung it only says a new version is out (a Samsung TV takes only a package
+  its owner signed). A browser and VIDAA do not look. None of it was tried on a real TV.
 
 - **Signing in from a phone.** `setup/SetupServer.kt` is `src/setup/SetupServer.ts`, with its rules as
   plain functions (a request in, a response out). The socket belongs to the TV, through

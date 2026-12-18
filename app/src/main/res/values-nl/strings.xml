@@ -16,6 +16,14 @@
     <string name="update_then_android">Daarna vraagt Android of je wilt installeren.</string>
     <string name="update_available">BoschTV %1$s is er</string>
     <string name="update_keeps">Je login, voortgang en lijst blijven bewaard.</string>
+    <!-- Only the LG and Samsung app uses these (smarttv/src/system/Updater.ts): its own update. -->
+    <string name="update_installing">BoschTV %1$s wordt geïnstalleerd</string>
+    <string name="update_then_tv">BoschTV sluit terwijl de tv het installeert. Open het daarna opnieuw.</string>
+    <string name="update_may_log_out">Misschien moet je daarna opnieuw inloggen.</string>
+    <string name="update_refused">De tv liet BoschTV het niet installeren. Werk het bij in Homebrew Channel: open daar BoschTV en kies Update.</string>
+    <string name="open_homebrew">Homebrew Channel openen</string>
+    <string name="homebrew_failed">Homebrew Channel kon niet worden geopend. De installatiegids op GitHub (boschtv/boschtv) laat zien hoe je bijwerkt.</string>
+    <string name="update_reinstall">Installeer het op dezelfde manier als de eerste keer, bijvoorbeeld met Apps2Samsung.</string>
     <string name="choose_service">Kies streamingdienst</string>
     <string name="what_to_watch">Wat wil je zien?</string>
     <string name="catalog_updating">Catalogus bijwerken… %1$d%%</string>
