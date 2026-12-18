@@ -198,6 +198,44 @@ test('typing "sin": live rows arrive above the films and the list stays on the f
   expect(errors).toEqual([])
 })
 
+test('typing "sint": from the only film, Left and Down go to the key nearest by place, not to the key used last', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'search')
+  await page.waitForTimeout(1500)
+  for (const k of ['s', 'i', 'n', 't']) await typeKey(page, k)
+  await expect(page.locator('[data-poster-line] [data-key]')).toHaveCount(1, { timeout: 15_000 })
+  await page.waitForTimeout(1500)
+  // Into the results along the row of M to R: the key used last is then R, and not the key beside the film.
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(250)
+  expect((await focusedBox(page))!.text).toBe('N')
+  for (let i = 0; i < 8; i++) {
+    const f = await focusedBox(page)
+    if (f && f.x > 600) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  await page.waitForTimeout(500)
+  const film = (await focusedBox(page))!
+  expect({ x: Math.round(film.x), y: Math.round(film.y), w: Math.round(film.w), h: Math.round(film.h) }).toEqual({ x: 656, y: 212, w: 274, h: 354 })
+  // As on Android: the keyboard's own memory of its last key does not count when the remote comes from the results.
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForTimeout(400)
+  expect((await focusedBox(page))!.text).toBe('L')
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(500)
+  expect(Math.round((await focusedBox(page))!.x)).toBe(656)
+  // Nothing is under the only film: Down goes to the keyboard as well, to the last key of the first row below it.
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(400)
+  expect((await focusedBox(page))!.text).toBe('X')
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(400)
+  expect((await focusedBox(page))!.text).toBe('R')
+  expect(errors).toEqual([])
+})
+
 test('the film page shows title, facts, plot and buttons; My List and thumbs change and survive a reload', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
