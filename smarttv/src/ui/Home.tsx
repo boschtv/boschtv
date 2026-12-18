@@ -194,7 +194,7 @@ function HeroText(p: { card: Card; showService: boolean; compact: boolean; style
       {card.plot != null ? (
         <>
           <div className={css.gap6} />
-          <Lines max={plotLines} className={'text-bodyLarge ' + css.plot} data-lines={plotLines}>
+          <Lines max={plotLines} className={'text-bodyLarge wrap ' + css.plot} data-lines={plotLines}>
             {card.plot}
           </Lines>
         </>

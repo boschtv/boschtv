@@ -126,8 +126,8 @@ export function AlertToast(p: { top?: boolean }): JSX.Element | null {
     <Corner top={p.top} testId="alert-toast">
       {a.channel?.logo && a.channel.logo.trim() !== '' ? <Image src={a.channel.logo} scale="fit" className={css.logo} /> : null}
       <div className={css.texts}>
-        <div className={'text-titleSmall ' + css.title + ' ' + css.oneLine}>{withEmoji(title)}</div>
-        <div className={'text-bodySmall ' + css.line + ' ' + css.oneLine}>{withEmoji(line)}</div>
+        <div className={'text-titleSmall wrap ' + css.title + ' ' + css.oneLine}>{withEmoji(title)}</div>
+        <div className={'text-bodySmall wrap ' + css.line + ' ' + css.oneLine}>{withEmoji(line)}</div>
       </div>
       {a.channel !== null && a.sure && a.change !== MatchAlerts.Change.FullTime ? <OkHint label={t(goal ? 'match_moments' : 'watch_now')} /> : null}
     </Corner>
@@ -225,8 +225,8 @@ export function ReminderCard(p: { top?: boolean }): JSX.Element | null {
       {d.channel.logo && d.channel.logo.trim() !== '' ? <Image src={d.channel.logo} scale="fit" className={css.logo} /> : null}
       <div className={css.texts}>
         <div className={'text-labelSmall ' + css.due + ' ' + css.oneLine}>{t('reminder_now', hm(d.reminder.start)).toUpperCase()}</div>
-        <div className={'text-titleSmall ' + css.title + ' ' + css.oneLine}>{d.reminder.title}</div>
-        <div className={'text-bodySmall ' + css.line + ' ' + css.oneLine}>{d.channel.name}</div>
+        <div className={'text-titleSmall wrap ' + css.title + ' ' + css.oneLine}>{d.reminder.title}</div>
+        <div className={'text-bodySmall wrap ' + css.line + ' ' + css.oneLine}>{d.channel.name}</div>
       </div>
       <OkHint label={t('watch_now')} />
     </Corner>
