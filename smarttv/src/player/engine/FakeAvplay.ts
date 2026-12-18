@@ -49,11 +49,18 @@ export class FakeAvplay implements AvPlay {
     return this.calls.map((c) => c[0])
   }
 
+  /** Samsung's TV Simulator: open() takes the page's AVPlay object away and puts a video element in its place. */
+  swapsObject = false
+
   open(url: string): void {
     this.check('open', ['NONE', 'IDLE'])
     this.log('open', url)
     this.url = url
     this.state = 'IDLE'
+    if (this.swapsObject) {
+      const object = document.querySelector('object[type="application/avplayer"]')
+      if (object && object.parentNode) object.parentNode.replaceChild(document.createElement('video'), object)
+    }
   }
 
   close(): void {

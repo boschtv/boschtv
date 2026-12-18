@@ -276,6 +276,26 @@ describe('AvplayEngine', () => {
     expect(av.calls[av.calls.length - 1]).toEqual(['setDisplayMethod', 'PLAYER_DISPLAY_MODE_LETTER_BOX'])
   })
 
+  it('still places the picture where Samsung\'s TV Simulator swaps the object for a video element of its own', () => {
+    av.swapsObject = true
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    Object.defineProperty(host, 'clientWidth', { value: 1920 })
+    Object.defineProperty(host, 'clientHeight', { value: 1080 })
+    // jsdom lays nothing out: the host has its box, an object taken off the page has none.
+    host.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1920, height: 1080 }) as DOMRect
+    engine.element.getBoundingClientRect = () =>
+      (engine.element.parentNode === host ? { left: 0, top: 0, width: 1920, height: 1080 } : { left: 0, top: 0, width: 0, height: 0 }) as DOMRect
+    engine.setDisplay(host)
+    startFilm()
+    expect(host.querySelector('video')).not.toBeNull()
+    // Not put back: the simulator's next open() would fail on it.
+    expect(engine.element.parentNode).toBeNull()
+    expect(av.calls).toContainEqual(['setDisplayRect', 0, 0, 1920, 1080])
+    expect(av.calls).not.toContainEqual(['setDisplayRect', 0, 0, 1, 1])
+    host.remove()
+  })
+
   it('mutes through the audio stream switch, has no speeds but 1', () => {
     startFilm()
     engine.volume = 0

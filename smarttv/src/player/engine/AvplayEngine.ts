@@ -248,7 +248,7 @@ export class AvplayEngine implements Engine {
   /** The object's place on the page, in AVPlay's 1920 × 1080 units (2.3: the guide's ratio formula). */
   private applyRect(): void {
     if (!this.opened) return
-    const r = this.object.getBoundingClientRect()
+    const r = this.box()
     const page = this.options.pageWidth ? this.options.pageWidth() : document.documentElement.clientWidth
     const k = 1920 / (page || 1920)
     const x = Math.max(0, Math.round(r.left * k))
@@ -257,6 +257,24 @@ export class AvplayEngine implements Engine {
     const h = Math.max(1, Math.min(1080 - y, Math.round(r.height * k)))
     this.call(() => this.av.setDisplayRect(x, y, w, h))
     this.call(() => this.av.setDisplayMethod(this.mode === 'fit' ? 'PLAYER_DISPLAY_MODE_LETTER_BOX' : 'PLAYER_DISPLAY_MODE_FULL_SCREEN'))
+  }
+
+  /**
+   * The object's box on the page. Samsung's TV Simulator takes the object off the page in open() and puts a
+   * video element of its own in its place; the box is then where the host and the object's place in it say
+   * (putting the object back would make the simulator's next open() fail). On a TV the object stays.
+   */
+  private box(): { left: number; top: number; width: number; height: number } {
+    const o = this.object
+    if (o.parentNode !== null || this.host === null) return o.getBoundingClientRect()
+    const h = this.host.getBoundingClientRect()
+    const s = o.style
+    return {
+      left: h.left + (parseFloat(s.left) || 0),
+      top: h.top + (parseFloat(s.top) || 0),
+      width: parseFloat(s.width) || h.width,
+      height: parseFloat(s.height) || h.height,
+    }
   }
 
   setPictureSize(mode: PictureMode): void {
