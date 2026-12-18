@@ -243,3 +243,24 @@ test('the programme page: buttons by state, Back closes it', async ({ page }) =>
   await page.screenshot({ path: `${SHOTS}/programme-past.png` })
   expect(errors).toEqual([])
 })
+
+// 2.32.1 to 2.32.3: the pictures of the tiles along the row, and of the rows above and below, are fetched
+// before they come on screen. A picture is asked of the network once, also a wide guide picture that is not there.
+test('pictures are fetched ahead along the rows and asked for once', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  const asked: string[] = []
+  page.on('request', (r) => {
+    if (r.resourceType() === 'image' && r.url().indexOf('data:') !== 0) asked.push(r.url())
+  })
+  await openLive(page)
+  await page.waitForTimeout(1500)
+  for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(350)
+  }
+  await page.waitForTimeout(1500)
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked.filter((u, i) => asked.indexOf(u) !== i)).toEqual([])
+  expect(errors).toEqual([])
+})

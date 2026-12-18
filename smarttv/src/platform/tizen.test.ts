@@ -149,3 +149,9 @@ describe('Tizen shell', () => {
     expect(await createTizen(env(t.api, {}, web)).device()).toEqual({ model: 'QE55Q80', os: 'Tizen 5.0', uhd: true, hdr: true })
   })
 })
+
+describe('Tizen phone setup', () => {
+  it('has none yet: a web service that listens for a phone was never tried on a Samsung TV', () => {
+    expect(createTizen(env(null)).phoneSetup).toBeNull()
+  })
+})

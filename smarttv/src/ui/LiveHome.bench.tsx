@@ -105,6 +105,8 @@ async function withGuide(c: AppContainer): Promise<void> {
 
 export const benches: Benches = {
   'live-home': async (params, c) => {
+    // For looking into the data from a test or the console.
+    ;(window as unknown as { __liveContainer?: AppContainer }).__liveContainer = c
     await withGuide(c)
     if (params.get('player') !== '1') spyOnPlayback()
     const previews = params.get('previews')

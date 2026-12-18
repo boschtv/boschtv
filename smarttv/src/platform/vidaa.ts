@@ -105,6 +105,10 @@ export function createVidaa(env: VidaaEnv): Platform {
     createEngine() {
       return new Html5Engine({ resolve: (u) => platform.url(u) })
     },
+
+    // A hosted page with no service next to it: nothing can listen for a phone. The login screen shows
+    // what Android shows without a network address (no QR card).
+    phoneSetup: null,
   }
   return platform
 }

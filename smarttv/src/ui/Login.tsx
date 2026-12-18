@@ -1,24 +1,26 @@
 /**
- * ui/Login.kt: first run (type the server, user name and password), the viewer's language after the first
- * login, the catalog progress screen and [Field], the text field every screen uses.
+ * ui/Login.kt: first run (scan the QR code and paste the line on your phone, or type it here), the
+ * viewer's language after the first login, the catalog progress screen and [Field], the text field every
+ * screen uses.
  *
- * Left out, because only Android has them (PORTING.md): the phone sign-in (the QR code, `qrBitmap`,
- * `SetupServer`). A pasted link or "server: / user: / pass:" text in the server field fills all three
- * fields instead, which is what the phone page did with its link box.
+ * The phone page itself is setup/SetupServer.ts; the TV serves it where it can (`platform.phoneSetup`:
+ * LG so far). Where it cannot, the card on the right is left out, which is what Android shows when the TV
+ * has no network address.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Language } from '../core/Language'
-import { CredentialParser } from '../data/xtream/CredentialParser'
 import { Source } from '../data/xtream/Xtream'
 import { SyncRunning } from '../data/Sync'
 import { useBackHandler } from '../kit/focus/back'
 import { focusEngine, type FocusProps } from '../kit/focus/engine'
 import { Focusable, useFocusRequester } from '../kit/focus/react'
-import { useFlow, useLaunched, useScope } from '../kit/hooks'
-import { Key } from '../kit/keys'
+import { useFlow, useLatest, useLaunched, useScope } from '../kit/hooks'
 import { orNull } from '../kit/scope'
 import { px } from '../kit/stage'
+import { QrCode, useSetupServer } from '../setup/PhoneSetupView'
+import { IptvForm } from '../setup/SetupServer'
 import { Pill, useContainer } from './Components'
+import { isImeCancel, isImeDone, useKeyboardHidden } from './components/Ime'
 import { DrawableIcon } from './Sym'
 import { languageTitle, t } from './Texts'
 import css from './Login.module.css'
@@ -33,7 +35,7 @@ function messageOf(e: unknown): string | null {
 }
 
 /**
- * First run: type the login here. With [add] it saves a second subscription next to the one in use (from
+ * First run: scan the QR code and paste the line on your phone, or type it here. With [add] it saves a second subscription next to the one in use (from
  * Settings); Back returns without adding one.
  */
 export function LoginScreen(p: { add?: boolean }): JSX.Element {
@@ -103,6 +105,17 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
     })
   }
 
+  // The phone's answer arrives outside this render: it goes to the login of the latest one.
+  const latestLogin = useLatest(login)
+  const address = useSetupServer(
+    () =>
+      new IptvForm((src) => {
+        setHost(src.host)
+        setUser(src.username)
+        setPass(src.password)
+        latestLogin.current(src)
+      }),
+  )
   useLaunched(async (s) => {
     await s.delay(200)
     first.requestFocus()
@@ -111,16 +124,6 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
   useBackHandler(add, () => {
     c.adding.value = false
   })
-
-  // The phone's link box, as a paste into the server field: a link or "server / user / pass" text.
-  const pasted = (text: string): boolean => {
-    const src = CredentialParser.parse(text)
-    if (src === null) return false
-    setHost(src.host)
-    setUser(src.username)
-    setPass(src.password)
-    return true
-  }
 
   if (accepted !== null && !busy) return <LanguageStep onDone={() => load(accepted)} />
 
@@ -133,7 +136,7 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
           <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
         </div>
         <span className={'text-titleLarge ' + css.title}>{t(add ? 'add_subscription_title' : 'login_title')}</span>
-        <Field value={host} onChange={setHost} hint={t('server_hint')} type="Uri" onPaste={pasted} />
+        <Field value={host} onChange={setHost} hint={t('server_hint')} type="Uri" />
         <Field value={user} onChange={setUser} hint={t('username')} />
         <Field value={pass} onChange={setPass} hint={t('password')} type="Password" last secret />
         <Pill
@@ -148,12 +151,20 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
           <>
             <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.pre}>{running.message + '  ' + Math.trunc(running.progress * 100) + '%'}</span>
             <ProgressBar progress={running.progress} />
-            <span className={'text-bodyMedium ' + css.muted}>{t('first_time')}</span>
+            <span className={'text-bodyMedium lines ' + css.muted}>{t('first_time')}</span>
           </>
         ) : status !== null ? (
-          <span className={'text-titleMedium ' + css.accentSoft}>{status}</span>
+          <span className={'text-titleMedium lines ' + css.accentSoft}>{status}</span>
         ) : null}
       </div>
+      {address !== null ? (
+        // undefined: the TV is still starting its server; the room is kept so nothing jumps when it comes.
+        <div className={css.phone} style={address === undefined ? { visibility: 'hidden' } : undefined}>
+          {address !== undefined ? <QrCode text={address} size={220} padding={14} corner={16} contentDescription={t('qr_to', address)} /> : null}
+          <span className={'text-titleLarge ' + css.text}>{t('easier_phone')}</span>
+          <span className={'text-bodyMedium lines ' + css.muted}>{t('phone_paste', address ?? '')}</span>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -190,8 +201,8 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
       </div>
       <span className={'text-headlineMedium ' + css.text}>{t('your_language_title')}</span>
-      <span className={'text-bodyLarge ' + css.soft + ' ' + css.max760}>{t('your_language_hint')}</span>
-      <span className={'text-bodyLarge ' + css.accentSoft + ' ' + css.max760}>{t('your_language_example')}</span>
+      <span className={'text-bodyLarge lines ' + css.soft + ' ' + css.max760}>{t('your_language_hint')}</span>
+      <span className={'text-bodyLarge lines ' + css.accentSoft + ' ' + css.max760}>{t('your_language_example')}</span>
       <div className={css.choices}>
         {Language.choices.map((l) => (
           <Pill
@@ -206,7 +217,7 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         ))}
       </div>
       <Pill text={t('language_continue')} onClick={p.onDone} className={css.continueButton} focus={{ requester: go }} primary height={40} />
-      <span className={'text-bodyMedium ' + css.muted}>{t('language_later')}</span>
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('language_later')}</span>
     </div>
   )
 }
@@ -220,7 +231,7 @@ export function CatalogProgress(p: { running: SyncRunning }): JSX.Element {
       <span className={'text-headlineLarge ' + css.text}>{t('building_catalog')}</span>
       <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.pre}>{p.running.message + '  ' + Math.trunc(p.running.progress * 100) + '%'}</span>
       <ProgressBar progress={p.running.progress} />
-      <span className={'text-bodyMedium ' + css.muted}>{t('first_time')}</span>
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('first_time')}</span>
     </div>
   )
 }
@@ -229,22 +240,15 @@ export function CatalogProgress(p: { running: SyncRunning }): JSX.Element {
  * The text field. The one place where the browser's own focus is used: the remote moves over the field
  * like over a button (a Focusable); OK puts the browser's focus in the <input>, which opens the TV's
  * on-screen keyboard; while it is open the keys belong to the field (kit/focus/react.tsx lets typing
- * keys through). Done (Enter on the keyboard) and Cancel/Back give the remote back.
- *
- * What the TVs send, for the one place to fix when a real TV differs (none of it could be tried here):
- *  - Samsung Tizen: the IME's "Done" key arrives as keydown 65376, "Cancel" as 65385; other IME keys are
- *    229. A connected keyboard's Enter also gives 65376 and Escape 65385. The input must be blurred or
- *    the IME stays open. Tizen 6.0 on has no Cancel key but sends Back (10009) for it.
- *    https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html
- *  - LG webOS: Enter on the virtual keyboard is keydown 13, Back closes it with keydown 461 (both reach
- *    the page, other keys do not), and from webOS TV 3.0 `document` gets `keyboardStateChange` with
- *    `detail.visibility === false` when the keyboard goes away, however it went (the input keeps the
- *    browser's focus then, so it is blurred here).
- *    https://webostv.developer.lge.com/develop/guides/system-ui-visibility
- *  - Desktop Chrome (the tests): Enter is 13, Escape is 27 (Back).
+ * keys through). Done (Enter on the keyboard) and Cancel/Back give the remote back. What each TV sends
+ * for Done and Cancel is described in components/Ime.ts.
  */
-const IME_DONE = 65376
-const IME_CANCEL = 65385
+
+/**
+ * Set while "Next" on the keyboard moves the remote to the field below: that field takes the keyboard
+ * at once, as Compose's ImeAction.Next does (the keyboard stays open and the typing goes on there).
+ */
+let typingMovesOn = false
 
 export function Field(p: {
   value: string
@@ -269,21 +273,18 @@ export function Field(p: {
     input.current?.blur()
     if (!done) return
     // Next on a field that is not the last, Done on the last one.
-    if (!p.last) focusEngine.moveFocus('down')
-    else p.onDone?.()
+    if (!p.last) {
+      typingMovesOn = true
+      focusEngine.moveFocus('down')
+      typingMovesOn = false
+    } else p.onDone?.()
   }
   const latest = useRef(finish)
   latest.current = finish
 
-  useEffect(() => {
-    // webOS: the keyboard went away (any way); the input would keep the browser's focus.
-    const hidden = (e: Event) => {
-      const detail = (e as CustomEvent<{ visibility?: boolean }>).detail
-      if (detail && detail.visibility === false && typing()) input.current?.blur()
-    }
-    document.addEventListener('keyboardStateChange', hidden)
-    return () => document.removeEventListener('keyboardStateChange', hidden)
-  }, [])
+  useKeyboardHidden(() => {
+    if (typing()) input.current?.blur()
+  })
 
   const focus: FocusProps = {
     ...p.focus,
@@ -291,16 +292,17 @@ export function Field(p: {
       p.focus?.onFocusChanged?.(s)
       // The remote moved on (up/down between fields): the keyboard goes with it.
       if (!s.isFocused && typing()) input.current?.blur()
+      if (s.isFocused && typingMovesOn) input.current?.focus()
     },
     onPreviewKey: (e) => {
       const r = p.focus?.onPreviewKey?.(e)
       if (r === true) return true
       if (!typing()) return false
-      if (e.key === Key.DPAD_CENTER || e.keyCode === IME_DONE) {
+      if (isImeDone(e)) {
         if (e.action === 'down') latest.current(true)
         return true
       }
-      if (e.key === Key.BACK || e.keyCode === IME_CANCEL) {
+      if (isImeCancel(e)) {
         if (e.action === 'down') latest.current(false)
         return true
       }
@@ -337,6 +339,13 @@ export function Field(p: {
           if (p.onPaste && p.onPaste(e.clipboardData.getData('text'))) e.preventDefault()
         }}
       />
+      {/* Compose shows the blinking cursor in a field that has the remote, keyboard open or not; the
+          browser only while the <input> has its own focus. This draws it the rest of the time: an
+          invisible copy of the text with the cursor after it (CSS hides it while typing). */}
+      <span className={'text-titleLarge ' + css.mirror + (p.secret ? ' ' + css.secret : '')} aria-hidden="true">
+        {p.value}
+        <span className={css.caret} />
+      </span>
     </Focusable>
   )
 }

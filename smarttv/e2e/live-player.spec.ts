@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 // provider: 2001 plays (2002 is its second version), 2003 and 2006 have catch-up too, 2007 always
 // answers 404. Arrows, Enter (OK), Escape (Back) and g (Guide) are the remote.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/live-player'
+const SHOTS = '/private/tmp/claude-501/s/676734897360/scratchpad/shots/live-player/e2e'
 
 /** Errors of the page, with failed requests named by their address (ESPN and TMDB are not reachable here). */
 function watch(page: Page): string[] {
@@ -133,7 +133,10 @@ test('the channel list: OK on another channel tunes it, the schedule follows the
 
 test('the guide: half hours, a now line, moving through time and channels, OK watches', async ({ page }) => {
   const errors = watch(page)
-  await open(page, 'channel=2001')
+  // The whole guide first: a channel's own listing only goes back an hour (Epg.fetch), so when the
+  // programme on now began over an hour ago nothing that already aired is known until the app's
+  // background XMLTV load (Epg.fillAll) has run, on Android too.
+  await open(page, 'channel=2001&guide=full')
   await playing(page)
   await page.keyboard.press('ArrowRight')
   const guide = page.getByTestId('timeline')

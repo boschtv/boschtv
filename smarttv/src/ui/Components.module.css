@@ -8,13 +8,6 @@
   text-overflow: ellipsis;
 }
 
-.clamp3 {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 .bold {
   font-weight: 700;
 }
@@ -146,14 +139,14 @@
   color: #f2f5fc;
 }
 
-/* Focused: near-white with dark text, a soft blue light under it (FocusGlow: Accent 70 %, 10 dp). */
+/* Focused: near-white with dark text, a soft blue light under it (FocusGlow: Accent 70 %, 10 dp; 11 dp here: measured 2 px wider on Android). */
 .pill[data-focused],
 .mainButton[data-focused] {
   background: #f2f5fc;
   color: #0a0a24;
   transform: scale(1.03);
   transition-duration: 300ms;
-  box-shadow: 0 0 10dp rgba(41, 121, 255, 0.7);
+  box-shadow: 0 0 11dp rgba(41, 121, 255, 0.7);
 }
 
 .pillRow {
@@ -197,7 +190,7 @@
 
 .iconActionPage[data-focused] {
   transform: scale(1.06);
-  box-shadow: 0 0 10dp rgba(41, 121, 255, 0.7);
+  box-shadow: 0 0 11dp rgba(41, 121, 255, 0.7);
 }
 
 .iconActionBar[data-focused] {
@@ -258,7 +251,6 @@
 
 .choiceLabel {
   font-size: 12sp;
-  line-height: 16sp;
   font-weight: 400;
 }
 
@@ -268,7 +260,6 @@
 
 .choiceDetail {
   font-size: 11sp;
-  line-height: 14sp;
   opacity: 0.7;
 }
 
@@ -279,7 +270,7 @@
   border-radius: 6dp;
   padding: 3dp 8dp;
   font-size: 11sp;
-  line-height: 13.75sp;
+  letter-spacing: 0;
   font-weight: 500;
   background: rgba(255, 255, 255, 0.08);
 }
@@ -350,22 +341,18 @@
 .panelTitle {
   font-size: 14sp;
   font-weight: 600;
-  line-height: 18.75sp;
+  letter-spacing: 0;
+  /* titleMedium.copy(fontSize = 14.sp) keeps titleMedium's line height */
+  android-lines: 18.75sp;
   color: #f2f5fc;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .panelSubtitle {
   font-size: 11sp;
-  line-height: 14sp;
+  font-weight: 400;
+  letter-spacing: 0;
+  android-lines: 14sp;
   color: #9096b5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .panelLine {
@@ -386,9 +373,9 @@
   margin: 28dp;
   border-radius: 22dp;
   overflow: hidden;
-  border: 1dp solid rgba(255, 255, 255, 0.18);
-  border-top-color: rgba(255, 255, 255, 0.3);
-  border-bottom-color: rgba(255, 255, 255, 0.06);
+  /* The 1 dp rim: Compose's border takes no layout room, so it is drawn inside, over nothing but the panel's own tint. */
+  box-shadow: inset 0 1dp 0 0 rgba(255, 255, 255, 0.3), inset 1dp 0 0 0 rgba(255, 255, 255, 0.18),
+    inset -1dp 0 0 0 rgba(255, 255, 255, 0.18), inset 0 -1dp 0 0 rgba(255, 255, 255, 0.06);
   background-image: linear-gradient(127.9deg, rgba(255, 255, 255, 0.09) 0, rgba(255, 255, 255, 0) 570dp),
     linear-gradient(to bottom, rgba(21, 21, 60, 0.74), rgba(10, 10, 34, 0.82));
 }
@@ -625,7 +612,6 @@
   left: 0;
   bottom: 0;
   font-size: 132sp;
-  line-height: 132sp;
   font-weight: 800;
   letter-spacing: 0;
   white-space: nowrap;
@@ -743,16 +729,6 @@
   justify-content: center;
 }
 
-.serviceName {
-  padding: 8dp;
-  color: #ffffff;
-  text-align: center;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 .serviceLogo {
   position: absolute;
   left: 0;
@@ -790,7 +766,6 @@
 .rowTitleText {
   font-size: 15sp;
   font-weight: 700;
-  line-height: 21.25sp;
   color: #f2f5fc;
   white-space: nowrap;
   overflow: hidden;

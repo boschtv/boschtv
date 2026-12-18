@@ -25,9 +25,16 @@
   height: 1dp;
 }
 
-/* As tall as its lines, at most the screen less the panel's margins (484 dp) and its 1 dp rim, which here takes room. */
+/* As tall as its lines, at most the screen less the panel's margins (484 dp). Kotlin's contentPadding gives
+   22 dp under the last row as well as above the first; the kit's vertical LazyColumn only pads the top, so the
+   track gets the bottom here (for a list longer than the panel the last row stops at the edge of the panel). */
 .lines {
-  max-height: 482dp;
+  max-height: 484dp;
+}
+
+/* The kit puts the 3 dp between lines as a margin under every line, the last one too: 22 - 3. */
+.lines > [data-track] {
+  padding-bottom: 19dp;
 }
 
 /* A line of explanation in a panel (panelNote): bodySmall (in the markup), Muted, 14dp across and 4dp up and down. */

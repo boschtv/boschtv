@@ -12,7 +12,7 @@ import type { Card } from '../data/Catalog'
 import { MutableStateFlow } from '../kit/flow'
 import { chunked } from '../kit/collections'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
-import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLaunched } from '../kit/hooks'
 import { adaptiveCells } from '../kit/lazy/LazyVerticalGrid'
 import { LazyColumn } from '../kit/lazy/LazyList'
@@ -23,6 +23,7 @@ import { EDGE, POSTER_H, POSTER_W, PosterCard, Tile, useContainer, useRingHost }
 import { PageTint } from './HeroArt'
 import type { Nav } from './Home'
 import { liveRows, LiveRow, useLiveHits, type LiveRowItem } from './LiveSearch'
+import { isImeCancel, isImeDone, useKeyboardHidden } from './components/Ime'
 import { SymIcon } from './Sym'
 import { t } from './Texts'
 import css from './Search.module.css'
@@ -122,7 +123,9 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
     const w = area.current ? area.current.clientWidth : 0
     if (w !== width) setWidth(w)
   })
-  const columns = width > 0 ? adaptiveCells(width - (28 + EDGE) * DP, POSTER_W * DP, 12 * DP).length : 1
+  // Compose's Adaptive cells are wider than the minimum: the poster fills its cell (size() gives way to the tight width).
+  const cellWidths = useMemo(() => (width > 0 ? adaptiveCells(width - (28 + EDGE) * DP, POSTER_W * DP, 12 * DP) : [POSTER_W * DP]), [width])
+  const columns = cellWidths.length
 
   const lines = useMemo(() => {
     const out: Line[] = []
@@ -147,8 +150,8 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
       default:
         return (
           <div className={css.line} data-poster-line="">
-            {line.cards.map((card) => (
-              <div key={card.key} className={css.cell} data-cell={card.key}>
+            {line.cards.map((card, ci) => (
+              <div key={card.key} className={css.cell} data-cell={card.key} style={{ width: cellWidths[ci] + 'px' }}>
                 <PosterCard card={card} onClick={() => nav.openTitle(card.key)} onFocus={() => setArt(card.poster)} hostedRing />
               </div>
             ))}
@@ -210,29 +213,83 @@ export const deleteLast = (text: string): string => text.slice(0, -1)
 export const clearText = (_text: string): string => ''
 
 /**
- * The letters and numbers as keys, with space, delete and clear: far quicker with a remote than the TV's own
- * keyboard. What was typed shows above it ([hint] while nothing is). [focus] is the group's own focus, for the
- * screen that wants the remote on it ([SearchScreen]'s `focus`).
+ * The letters and numbers as keys, with speak, space, delete and clear: far quicker with a remote than the TV's
+ * own keyboard. What was typed shows above it ([hint] while nothing is). [focus]'s requester is the screen's
+ * own way to ask for the remote ([SearchScreen]'s `focus`).
+ *
+ * Like Kotlin's Column this is NOT a focus group: its `focusRestorer { firstKey }` sits on a Column without
+ * `focusGroup()`, so it never acts for an arrow move (its properties land on each key, which nothing comes
+ * "into"). Every key is a plain candidate beside the results and the top bar, nothing remembers the last key,
+ * and the screen asking for the remote (`requestFocus`) lands on the first key. Compose's own search by
+ * position decides the rest. [useFocusRestorer] stays for LiveSearch's result list, a real group there.
+ *
+ * Speak: Android starts the TV's speech recognition. Here the TV's own keyboard takes that place: an <input>
+ * stands where the typed text is and gets the browser's focus, which opens the keyboard (voice typing where
+ * the TV has it). What is typed or spoken there is the search text as it changes; Done or Cancel (what each
+ * TV sends: components/Ime.ts) ends it and the remote is still on the key.
  */
 export function SearchKeyboard(p: { text: string; onText: (s: string) => void; firstKey: FocusRequester; hint: string; className?: string; focus?: FocusProps }): JSX.Element {
   const { text, onText } = p
   const rowEnds = useConst(() => [0, 1, 2, 3, 4, 5].map(() => new FocusRequester()))
-  const restorer = useFocusRestorer(p.firstKey)
   const rows = chunked(KEYS, 6)
   const own = p.focus?.requester
-  const requester = Array.isArray(own) ? own : own ? [own as FocusRequester] : []
-  const focus: FocusProps = { ...p.focus, ...restorer.focus, requester: [...requester, restorer.requester] }
+  const ownRequesters = Array.isArray(own) ? own : own ? [own as FocusRequester] : []
+  const [speaking, setSpeaking] = useState(false)
+  const speakingNow = useRef(false)
+  speakingNow.current = speaking
+  const input = useRef<HTMLInputElement | null>(null)
+  useEffect(() => {
+    if (speaking) input.current?.focus()
+  }, [speaking])
+  const stop = () => {
+    input.current?.blur()
+    setSpeaking(false)
+  }
+  useKeyboardHidden(() => {
+    if (speakingNow.current) stop()
+  })
+  const speakFocus: FocusProps = {
+    onFocusChanged: (st) => {
+      if (!st.isFocused && speakingNow.current) stop()
+    },
+    onPreviewKey: (e) => {
+      if (!speakingNow.current) return false
+      if (isImeDone(e) || isImeCancel(e)) {
+        if (e.action === 'down') stop()
+        return true
+      }
+      return false
+    },
+  }
   return (
-    <FocusGroup className={css.keyboardColumn + (p.className ? ' ' + p.className : '')} focus={focus}>
+    <div className={css.keyboardColumn + (p.className ? ' ' + p.className : '')}>
       <div className={css.typed}>
-        <span className={'text-headlineMedium ' + css.typedText + (text === '' ? ' ' + css.hint : '')}>{text === '' ? p.hint : text}</span>
+        {speaking ? (
+          <input
+            ref={input}
+            className={'text-headlineMedium ' + css.typedInput}
+            type="text"
+            value={text}
+            placeholder={p.hint}
+            tabIndex={-1}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            onChange={(e) => onText(e.target.value)}
+            onBlur={() => setSpeaking(false)}
+          />
+        ) : (
+          <span className={'text-headlineMedium ' + css.typedText + (text === '' ? ' ' + css.hint : '')}>{text === '' ? p.hint : text}</span>
+        )}
       </div>
       {rows.map((line, r) => (
         <div key={r} className={css.keyRow}>
           {line.map((k, i) => {
             // Left on the first key jumps to the last key of the row. Right on the last key goes to the results.
             const reqs: FocusRequester[] = []
-            if (r === 0 && i === 0) reqs.push(p.firstKey)
+            if (r === 0 && i === 0) reqs.push(p.firstKey, ...ownRequesters)
             if (i === line.length - 1) reqs.push(rowEnds[r])
             const f: FocusProps = { requester: reqs, left: i === 0 ? rowEnds[r] : undefined }
             return (
@@ -246,6 +303,11 @@ export function SearchKeyboard(p: { text: string; onText: (s: string) => void; f
         </div>
       ))}
       <div className={css.keyRow + ' ' + css.lastRow}>
+        <Tile onClick={() => setSpeaking(true)} className={css.wideKey} scale={1} ring={false} color="var(--ink-accent)" focus={speakFocus} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)" testId="search-speak">
+          <div className={css.keyFace}>
+            <SymIcon sym="Mic" />
+          </div>
+        </Tile>
         <Tile onClick={() => onText(typeSpace(text))} className={css.wideKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
           <div className={css.keyFace}>
             <SymIcon sym="SpaceBar" />
@@ -262,6 +324,6 @@ export function SearchKeyboard(p: { text: string; onText: (s: string) => void; f
           </div>
         </Tile>
       </div>
-    </FocusGroup>
+    </div>
   )
 }

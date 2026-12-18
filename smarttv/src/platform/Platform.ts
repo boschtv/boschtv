@@ -56,6 +56,43 @@ export interface Platform {
    * Tizen, MseEngine in a desktop browser. Each screen that plays makes its own and releases it.
    */
   createEngine(): Engine
+
+  /**
+   * The small web server on the home network that lets a phone type the login (setup/SetupServer):
+   * on Android the app serves it itself. Null where the TV cannot serve a page: a browser, VIDAA, and
+   * every TV whose app has no background service of its own (only LG's has one so far).
+   */
+  readonly phoneSetup?: PhoneSetup | null
+}
+
+/** What a phone sent to the setup page: one HTTP request. */
+export interface PhoneRequest {
+  /** "GET", "POST", ... as the phone wrote it. */
+  method: string
+  path: string
+  /** The body as text, at most 16 384 characters (what SetupServer.kt reads). */
+  body: string
+}
+
+/** The answer to a [PhoneRequest]. */
+export interface PhoneResponse {
+  status: number
+  headers: Record<string, string>
+  body: string
+}
+
+/** The phone-setup server of a TV (Android: SetupServer's socket). */
+export interface PhoneSetup {
+  /**
+   * Starts listening on [port] on the home network, while a screen that asks for it is open. Every
+   * request from a phone goes to [answer]; null from it closes the connection without an answer (as a
+   * broken request does on Android). Gives the address to show under the QR code
+   * ("http://192.168.1.20:8765"), or null when no phone could reach it (no network address, the port
+   * is taken, the service did not start).
+   */
+  start(port: number, answer: (request: PhoneRequest) => PhoneResponse | null): Promise<string | null>
+  /** Stops listening. Safe to call when it never started. */
+  stop(): void
 }
 
 export interface Device {

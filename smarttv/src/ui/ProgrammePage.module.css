@@ -61,16 +61,10 @@
 
 .title {
   color: var(--ink-text);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .plot {
   color: var(--ink-soft);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 /* Row(padding(top = 10.dp), Alignment.Top, spacedBy(12.dp)). */

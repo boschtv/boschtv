@@ -228,11 +228,16 @@ test('alert toast: every kind of alert, OK, Back, and it goes after 20 seconds',
   await open(page, 'alert-toast', errors)
   await expect(page.getByText('Keys 1-7')).toBeVisible({ timeout: 20_000 })
   const toast = page.getByTestId('alert-toast')
-  const titles = ['Kick-off · Arsenal - Real Madrid', "⚽ Goal ARS · 23' Bukayo Saka", "🟥 58' Declan Rice", 'Half time', 'Full time', 'Max Verstappen wins']
+  // The ball and the card are Noto pictures now (kit/Emoji), so the text starts after them.
+  const titles = ['Kick-off · Arsenal - Real Madrid', "Goal ARS · 23' Bukayo Saka", "58' Declan Rice", 'Half time', 'Full time', 'Max Verstappen wins']
   for (let i = 0; i < titles.length; i++) {
     await page.keyboard.press(String(i + 1))
     await expect(toast).toContainText(titles[i])
   }
+  await page.keyboard.press('2')
+  await expect(toast.locator('img')).toHaveCount(1)
+  await page.keyboard.press('3')
+  await expect(toast.locator('img')).toHaveCount(1)
   // A goal on a channel with catch-up: "Watch again"; a kick-off: "Watch now"; full time: no OK at all.
   await page.keyboard.press('2')
   await expect(toast).toContainText('OK')

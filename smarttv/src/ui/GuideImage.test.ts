@@ -16,6 +16,14 @@ describe('GuideImagesTest', () => {
     expect(GuideImages.sized(other, 640)).toBe(other)
   })
 
+  it('aWideVersionThatIsNotThereIsNotAskedForAgain', () => {
+    const wide = GuideImages.wide(poster, 640)!
+    expect(GuideImages.choices(poster, true, 640)).toEqual([wide, GuideImages.sized(poster, 640)])
+    GuideImages.noSuch(wide)
+    expect(GuideImages.choices(poster, true, 640)).toEqual([GuideImages.sized(poster, 640)])
+    expect(GuideImages.choices(poster, false, 480)).toEqual([GuideImages.sized(poster, 480)])
+  })
+
   it('nothing in, nothing out', () => {
     expect(GuideImages.wide(null, 640)).toBe(null)
     expect(GuideImages.sized(undefined, 640)).toBe(null)

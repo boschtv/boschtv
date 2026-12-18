@@ -18,7 +18,8 @@ function handle(req, res, next) {
     'access-control-allow-origin': '*',
     'access-control-allow-headers': '*',
     'access-control-allow-methods': 'GET, POST, HEAD, OPTIONS',
-    'access-control-expose-headers': '*',
+    // Named one by one, as the TV's relay does (platforms/webos/service/relay.js): an old browser does not know `*` here.
+    'access-control-expose-headers': [...PASS_DOWN, 'x-relay-error'].join(', '),
   }
   if (req.method === 'OPTIONS') {
     res.writeHead(204, cors)
@@ -46,7 +47,9 @@ function handle(req, res, next) {
     answer.pipe(res)
   })
   upstream.on('error', (e) => {
-    if (!res.headersSent) res.writeHead(502, cors)
+    // The address could not be reached at all. Marked, so the page does not take this 502 for an answer
+    // of the provider's own (src/platform/directFirst.ts).
+    if (!res.headersSent) res.writeHead(502, { ...cors, 'x-relay-error': '1' })
     res.end(String(e && e.message))
   })
   res.on('close', () => upstream.destroy())

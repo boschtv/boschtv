@@ -42,6 +42,21 @@ export class NetworkError extends Error {
   }
 }
 
+/**
+ * What the app says when no connection could be made, in OkHttp's words, so a message such as
+ * "That didn't work: Failed to connect to /192.168.1.20:8080" reads as on Android. A browser only says
+ * "Failed to fetch", whatever went wrong. An address in numbers is written as Android writes it, with a
+ * slash; after a name Android adds the number it looked up, which a page never learns.
+ */
+export function failedToConnect(url: string): string {
+  const m = /^(https?):\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]+)(?::(\d+))?/i.exec(url)
+  if (!m) return 'Failed to connect'
+  const host = m[2]!
+  const port = m[3] ?? (m[1]!.toLowerCase() === 'https' ? '443' : '80')
+  const numbers = host[0] === '[' || /^\d+\.\d+\.\d+\.\d+$/.test(host)
+  return 'Failed to connect to ' + (numbers ? '/' : '') + host + ':' + port
+}
+
 /** Nothing arrived for the whole timeout (Kotlin: SocketTimeoutException). */
 export class TimeoutError extends NetworkError {
   constructor() {
@@ -180,6 +195,11 @@ export class Http {
         const res = useFetch
           ? await openFetch(target, url, original, method, headers, body, timeoutMs, scope)
           : await openXhr(target, url, original, method, headers, body, timeoutMs, scope, opts.binary === true)
+        if (res.status === 502 && res.header('x-relay-error') === '1') {
+          // Not the provider's answer: the app's own relay (or the development proxy) could not reach it.
+          res.close()
+          throw new NetworkError(failedToConnect(url))
+        }
         if (res.status < 200 || res.status > 299) {
           // Taken now: an aborted XMLHttpRequest forgets its status.
           const status = res.status
@@ -336,11 +356,12 @@ function openFetch(
         settled = true
         resolve(new FetchResponse(r, asked, r.url && r.url !== '' ? original(r.url) : asked, guard))
       },
-      (e) => {
+      () => {
         if (settled || guard.dropped) return
         settled = true
         guard.done()
-        reject(new NetworkError(e && e.message ? String(e.message) : 'network error'))
+        // No answer at all. A browser gives no reason ("Failed to fetch"): say what could not be reached.
+        reject(new NetworkError(failedToConnect(asked)))
       },
     )
   })
@@ -527,7 +548,8 @@ function openXhr(
     xhr.onerror = () => {
       if (guard.dropped) return
       guard.done()
-      const e = new NetworkError()
+      // Before an answer: nothing could be reached. After its start: the line broke while reading.
+      const e = settled ? new NetworkError() : new NetworkError(failedToConnect(asked))
       res.fail(e)
       if (!settled) {
         settled = true

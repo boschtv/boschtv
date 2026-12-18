@@ -152,13 +152,6 @@
   padding-top: 8dp;
 }
 
-.clamp2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
 .padTop8 {
   margin-top: 8dp;
 }
@@ -172,7 +165,8 @@
 }
 
 .signInForm {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -185,4 +179,18 @@
 /* The markup adds text-bodySmall. */
 .small {
   color: var(--ink-muted);
+}
+
+/* The phone card: Column(width 200 dp, centred, spacedBy 8 dp), 32 dp right of the fields (the Row's spacedBy). */
+.phoneCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 200dp;
+  flex-shrink: 0;
+  margin-left: 32dp;
+}
+
+.phoneCard > * + * {
+  margin-top: 8dp;
 }

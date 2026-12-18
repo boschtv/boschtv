@@ -67,4 +67,8 @@ export const web: Platform = {
   createEngine() {
     return new MseEngine({ resolve: (u) => web.url(u) })
   },
+
+  // A page in a browser cannot listen for a phone: the login screen shows what Android shows without a
+  // network address. The workbench fakes one (#bench/login?qr=1).
+  phoneSetup: null,
 }

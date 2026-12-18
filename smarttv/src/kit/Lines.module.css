@@ -1,0 +1,23 @@
+/* The last line Android shows of a text with `maxLines`: all that is left, cut where the room ends.
+   A box in the line (not a block), so nothing of it runs together with the room the theme takes off under a
+   text of more lines (`lines` in gen/theme.css). It is one line high: the padding is taken back by the margin
+   and only moves the edge that cuts, so the tails and accents of a big title (a font taller than its line
+   height) are not shaved off. */
+.last {
+  display: inline-block;
+  vertical-align: top;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.35em 0;
+  margin: -0.35em 0;
+}
+
+/* maxLines = 1: the one line there is. */
+.only {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { Http, HttpError, NetworkError, TimeoutError, formBody, withQuery } from './http'
+import { Http, HttpError, NetworkError, TimeoutError, failedToConnect, formBody, withQuery } from './http'
 import { Cancelled, Scope } from './scope'
 
 let server: Server
@@ -165,8 +165,10 @@ for (const transport of ['fetch', 'xhr'] as const) {
       expect(seen.length - before).toBe(1)
     })
 
-    it('reports a closed port as NetworkError', async () => {
-      await expect(http.text('http://127.0.0.1:1/x', { retry: false })).rejects.toBeInstanceOf(NetworkError)
+    it('reports a closed port as NetworkError, in the words Android uses', async () => {
+      const e = await http.text('http://127.0.0.1:1/x', { retry: false }).catch((x: unknown) => x)
+      expect(e).toBeInstanceOf(NetworkError)
+      expect((e as Error).message).toBe('Failed to connect to /127.0.0.1:1')
     })
   })
 }
@@ -237,6 +239,39 @@ describe('Http answer address through the development proxy', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('Http and the relay that could not reach the provider', () => {
+  it('turns the relay\'s marked 502 into a failed connection, and leaves a 502 of the provider alone', async () => {
+    vi.stubGlobal('fetch', async (u: string) =>
+      String(u).indexOf('down') >= 0
+        ? new Response('connect ECONNREFUSED', { status: 502, headers: { 'x-relay-error': '1' } })
+        : new Response('Bad Gateway', { status: 502 }),
+    )
+    const http = new Http({ transport: 'fetch', retryOnConnectionFailure: false })
+    const down = await http.text('http://down.example:8080/player_api.php').catch((x: unknown) => x)
+    expect(down).toBeInstanceOf(NetworkError)
+    expect((down as Error).message).toBe('Failed to connect to down.example:8080')
+    const own = await http.text('http://up.example/player_api.php').catch((x: unknown) => x)
+    expect(own).toBeInstanceOf(HttpError)
+    expect((own as HttpError).status).toBe(502)
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('failedToConnect', () => {
+  it('writes what could not be reached as OkHttp does', () => {
+    // An address in numbers has Android's slash; a port that was not written is the default one.
+    expect(failedToConnect('http://10.0.2.2:1/player_api.php?username=a')).toBe('Failed to connect to /10.0.2.2:1')
+    expect(failedToConnect('http://192.168.1.20/get.php')).toBe('Failed to connect to /192.168.1.20:80')
+    expect(failedToConnect('https://[::1]/x')).toBe('Failed to connect to /[::1]:443')
+    // A name stays a name: the number Android adds after it is not known to a page.
+    expect(failedToConnect('http://tv.example:8080/live/1.ts')).toBe('Failed to connect to tv.example:8080')
+    expect(failedToConnect('HTTPS://Tv.Example/x')).toBe('Failed to connect to Tv.Example:443')
+    // A login in the address is not shown.
+    expect(failedToConnect('http://user:secret@tv.example/x')).toBe('Failed to connect to tv.example:80')
+    expect(failedToConnect('not an address')).toBe('Failed to connect')
   })
 })
 

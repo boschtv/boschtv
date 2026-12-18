@@ -9,16 +9,21 @@
   background: #000;
 }
 
-/* The page's `iframe{position:fixed;inset:0;width:100%;height:100%;border:0}`. */
+/* The page's `iframe{position:fixed;inset:0;width:100%;height:100%;border:0}`. Android's WebView lays the
+   page out at the screen's density (2 on a 1080p TV: 960 x 540 page pixels), so YouTube's own words and
+   buttons on it are twice the size they get in a 1920-pixel page. The frame is laid out at half size and
+   drawn twice as large, so they look the same. */
 .frame {
   position: absolute;
   left: 0;
   top: 0;
-  width: 100%;
-  height: 100%;
+  width: 50%;
+  height: 50%;
   border: 0;
   background: #000;
   pointer-events: none;
+  transform: scale(2);
+  transform-origin: 0 0;
 }
 
 .cover {
@@ -80,21 +85,19 @@
   }
 }
 
-/* Text(name, White, 30.sp, Bold, maxLines = 2, Ellipsis) */
+/* Text(name, White, 30.sp, Bold, maxLines = 2, Ellipsis). This screen is not inside BoschTheme, so its texts
+   have Compose's plain default style: Android's own font (Roboto), the font's own line height, no letter
+   spacing (seen on the reference emulator: Roboto, not Geist). Cut after two lines by <Lines>. */
 .name {
-  font-family: var(--font);
+  font-family: var(--roboto-700);
   font-size: 30sp;
   font-weight: 700;
   color: #fff;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  max-height: 80dp;
 }
 
+/* Text(getString(R.string.trailer), White 70%, 16.sp): Roboto, as the name. */
 .trailer {
-  font-family: var(--font);
+  font-family: var(--roboto-400);
   font-size: 16sp;
   color: rgba(255, 255, 255, 0.7);
 }

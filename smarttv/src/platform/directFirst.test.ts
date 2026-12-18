@@ -81,6 +81,43 @@ describe('directFirst', () => {
     expect(direct).toHaveBeenCalledTimes(2)
   })
 
+  it('gives a failed call, not an answer, when the relay says it could not reach the host', async () => {
+    const blockedError = new TypeError('Failed to fetch')
+    const direct = vi.fn(async () => {
+      throw blockedError
+    })
+    const down = () => new Response('connect ECONNREFUSED', { status: 502, headers: { 'x-relay-error': '1' } })
+    const f = directFirst({ direct, around: async () => down(), online: () => true })
+    await expect(f('http://p.example/a')).rejects.toBe(blockedError)
+    // Not remembered as blocked: the next call asks directly again.
+    await expect(f('http://p.example/a')).rejects.toBe(blockedError)
+    expect(direct).toHaveBeenCalledTimes(2)
+  })
+
+  it('does the same for a host that is known to need the way around', async () => {
+    let up = true
+    const around = vi.fn(async () => (up ? ok('around') : new Response('down', { status: 502, headers: { 'x-relay-error': '1' } })))
+    const f = directFirst({
+      direct: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+      around,
+      online: () => true,
+    })
+    expect(await (await f('http://p.example/a')).text()).toBe('around')
+    up = false
+    await expect(f('http://p.example/a')).rejects.toBeInstanceOf(TypeError)
+    // A 502 of the provider's own (no mark) is still an answer.
+    const g = directFirst({
+      direct: async () => {
+        throw new TypeError('Failed to fetch')
+      },
+      around: async () => ok('bad gateway', 502),
+      online: () => true,
+    })
+    expect((await g('http://q.example/a')).status).toBe(502)
+  })
+
   it('skips the way around for calls it cannot carry', async () => {
     const around = vi.fn(async () => ok('around'))
     const f = directFirst({

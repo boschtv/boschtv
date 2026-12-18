@@ -5,18 +5,20 @@
  * Differences from Kotlin: `Dispatchers.Default` is gone (a [TimeSlicer] gives the screen a turn between
  * rows); a `LocalDateTime` is a `Date` read on its own clock (`getHours`, `getDay`, as in Ranking's `daypart`);
  * `CoroutineScope` is [Scope]; Float arithmetic is rounded with `f32` at every step Kotlin does it in Float;
- * `Genre.title()` and `Mix.title()` are `genreTitle` and `mixTitle`.
+ * `Genre.title()` and `Mix.title()` are `genreTitle` and `mixTitle`. Kotlin's two `filmSeries` (an overload: the
+ * private one for the home rows, the public one for a film's page) are `filmSeriesRows` and `filmSeries`.
  */
 import { genreTitle, mixTitle, t, type StringKey } from '../ui/Texts'
 import { Flags, Genre, Mix, Service } from '../core/Taxonomy'
 import { KEnum, f32, maskAnd, maskHas, maskOr } from '../core/Kt'
 import { Scope, TimeSlicer, orNull } from '../kit/scope'
-import { distinctBy, partition, sortedBy, sortedByDescending } from '../kit/collections'
+import { distinct, distinctBy, partition, sortedBy, sortedByDescending } from '../kit/collections'
+import { isBlank } from '../kit/strings'
 import { KIND_MOVIE, KIND_SERIES } from './db/Entities'
 import { Card, Sort, TitleQuery, type Catalog } from './Catalog'
 import { javaStringHash, type Library, type Taste } from './Library'
 import { daypart, neighbours, quality, spread } from './Ranking'
-import type { Trends } from './Trends'
+import type { FilmSeries, Trends } from './Trends'
 import { Watching } from './Watching'
 
 export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
@@ -31,19 +33,22 @@ export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
   static readonly TOP = new RowStyle('TOP')
 }
 
+/** How the id of a film series row starts ("col-1241"). */
+export const FILM_SERIES = 'col-'
+
 /** About this many tiles of a row are on screen before you scroll it. */
 export const ROW_IN_VIEW = 7
 
 /**
  * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
  * row. It stays in every row it belongs to, but a title already in view in an earlier row moves back past
- * the first [ROW_IN_VIEW] tiles of the later ones. Continue watching, My List and the Top 10s keep their
- * own order: there the place means something.
+ * the first [ROW_IN_VIEW] tiles of the later ones. Continue watching, My List, the Top 10s and film series
+ * keep their own order: there the place means something.
  */
 export function spreadOut(rows: readonly HomeRow[], inView: number = ROW_IN_VIEW): HomeRow[] {
   const shown = new Set<string>()
   return rows.map((r) => {
-    const fixed = r.style !== RowStyle.POSTER || r.id === 'mylist'
+    const fixed = r.style !== RowStyle.POSTER || r.id === 'mylist' || r.id.startsWith(FILM_SERIES)
     let out = r
     if (!fixed) {
       const [seen, fresh] = partition(r.cards, (c) => shown.has(c.key))
@@ -163,6 +168,36 @@ export class Recommender {
     return neighbours(lists)
   }
 
+  /**
+   * The film series this profile is in the middle of: a film of it was watched and another part is still
+   * to see. One row per series, all its films this line has in order of release, most recently watched
+   * series first. A film TMDB was not asked about yet is asked afterwards, for the next time the rows are built.
+   */
+  private async filmSeriesRows(taste: Taste): Promise<HomeRow[]> {
+    const films = Array.from(taste.watched).filter((k) => k.startsWith('m:t')).slice(0, 60)
+    const known = await this.trends.knownCollections(films)
+    const missing = films.filter((k) => !known.has(k))
+    if (missing.length > 0) {
+      this.scope.launch(async () => {
+        for (const key of missing.slice(0, 8)) {
+          await Watching.awaitIdle()
+          await orNull(() => this.trends.collection(key))
+        }
+      })
+    }
+    const series = distinctBy(
+      films.map((k) => known.get(k) ?? null).filter((x): x is FilmSeries => x !== null),
+      (x) => x.id,
+    ).filter((x) => !isBlank(x.name))
+    const cards = await this.catalog.byKeys(distinct(series.flatMap((x) => x.keys)))
+    const out: HomeRow[] = []
+    for (const x of series) {
+      const parts = x.keys.map((k) => cards.get(k)).filter((c): c is Card => c !== undefined).filter((c) => !taste.disliked.has(c.key))
+      if (parts.length >= 2 && parts.some((c) => !taste.watched.has(c.key))) out.push(new HomeRow(FILM_SERIES + x.id, x.name, parts))
+    }
+    return out.slice(0, 3)
+  }
+
   /** @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only. */
   async home(kind: number | null, service: number, kids: boolean = false, now: Date = new Date()): Promise<HomeRow[]> {
     const catalog = this.catalog
@@ -245,6 +280,11 @@ export class Recommender {
     // The first one right under the recommendations; the others further down, between the general rows.
     if (because.length > 0) rows.push(because[0])
 
+    // Film series you are in the middle of. Not inside a streaming service or the kids tab: a
+    // series is rarely whole there.
+    const collections = !hub && kind !== KIND_SERIES ? await this.filmSeriesRows(taste) : []
+    if (collections.length > 0) rows.push(collections[0])
+
     if (!hub) {
       const mine = (await library.myList()).filter((c) => kind === null || c.kind === kind)
       if (mine.length > 0) rows.push(new HomeRow('mylist', t('row_my_list'), mine))
@@ -293,6 +333,7 @@ export class Recommender {
     await add('year', t('row_best_of', now.getFullYear()), base.copy({ year: now.getFullYear(), sort: Sort.RATING, minRating: 6.5, limit: 40 }))
 
     rows.push(...because.slice(1))
+    rows.push(...collections.slice(1))
 
     if (!hub) {
       const services = sortedByDescending(await catalog.services(), (s) => f32(f32((taste.service[s.ordinal] as number) * 2) - f32(s.ordinal * f32(0.05)))).slice(0, 5)
@@ -418,6 +459,15 @@ export class Recommender {
     ).slice(0, 90)
     const picks = spread(scored, 36, (c) => c.genres, (c) => c.kind)
     return picks.length >= 6 ? new HomeRow('foryou', t('row_for_you'), picks) : null
+  }
+
+  /** The other films of the film series [key] is part of that this line has, in order of release, with the series' name. */
+  async filmSeries(key: string): Promise<[string, Card[]] | null> {
+    const x = await this.trends.collection(key)
+    if (x === null || isBlank(x.name)) return null
+    const cards = await this.catalog.byKeys(x.keys)
+    const others = x.keys.filter((k) => k !== key).map((k) => cards.get(k)).filter((c): c is Card => c !== undefined)
+    return others.length > 0 ? [x.name, others] : null
   }
 
   /**

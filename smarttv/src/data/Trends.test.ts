@@ -70,6 +70,7 @@ describe('Trends', () => {
     expect(await trends.lookUp(10)).toBe(0)
     expect(await trends.cast('m:t1')).toEqual([])
     expect(await trends.filmOnTv('X', null)).toBeNull()
+    expect(await trends.collection('m:t1')).toBeNull()
     expect(asked).toEqual([])
   })
 
@@ -133,6 +134,68 @@ describe('Trends', () => {
     const t = (await db.catalog().title('m:t9'))!
     expect(t.tmdbAt).toBeGreaterThan(0)
     expect(t.tPoster).toBe('')
+  })
+
+  it('finds the film series of a film once, in order of release, for all its parts', async () => {
+    const { trends, db, asked } = await make((p, q) => {
+      expect(q.get('language')).toBe('nl-NL')
+      if (p === 'movie/2') return { id: 2, belongs_to_collection: { id: 1241, name: 'Old name' } }
+      if (p === 'movie/5') return { id: 5, belongs_to_collection: null }
+      if (p === 'collection/1241') {
+        return {
+          name: 'Harry Potter-filmserie',
+          parts: [
+            { id: 3, release_date: '2004-05-31' }, { id: 9, release_date: '' }, { id: 1, release_date: '2001-11-16', poster_path: '/hp1.jpg' },
+            { id: 2, release_date: '2002-11-13' }, { id: 8 },
+          ],
+        }
+      }
+      return 404
+    })
+    await db.catalog().upsertTitles([core('m:t1')])
+    expect(await trends.knownCollections(['m:t1', 'm:t2'])).toEqual(new Map())
+    const s = (await trends.collection('m:t2'))!
+    expect(s.id).toBe(1241)
+    expect(s.name).toBe('Harry Potter-filmserie')
+    // Films without a date are not out yet: last, in TMDB's order.
+    expect(s.keys).toEqual(['m:t1', 'm:t2', 'm:t3', 'm:t9', 'm:t8'])
+    expect(asked).toEqual(['movie/2?language=nl-NL', 'collection/1241?language=nl-NL'])
+    // Every part got the answer: asking for another part asks TMDB nothing.
+    expect((await trends.collection('m:t9'))!.keys).toEqual(s.keys)
+    expect(asked.length).toBe(2)
+    expect(Array.from((await trends.knownCollections(['m:t1', 'm:t3', 'm:t4'])).keys())).toEqual(['m:t1', 'm:t3'])
+    // The posters of the list come for free, as with every TMDB list.
+    expect((await db.catalog().title('m:t1'))!.tPoster).toBe('https://image.tmdb.org/t/p/w342/hp1.jpg')
+    // A film that stands alone is remembered as such: null, and not asked again.
+    expect(await trends.collection('m:t5')).toBeNull()
+    expect((await trends.knownCollections(['m:t5'])).get('m:t5')).toBeNull()
+    expect((await trends.knownCollections(['m:t5'])).has('m:t5')).toBe(true)
+    const before = asked.length
+    expect(await trends.collection('m:t5')).toBeNull()
+    // A series, or a title without a TMDB number, has no film series and asks nothing.
+    expect(await trends.collection('s:t2')).toBeNull()
+    expect(await trends.collection('m:n:no id:2000')).toBeNull()
+    expect(asked.length).toBe(before)
+  })
+
+  it('keeps the film series it knew when TMDB cannot be asked, and asks again after a month', async () => {
+    let down = false
+    const { trends, db, asked } = await make((p) => {
+      if (down) return 503
+      if (p === 'movie/1') return { belongs_to_collection: { id: 7 } }
+      return { name: 'Series', parts: [{ id: 1, release_date: '2000-01-01' }, { id: 2, release_date: '2001-01-01' }] }
+    })
+    expect((await trends.collection('m:t1'))!.keys).toEqual(['m:t1', 'm:t2'])
+    // A month and a day old.
+    const old = (await db.trends().collections(['m:t1']))[0]
+    await db.trends().saveCollections([{ ...old, at: old.at - 31 * 24 * 3600_000 }])
+    down = true
+    const before = asked.length
+    expect((await trends.collection('m:t1'))!.name).toBe('Series')
+    expect(asked.length).toBe(before + 1)
+    // Never asked and TMDB down: nothing, and nothing stored.
+    expect(await trends.collection('m:t40')).toBeNull()
+    expect((await trends.knownCollections(['m:t40'])).size).toBe(0)
   })
 
   it('reads the cast: those with a photo, the part they played most', async () => {

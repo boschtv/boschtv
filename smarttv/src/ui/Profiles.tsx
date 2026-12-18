@@ -1,6 +1,7 @@
 /**
  * ui/Profiles.kt: the avatars, "Who's watching?" and the profile editor.
  */
+import { Emoji as EmojiPicture, preloadEmoji } from '../kit/Emoji'
 import { useState } from 'react'
 import { avatarArt, avatarUrl } from '../gen/assets'
 import { ProfileEntity } from '../data/db/UserDatabase'
@@ -100,7 +101,7 @@ export const AVATAR_FILES: readonly string[] = avatarArt
 export function Emoji(p: { emoji: string; fontSize: number; className?: string }): JSX.Element {
   return (
     <span className={css.emoji + (p.className ? ' ' + p.className : '')} style={{ fontSize: px(p.fontSize), lineHeight: px(p.fontSize) }}>
-      {p.emoji}
+      <EmojiPicture>{p.emoji}</EmojiPicture>
     </span>
   )
 }
@@ -168,6 +169,8 @@ export function ProfilesScreen(p: { onClose: (() => void) | null; onPicked: () =
   // The tile the remote lands on: the one watching, or the one just made or changed.
   const [focusId, setFocusId] = useState<number | null>(active?.id ?? null)
   const first = useFocusRequester()
+  // The editor's grid and every tile draw these: have the pictures in the cache before they open.
+  useLaunched(async () => preloadEmoji(Avatars.emoji), [])
   useLaunched(async (s) => {
     await s.delay(80)
     first.requestFocus()
@@ -416,7 +419,7 @@ function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: (i
           <Label text={t('kids_profile')} />
           <div className={css.kids}>
             <Pill text={t(kids ? 'on' : 'off')} onClick={() => setKids(!kids)} className={css.on} selected primary={kids} />
-            <span className={'text-bodyMedium ' + css.kidsHint}>{t('kids_profile_hint')}</span>
+            <span className={'text-bodyMedium lines ' + css.kidsHint}>{t('kids_profile_hint')}</span>
           </div>
           {(() => {
             const hint = note ?? (confirmDelete ? t('delete_profile_hint') : null)

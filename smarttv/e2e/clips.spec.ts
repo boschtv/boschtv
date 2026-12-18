@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Sizes are Subtitles.kt's: letters 4.6% of the screen height, 8% margin (less a quarter letter) from the
 // edge; the screen is 1080 px high here, so 1 dp = 2 px.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/clips/'
+const SHOTS = '/private/tmp/claude-501/s/676734897360/scratchpad/shots/live-player/e2e/'
 
 function watch(page: Page, errors: string[]): void {
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -32,7 +32,7 @@ test.describe('subtitles', () => {
     const errors: string[] = []
     watch(page, errors)
     await open(page, 'subtitles?case=bottom')
-    const fill = page.locator('[data-testid="subtitles"] [style*="text-shadow"]')
+    const fill = page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')
     await expect(fill).toHaveText('A line at the bottom, like most of them')
     const letter = 1080 * 0.046
     const style = await fill.evaluate((el) => {
@@ -63,22 +63,24 @@ test.describe('subtitles', () => {
 
   test('a sign at the top, two lines, italic bold and underline, both at once', async ({ page }) => {
     await open(page, 'subtitles?case=top')
-    const fill = page.locator('[data-testid="subtitles"] [style*="text-shadow"]')
+    const fill = page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')
     await expect(fill).toHaveText('A sign, placed at the top')
     const top = await fill.evaluate((el) => (el.parentElement as HTMLElement).getBoundingClientRect().top)
     expect(top).toBeCloseTo(1080 * (0.08 - 0.046 * 0.25), 0)
     await page.screenshot({ path: SHOTS + 'subtitles-top.png' })
 
     await open(page, 'subtitles?case=two')
-    const two = page.locator('[data-testid="subtitles"] [style*="text-shadow"]')
+    const two = page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')
     await expect(two).toContainText('First of two lines')
     const height = await two.evaluate((el) => (el.parentElement as HTMLElement).getBoundingClientRect().height)
-    // Two lines of 1.2 letters, plus the room above and below (a quarter letter each).
-    expect(height).toBeCloseTo(1080 * 0.046 * (2 * 1.2 + 0.5), 0)
+    // Two lines of 1.2 letters, plus the room above and below: a quarter letter each, and the half of
+    // (font height 1.3 - line height 1.2) that Compose keeps above the first and below the last line
+    // (SubtitleLayer's `trimmed`).
+    expect(height).toBeCloseTo(1080 * 0.046 * (2 * 1.2 + 2 * (0.25 + (1.3 - 1.2) / 2)), 0)
     await page.screenshot({ path: SHOTS + 'subtitles-two.png' })
 
     await open(page, 'subtitles?case=italic')
-    const styled = page.locator('[data-testid="subtitles"] [style*="text-shadow"]')
+    const styled = page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')
     await expect(styled.locator('i')).toContainText('Said over the phone,')
     await expect(styled.locator('b')).toHaveText('shouted')
     await expect(styled.locator('u')).toHaveText('underlined')
@@ -86,7 +88,7 @@ test.describe('subtitles', () => {
     await page.screenshot({ path: SHOTS + 'subtitles-italic.png' })
 
     await open(page, 'subtitles?case=both')
-    const both = page.locator('[data-testid="subtitles"] [style*="text-shadow"]')
+    const both = page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')
     await expect(both).toHaveCount(2)
     const tops = await both.evaluateAll((els) => els.map((el) => (el.parentElement as HTMLElement).getBoundingClientRect().top))
     expect(tops[0]).toBeLessThan(200)
@@ -97,18 +99,18 @@ test.describe('subtitles', () => {
   test('a downloaded file shows the line for the film position with the viewer offset and the stretch', async ({ page }) => {
     // 10 s in, moved 2.5 s earlier: the file's 12.5 s, inside Line B (12 s to 14 s).
     await open(page, 'subtitles?case=online&position=10000&offset=-2500')
-    const fill = page.locator('[data-testid="subtitles"] [style*="text-shadow"]')
+    const fill = page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')
     await expect(fill).toHaveText('Line B from the file')
     await expect(fill.locator('i')).toHaveText('Line B')
     // Without the offset the file's 10 s is Line A.
     await open(page, 'subtitles?case=online&position=10000')
-    await expect(page.locator('[data-testid="subtitles"] [style*="text-shadow"]')).toHaveText('Line A')
+    await expect(page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')).toHaveText('Line A')
     // Stretched by 1.04: the film's 10 s is the file's 9.6 s, still Line A; the film's 12.5 s is 12.0 s: Line B.
     await open(page, 'subtitles?case=online&position=12500&scale=1.04')
-    await expect(page.locator('[data-testid="subtitles"] [style*="text-shadow"]')).toHaveText('Line B from the file')
+    await expect(page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')).toHaveText('Line B from the file')
     // Nothing at 20 s.
     await open(page, 'subtitles?case=online&position=20000')
-    await expect(page.locator('[data-testid="subtitles"] [style*="text-shadow"]')).toHaveCount(0)
+    await expect(page.locator('[data-testid="subtitles"] [style*="text-shadow"]:not([aria-hidden])')).toHaveCount(0)
   })
 })
 

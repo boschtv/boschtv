@@ -19,6 +19,7 @@ import { firstOrNull, lastOrNull } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { useFlow, useLaunched, useProduce } from '../kit/hooks'
 import { Image } from '../kit/Image'
+import { Lines } from '../kit/Lines'
 import { orDefault } from '../kit/scope'
 import { DP, dp, px } from '../kit/stage'
 import { duration } from '../ui/Format'
@@ -280,7 +281,7 @@ export function Timeline(p: {
           <div className={css.topText}>
             {ch !== null ? <div className={'text-labelLarge ' + css.channelLine}>{`${ch.number}   ${ch.name}`.toUpperCase()}</div> : null}
             {sel !== null ? <Selected sel={sel} now={now} /> : ch !== null ? (
-              <div className={'text-headlineSmall ' + css.soft}>{text(programmes.has(ch.family) ? 'no_guide_now' : 'guide_loading')}</div>
+              <div className={'text-headlineSmall lines ' + css.soft}>{text(programmes.has(ch.family) ? 'no_guide_now' : 'guide_loading')}</div>
             ) : null}
             <div className={'text-labelLarge ' + css.action + (note !== null ? ' ' + css.actionNote : '')} data-testid="guide-action">
               {guideAction(sel, ch?.archive ?? false, note, now)}
@@ -334,14 +335,14 @@ function Selected(p: { sel: ProgrammeEntity; now: number }): JSX.Element {
   return (
     <>
       <div className={'text-headlineMedium ' + css.title} data-testid="guide-title">{sel.title}</div>
-      <div className={'text-titleSmall ' + css.soft}>{time}</div>
+      <div className={'text-titleSmall lines ' + css.soft + ' ' + css.spaces}>{time}</div>
       {meta.trim() !== '' ? <div className={'text-titleSmall ' + css.meta}>{meta}</div> : null}
       {live ? (
         <div className={css.progress}>
           <div className={css.progressDone} style={{ width: f * 100 + '%' }} />
         </div>
       ) : null}
-      {sel.description !== null ? <div className={'text-bodyMedium ' + css.description}>{sel.description}</div> : null}
+      {sel.description !== null ? <Lines max={2} className={'text-bodyMedium ' + css.description}>{sel.description}</Lines> : null}
     </>
   )
 }

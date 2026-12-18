@@ -28,6 +28,7 @@ import { SubtitlePick, type SubCandidate } from '../core/SubtitlePick'
 import { TrackInfo, TrackList } from '../core/TrackList'
 import { Activity, activities } from '../kit/activity'
 import { AnimatedVisibility } from '../kit/anim'
+import { Lines } from '../kit/Lines'
 import { distinct, distinctBy } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { Cancel, type FocusRequester } from '../kit/focus/engine'
@@ -1924,11 +1925,11 @@ const Controls = memo(function Controls(q: {
         <TitleOrLogo title={title} logo={logo} textClass="text-headlineLarge" maxLines={1} />
         {subtitle !== null && <div className={'text-titleMedium ' + css.subtitle}>{subtitle}</div>}
         {/* Paused: what this film or episode is about. */}
-        {!playing && !buffering && error === null && plot !== null && <div className={'text-bodyLarge ' + css.plot} data-testid="vod-plot">{plot}</div>}
+        {!playing && !buffering && error === null && plot !== null && <Lines max={3} className={'text-bodyLarge ' + css.plot} data-testid="vod-plot">{plot}</Lines>}
       </div>
       {error !== null && (
         <div className={css.error} data-testid="vod-error">
-          <span className="text-titleLarge">{error}</span>
+          <div className="text-titleLarge lines">{error}</div>
           <div className={css.errorGap} />
           <MainButton text={t('back')} onClick={p.onClose} />
         </div>

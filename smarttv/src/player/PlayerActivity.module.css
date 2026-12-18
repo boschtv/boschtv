@@ -118,10 +118,6 @@
 .plot {
   margin-top: 10dp;
   color: var(--ink-text);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 /* ui.error: centred, the text and a Back button 16 dp apart. */
@@ -447,6 +443,13 @@
   box-sizing: border-box;
   padding: 18dp 14dp;
   max-height: 484dp;
+}
+
+/* A flex column, so the header line's 4 dp under it and the 3 dp between items add up as in Compose
+   (in a plain block the two margins collapse into one and the first row sat 6 px too high). */
+.panelLines {
+  display: flex;
+  flex-direction: column;
 }
 
 .panelLines > * + * {

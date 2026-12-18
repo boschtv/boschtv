@@ -36,20 +36,6 @@
   text-overflow: ellipsis;
 }
 
-.twoLines {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.threeLines {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-
 .soft {
   color: var(--ink-soft);
 }
@@ -283,11 +269,7 @@
 }
 
 .barDescription {
-  margin-top: 10dp;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  margin-top: 10dp; /* the markup cuts it after 3 lines (kit/Lines) */
 }
 
 /* Column(align(BottomStart).fillMaxWidth().padding(horizontal = 48.dp, vertical = 32.dp), spacedBy(14.dp)) */
@@ -650,7 +632,9 @@
 }
 
 .searchButton {
-  margin: 8dp 0 8dp;
+  /* spacedBy(4.dp) + padding(top = 4.dp, bottom = 8.dp). Padding, not margin: the bottom 8dp and the
+     next row's 4dp spacing are added in Compose, while two block margins would fold into 8dp. */
+  padding: 8dp 0 8dp;
 }
 
 .groupRow {
@@ -757,8 +741,10 @@
 }
 
 .scheduleButtons {
+  /* Row(padding(top = 8.dp)) with Compose's default vertical alignment, Top: the round button's
+     caption line makes the row taller than the wide button, which stays at the top. */
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   margin-top: 8dp;
 }
 
@@ -773,4 +759,15 @@
 
 .guideKeys {
   margin-top: 22dp;
+}
+
+/* A Kotlin string literal's double spaces ("09:00  News", "  ·  ") are drawn on Android; HTML would fold
+   them into one. (Texts from the resources are folded already, as Android's resource compiler does.)
+   Last in the file so it wins over .oneLine's nowrap; pre does not wrap either. */
+.spaces {
+  white-space: pre-wrap;
+}
+
+.oneLine.spaces {
+  white-space: pre;
 }

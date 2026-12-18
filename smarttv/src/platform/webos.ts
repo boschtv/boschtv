@@ -1,7 +1,7 @@
 import { Key } from '../kit/keys'
 import { Html5Engine } from '../player/engine/Html5Engine'
 import { directFirst, type Fetcher } from './directFirst'
-import type { Device, Platform } from './Platform'
+import type { Device, PhoneRequest, PhoneResponse, PhoneSetup, Platform } from './Platform'
 
 /**
  * LG webOS TV. Facts and what is still unproven are in platforms/webos/README.md.
@@ -23,6 +23,12 @@ export const WEBOS_KEYS: Record<number, Key> = {
 
 const RELAY = 'luna://nl.boschtv.tv.relay/start'
 const RELAY_TIMEOUT_MS = 8000
+const SETUP = 'luna://nl.boschtv.tv.relay/setup'
+const SETUP_REPLY = 'luna://nl.boschtv.tv.relay/setupReply'
+const SETUP_STOP = 'luna://nl.boschtv.tv.relay/setupStop'
+const NETWORK = 'luna://com.webos.service.connectionmanager/getStatus'
+/** How long the network's own answer may take before the service's list of addresses is used. */
+const NETWORK_TIMEOUT_MS = 2000
 
 /** webOS's way to call a service: PalmServiceBridge, what webOSTV.js wraps. */
 export interface LunaBridge {
@@ -96,6 +102,134 @@ function realEnv(): WebosEnv {
     document: () => document,
     window: () => window,
     screenWidth: () => window.screen.width,
+  }
+}
+
+/** One Luna call that is answered once; null when there is no answer (refused, unreadable, too late). */
+function callOnce<T>(env: WebosEnv, uri: string, payload: object, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const bridge = env.newBridge()
+    if (!bridge) return resolve(null)
+    let done = false
+    const finish = (r: T | null) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      bridge.cancel()
+      resolve(r)
+    }
+    const timer = setTimeout(() => finish(null), timeoutMs)
+    bridge.onservicecallback = (json) => {
+      let r: (T & { returnValue?: boolean }) | null = null
+      try {
+        r = JSON.parse(json)
+      } catch (_ignored) {
+        // Handled as no answer.
+      }
+      finish(r && r.returnValue !== false ? r : null)
+    }
+    bridge.call(uri, JSON.stringify(payload))
+  })
+}
+
+interface NetworkStatus {
+  wired?: { state?: string; ipAddress?: string }
+  wifi?: { state?: string; ipAddress?: string }
+}
+
+/**
+ * The address a phone reaches the TV at: the network's own answer first (the cable when it is
+ * connected, as the TV then uses it, else Wi-Fi), else the first of the service's list (cable first).
+ */
+export function pickAddress(status: NetworkStatus | null, fromService: readonly string[] | undefined): string | null {
+  if (status) {
+    if (status.wired && status.wired.state === 'connected' && status.wired.ipAddress) return status.wired.ipAddress
+    if (status.wifi && status.wifi.state === 'connected' && status.wifi.ipAddress) return status.wifi.ipAddress
+  }
+  return fromService && fromService.length > 0 ? fromService[0]! : null
+}
+
+/**
+ * The phone setup on webOS: the app's service (platforms/webos/service/setup.js) listens on the home
+ * network and passes every request of a phone here, through a Luna call that stays open as long as the
+ * screen does; the answer goes back with `setupReply`. A token made at every start keeps other callers out.
+ */
+export function createPhoneSetup(env: WebosEnv): PhoneSetup {
+  let bridge: LunaBridge | null = null
+  let token = ''
+  /** Counts starts, so the answer of a start that was stopped meanwhile is dropped. */
+  let generation = 0
+
+  function reply(id: string, answer: PhoneResponse | null): void {
+    const b = env.newBridge()
+    if (!b) return
+    b.onservicecallback = () => b.cancel()
+    b.call(SETUP_REPLY, JSON.stringify({ token, id, answer }))
+  }
+
+  return {
+    start(port, answer) {
+      const mine = ++generation
+      return new Promise<string | null>((resolve) => {
+        const b = env.newBridge()
+        if (!b) return resolve(null)
+        bridge = b
+        token = env.token()
+        let started = false
+        const timer = setTimeout(() => {
+          if (started) return
+          started = true
+          b.cancel()
+          resolve(null)
+        }, RELAY_TIMEOUT_MS)
+        b.onservicecallback = (json) => {
+          let r: { returnValue?: boolean; port?: number; addresses?: string[]; request?: PhoneRequest & { id: string } } = {}
+          try {
+            r = JSON.parse(json)
+          } catch (_ignored) {
+            // Handled as a refusal (first message) or ignored (later ones).
+          }
+          if (!started) {
+            started = true
+            clearTimeout(timer)
+            if (!r.returnValue || !r.port || mine !== generation) {
+              b.cancel()
+              return resolve(null)
+            }
+            const served = r.port
+            const list = r.addresses
+            void callOnce<NetworkStatus>(env, NETWORK, {}, NETWORK_TIMEOUT_MS).then((status) => {
+              const ip = pickAddress(status, list)
+              resolve(ip && mine === generation ? 'http://' + ip + ':' + served : null)
+            })
+            return
+          }
+          const request = r.request
+          if (!request || mine !== generation) return
+          let response: PhoneResponse | null = null
+          try {
+            response = answer({ method: String(request.method), path: String(request.path), body: String(request.body || '') })
+          } catch (_ignored) {
+            // A page that breaks on a request closes that connection, as Android's server does.
+          }
+          reply(String(request.id), response)
+        }
+        b.call(SETUP, JSON.stringify({ token, port, subscribe: true }))
+      })
+    },
+    stop() {
+      generation++
+      if (!bridge) return
+      const b = env.newBridge()
+      if (b) {
+        // Said out loud as well as by ending the call: a TV whose service misses the end of a call would
+        // otherwise keep listening until the whole app closes.
+        b.onservicecallback = () => b.cancel()
+        b.call(SETUP_STOP, JSON.stringify({ token }))
+      }
+      bridge.cancel()
+      bridge = null
+    },
   }
 }
 
@@ -221,6 +355,8 @@ export function createWebos(env: WebosEnv): Platform {
     createEngine() {
       return new Html5Engine({ resolve: (u) => platform.url(u) })
     },
+
+    phoneSetup: createPhoneSetup(env),
   }
   return platform
 }

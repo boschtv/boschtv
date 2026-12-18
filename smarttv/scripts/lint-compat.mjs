@@ -80,6 +80,10 @@ function each(text, re, fn) {
 // ---- CSS -------------------------------------------------------------------------------------------------
 
 /** Comments, strings and url(...) contents replaced by spaces; line breaks and positions stay. */
+/** Why a text of at most so many lines is not cut with CSS. See "Text: the height of a line" in PORTING.md. */
+const LINE_CLAMP =
+  'line-clamp gives the text another height on old TVs and cuts it after a whole word, not as Android does: use <Lines max={n}> from src/kit/Lines.tsx'
+
 export function maskCss(css) {
   const out = css.split('')
   const blank = (a, b) => {
@@ -145,6 +149,9 @@ export function lintCss(css, file, options = {}) {
   )
   each(m, /(?:^|[;{}\s])(?:-webkit-)?backdrop-filter\s*:/gi, (x) =>
     r.add(x.index + x[0].search(/[-a-z]/i), 'error', 'css-backdrop-filter', 'backdrop-filter is missing on old TVs: use a see-through colour'),
+  )
+  each(m, /(?:^|[;{}\s])(?:-webkit-)?line-clamp\s*:/gi, (x) =>
+    r.add(x.index + x[0].search(/[-a-z]/i), 'error', 'css-line-clamp', LINE_CLAMP),
   )
   each(m, /@container\b/gi, (x) => r.add(x.index, 'error', 'css-container', '@container is missing on old TVs'))
   each(m, /@layer\b/gi, (x) => r.add(x.index, 'error', 'css-layer', '@layer is missing on old TVs: the whole rule is ignored'))
@@ -352,6 +359,7 @@ export function regexProblems(body, flags) {
 }
 
 const SOURCE_RULES = [
+  [/\b(?:Webkit|webkit)?[Ll]ineClamp\b/g, 'line-clamp', LINE_CLAMP],
   [/\bstructuredClone\b/g, 'structured-clone', 'structuredClone is missing on old TVs: copy by hand or with JSON'],
   [/\bIntl\s*\.\s*(PluralRules|RelativeTimeFormat|ListFormat|Segmenter)\b/g, 'intl', 'Intl.$1 is missing on old TVs: write the rule by hand'],
   [/\.\s*formatToParts\s*\(/g, 'format-to-parts', 'formatToParts is missing on old TVs'],

@@ -13,13 +13,16 @@ import { SyncFailed, SyncRunning } from '../data/Sync'
 import { BuildConfig } from '../BuildConfig'
 import { FocusRequester } from '../kit/focus/engine'
 import { FocusGroup } from '../kit/focus/react'
-import { useConst, useFlow, useLaunched, useScope } from '../kit/hooks'
+import { useConst, useFlow, useLaunched, useLatest, useScope } from '../kit/hooks'
 import { VerticalScroll } from '../kit/scroll'
 import { Pill, Tile, useContainer } from './Components'
 import { Field } from './Login'
 import { Sym } from './Sym'
 import { languageTitle, plural, t, type StringKey } from './Texts'
 import { Ink } from './Theme'
+import { Lines } from '../kit/Lines'
+import { QrCode, useSetupServer } from '../setup/PhoneSetupView'
+import { SubtitlesForm } from '../setup/SetupServer'
 import css from './Settings.module.css'
 
 /** The subjects of the settings page, in the order of the list. */
@@ -36,13 +39,18 @@ const SECTIONS: ReadonlyArray<{ id: string; title: StringKey }> = [
 const pad2 = (n: number) => (n < 10 ? '0' : '') + n
 const locale = () => (typeof navigator === 'undefined' ? undefined : navigator.language)
 /** "d MMMM yyyy" */
-const dateText = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+// SimpleDateFormat fixes the order of the parts; only the month's name follows the language.
+const monthName = (d: Date, style: 'long' | 'short') => d.toLocaleDateString(locale(), { month: style })
+const dateText = (ms: number) => {
+  const d = new Date(ms)
+  return d.getDate() + ' ' + monthName(d, 'long') + ' ' + d.getFullYear()
+}
 /** "HH:mm" */
 const clock = (d: Date) => pad2(d.getHours()) + ':' + pad2(d.getMinutes())
 /** "d MMM HH:mm" */
 const timeText = (ms: number) => {
   const d = new Date(ms)
-  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) + ' ' + clock(d)
+  return d.getDate() + ' ' + monthName(d, 'short') + ' ' + clock(d)
 }
 
 export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
@@ -126,7 +134,7 @@ function Toggle(p: { title: string; hint: string; on: boolean; onClick: () => vo
       <Pill text={t(p.on ? 'on' : 'off')} onClick={p.onClick} className={css.on} selected primary={p.on} />
       <div>
         <div className={'text-titleMedium ' + css.text}>{p.title}</div>
-        {p.hint !== '' ? <div className={'text-bodyMedium ' + css.muted}>{p.hint}</div> : null}
+        {p.hint !== '' ? <div className={'text-bodyMedium lines ' + css.muted}>{p.hint}</div> : null}
       </div>
     </div>
   )
@@ -203,8 +211,12 @@ function CatalogSection(): JSX.Element {
         <Pill text={t('update_catalog')} onClick={() => c.refreshIfStale(true)} selected />
         <span className={'text-titleMedium ' + css.soft}>{status}</span>
       </div>
-      <span className={'text-bodyMedium ' + css.muted}>{t('auto_updates')}</span>
-      {report !== null ? <span className={'text-bodyMedium ' + css.soft + ' ' + css.clamp2}>{report}</span> : null}
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('auto_updates')}</span>
+      {report !== null ? (
+        <Lines max={2} className={'text-bodyMedium ' + css.soft}>
+          {report}
+        </Lines>
+      ) : null}
     </>
   )
 }
@@ -221,7 +233,7 @@ function ContentSection(p: { setContent: (c: ContentPrefs) => void }): JSX.Eleme
         <Pill text={languageTitle(content.home)} onClick={() => setChoosing(!choosing)} selected icon={choosing ? Sym.ExpandLess : Sym.ExpandMore} />
         <div>
           <div className={'text-titleMedium ' + css.text}>{t('content_language')}</div>
-          <div className={'text-bodyMedium ' + css.muted}>{t('other_langs_left_out')}</div>
+          <div className={'text-bodyMedium lines ' + css.muted}>{t('other_langs_left_out')}</div>
         </div>
       </div>
       {choosing ? (
@@ -269,7 +281,7 @@ function PlaybackSection(): JSX.Element {
         on={sleepCheck}
         onClick={() => scope.launch(async () => c.prefs.setSleepCheck(!sleepCheck))}
       />
-      <span className={'text-bodyMedium ' + css.muted}>{t('frame_rate_note')}</span>
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('frame_rate_note')}</span>
 
       <Heading text={t('previews')} />
       <Toggle title={t('previews_on')} hint="" on={previews[0]} onClick={() => scope.launch(async () => c.prefs.setPreviews(!previews[0], previews[1]))} />
@@ -313,10 +325,10 @@ function AppSection(): JSX.Element {
   return (
     <>
       <Info label={t('version')} value={BuildConfig.VERSION_NAME} />
-      <span className={'text-bodySmall ' + css.small}>{t('open_source')}</span>
+      <span className={'text-bodySmall lines ' + css.small}>{t('open_source')}</span>
       {/* Required by TMDB's API terms. */}
-      <span className={'text-bodySmall ' + css.small}>{t('tmdb_credit')}</span>
-      <span className={'text-bodySmall ' + css.small}>{t('avatar_credit')}</span>
+      <span className={'text-bodySmall lines ' + css.small}>{t('tmdb_credit')}</span>
+      <span className={'text-bodySmall lines ' + css.small}>{t('avatar_credit')}</span>
     </>
   )
 }
@@ -332,17 +344,13 @@ function OnlineSubtitlesSettings(): JSX.Element {
   const on = useFlow(subs.on)
   const account = useFlow(subs.account)
   const [quota, setQuota] = useState<Quota | null>(null)
-  const [user, setUser] = useState('')
-  const [pass, setPass] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState<string | null>(null)
   useLaunched(async (s) => {
     if (account === null) return
     setQuota(null)
     setQuota(await s.guard(subs.quota()))
   }, [account])
 
-  if (!subs.available) return <span className={'text-bodyMedium ' + css.muted}>{t('os_not_in_build')}</span>
+  if (!subs.available) return <span className={'text-bodyMedium lines ' + css.muted}>{t('os_not_in_build')}</span>
 
   const download = <Toggle title={t('os_download')} hint={t('os_download_hint')} on={on} onClick={() => void subs.setOn(!on)} />
   if (account !== null) {
@@ -356,6 +364,18 @@ function OnlineSubtitlesSettings(): JSX.Element {
       </>
     )
   }
+  return <SignedOut download={download} />
+}
+
+/** The signed-out view of the OpenSubtitles settings: the fields, and the phone card (a QR code) when there is a phone server. */
+function SignedOut(p: { download: JSX.Element }): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const subs = c.onlineSubs
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
   const signIn = (u: string, pw: string) => {
     if (busy) return
     // OpenSubtitles signs apps in by username only; an email address is refused as a wrong password.
@@ -371,11 +391,21 @@ function OnlineSubtitlesSettings(): JSX.Element {
       setBusy(false)
     })
   }
+  // The phone answers outside a render: it goes to the sign-in of the latest one.
+  const latestSignIn = useLatest(signIn)
+  const address = useSetupServer(
+    () =>
+      new SubtitlesForm((u, pw) => {
+        setUser(u)
+        setPass(pw)
+        latestSignIn.current(u, pw)
+      }),
+  )
   return (
     <>
-      {download}
+      {p.download}
       <Heading text={t('os_account')} />
-      <span className={'text-bodyMedium ' + css.muted}>{t('os_account_hint')}</span>
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('os_account_hint')}</span>
       {!subs.downloadsLeft() ? <span className={'text-bodyMedium ' + css.accentSoft}>{t('os_none_left_until', clock(new Date(subs.noneLeftUntil)))}</span> : null}
       <div className={css.signIn}>
         <div className={css.signInForm}>
@@ -384,6 +414,13 @@ function OnlineSubtitlesSettings(): JSX.Element {
           <Pill text={busy ? t('busy') : t('os_sign_in')} onClick={() => signIn(user, pass)} selected primary />
           {status !== null ? <span className={'text-titleMedium ' + css.accentSoft}>{status}</span> : null}
         </div>
+        {address !== null ? (
+          // undefined: the TV is still starting its server; the room is kept so nothing jumps when it comes.
+          <div className={css.phoneCard} style={address === undefined ? { visibility: 'hidden' } : undefined}>
+            {address !== undefined ? <QrCode text={address} size={150} padding={10} corner={12} contentDescription={t('qr_to', address)} /> : null}
+            <span className={'text-bodyMedium lines ' + css.small}>{t('os_scan')}</span>
+          </div>
+        ) : null}
       </div>
     </>
   )

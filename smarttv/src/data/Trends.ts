@@ -15,10 +15,10 @@ import { BE, BS, Regex, maskOr } from '../core/Kt'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
 import { Http, HttpError } from '../kit/http'
 import { Cancelled, delay, orDefault, orNull } from '../kit/scope'
-import { chunked, distinct, firstOrNull, maxByOrNull, sortedBy, sortedByDescending } from '../kit/collections'
+import { associate, chunked, distinct, firstOrNull, maxByOrNull, sortedBy, sortedByDescending } from '../kit/collections'
 import { isBlank, removeSuffix, substringBefore } from '../kit/strings'
 import type { AppDatabase } from './db/AppDatabase'
-import { KIND_MOVIE, type EpisodeEntity, type TrendEntity } from './db/Entities'
+import { KIND_MOVIE, type CollectionEntity, type EpisodeEntity, type TrendEntity } from './db/Entities'
 import type { Prefs } from './Prefs'
 import { Watching } from './Watching'
 
@@ -40,6 +40,11 @@ export interface Person {
   name: string
   role: string | null
   photo: string
+}
+
+/** A film series: TMDB's name for it in the viewer's language, and its films in order of release. (Kotlin: Trends.FilmSeries.) */
+export class FilmSeries {
+  constructor(readonly id: number, readonly name: string, readonly keys: readonly string[]) {}
 }
 
 /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
@@ -253,6 +258,48 @@ export class Trends {
     await this.storeList(listId, keys)
     await this.savePosters()
     return keys
+  }
+
+  private series(c: CollectionEntity): FilmSeries | null {
+    return c.id === 0 ? null : new FilmSeries(c.id, c.name, c.parts.split(',').filter((p) => p.length > 0))
+  }
+
+  /** The film series these films are part of, as far as TMDB was asked before: nothing is asked now. */
+  async knownCollections(keys: readonly string[]): Promise<Map<string, FilmSeries | null>> {
+    const rows: CollectionEntity[] = []
+    for (const part of chunked(keys, 500)) rows.push(...(await this.db.trends().collections(part)))
+    return associate(rows, (c) => [c.titleKey, this.series(c)])
+  }
+
+  /**
+   * The film series [titleKey] is part of; null for a film that stands alone, a series, or without TMDB.
+   * Asked once per film series and kept for a month (a new part may come out), in the viewer's language.
+   */
+  async collection(titleKey: string): Promise<FilmSeries | null> {
+    const m = tmdbKey.find(titleKey)
+    if (!m || m.groupValues[1] !== 'm') return null
+    const locale = (await this.prefs.contentNow()).home.locale
+    const now = Date.now()
+    const stored = firstOrNull(await this.db.trends().collections([titleKey]))
+    if (stored !== null && (now - stored.at < TMDB_FRESH_MS || !this.enabled)) return this.series(stored)
+    if (!this.enabled) return null
+    const found = await orNull<CollectionEntity[]>(async () => {
+      const id = (await this.item(`movie/${m.groupValues[2]}?language=${locale}`))?.obj('belongs_to_collection')?.long('id') ?? null
+      if (id === null) return [{ titleKey, id: 0, name: '', parts: '', at: now }]
+      const c = await this.item(`collection/${id}?language=${locale}`)
+      const parts = sortedBy(
+        (c?.list('parts') ?? []).map((x) => asObj(x)).filter((x): x is JsonObj => x !== null),
+        // Films without a date are not out yet: they go last.
+        (o) => { const d = o.str('release_date'); return d !== null && !isBlank(d) ? d : '9999' },
+      ).map((o) => this.key(o, 'movie')).filter((k): k is string => k !== null)
+      const row: CollectionEntity = { titleKey, id, name: c?.str('name') ?? '', parts: parts.join(','), at: now }
+      // Every film of the series gets the answer, so its other parts need not ask again.
+      return distinct([...parts, titleKey]).map((k) => ({ ...row, titleKey: k }))
+    })
+    if (found === null) return stored !== null ? this.series(stored) : null
+    await this.db.trends().saveCollections(found)
+    await this.savePosters()
+    return this.series(found[0])
   }
 
   /** [recommendations] as far as they were fetched before: nothing is asked of TMDB. */

@@ -8,9 +8,11 @@ import type { LiveSport } from '../data/sport/LiveSport'
 import { useConst, useLaunched } from '../kit/hooks'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { focusEngine } from '../kit/focus/engine'
+import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
 import { Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
+import { Lines } from '../kit/Lines'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { coerceIn } from '../kit/collections'
 import { DP } from '../kit/stage'
@@ -184,11 +186,11 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
   add('statsTitle', 30, <div className={'text-titleMedium ' + css.statsTitle}>{t('match_stats')}</div>)
   const lines = stats !== null ? statLines(stats.home, stats.away, (k) => t(k)) : []
   if (lines.length === 0) {
-    add('none', 22, <div className={'text-bodyLarge ' + css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+    add('none', 22, <div className={'text-bodyLarge lines ' + css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
   } else {
     lines.forEach((l, i) => add('s' + i, 30, <StatRow l={l} />))
   }
-  add('source', 30, <div className={'text-labelMedium ' + css.source}>{t('stats_source')}</div>)
+  add('source', 30, <div className={'text-labelMedium lines ' + css.source}>{t('stats_source')}</div>)
   return (
     <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="match-panel">
       <Focusable className={css.frame} focus={{ requester: first, canFocus: !canReplay }} />
@@ -211,7 +213,7 @@ function TeamSide(p: { logo: string | null; name: string }): JSX.Element {
   return (
     <div className={css.team}>
       {p.logo !== null ? <Image src={p.logo} scale="fit" className={css.crest} /> : <div className={css.crest} />}
-      <div className={'text-titleMedium ' + css.teamName}>{p.name}</div>
+      <Lines max={2} className={'text-titleMedium ' + css.teamName}>{p.name}</Lines>
     </div>
   )
 }
@@ -223,7 +225,7 @@ function Events(p: { s: MatchStats; home: boolean }): JSX.Element {
     if (g.home === p.home)
       rows.push(
         <div key={'g' + i} className={'text-bodyMedium ' + css.event}>
-          {'⚽ ' + goalText(g)}
+          <EmojiText>{'⚽ ' + goalText(g)}</EmojiText>
         </div>,
       )
   })
@@ -244,9 +246,9 @@ function StatRow(p: { l: StatLine }): JSX.Element {
   return (
     <div className={css.statRow}>
       <div className={css.statValues}>
-        <div className={css.statHome}>{p.l.home}</div>
-        <div className={css.statLabel}>{p.l.label}</div>
-        <div className={css.statAway}>{p.l.away}</div>
+        <div className={'text-titleSmall ' + css.statHome}>{p.l.home}</div>
+        <div className={'text-bodySmall ' + css.statLabel}>{p.l.label}</div>
+        <div className={'text-titleSmall ' + css.statAway}>{p.l.away}</div>
       </div>
       <div className={css.bar}>
         <div className={css.barHome} style={{ flexGrow: h }} />

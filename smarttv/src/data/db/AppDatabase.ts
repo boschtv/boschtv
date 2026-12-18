@@ -7,7 +7,7 @@
  */
 import { openIdb, type Idb } from '../../kit/idb'
 import {
-  type ChannelEntity, type ChannelGroupEntity, type EpisodeEntity, type ProgrammeEntity, type TitleEntity, type TrendEntity,
+  type ChannelEntity, type ChannelGroupEntity, type EpisodeEntity, type ProgrammeEntity, type TitleEntity, type TrendEntity, type CollectionEntity,
 } from './Entities'
 import { CatalogDao, ChannelDao, TrendDao } from './Daos'
 import { CATALOG_IDB_STORES, SnapshotStore, type RowMigration, type StoreOptions } from './Store'
@@ -26,11 +26,16 @@ export interface DatabaseOptions extends StoreOptions {
 
 export class AppDatabase {
   /** Room's `version`: the layout of the rows. Raise it with a step in [MIGRATIONS] (or let the catalog start over). */
-  static readonly VERSION = 17
+  static readonly VERSION = 18
   static readonly NAME = 'boschtv2'
 
-  /** Steps from one schema version to the next. Nothing yet: the first web layout is Room's version 17. */
-  static readonly MIGRATIONS: Record<number, RowMigration> = {}
+  /** Steps from one schema version to the next. The first web layout is Room's version 17. */
+  static readonly MIGRATIONS: Record<number, RowMigration> = {
+    // Film series ("Harry Potter", "John Wick"): which films belong together, asked of TMDB for films you watch.
+    // Room's step creates the empty `collections` table; here a table missing from the snapshot starts
+    // empty by itself, so every saved row of the other tables comes through as it was.
+    17: (_table, rows) => rows,
+  }
 
   /** Each saved subscription has a catalog of its own, so switching between them needs no rebuilding. */
   static nameFor(subscription: number): string {
@@ -44,9 +49,10 @@ export class AppDatabase {
   readonly groupTable = new Table<ChannelGroupEntity>('channel_groups', (g) => g.id)
   readonly programmeTable = new ProgrammeTable<ProgrammeEntity>('programmes')
   readonly trendTable = new Table<TrendEntity>('trending', (t) => t.listId + '\u0000' + t.rank, { chunkKey: (t) => t.listId })
+  readonly collectionTable = new Table<CollectionEntity>('collections', (c) => c.titleKey)
 
   private tables() {
-    return [this.titleTable, this.episodeTable, this.channelTable, this.groupTable, this.programmeTable, this.trendTable]
+    return [this.titleTable, this.episodeTable, this.channelTable, this.groupTable, this.programmeTable, this.trendTable, this.collectionTable]
   }
 
   private readonly daos = { catalog: new CatalogDao(this), channels: new ChannelDao(this), trends: new TrendDao(this) }
@@ -95,7 +101,7 @@ export class AppDatabase {
     const holder: { db?: AppDatabase } = {}
     const tablesOf = () => {
       const d = holder.db as AppDatabase
-      return [d.titleTable, d.episodeTable, d.channelTable, d.groupTable, d.programmeTable, d.trendTable]
+      return [d.titleTable, d.episodeTable, d.channelTable, d.groupTable, d.programmeTable, d.trendTable, d.collectionTable]
     }
     // The tables exist before the store that saves them; a tiny proxy lets the store be made first.
     const store = new SnapshotStore(idb, [], {

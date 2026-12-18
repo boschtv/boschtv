@@ -1,6 +1,8 @@
-/** Benches of the Home page with real data: #bench/home?kind=1&service=NETFLIX, #bench/splash. */
+/** Benches of the Home page with real data: #bench/home?kind=1&service=NETFLIX, #bench/home-series, #bench/splash. */
 import { useEffect } from 'react'
 import { Service } from '../core/Taxonomy'
+import type { AppContainer } from '../App'
+import { TitleQuery } from '../data/Catalog'
 import { useFocusRequester } from '../kit/focus/react'
 import type { Benches } from '../workbench'
 import { HomeScreen, Nav, Splash } from './Home'
@@ -32,7 +34,29 @@ function HomeBench(p: { kind: number | null; service: Service | null }): JSX.Ele
   )
 }
 
+/**
+ * A made-up film series of the demo provider's first four films (none of them is in a series at TMDB), with
+ * the first one half watched: what a film series row needs. Stored the way Trends.collection stores TMDB's
+ * answer, so the recommender and a film's page find it as they would find a real one.
+ */
+export async function madeUpFilmSeries(c: AppContainer, watch: boolean = true): Promise<string[]> {
+  const films = await c.catalog.cards(new TitleQuery({ kind: 0, limit: 40 }))
+  const keys = films.filter((f) => f.key.startsWith('m:t')).slice(0, 4).map((f) => f.key)
+  const now = Date.now()
+  await c.db.trends().saveCollections(keys.map((k) => ({ titleKey: k, id: 4242, name: 'Open Movie Collection', parts: keys.join(','), at: now })))
+  if (watch && keys.length > 0) {
+    const t = await c.catalog.title(keys[0])
+    if (t) await c.library.saveMovie(t, t.sourceId, t.container, 20 * 60_000, 90 * 60_000)
+  }
+  return keys
+}
+
 export const benches: Benches = {
+  /** #bench/home-series: Home with a film series row (made-up data: [madeUpFilmSeries]). */
+  'home-series': async (_params, c) => {
+    await madeUpFilmSeries(c)
+    return <HomeBench kind={null} service={null} />
+  },
   /** #bench/home?kind=0|1&service=NAME: one home page (all, films 0, series 1; one streaming service). */
   home: (params) => {
     const kind = params.get('kind')

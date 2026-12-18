@@ -34,13 +34,21 @@ describe('SubtitleLayer', () => {
     const host = render(<SubtitleLayer engine={engine} />)
     expect(host.textContent).toBe('')
     act(() => (engine.cues.value = [{ text: 'Hello <i>there</i>', top: false }, { text: 'Sign', top: true }]))
-    const fills = host.querySelectorAll('[style*="text-shadow"]')
+    const fills = host.querySelectorAll('[style*="rgba(0, 0, 0, 0.9)"]')
     expect(Array.from(fills).map((f) => f.textContent)).toEqual(['Sign', 'Hello there'])
     expect(host.querySelector('i')?.textContent).toBe('there')
-    // 4.6% of 1080: letters of about 50 pixels; the outline is 5.5% of that.
+    // 4.6% of 1080: letters of about 50 pixels, lines 1.2 of that.
     const line = fills[1]!.parentElement as HTMLElement
     expect(line.style.fontSize).toBe('49.7px')
-    expect((host.querySelector('[aria-hidden]') as HTMLElement).style.webkitTextStroke).toContain('2.7px')
+    expect(line.style.lineHeight).toBe('59.6px')
+    // Room around the letters: a quarter letter, plus the half of the font's height (1.3) that the
+    // lineHeight (1.2) cuts off, which Compose keeps; 0.4 letter at the sides.
+    expect(line.style.padding).toBe('14.9px 19.9px')
+    // The outline is 5.5% of the letter (2.7 px): a round ring of black copies around the letters.
+    const outline = host.querySelector('[aria-hidden]') as HTMLElement
+    // 16 copies on a circle of 0.8 x 1.37 px (see ring()).
+    expect(outline.style.textShadow.split('rgb(0, 0, 0)').length - 1).toBe(16)
+    expect(outline.style.textShadow).toContain('1.09px 0px')
   })
 
   it('shows downloaded lines for the position, with the viewer offset and the frame-rate stretch', async () => {

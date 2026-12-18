@@ -3,7 +3,7 @@
  * remote is on) in the big picture at the top, rows of channels, programmes and matches below; the menu
  * on a held OK, the choice of channels for a match, and the programme page over it.
  */
-import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import { ChannelReach } from '../core/ChannelReach'
 import { GuideGenre } from '../core/GuideGenre'
@@ -25,7 +25,9 @@ import { useBackHandler } from '../kit/focus/back'
 import { Cancel, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLatest, useLaunched, useProduce, useScope } from '../kit/hooks'
+import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
+import { Lines } from '../kit/Lines'
 import { ARROW_KEYS, digitOf, Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn, LazyRow } from '../kit/lazy/LazyList'
 import { px } from '../kit/stage'
@@ -53,7 +55,8 @@ import {
   WIDE_W,
   WithPivot,
 } from './Components'
-import { GuideImage } from './GuideImage'
+import { GuideImage, GuideImages } from './GuideImage'
+import { Warm } from './components/Cards'
 import { LiveSearchPanel } from './LiveSearch'
 import { goalText } from './MatchStats'
 import { panelNote, SidePanel } from './Notifications'
@@ -382,6 +385,39 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   // The tile a programme's page (or a match's versions) was opened from: Back returns to it, not to a neighbour.
   const focusedRow = useRef<string | null>(null)
   const focusedIndex = useRef(0)
+  // The pictures of the tiles further along the row you are on, and of the tiles of the rows below and above
+  // it, are fetched before they come on screen, not as they do. Above too: those were shown before, but memory
+  // lets go of them while you are further down. Read as a flow: the page is not built again per move.
+  // (Kotlin's snapshotFlow of focusedRow and focusedIndex: run from onTileFocus, and again for a new list;
+  // like a flow it does nothing while the pair stays the same.)
+  const rowAt = useConst(() => new Map<string, number>()) // where each row stands: the tile you were on in it
+  const warmed = useRef<{ list: LiveRowData[] | null; id: string | null; at: number }>({ list: null, id: null, at: 0 })
+  const warmAhead = useLatest(() => {
+    const l = list
+    const id = focusedRow.current
+    const at = focusedIndex.current
+    const w = warmed.current
+    if (w.list === l && w.id === id && w.at === at) return
+    warmed.current = { list: l, id, at }
+    const i = l.findIndex((it) => it.id === id)
+    const r = i >= 0 ? l[i] : undefined
+    if (r !== undefined) {
+      rowAt.set(r.id, at)
+      // Right of the tile you are on, and left of it: going back left needs them just the same.
+      const reach = r.posters ? 10 : 6
+      r.items.slice(at + 1, at + 1 + reach).forEach((it) => warmTile(r, it))
+      r.items.slice(Math.max(at - reach, 0), Math.min(Math.max(at, 0), r.items.length)).forEach((it) => warmTile(r, it))
+    }
+    for (let j = Math.max(i - 2, 0); j <= Math.min(i + 3, l.length - 1); j++) {
+      if (j === i) continue
+      const o = l[j]
+      // Around where the row stands: the tile you were on can be anywhere across the screen.
+      const across = o.posters ? 8 : 5
+      const from = Math.max((rowAt.get(o.id) ?? 0) - across + 1, 0)
+      o.items.slice(from, from + across * 2 - 1).forEach((it) => warmTile(o, it))
+    }
+  })
+  useEffect(() => warmAhead.current(), [list]) // eslint-disable-line react-hooks/exhaustive-deps
   const restore = useFocusRequester()
   const [restoreTo, setRestoreTo] = useState<[string, string] | null>(null)
   const restoreToRef = useLatest(restoreTo)
@@ -698,6 +734,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
     focused.value = item
     focusedRow.current = row.id
     focusedIndex.current = row.items.indexOf(item)
+    warmAhead.current()
     focusedTile(row, item)
   })
   const handlers = useConst(() => ({
@@ -970,7 +1007,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
           {live ? <LiveBadge className={css.gapRight8} /> : null}
           <span className={'text-labelSmall ' + css.eyebrow}>{eyebrow.toUpperCase()}</span>
         </div>
-        <div className={'text-displayMedium ' + css.heroTitle}>{a?.title ?? ch?.name ?? ''}</div>
+        <Lines max={2} className={'text-displayMedium ' + css.heroTitle}>{a?.title ?? ch?.name ?? ''}</Lines>
         <MetaLine
           parts={[
             a?.episode, a?.subtitle, a?.categories != null ? take(a.categories.split('|'), 2).join(', ') : null, a?.year != null ? String(a.year) : null,
@@ -982,8 +1019,8 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
             <div className={css.heroProgressFill} style={{ width: f * 100 + '%' }} />
           </div>
         ) : null}
-        {/* Fewer lines when the page is scrolled down: what does not fit ends in …, never under the rows. */}
-        {plot != null ? <div className={'text-bodyLarge ' + css.plot} style={{ WebkitLineClamp: compact ? 2 : 3 }}>{plot}</div> : null}
+        {/* Fewer lines when the title takes two: what does not fit ends in …, never under the rows. */}
+        {plot != null ? <RoomLines max={compact ? 2 : 3} style="bodyLarge" className={css.soft}>{plot}</RoomLines> : null}
       </>
     )
   }
@@ -1022,6 +1059,39 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
   )
 }
 
+/**
+ * The heights of a text style's lines, in px, as Android draws them (textBox() in scripts/gen/theme.mjs):
+ * the first line, then the step to each next one.
+ */
+const LINE_BOX = { bodyLarge: [39, 44], bodyMedium: [36, 36] } as const
+
+/**
+ * A text of the hero that takes the room left above the rows (Kotlin `maxLines = n, overflow = Ellipsis,
+ * Modifier.weight(1f, fill = false)` in the hero's Column with heightIn(max)). Compose then shows only the
+ * lines that fit that height, the last one ending in …; here the room is what the hero box has left under
+ * the texts before this one.
+ */
+function RoomLines(p: { max: number; style: keyof typeof LINE_BOX; className: string; children: string }): JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(p.max)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const box = el?.parentElement
+    if (el == null || box == null) return
+    const limit = parseFloat(box.style.maxHeight)
+    if (!(limit > 0)) return
+    const [first, step] = LINE_BOX[p.style]
+    const room = limit - el.offsetTop
+    const n = Math.min(p.max, Math.max(1, Math.floor((room - first) / step) + 1))
+    if (n !== fit) setFit(n)
+  })
+  return (
+    <div ref={ref} className={css.plot}>
+      <Lines max={fit} className={'text-' + p.style + ' ' + p.className}>{p.children}</Lines>
+    </div>
+  )
+}
+
 /** A match shown again: the clubs and when it was played, without the score, so it is not given away. */
 function RepeatHero(p: { r: LiveSport.Repeat; a: Airing | null }): JSX.Element {
   const { r, a } = p
@@ -1050,7 +1120,7 @@ function RepeatHero(p: { r: LiveSport.Repeat; a: Airing | null }): JSX.Element {
           <div className={css.heroProgressFill} style={{ width: f * 100 + '%' }} />
         </div>
       ) : null}
-      {a?.description != null ? <div className={'text-bodyLarge ' + css.plot} style={{ WebkitLineClamp: 2 }}>{a.description}</div> : null}
+      {a?.description != null ? <Lines max={2} className={'text-bodyLarge ' + css.soft}>{a.description}</Lines> : null}
     </>
   )
 }
@@ -1089,24 +1159,24 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
             <Crest url={away.logo} size={56} />
           </div>
           <div className={'text-headlineSmall ' + css.text + ' ' + css.oneLine}>{home.name + ' – ' + away.name}</div>
-          {goals.length > 0 ? <div className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{'⚽ ' + goals.map(goalText).join('   ')}</div> : null}
+          {goals.length > 0 ? <div className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}><EmojiText>{'⚽ ' + goals.map(goalText).join('   ')}</EmojiText></div> : null}
         </>
       ) : (
         <>
-          <div className={'text-displaySmall ' + css.text + ' ' + css.clamp2}>{e.title}</div>
+          <Lines max={2} className={'text-displaySmall ' + css.text}>{e.title}</Lines>
           {e.f1 != null && e.f1.top.length > 0 ? (
-            <div className={'text-titleMedium ' + css.soft}>{take(e.f1.top, 3).map((it) => it.position + '. ' + it.shortName).join('   ')}</div>
+            <div className={'text-titleMedium lines ' + css.soft}>{take(e.f1.top, 3).map((it) => it.position + '. ' + it.shortName).join('   ')}</div>
           ) : null}
         </>
       )}
       {meta.length > 0 ? <MetaLine parts={meta} /> : null}
-      {m.unsure ? <div className={'text-bodyMedium ' + css.muted + ' ' + css.clamp2}>{t('channel_unsure_long')}</div> : null}
+      {m.unsure ? <RoomLines max={2} style="bodyMedium" className={css.muted}>{t('channel_unsure_long')}</RoomLines> : null}
       {/* The last line takes what room is left: what does not fit ends in …, never cut through under the rows. */}
-      <div className={'text-bodyLarge ' + css.plot} style={{ WebkitLineClamp: 2 }}>
+      <RoomLines max={2} style="bodyLarge" className={css.soft}>
         {take(m.versions, 4)
           .map((v) => [v.channel.name, languageName(v.language)].filter((x): x is string => x != null).join(' '))
           .join('  ·  ')}
-      </div>
+      </RoomLines>
     </>
   )
 }
@@ -1142,6 +1212,16 @@ function Crest(p: { url: string | null | undefined; size: number }): JSX.Element
   const style = { width: px(p.size), height: px(p.size), flexShrink: 0 }
   if (p.url != null) return <Image src={p.url} scale="fit" style={style} />
   return <div style={style} />
+}
+
+/** The picture [item]'s tile shows, into memory: asked for exactly as [FilmPoster] and [LiveTile] ask for it. */
+function warmTile(row: LiveRowData, item: LiveItem): void {
+  if (row.posters && item instanceof ProgrammeTile) {
+    const poster = item.art?.poster
+    if (poster != null) Warm.picture(poster)
+    else GuideImages.warm(item.a.image, false, 480)
+  } else if (item instanceof ChannelTile) GuideImages.warm(item.now?.image, true, 640)
+  else if (item instanceof ProgrammeTile) GuideImages.warm(item.a.image, true, 640)
 }
 
 interface RowHandlers {
@@ -1250,7 +1330,7 @@ function FilmPoster(p: { item: ProgrammeTile; focus: FocusProps; onFocus: () => 
           <>
             <GuideImage url={a.image} wide={false} width={480} className={css.fill} contentDescription={a.title} />
             <div className={css.fill + ' ' + css.posterShade} />
-            <div className={'text-titleSmall ' + css.posterTitle}>{a.title}</div>
+            <Lines max={3} className={'text-titleSmall ' + css.posterTitle}>{a.title}</Lines>
           </>
         )}
         <span className={'text-labelSmall ' + css.chip + (onAir ? ' ' + css.chipLive : '')}>{whenText.toUpperCase()}</span>
@@ -1294,7 +1374,9 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
             {logo != null ? (
               <Image src={logo} alt={item.ch.name} scale="fit" className={css.logoLarge} />
             ) : (
-              <span className={'text-titleLarge ' + css.text + ' ' + css.logoName}>{item.ch.name}</span>
+              <div className={css.logoNameBox}>
+                <div className={'text-titleLarge lines ' + css.text + ' ' + css.logoName}>{item.ch.name}</div>
+              </div>
             )}
           </>
         )}

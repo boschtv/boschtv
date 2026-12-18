@@ -44,7 +44,7 @@
   min-width: 0;
   margin: 0 8dp;
   color: var(--ink-text);
-  white-space: nowrap;
+  white-space: pre; /* "AZ  2 – 1  PSV": the two spaces of the Kotlin text are kept */
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -17,6 +17,11 @@ describe('keyOf', () => {
     expect(keyOf(403)).toBe(Key.PROG_RED)
   })
 
+  it('knows the next and previous track keys of a keyboard (the guide jumps a day with them)', () => {
+    expect(keyOf(176)).toBe(Key.MEDIA_NEXT)
+    expect(keyOf(177)).toBe(Key.MEDIA_PREVIOUS)
+  })
+
   it('gives UNKNOWN for a number nobody named', () => {
     expect(keyOf(9999)).toBe(Key.UNKNOWN)
   })

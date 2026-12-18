@@ -1,5 +1,6 @@
 // ui/Theme.kt  ->  src/gen/theme.ts and src/gen/theme.css
 import { join } from 'node:path'
+import { ROBOTO, fontMetrics } from './fonts.mjs'
 import { GenError, HEADER, genDir, kotlin, lineOf, read, writeIfChanged } from './util.mjs'
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
@@ -14,13 +15,41 @@ function css(hex, file, line) {
   return `rgba(${r}, ${g}, ${b}, ${num(a / 255)})`
 }
 
-/** androidx.tv.material3's own type scale, for the styles an app may leave alone: name, size, weight, letter spacing, line height (sp). */
+/**
+ * androidx.tv.material3's own type scale, for the styles an app may leave alone: name, size, weight, letter
+ * spacing, line height (sp). They have no font of the app's: Android draws them with its own, Roboto.
+ */
 const MATERIAL_DEFAULTS = [
   ['displaySmall', 36, 400, 0, 44],
   ['headlineSmall', 24, 400, 0, 32],
   ['titleSmall', 14, 500, 0.1, 20],
   ['bodySmall', 12, 400, 0.4, 16],
 ]
+
+/** The stage is 1920 x 1080 and Android TV draws 1080p at 2 pixels per dp and sp (scripts/postcss-dp.mjs). */
+const PX_PER_SP = 2
+
+/**
+ * The room Android gives a text, in stage pixels. See "Text: the height of a line" in PORTING.md.
+ *
+ * A text of ONE line is as tall as its font: `ascent + descent`, each rounded to a whole pixel, whatever the
+ * style's line height says (Compose trims a line height at the first line's top and the last line's bottom,
+ * and a single line is both). A browser gives a line exactly that with `line-height: normal`.
+ *
+ * In a text of MORE lines the lines are `pitch` apart (the line height, rounded up to a whole pixel), and the
+ * first and the last still end at the font's own ascent and descent. A browser spreads a line height evenly
+ * around each line instead, so it adds `above` over the first line and `below` under the last: the two numbers
+ * to take off again (negative: to add).
+ */
+export function textBox(size, lineHeight, metrics) {
+  const px = size * PX_PER_SP
+  const ascent = Math.round(metrics.ascent * px)
+  const descent = Math.round(metrics.descent * px)
+  const pitch = Math.ceil(lineHeight * PX_PER_SP - 1e-6)
+  const spare = pitch - (ascent + descent)
+  const above = Math.floor(spare / 2)
+  return { ascent, descent, pitch, above, below: spare - above }
+}
 
 export function generateTheme() {
   const file = join(kotlin, 'ui/Theme.kt')
@@ -41,6 +70,12 @@ export function generateTheme() {
   const sty = /private fun style\(([^)]*)\)/.exec(src)
   const lh = /lineHeight = if \(line > 0\) line\.sp else \(size \* ([0-9.]+)\)\.sp/.exec(src)
   if (!sty || !lh) throw new GenError(file, 0, 'the style(...) helper changed; update scripts/gen/theme.mjs')
+  // The text box above holds for a style with no font padding and the default way of placing a line height.
+  // A style that sets either is sized differently on Android: then textBox() has to learn it first.
+  const body = src.slice(sty.index, src.indexOf('\n)', sty.index))
+  if (/lineHeightStyle|platformStyle|includeFontPadding/.test(body)) {
+    throw new GenError(file, lineOf(src, sty.index), 'style(...) now sets lineHeightStyle or platformStyle; update textBox() in scripts/gen/theme.mjs')
+  }
   const defaultLine = Number(lh[1])
 
   const typo = /Typography\(([\s\S]*?)\n\)/.exec(src)
@@ -52,34 +87,51 @@ export function generateTheme() {
     const spacing = a[2] === undefined ? 0 : Number(a[2])
     const line = a[3] === undefined ? 0 : Number(a[3])
     if ([size, weight, spacing, line].some(Number.isNaN)) throw new GenError(file, lineOf(src, src.indexOf(m[0])), `cannot read ${m[0]}`)
-    types.push({ name: m[1], size, weight, letterSpacing: spacing, lineHeight: line > 0 ? line : size * defaultLine })
+    types.push({ name: m[1], family: 'Geist', size, weight, letterSpacing: spacing, lineHeight: line > 0 ? line : size * defaultLine })
     if (!weights.includes(weight)) throw new GenError(file, lineOf(src, src.indexOf(m[0])), `weight ${weight} is not in the Geist family`)
   }
   if (!types.length) throw new GenError(file, 0, 'no text styles found')
   // What the app's Typography(...) does not set keeps the TV Material default on Android. The screens
   // use those too (MaterialTheme.typography.titleSmall), so they are part of the theme here.
   for (const [name, size, weight, letterSpacing, lineHeight] of MATERIAL_DEFAULTS) {
-    if (!types.some((t) => t.name === name)) types.push({ name, size, weight, letterSpacing, lineHeight })
+    if (types.some((t) => t.name === name)) continue
+    if (!ROBOTO.includes(weight)) throw new GenError(file, 0, `${name} needs Roboto ${weight}: cut it with scripts/gen/cut_roboto.py and add it to ROBOTO in fonts.mjs`)
+    types.push({ name, family: 'Roboto', size, weight, letterSpacing, lineHeight })
   }
+  const metrics = fontMetrics()
+  for (const t of types) t.box = textBox(t.size, t.lineHeight, metrics[t.family])
 
   const ts = HEADER +
     `export const Ink = ${JSON.stringify(Object.fromEntries(colours), null, 2)} as const\n` +
     `export type InkName = keyof typeof Ink\n\n` +
-    `/** Sizes in sp (the same number as dp at 1080p). */\n` +
-    `export interface TextStyle { fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number }\n` +
-    `export const Type = ${JSON.stringify(Object.fromEntries(types.map((t) => [t.name, { fontSize: t.size, fontWeight: t.weight, lineHeight: t.lineHeight, letterSpacing: t.letterSpacing }])), null, 2)} as const satisfies Record<string, TextStyle>\n` +
+    `/** Sizes in sp (the same number as dp at 1080p). fontFamily: 'Roboto' for the styles the app's theme leaves to Android. */\n` +
+    `export interface TextStyle { fontFamily: 'Geist' | 'Roboto'; fontSize: number; fontWeight: number; lineHeight: number; letterSpacing: number }\n` +
+    `export const Type = ${JSON.stringify(Object.fromEntries(types.map((t) => [t.name, { fontFamily: t.family, fontSize: t.size, fontWeight: t.weight, lineHeight: t.lineHeight, letterSpacing: t.letterSpacing }])), null, 2)} as const satisfies Record<string, TextStyle>\n` +
     `export type TypeName = keyof typeof Type\n\n` +
     `export const GeistWeights: readonly number[] = ${JSON.stringify(weights)}\n` +
-    `export const GeistFamily = "Geist, 'Helvetica Neue', Arial, sans-serif"\n`
+    `export const GeistFamily = "Geist, Symbols, 'Helvetica Neue', Arial, sans-serif"\n`
 
-  const stack = "Geist, 'Helvetica Neue', Arial, sans-serif"
+  // Symbols: the few glyphs neither font has and the screens use (the rating star), the same on every TV. See fonts.mjs.
+  const after = "Symbols, 'Helvetica Neue', Arial, sans-serif"
+  const fontOf = (t) => (t.family === 'Roboto' ? `var(--roboto-${t.weight})` : `var(--font-${t.weight})`)
   const cssText = '/* Generated by `npm run gen` from the Android app\'s Theme.kt. Do not edit. */\n' +
     ':root {\n' +
     colours.map(([n, v]) => `  --ink-${kebab(n)}: ${v};`).join('\n') + '\n' +
-    `  --font: ${stack};\n` +
-    weights.map((w) => `  --font-${w}: 'Geist ${w}', 'Helvetica Neue', Arial, sans-serif;`).join('\n') + '\n}\n\n' +
-    types.map((t) => `.text-${t.name} {\n  font-family: var(--font-${t.weight});\n  font-size: ${num(t.size)}sp;\n  font-weight: ${t.weight};\n` +
-      `  line-height: ${num(t.lineHeight)}sp;\n  letter-spacing: ${num(t.letterSpacing)}sp;\n}\n`).join('\n')
+    `  --font: Geist, ${after};\n` +
+    weights.map((w) => `  --font-${w}: 'Geist ${w}', ${after};`).join('\n') + '\n' +
+    ROBOTO.map((w) => `  --roboto-${w}: 'Roboto ${w}', ${after};`).join('\n') + '\n}\n\n' +
+    '/* A text style. One line of text is as tall as its font (`line-height: normal`), as on Android, whatever the\n' +
+    '   style\'s own line height is: that one only counts between the lines of a longer text, see `lines` below. */\n' +
+    types.map((t) => `.text-${t.name} {\n  font-family: ${fontOf(t)};\n  font-size: ${num(t.size)}sp;\n  font-weight: ${t.weight};\n` +
+      `  line-height: normal;\n  letter-spacing: ${num(t.letterSpacing)}sp;\n}\n`).join('\n') +
+    '\n/* `lines`, next to a text style: a text that may run over more lines. The lines are the style\'s line height\n' +
+    '   apart (a whole number of pixels), and the room a browser puts over the first line and under the last is taken\n' +
+    '   off again (or added, where the font is taller than the line height): Android has none there. Only for a\n' +
+    '   block that holds nothing but the text. A text cut after a number of lines is kit/Lines. */\n' +
+    `.lines::before,\n.lines::after {\n  content: '';\n  display: table;\n}\n` +
+    types.map((t) => `.text-${t.name}.lines {\n  line-height: ${t.box.pitch}px;\n}\n` +
+      (t.box.above ? `.text-${t.name}.lines::before {\n  margin-bottom: ${-t.box.above}px;\n}\n` : '') +
+      (t.box.below ? `.text-${t.name}.lines::after {\n  margin-top: ${-t.box.below}px;\n}\n` : '')).join('')
 
   const a = writeIfChanged(join(genDir, 'theme.ts'), ts)
   const b = writeIfChanged(join(genDir, 'theme.css'), cssText)

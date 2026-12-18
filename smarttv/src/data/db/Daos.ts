@@ -15,7 +15,7 @@ import type { AppDatabase } from './AppDatabase'
 import {
   type Airing, type ChannelEntity, type ChannelGenres, type ChannelGroupEntity, type EnrichTarget, type EpisodeEntity,
   type GuideHit, type KeyHash, type KnownTitle, type ProgrammeEntity, type ProviderArt, type TitleCore, type TitleEntity,
-  type TitleRow, type TrendEntity, titleDefaults,
+  type TitleRow, type TrendEntity, type CollectionEntity, titleDefaults,
 } from './Entities'
 import { ProgrammeTable, asciiLower, likeMatch, likePattern, scan, smallest, substrChars } from './Table'
 
@@ -801,6 +801,22 @@ export class TrendDao {
   // SELECT titleKey FROM trending WHERE listId = :listId ORDER BY rank
   async keys(listId: string): Promise<string[]> {
     return sortedWith(this.db.trendTable.values().filter((t) => t.listId === listId), compareBy<TrendEntity>((t) => t.rank)).map((t) => t.titleKey)
+  }
+
+  // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveCollections(items: List<CollectionEntity>)
+  async saveCollections(items: readonly CollectionEntity[]): Promise<void> {
+    items.forEach((c) => this.db.collectionTable.replace(c))
+  }
+
+  // SELECT * FROM collections WHERE titleKey IN (:keys)
+  async collections(keys: readonly string[]): Promise<CollectionEntity[]> {
+    // By primary key, each row once however often [keys] names it (IN gives a row once too).
+    const out: CollectionEntity[] = []
+    new Set(keys).forEach((k) => {
+      const c = this.db.collectionTable.get(k)
+      if (c) out.push(c)
+    })
+    return out
   }
 }
 

@@ -17,6 +17,7 @@ import { focusEngine, type FocusNode, type FocusProps, type FocusRequester } fro
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLaunched, useScope } from '../kit/hooks'
 import { Image } from '../kit/Image'
+import { Lines } from '../kit/Lines'
 import { Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn, LazyRow, type ListInfo } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
@@ -80,6 +81,8 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   const [inList, setInList] = useState(false)
   const [liked, setLiked] = useState<boolean | null>(null)
   const [similar, setSimilar] = useState<Card[]>([])
+  /** The other films of the film series this one is part of, in order of release, under the series' name. */
+  const [series, setSeries] = useState<[string, Card[]] | null>(null)
   const [trailer, setTrailer] = useState<string | null>(null)
   const [cast, setCast] = useState<Person[]>([])
   const [season, setSeason] = useState(-1)
@@ -128,6 +131,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
     }
     setEpisodes(await s.guard(c.catalog.episodes(key)))
     setLoading(false)
+    setSeries(await s.guard(orNull(() => c.recommender.filmSeries(key))))
     if (tt) setSimilar(await s.guard(c.recommender.similar(toCard(tt))))
     setTrailer(await s.guard(orNull(() => c.trends.trailer(key))))
     setCast(await s.guard(orDefault<Person[]>([], () => c.trends.cast(key))))
@@ -323,6 +327,19 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   }
   // Who is in it, with their photo: OK shows what else the catalog has with them.
   if (cast.length >= 3) items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} /> })
+  if (series !== null) {
+    const [name, films] = series
+    items.push({
+      key: 'series',
+      size: 6 + ROW_TITLE_H + 8 + 177 + 10,
+      node: (
+        // The same box as "More like this" below: 6 dp above the row.
+        <div className={css.similar}>
+          <CardRow row={new HomeRow('series', name, films)} onFocus={() => {}} onClick={(card) => nav.openTitle(card.key)} />
+        </div>
+      ),
+    })
+  }
   if (similar.length >= 5) {
     items.push({
       key: 'similar',
@@ -372,7 +389,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
             The full header leaves room for the line that names the focused button. */}
         <div className={css.header} style={{ height: headerHeight * DP + 'px' }} data-collapsed={inRows ? '' : undefined}>
           <div className={css.headerText}>
-            <div className={'text-labelSmall ' + css.eyebrow}>{eyebrow}</div>
+            <div className={'text-labelSmall lines ' + css.eyebrow}>{eyebrow}</div>
             <TitleOrLogo title={t0.name} logo={t0.tLogo} textClass="text-displayMedium" color={Ink.Text} onLines={(n) => setTitleLines(n === 0 ? 2 : n)} />
             <MetaLine
               parts={[
@@ -383,7 +400,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
                 genreLine(Genre.of(t0.genres).map((g) => g.name)),
               ]}
             />
-            <div className={'text-bodyLarge ' + css.plot}>{plot}</div>
+            <Lines max={3} className={'text-bodyLarge ' + css.plot}>{plot}</Lines>
             {t0.actors != null ? <div className={'text-bodyMedium ' + css.cast}>{t('with_cast', t0.actors)}</div> : null}
             <FocusGroup className={css.buttons} focus={buttonsFocus}>
               {buttons}

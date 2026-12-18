@@ -132,13 +132,14 @@ to these rules.
 ## Small things the kit has
 
 - `src/kit/scroll.tsx`, `VerticalScroll`: Compose's `Column(Modifier.verticalScroll(...))`. Shows the
-  item the remote lands on. For long lists use `LazyColumn`.
+  item the remote lands on, and is a focus group (see "Focus"). For long lists use `LazyColumn`.
+- `src/kit/Lines.tsx`, `Lines`: a text of at most so many lines, cut as Android cuts it (see "Text").
 - `overridePendingTransition('fade_in', 'fade_out')` from `src/kit/activity.tsx`, called straight after
   `startActivity` as on Android: the new activity fades in over the one under it (`Playback.trailer`,
   `Playback.title`).
 - All fifteen text styles of the Material scale exist as classes (`text-titleSmall`, `text-bodySmall`,
   `text-headlineSmall`, `text-displaySmall` too: the four the app's own `Typography` leaves at the TV
-  Material default). Use the class; do not write the sizes again in a screen's CSS.
+  Material default, in Roboto). Use the class; do not write the sizes again in a screen's CSS.
 - A list that gets its items after it was first shown (results, a loaded page) builds them by itself.
 
 ## What only Android has
@@ -162,6 +163,74 @@ is left out with a short note.
 Android TV draws 1080p at 2 pixels per dp. The app is drawn on a fixed 1920 × 1080 stage that is scaled
 to the TV. Copy the Android numbers as they are: `width: 118dp` in CSS (turned into `236px` when built),
 `dp(118)` in code. Never write a pixel value that was worked out by hand from a dp value.
+
+## Text: the height of a line
+
+Android does not size a line of text the way CSS does, and the difference is one to five pixels on every
+text. The theme takes care of it; a screen keeps to five rules.
+
+What Android does (Compose with the app's `style()` in `Theme.kt`: no font padding, the default
+`LineHeightStyle`): **one line of text is as high as the font itself**, whatever `lineHeight` says. For
+Geist that is 1.005 of the text size above the line the letters stand on and 0.295 under it, each rounded
+to whole pixels: a `bodyLarge` text (15sp, 30 px) is 30 + 9 = 39 px high, not its `lineHeight` of 44.
+`lineHeight` only counts **between** lines: three lines of `bodyLarge` are 30 + 44 + 44 + 9 = 127 px.
+
+What a browser does by itself: `line-height: normal` gives exactly Android's one-line box, with the
+letters at the same height in it (measured in Chrome and in the 2016 and 2018 TV browsers, at every text
+size the app uses). A `line-height` with a number adds half of the extra room above the first line and
+half under the last; Android leaves both out.
+
+The rules:
+
+1. **One line: nothing to do.** Every `text-<style>` class and `body` have `line-height: normal`. Do not
+   write a `line-height` of your own, and never a pixel offset to make up for a line's height.
+2. **More lines, as many as the text needs:** add `lines` next to the style:
+   `<div className="text-bodyLarge lines">`. The theme then sets the distance between the lines and cuts
+   the room above the first and under the last. The element must be a block that holds only the text
+   (the cut is made with `::before` and `::after`; in a flex row they would become items).
+3. **More lines with a maximum** (`maxLines = 3, overflow = Ellipsis`): `<Lines max={3}
+   className="text-bodyLarge">{text}</Lines>` from `src/kit/Lines.tsx`. It cuts the last line the way
+   Android does, inside a word, with "…". **Never `-webkit-line-clamp`:** old TV browsers give such a box
+   another height, and every browser cuts it after a whole word.
+4. **A text with a size of its own and more lines** (no theme style fits): in the module CSS write
+   `android-lines: <line height>` next to its `font-size` (or `android-lines: <size> <line height>`;
+   add the word `roboto` for a text in Roboto), and give the element the class `lines`. The build turns
+   it into the same rules the theme has for its styles (`scripts/postcss-lines.mjs`).
+5. **Texts next to each other in a row** are centred against each other as boxes, as a Compose `Row`
+   does: put each in its own element and centre the row. A line with a ★ is higher than one without (the
+   star comes from another font, 41 px against 39 at 15sp), on Android and here alike.
+
+Where it lives: `scripts/gen/theme.mjs` works the numbers out from `Theme.kt` and the fonts
+(`textBox`), `src/gen/theme.css` is the result, `#bench/lines?login=no` shows seven texts with their
+heights, `e2e/lines.spec.ts` holds them to Android's numbers. To see it in a 2018 TV's browser:
+`node tools/engines/run.mjs 53 'http://127.0.0.1:<port>/#bench/lines?login=no'`.
+
+## Fonts
+
+- **Geist**, the app's font, comes from the Android app's `res/font/geist.ttf`. That file holds every
+  weight; old TVs cannot use such a file, so `npm run gen` cuts it into five files (400 to 800). Each
+  weight is also a font family of its own (`'Geist 700'`, in CSS `var(--font-700)`), and the build gives
+  every rule that sets a `font-weight` the family that goes with it (`scripts/postcss-weight.mjs`), so
+  the right file is used even where something forces every weight to normal (LG's simulator does). Write
+  `font-weight` as always.
+- **Roboto.** Four text styles are not set by the app's theme and so are drawn in Android's own font:
+  `bodySmall`, `titleSmall`, `headlineSmall`, `displaySmall`. So are the two screens Android draws
+  outside the app's theme (the trailer and the clip player). The classes `text-bodySmall` and so on
+  already use it; elsewhere write `font-family: var(--roboto-400)` (`-500`, `-700`). The files are in
+  `public/fonts/` and kept in git. Another weight: add it to `ROBOTO` in `scripts/gen/fonts.mjs` and run
+  `~/.cache/boschtv-gen/venv/bin/python scripts/gen/cut_roboto.py <Roboto-Regular.ttf> public/fonts <weight>`
+  with Android's own file (`/system/fonts/Roboto-Regular.ttf` of an emulator image).
+- **Symbols.** ★ ⏭ ⏮ are not in Geist; Android takes them from Noto Sans Symbols, and so does the app:
+  `public/fonts/symbols.woff2` holds just those three. Another symbol: add its code point to `SYMBOLS` in
+  `scripts/gen/fonts.mjs` and run `scripts/gen/cut_symbols.py <NotoSansSymbols-Regular.ttf>
+  public/fonts/symbols.woff2 <all code points>`.
+- A letter none of these fonts has (Chinese, Arabic, ...) is drawn in the TV's own font, as Android
+  draws it in one of its own: the shapes can differ between TVs.
+- A `font-weight` written in a screen's CSS on a text in Roboto would switch it to Geist: use
+  `var(--roboto-<weight>)` there instead.
+
+The licences are in `licenses/` at the top of the repository and are copied next to the font files of
+every build.
 
 ## CSS and JavaScript that old TVs understand
 
@@ -191,9 +260,28 @@ plain `.ts` file (`ui/Texts.ts`, `ui/Format.ts`, `player/TimelineClock.ts`). `np
 ## Focus
 
 The remote moves by the same rules as on Android (`src/kit/focus`): the nearest tile in the pressed
-direction inside the current group first, then outwards. Mirror the groups of the Kotlin code: every
-`focusGroup()` and every scrolling list is a `<FocusGroup>`. The browser's own focus is never used,
-except for a text field while the TV's keyboard is open.
+direction inside the current group first, then outwards. The browser's own focus is never used, except
+for a text field while the TV's keyboard is open.
+
+Where the remote lands depends on which elements are groups, so mirror the Kotlin code exactly:
+
+- Every `focusGroup()` is a `<FocusGroup>`.
+- **Everything that scrolls is a group too**, without the Kotlin code saying so: `LazyRow`, `LazyColumn`,
+  the grids, and a `Column(Modifier.verticalScroll(...))`. The kit's `LazyRow`, `LazyColumn`,
+  `LazyVerticalGrid` and `VerticalScroll` are groups already. A group counts as one candidate, as large
+  as its box: Down from the Settings tab lands in the column under it, not on the list of subjects at
+  the far left, which is nearer to the top but not under the tab.
+- **A Row, Column or Box without `focusGroup()` is not a group**, also when it has `focusProperties` or a
+  `focusRestorer` on it: its tiles are candidates one by one, next to everything around them. A
+  `focusRestorer` or `enter` rule on such an element does nothing when the remote walks in with an arrow
+  (the search keyboard's Column is the example: no key is remembered). A `focusRequester` on it gives
+  the focus to the first tile inside.
+- `focusProperties { enter = … }` on a group is asked when the remote comes into the group from outside,
+  by an arrow or by `requestFocus()`: `focus={{ enter: () => … }}`.
+
+When a move differs from Android's, look at the groups first. The rules were read from the source of the
+Compose version the Android app is built with (`androidx.compose.ui` 1.13, `TwoDimensionalFocusSearch.kt`
+and `FocusTransactions.kt`), and `src/kit/focus/search.ts` and `engine.ts` follow them line by line.
 
 ## Tests
 

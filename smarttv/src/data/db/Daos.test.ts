@@ -271,6 +271,59 @@ describe('saving and loading the catalog', () => {
     expect(d.persistenceProblem).toMatch(/newer version/)
   })
 
+  it("upgrades a catalog saved at Room's version 17 to 18 (film series) with every row kept, and without rewriting it", async () => {
+    ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
+    // The layout before 2.32.0: no collections table.
+    const a = await AppDatabase.create(0, { saveDelayMs: 0, rowsPerChunk: 100, schema: 17, migrations: {} })
+    await a.catalog().upsertTitles(Array.from({ length: 250 }, (_, i) => core('m:t' + i, { name: 'Film ' + i })))
+    await a.catalog().setDetail('m:t7', 'plot', null, 0, 0, null, null, null, 1)
+    await a.catalog().insertEpisodes([EpisodeEntity({ id: 'e1', titleKey: 's:t5', season: 1, number: 1, name: 'Pilot', container: null, durationSecs: 0, image: null, plot: null, addedTs: 0 })])
+    await a.channels().insertGroups([{ id: 'g', name: 'Group', sort: 1 }])
+    await a.channels().insertChannels([ChannelEntity({ id: 1, name: 'A', search: 'a', logo: null, groupId: 'g', epgId: null, num: 1, sort: 1, archive: false, gen: 1 })])
+    await a.channels().insertProgrammes([ProgrammeEntity({ channelId: 1, start: 1, stop: 2, title: 't', description: null })])
+    await a.trends().insert([{ listId: 'trend', rank: 1, titleKey: 'm:t3' }, { listId: 'rec:m:t1', rank: 1, titleKey: 'm:t2' }])
+    await a.close()
+
+    expect(AppDatabase.VERSION).toBe(18)
+    const b = await AppDatabase.create(0, { saveDelayMs: 0, rowsPerChunk: 100 })
+    expect(b.persistenceProblem).toBeNull()
+    expect(await b.catalog().titleCount()).toBe(250)
+    expect((await b.catalog().title('m:t7'))!.dPlot).toBe('plot')
+    expect((await b.catalog().episodes('s:t5')).map((e) => e.name)).toEqual(['Pilot'])
+    expect((await b.channels().groups()).map((g) => g.name)).toEqual(['Group'])
+    expect((await b.channels().channel(1))!.name).toBe('A')
+    expect((await b.channels().programmes(1, 0, 5)).map((p) => p.title)).toEqual(['t'])
+    expect(await b.trends().keys('trend')).toEqual(['m:t3'])
+    expect(await b.trends().keys('rec:m:t1')).toEqual(['m:t2'])
+    // The new table: empty, then used and saved like the others.
+    expect(await b.trends().collections(['m:t1'])).toEqual([])
+    await b.trends().saveCollections([{ titleKey: 'm:t1', id: 1241, name: 'Series', parts: 'm:t1,m:t2', at: 5 }, { titleKey: 'm:t9', id: 0, name: '', parts: '', at: 5 }])
+    await b.close()
+
+    const c = await AppDatabase.create(0, { saveDelayMs: 0, rowsPerChunk: 100 })
+    expect(await c.catalog().titleCount()).toBe(250)
+    expect(await c.trends().keys('trend')).toEqual(['m:t3'])
+    expect(await c.trends().collections(['m:t9', 'm:t1', 'm:t1', 'm:t404'])).toEqual([
+      { titleKey: 'm:t9', id: 0, name: '', parts: '', at: 5 }, { titleKey: 'm:t1', id: 1241, name: 'Series', parts: 'm:t1,m:t2', at: 5 },
+    ])
+    await c.close()
+    // On disk: the new schema, and the titles still in the chunks written at version 17 (generation 1),
+    // so the upgrade did not rewrite a catalog of perhaps 150,000 titles.
+    const raw = await new Promise<IDBDatabase>((res, rej) => {
+      const r = indexedDB.open(AppDatabase.NAME)
+      r.onsuccess = () => res(r.result)
+      r.onerror = () => rej(r.error)
+    })
+    const manifest = await new Promise<{ schema: number; tables: Record<string, { gen: number; rows: number }> }>((res) => {
+      const r = raw.transaction('meta').objectStore('meta').get('manifest')
+      r.onsuccess = () => res(r.result)
+    })
+    raw.close()
+    expect(manifest.schema).toBe(18)
+    expect(manifest.tables.titles).toMatchObject({ gen: 1, rows: 250 })
+    expect(manifest.tables.collections.rows).toBe(2)
+  })
+
   it('works, without saving, when IndexedDB is missing', async () => {
     const real = globalThis.indexedDB
     ;(globalThis as { indexedDB?: unknown }).indexedDB = undefined

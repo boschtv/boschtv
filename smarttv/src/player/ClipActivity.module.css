@@ -21,7 +21,7 @@
   position: absolute;
   left: 40dp;
   top: 40dp;
-  max-width: 1840dp;
+  max-width: 880dp; /* the 960dp screen less padding(40.dp) both sides */
   display: flex;
   align-items: center;
   padding: 6dp 10dp;

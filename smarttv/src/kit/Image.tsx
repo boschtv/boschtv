@@ -105,21 +105,6 @@ export function Image(props: ImageProps): JSX.Element | null {
 
 // ---- fetching ahead ------------------------------------------------------------------------------
 
-/** Pictures already asked for ahead (the most recent 600, as Components.kt's Ahead): each once. */
-const seen = new Map<string, true>()
-
-/** True the first time [url] comes by. */
-export function seenAhead(url: string): boolean {
-  if (seen.has(url)) {
-    seen.delete(url)
-    seen.set(url, true)
-    return false
-  }
-  seen.set(url, true)
-  if (seen.size > 600) seen.delete(seen.keys().next().value as string)
-  return true
-}
-
 /**
  * Gets [url] into the browser's cache ahead of time, without keeping a decoded copy alive: Coil's
  * `imageLoader.enqueue(request)`. [done] is told when it is there (or failed).

@@ -34,4 +34,9 @@ describe('RowSpreadTest', () => {
     expect(keys(rows[2]!)).toEqual(['a', 'd'])
     expect(keys(rows[3]!)).toEqual(['e', 'a'])
   })
+
+  it('filmSeriesKeepsItsOrderOfRelease', () => {
+    const rows = spreadOut([row('action', ['part1', 'b']), row('col-10', ['part1', 'part2', 'part3'])], 2)
+    expect(keys(rows[1]!)).toEqual(['part1', 'part2', 'part3'])
+  })
 })

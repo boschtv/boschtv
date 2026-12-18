@@ -10,12 +10,6 @@
   max-width: 460dp;
 }
 
-.title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 /* TintLayer: two stacked fills; the new colour fades in over the old one. */
 .tintLayer {
   position: absolute;

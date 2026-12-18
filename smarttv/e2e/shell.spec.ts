@@ -216,3 +216,74 @@ test('resting on a tile starts its preview in the hero; opening its page stops i
   await expect(page.locator('[data-testid="hero-preview"]')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+// 2.32.1 to 2.32.3: the pictures of the rows below and above, and of the tiles left and right of the
+// selection, are fetched before they come on screen; each is asked of the network once.
+test('pictures are fetched ahead: the row below before it is reached, and none twice', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  const asked: string[] = []
+  page.on('request', (r) => {
+    if (r.resourceType() === 'image' && r.url().indexOf('image.tmdb.org') >= 0) asked.push(r.url())
+  })
+  await openMain(page)
+  await page.waitForTimeout(1500)
+  // The posters of the second row (w342), as many as fit across, were asked for before the remote went there.
+  const second = page.locator('[data-testid="home-rows"] [data-row]').nth(1)
+  const posters = await second.evaluate((row) =>
+    Array.from(row.querySelectorAll('[data-key] img')).map((i) => (i as HTMLImageElement).getAttribute('src') ?? '').filter((s) => s.indexOf('/w342/') >= 0).slice(0, 5))
+  expect(posters.length).toBeGreaterThan(0)
+  for (const p of posters) expect(asked).toContain(p)
+  // Right along the row, back left, down two rows and back up.
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(800)
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft')
+  await page.waitForTimeout(800)
+  for (const k of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp']) {
+    await page.keyboard.press(k)
+    await page.waitForTimeout(400)
+  }
+  await page.waitForTimeout(1500)
+  const twice = asked.filter((u, i) => asked.indexOf(u) !== i)
+  expect(twice).toEqual([])
+  expect(errors).toEqual([])
+})
+
+// 2.32.0: a film series row, on Home and on a film's page. The demo provider's films are in no film series at
+// TMDB, so the benches store a made-up one (Home.bench.tsx madeUpFilmSeries) as TMDB's answer would be stored.
+test('a film series row: on Home after the recommendations, on a film page between the cast and More like this', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  await page.goto('/#bench/home-series')
+  const row = page.locator('[data-row^="col-"]')
+  await expect(row).toHaveCount(1, { timeout: 30_000 })
+  await expect(row).toHaveAttribute('data-row', 'col-4242')
+  await expect(row.locator('[data-key]')).toHaveCount(4)
+  // Its own order: the film half watched first, though it is in view in Continue watching above.
+  const keys = await row.locator('[data-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+  const cont = await page.locator('[data-row="continue"] [data-key]').first().getAttribute('data-key')
+  expect(keys[0]).toBe(cont)
+  // A poster row like every other: title 26 dp, tiles 118 x 177 dp.
+  const tile = await row.locator('[data-key]').nth(1).boundingBox()
+  expect(tile!.width).toBeCloseTo(118 * DP, 0)
+  expect(tile!.height).toBeCloseTo(177 * DP, 0)
+
+  await page.goto('about:blank')
+  await page.goto('/#bench/detail-collection')
+  await expect(focused(page)).toHaveCount(1, { timeout: 30_000 })
+  await page.waitForTimeout(2500)
+  // Down from the buttons: the cast, then the film series.
+  const series = page.locator('[data-row="series"]')
+  for (let i = 0; i < 4 && !(await series.isVisible()); i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(500)
+  }
+  await expect(series).toBeVisible()
+  await expect(series.locator('[data-key]')).toHaveCount(3)
+  await expect(series).toContainText('Open Movie Collection')
+  // More like this, when the list has built it yet, lies below.
+  const similar = page.locator('[data-row="similar"]')
+  if ((await similar.count()) > 0) expect((await similar.boundingBox())!.y).toBeGreaterThan((await series.boundingBox())!.y)
+  await page.screenshot({ path: SHOTS + 'detail-collection.png' })
+  expect(errors).toEqual([])
+})

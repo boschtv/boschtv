@@ -18,8 +18,10 @@ import { useBackHandler } from '../kit/focus/back'
 import { useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLatest, useLaunched, useScope } from '../kit/hooks'
 import { Image, preload } from '../kit/Image'
+import { Lines } from '../kit/Lines'
 import { LazyColumn } from '../kit/lazy/LazyList'
-import { orNull } from '../kit/scope'
+import type { LazyListState } from '../kit/lazy/LazyListState'
+import { orNull, type Scope } from '../kit/scope'
 import { Playback } from '../player/Playback'
 import type { Engine } from '../player/engine/Engine'
 import { VideoSurface } from '../player/engine/VideoSurface'
@@ -42,6 +44,7 @@ import {
   WithPivot,
 } from './Components'
 import { POSTER_H, WIDE_H } from './components/Cards'
+import { SavedRowLists, warmRow } from './components/Rows'
 import css from './Home.module.css'
 
 export class BrowseArgs {
@@ -176,7 +179,7 @@ function HeroText(p: { card: Card; showService: boolean; compact: boolean; style
   const plotLines = titleLines > 1 ? (compact ? 1 : 2) : compact ? 2 : 3
   return (
     <div className={css.text + (compact ? ' ' + css.compact : '')} style={p.style} data-testid="hero-text" data-key={card.key}>
-      <div className={'text-labelSmall ' + css.eyebrow}>{eyebrow}</div>
+      <div className={'text-labelSmall lines ' + css.eyebrow}>{eyebrow}</div>
       <div className={css.gap6} />
       <TitleOrLogo title={card.title} logo={card.logo} textClass="text-displayMedium" color={Ink.Text} onLines={(n) => setLines((o) => (o.key === card.key && o.n === n ? o : { key: card.key, n }))} />
       <div className={css.gap6} />
@@ -191,9 +194,9 @@ function HeroText(p: { card: Card; showService: boolean; compact: boolean; style
       {card.plot != null ? (
         <>
           <div className={css.gap6} />
-          <div className={'text-bodyLarge ' + css.plot} style={{ WebkitLineClamp: plotLines, maxHeight: 'none' }} data-lines={plotLines}>
+          <Lines max={plotLines} className={'text-bodyLarge ' + css.plot} data-lines={plotLines}>
             {card.plot}
-          </div>
+          </Lines>
         </>
       ) : null}
     </div>
@@ -229,7 +232,7 @@ export function HomeScreen(p: {
   // Read only where it is shown (FocusedHero): moving along a row does not rebuild this screen or its rows.
   // The tile itself ("rowId/key") is only looked at when focus comes back or the rows are rebuilt, so it is
   // not state; the row it is in is, and changes only when the remote moves to another row.
-  const perPage = useMemo(() => ({ focused: new MutableStateFlow<Card | null>(null), lastId: [null] as (string | null)[] }), [page])
+  const perPage = useMemo(() => ({ focused: new MutableStateFlow<Card | null>(null), lastId: [null] as (string | null)[], rowAt: new Map<string, number>(), rowLists: new Map<string, LazyListState>() }), [page])
   const { focused, lastId } = perPage
   const first = useFocusRequester()
   // The row below the screen and the one that just left above are kept ready: moving down or back up
@@ -295,6 +298,20 @@ export function HomeScreen(p: {
     [loaded, page],
   )
 
+  const heroAhead = useConst(() => [null] as (Scope | null)[])
+  // The rows below and above the one you are on: their pictures are fetched before they come on screen, not
+  // as they do. Above too: those were shown before, but memory lets go of them while you are further down.
+  // (LocalLook.current.wideFocus: the wide look is the only look here, see the memory "no look settings".)
+  const widen = true
+  // Where each row stands (the tile you were on in it), by row id. remember(kind, service): per page.
+  const rowAt = perPage.rowAt
+  useEffect(() => {
+    const l = rows
+    if (l == null) return
+    const i = l.findIndex((r) => r.id === lastRow)
+    for (let j = Math.max(i - 2, 0); j <= Math.min(i + 3, l.length - 1); j++) if (j !== i) warmRow(l[j], widen, rowAt.get(l[j].id) ?? 0)
+  }, [rows, lastRow]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // The page colour, for the rows to fade the tile left of their ring into (LocalPageTint): set straight
   // on the rows' box as CSS variables, so a new colour does not rebuild the rows.
   const pageTint = useConst(() => new MutableStateFlow<string>(Ink.Bg))
@@ -326,19 +343,29 @@ export function HomeScreen(p: {
         row={row}
         testId={'row-' + row.id}
         onFocus={(card) => {
-          if (card != null) focused.value = card
+          const at = card != null ? row.cards.findIndex((x) => x.key === card.key) : -1
+          if (card != null) {
+            focused.value = card
+            rowAt.set(row.id, Math.max(at, 0))
+          }
           // Its description and picture, and those of the next few, just before they show.
           if (card != null) {
-            const at = row.cards.findIndex((x) => x.key === card.key)
             const next = at < 0 ? [] : row.cards.slice(at, at + 4)
             c.prefetch.want(next.map((n) => n.key))
             // Their big picture and logo into the image cache, so they are there when you stop.
-            for (const n of next) {
-              const big = n.backdrop ?? n.poster
-              if (big != null) preload(big)
-              // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-              if (n.logo != null && n.logo.trim() !== '') preload(sized(n.logo, 'original')!)
-            }
+            // Not while the ring is still running along the row: these are the largest
+            // pictures there are, and decoding one for every tile passed kept the tiles'
+            // own pictures waiting.
+            heroAhead[0]?.cancel()
+            heroAhead[0] = scope.launch(async (s) => {
+              await s.delay(120)
+              for (const n of next) {
+                const big = n.backdrop ?? n.poster
+                if (big != null) preload(big)
+                // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+                if (n.logo != null && n.logo.trim() !== '') preload(sized(n.logo, 'original')!)
+              }
+            })
           }
         }}
         // "Continue watching" carries on right away; every other tile opens its page.
@@ -364,6 +391,7 @@ export function HomeScreen(p: {
           <div className={'text-titleLarge ' + css.nothing}>{t('nothing_yet')}</div>
         ) : (
           <WithPivot pivot={ROW_TITLE_H + ROW_PAD_TOP}>
+            <SavedRowLists.Provider value={perPage.rowLists}>
             <LazyColumn
               className={css.fill}
               state={listState}
@@ -376,6 +404,7 @@ export function HomeScreen(p: {
             >
               {render}
             </LazyColumn>
+            </SavedRowLists.Provider>
           </WithPivot>
         )}
       </div>

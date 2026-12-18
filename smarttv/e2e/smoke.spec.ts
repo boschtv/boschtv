@@ -41,6 +41,9 @@ test('opens from file:// and the remote moves over the tiles', async ({ page }) 
   // The app's own font is in use, loaded from the build's own files.
   const geist = await page.evaluate(() => document.fonts.check("600 30px 'Geist 600'"))
   expect(geist).toBe(true)
+  // The star before a rating is not in Geist: it comes from the app's own small symbols font, not from the TV's.
+  const symbols = await page.evaluate(() => document.fonts.load('30px Symbols', '★').then((faces) => faces.length))
+  expect(symbols).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })
 

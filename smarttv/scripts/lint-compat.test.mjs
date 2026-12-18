@@ -38,6 +38,8 @@ describe('CSS', () => {
     ['.a { position: -webkit-sticky }', 'css-sticky'],
     ['.a { backdrop-filter: blur(4px) }', 'css-backdrop-filter'],
     ['.a { -webkit-backdrop-filter: blur(4px) }', 'css-backdrop-filter'],
+    ['.a { -webkit-line-clamp: 3 }', 'css-line-clamp'],
+    ['.a { line-clamp: 2 }', 'css-line-clamp'],
     ['@container (min-width: 10px) { .a { color: red } }', 'css-container'],
     ['@layer base { .a { color: red } }', 'css-layer'],
     ['.a { color: rgb(1 2 3 / 0.5) }', 'css-color-space-syntax'],
@@ -72,7 +74,7 @@ describe('CSS', () => {
     expect(css('.a { height: 100vh; width: 50vw }')).toEqual([])
     expect(css('.grid { color: red } .gap { color: red } .clamp { color: red }')).toEqual([])
     expect(css('.a:not(.b):hover:focus { color: red }')).toEqual([])
-    expect(css('.a { -webkit-line-clamp: 2 }')).toEqual([])
+    expect(css('.line-clamp { color: red } .a { -webkit-box-orient: vertical }')).toEqual([])
   })
 
   it('ignores comments, strings and url()', () => {
@@ -165,6 +167,9 @@ describe('TypeScript source', () => {
     ['const a = BigInt(1)', 'bigint'],
     ['const a = 123n', 'bigint'],
     ['const a = 0xFFn', 'bigint'],
+    ['const st = { WebkitLineClamp: 3 }', 'line-clamp'],
+    ['el.style.webkitLineClamp = "2"', 'line-clamp'],
+    ['const st = { lineClamp: 3 }', 'line-clamp'],
     ['s.toLocaleLowerCase()', 'to-locale-case'],
     ["s.toLocaleUpperCase('tr')", 'to-locale-case'],
   ])('finds %s', (text, rule) => {

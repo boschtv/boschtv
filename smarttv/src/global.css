@@ -21,7 +21,8 @@ body {
   color: #f2f5fc;
   font-weight: 400;
   font-size: 14sp;
-  line-height: 1.25;
+  /* A line of text is as tall as its font, as on Android. See "Text: the height of a line" in PORTING.md. */
+  line-height: normal;
   -webkit-font-smoothing: antialiased;
   -webkit-user-select: none;
   user-select: none;

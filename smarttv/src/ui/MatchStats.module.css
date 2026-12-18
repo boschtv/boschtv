@@ -61,11 +61,7 @@
 
 .teamName {
   color: var(--ink-text);
-  text-align: center;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  text-align: center; /* cut after 2 lines in the markup (kit/Lines) */
 }
 
 .middle {
@@ -151,7 +147,8 @@
   padding-top: 14dp;
 }
 
-/* StatRow: the numbers on a line (80 dp each side, the label between), a 4 dp bar below split by share. */
+/* StatRow: the numbers on a line (80 dp each side, the label between), a 4 dp bar below split by share.
+   The values are titleSmall, the label bodySmall: Android's own styles (Roboto), from the theme classes. */
 .statRow {
   width: 100%;
 }
@@ -165,11 +162,6 @@
 .statHome {
   width: 80dp;
   flex-shrink: 0;
-  font-family: var(--font);
-  font-size: 14sp;
-  line-height: 20sp;
-  font-weight: 500;
-  letter-spacing: 0.1sp;
   color: var(--ink-text);
 }
 
@@ -177,11 +169,6 @@
   width: 80dp;
   flex-shrink: 0;
   text-align: right;
-  font-family: var(--font);
-  font-size: 14sp;
-  line-height: 20sp;
-  font-weight: 500;
-  letter-spacing: 0.1sp;
   color: var(--ink-text);
 }
 
@@ -189,11 +176,6 @@
   flex: 1 1 0;
   min-width: 0;
   text-align: center;
-  font-family: var(--font);
-  font-size: 12sp;
-  line-height: 16sp;
-  font-weight: 400;
-  letter-spacing: 0.4sp;
   color: var(--ink-soft);
 }
 

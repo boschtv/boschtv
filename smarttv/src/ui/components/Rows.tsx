@@ -7,15 +7,16 @@
  * ring, the fade beside it and the pictures ahead are set from the focus engine's callbacks, directly on
  * their elements; the CSS transitions carry the Kotlin animations.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../../kit/focus/engine'
 import { useConst, useLatest } from '../../kit/hooks'
-import { preload, seenAhead } from '../../kit/Image'
 import { LazyRow, type ListInfo } from '../../kit/lazy/LazyList'
+import { LazyListState } from '../../kit/lazy/LazyListState'
 import { DP } from '../../kit/stage'
 import { t } from '../Texts'
 import css from '../Components.module.css'
-import { EDGE, railEdge, rememberAheadListState, sized, Tile, WithPivot } from './Basics'
+import { EDGE, railEdge, rememberAheadListState, sized, Tile, useContainer, WithPivot } from './Basics'
+import type { AppContainer } from '../../App'
 import {
   FOCUS_WIDE_W,
   POSTER_H,
@@ -25,6 +26,7 @@ import {
   RANK_W,
   RankNumeral,
   ServiceCard,
+  Warm,
   warmWide,
   wideArtUrls,
   WideCard,
@@ -52,6 +54,8 @@ export const LOOP_ROUNDS = 2000
 
 /** How many tiles ahead of the selection a row fetches pictures for. */
 export const AHEAD = 12
+/** And how many behind it, for going back left. */
+export const BEHIND = 5
 
 /** Where the remote is in a row with one fixed ring ([RingRow]). */
 export class RingRowState {
@@ -93,6 +97,24 @@ export class RingRowState {
     return !!r && r.nodes.some((n) => n.attached)
   }
 
+  /**
+   * Whether the tile at [pos] is built and on screen inside [box] (the row). Compose builds only the tiles
+   * on screen when a row comes back into the list (its cache window fills only as the row scrolls), so a
+   * row that comes back slid along (its LazyRow scroll is saved, its RingRowState is not: `remember`) has
+   * no tile 0 to land on and the remote goes to the nearest tile instead. Once the remote has been in the
+   * row, its tile is the one under the ring, always on screen.
+   */
+  entryShown(box: { left: number; right: number } | null): boolean {
+    const r = this.requesters.get(this.pos)
+    if (!r) return false
+    return r.nodes.some((n) => {
+      if (!n.attached) return false
+      if (!box) return true
+      const at = n.rect()
+      return at != null && at.right > box.left + 1 && at.left < box.right - 1
+    })
+  }
+
   private prune(keep: number): void {
     this.requesters.forEach((r, k) => {
       if (Math.abs(k - keep) > 100 && !r.nodes.some((n) => n.attached)) this.requesters.delete(k)
@@ -114,6 +136,12 @@ export function ringTarget(loops: boolean, pos: number, count: number, tileW: nu
   const slid = Math.max(0, Math.min(maxScroll, needed))
   return { x: EDGE + needed - slid, slid }
 }
+
+/**
+ * The saved scroll of each row of a list of rows (Compose's SaveableStateHolder in a LazyColumn: what a
+ * row's `rememberSaveable` state was when it left the list). Given by the screen, one per page.
+ */
+export const SavedRowLists = createContext<Map<string, LazyListState> | null>(null)
 
 export interface RingRowProps {
   count: number
@@ -256,7 +284,23 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // A fresh ring for a row that changes shape (Kotlin: key(loops, cycle)).
   const ring = useMemo(() => new RingRowState(), [loops, cycle]) // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useLatest<RowContext>({ props: p, ring })
-  const list = rememberAheadListState(wide ? 520 : 400, 270)
+  // The gallery and component tests draw rows without an app behind them.
+  const prefetch = (useContainer() as AppContainer | undefined)?.prefetch ?? null
+  // Compose's rememberLazyListState is saveable: a row that leaves the list and comes back (Home's
+  // LazyColumn keeps each item's saved state by its key) is slid along as far as before. Its ring is not
+  // (RingRowState is a plain `remember`).
+  const own = rememberAheadListState(wide ? 520 : 400, 270)
+  const saved = useContext(SavedRowLists)
+  const savedKey = row.id + '/' + loops + '/' + cycle
+  const list = useMemo(() => {
+    if (!saved) return own
+    let s = saved.get(savedKey)
+    if (!s) {
+      s = new LazyListState(0, own.ahead, own.behind)
+      saved.set(savedKey, s)
+    }
+    return s
+  }, [saved, savedKey, own])
 
   // The restore requester follows the selected tile without rebuilding it.
   useEffect(() => {
@@ -296,10 +340,22 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
       const s = ctx.current.ring
       s.viewport = info.viewport / DP
       if (info.focused < 0) s.focused = false
-      fetchAhead(s, row, wide, widen, listEl.current)
+      fetchAhead(s, row, wide, widen, loops, listEl.current, prefetch)
     },
-    [ctx, row, wide, widen],
+    [ctx, row, wide, widen, loops, prefetch],
   )
+  // The wide look: which wide picture each tile of the row has is looked up as soon as the row is there, so
+  // it is known long before the ring gets to it.
+  useEffect(() => {
+    if (widen && prefetch) row.cards.forEach((it) => { if (it.keyArt == null) prefetch.needArt(it.key) })
+  }, [widen, prefetch, row.cards])
+  // Kotlin's LaunchedEffect(ring.pos, ring.focused, filled): run again when TMDB filled a title in.
+  useEffect(() => {
+    if (!widen || !prefetch) return
+    return prefetch.filled.subscribe(() => fetchAhead(ring, row, wide, widen, loops, listEl.current, prefetch))
+  }, [widen, prefetch, ring, row, wide, loops])
+  // Kotlin's DisposableEffect(ring) { onDispose { WideWarm.release(ring) } }.
+  useEffect(() => (widen ? () => WideWarm.release(ring) : undefined), [widen, ring])
   const listEl = useRef<HTMLDivElement | null>(null)
   const onFocusLeft = useCallback(() => {
     const s = ctx.current.ring
@@ -308,7 +364,13 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   }, [ctx])
 
   // Coming into the row from above or below lands on the tile it was last on.
-  const focus = useMemo<FocusProps>(() => ({ enter: () => (ring.enterHeld ? ring.requesterFor(ring.pos) : undefined) }), [ring])
+  const focus = useMemo<FocusProps>(() => ({
+    enter: () => {
+      const el = listEl.current
+      const box = el ? el.getBoundingClientRect() : null
+      return ring.entryShown(box) ? ring.requesterFor(ring.pos) : undefined
+    },
+  }), [ring])
 
   const renderItem = useCallback(
     (idx: number) => <Slot idx={idx} n={n} ctx={ctx} loops={loops} showNew={showNew} widen={widen} more={more} />,
@@ -318,7 +380,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   return (
     <div className={css.cardRow} data-testid={p.testId} data-row={row.id}>
       <div className={css.rowTitle}>
-        <span className={css.rowTitleText}>{row.title}</span>
+        <span className={'text-titleLarge ' + css.rowTitleText}>{row.title}</span>
       </div>
       <RingRow count={cycle} loops={loops} tileW={tileW} tileH={tileH} top={ROW_PAD_TOP} framed={framed} inset={top ? RANK_INSET : 0} ringW={widen ? FOCUS_WIDE_W : tileW} state={ring}>
         {/* The poster of a Top 10 tile stops at the ring; its numeral stands left of it. */}
@@ -400,33 +462,82 @@ function pointAt(target: FocusRequester, source: FocusRequester): void {
  * The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles whose
  * pictures are only asked for when they come on screen. The wide look: the wide pictures around the ring
  * are decoded too, so a tile is wide with its picture the moment the ring reaches it.
+ * (Kotlin also readies the glow's colour here when `Look.glow` is on; it is off (Prefs.kt's Look default)
+ * and has no setting, so that line is left out.)
  */
-function fetchAhead(ring: RingRowState, row: HomeRow, wide: boolean, widen: boolean, el: HTMLElement | null): void {
+export function fetchAhead(
+  ring: RingRowState, row: HomeRow, wide: boolean, widen: boolean, loops: boolean, el: HTMLElement | null,
+  prefetch: { readonly filled: { readonly value: ReadonlyMap<string, Card> }; needArt(key: string, soon?: boolean): void } | null = null,
+): void {
   const cards = row.cards
   if (cards.length === 0) return
   const n = cards.length
-  const cardAt = (step: number): Card => cards[(((ring.pos + step) % n) + n) % n]
+  const filled = widen && prefetch ? prefetch.filled.value : null
+  const cardAt = (step: number): Card => {
+    const c0 = cards[floorMod(ring.pos + step, n)]
+    const f = filled ? filled.get(c0.key) : undefined
+    if (!f) return c0
+    return f.poster == null || f.poster.trim() === '' ? f.copy({ poster: c0.poster }) : f
+  }
+  // The wide look: the wide pictures around the ring decoded in memory, so a tile is wide with its
+  // picture the moment the ring reaches it. In the rows above and below too, where the ring would land.
   if (widen) {
-    const from = ring.focused ? -2 : 0
+    const need: string[] = []
+    // Behind the ring too: going back left, those tiles turn wide again.
+    const from = ring.focused ? -BEHIND : 0
     const to = ring.focused ? 8 : 1
     for (let step = from; step <= to; step++) {
-      const urls = wideArtUrls(cardAt(step))
+      const c = cardAt(step)
+      if (c.keyArt == null && prefetch) prefetch.needArt(c.key, true)
+      const urls = wideArtUrls(c)
       if (!urls) continue
-      // A built tile gets its wide pictures in place; one further on into the cache.
+      need.push(urls[0])
+      if (urls[1]) need.push(urls[1])
+      // A built tile gets its wide pictures in place (Kotlin's rememberWideArt reads them from memory).
       const tile = el ? el.querySelector('[data-index="' + (ring.pos + step) + '"]') : null
       if (tile) warmWide(tile)
-      else {
-        WideWarm.warm(urls[0])
-        if (urls[1]) WideWarm.warm(urls[1])
-      }
     }
+    // Held by the row, so they are still there when the ring gets to them (see WideWarm).
+    WideWarm.hold(ring, need)
   }
   if (!ring.focused) return
-  for (let step = 1; step <= AHEAD; step++) {
+  // Left of the ring as well as right of it: memory lets go of the tiles you passed a while ago, and
+  // going back left they came on screen empty.
+  for (let step = -BEHIND; step <= AHEAD; step++) {
+    if (step === 0) continue
+    // A row with ends does not go round: nothing past its first or last tile.
+    if (!loops && (ring.pos + step < 0 || ring.pos + step >= n)) continue
     const c = cardAt(step)
     const url = wide ? c.wideImage ?? c.backdrop ?? c.poster : c.poster
-    const data = sized(url, wide ? 'w500' : 'w342')
-    if (data && seenAhead(data)) preload(data)
+    Warm.picture(sized(url, wide ? 'w500' : 'w342'))
+  }
+}
+
+/** Kotlin's `Math.floorMod`. */
+function floorMod(a: number, n: number): number {
+  return ((a % n) + n) % n
+}
+
+/**
+ * The pictures of a row that is about to come on screen, into memory before it does: as many as fit across
+ * the screen from the tile the row stands on ([from]: where you left it, the first one in a row not been to),
+ * and ([widen]) the wide picture of that tile, which the ring lands on.
+ */
+export function warmRow(row: HomeRow, widen: boolean, from: number = 0): void {
+  const n = row.cards.length
+  if (n === 0) return
+  const wide = row.style === RowStyle.WIDE
+  // One before it too: the tile left of the ring is still half in view.
+  for (let step = -1; step < Math.min(n - 1, wide ? 5 : 8); step++) {
+    const c = row.cards[floorMod(from + step, n)]
+    Warm.picture(sized(wide ? c.wideImage ?? c.backdrop ?? c.poster : c.poster, wide ? 'w500' : 'w342'))
+  }
+  if (widen && row.style === RowStyle.POSTER) {
+    const urls = wideArtUrls(row.cards[floorMod(from, n)])
+    if (urls) {
+      WideWarm.warm(urls[0])
+      if (urls[1]) WideWarm.warm(urls[1])
+    }
   }
 }
 

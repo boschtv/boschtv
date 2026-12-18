@@ -15,11 +15,12 @@ var urlLib = require('url')
 
 var PASS_UP = ['range', 'accept', 'accept-language', 'content-type', 'authorization', 'api-key', 'if-none-match', 'if-modified-since']
 var PASS_DOWN = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control']
+// The headers are named one by one: a 2018 TV's browser does not know `*` here and would show the page none.
 var CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
   'access-control-allow-methods': 'GET, POST, HEAD, OPTIONS',
-  'access-control-expose-headers': '*',
+  'access-control-expose-headers': PASS_DOWN.concat(['x-relay-error']).join(', '),
 }
 
 function copy(from) {
@@ -88,10 +89,16 @@ function createHandler(getToken, allowLocal) {
         }
         res.writeHead(answer.statusCode || 502, out)
         answer.pipe(res)
-      },
+      }
     )
     upstream.on('error', function (e) {
-      if (!res.headersSent) res.writeHead(502, CORS)
+      // The provider could not be reached at all. Marked, so the page does not take this 502 for an
+      // answer of the provider's own (src/platform/directFirst.ts).
+      if (!res.headersSent) {
+        var failed = copy(CORS)
+        failed['x-relay-error'] = '1'
+        res.writeHead(502, failed)
+      }
       res.end(String(e && e.message))
     })
     // The page stopped listening (a seek, a closed screen): stop the download too.

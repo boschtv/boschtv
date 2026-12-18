@@ -30,13 +30,37 @@ function isAbort(e: unknown): boolean {
   return !!e && (e as { name?: string }).name === 'AbortError'
 }
 
+/**
+ * The way around says it could not reach the host at all (the relay's own 502, which it marks). That is
+ * not an answer of the provider's: the caller gets a failed call, as it would from a TV that may call
+ * the host directly, and the app says "Failed to connect to ..." and not "Server returned error 502".
+ */
+export function hostDidNotAnswer(answer: Response): boolean {
+  return answer.status === 502 && answer.headers.get('x-relay-error') === '1'
+}
+
+/** The answer is not going to be read: let its connection go. */
+function drop(answer: Response): void {
+  try {
+    const body = answer.body
+    if (body) void body.cancel().catch(() => undefined)
+  } catch (_ignored) {
+    // Already read, or a browser without streams.
+  }
+}
+
 export function directFirst(o: DirectFirstOptions): Fetcher {
   // Hosts the TV did not let the page call directly. A host that answered directly once is not asked about again.
   const blocked = new Set<string>()
   return async (address, init) => {
     const origin = originOf(address)
     const mayGoAround = origin !== '' && (o.canGoAround ? o.canGoAround(address, init) : true)
-    if (mayGoAround && blocked.has(origin)) return o.around(address, init)
+    if (mayGoAround && blocked.has(origin)) {
+      const answer = await o.around(address, init)
+      if (!hostDidNotAnswer(answer)) return answer
+      drop(answer)
+      throw new TypeError('Failed to fetch')
+    }
     try {
       return await o.direct(address, init)
     } catch (e) {
@@ -49,7 +73,12 @@ export function directFirst(o: DirectFirstOptions): Fetcher {
         // The way around is not there either: the caller sees the error of the direct call.
         throw e
       }
-      // A 502 from the relay means the host itself did not answer: then the direct call was not what failed.
+      // The relay could not reach the host either: the host is down, the TV did not block anything.
+      if (hostDidNotAnswer(answer)) {
+        drop(answer)
+        throw e
+      }
+      // A 502 without the relay's mark may be the provider's own, or a relay from before the mark: not remembered either.
       if (answer.status !== 502) blocked.add(origin)
       return answer
     }

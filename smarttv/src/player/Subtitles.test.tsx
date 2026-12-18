@@ -97,7 +97,7 @@ describe('Subtitles', () => {
     })
     // 10 s on the clock, the viewer moved the lines 2.5 s earlier: the file's 12.5 s, inside Line B.
     // (each line is drawn twice: the outline under the white letters)
-    expect(Array.from(host.querySelectorAll('[style*="text-shadow"]')).map((it) => it.textContent)).toEqual(['Line B'])
+    expect(Array.from(host.querySelectorAll('[style*="rgba(0, 0, 0, 0.9)"]')).map((it) => it.textContent)).toEqual(['Line B'])
     expect(host.querySelector('i')?.textContent).toBe('Line B')
     pos.ms = 20_000
     await act(async () => {

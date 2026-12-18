@@ -9,6 +9,7 @@
  */
 import { useState } from 'react'
 import { Activity } from '../kit/activity'
+import { withEmoji } from '../kit/Emoji'
 import { useLaunched } from '../kit/hooks'
 import { Key, type KeyEvent } from '../kit/keys'
 import { t } from '../ui/Texts'
@@ -143,7 +144,7 @@ function ClipScreen(p: { player: Engine; label: string; from: number; to: number
       <VideoSurface engine={player} className={css.video} />
       <div className={css.badge}>
         <span className={'text-labelMedium ' + css.replay}>{t('replay_badge')}</span>
-        <span className={'text-titleSmall ' + css.label}>{label}</span>
+        <span className={'text-titleSmall ' + css.label}>{withEmoji(label)}</span>
       </div>
       <span className={'text-labelLarge ' + css.keys}>{t('clip_keys_back')}</span>
       <div className={css.track}>

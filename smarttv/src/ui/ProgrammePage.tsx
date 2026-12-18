@@ -21,6 +21,7 @@ import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { LazyRow } from '../kit/lazy/LazyList'
+import { Lines } from '../kit/Lines'
 import { orNull } from '../kit/scope'
 import { LiveBadge } from '../player/LiveActivity'
 import { Playback } from '../player/Playback'
@@ -160,9 +161,9 @@ export function ProgrammePage(p: {
           {live ? <LiveBadge className={css.gapRight8} /> : null}
           <span className={'text-labelSmall ' + css.eyebrow}>{(channel.name + ' · ' + dayTime(a.start) + ' – ' + hm(a.stop)).toUpperCase()}</span>
         </div>
-        <div className={'text-displayMedium ' + css.title} style={{ WebkitLineClamp: others.length === 0 ? 2 : 1 }} data-testid="programme-title">
+        <Lines max={others.length === 0 ? 2 : 1} className={'text-displayMedium ' + css.title} data-testid="programme-title">
           {a.title}
-        </div>
+        </Lines>
         <MetaLine
           parts={[
             a.episode,
@@ -174,9 +175,9 @@ export function ProgrammePage(p: {
           ]}
         />
         {plot != null ? (
-          <div className={'text-bodyLarge ' + css.plot} style={{ WebkitLineClamp: descLines }}>
+          <Lines max={descLines} className={'text-bodyLarge ' + css.plot}>
             {plot}
-          </div>
+          </Lines>
         ) : null}
         {/* Lined up by their tops: a round button keeps room for its caption underneath, which centring would
             count and so lift the circles above the main button. */}

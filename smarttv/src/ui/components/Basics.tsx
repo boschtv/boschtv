@@ -4,6 +4,7 @@
  *
  * Focus is styled in CSS (`[data-focused]`), so a step of the remote re-renders none of these.
  */
+import { withEmoji } from '../../kit/Emoji'
 import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
 import { App, type AppContainer } from '../../App'
 import { Cancel, type FocusProps, type FocusRequester } from '../../kit/focus/engine'
@@ -15,6 +16,7 @@ import { LocalBringIntoViewSpec } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { useConst } from '../../kit/hooks'
 import { DP } from '../../kit/stage'
+import { Lines } from '../../kit/Lines'
 import { SymIcon, type Sym } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
@@ -308,11 +310,11 @@ export function ChoiceRow(p: {
         </>
       ) : null}
       <div className={css.choiceText}>
-        <div className={css.choiceLabel + ' ' + css.oneLine}>{p.text}</div>
+        <div className={'text-bodyMedium ' + css.choiceLabel + ' ' + css.oneLine}>{withEmoji(p.text)}</div>
         {/* What it is underneath, smaller: "1080p · HEVC · 3.1 Mbps". */}
-        {hasDetail ? <div className={css.choiceDetail + ' ' + css.oneLine}>{p.detail}</div> : null}
+        {hasDetail ? <div className={'text-bodyMedium ' + css.choiceDetail + ' ' + css.oneLine}>{p.detail}</div> : null}
       </div>
-      {p.value && p.value.trim() !== '' ? <div className={css.chip + ' ' + css.oneLine}>{p.value}</div> : null}
+      {p.value && p.value.trim() !== '' ? <div className={'text-labelMedium ' + css.chip + ' ' + css.oneLine}>{p.value}</div> : null}
       {p.toggle != null ? (
         <PanelSwitch on={p.toggle} />
       ) : p.selected ? (
@@ -342,8 +344,12 @@ export function PanelHeader(p: { title: string; subtitle?: string | null; line?:
   return (
     <div className={css.panelHeader}>
       <div className={css.panelHeaderText}>
-        <div className={css.panelTitle}>{p.title}</div>
-        {p.subtitle && p.subtitle.trim() !== '' ? <div className={css.panelSubtitle}>{p.subtitle}</div> : null}
+        <Lines max={2} className={css.panelTitle}>
+          {p.title}
+        </Lines>
+        {p.subtitle && p.subtitle.trim() !== '' ? <Lines max={2} className={css.panelSubtitle}>
+            {p.subtitle}
+          </Lines> : null}
       </div>
       {p.line !== false ? <div className={css.panelLine} /> : null}
     </div>
@@ -377,7 +383,9 @@ export function Art(p: { url: string | null | undefined; title: string; scale?: 
 function ArtText(p: { title: string; className?: string }): JSX.Element {
   return (
     <div className={css.artText + (p.className ? ' ' + p.className : '')}>
-      <span className={'text-labelLarge ' + css.clamp3}>{p.title}</span>
+      <Lines max={3} className={'text-labelLarge'}>
+        {p.title}
+      </Lines>
     </div>
   )
 }

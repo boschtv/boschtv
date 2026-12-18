@@ -28,7 +28,10 @@ if (existsSync(here + 'scripts/gen.mjs')) {
 
 for (const platform of platforms) {
   console.log(`\n== ${platform} ==`)
-  const build = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], {
+  // Vite lets one build run per project and stops a second one. A build into a folder of its own (OUT_DIR) shares
+  // nothing with another, and several of those do run at once (test runs side by side), so it skips that check.
+  const args = ['node_modules/vite/bin/vite.js', 'build'].concat(process.env.OUT_DIR ? ['--bypass-lock'] : [])
+  const build = spawnSync(process.execPath, args, {
     cwd: here,
     stdio: 'inherit',
     env: { ...process.env, PLATFORM: platform },

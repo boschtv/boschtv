@@ -29,10 +29,12 @@ import { EventState, MomentKind, Sport } from '../data/sport/Model'
 import { Activity } from '../kit/activity'
 import { AnimatedVisibility } from '../kit/anim'
 import { firstOrNull } from '../kit/collections'
+import { Lines } from '../kit/Lines'
 import { MutableStateFlow } from '../kit/flow'
-import { LONG_PRESS_MS } from '../kit/focus/engine'
+import { LONG_PRESS_MS, focusEngine } from '../kit/focus/engine'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useFlow, useLaunched, useProduce } from '../kit/hooks'
+import { preloadEmoji, withEmoji } from '../kit/Emoji'
 import { Image } from '../kit/Image'
 import { Key, digitOf, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
@@ -250,6 +252,8 @@ export class LiveActivity extends Activity<LiveIntent> {
   override onCreate(): void {
     const player = this.session.player
     player.volume = 1
+    // The goal and card pictures of the sport parts, in the cache before a note or a moment shows them.
+    preloadEmoji(['⚽', '🟨', '🟥'])
     keepScreenOnWhilePlaying(this, player)
     this.setContent(() => <LiveScreen a={this} />)
     const wanted = this.intent.channel ? this.intent.channel : null
@@ -1048,7 +1052,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       ) : null}
       {problem !== null ? (
         <div className={css.center}>
-          <div className={'text-headlineMedium ' + css.problem} data-testid="live-problem">
+          <div className={'text-headlineMedium lines ' + css.problem} data-testid="live-problem">
             {problem}
           </div>
         </div>
@@ -1239,6 +1243,12 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
     await sc.delay(80)
     play.requestFocus()
   }, [])
+  // The button the remote was on went away ("Start over" once watching from the start): Android's
+  // Compose gives the remote to the bar's first button, Play (reference emulator, shots/live-player
+  // k1-replay); the focus engine leaves it nowhere, so ask for it here.
+  useEffect(() => {
+    if (focusEngine.active === null) play.requestFocus()
+  }, [replay, behind])
   if (ch === null) return null
   const at = session.position()
   const pr = replay ?? firstOrNull(programmes, (it) => it.start <= at && it.stop > at) ?? firstOrNull(programmes)
@@ -1256,7 +1266,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
         </div>
         <div className={'text-headlineLarge ' + css.oneLine} data-testid="bar-title">{pr?.title ?? ch.name}</div>
         {sub.trim() !== '' ? <div className={'text-titleMedium ' + css.oneLine + ' ' + css.soft}>{sub}</div> : null}
-        {paused && pr?.description ? <div className={'text-bodyLarge ' + css.barDescription}>{pr.description}</div> : null}
+        {paused && pr?.description ? <Lines max={3} className={'text-bodyLarge ' + css.barDescription}>{pr.description}</Lines> : null}
       </div>
       <div className={css.barBottom}>
         <div className={css.barSeek}>
@@ -1545,18 +1555,18 @@ function InfoPanel(p: { s: LiveState; unknownKey: MutableStateFlow<string | null
       {/* The list itself holds the remote (focusRequester on the LazyColumn). */}
       <Focusable className={css.frame} focus={{ requester: first }} />
       <div className={css.infoLines}>
-        <div className={'text-labelLarge ' + css.accentSoft}>{[ch?.number !== undefined ? String(ch.number) : null, ch?.name].filter((it) => !!it).join('  ').toUpperCase()}</div>
+        <div className={'text-labelLarge ' + css.accentSoft + ' ' + css.spaces}>{[ch?.number !== undefined ? String(ch.number) : null, ch?.name].filter((it) => !!it).join('  ').toUpperCase()}</div>
         {pr !== null ? (
           <>
-            <div className={'text-headlineSmall'}>{pr.title}</div>
-            <div className={'text-titleSmall ' + css.soft}>
+            <div className={'text-headlineSmall lines'}>{pr.title}</div>
+            <div className={'text-titleSmall lines ' + css.soft + ' ' + css.spaces}>
               {[`${dayTime(pr.start)} – ${hm(pr.stop)}`, pr.episode, pr.subtitle, pr.categories?.split('|').join(', ') ?? null, pr.year !== null ? String(pr.year) : null]
                 .filter((it) => it !== null)
                 .join('  ·  ')}
             </div>
             {pr.image ? <GuideImage url={pr.image} wide width={640} className={css.infoImage} /> : null}
-            {pr.description !== null ? <div className={'text-bodyMedium ' + css.soft}>{pr.description}</div> : null}
-            {next !== undefined ? <div className={'text-titleSmall ' + css.muted}>{t('up_next', hm(next.start), next.title)}</div> : null}
+            {pr.description !== null ? <div className={'text-bodyMedium lines ' + css.soft}>{pr.description}</div> : null}
+            {next !== undefined ? <div className={'text-titleSmall lines ' + css.muted}>{t('up_next', hm(next.start), next.title)}</div> : null}
           </>
         ) : (
           <div className={'text-titleMedium ' + css.muted}>{t('no_guide_channel')}</div>
@@ -1599,7 +1609,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null }): 
   } else if (now !== undefined) {
     line = (
       <>
-        <div className={'text-titleLarge ' + css.oneLine} data-testid="banner-now">
+        <div className={'text-titleLarge ' + css.oneLine + ' ' + css.spaces} data-testid="banner-now">
           {`${hm(now.start)}  ${now.title}` + (now.subtitle !== null ? `  ·  ${now.subtitle}` : '')}
         </div>
         <ProgressLine p={now} className={css.half} />
@@ -1641,9 +1651,9 @@ function NoteCard(p: { n: LiveNote; left: boolean }): JSX.Element {
   const { n } = p
   return (
     <div className={css.note + ' ' + (p.left ? css.noteLeft : css.noteRight)} data-testid="live-note">
-      <div className={'text-titleSmall ' + css.oneLine}>{n.title}</div>
+      <div className={'text-titleSmall ' + css.oneLine}>{withEmoji(n.title)}</div>
       <div className={css.noteRow}>
-        <span className={'text-bodySmall ' + css.oneLine + ' ' + css.soft + ' ' + css.noteText}>{n.text}</span>
+        <span className={'text-bodySmall ' + css.oneLine + ' ' + css.soft + ' ' + css.noteText}>{withEmoji(n.text)}</span>
         {n.action !== null ? <span className={'text-labelSmall ' + css.ok}>OK</span> : null}
       </div>
     </div>
@@ -1655,7 +1665,7 @@ function ClipLoading(p: { label: string }): JSX.Element {
   return (
     <div className={css.clipLoading} data-testid="clip-loading">
       <div className={css.pulse} />
-      <span className={'text-titleMedium'}>{t('clip_fetching', p.label)}</span>
+      <span className={'text-titleMedium'}>{withEmoji(t('clip_fetching', p.label))}</span>
     </div>
   )
 }
@@ -1674,7 +1684,7 @@ function ClipBadge(p: { clip: Clip }): JSX.Element {
     <div className={css.clipBadge} data-testid="clip-badge">
       <div className={css.clipBadgeRow}>
         <span className={'text-labelMedium ' + css.replayBadge}>{t('replay_badge')}</span>
-        <span className={'text-titleMedium ' + css.oneLine}>{clip.label}</span>
+        <span className={'text-titleMedium ' + css.oneLine}>{withEmoji(clip.label)}</span>
       </div>
       <div className={css.clipBadgeTrack}>
         <div className={css.progressDone} style={{ width: f * 100 + '%' }} />
@@ -1754,7 +1764,7 @@ function ClipWindow(p: { show: ClipShow; size: ClipSize; onEnd: () => void; onPl
         {player !== null ? <VideoSurface engine={player} className={css.picture} /> : null}
         <div className={css.clipLabel + (full ? ' ' + css.clipLabelFull : '')}>
           <span className={'text-labelMedium ' + css.replaySmall}>{t('replay_badge')}</span>
-          <span className={'text-titleSmall ' + css.oneLine}>{label}</span>
+          <span className={'text-titleSmall ' + css.oneLine + ' ' + css.spaces}>{withEmoji(label)}</span>
         </div>
         <div className={css.clipTrack}>
           <div className={css.progressDone} style={{ width: progress * 100 + '%' }} />
@@ -1841,7 +1851,7 @@ function ChannelList(p: {
         ))}
       </VerticalScroll>
       <div className={css.channelsPane}>
-        {channels.length === 0 ? <div className={'text-titleMedium ' + css.muted + ' ' + css.noChannels}>{t(group === GROUP_FAVORITES ? 'no_favorites' : 'no_channels_list')}</div> : null}
+        {channels.length === 0 ? <div className={'text-titleMedium lines ' + css.muted + ' ' + css.noChannels}>{t(group === GROUP_FAVORITES ? 'no_favorites' : 'no_channels_list')}</div> : null}
         <LazyColumn
           state={listState}
           count={channels.length}
@@ -1923,14 +1933,14 @@ function Schedule(p: { ch: LiveChannel; onReplay: (ch: LiveChannel, p: Programme
         <div key={pr.start} className={css.scheduleRow} style={{ paddingTop: px(i === 0 ? 16 : 10) }}>
           <span className={'text-titleMedium ' + css.scheduleTime + ' ' + (i === 0 ? css.accentSoft : css.muted)}>{hm(pr.start)}</span>
           <div className={css.scheduleText}>
-            <div className={(i === 0 ? 'text-titleLarge ' : 'text-titleMedium ') + css.twoLines + ' ' + (i === 0 ? '' : css.soft)}>{pr.title}</div>
+            <Lines max={2} className={(i === 0 ? 'text-titleLarge ' : 'text-titleMedium ') + (i === 0 ? '' : css.soft)}>{pr.title}</Lines>
             {/* A title on more than once (a biathlon day, a series): which one each is. */}
             {twice !== null ? <div className={'text-titleSmall ' + css.muted + ' ' + css.oneLine}>{twice}</div> : null}
             {i === 0 ? (
               <>
                 {pr.subtitle !== null ? <div className={'text-titleSmall ' + css.soft + ' ' + css.oneLine}>{pr.subtitle}</div> : null}
                 <ProgressLine p={pr} className={css.scheduleProgress} />
-                {pr.description !== null ? <div className={'text-bodyMedium ' + css.muted + ' ' + css.threeLines}>{pr.description}</div> : null}
+                {pr.description !== null ? <Lines max={3} className={'text-bodyMedium ' + css.muted}>{pr.description}</Lines> : null}
                 <div className={css.scheduleButtons}>
                   {/* Channels with catch-up: start the current programme from its beginning.
                       Beside that wide button the actions fit only as a round one, as on a film's page. */}

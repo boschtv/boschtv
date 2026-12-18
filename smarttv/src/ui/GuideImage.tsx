@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { distinct, filterNotNull } from '../kit/collections'
 import { Image, type ContentScale } from '../kit/Image'
+import { Warm } from './components/Cards'
 
 export const GuideImages = {
   ziggo: /^(https?:\/\/[^/]*ziggogo\.tv\/image-service\/[^?]*_[a-z])_v\d+(_[a-z]{2}\.jpg)(\?.*)?$/,
@@ -24,6 +25,41 @@ export const GuideImages = {
     const m = GuideImages.ziggoAny.exec(url)
     return m !== null ? `${m[1]}?w=${width}` : url
   },
+
+  /** Wide versions the image service turned out not to have: not asked for again, each time their tile comes by. */
+  missing: new Set<string>(),
+  noSuch(url: string): void {
+    if (GuideImages.missing.size > 4000) GuideImages.missing.clear()
+    GuideImages.missing.add(url)
+  },
+
+  /** What to show for [url], best first: its wide version when [wide] (unless known not to be there), then the picture itself. */
+  choices(url: string | null | undefined, wide: boolean, width: number): string[] {
+    const w = wide ? GuideImages.wide(url, width) : null
+    return distinct(filterNotNull([w !== null && !GuideImages.missing.has(w) ? w : null, GuideImages.sized(url, width)]))
+  },
+
+  /** The picture a [GuideImage] with the same arguments shows, into memory before its tile is on screen. */
+  warm(url: string | null | undefined, wide: boolean, width: number): void {
+    const c = GuideImages.choices(url, wide, width)
+    const first = c[0]
+    if (first === undefined) return
+    Warm.picture(first, () => {
+      if (c.length > 1) {
+        if (GuideImages.notThere()) GuideImages.noSuch(first)
+        Warm.picture(c[1])
+      }
+    })
+  },
+
+  /**
+   * Kotlin: the server answered 404. A page is not told why a picture failed; a picture that fails while the
+   * TV is online is taken as not there. (A picture that timed out is then not asked for again either, until
+   * 4000 others are missing: the tile shows the picture itself instead of its wide version.)
+   */
+  notThere(): boolean {
+    return typeof navigator === 'undefined' || navigator.onLine !== false
+  },
 }
 
 /**
@@ -39,10 +75,7 @@ export function GuideImage(p: {
   contentDescription?: string | null
   contentScale?: ContentScale
 }): JSX.Element | null {
-  const choices = useMemo(
-    () => distinct(filterNotNull([p.wide ? GuideImages.wide(p.url, p.width) : null, GuideImages.sized(p.url, p.width)])),
-    [p.url, p.wide, p.width],
-  )
+  const choices = useMemo(() => GuideImages.choices(p.url, p.wide, p.width), [p.url, p.wide, p.width])
   const [at, setAt] = useState(0)
   useEffect(() => setAt(0), [choices])
   const model = choices[at]
@@ -54,7 +87,12 @@ export function GuideImage(p: {
       className={p.className}
       style={p.style}
       scale={p.contentScale ?? 'crop'}
-      onError={() => setAt((i) => (i < choices.length - 1 ? i + 1 : i))}
+      onError={() => {
+        if (at < choices.length - 1) {
+          if (GuideImages.notThere()) GuideImages.noSuch(model)
+          setAt(at + 1)
+        }
+      }}
     />
   )
 }

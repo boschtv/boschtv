@@ -37,8 +37,10 @@ test('the grid shows the films and the remote moves through them', async ({ page
   await page.waitForTimeout(1500)
   const first = await focusedBox(page)
   expect(first).not.toBeNull()
-  // A poster is 118 x 177 dp.
-  expect(first!.w).toBeCloseTo(236, -1)
+  // A poster is 177 dp high and as wide as its grid cell: Adaptive(118 dp) cells grow to share the row, and
+  // Modifier.size(118.dp, 177.dp) gives way to the cell's width (Browse.kt, Components.kt PosterCard).
+  expect(first!.w).toBeGreaterThanOrEqual(235)
+  expect(first!.w).toBeLessThan(300)
   expect(first!.h).toBeCloseTo(354, -1)
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(400)

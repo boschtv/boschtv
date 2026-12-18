@@ -90,6 +90,9 @@ const BASE: Record<number, Key> = {
   413: Key.MEDIA_STOP,
   417: Key.MEDIA_FAST_FORWARD,
   412: Key.MEDIA_REWIND,
+  // Next and previous track (a keyboard's media keys, a remote that sends the browser's own codes): the guide's day jump.
+  176: Key.MEDIA_NEXT,
+  177: Key.MEDIA_PREVIOUS,
   403: Key.PROG_RED,
   404: Key.PROG_GREEN,
   405: Key.PROG_YELLOW,

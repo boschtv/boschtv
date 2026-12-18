@@ -177,11 +177,11 @@ export function LiveSearchPanel(p: { onChannel: (ch: LiveChannel) => void; onAir
   const groupFocus: FocusProps = covered ? { enter: () => Cancel } : { exit: () => Cancel }
   const items: Array<{ key: string; size: number; content: () => ReactNode }> = []
   if (LiveSearch.words(text).reduce((n, it) => n + it.length, 0) < 2) {
-    items.push({ key: 'explain', size: 24, content: () => <div className={'text-titleMedium ' + css.muted}>{t('search_live_explain')}</div> })
+    items.push({ key: 'explain', size: 24, content: () => <div className={'text-titleMedium lines ' + css.muted}>{t('search_live_explain')}</div> })
   } else if (hits === null) {
     // nothing yet
   } else if (hits.isEmpty) {
-    items.push({ key: 'none', size: 28, content: () => <div className={'text-titleLarge ' + css.muted}>{t('nothing_found_for', text)}</div> })
+    items.push({ key: 'none', size: 28, content: () => <div className={'text-titleLarge lines ' + css.muted}>{t('nothing_found_for', text)}</div> })
   } else {
     for (const it of liveHits(hits, 40, p.onChannel, p.onAiring)) items.push({ ...it, size: it.key.startsWith('h:') ? 36 : 62 })
   }

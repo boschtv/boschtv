@@ -47,3 +47,35 @@
   position: relative;
   color: #fff;
 }
+
+/* Pieces the file styles (Subtitles.kt annotated): italic is slanted by the browser as Android does (the
+   font has no italic of its own); bold is Geist 700 (FontWeight.Bold). */
+.italic {
+  font-style: italic;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+/* The underline where Android draws it: the font's own bar ('post' table of geist.ttf: 0.1 em below the
+   line, 0.05 em thick), with the letters' shadow under it. A browser's own underline is thicker and
+   higher, and Chromium 53 cannot be told otherwise. The bar is a background of the piece: the piece's
+   background starts at the font's ascent (1.005 em) above the line; Chrome rounds that ascent, which put
+   the bar 1 px higher than Android's on the test film, hence 1.12 em and not 1.105 em. */
+.under {
+  text-decoration: none;
+  background-image: linear-gradient(#fff, #fff), linear-gradient(rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.9));
+  background-repeat: no-repeat;
+  background-size: 100% 0.05em, 100% 0.05em;
+  background-position: 0 1.12em, 0.06em 1.2em;
+}
+
+/* The same bar in the black copy, grown by half the outline (0.0275 em) above and below. */
+.underOutline {
+  text-decoration: none;
+  background-image: linear-gradient(#000, #000);
+  background-repeat: no-repeat;
+  background-size: 100% 0.105em;
+  background-position: 0 1.0925em;
+}

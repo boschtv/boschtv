@@ -349,6 +349,18 @@ export interface TrendEntity {
   titleKey: string
 }
 
+/**
+ * The film series a film is part of ("collection" at TMDB): its name, and its films in order of release
+ * as catalog keys, joined by commas. [id] 0: the film stands alone. [at]: when TMDB was asked.
+ */
+export interface CollectionEntity {
+  titleKey: string
+  id: number
+  name: string
+  parts: string
+  at: number
+}
+
 export interface EnrichTarget {
   key: string
   sourceId: number

@@ -289,6 +289,11 @@ export function createTizen(env: TizenEnv): Platform {
       // Streams go straight to AVPlay, which has no CORS rule: nothing to resolve.
       return new AvplayEngine()
     },
+
+    // Not yet: a Tizen web app would need a "web service application" next to it to listen for a phone.
+    // Samsung's papers leave it doubtful for a store app (src/setup/SetupServer.ts, "Samsung"), and
+    // nobody could try it on a Samsung TV, so the login screen shows no QR card here.
+    phoneSetup: null,
   }
   return platform
 }

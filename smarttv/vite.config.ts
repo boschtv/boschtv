@@ -8,6 +8,7 @@ import autoprefixer from 'autoprefixer'
 import { defineConfig } from 'vitest/config'
 import { devProxy } from './scripts/dev-proxy.mjs'
 import { dpUnits } from './scripts/postcss-dp.mjs'
+import { androidLines } from './scripts/postcss-lines.mjs'
 import { fontWeights } from './scripts/postcss-weight.mjs'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -67,7 +68,7 @@ export default defineConfig({
         return `${name}_${local}_${hash}`
       },
     },
-    postcss: { plugins: [fontWeights(), dpUnits(), autoprefixer()] },
+    postcss: { plugins: [fontWeights(), androidLines(), dpUnits(), autoprefixer()] },
   },
   build: {
     outDir,

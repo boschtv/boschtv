@@ -1,8 +1,18 @@
 /** Bench of the settings page. */
 import { useEffect } from 'react'
 import { useFocusRequester } from '../kit/focus/react'
+import type { PhoneSetup } from '../platform/Platform'
 import type { Benches } from '../workbench'
+import { PhoneSetupContext } from '../setup/PhoneSetupView'
 import { SettingsScreen } from './Settings'
+
+/** A phone-setup server that lives in the page (as Login.bench's), at a made-up address. */
+const fakePhone: PhoneSetup = {
+  async start() {
+    return 'http://192.168.1.23:8765'
+  },
+  stop() {},
+}
 
 function Bench(): JSX.Element {
   const focus = useFocusRequester()
@@ -15,4 +25,10 @@ function Bench(): JSX.Element {
 export const benches: Benches = {
   /** #bench/settings */
   settings: () => <Bench />,
+  /** #bench/settings-phone: the same, with a phone server (the QR card in Settings > Subtitles). */
+  'settings-phone': () => (
+    <PhoneSetupContext.Provider value={fakePhone}>
+      <Bench />
+    </PhoneSetupContext.Provider>
+  ),
 }

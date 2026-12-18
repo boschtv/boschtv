@@ -103,7 +103,9 @@ export class SnapshotStore {
       if (saved) {
         let rows: Record<string, object[]> | null = {}
         let from = saved.schema
-        let migrated = false
+        // The tables a step rewrote: only those are written again. A step that leaves a table as it was
+        // (a new table, as in 17 to 18) costs no rewrite of a big catalog on a slow TV.
+        const migrated = new Set<string>()
         if (from > this.opts.schema) {
           rows = null
           this.resetReason = `saved by a newer version (schema ${from})`
@@ -131,10 +133,10 @@ export class SnapshotStore {
             const next: Record<string, object[]> = {}
             Object.keys(rows).forEach((name) => {
               next[name] = step(name, rows![name])
+              if (next[name] !== rows![name]) migrated.add(name)
             })
             rows = next
             from++
-            migrated = true
           }
         }
         if (rows) {
@@ -142,11 +144,9 @@ export class SnapshotStore {
           for (const t of this.tables) {
             if (rows[t.name]) t.restore(rows[t.name])
           }
-          if (migrated) {
-            // Written again in the new layout.
-            this.manifest.schema = this.opts.schema
-            this.tables.forEach((t) => this.mark(t.name, null))
-          }
+          // Written again in the new layout. The manifest says the new schema with the next save; until
+          // then the old snapshot is read through the same steps again.
+          this.tables.forEach((t) => { if (migrated.has(t.name)) this.mark(t.name, null) })
         } else {
           // The old snapshot is not usable: start empty (and clear it on disk with the first save).
           this.manifest = { schema: this.opts.schema, tables: {} }

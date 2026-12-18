@@ -44,3 +44,9 @@ describe('VIDAA shell', () => {
     expect(await createVidaa(env()).device()).toEqual({ model: 'VIDAA TV', os: 'VIDAA 4.0', uhd: false, hdr: false })
   })
 })
+
+describe('VIDAA phone setup', () => {
+  it('has none: a hosted page cannot listen for a phone, so the login screen shows no QR card', () => {
+    expect(createVidaa(env()).phoneSetup).toBeNull()
+  })
+})

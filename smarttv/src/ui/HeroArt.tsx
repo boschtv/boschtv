@@ -4,6 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Image } from '../kit/Image'
+import { Lines, lineTops } from '../kit/Lines'
 import { now } from '../kit/keys'
 import { sized } from './components/Basics'
 import { Ink } from './Theme'
@@ -51,8 +52,9 @@ export function TitleOrLogo(p: { title: string; logo: string | null | undefined;
     }
     const el = text.current
     if (!el) return
-    const line = parseFloat(getComputedStyle(el).lineHeight) || 1
-    onLines.current?.(Math.max(1, Math.round(el.scrollHeight / line)))
+    // Kotlin's `it.lineCount`: the lines the text is drawn on (at most maxLines), counted from where its
+    // letters lie, not from a line height (a line of one is `line-height: normal`, which is no number).
+    onLines.current?.(Math.max(1, Math.min(p.maxLines ?? 2, drawnLines(el))))
   })
   if (p.logo == null && !waited) return <div className={css.logoBox} />
   if (url != null && useLogo) {
@@ -77,12 +79,25 @@ export function TitleOrLogo(p: { title: string; logo: string | null | undefined;
     )
   }
   const lines = p.maxLines ?? 2
-  const style: CSSProperties = { color: p.color ?? Ink.Text, WebkitLineClamp: lines }
+  const style: CSSProperties = { color: p.color ?? Ink.Text }
+  // Text(title, style, color, maxLines, Ellipsis): kit/Lines cuts it as Android does.
   return (
-    <div ref={text} className={(p.textClass ?? 'text-displayMedium') + ' ' + css.title} style={style}>
-      {title}
+    <div ref={text}>
+      <Lines max={lines} className={p.textClass ?? 'text-displayMedium'} style={style}>
+        {title}
+      </Lines>
     </div>
   )
+}
+
+/** How many lines the text inside [el] is drawn on. */
+export function drawnLines(el: HTMLElement): number {
+  if (typeof document.createRange !== 'function') return 1
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  if (typeof range.getClientRects !== 'function') return 1
+  const rects = Array.prototype.filter.call(range.getClientRects(), (r: DOMRect) => r.width > 0) as DOMRect[]
+  return lineTops(rects).length
 }
 
 /**

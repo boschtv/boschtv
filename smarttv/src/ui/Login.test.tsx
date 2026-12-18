@@ -64,17 +64,15 @@ describe('Field', () => {
     expect(inputs()[0].type).toBe('text')
   })
 
-  it('OK puts the browser focus in the input; Enter is done and gives the remote back, going on to the next field', () => {
+  it('OK puts the browser focus in the input; Enter is Next: the typing goes on in the next field', () => {
     mount()
     key(13)
     key(13, 'keyup')
     expect(document.activeElement).toBe(inputs()[0])
     key(13)
-    expect(document.activeElement).not.toBe(inputs()[0])
-    // The remote is on the next field now.
     key(13, 'keyup')
-    key(13)
-    key(13, 'keyup')
+    // Kotlin: ImeAction.Next with KeyboardActions.Default moves the focus on and the keyboard stays open
+    // (seen on the reference emulator: typing after Next lands in the next field).
     expect(document.activeElement).toBe(inputs()[1])
   })
 

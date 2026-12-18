@@ -46,8 +46,8 @@ export function MomentsPanel(p: {
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
   add('title', 30, <div className={'text-headlineSmall ' + css.title}>{t('moments')}</div>)
-  add('detail', 26, <div className={'text-bodyMedium ' + css.detail}>{t('moments_detail')}</div>)
-  if (p.moments.length === 0) add('none', 22, <div className={'text-bodyLarge ' + css.none}>{t('no_moments')}</div>)
+  add('detail', 26, <div className={'text-bodyMedium lines ' + css.detail}>{t('moments_detail')}</div>)
+  if (p.moments.length === 0) add('none', 22, <div className={'text-bodyLarge lines ' + css.none}>{t('no_moments')}</div>)
   let firstDone = false
   groups.forEach((g) => {
     const m = g[0].match

@@ -13,3 +13,9 @@ describe('web platform: original is the inverse of url', () => {
     expect(web.original!('/__proxy?url=%E0%A4%A')).toBe('/__proxy?url=%E0%A4%A')
   })
 })
+
+describe('web platform: phone setup', () => {
+  it('has none: a browser page cannot listen for a phone (the workbench fakes one with qr=1)', () => {
+    expect(web.phoneSetup).toBeNull()
+  })
+})

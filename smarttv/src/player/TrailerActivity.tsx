@@ -20,6 +20,7 @@ import { AnimatedVisibility } from '../kit/anim'
 import { MutableStateFlow } from '../kit/flow'
 import { useFlow } from '../kit/hooks'
 import { Image } from '../kit/Image'
+import { Lines } from '../kit/Lines'
 import { Key, type KeyEvent } from '../kit/keys'
 import { platform } from '../platform'
 import { t } from '../ui/Texts'
@@ -206,7 +207,7 @@ function TrailerScreen(p: { id: string; name: string | null; image: string | nul
           <div className={css.gradient} />
           <div className={css.info}>
             <Spinner size={36} />
-            {p.name !== null && <span className={css.name}>{p.name}</span>}
+            {p.name !== null && <Lines max={2} className={css.name}>{p.name}</Lines>}
             <span className={css.trailer}>{t('trailer')}</span>
           </div>
         </div>

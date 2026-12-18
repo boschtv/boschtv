@@ -108,9 +108,18 @@ describe('webOS relay', () => {
     expect(await r.json()).toEqual({ ok: true })
   })
 
-  it('answers 502 when the provider is not there', async () => {
+  it('answers 502 with its own mark when the provider is not there', async () => {
     const r = await fetch(viaRelay('http://127.0.0.1:1/x'))
     expect(r.status).toBe(502)
+    expect(r.headers.get('x-relay-error')).toBe('1')
+    // A page may only read a header the answer names: an old TV does not know `*` there.
+    expect(r.headers.get('access-control-expose-headers')).toContain('x-relay-error')
+    expect(r.headers.get('access-control-expose-headers')).toContain('content-range')
+  })
+
+  it('does not mark an answer of the provider itself', async () => {
+    const r = await fetch(viaRelay(target('/api')))
+    expect(r.headers.get('x-relay-error')).toBe(null)
   })
 })
 
@@ -118,7 +127,7 @@ describe('webOS service', () => {
   type Msg = { payload: { token?: string }; isSubscription: boolean; respond: (a: Record<string, unknown>) => void; on?: (e: string, f: () => void) => void }
   function register() {
     let handler!: (m: Msg) => void
-    service.setup({ register: (_n, fn) => (handler = fn as (m: Msg) => void) })
+    service.setup({ register: (n, fn) => void (n === 'start' && (handler = fn as (m: Msg) => void)) })
     return handler
   }
   function message(token: string | undefined, isSubscription: boolean) {

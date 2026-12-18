@@ -13,13 +13,13 @@
   padding-right: 72dp;
 }
 
-/* Android shares the row with the phone sign-in (QR code, 300 dp, 72 dp apart): the fields are as wide
-   as they are there, because this build has no QR code to fill the rest. */
+/* Kotlin: Column(Modifier.weight(1f)): the rest of the row, next to the phone card when there is one. */
 .form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 444dp;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .form > * + * {
@@ -58,6 +58,7 @@
   color: var(--ink-soft);
 }
 
+/* spacedBy(12.dp) of the column plus the Pill's own padding(top = 8.dp). */
 .loginButton {
   margin-top: 20dp;
 }
@@ -73,6 +74,22 @@
 .barFill {
   height: 6dp;
   background: var(--ink-accent);
+}
+
+/* The phone card: Column(Modifier.width(300.dp), horizontalAlignment = CenterHorizontally,
+   verticalArrangement = spacedBy(14.dp)), 72 dp right of the form (the Row's spacedBy). A text that wraps
+   takes the whole 300 dp and starts at the left, as a Compose Text does; one that fits is centred. */
+.phone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 300dp;
+  flex-shrink: 0;
+  margin-left: 72dp;
+}
+
+.phone > * + * {
+  margin-top: 14dp;
 }
 
 /* The language step */
@@ -115,8 +132,9 @@
   margin-bottom: 6dp;
 }
 
+/* spacedBy(14.dp) of the column plus the Pill's own padding(top = 10.dp). */
 .continueButton {
-  margin-top: 10dp;
+  margin-top: 24dp;
 }
 
 /* CatalogProgress */
@@ -180,4 +198,50 @@
   -webkit-appearance: none;
   -webkit-user-select: text;
   user-select: text;
+}
+
+.mirror {
+  position: absolute;
+  left: 16dp;
+  right: 16dp;
+  top: 0;
+  bottom: 0;
+  display: none;
+  align-items: center;
+  color: transparent;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.field[data-focused] .mirror {
+  display: flex;
+}
+
+.input:focus ~ .mirror {
+  display: none;
+}
+
+/* PasswordVisualTransformation: the copy takes the dots' width, as the <input> shows them. */
+.secret {
+  -webkit-text-security: disc;
+}
+
+/* Compose's cursor: cursorBrush Ink.Accent, 2 dp wide (TextFieldCursor), as tall as the text's line
+   (Geist's own line: 1.3 x the font size, which is what Android draws), on for 500 ms and off for 500 ms. */
+.caret {
+  flex-shrink: 0;
+  width: 2dp;
+  height: 1.3em;
+  background: var(--ink-accent);
+  animation: caretBlink 1000ms step-end infinite;
+}
+
+@keyframes caretBlink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }

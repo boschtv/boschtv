@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-// Login, profiles and settings in the workbench (#bench/login?login=no, #bench/profiles, #bench/settings),
+// Profiles and settings in the workbench (#bench/profiles, #bench/settings),
 // driven with the keyboard as the remote. The sizes are the Android app's dp numbers (ui/Login.kt,
 // Profiles.kt, Settings.kt); 1 dp = 2 px here.
 
@@ -27,69 +27,7 @@ const settle = (page: Page, ms = 500) => page.waitForTimeout(ms)
 const focusedText = (page: Page) => page.evaluate(() => (document.querySelector('[data-focused]') as HTMLElement | null)?.innerText ?? null)
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!
 
-/** Types into the field the remote is on: OK opens it, the text goes in, Enter is "done". */
-async function typeInto(page: Page, text: string) {
-  await press(page, 'Enter')
-  await page.keyboard.type(text)
-  await press(page, 'Enter')
-}
-
-test('login: fields, typing, wrong server, language step, catalog, saved login', async ({ page }) => {
-  const errors: string[] = []
-  watch(page, errors)
-  await page.goto('/#bench/login?login=no')
-  await expect(page.getByText('boschtv')).toBeVisible()
-  await settle(page)
-  // The first thing in focus is the Log in button (Login.kt: first.requestFocus()).
-  expect(await focusedText(page)).toMatch(/Log in|Inloggen/i)
-  await page.screenshot({ path: SHOTS + 'login.png' })
-
-  // A field is 54 dp high, and the form is as wide as it is next to the QR code on Android: 444 dp.
-  const inputs = page.locator('input')
-  expect(await inputs.count()).toBe(3)
-  const field = await box(page, '[data-focused], input >> xpath=..')
-  void field
-  const f0 = await page.locator('input').first().locator('xpath=..').boundingBox()
-  expect(f0!.height).toBe(108)
-  expect(f0!.width).toBe(888)
-
-  // The password field shows dots.
-  expect(await inputs.nth(2).getAttribute('type')).toBe('password')
-
-  // Up from the button: password, user name, server.
-  await press(page, 'ArrowUp', 3)
-  expect(await page.evaluate(() => (document.querySelector('[data-focused] input') as HTMLInputElement | null) === document.querySelectorAll('input')[0])).toBe(true)
-  // A wrong server gives the readable error.
-  await typeInto(page, 'http://127.0.0.1:9')
-  // "Done" on a field that is not the last goes on to the next one.
-  expect(await page.evaluate(() => (document.querySelector('[data-focused] input') as HTMLInputElement | null) === document.querySelectorAll('input')[1])).toBe(true)
-  await typeInto(page, 'demo')
-  await typeInto(page, 'demo')
-  await press(page, 'ArrowDown')
-  expect(await focusedText(page)).toMatch(/Log in|Inloggen/i)
-  await press(page, 'Enter')
-  await expect(page.locator('[data-testid="bench-source"]')).toHaveCount(0)
-  await expect(page.getByText(/didn't work|werkte niet/i).first()).toBeVisible({ timeout: 15000 })
-  await page.screenshot({ path: SHOTS + 'login-failed.png' })
-
-  // Now the right one.
-  await press(page, 'ArrowUp', 3)
-  await press(page, 'Enter')
-  await page.keyboard.press('ControlOrMeta+A')
-  await page.keyboard.type('http://127.0.0.1:8189')
-  await press(page, 'Enter')
-  await press(page, 'ArrowDown', 2)
-  await press(page, 'ArrowDown')
-  await press(page, 'Enter')
-  // The language step comes before the catalog.
-  await expect(page.locator('text=/boschtv/')).toBeVisible()
-  await expect(page.locator('[data-focused]')).toHaveCount(1, { timeout: 15000 })
-  await settle(page, 600)
-  await page.screenshot({ path: SHOTS + 'language.png' })
-  await press(page, 'Enter')
-  await expect(page.locator('[data-testid="bench-source"]')).toBeVisible({ timeout: 60000 })
-  expect(errors).toEqual([])
-})
+// The login screen has its own test now: e2e/login.spec.ts.
 
 const tileNames = (page: Page) => page.locator('[class*="name"]').allInnerTexts()
 
@@ -226,5 +164,30 @@ test('settings: every subject, a switch that is kept, the catalog update', async
   await page.waitForFunction(() => /\d+%/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {})
   await page.screenshot({ path: SHOTS + 'settings-catalog-updating.png' })
   await settle(page, 3000)
+  expect(errors).toEqual([])
+})
+
+test('settings tab: Down from the bar lands on the first thing of the open page, Left on the subject, Right back, Up to the tab', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  // Android's picture (shots/account/android/s1-d1.png): the right-hand column is one candidate under the tab.
+  await page.goto('/#bench/main')
+  await expect(page.locator('[data-focused]')).toHaveCount(1, { timeout: 30000 })
+  await settle(page, 1500)
+  await press(page, 'ArrowUp')
+  await press(page, 'ArrowRight', 7)
+  await press(page, 'Enter')
+  await settle(page, 1000)
+  await press(page, 'ArrowDown')
+  await settle(page, 300)
+  expect(await focusedText(page)).toMatch(/Add a subscription|Abonnement toevoegen/)
+  await press(page, 'ArrowLeft')
+  expect(await focusedText(page)).toMatch(/Subscription|Abonnement/)
+  await press(page, 'ArrowRight')
+  expect(await focusedText(page)).toMatch(/Add a subscription|Abonnement toevoegen/)
+  await press(page, 'ArrowUp')
+  await settle(page, 300)
+  const f = await page.evaluate(() => (document.querySelector('[data-focused]') as HTMLElement | null)?.getBoundingClientRect().top ?? 9999)
+  expect(f).toBeLessThan(200) // back on the bar
   expect(errors).toEqual([])
 })

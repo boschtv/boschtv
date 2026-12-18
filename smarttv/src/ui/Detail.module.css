@@ -67,37 +67,33 @@
   overflow: hidden;
 }
 
-/* Column(padding(start = EDGE, top = 40.dp), fillMaxWidth(0.52f), spacedBy(6.dp)) */
+/*
+ * Column(padding(start = EDGE, top = 40.dp), fillMaxWidth(0.52f), spacedBy(6.dp)). The padding comes first in
+ * Kotlin, so the 52 % is of what is left after it: the text is 0.52 x (width - 48 dp) wide, plus the padding.
+ */
 .headerText {
   padding-left: 48dp;
   padding-top: 40dp;
-  width: 52%;
+  width: calc(48dp + (100% - 48dp) * 0.52);
 }
 
 .headerText > * + * {
   margin-top: 6dp;
 }
 
-/*
- * The collapsed header ends a few dp into the plot's first line (the plot starts 6 dp under the meta line and the
- * header is cut a little lower), so the top of its letters showed as a cut-off line. Collapsed, the plot is
- * not there: the header is only the title and the facts.
- */
-.header[data-collapsed] .plot {
-  opacity: 0;
-}
-
+/* Text(eyebrow, labelSmall, Ink.AccentSoft): no maxLines (class `lines`). */
 .eyebrow {
   color: var(--ink-accent-soft);
 }
 
+/*
+ * Text(bodyLarge, Ink.Soft, maxLines = 3, Ellipsis, Modifier.height(66.dp)): kit/Lines cuts it. The fixed
+ * height keeps the cast line and the buttons in one place whether the plot has one line or three (and while
+ * it is still loading).
+ */
 .plot {
   height: 66dp;
   color: var(--ink-soft);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .cast {

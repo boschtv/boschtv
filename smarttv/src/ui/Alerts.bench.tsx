@@ -220,7 +220,7 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
 function ToastScreen(p: { c: AppContainer; top: boolean }): JSX.Element {
   return (
     <LocalContainer.Provider value={p.c}>
-      <div style={{ position: 'absolute', left: 120, top: 120, color: '#C3C8E0', fontSize: 28 }}>
+      <div className="text-bodyLarge" style={{ position: 'absolute', left: 120, top: 120, color: '#C3C8E0', fontSize: 28 }}>
         Keys 1-7 send an alert. OK opens it, Back puts it away.
         <div data-testid="behind" />
       </div>
