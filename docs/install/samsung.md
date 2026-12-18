@@ -1,9 +1,10 @@
 # Install BoschTV on a Samsung TV (Tizen)
 
-> **Not tried on a real Samsung TV yet.** The Samsung app has only run on a laptop, in a desktop
-> browser. Samsung's TV Simulator starts on the project's Mac but hangs, so even that was not a real
-> test. Building and signing the package with a local test certificate was done on a Mac on
-> 2026-12-18. Everything that happens on the TV itself has never been tried.
+> **Not tried on a real Samsung TV yet.** The Samsung app has only run on a laptop: in a desktop
+> browser and in Samsung's TV Simulator, where it logs in, shows the screens and plays a film (the
+> simulator plays video with a desktop browser, not with a TV's player). Building and signing the
+> package with a local test certificate was done on a Mac on 2026-12-18. Everything that happens on
+> the TV itself has never been tried.
 >
 > Steps marked **[Not tried on a real TV yet]** follow Samsung's own developer pages, but nobody on
 > this project has done them on a Samsung TV. Steps marked **[Done on a laptop]** were run here.
@@ -27,10 +28,9 @@ Samsung account can do it, but it takes more work than on LG:
 That is why the ready-made Samsung file is **not signed**: a package signed for one TV does not
 install on another. Every release of the project carries `boschtv-samsung.wgt`; you download it and
 sign it yourself, for your own TV, with your own certificate (Part 4). You do not need Node.js or
-the source code for that, but you do need Tizen Studio. **No release carries this file yet:** until
-the next release is published, the download link answers "Not Found". Then you build and sign the
-package yourself (Part 4, way B) or wait for the next release. A ready-made file only saves you the
-build: it has not been tried on a real TV either.
+the source code for that, but you do need Tizen Studio. You can also build and sign the package
+yourself (Part 4, way B). A ready-made file only saves you the build: it has not been tried on a
+real TV either.
 
 ## Questions people ask first
 
@@ -135,7 +135,7 @@ with a `.wgt` file signed with **your** profile from Part 3 (here `mytv`).
 1. Download `boschtv-samsung.wgt` from
    https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt (or from the
    newest release on the project's GitHub page, under Assets). It is not signed. If the link answers
-   "Not Found", no release carries the file yet: use way B, or wait for the next release.
+   "Not Found", the newest release was made without this file: use way B, or wait for the next release.
 2. Make Tizen Studio's tools findable, and open a terminal in the folder where you saved the file
    (here `Downloads`):
 

@@ -19,10 +19,9 @@ app makers, but anyone with a free LG developer account can use it. You build th
 your computer and send it to the TV over your home network.
 
 Every release of the project carries a ready-made LG package, `boschtv-lg.ipk`. You download it
-(Part 2) and send it to the TV with LG's own command-line tools (Part 3). **No release carries this
-file yet:** until the next release is published, the download link answers "Not Found". Then you
-build the package yourself (Part 2, way B; a few commands that you copy and paste) or wait for the
-next release. A ready-made file only saves you the build: it has not been tried on a real TV either.
+(Part 2) and send it to the TV with LG's own command-line tools (Part 3). You can also build the
+package yourself (Part 2, way B; a few commands that you copy and paste). A ready-made file only saves
+you the build: it has not been tried on a real TV either.
 
 ## Questions people ask first
 
@@ -94,8 +93,8 @@ https://github.com/boschtv/boschtv/releases/latest/download/boschtv-lg.ipk (or f
 release on the project's GitHub page, under Assets). It holds the app and its small helper service.
 Note the folder you saved it in (for example `Downloads`). Then go on with Part 3.
 
-If the link answers "Not Found", no release carries the file yet. Use way B, or wait for the next
-release.
+If the link answers "Not Found", the newest release was made without this file. Use way B, or wait
+for the next release.
 
 ### Way B: build it yourself
 

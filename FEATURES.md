@@ -16,9 +16,9 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Google TV | 308 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 288 | 5 | 15 | 98% |
-| Samsung Tizen | 0 | 285 | 8 | 15 | 97% |
-| VIDAA | 0 | 283 | 7 | 18 | 98% |
+| LG webOS | 0 | 287 | 6 | 15 | 98% |
+| Samsung Tizen | 0 | 284 | 9 | 15 | 97% |
+| VIDAA | 0 | 282 | 8 | 18 | 97% |
 
 308 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV: that is ✅ alone.
 <!-- progress:end -->
@@ -179,7 +179,7 @@ Playing a film or an episode: which file starts, how it recovers, the controls, 
 | A skip that shows no picture reopens the stream, media keys work, and Back closes a panel, cancels a skip, hides the controls, then leaves | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#controls-overlay-and-remote-keys-playeractivitykt-vodscreen-dispatchkeyevent) Each TV remote has its own set of media keys. |
 | A spinner shows while buffering and an error shows a message with a Back button | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#controls-overlay-and-remote-keys-playeractivitykt-vodscreen-dispatchkeyevent) The engines report buffering and errors (tested). |
 | Match alerts, reminders and replay cards show over a playing film | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#controls-overlay-and-remote-keys-playeractivitykt-vodscreen-dispatchkeyevent) Comes together with Sport alerts. The cards are built and tested. |
-| Speed panel: Normal, 1.25, 1.5, 1.75 and 2 times, for the current film or episode only | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#controls-overlay-and-remote-keys-playeractivitykt-vodscreen-dispatchkeyevent) |
+| Speed panel: Normal, 1.25, 1.5, 1.75 and 2 times, for the current film or episode only | ✅ | ⬜ | ⬜ | ⬜ | Built but switched off: the Speed button is hidden on LG, Samsung and VIDAA until a real TV shows that the sound plays along at other speeds (Samsung's player is silent then). [detail](smarttv/docs/inventory/2-detail-player.md#controls-overlay-and-remote-keys-playeractivitykt-vodscreen-dispatchkeyevent) |
 | "Skip intro" and "Skip recap" buttons appear when they start, using times from two online sources | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#skip-intro--recap-next-episode-still-watching-end-of-film-playeractivitykt-skiptimeskt) [more](smarttv/docs/inventory/6-catalog-rules.md#outside-services) The intro and recap times are worked out and tested (SkipTimes). |
 | The "Next episode" card at the credits has the episode still, a ten-second countdown, the episodes left, and "Keep watching this episode" | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#skip-intro--recap-next-episode-still-watching-end-of-film-playeractivitykt-skiptimeskt) |
 | Next episode crosses into the next season and the last closes the player; after three episodes without a key it asks "Still watching?" | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/2-detail-player.md#skip-intro--recap-next-episode-still-watching-end-of-film-playeractivitykt-skiptimeskt) |

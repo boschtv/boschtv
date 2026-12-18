@@ -133,8 +133,13 @@ without a helper that this project does not have. Read `../platforms/vidaa/READM
 
 Whatever the TV, also check these once the first questions are answered:
 
-- [ ] The film player: Play, pause, skip, the speed panel, "Skip intro", the next-episode card at the
-  credits, and that the position is saved (leave and come back: "Continue").
+- [ ] The film player: Play, pause, skip, "Skip intro", the next-episode card at the credits, and that the
+  position is saved (leave and come back: "Continue").
+- [ ] Speed (LG and VIDAA): the Speed button is hidden there until this is known. Play a film at 1.5 times
+  (`playbackRate` on the video element, from the inspector) and listen: if the sound plays along at that
+  speed, pass `speeds: SPEEDS` (the five speeds of the Android app, from `MseEngine.ts`) where
+  `platform/webos.ts` makes its `Html5Engine`, and the button shows. On Samsung
+  it stays off: AVPlay plays other speeds without sound.
 - [ ] Subtitles drawn by the app: white with a black outline at the bottom, a line at the top when the file
   says so, italic and bold. Compare size and place with the Google TV app.
 - [ ] Sport: a goal alert, the match panel and a goal clip, with a provider that has catch-up and a sport

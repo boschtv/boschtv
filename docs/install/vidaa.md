@@ -48,10 +48,9 @@ Only for people who want to help test, and who are comfortable running a web ser
 
 ### Step 1: get the files
 
-Every release of the project carries the files for a web host as `boschtv-vidaa.zip`. **No release
-carries it yet:** until the next release is published, the download link answers "Not Found". Then
-build the files yourself (way B) or wait for the next release. The file has not been tried on a TV
-either.
+Every release of the project carries the files for a web host as `boschtv-vidaa.zip`. If the download
+link answers "Not Found", the newest release was made before the file was added: build the files
+yourself (way B) or wait for the next release. The file has not been tried on a TV.
 
 **Way A: download it.**
 

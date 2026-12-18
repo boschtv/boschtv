@@ -44,9 +44,8 @@ has a row of app tiles at the bottom with "LG" in the settings. Samsung's home s
   - https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt
   - https://github.com/boschtv/boschtv/releases/latest/download/boschtv-vidaa.zip
 
-  **No release carries these files yet.** Until the next release is published, the links answer
-  "Not Found". Then either build the package yourself (each guide shows how) or wait for the next
-  release.
+  If a link answers "Not Found", the newest release was made before these files were added. Then
+  either build the package yourself (each guide shows how) or wait for the next release.
 - **A ready-made file does not mean it works on a real TV.** The file only saves you the build. Nobody
   has tried it on a real LG, Samsung or VIDAA TV, and every **[Not tried on a real TV yet]** mark in
   the guides still stands.
