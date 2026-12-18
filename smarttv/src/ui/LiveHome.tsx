@@ -1040,11 +1040,12 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
             {(url) => (url != null ? <GuideImage url={url} wide width={1280} className={css.fill} /> : <div className={css.fill + ' ' + css.surface} />)}
           </Crossfade>
         </div>
-        {/* The picture fades into the page: to the left, and to the top and bottom. Only over the picture;
-            elsewhere the page is plain background already. */}
-        <div className={css.fill + ' ' + css.normalFade + (compact ? ' ' + css.off : '')} style={fades(0.665)} />
-        <div className={css.fill + ' ' + css.compactFade + (compact ? ' ' + css.on : '')} style={fades(0.52)} />
       </div>
+      {/* The picture fades into the page: to the left, and to the top and bottom. Only over the picture;
+          elsewhere the page is plain background already. (In Kotlin inside the picture's box; here next to
+          it, so that the fades can reach two pixels past its edge: see pictureFades.) */}
+      <div className={css.normalFade + (compact ? ' ' + css.off : '')} style={fades(0.665)} />
+      <div className={css.compactFade + (compact ? ' ' + css.on : '')} style={fades(0.52)} />
       <div className={css.heroText} style={{ top: px(top), maxHeight: px(Math.max(room - top - 14, 0)) }} data-testid="live-hero-text">
         {text}
       </div>

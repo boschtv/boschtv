@@ -17,14 +17,15 @@
   height: 540dp;
 }
 
-/* The Live TV page's preview box: 66% of the width by 66.5% of the height, pinned top-right. */
+/* The Live TV page's preview box: 66% of the width by 66.5% of the height (whole pixels, as Compose makes
+   them), pinned top-right. */
 .preview,
 .previewSubs {
   position: absolute;
   right: 0;
   top: 0;
-  width: 633.6dp;
-  height: 359.1dp;
+  width: whole(960dp * 0.66);
+  height: whole(540dp * 0.665);
 }
 
 .panel {

@@ -122,8 +122,20 @@ describe('artwork', () => {
     expect(wideArtUrls(card({}))).toBe(null)
   })
 
-  it('pictureFades maps the screen-wide stops onto the picture box', () => {
+  it('pictureFades maps the screen-wide stops onto the picture box, and reaches two pixels past it', () => {
     const s = pictureFades(0.5, 0.5, [[0.5, 'red'], [1, 'blue']], [[0, 'red'], [0.5, 'blue']])
-    expect(s.backgroundImage).toBe('linear-gradient(to right, red 0%, blue 100%), linear-gradient(to bottom, red 0%, blue 100%)')
+    // The box: the right half and top half of 1920 x 1080, and 2 px more to the left and at the bottom.
+    expect([s.position, s.right, s.top, s.width, s.height]).toEqual(['absolute', 0, 0, 962, 542])
+    // The stops, counted from the box's left edge: the picture starts 2 px in.
+    expect(s.backgroundImage).toBe('linear-gradient(to right, red 2px, blue 962px), linear-gradient(to bottom, red 0px, blue 540px)')
+  })
+
+  it('pictureFades lays the stops where Kotlin lays them for the 66 % by 66.5 % picture', () => {
+    const s = pictureFades(0.66, 0.665, [[0, 'a'], [0.34, 'b'], [0.62, 'c'], [1, 'd']], [[0, 'e'], [0.665, 'f']])
+    // Compose lays the box out 1267 by 718 (1267.2 and 718.2 rounded).
+    expect([s.width, s.height]).toEqual([1269, 720])
+    // Kotlin: screenW = 1267 / 0.66 = 1919.697, left = 652.697; a stop f is at f * screenW - left in the
+    // picture, so 0.34 of the screen is the picture's left edge and 1 its right edge. Here 2 px further.
+    expect(s.backgroundImage).toBe('linear-gradient(to right, a -650.697px, b 2px, c 539.515px, d 1269px), linear-gradient(to bottom, e 0px, f 718px)')
   })
 })

@@ -380,7 +380,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
           </div>
         </div>
       ) : null}
-      <div className={css.fades} style={pictureFades(0.66, 0.665, [[0, bg], [0.32, bg], [0.62, alpha(bg, 0.35)], [1, alpha(bg, 0)]], [[0.3, alpha(bg, 0)], [0.66, bg]])} />
+      <div style={pictureFades(0.66, 0.665, [[0, bg], [0.32, bg], [0.62, alpha(bg, 0.35)], [1, alpha(bg, 0)]], [[0.3, alpha(bg, 0)], [0.66, bg]])} />
 
       {/* The header never scrolls; only the episodes / "more like this" area underneath does. */}
       <div className={css.column}>

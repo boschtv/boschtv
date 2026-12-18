@@ -15,7 +15,7 @@ import { LinearOutSlowInEasing, type BringIntoViewSpec } from '../../kit/lazy/la
 import { LocalBringIntoViewSpec } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { useConst } from '../../kit/hooks'
-import { DP } from '../../kit/stage'
+import { DP, STAGE_H, STAGE_W } from '../../kit/stage'
 import { fontSize, useTextBox } from '../../kit/text'
 import { Lines } from '../../kit/Lines'
 import { SymIcon, type Sym } from '../Sym'
@@ -460,18 +460,42 @@ export function NavItem(p: {
   )
 }
 
+/** How far the fades reach past the picture's left and bottom edge, in stage pixels. See [pictureFades]. */
+export const FADE_PAST = 2
+
 /**
  * The fades that blend the big picture (in the top-right [width] x [height] share of the screen) into the
- * page, as two CSS gradients over the picture's box only. [across] and [down] are stops over the whole
- * screen, as fractions of it; they are mapped onto the box.
+ * page: the place and the two gradients of the box that lies over the picture. [across] and [down] are
+ * stops over the whole screen, as fractions of it.
+ *
+ * The box is the picture's own box (`fillMaxWidth(width)` by `fillMaxHeight(height)`, whole pixels as
+ * Compose makes them) and [FADE_PAST] pixels more to the left and at the bottom. Where the stage is drawn
+ * at another size than 1920 x 1080 (a 720p TV, LG's Simulator, a browser window), the picture's edge falls
+ * inside a screen pixel, and a fade that ended on that same edge let a hairline of the picture through.
+ * Past the picture the fade is the page colour over the page colour: nothing to see, on any screen. The
+ * stops are in pixels from the picture's own edges, so the gradients lie where Kotlin's lie.
  */
 export function pictureFades(width: number, height: number, across: ReadonlyArray<[number, string]>, down: ReadonlyArray<[number, string]>): CSSProperties {
-  // Across: the gradient runs over the whole screen width; the box is its right [width] share.
-  const left = 1 - width
-  const h = across.map(([f, c]) => c + ' ' + ((f - left) / width) * 100 + '%').join(', ')
-  // Down: from the top of the screen (the top of the box) over the screen height.
-  const v = down.map(([f, c]) => c + ' ' + (f / height) * 100 + '%').join(', ')
-  return { backgroundImage: 'linear-gradient(to right, ' + h + '), linear-gradient(to bottom, ' + v + ')' }
+  // Compose: (constraints.max * fraction).roundToInt().
+  const w = Math.round(STAGE_W * width)
+  const h = Math.round(STAGE_H * height)
+  const at = (v: number) => Math.round(v * 1000) / 1000 + 'px'
+  // Kotlin: screenW = size.width / width, left = screenW - size.width; the gradient runs over the whole
+  // screen width, from -left to size.width.
+  const screenW = w / width
+  const left = screenW - w
+  const hStops = across.map(([f, c]) => c + ' ' + at(FADE_PAST + f * screenW - left)).join(', ')
+  // Down: from the top of the screen (the top of the box) over the screen height, size.height / height.
+  const screenH = h / height
+  const vStops = down.map(([f, c]) => c + ' ' + at(f * screenH)).join(', ')
+  return {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    width: w + FADE_PAST,
+    height: h + FADE_PAST,
+    backgroundImage: 'linear-gradient(to right, ' + hStops + '), linear-gradient(to bottom, ' + vStops + ')',
+  }
 }
 
 /** How much of the floating panels is tint; the rest is the picture behind them. */

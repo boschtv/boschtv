@@ -144,8 +144,8 @@ export function Hero(p: {
         </Crossfade>
       </div>
       {preview && previews[0] ? <Preview card={card} sound={previews[1]} className={css.picture} /> : null}
-      <div className={css.picture + ' ' + css.normalFade + (compact ? ' ' + css.off : '')} style={fades(0.665)} />
-      <div className={css.picture + ' ' + css.compactFade + (compact ? ' ' + css.on : '')} style={fades(0.52)} />
+      <div className={css.normalFade + (compact ? ' ' + css.off : '')} style={fades(0.665)} />
+      <div className={css.compactFade + (compact ? ' ' + css.on : '')} style={fades(0.52)} />
       {shown != null ? <HeroText card={shown} showService={showService} compact={compact} style={textStyle} /> : null}
     </div>
   )

@@ -37,13 +37,16 @@
   z-index: 0;
 }
 
-/* The picture, its preview and its fades: Alignment.TopEnd, fillMaxWidth(0.66f), fillMaxHeight(0.665f), clipToBounds. */
+/*
+ * The picture and its preview: Alignment.TopEnd, fillMaxWidth(0.66f), fillMaxHeight(0.665f), clipToBounds. Whole
+ * pixels, as Compose makes them (1267 by 718). The fades over it take their place from pictureFades().
+ */
 .picture {
   position: absolute;
   right: 0;
   top: 0;
-  width: 66%;
-  height: 66.5%;
+  width: whole(960dp * 0.66);
+  height: whole(540dp * 0.665);
   overflow: hidden;
 }
 

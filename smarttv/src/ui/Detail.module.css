@@ -18,13 +18,16 @@
   z-index: 0;
 }
 
-/* The big picture: the top-right 66 % x 66.5 % of the screen, clipped, drifting inside the clip. */
+/*
+ * The big picture: the top-right 66 % x 66.5 % of the screen (whole pixels, as Compose makes them: 1267 by
+ * 718), clipped, drifting inside the clip. The fades over it take their place from pictureFades().
+ */
 .backdrop {
   position: absolute;
   right: 0;
   top: 0;
-  width: 66%;
-  height: 66.5%;
+  width: whole(960dp * 0.66);
+  height: whole(540dp * 0.665);
   overflow: hidden;
 }
 
@@ -40,14 +43,6 @@
 .backdropImage {
   width: 100%;
   height: 100%;
-}
-
-.fades {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 66%;
-  height: 66.5%;
 }
 
 .column {

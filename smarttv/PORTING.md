@@ -198,8 +198,17 @@ the build rounds it as Compose does (`scripts/postcss-dp.mjs`):
 
 The film page's text was half a pixel wider without it, and a plot whose line ends within that half pixel
 then breaks at another word. Inside `whole()`: numbers, dp or px lengths, `+ - * /` and brackets, nothing a browser has to work
-out (no `%`). A picture's box (`width: 66%`) can stay a percentage: a fifth of a pixel of picture shows
-nowhere.
+out (no `%`). The big picture's box is written the same way (`width: whole(960dp * 0.66)`, 1267 pixels).
+
+**Two boxes that end on the same edge.** On a 1080p TV every box lies on whole pixels. Where the stage is
+drawn at another size (a 720p TV, LG's Simulator at 1.33 screen pixels a pixel, a browser window), an edge
+falls inside a screen pixel, and a browser draws each box's share of that pixel by itself. A layer that
+must hide what is under it up to its very edge then lets a hairline through: the big picture showed as a
+thin line along its left edge, under a fade that is the plain page colour there. So such a cover reaches a
+little past what it hides: `pictureFades()` (ui/components/Basics.tsx) lays the fades over the picture's box
+and two pixels more to the left and at the bottom, with its gradient stops in pixels so they stay where
+Kotlin's are. Past the picture it is the page colour over the page colour. `e2e/seams.spec.ts` looks for the
+line in a scaled window.
 
 ## Text: the height of a line
 
