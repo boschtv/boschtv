@@ -637,8 +637,8 @@ fun rememberWideArt(card: Card): WideArtReady? {
     var tick by remember { mutableStateOf(0) }
     val ready = remember(urls, tick) {
         urls?.let { (pic, logo) ->
-            val p = cachedBitmap(ctx, pic) ?: return@let null
-            val l = logo?.let { cachedBitmap(ctx, it) ?: return@let null }
+            val p = WideWarm.get(ctx, pic) ?: return@let null
+            val l = logo?.let { WideWarm.get(ctx, it) ?: return@let null }
             WideArtReady(p, l)
         }
     }
@@ -647,20 +647,84 @@ fun rememberWideArt(card: Card): WideArtReady? {
         listOfNotNull(urls.first, urls.second).forEach { ctx.imageLoader.execute(wideRequest(ctx, it)) }
         tick++
     }
-    return ready
+    // TMDB's key art found while the tile shows another wide picture of the title: that one stays until the
+    // new one is decoded, instead of the tile going empty in between.
+    val last = remember { arrayOfNulls<WideArtReady>(1) }
+    if (ready != null) last[0] = ready
+    return if (urls == null) null else ready ?: last[0]
 }
 
 /** How a wide picture is fetched: decoded at about the size of the widest tile, so more of them fit in memory. */
 fun wideRequest(ctx: android.content.Context, url: String): coil.request.ImageRequest =
     coil.request.ImageRequest.Builder(ctx).data(url).size(640, 360).precision(coil.size.Precision.INEXACT).build()
 
-/** Gets a wide picture decoded into memory ahead of the ring, once at a time. */
+/**
+ * Gets wide pictures decoded into memory ahead of the ring, each once at a time. A row holds on to the ones
+ * its ring is on or about to reach: the image cache is shared with every poster and big picture, and drops
+ * what was not used for a while, which is exactly the tile of the row below you have not been to yet.
+ * Used from the main thread only.
+ */
 object WideWarm {
-    private val busy = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val busy = HashSet<String>()
+    private val wanted = HashMap<Any, Set<String>>()
+    private val held = HashMap<Any, HashMap<String, android.graphics.Bitmap>>()
+
+    /** The decoded picture at [url]: one a row holds, or one still in the image cache. */
+    fun get(ctx: android.content.Context, url: String): android.graphics.Bitmap? {
+        for (m in held.values) m[url]?.let { return it }
+        return cachedBitmap(ctx, url)
+    }
+
+    /** [owner] (a row) needs [urls] the moment its ring lands on them: fetched if need be, kept until it says otherwise. */
+    fun hold(ctx: android.content.Context, owner: Any, urls: Collection<String>) {
+        val set = urls.toSet()
+        wanted[owner] = set
+        val mine = held.getOrPut(owner) { HashMap() }
+        mine.keys.retainAll(set)
+        for (u in set) if (u !in mine) { val b = get(ctx, u); if (b != null) mine[u] = b else warm(ctx, u) }
+    }
+
+    /** [owner] is gone from the screen: its pictures are the image cache's to keep or drop again. */
+    fun release(owner: Any) { wanted.remove(owner); held.remove(owner) }
+
     fun warm(ctx: android.content.Context, url: String) {
         if (cachedBitmap(ctx, url) != null || !busy.add(url)) return
         ctx.imageLoader.enqueue(wideRequest(ctx, url).newBuilder().listener(
-            onSuccess = { _, _ -> busy.remove(url) }, onError = { _, _ -> busy.remove(url) }, onCancel = { busy.remove(url) }).build())
+            onSuccess = { _, r ->
+                busy.remove(url)
+                val b = (r.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                if (b != null) for ((o, s) in wanted) if (url in s) held.getOrPut(o) { HashMap() }[url] = b
+            },
+            onError = { _, _ -> busy.remove(url) }, onCancel = { busy.remove(url) }).build())
+    }
+}
+
+/** Gets tile pictures into memory before their tiles come on screen: each asked for once while it is on its way. */
+object Warm {
+    private val busy = java.util.Collections.synchronizedSet(HashSet<String>())
+    fun picture(ctx: android.content.Context, url: String?, onError: ((coil.request.ErrorResult) -> Unit)? = null) {
+        if (url.isNullOrBlank() || cachedBitmap(ctx, url) != null || !busy.add(url)) return
+        ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(url).listener(
+            onSuccess = { _, _ -> busy.remove(url) }, onError = { _, e -> busy.remove(url); onError?.invoke(e) }, onCancel = { busy.remove(url) }).build())
+    }
+}
+
+/**
+ * The pictures of a row that is about to come on screen, into memory before it does: as many as fit across
+ * the screen from the tile the row stands on ([from]: where you left it, the first one in a row not been to),
+ * and ([widen]) the wide picture of that tile, which the ring lands on.
+ */
+fun warmRow(ctx: android.content.Context, row: HomeRow, widen: Boolean, from: Int = 0) {
+    val n = row.cards.size
+    if (n == 0) return
+    val wide = row.style == RowStyle.WIDE
+    // One before it too: the tile left of the ring is still half in view.
+    for (step in -1 until minOf(n - 1, if (wide) 5 else 8)) {
+        val c = row.cards[Math.floorMod(from + step, n)]
+        Warm.picture(ctx, sized(if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster, if (wide) "w500" else "w342"))
+    }
+    if (widen && row.style == RowStyle.POSTER) wideArtUrls(row.cards[Math.floorMod(from, n)])?.let { (pic, logo) ->
+        WideWarm.warm(ctx, pic); logo?.let { WideWarm.warm(ctx, it) }
     }
 }
 
@@ -1080,7 +1144,7 @@ fun CardRow(
             ringW = if (widen) FOCUS_WIDE_W else tileW) { ring ->
         // The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles
         // whose pictures are only asked for when they come on screen.
-        FetchAhead(ring, row, wide, widen || allWide)
+        FetchAhead(ring, row, wide, widen || allWide, loops)
         // The poster of a Top 10 tile stops at the ring; its numeral stands left of it.
         WithPivot(if (top) EDGE + RANK_INSET else EDGE) {
             androidx.compose.runtime.key(loops, cycle) {
@@ -1153,7 +1217,7 @@ fun CardRow(
 
 /** Reads where the ring is by itself, so the row around it is not rebuilt on every step. */
 @Composable
-private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: Boolean = false) {
+private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: Boolean = false, loops: Boolean = true) {
     val ctx = LocalContext.current
     val prefetch = rememberContainer().prefetch
     val glow = LocalLook.current.glow
@@ -1161,6 +1225,7 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: B
     // it is known long before the ring gets to it.
     if (widen) LaunchedEffect(row.cards) { row.cards.forEach { if (it.keyArt == null) prefetch.needArt(it.key) } }
     val filled = if (widen) prefetch.filled.collectAsState().value else emptyMap()
+    if (widen) androidx.compose.runtime.DisposableEffect(ring) { onDispose { WideWarm.release(ring) } }
     LaunchedEffect(ring.pos, ring.focused, filled) {
         if (row.cards.isEmpty()) return@LaunchedEffect
         val n = row.cards.size
@@ -1170,38 +1235,38 @@ private fun FetchAhead(ring: RingRowState, row: HomeRow, wide: Boolean, widen: B
         }
         // The wide look: the wide pictures around the ring decoded in memory, so a tile is wide with its
         // picture the moment the ring reaches it. In the rows above and below too, where the ring would land.
-        if (widen) for (step in if (ring.focused) -2..8 else 0..1) {
-            val c = cardAt(step)
-            val urls = wideArtUrls(c)
-            if (c.keyArt == null) prefetch.needArt(c.key, soon = true)
-            if (urls == null) continue
-            listOfNotNull(urls.first, urls.second).forEach { WideWarm.warm(ctx, it) }
+        if (widen) {
+            val need = ArrayList<String>()
+            // Behind the ring too: going back left, those tiles turn wide again.
+            for (step in if (ring.focused) -BEHIND..8 else 0..1) {
+                val c = cardAt(step)
+                if (c.keyArt == null) prefetch.needArt(c.key, soon = true)
+                val urls = wideArtUrls(c) ?: continue
+                need += urls.first; urls.second?.let { need += it }
+            }
+            // Held by the row, so they are still there when the ring gets to them (see WideWarm).
+            WideWarm.hold(ctx, ring, need)
         }
         if (!ring.focused) return@LaunchedEffect
-        for (step in -2..AHEAD) {
+        // Left of the ring as well as right of it: memory lets go of the tiles you passed a while ago, and
+        // going back left they came on screen empty.
+        for (step in -BEHIND..AHEAD) {
             if (step == 0) continue
+            // A row with ends does not go round: nothing past its first or last tile.
+            if (!loops && ring.pos + step !in 0 until n) continue
             val c = cardAt(step)
             // The glow's colour for the tiles either side, so it is there when the ring lands.
-            if (glow && step <= 4) GlowTint.prepare(ctx, if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster)
-            if (step < 0) continue
+            if (glow && step in -2..4) GlowTint.prepare(ctx, if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster)
             val url = if (wide) c.wideImage ?: c.backdrop ?: c.poster else c.poster
-            val data = sized(url, if (wide) "w500" else "w342") ?: continue
-            if (Ahead.seen(data)) ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(data).build())
+            Warm.picture(ctx, sized(url, if (wide) "w500" else "w342"))
         }
     }
 }
 
 /** How many tiles ahead of the selection a row fetches pictures for. */
 private const val AHEAD = 12
-
-/** Pictures already fetched ahead (most recent few hundred): each is asked for once. */
-private object Ahead {
-    private val urls = object : LinkedHashMap<String, Unit>(256, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > 600
-    }
-    /** True the first time [url] comes by. */
-    fun seen(url: String): Boolean = synchronized(urls) { urls.put(url, Unit) == null }
-}
+/** And how many behind it, for going back left. */
+private const val BEHIND = 5
 
 /** How many times an endless row repeats its cards: far more than anyone scrolls right in one go. */
 private const val LOOP_ROUNDS = 2000

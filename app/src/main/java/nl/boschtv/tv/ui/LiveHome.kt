@@ -302,6 +302,28 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     // The tile a programme's page (or a match's versions) was opened from: Back returns to it, not to a neighbour.
     var focusedRow by remember { mutableStateOf<String?>(null) }
     var focusedIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The pictures of the tiles further along the row you are on, and of the tiles of the rows below and above
+    // it, are fetched before they come on screen, not as they do. Above too: those were shown before, but memory
+    // lets go of them while you are further down. Read as a flow: the page is not built again per move.
+    val rowAt = remember { HashMap<String, Int>() }   // where each row stands: the tile you were on in it
+    LaunchedEffect(list) {
+        snapshotFlow { focusedRow to focusedIndex }.collect { (id, at) ->
+            val i = list.indexOfFirst { it.id == id }
+            list.getOrNull(i)?.let { r ->
+                rowAt[r.id] = at
+                // Right of the tile you are on, and left of it: going back left needs them just the same.
+                val reach = if (r.posters) 10 else 6
+                r.items.drop(at + 1).take(reach).forEach { warmTile(ctx, r, it) }
+                r.items.subList((at - reach).coerceAtLeast(0), at.coerceIn(0, r.items.size)).forEach { warmTile(ctx, r, it) }
+            }
+            for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(list.size - 1)) if (j != i) {
+                val r = list[j]
+                // Around where the row stands: the tile you were on can be anywhere across the screen.
+                val across = if (r.posters) 8 else 5
+                r.items.drop(((rowAt[r.id] ?: 0) - across + 1).coerceAtLeast(0)).take(across * 2 - 1).forEach { warmTile(ctx, r, it) }
+            }
+        }
+    }
     val restore = remember { FocusRequester() }
     var restoreTo by remember { mutableStateOf<Pair<String, String>?>(null) }
     val overlay = actions != null || versionsOf != null || menuOf != null
@@ -772,6 +794,15 @@ fun languageName(code: String?): String? = code?.let {
 private fun Crest(url: String?, size: Int) {
     if (url != null) AsyncImage(url, null, contentScale = ContentScale.Fit, modifier = Modifier.size(size.dp))
     else Box(Modifier.size(size.dp))
+}
+
+/** The picture [item]'s tile shows, into memory: asked for exactly as [FilmPoster] and [LiveTile] ask for it. */
+private fun warmTile(ctx: android.content.Context, row: LiveRowData, item: LiveItem) {
+    when {
+        row.posters && item is ProgrammeTile -> item.art?.poster?.let { Warm.picture(ctx, it) } ?: GuideImages.warm(ctx, item.a.image, wide = false, width = 480)
+        item is ChannelTile -> GuideImages.warm(ctx, item.now?.image, wide = true, width = 640)
+        item is ProgrammeTile -> GuideImages.warm(ctx, item.a.image, wide = true, width = 640)
+    }
 }
 
 @Composable

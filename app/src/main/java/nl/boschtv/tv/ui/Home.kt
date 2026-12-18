@@ -199,6 +199,18 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         if (loaded) { delay(60); runCatching { first.requestFocus() } }
     }
 
+    val heroAhead = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    // The rows below and above the one you are on: their pictures are fetched before they come on screen, not
+    // as they do. Above too: those were shown before, but memory lets go of them while you are further down.
+    val widen = LocalLook.current.wideFocus
+    // Where each row stands (the tile you were on in it), by row id.
+    val rowAt = remember(kind, service) { HashMap<String, Int>() }
+    LaunchedEffect(rows, lastRow) {
+        val l = rows ?: return@LaunchedEffect
+        val i = l.indexOfFirst { it.id == lastRow }
+        for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(l.size - 1)) if (j != i) warmRow(ctx, l[j], widen, rowAt[l[j].id] ?: 0)
+    }
+
     // The page colour, for the rows to fade the tile left of their ring into.
     val pageTint = remember { mutableStateOf(Ink.Bg) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -221,16 +233,23 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                             CardRow(
                                 row = row,
                                 onFocus = { card ->
-                                    if (card != null) focused.value = card
+                                    if (card != null) { focused.value = card; rowAt[row.id] = row.cards.indexOf(card).coerceAtLeast(0) }
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
                                         c.prefetch.want(next.map { it.key })
                                         // Their big picture and logo into the image cache, so they are there when you stop.
-                                        next.forEach { n ->
-                                            (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
-                                            // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-                                            n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+                                        // Not while the ring is still running along the row: these are the largest
+                                        // pictures there are, and decoding one for every tile passed kept the tiles'
+                                        // own pictures waiting.
+                                        heroAhead[0]?.cancel()
+                                        heroAhead[0] = scope.launch {
+                                            delay(120)
+                                            next.forEach { n ->
+                                                (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
+                                                // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+                                                n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+                                            }
                                         }
                                     }
                                 },

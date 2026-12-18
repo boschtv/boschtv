@@ -228,4 +228,6 @@ interface TrendDao {
     @Query("DELETE FROM trending WHERE listId = :listId") suspend fun clear(listId: String)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(items: List<TrendEntity>)
     @Query("SELECT titleKey FROM trending WHERE listId = :listId ORDER BY rank") suspend fun keys(listId: String): List<String>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveCollections(items: List<CollectionEntity>)
+    @Query("SELECT * FROM collections WHERE titleKey IN (:keys)") suspend fun collections(keys: List<String>): List<CollectionEntity>
 }
