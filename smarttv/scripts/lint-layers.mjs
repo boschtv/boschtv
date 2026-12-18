@@ -3,6 +3,7 @@
 //   core/      rules about text and catalogs      imports: core, kit (no React)
 //   kit/       Compose and coroutine idioms       imports: kit, platform types
 //   data/      everything the app knows           imports: core, kit, data, platform, ui/Texts, ui/Format
+//   system/    the app's own update               imports: as data/
 //   platform/  what differs per TV                imports: kit, player/engine
 //   player/, ui/, MainActivity, main              import anything
 //
@@ -19,7 +20,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const src = join(root, 'src')
 
 /** Files that may not import a screen: [folder or file, why]. */
-const PLAIN = ['core', 'data', 'App.ts']
+const PLAIN = ['core', 'data', 'system', 'App.ts']
 /** Tests may import what they like, and so may the screens' own folders. */
 const isTest = (f) => /\.test\.tsx?$/.test(f) || f.includes('/fixtures/')
 

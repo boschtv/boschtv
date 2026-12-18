@@ -67,6 +67,14 @@ To get the app on the TV, follow the install guide first:
 - [ ] **12. The Developer Mode session.** Do: read Remain Session in the Developer Mode app, press EXTEND,
   try `ares-launch com.palmdts.devmode -p extend=true`. Look at: the hours, and whether the app vanishes at
   expiry. Decides how often you must reinstall (the guide says 1000 hours, from LG staff on the forum).
+- [ ] **13. The app's own update.** Do: install an older version, add the Homebrew Channel list
+  (`docs/install/lg.json`, or a copy that names a newer test build), open the app, press **Update now**.
+  Look at: the progress bar, whether the TV installs it (the service runs `luna-send-pub` on
+  `com.webos.appInstallService/dev/install`, as Homebrew Channel does), whether the app closes and comes
+  back on the new version, and whether the login is kept. If the TV refuses, the window offers Homebrew
+  Channel: check that **Open Homebrew Channel** opens it. Also on a 2018 TV (Node.js 0.12): can the
+  service download from GitHub at all, or do its old certificates refuse? Decides whether the app may keep
+  installing itself or should only send people to Homebrew Channel (`platforms/webos/service/update.js`).
 
 ## Samsung Tizen
 
@@ -104,6 +112,9 @@ To get the app on the TV, follow the install guide first:
   still there. Decides whether an update needs a new login. Also find out what happens when the
   certificate expires, and which privilege level the distributor certificate needs (`avplay`,
   `productinfo`, `download`).
+- [ ] **12. The new-version note.** Do: install an older version, open the app with a newer version in
+  `docs/install/lg.json`. Look at: the window "BoschTV x is here" with only **Later** and the Apps2Samsung
+  line, and the dot on Settings. Decides nothing on the TV side; it only reads a list.
 
 ## VIDAA (on hold)
 

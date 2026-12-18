@@ -7,6 +7,8 @@ export const BuildConfig = {
   VERSION_CODE: __VERSION_CODE__,
   TMDB_TOKEN: __TMDB_TOKEN__,
   OPENSUBTITLES_KEY: __OPENSUBTITLES_KEY__,
+  /** The list with the newest LG and Samsung version (system/Updater.ts); empty: the app does not look. */
+  UPDATE_LIST: __UPDATE_LIST__,
   /** Which TV platform this build is for; 'web' is the build for a desktop browser. */
   PLATFORM: __PLATFORM__,
 } as const

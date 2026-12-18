@@ -8,6 +8,13 @@
 var os = require('os')
 var relay = require('./relay')
 var setup = require('./setup')
+// The update must never take the relay down with it: without it the app only cannot update itself.
+var update = null
+try {
+  update = require('./update')
+} catch (e) {
+  update = null
+}
 
 var ID = 'nl.boschtv.tv.relay'
 
@@ -55,7 +62,33 @@ function register(service) {
   })
 
   registerSetup(service)
+  registerUpdate(service)
   return service
+}
+
+/**
+ * The app's own update (update.js): `luna://nl.boschtv.tv.relay/update` with { token, url, sha256,
+ * subscribe: true } downloads the new package, checks it and hands it to the TV's installer. It answers
+ * { progress } while downloading, { installing: true }, then { installed: true } or
+ * { returnValue: false, failed: 'download' | 'install', errorText }. One at a time.
+ */
+function registerUpdate(service) {
+  var busy = false
+  service.register('update', function (message) {
+    var p = message.payload || {}
+    if (!validToken(p.token)) {
+      return message.respond({ returnValue: false, failed: 'download', errorText: 'token must be 16 or more letters and digits' })
+    }
+    if (!update) return message.respond({ returnValue: false, failed: 'install', errorText: 'the update code did not load' })
+    if (busy) return message.respond({ returnValue: false, failed: 'download', errorText: 'an update is already running' })
+    busy = true
+    update.run(p.url, p.sha256, function (state) {
+      if (state.failed || state.installed) busy = false
+      state.returnValue = !state.failed
+      state.subscribed = !state.failed && !state.installed
+      message.respond(state)
+    })
+  })
 }
 
 /**

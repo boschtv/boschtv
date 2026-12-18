@@ -1,8 +1,9 @@
 /**
  * ui/Settings.kt: a list of subjects on the left, the chosen one on the right.
  *
- * Left out, because only Android has them (PORTING.md): everything about app updates ("Check for
- * updates", the update state) and the "Google TV home screen" lines (WatchNext). The phone sign-in for
+ * Left out, because only Android has them (PORTING.md): the "Google TV home screen" lines (WatchNext).
+ * "Check for updates" is there where the TV has a way to take a new version (system/Updater.ts): on LG it
+ * installs it, or offers Homebrew Channel when the TV refuses; on Samsung it only says one is out. The phone sign-in for
  * OpenSubtitles (QR code) is there on a TV that can listen for a phone (`platform.phoneSetup`).
  */
 import { useState, type ReactNode } from 'react'
@@ -21,6 +22,7 @@ import { Sym } from './Sym'
 import { languageTitle, plural, t, type StringKey } from './Texts'
 import { Ink } from './Theme'
 import { Lines } from '../kit/Lines'
+import { UpdaterAvailable, UpdaterChecking, UpdaterDownloading, UpdaterFailed, UpdaterInstalling, UpdaterRefused, UpdaterUpToDate } from '../system/Updater'
 import { QrCode, useSetupServer } from '../setup/PhoneSetupView'
 import { SubtitlesForm } from '../setup/SetupServer'
 import css from './Settings.module.css'
@@ -329,6 +331,53 @@ function AppSection(): JSX.Element {
       {/* Required by TMDB's API terms. */}
       <span className={'text-bodySmall lines ' + css.small}>{t('tmdb_credit')}</span>
       <span className={'text-bodySmall lines ' + css.small}>{t('avatar_credit')}</span>
+      {useContainer().updater.enabled ? <AppUpdate /> : null}
+    </>
+  )
+}
+
+/** "Check for updates", or "Update to 2.34.0", with what the updater is doing next to it. */
+function AppUpdate(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const up = useFlow(c.updater.state)
+  const [storeFailed, setStoreFailed] = useState(false)
+  // Samsung: the new version is only named; it is installed the way the first one was.
+  const offer = up instanceof UpdaterAvailable && c.updater.installs ? up : null
+  const refused = up instanceof UpdaterRefused
+  const status =
+    up instanceof UpdaterChecking
+      ? t('checking')
+      : up instanceof UpdaterUpToDate
+        ? t('up_to_date')
+        : up instanceof UpdaterDownloading
+          ? t('downloading_pct', Math.trunc(up.progress * 100))
+          : up instanceof UpdaterInstalling
+            ? t('update_installing', up.versionName)
+            : up instanceof UpdaterFailed
+              ? up.message
+              : up instanceof UpdaterAvailable && !c.updater.installs
+                ? t('update_available', up.versionName)
+                : ''
+  return (
+    <>
+      <div className={css.line}>
+        <Pill
+          text={refused ? t('open_homebrew') : offer ? t('update_to', offer.versionName) : t('check_updates')}
+          onClick={() =>
+            scope.launch(async () => {
+              if (refused) setStoreFailed(!(await c.updater.openStore()))
+              else if (offer) await c.updater.install()
+              else await c.updater.check(true)
+            })
+          }
+          selected
+          primary={offer !== null || refused}
+        />
+        <span className={'text-titleMedium ' + css.soft}>{status}</span>
+      </div>
+      {refused ? <span className={'text-bodyMedium lines ' + css.muted}>{storeFailed ? t('homebrew_failed') : t('update_refused')}</span> : null}
+      {up instanceof UpdaterAvailable && !c.updater.installs ? <span className={'text-bodyMedium lines ' + css.muted}>{t('update_reinstall')}</span> : null}
     </>
   )
 }

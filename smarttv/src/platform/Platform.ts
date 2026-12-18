@@ -63,6 +63,45 @@ export interface Platform {
    * every TV whose app has no background service of its own (only LG's has one so far).
    */
   readonly phoneSetup?: PhoneSetup | null
+
+  /**
+   * How this TV takes a new version of the app (system/Updater). Null where the app does not look for one:
+   * a browser and VIDAA. See [SelfUpdate].
+   */
+  readonly selfUpdate?: SelfUpdate | null
+}
+
+/**
+ * A new version on this TV. On LG the app's own service downloads the package and hands it to the TV's
+ * installer, as Homebrew Channel does ([installs] true; not tried on a real TV). On Samsung a package must
+ * be signed for that one TV by its owner, so the app can only say that a new version is out ([installs]
+ * false): it is installed again as the first one was (docs/install/samsung.md).
+ */
+export interface SelfUpdate {
+  readonly installs: boolean
+  /**
+   * Downloads [url], checks that its sha256 is [sha256] and installs it. [progress] gets 0..1 while it
+   * downloads, then [onInstalling] once the TV has the file. The TV ends the app while it installs, so a
+   * success may never be heard. Rejects with an [UpdateRefused] when the download or the TV's installer
+   * said no.
+   */
+  install(url: string, sha256: string, progress: (p: number) => void, onInstalling: () => void): Promise<void>
+  /**
+   * Opens the TV's own way to update by hand (LG: Homebrew Channel, docs/install/lg.md). False when there
+   * is none or it could not be opened.
+   */
+  openStore(): Promise<boolean>
+}
+
+/** The download or the TV's installer said no: [stage] says which, [message] what it said. */
+export class UpdateRefused extends Error {
+  constructor(
+    readonly stage: 'download' | 'install',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'UpdateRefused'
+  }
 }
 
 /** What a phone sent to the setup page: one HTTP request. */

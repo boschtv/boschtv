@@ -63,7 +63,7 @@ once.
    in its list and press **Install**.
 4. Open BoschTV from the TV's app row and log in, on the TV or by scanning the QR code with your phone.
 
-New versions: open Homebrew Channel on the TV and press **Update** on BoschTV. Dev Manager and Homebrew
+New versions: BoschTV offers them itself (**Update now**; if the TV refuses, it sends you to Homebrew Channel, where you press **Update**). Dev Manager and Homebrew
 Channel are community programs, not LG's, and were not tried here. The way with LG's own command-line
 tools is in the full guide.
 
@@ -90,7 +90,7 @@ Not tried on a real Samsung TV yet. About 30 minutes the first time, with clicks
 Apps2Samsung is a community program, not Samsung's, and was not tried here. The way with Samsung's own
 Tizen Studio is in the full guide. Samsung's own FAQ says apps installed this way are removed when the TV is
 switched off; if that happens, install again with Apps2Samsung (a minute, once the certificate exists).
-Updates: download the file again and install it the same way. Every step, and what can go wrong:
+Updates: BoschTV says when a new version is out; download the file again and install it the same way. Every step, and what can go wrong:
 [docs/install/samsung.md](docs/install/samsung.md).
 
 ### VIDAA (Hisense, some Toshiba and Sharp)

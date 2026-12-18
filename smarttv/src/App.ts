@@ -4,8 +4,9 @@
  * What is different from Android, each time because a TV web app has no such thing:
  *  - The databases answer a moment later (IndexedDB), so the container is made with
  *    `await AppContainer.create()` before the first screen is drawn. Android blocks for that read.
- *  - No WatchNext (the Google TV home row), no Updater (the TV's store or a new package brings a new
- *    version) and no phone-login server. Where App.kt calls them there is a one-line note.
+ *  - No WatchNext (the Google TV home row). The phone-login server is the TV's own (platform.phoneSetup).
+ *    The Updater reads another list and installs through the TV (system/Updater.ts), and only where the
+ *    TV has a way (platform.selfUpdate: LG installs, Samsung only says a new version is out).
  *  - SyncWorker, the job that updates the catalog every eight hours, is a timer here ([scheduleSync]):
  *    it runs only while the app is open. A TV keeps an app in the background for days, so it still runs.
  *  - `restart()` saves what is not on disk yet and loads the page again.
@@ -48,7 +49,9 @@ import { catalogUpdate, CatalogUpdate, Watching } from './data/Watching'
 import { IOException, XtreamClient, type Source } from './data/xtream/Xtream'
 import { LiveSession } from './player/LiveSession'
 import { dayTime } from './player/TimelineClock'
-import type { Device } from './platform/Platform'
+import { platform } from './platform'
+import type { Device, SelfUpdate } from './platform/Platform'
+import { Updater } from './system/Updater'
 
 /** What a test (or main.tsx) hands in instead of the real thing. Everything left out is made here. */
 export interface ContainerOptions {
@@ -64,6 +67,8 @@ export interface ContainerOptions {
   device?: Device
   /** Starts the app again on the page it opens with. */
   reload?: () => void
+  /** How this TV takes a new version (the platform's by default; null: the app does not look). */
+  selfUpdate?: SelfUpdate | null
 }
 
 const HOUR = 3600_000
@@ -95,7 +100,8 @@ export class AppContainer {
   readonly sync: SyncManager
   readonly enricher: Enricher
   readonly prefetch: Prefetch
-  // WatchNext (the Continue watching row on the Google TV home screen) and Updater: Android only.
+  // WatchNext (the Continue watching row on the Google TV home screen): Android only.
+  readonly updater: Updater
   readonly skips: SkipTimes
   readonly onlineSubs: OnlineSubtitles
   readonly sleep = new SleepTimer()
@@ -115,7 +121,9 @@ export class AppContainer {
     store: KeyValue,
     subtitleFiles: Idb,
     private readonly reload: () => void,
+    selfUpdate: SelfUpdate | null,
   ) {
+    this.updater = new Updater(http, selfUpdate, BuildConfig.UPDATE_LIST, BuildConfig.VERSION_NAME)
     this.client = new XtreamClient(http)
     this.catalog = new Catalog(db, this.client, prefs)
     this.profiles = new Profiles(user, prefs, this.scope)
@@ -172,7 +180,8 @@ export class AppContainer {
     const http = opts.http ?? new Http({ timeoutMs: 180_000, retryOnConnectionFailure: true })
     const device = opts.device ?? { model: '', os: '', uhd: false, hdr: false }
     const reload = opts.reload ?? (() => window.location.reload())
-    return new AppContainer(prefs, subscription, db, user, http, device, store, subtitleFiles, reload)
+    const selfUpdate = opts.selfUpdate !== undefined ? opts.selfUpdate : (platform.selfUpdate ?? null)
+    return new AppContainer(prefs, subscription, db, user, http, device, store, subtitleFiles, reload, selfUpdate)
   }
 
   get liveSearch(): LiveSearch {
@@ -402,6 +411,13 @@ export const App = {
     c.alerts.start()
     c.reminders.start()
     c.notices.start()
+    // Independent of the catalog: never waits behind it. Again every few hours while the app stays open.
+    c.scope.launch(async (s) => {
+      for (;;) {
+        await orNull(() => c.updater.check())
+        await s.delay(6 * HOUR)
+      }
+    })
     return c
   },
 }

@@ -34,6 +34,15 @@ const version = properties(repo + 'version.properties')
 // Keys come from the environment or from the git-ignored local.properties, as in the Android build.
 const local = properties(repo + 'local.properties')
 const secret = (env: string, key: string) => process.env[env] ?? local[key] ?? ''
+// Where the LG and Samsung app looks for a new version (system/Updater.ts): the app list LG's Homebrew Channel
+// reads (docs/install/lg.json, rewritten by tools/release.sh), in the repo the Android build updates from. Its
+// update.url (https://github.com/<owner>/<repo>/releases/latest/download/update.json) names that repo; a build
+// without one, or with an address elsewhere, does not look. UPDATE_LIST overrides it (empty: off).
+function updateList(): string {
+  if (process.env.UPDATE_LIST !== undefined) return process.env.UPDATE_LIST
+  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\//.exec(local['update.url'] ?? '')
+  return m ? `https://raw.githubusercontent.com/${m[1]}/main/docs/install/lg.json` : ''
+}
 
 // OUT_DIR and PORT let two people (or two test runs) build and serve side by side without
 // overwriting each other's dist/web.
@@ -53,6 +62,7 @@ export default defineConfig({
     __VERSION_CODE__: JSON.stringify(Number(version.versionCode ?? 0)),
     __TMDB_TOKEN__: JSON.stringify(secret('TMDB_TOKEN', 'tmdb.token')),
     __OPENSUBTITLES_KEY__: JSON.stringify(secret('OPENSUBTITLES_API_KEY', 'opensubtitles.apiKey')),
+    __UPDATE_LIST__: JSON.stringify(updateList()),
     __TEXT_GRID__: JSON.stringify(textGrid),
   },
   plugins: [

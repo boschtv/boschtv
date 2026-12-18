@@ -96,7 +96,11 @@ as described there.
 
 ### Updates, the easy way
 
-Download `boschtv-samsung.wgt` again (the link always gives the newest version) and install it with
+BoschTV tells you when there is a new version ("BoschTV x is here" when you open it, and a dot on
+Settings). It cannot install it itself: a Samsung TV only takes a package signed for it by you.
+**[Not tried on a real TV yet]**
+
+To install it, download `boschtv-samsung.wgt` again (the link always gives the newest version) and install it with
 Apps2Samsung the same way. No new sign-in is needed.
 
 ### What can go wrong

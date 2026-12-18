@@ -9,4 +9,5 @@ import { webos } from './webos'
 export const platform: Platform =
   __PLATFORM__ === 'webos' ? webos : __PLATFORM__ === 'tizen' ? tizen : __PLATFORM__ === 'vidaa' ? vidaa : web
 
-export type { Device, Platform } from './Platform'
+export type { Device, Platform, SelfUpdate } from './Platform'
+export { UpdateRefused } from './Platform'

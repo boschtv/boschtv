@@ -16,8 +16,8 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Google TV | 308 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 287 | 6 | 15 | 98% |
-| Samsung Tizen | 0 | 284 | 9 | 15 | 97% |
+| LG webOS | 0 | 290 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 287 | 9 | 12 | 97% |
 | VIDAA | 0 | 282 | 8 | 18 | 97% |
 
 308 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV: that is ✅ alone.
@@ -59,14 +59,14 @@ The top bar, the layers that open over a page, the Home page with its big pictur
 | The top bar has logo, Search, Home, Movies, Series, Genres, My List, then Live TV, bell, Settings and profile; it wraps round and up from a page lands on the current page's item | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#tabs-and-top-bar) |
 | Choosing a tab fades the page in and keeps its scroll and focus; the bar fades away deep in the rows and returns on the first row | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#tabs-and-top-bar) |
 | A dot on the bell shows an unseen notification | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#tabs-and-top-bar) [more](smarttv/docs/inventory/1-shell-home-browse.md#notifications-panel-bell---notificationskt-noticeskt) |
-| A dot on Settings shows a new version is waiting | ✅ | ➖ | ➖ | ➖ | [detail](smarttv/docs/inventory/1-shell-home-browse.md#tabs-and-top-bar) The TV store updates a web app by itself, so there is nothing to wait for |
+| A dot on Settings shows a new version is waiting | ✅ | 🟡 | 🟡 | ➖ | [detail](smarttv/docs/inventory/1-shell-home-browse.md#tabs-and-top-bar) LG and Samsung read the Homebrew Channel list (docs/install/lg.json). VIDAA has no way to install |
 | Kids profile: Home, Movies, Series and Genres show only children's titles and there is no Kids tab | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#tabs-and-top-bar) [more](smarttv/docs/inventory/1-shell-home-browse.md#home-rows-which-rows-in-which-order-see-libraryrecommender-ranking-is-in-another-inventory) |
 | The logo button opens a picker of streaming services (also from the services row); choosing one limits Home, Movies, Series, Genres and Search to it | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#streaming-service-scope-logo-button-and-picker) [more](smarttv/docs/inventory/1-shell-home-browse.md#home-movies-series-pages) |
 | Pages (title page, "See all", programme page) open on top of the tab, can stack, and fade in and out | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#layers-back-and-leaving-the-app) The title page, "See all" and the programme page open as layers. |
 | Pages stack: only the front page takes focus, Back closes it, scrolls Home to the top row first, asks to press Back again before leaving, and focus returns to what you left | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#layers-back-and-leaving-the-app) [more](smarttv/docs/inventory/1-shell-home-browse.md#home-movies-series-pages) Each TV has its own way to close an app |
 | A held arrow key moves at a steady pace instead of racing ahead | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#layers-back-and-leaving-the-app) [more](smarttv/docs/inventory/1-shell-home-browse.md#rows-cardrow-ringrow---componentskt) |
 | A reminder card, a match alert toast and a "Updating catalog" pill show over any page | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#layers-back-and-leaving-the-app) |
-| A new version opens an update window with "Update now" and "Later" | ✅ | ➖ | ➖ | ➖ | [detail](smarttv/docs/inventory/1-shell-home-browse.md#update-prompt) The Android app installs its own file. A TV store updates a web app by itself |
+| A new version opens an update window with "Update now" and "Later" | ✅ | 🟡 | 🟡 | ➖ | [detail](smarttv/docs/inventory/1-shell-home-browse.md#update-prompt) LG: the app's service hands the package to the TV's installer, with Homebrew Channel as the way out when the TV refuses. Samsung: only "Later" and how to install it again, as a Samsung TV takes only what its owner signed |
 | Voice search and links from the TV home screen open Search, Live TV or a title | ✅ | ⬜ | ⬜ | ⬜ | [detail](smarttv/docs/inventory/1-shell-home-browse.md#app-start-and-profile-gate-mainactivitykt) [more](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) Each TV has its own voice assistant link and launcher link. The link reader (parseLink in MainActivity.tsx) is built and tested and the screens it opens exist, but no LG, Samsung or VIDAA hook hands the app a launch link yet. |
 | The big picture follows the focused tile, with a tint of the picture, and the hero text shows badge, title or logo, year, rating, genres and description | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#hero-homekt) [more](smarttv/docs/inventory/1-shell-home-browse.md#title-logo-page-colour-and-picture-drift-heroartkt) |
 | Fast scrolling stays smooth, and the big picture drifts slowly and remembers its zoom | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#hero-homekt) [more](smarttv/docs/inventory/1-shell-home-browse.md#title-logo-page-colour-and-picture-drift-heroartkt) Smoothness on TV hardware is not proven. |
@@ -361,7 +361,7 @@ Seven subjects on the left, the settings of the open subject on the right.
 | "Clear watch history" for the active profile, and "Log out" with a second press that keeps profiles and hands over to another subscription | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/5-account-settings.md#settings-data-and-logout) |
 | After logout the Google TV Continue watching row is emptied | ✅ | ➖ | ➖ | ➖ | [detail](smarttv/docs/inventory/5-account-settings.md#settings-data-and-logout) Only Android TV has this row |
 | App shows the version, the open-source line, the TMDB, JustWatch and intro-skip credits and the avatar credit | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/5-account-settings.md#settings-app-and-updates) |
-| "Check for updates" shows "Checking", "You have the latest" or "Update to ..." and installs it | ✅ | ➖ | ➖ | ➖ | [detail](smarttv/docs/inventory/5-account-settings.md#settings-app-and-updates) [more](smarttv/docs/inventory/5-account-settings.md#app-updates-how-the-updater-works) The TV store updates a web app. At most a "newer version exists" note can be shown |
+| "Check for updates" shows "Checking", "You have the latest" or "Update to ..." and installs it | ✅ | 🟡 | 🟡 | ➖ | [detail](smarttv/docs/inventory/5-account-settings.md#settings-app-and-updates) [more](smarttv/docs/inventory/5-account-settings.md#app-updates-how-the-updater-works) LG installs it (system/Updater.ts, not tried on a real TV). Samsung only names the new version. VIDAA has no way to install |
 | App texts come in six languages (English, Dutch, German, French, Spanish, Turkish) and follow the TV's language | ✅ | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/5-account-settings.md#settings-what-you-want-to-see-content-languages) [more](smarttv/docs/inventory/5-account-settings.md#start-up-and-background-work) |
 
 ## Catalog and sync

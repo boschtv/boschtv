@@ -111,8 +111,14 @@ ares-launch --device mytv org.webosbrew.hbchannel -p '{"launchMode":"addReposito
 
 ### Updates, the easy way
 
-Open **Homebrew Channel** on the TV and open **BoschTV**. When there is a newer version the button
-says **Update**. Press it. No computer needed. (A new version shows up there shortly after it is
+BoschTV looks for a new version itself, like the Google TV app. When there is one, it shows "BoschTV
+x is here" when you open it (and a dot on Settings). Press **Update now**: it downloads the new
+version and the TV installs it. BoschTV closes while that happens; open it again afterwards.
+**[Not tried on a real TV yet]**. You can also look yourself: Settings → App → **Check for updates**.
+
+If the TV does not let BoschTV install it, the window says so and offers **Open Homebrew Channel**.
+There, open **BoschTV**; when there is a newer version the button says **Update**. Press it. No
+computer needed. (A new version shows up there shortly after it is
 released.)
 
 ### What can go wrong
@@ -325,8 +331,8 @@ What can go wrong:
 
 ## Update
 
-The easy way: open Homebrew Channel on the TV and press **Update** on BoschTV (see "Updates, the
-easy way"). The command-line way:
+The easy way: press **Update now** when BoschTV offers a new version, or open Homebrew Channel on the
+TV and press **Update** on BoschTV (see "Updates, the easy way"). The command-line way:
 
 1. Get the newer package: download `boschtv-lg.ipk` again (Part 2, way A; the link always gives
    the newest release), or download the newer source code and build again (Part 2, way B).
