@@ -40,3 +40,10 @@
   font-size: 15sp;
   font-weight: 700;
 }
+
+/* The LIVE badge's box (LiveActivity.module.css, liveBadge). */
+.badge {
+  display: inline-block;
+  padding: 2dp 7dp;
+  background: #e5484d;
+}

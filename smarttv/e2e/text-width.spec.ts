@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
  * width of a line"). The widths are those measured on the Android TV emulator at 1080p. A build with
  * TEXT_GRID=0 fails this test by design.
  */
-interface Probe { families: Record<string, string>; widths: Array<[string, number, number]> }
+interface Probe { families: Record<string, string>; widths: Array<[string, number, number]>; boxes: Array<[string, string, number]> }
 
 test('a text takes the font of its own weight and size, wherever each was set', async ({ page }) => {
   await page.goto('/#bench/textwidth?login=no')
@@ -34,6 +34,14 @@ test('texts are as wide as on Android', async ({ page }) => {
   await page.waitForFunction(() => (window as unknown as { __probeDone?: boolean }).__probeDone === true)
   const p = await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe)
   for (const [text, web, android] of p.widths) expect(`${text}: ${web}`).toBe(`${text}: ${android}`)
+})
+
+test('a label with useTextBox gets the box Android gives it: the next whole pixel, one more with letter spacing', async ({ page }) => {
+  await page.goto('/#bench/textwidth?login=no')
+  await page.waitForFunction(() => (window as unknown as { __probeDone?: boolean }).__probeDone === true)
+  const p = await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe)
+  expect(p.boxes.length).toBe(7)
+  for (const [text, web, android] of p.boxes) expect(`${text}: ${web}`).toBe(`${text}: ${android}px`)
 })
 
 /** The boxes of the elements that hold exactly these texts and start above [maxY], as [x, width] in stage pixels. */
