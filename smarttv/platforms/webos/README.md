@@ -9,7 +9,7 @@ What is in this folder:
 | `appinfo.json` | App manifest. Id `nl.boschtv.tv`, title `BoschTV`, version is copied from `version.properties` when packaging |
 | `icons/` | `icon.png` 80x80, `largeIcon.png` 130x130, `splash.png` 1920x1080, made from `app/src/main/res/drawable/ic_logo.xml` by `scripts/make-icons.mjs` |
 | `hello/index.html` | One ES5 test page (no build step) |
-| `service/` | The provider relay (a JS service packed into the .ipk): `relay.js`, `service.js`, `services.json`, `package.json` |
+| `service/` | The JS service packed into the .ipk: the provider relay (`relay.js`), the phone setup (`setup.js`), the app's own update (`update.js`), `service.js`, `services.json`, `package.json` |
 | `scripts/` | `setup.sh`, `package.sh`, `sim.sh`, `inspect.sh`, `cdp-sim.mjs`, `screenshot.sh`, `samples.sh`, `tv-install.sh`, `tv-launch.sh`, `proof-chrome.mjs` |
 | `proof/` | What the `hello/` page showed: a Chrome stand-in screenshot, Simulator screenshots, `results.md` |
 
@@ -174,8 +174,14 @@ Suggested floor for BoschTV: webOS 6 (2021, Chromium 79). Chromium 68 (2020) and
 
 **(c) Other routes**
 
-- The Homebrew Channel (rooted TVs) and the Dev Manager "dev-manager-desktop" are what hobby developers use; they need a rooted or Developer Mode TV and are not an official route. Not researched in depth; I would not recommend them for a release.
+- Homebrew Channel and webOS Dev Manager (community, not LG) are now the easy route in `docs/install/lg.md`: Dev Manager puts Homebrew Channel on a Developer Mode TV, and Homebrew Channel installs BoschTV from the list `docs/install/lg.json` (written by `tools/release.sh` via `tools/lg-homebrew.py`). Homebrew Channel also works on a TV that is not rooted; only its extra features need root (docs: https://github.com/webosbrew/webos-homebrew-channel). Not tried on a real TV.
 - Hosting the app as a normal web page that the TV opens: the TV browser has no remote key support like an app and CORS blocks the provider; not a real route for this app.
+
+## The app's own update
+
+`service/update.js`, called as `luna://nl.boschtv.tv.relay/update` with { token, url, sha256, subscribe: true }, downloads the new .ipk to `/tmp`, checks its sha256 and runs `luna-send-pub -i luna://com.webos.appInstallService/dev/install {"id":"testing","ipkUrl":<file>,"subscribe":true}`, which is what Homebrew Channel's service does on a TV that is not rooted (docs: services/service.ts and services/webos-service-remote/execbus.js in https://github.com/webosbrew/webos-homebrew-channel, read 2026-12-18). `statusValue` 30 is installed; `returnValue: false` or `details.errorCode` is refused. webOS ends the running app and its services while it installs (a comment in that code). The page side is `createSelfUpdate` in `src/platform/webos.ts` and `src/system/Updater.ts`; when the TV refuses, the window opens Homebrew Channel (`luna://com.webos.applicationManager/launch` with id `org.webosbrew.hbchannel`).
+
+Unproven (no TV here): that a dev-mode app's service may call the installer this way, that Node.js 0.12 on 2018 TVs accepts GitHub's certificates (Homebrew Channel ships its own CA list for that), and whether the login survives the update. Item 13 of `docs/real-tv-checklist.md`.
 
 ## Only a real TV can prove
 

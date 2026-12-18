@@ -1,8 +1,8 @@
 /**
  * MainActivity.kt: the browsing app (tabs, pages, what opens over them).
  *
- * Left out, because only Android has them (PORTING.md): the update window (`UpdatePrompt`), `updateWaiting`
- * and the dot on Settings, everything of `Updater`; the Assistant's spoken search (`link(intent)` turning
+ * The update window (`UpdatePrompt`) and the dot on Settings are there where the TV has a way to take a new
+ * version (system/Updater.ts). Left out, because only Android has them (PORTING.md): the Assistant's spoken search (`link(intent)` turning
  * ACTION_SEARCH into boschtv://search). `window.setBackgroundDrawable(null)` has no counterpart.
  */
 import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -15,6 +15,7 @@ import type { LiveChannel } from './data/LiveChannels'
 import { Look } from './data/Prefs'
 import { SyncState } from './data/Sync'
 import { Watching } from './data/Watching'
+import { UpdaterAvailable, UpdaterDownloading, UpdaterInstalling, UpdaterRefused, type UpdaterState } from './system/Updater'
 import { KEnum } from './core/Kt'
 import { Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
 import { AnimatedVisibility } from './kit/anim'
@@ -24,13 +25,14 @@ import { Focusable, FocusGroup, useFocusRequester } from './kit/focus/react'
 import { MutableStateFlow } from './kit/flow'
 import { useConst, useFlow, useLatest, useLaunched, useProduce } from './kit/hooks'
 import { Image } from './kit/Image'
+import { Lines } from './kit/Lines'
 import type { KeyEvent } from './kit/keys'
 import { Playback } from './player/Playback'
 import { Replays } from './player/Replays'
 import { alertKey, AlertToast, openNotice, ReminderCard, reminderKey, ReplayCard } from './ui/Alerts'
 import { BrowseScreen } from './ui/Browse'
 import { CardMenuHost } from './ui/CardMenu'
-import { HoldPacer, NavItem, ServiceCard, Tile, useContainer } from './ui/Components'
+import { HoldPacer, NavItem, Pill, ServiceCard, Tile, useContainer } from './ui/Components'
 import { DetailScreen } from './ui/Detail'
 import { BrowseArgs, HomeScreen, Nav, serviceLogoOf } from './ui/Home'
 import { LiveTvScreen } from './ui/LiveHome'
@@ -261,8 +263,34 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   const [picker, setPicker] = useState(false)
   // Every notification in one panel (the bell in the menu bar): what is on, and what came in.
   const [notices, setNotices] = useState(false)
-  // (The update window and its rules are Android's own: the TV's store brings a new version.)
-  const updating = false
+  // A newer version offered by the updater: asked once per version per launch.
+  const update = useFlow(c.updater.state)
+  // The update window only opens right after the app is opened, before anything has been started;
+  // later it would interrupt. Otherwise a dot on the settings icon is enough. "Later" lasts a day.
+  const [skipped, setSkipped] = useState<string | null>(null)
+  const snoozed = useFlow(c.prefs.snoozedUpdate)
+  const [promptAllowed, setPromptAllowed] = useState(true)
+  useLaunched(async (s) => {
+    await s.delay(45_000)
+    setPromptAllowed(false)
+  }, [])
+  const offered = update instanceof UpdaterAvailable ? update.versionName : null
+  useEffect(() => {
+    if (layers.length > 0 || tab !== Tab.HOME) setPromptAllowed(false)
+  }, [layers.length, tab])
+  // On a TV: also while it installs (the TV closes the app), and when the TV refused (Homebrew Channel then).
+  const updating =
+    update instanceof UpdaterDownloading ||
+    update instanceof UpdaterInstalling ||
+    (update instanceof UpdaterRefused && update.versionName !== skipped) ||
+    (offered != null && promptAllowed && offered !== skipped && offered !== snoozed)
+  const updatingRef = useLatest(updating)
+  const later = () => {
+    const v = offered ?? (update instanceof UpdaterRefused ? update.versionName : null)
+    if (v == null) return
+    setSkipped(v)
+    void c.prefs.snoozeUpdate(v)
+  }
   const content = useFocusRequester()
   const nav = useConst(
     () =>
@@ -318,7 +346,8 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     else setClosing(true)
   })
   useBackHandler(!covered && !notices && (updating || picker || layers.length > 0 || tab !== Tab.HOME || scope != null), () => {
-    if (picker) setPicker(false)
+    if (updatingRef.current) later()
+    else if (picker) setPicker(false)
     else if (layersRef.current.length > 0) {
       if (leavingRef.current == null) setLeaving(layersRef.current[layersRef.current.length - 1])
     } else if (tab !== Tab.HOME) setTab(Tab.HOME)
@@ -426,7 +455,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
           {page}
         </TabPage>
         <AnimatedVisibility visible={!barHidden}>
-          <TopBar selected={tab} scope={scope} profile={profile} enabled={front} onScope={() => setPicker(true)} onProfile={p.onProfiles} onNotices={() => setNotices(true)} onSelect={setTab} />
+          <TopBar selected={tab} scope={scope} profile={profile} enabled={front} updateWaiting={offered != null} onScope={() => setPicker(true)} onProfile={p.onProfiles} onNotices={() => setNotices(true)} onSelect={setTab} />
         </AnimatedVisibility>
       </FocusGroup>
       {layers.map((layer, i) => (
@@ -468,10 +497,93 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
           }}
         />
       ) : null}
+      {updating ? <UpdatePrompt state={update} onLater={later} /> : null}
       <SyncBadge />
       <AnimatedVisibility visible={closing} className={css.closingAt}>
         <div className={'text-titleMedium ' + css.closing}>{t('back_again')}</div>
       </AnimatedVisibility>
+    </FocusGroup>
+  )
+}
+
+/**
+ * "A new version is here": on LG download it and hand it to the TV's installer, or later; on Samsung only
+ * say so. While the TV installs, it closes the app. When the TV refused, Homebrew Channel does it by hand.
+ */
+function UpdatePrompt(p: { state: UpdaterState; onLater: () => void }): JSX.Element {
+  const c = useContainer()
+  const first = useFocusRequester()
+  const [storeFailed, setStoreFailed] = useState(false)
+  const st = p.state
+  useLaunched(
+    async (s) => {
+      await s.delay(80)
+      first.requestFocus()
+    },
+    [st.kind],
+  )
+  let body: ReactNode = null
+  if (st instanceof UpdaterDownloading) {
+    body = (
+      <>
+        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_downloading', st.versionName)}</div>
+        <div className={css.updateTrack}>
+          <div className={css.updateBar} style={{ width: Math.round(st.progress * 100) + '%' }} />
+        </div>
+        <div className={'text-bodyMedium lines ' + css.updateMuted}>{t('update_then_tv')}</div>
+      </>
+    )
+  } else if (st instanceof UpdaterInstalling) {
+    body = (
+      <>
+        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_installing', st.versionName)}</div>
+        <div className={'text-bodyMedium lines ' + css.updateMuted}>{t('update_then_tv')}</div>
+      </>
+    )
+  } else if (st instanceof UpdaterRefused) {
+    body = (
+      <>
+        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_available', st.versionName)}</div>
+        <div className={'text-bodyMedium lines ' + css.updateSoft}>{storeFailed ? t('homebrew_failed') : t('update_refused')}</div>
+        <FocusGroup className={css.updateButtons}>
+          <Pill text={t('open_homebrew')} onClick={() => void c.updater.openStore().then((ok) => setStoreFailed(!ok))} focus={{ requester: first }} primary />
+          <span className={css.updateGap} />
+          <Pill text={t('later')} onClick={p.onLater} selected />
+        </FocusGroup>
+      </>
+    )
+  } else if (st instanceof UpdaterAvailable) {
+    const installs = c.updater.installs
+    body = (
+      <>
+        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_available', st.versionName)}</div>
+        {st.notes != null ? (
+          <Lines max={6} className={'text-bodyMedium ' + css.updateSoft}>
+            {st.notes}
+          </Lines>
+        ) : null}
+        {/* LG's own pages say an update may clear what the app kept; Samsung installs again from scratch. */}
+        <div className={'text-bodyMedium lines ' + css.updateMuted}>{installs ? t('update_may_log_out') : t('update_reinstall')}</div>
+        <FocusGroup className={css.updateButtons}>
+          {installs ? (
+            <>
+              <Pill text={t('update_now')} onClick={() => void c.updater.install()} focus={{ requester: first }} primary />
+              <span className={css.updateGap} />
+              <Pill text={t('later')} onClick={p.onLater} selected />
+            </>
+          ) : (
+            <Pill text={t('later')} onClick={p.onLater} focus={{ requester: first }} selected />
+          )}
+        </FocusGroup>
+      </>
+    )
+  }
+  return (
+    <FocusGroup className={css.fill + ' ' + css.updateScrim} data={{ 'data-testid': 'update-prompt' }}>
+      <div className={css.updateCard}>
+        <DrawableIcon name="ic_logo" size={48} />
+        {body}
+      </div>
     </FocusGroup>
   )
 }
@@ -563,6 +675,7 @@ function TopBar(p: {
   scope: Service | null
   profile: ProfileEntity
   enabled: boolean
+  updateWaiting: boolean
   onScope: () => void
   onProfile: () => void
   onNotices: () => void
@@ -602,7 +715,7 @@ function TopBar(p: {
           <NavItem label="" selected={false} icon="Notifications" description={t('notifications')} dot={unseen > 0} onClick={p.onNotices} testId="notifications" />
         </span>
         <span className={css.item}>
-          <NavItem label="" selected={selected === Tab.SETTINGS} icon="Settings" description={t('settings')} focus={at(Tab.SETTINGS)} onClick={() => p.onSelect(Tab.SETTINGS)} testId="tab-SETTINGS" />
+          <NavItem label="" selected={selected === Tab.SETTINGS} icon="Settings" description={t('settings')} dot={p.updateWaiting} focus={at(Tab.SETTINGS)} onClick={() => p.onSelect(Tab.SETTINGS)} testId="tab-SETTINGS" />
         </span>
         <ProfileButton profile={p.profile} onClick={p.onProfile} focus={{ requester: lastItem, right: firstItem }} />
       </FocusGroup>
