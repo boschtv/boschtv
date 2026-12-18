@@ -8,7 +8,13 @@
 var os = require('os')
 var relay = require('./relay')
 var setup = require('./setup')
-var update = require('./update')
+// The update must never take the relay down with it: without it the app only cannot update itself.
+var update = null
+try {
+  update = require('./update')
+} catch (e) {
+  update = null
+}
 
 var ID = 'nl.boschtv.tv.relay'
 
@@ -73,6 +79,7 @@ function registerUpdate(service) {
     if (!validToken(p.token)) {
       return message.respond({ returnValue: false, failed: 'download', errorText: 'token must be 16 or more letters and digits' })
     }
+    if (!update) return message.respond({ returnValue: false, failed: 'install', errorText: 'the update code did not load' })
     if (busy) return message.respond({ returnValue: false, failed: 'download', errorText: 'an update is already running' })
     busy = true
     update.run(p.url, p.sha256, function (state) {

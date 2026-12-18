@@ -279,13 +279,16 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     if (layers.length > 0 || tab !== Tab.HOME) setPromptAllowed(false)
   }, [layers.length, tab])
   // On a TV: also while it installs (the TV closes the app), and when the TV refused (Homebrew Channel then).
+  // Back hides a download or install that is under way (it goes on; Settings shows how far it is): the TV
+  // may install without closing the app, and the window has no button then.
+  const [hideRunning, setHideRunning] = useState(false)
   const updating =
-    update instanceof UpdaterDownloading ||
-    update instanceof UpdaterInstalling ||
+    ((update instanceof UpdaterDownloading || update instanceof UpdaterInstalling) && !hideRunning) ||
     (update instanceof UpdaterRefused && update.versionName !== skipped) ||
     (offered != null && promptAllowed && offered !== skipped && offered !== snoozed)
   const updatingRef = useLatest(updating)
   const later = () => {
+    if (update instanceof UpdaterDownloading || update instanceof UpdaterInstalling) return setHideRunning(true)
     const v = offered ?? (update instanceof UpdaterRefused ? update.versionName : null)
     if (v == null) return
     setSkipped(v)

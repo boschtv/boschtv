@@ -174,3 +174,17 @@ describe('webOS shell: selfUpdate', () => {
     expect(calls[0]).toEqual(['luna://com.webos.applicationManager/launch', JSON.stringify({ id: HOMEBREW_CHANNEL })])
   })
 })
+
+describe('webOS service: the update method', () => {
+  const service = require_('../../platforms/webos/service/service.js') as {
+    register(s: { register(name: string, fn: (m: unknown) => void): void }): void
+  }
+  it('is registered next to the relay, and refuses a call without a token', () => {
+    const handlers: Record<string, (m: unknown) => void> = {}
+    service.register({ register: (n, fn) => void (handlers[n] = fn) })
+    expect(Object.keys(handlers).sort()).toEqual(['setup', 'setupReply', 'setupStop', 'start', 'update'])
+    let answer: Record<string, unknown> = {}
+    handlers.update!({ payload: { url: 'https://x' }, respond: (a: Record<string, unknown>) => (answer = a) })
+    expect(answer.returnValue).toBe(false)
+  })
+})
