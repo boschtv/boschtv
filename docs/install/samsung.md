@@ -24,10 +24,13 @@ Samsung account can do it, but it takes more work than on LG:
   certificate lists the DUIDs it is valid for, and a TV refuses an app whose certificate does not
   list its own DUID.
 
-That is why there can be no ready-made Samsung package that you simply install: a package signed
-for one TV does not install on another. You sign it yourself, for your own TV. The project's releases
-hold only the Google TV app; once the app has been tried on a real Samsung TV, this guide will be
-updated.
+That is why the ready-made Samsung file is **not signed**: a package signed for one TV does not
+install on another. Every release of the project carries `boschtv-samsung.wgt`; you download it and
+sign it yourself, for your own TV, with your own certificate (Part 4). You do not need Node.js or
+the source code for that, but you do need Tizen Studio. **No release carries this file yet:** until
+the next release is published, the download link answers "Not Found". Then you build and sign the
+package yourself (Part 4, way B) or wait for the next release. A ready-made file only saves you the
+build: it has not been tried on a real TV either.
 
 ## Questions people ask first
 
@@ -60,12 +63,13 @@ apply.
 - A computer on the **same home network** as the TV. The build scripts are written for **macOS or
   Linux**. Windows was not tried; it may work inside WSL (Windows' built-in Linux).
 - On the computer:
-  - **Node.js 22** or newer (from https://nodejs.org; it includes `npm`). The build was done here
-    with Node.js 26.
+  - **Node.js 22** or newer (from https://nodejs.org; it includes `npm`), only if you build the
+    package yourself (Part 4, way B). The build was done here with Node.js 26.
   - **Tizen Studio** with Samsung's **TV Extensions** and the **Samsung Certificate Extension**
     (version 2.0.73 or newer; older versions can no longer make certificates since September 2025).
-  - **Java 17** (the project's scripts use it for Tizen Studio's command-line tools; on a Mac:
-    `brew install openjdk@17`).
+  - **Java 17** (Tizen Studio's command-line tools use it; on a Mac: `brew install openjdk@17`).
+- The package: the `boschtv-samsung.wgt` download, or the BoschTV source code to build it yourself
+  (Part 4).
 - A free **Samsung account** (https://account.samsung.com).
 - Your IPTV login.
 - Time: 1 to 2 hours the first time.
@@ -121,13 +125,48 @@ What can go wrong:
 This part has no command-line alternative: the Samsung sign-in only works in the Certificate Manager
 window. Steps 1 to 8 follow Samsung's page; they were not done here with a Samsung account.
 
-## Part 4: build and sign the package
+## Part 4: get the package and sign it
 
-All of this happens in a terminal (on a Mac: the **Terminal** app).
+All of this happens in a terminal (on a Mac: the **Terminal** app). Choose way A or way B. Both end
+with a `.wgt` file signed with **your** profile from Part 3 (here `mytv`).
+
+### Way A: download it and sign it
+
+1. Download `boschtv-samsung.wgt` from
+   https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt (or from the
+   newest release on the project's GitHub page, under Assets). It is not signed. If the link answers
+   "Not Found", no release carries the file yet: use way B, or wait for the next release.
+2. Make Tizen Studio's tools findable, and open a terminal in the folder where you saved the file
+   (here `Downloads`):
+
+   ```sh
+   export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
+   cd ~/Downloads
+   ```
+
+3. Sign the file with your profile:
+
+   ```sh
+   tizen package -t wgt -s mytv -- boschtv-samsung.wgt
+   ```
+
+   The tool signs the file in place and prints `Package( ... /boschtv-samsung.wgt ) is created
+   successfully.` The same file now holds your signature. (This command was checked here with a local
+   test certificate, not with a Samsung one. **[Not tried on a real TV yet]**)
+4. Go on with Part 5. In it, the folder is the one you saved the file in, and the file name is
+   `boschtv-samsung.wgt`.
+
+What can go wrong:
+- *`tizen: command not found`:* the `export PATH=...` line was not run in this terminal, or Tizen
+  Studio is somewhere else than `~/tizen-studio`.
+- *A Java error:* Tizen Studio's tools need Java 17. Set `JAVA_HOME` to the folder of your Java 17.
+- *The profile is not found:* use the profile name you typed in Part 3, step 5, exactly.
+
+### Way B: build and sign it yourself
 
 1. Download the BoschTV source code. On the project's GitHub page choose **Code → Download ZIP**
    and unpack it, or use `git clone`. Open a terminal in the unpacked folder.
-2. Build the Samsung package and sign it with **your** profile from Part 3 (here `mytv`):
+2. Build the Samsung package and sign it with your profile:
 
    ```sh
    cd smarttv
@@ -154,7 +193,7 @@ What can go wrong:
 ## Part 5: send it to the TV
 
 Keep the TV on and in Developer mode. Run these from Tizen Studio's tools. On a Mac, first make them
-findable:
+findable (way A of Part 4 did this already, in its terminal):
 
 ```sh
 export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
@@ -180,7 +219,16 @@ export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
    tizen install-permit -t <target>
    ```
 
-4. Install BoschTV. From the `smarttv` folder: **[Not tried on a real TV yet]**
+4. Install BoschTV. `-n` is the file name, and the folder after `--` is the folder that file is in.
+   **[Not tried on a real TV yet]**
+
+   Way A (the downloaded file, signed in Part 4, here in `Downloads`):
+
+   ```sh
+   tizen install -n boschtv-samsung.wgt -t <target> -- ~/Downloads
+   ```
+
+   Way B (from the `smarttv` folder):
 
    ```sh
    tizen install -n BoschTV-tizen-2.32.3.wgt -t <target> -- dist
@@ -197,8 +245,9 @@ What can go wrong:
   computer's current one, that both are on the same network, and restart the TV.
 - *Install error about the certificate, or "Error 1010" / "App install fail":* Samsung says signing
   is the usual cause. Make sure the profile in Part 4 is your Samsung profile and that it lists this
-  TV's DUID.
-- *"Error 118":* the `.wgt` file was changed after it was built. Build it again.
+  TV's DUID. A file straight from the download, not yet signed, is refused too.
+- *"Error 118":* the `.wgt` file was changed after it was built. Download or build it again (and
+  sign it again).
 - *"Error 205":* Samsung links this to the certificate's privilege level. Make a new certificate
   profile.
 
@@ -228,7 +277,9 @@ What can go wrong:
 
 There is no automatic update on Samsung. To get a new version:
 
-1. Download the newer source code and build and sign again (Part 4), with the **same** profile.
+1. Get the newer file and sign it again (Part 4), with the **same** profile: download
+   `boschtv-samsung.wgt` again (way A; the link always gives the newest release) and sign it, or
+   download the newer source code and build and sign it (way B).
 2. Install it with Part 5. Samsung says the old version is removed by itself when you install the new
    one.
 

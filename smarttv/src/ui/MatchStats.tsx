@@ -198,6 +198,7 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
         state={list}
         count={items.length}
         itemKey={(i) => items[i].key}
+        keyless
         itemSize={(i) => items[i].size}
         spacing={6}
         contentPadding={{ start: 24, end: 24, top: 22, bottom: 22 }}

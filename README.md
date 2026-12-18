@@ -59,6 +59,15 @@ has not been tried on a real LG, Samsung or VIDAA TV yet.
 
 The app's own texts are in English, Dutch, German, French, Spanish and Turkish, following the TV's language.
 
+## Other TVs
+
+LG (webOS), Samsung (Tizen) and VIDAA TVs get the same app as one shared web app in [`smarttv/`](smarttv/README.md).
+It is built and was compared screen by screen with the Google TV app on a laptop, but it has never run
+on a real LG, Samsung or VIDAA TV. What each TV has, feature by feature: [FEATURES.md](FEATURES.md).
+How to put it on a TV: [docs/install/](docs/install/README.md). Every release carries a file for each of
+these TVs (LG `.ipk`, Samsung `.wgt` that you sign for your own TV, VIDAA `.zip`); the install guides say how
+to use them.
+
 ## Working on it
 
 [CONTRIBUTING.md](CONTRIBUTING.md) walks through building, running on an emulator or your TV, how the

@@ -26,9 +26,9 @@ has a row of app tiles at the bottom with "LG" in the settings. Samsung's home s
 | System | What you need | How long the first time | How often you must do it again | Tried on a real TV? |
 | --- | --- | --- | --- | --- |
 | Google TV | The TV and its remote. No computer. | About 10 minutes | Never. Updates come through the app. | **Yes**, every day on a Chromecast with Google TV |
-| LG webOS | A free LG developer account, a computer (Mac or Linux) on the same network, the TV | About 1 hour | The Developer Mode session must be extended before it runs out (LG staff say it can last up to 1000 hours, about 6 weeks). If it runs out, the app is removed and you install again. Every update needs the computer. | **No** |
-| Samsung Tizen | A free Samsung account, a computer (Mac or Linux) with Samsung's Tizen Studio, the TV | 1 to 2 hours | Not known. Samsung's own FAQ says apps installed this way are removed when the TV is switched off. The certificate also expires (Samsung does not say when). | **No** |
-| VIDAA | A web host you control, the TV | Not known | Not known | **No**. VIDAA is on hold in this project. |
+| LG webOS | A free LG developer account, a computer (Mac or Linux) with Node.js on the same network, the TV, and the `boschtv-lg.ipk` download (or the source code to build it) | About 1 hour | The Developer Mode session must be extended before it runs out (LG staff say it can last up to 1000 hours, about 6 weeks). If it runs out, the app is removed and you install again. Every update needs the computer. | **No** |
+| Samsung Tizen | A free Samsung account, a computer (Mac or Linux) with Samsung's Tizen Studio, the TV, and the `boschtv-samsung.wgt` download (or the source code to build it) | 1 to 2 hours | Not known. Samsung's own FAQ says apps installed this way are removed when the TV is switched off. The certificate also expires (Samsung does not say when). | **No** |
+| VIDAA | A web host you control, the TV, and the `boschtv-vidaa.zip` download (or the source code to build it) | Not known | Not known | **No**. VIDAA is on hold in this project. |
 
 ## Please read this first
 
@@ -36,9 +36,19 @@ has a row of app tiles at the bottom with "LG" in the settings. Samsung's home s
   laptop: in a desktop browser, in LG's and Samsung's simulators, and in old browser versions. It has
   never run on a real LG, Samsung or VIDAA TV. Those guides mark every step that only a real TV can
   confirm with **[Not tried on a real TV yet]**.
-- **There are no ready-made packages for LG, Samsung or VIDAA yet.** The project's releases hold
-  only the Google TV app. The LG, Samsung and VIDAA guides show how to build the package on your own
-  computer. Ready-made packages will be attached to the releases once the app has been tried on a
-  real TV.
+- **Every release carries a ready-made file for each TV.** Besides `boschtv.apk` (Google TV) it
+  holds `boschtv-lg.ipk` (LG), `boschtv-samsung.wgt` (Samsung, **not signed**: you sign it for your
+  own TV) and `boschtv-vidaa.zip` (VIDAA: files for a web host). The names never change, so these
+  links always give the newest one:
+  - https://github.com/boschtv/boschtv/releases/latest/download/boschtv-lg.ipk
+  - https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt
+  - https://github.com/boschtv/boschtv/releases/latest/download/boschtv-vidaa.zip
+
+  **No release carries these files yet.** Until the next release is published, the links answer
+  "Not Found". Then either build the package yourself (each guide shows how) or wait for the next
+  release.
+- **A ready-made file does not mean it works on a real TV.** The file only saves you the build. Nobody
+  has tried it on a real LG, Samsung or VIDAA TV, and every **[Not tried on a real TV yet]** mark in
+  the guides still stands.
 - If you try it on a real LG, Samsung or VIDAA TV, please open an issue on GitHub and say what
   worked and what did not. That is the most useful help this project can get right now.

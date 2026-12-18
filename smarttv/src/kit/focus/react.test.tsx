@@ -3,7 +3,7 @@ import { act, createElement as h, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { focusEngine, FocusRequester, type FocusProps, type FocusState } from './engine'
-import { FocusGroup, FocusRoot, Focusable, useFocusRequester, useFocusState, useFocusNode, WheelSteps } from './react'
+import { FocusGroup, FocusRoot, Focusable, focusRestorerAroundList, useFocusRequester, useFocusRestorer, useFocusState, useFocusNode, WheelSteps } from './react'
 import { Key } from '../keys'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -185,13 +185,130 @@ describe('Focusable', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('removing the focused tile leaves the remote nowhere', () => {
+  it('removing the focused tile leaves the remote nowhere when nothing else can take it', () => {
     const req = new FocusRequester()
     mount(h(Focusable, { focus: { requester: req }, elementRef: at(0, 0) }))
     act(() => void req.requestFocus())
     expect(focusEngine.active).not.toBeNull()
     mount(h('div'))
     expect(focusEngine.active).toBeNull()
+  })
+
+  it('removing the focused tile hands the remote back, as Android does: to the tile nearest the top left corner', () => {
+    const req = new FocusRequester()
+    const page = (menu: boolean) =>
+      h(
+        'div',
+        null,
+        h(Focusable, { key: 'a', data: { 'data-testid': 'a' }, elementRef: at(96, 500) }),
+        h(Focusable, { key: 'b', data: { 'data-testid': 'b' }, elementRef: at(300, 500) }),
+        menu ? h(Focusable, { key: 'menu', focus: { requester: req }, elementRef: at(1200, 300) }) : null,
+      )
+    mount(page(true))
+    act(() => void req.requestFocus())
+    mount(page(false))
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
+  })
+
+  // Android looks for a tile while the new things are composed but not laid out yet, and it only compares
+  // tiles that are laid out. Seen on the emulator: a programme page opened from a tile's menu on the Live TV
+  // page does not get the remote from the closing menu; the page underneath does, and the new page then
+  // asks for it itself.
+  it('what is drawn in the same go as the removal does not count: the remote goes to a tile that was there', () => {
+    const req = new FocusRequester()
+    const page = (menu: boolean) =>
+      h(
+        'div',
+        null,
+        menu ? null : h(Focusable, { key: 'new', data: { 'data-testid': 'new' }, elementRef: at(0, 0) }),
+        h(Focusable, { key: 'a', data: { 'data-testid': 'a' }, elementRef: at(96, 500) }),
+        h(Focusable, { key: 'b', data: { 'data-testid': 'b' }, elementRef: at(96, 800) }),
+        menu ? h(Focusable, { key: 'menu', focus: { requester: req }, elementRef: at(1200, 300) }) : null,
+      )
+    mount(page(true))
+    act(() => void req.requestFocus())
+    mount(page(false))
+    // 'new' is nearer the corner, but it only came now.
+    expect(q('new').hasAttribute('data-focused')).toBe(false)
+    expect(q('a').hasAttribute('data-focused')).toBe(true)
+  })
+
+  it('unless it is the only tile there is: one tile is taken as it is', () => {
+    const req = new FocusRequester()
+    const page = (menu: boolean) =>
+      h(
+        'div',
+        null,
+        menu ? null : h(Focusable, { key: 'new', data: { 'data-testid': 'new' }, elementRef: at(0, 0) }),
+        menu ? h(Focusable, { key: 'menu', focus: { requester: req }, elementRef: at(1200, 300) }) : null,
+      )
+    mount(page(true))
+    act(() => void req.requestFocus())
+    mount(page(false))
+    expect(q('new').hasAttribute('data-focused')).toBe(true)
+  })
+
+  it('several tiles that all came in that drawing: the remote stays nowhere until a screen asks', () => {
+    const req = new FocusRequester()
+    const page = (menu: boolean) =>
+      h(
+        'div',
+        null,
+        menu ? null : h(Focusable, { key: 'n1', data: { 'data-testid': 'n1' }, elementRef: at(0, 0) }),
+        menu ? null : h(Focusable, { key: 'n2', data: { 'data-testid': 'n2' }, elementRef: at(200, 0) }),
+        menu ? h(Focusable, { key: 'menu', focus: { requester: req }, elementRef: at(1200, 300) }) : null,
+      )
+    mount(page(true))
+    act(() => void req.requestFocus())
+    mount(page(false))
+    expect(host.querySelector('[data-focused]')).toBeNull()
+  })
+})
+
+describe('focusRestorer', () => {
+  function Rows(p: { around: boolean }) {
+    const inner = useFocusRequester()
+    const restorer = useFocusRestorer(inner)
+    const focus = p.around ? focusRestorerAroundList(inner) : { ...restorer.focus, requester: restorer.requester }
+    return h(
+      'div',
+      null,
+      h(Focusable, { data: { 'data-testid': 'above' }, elementRef: at(0, 0) }),
+      h(
+        FocusGroup,
+        { focus, elementRef: at(0, 200, 400, 100) },
+        h(Focusable, { data: { 'data-testid': 'a' }, focus: { requester: inner }, elementRef: at(0, 200) }),
+        h(Focusable, { data: { 'data-testid': 'b' }, elementRef: at(120, 200) }),
+        h(Focusable, { data: { 'data-testid': 'c' }, elementRef: at(240, 200) }),
+      ),
+    )
+  }
+  const focused = () => host.querySelector('[data-focused]')?.getAttribute('data-testid')
+
+  it('directly on a list: coming back lands on the tile the remote left from; the first time on the fallback', () => {
+    mount(h(Rows, { around: false }))
+    act(() => q('above').click())
+    act(() => void focusEngine.moveFocus('down'))
+    expect(focused()).toBe('a')
+    act(() => void focusEngine.moveFocus('right'))
+    act(() => void focusEngine.moveFocus('right'))
+    expect(focused()).toBe('c')
+    act(() => void focusEngine.moveFocus('up'))
+    expect(focused()).toBe('above')
+    act(() => void focusEngine.moveFocus('down'))
+    expect(focused()).toBe('c')
+  })
+
+  it('around a list (focusRestorer(x).focusGroup()): the fallback every time, as on Android', () => {
+    mount(h(Rows, { around: true }))
+    act(() => q('above').click())
+    act(() => void focusEngine.moveFocus('down'))
+    act(() => void focusEngine.moveFocus('right'))
+    act(() => void focusEngine.moveFocus('right'))
+    expect(focused()).toBe('c')
+    act(() => void focusEngine.moveFocus('up'))
+    act(() => void focusEngine.moveFocus('down'))
+    expect(focused()).toBe('a')
   })
 })
 

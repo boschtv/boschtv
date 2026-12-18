@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The live player (src/player/LiveActivity.tsx) against the demo provider (tools/demo-provider on port
 // 8189, which has to be running): #bench/live opens it as Playback.live does. Channels of the demo
 // provider: 2001 plays (2002 is its second version), 2003 and 2006 have catch-up too, 2007 always
 // answers 404. Arrows, Enter (OK), Escape (Back) and g (Guide) are the remote.
 
-const SHOTS = '/private/tmp/claude-501/s/676734897360/scratchpad/shots/live-player/e2e'
+const SHOTS = shots('live-player')
 
 /** Errors of the page, with failed requests named by their address (ESPN and TMDB are not reachable here). */
 function watch(page: Page): string[] {
@@ -65,7 +66,7 @@ test('2001 plays with the banner at the bottom, Up and Down zap, Back leaves', a
   expect(Math.round(b.x)).toBe(0)
   expect(Math.round(b.width)).toBe(1920)
   expect(Math.round(b.y + b.height)).toBe(1080)
-  await page.screenshot({ path: `${SHOTS}/banner.png` })
+  await page.screenshot({ path: `${SHOTS}banner.png` })
   // Gone after 5 seconds.
   await expect(banner).toHaveCount(0, { timeout: 8_000 })
 
@@ -99,7 +100,7 @@ test('number keys tune 2003 and back to 2001', async ({ page }) => {
   await expect(page.getByTestId('live-digits')).toHaveCount(0, { timeout: 4_000 })
   await expect(page.getByTestId('banner-name')).toHaveText(/Fractal Sport/)
   await playing(page)
-  await page.screenshot({ path: `${SHOTS}/channel-1.png` })
+  await page.screenshot({ path: `${SHOTS}channel-1.png` })
   await page.keyboard.press('8')
   await expect(page.getByTestId('banner-name')).toHaveText(/Signal One/, { timeout: 5_000 })
   await playing(page)
@@ -122,7 +123,7 @@ test('the channel list: OK on another channel tunes it, the schedule follows the
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.waitForTimeout(600)
-  await page.screenshot({ path: `${SHOTS}/channels-moved.png` })
+  await page.screenshot({ path: `${SHOTS}channels-moved.png` })
   const name = await page.locator('[data-testid="live-channels"] [data-focused] .text-titleMedium').nth(1).textContent()
   await page.keyboard.press('Enter')
   await expect(list).toHaveCount(0, { timeout: 2_000 })
@@ -144,7 +145,7 @@ test('the guide: half hours, a now line, moving through time and channels, OK wa
   await expect(page.getByTestId('guide-title')).not.toHaveText('', { timeout: 10_000 })
   await expect(page.getByTestId('guide-action')).toHaveText(/OK\s+watch/)
   await page.waitForTimeout(500)
-  await page.screenshot({ path: `${SHOTS}/guide.png` })
+  await page.screenshot({ path: `${SHOTS}guide.png` })
   // The selected row is the channel playing.
   await expect(page.locator('[data-selected-row="true"] [class*="channelCell"]')).toContainText('Signal One')
   const first = await page.getByTestId('guide-title').textContent()
@@ -157,7 +158,7 @@ test('the guide: half hours, a now line, moving through time and channels, OK wa
   await expect(page.getByTestId('guide-title')).toHaveText(first ?? '')
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByTestId('guide-action')).toHaveText(/beginning/)
-  await page.screenshot({ path: `${SHOTS}/guide-past.png` })
+  await page.screenshot({ path: `${SHOTS}guide-past.png` })
   // Up: the channel before (Signal One is last in the demo's list), at the same moment.
   await page.keyboard.press('ArrowUp')
   await expect(page.locator('[data-selected-row="true"] [class*="channelCell"]')).not.toContainText('Signal One')
@@ -188,7 +189,7 @@ test('OK brings the playback bar; pause 22 seconds, resume behind live, Back goe
   const bar = page.getByTestId('live-bar')
   await expect(bar).toBeVisible()
   await expect(page.locator('[data-testid="live-bar"] [data-focused]')).toHaveAttribute('aria-label', 'Pause', { timeout: 2_000 })
-  await page.screenshot({ path: `${SHOTS}/bar-live.png` })
+  await page.screenshot({ path: `${SHOTS}bar-live.png` })
   // OK on Pause.
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-testid="live-bar"] [data-focused]')).toHaveAttribute('aria-label', 'Play')
@@ -196,12 +197,12 @@ test('OK brings the playback bar; pause 22 seconds, resume behind live, Back goe
   // Still there while paused.
   await expect(bar).toBeVisible()
   await expect(page.getByTestId('bar-behind')).toHaveText(/−0:2\d/)
-  await page.screenshot({ path: `${SHOTS}/bar-paused.png` })
+  await page.screenshot({ path: `${SHOTS}bar-paused.png` })
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-testid="live-bar"] [data-focused]')).toHaveAttribute('aria-label', 'Pause')
   await playing(page)
   await expect(page.getByTestId('bar-behind')).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}/bar-behind.png` })
+  await page.screenshot({ path: `${SHOTS}bar-behind.png` })
   expect(await streams(page)).toBeLessThanOrEqual(1)
   // Back: to live, with the banner.
   await page.keyboard.press('Escape')
@@ -219,7 +220,7 @@ test('a programme from catch-up plays with the seek bar; Right and Left skip 30 
   const bar = page.getByTestId('live-bar')
   await expect(bar).toBeVisible({ timeout: 10_000 })
   await expect(page.getByTestId('bar-behind')).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}/replay.png` })
+  await page.screenshot({ path: `${SHOTS}replay.png` })
   const time = () => page.evaluate(() => (document.querySelector('[data-testid="live-video"] video') as HTMLVideoElement).currentTime)
   const before = await time()
   // On Play, Right goes 30 seconds on and Left 30 seconds back.
@@ -244,7 +245,7 @@ test('2007 shows the spinner while it retries, and its problem in plain words af
   await page.waitForTimeout(45_000)
   await expect(page.getByTestId('live-problem')).toHaveCount(0)
   await expect(page.getByTestId('live-problem')).toHaveText(/isn.t working/, { timeout: 90_000 })
-  await page.screenshot({ path: `${SHOTS}/2007.png` })
+  await page.screenshot({ path: `${SHOTS}2007.png` })
   expect(real(errors)).toEqual([])
 })
 
@@ -262,13 +263,13 @@ test('settings and info panels on the right, Back closes them one level at a tim
   // floatingPanel(360.dp): 720 px wide, 28 dp (56 px) from the right edge.
   expect(Math.round(b.width)).toBe(720)
   expect(Math.round(1920 - b.x - b.width)).toBe(56)
-  await page.screenshot({ path: `${SHOTS}/settings.png` })
+  await page.screenshot({ path: `${SHOTS}settings.png` })
   // Picture size opens its list; Back goes back to the main page, then closes.
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(300)
-  await page.screenshot({ path: `${SHOTS}/settings-size.png` })
+  await page.screenshot({ path: `${SHOTS}settings-size.png` })
   await page.keyboard.press('Escape')
   await expect(settings).toBeVisible()
   await page.keyboard.press('Escape')
@@ -278,7 +279,7 @@ test('settings and info panels on the right, Back closes them one level at a tim
   await expect(page.getByTestId('live-info')).toBeVisible()
   await expect(page.getByTestId('info-line').first()).toBeVisible({ timeout: 5_000 })
   await page.waitForTimeout(1500)
-  await page.screenshot({ path: `${SHOTS}/info.png` })
+  await page.screenshot({ path: `${SHOTS}info.png` })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('live-info')).toHaveCount(0)
   expect(real(errors)).toEqual([])

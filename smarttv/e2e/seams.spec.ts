@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { shots } from './shots'
 
 // Seams between screens (round 2): the collapsed header of a series page, against the demo provider
 // (tools/demo-provider, port 8189, has to be running). 1 dp = 2 px on the 1920 x 1080 stage.
@@ -12,25 +13,25 @@ test('the collapsed header of a series page shows no cut-off line under its meta
   await page.waitForTimeout(1500)
   await page.keyboard.press('ArrowDown')
   await page.waitForTimeout(1200)
-  const m = await page.evaluate(() => {
-    const plot = Array.from(document.querySelectorAll('div')).find((e) => /plot/i.test(e.className) && e.children.length === 0) as HTMLElement
-    const header = plot.parentElement!.parentElement!
-    const r = header.getBoundingClientRect()
-    const p = plot.getBoundingClientRect()
-    return { headerH: r.height, plotTop: p.top - r.top, shown: plot.getClientRects().length > 0, opacity: getComputedStyle(plot).opacity }
-  })
-  // Collapsed: 134 dp. The plot box starts inside it, but nothing of it may be drawn.
+  const measure = () =>
+    page.evaluate(() => {
+      const plot = Array.from(document.querySelectorAll('div')).find((e) => /plot/i.test(e.className)) as HTMLElement
+      const header = plot.parentElement!.parentElement!
+      const r = header.getBoundingClientRect()
+      return { headerH: r.height, plotTop: plot.getBoundingClientRect().top - r.top, clips: getComputedStyle(header).overflow }
+    })
+  const m = await measure()
+  // Collapsed: 134 dp, as in Detail.kt. The header cuts off what does not fit, and the plot starts under
+  // it: at 273 px below a title of one line (80 + 28 + 12 + 88 + 12 + 41 + 12, Android's numbers). A header
+  // only a line taller would show the plot's first line cut in half.
   expect(m.headerH).toBeCloseTo(268, 0)
-  expect(m.plotTop).toBeLessThan(m.headerH)
-  expect(m.opacity).toBe('0')
-  await page.screenshot({ path: '/private/tmp/claude-501/s/720333156715/scratchpad/shots/seams/series-collapsed.png' })
-  // Back on the play button the full header returns, plot visible.
+  expect(m.clips).toBe('hidden')
+  expect(m.plotTop).toBeCloseTo(273, 0)
+  await page.screenshot({ path: shots('seams') + 'series-collapsed.png' })
+  // Back on the play button the full header returns, with the plot in it.
   await page.keyboard.press('ArrowUp')
   await page.waitForTimeout(800)
-  const back = await page.evaluate(() => {
-    const plot = Array.from(document.querySelectorAll('div')).find((e) => /plot/i.test(e.className) && e.children.length === 0) as HTMLElement
-    return { opacity: getComputedStyle(plot).opacity, h: plot.parentElement!.parentElement!.getBoundingClientRect().height }
-  })
-  expect(back.opacity).toBe('1')
-  expect(back.h).toBeCloseTo(608, 0)
+  const back = await measure()
+  expect(back.headerH).toBeCloseTo(608, 0)
+  expect(back.plotTop).toBeCloseTo(273, 0)
 })

@@ -147,8 +147,15 @@ export function clampScroll(scroll: number, layout: AxisLayout, viewport: number
  * ContentInViewNode does. [offset] and [size] are of the focused tile itself, which may sit inside the item.
  */
 export function bringIntoView(spec: BringIntoViewSpec, scroll: number, offset: number, size: number, viewport: number, layout: AxisLayout): number {
-  const d = spec.calculateScrollDistance(offset - scroll, size, viewport)
-  return clampScroll(scroll + d, layout, viewport)
+  return clampScroll(wantedScroll(spec, scroll, offset, size, viewport), layout, viewport)
+}
+
+/**
+ * The same before the list's range is applied: where the spec would have the list if it were long enough.
+ * A list whose sizes are partly guesses keeps this, so that it ends up right once they are measured.
+ */
+export function wantedScroll(spec: BringIntoViewSpec, scroll: number, offset: number, size: number, viewport: number): number {
+  return scroll + spec.calculateScrollDistance(offset - scroll, size, viewport)
 }
 
 /**

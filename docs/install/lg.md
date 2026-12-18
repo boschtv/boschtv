@@ -18,9 +18,11 @@ LG lets you put your own apps on your TV through its free **Developer Mode** app
 app makers, but anyone with a free LG developer account can use it. You build the BoschTV package on
 your computer and send it to the TV over your home network.
 
-There is no ready-made package yet. The project's releases hold only the Google TV app. Ready-made
-LG packages will be attached to the releases once the app has been tried on a real TV. Until then
-you build it yourself (Part 2). It is a few commands that you copy and paste.
+Every release of the project carries a ready-made LG package, `boschtv-lg.ipk`. You download it
+(Part 2) and send it to the TV with LG's own command-line tools (Part 3). **No release carries this
+file yet:** until the next release is published, the download link answers "Not Found". Then you
+build the package yourself (Part 2, way B; a few commands that you copy and paste) or wait for the
+next release. A ready-made file only saves you the build: it has not been tried on a real TV either.
 
 ## Questions people ask first
 
@@ -48,8 +50,11 @@ Developer Mode app needs webOS 3 or newer. None of these years has been tried on
 - A computer on the **same home network** as the TV (same router; Wi-Fi or cable both fine).
   The build scripts are written for **macOS or Linux**. Windows was not tried; it may work inside
   WSL (Windows' built-in Linux).
-- On the computer: **Node.js 22** or newer (the free JavaScript runtime, from https://nodejs.org;
-  it includes `npm`). The build was done here with Node.js 26.
+- On the computer: **Node.js 20** or newer (the free JavaScript runtime, from https://nodejs.org; it
+  includes `npm`). LG's tools need it to send the package to the TV. To build the package yourself
+  you need **Node.js 22** or newer; the build was done here with Node.js 26.
+- The package: the `boschtv-lg.ipk` download (Part 2, way A), or the BoschTV source code to build it
+  yourself (Part 2, way B).
 - A free **LG Developer account**, made at https://webostv.developer.lge.com. No fee was found.
 - Your IPTV login.
 - Time: about an hour the first time, about 10 minutes for an update.
@@ -78,7 +83,21 @@ What can go wrong:
 - *You cannot find Developer Mode in the store:* the TV may be too old (before webOS 3) or the
   store may not offer it in your country. **[Not tried on a real TV yet]**
 
-## Part 2: build the package on your computer
+## Part 2: get the package
+
+You need one file, the LG package (`.ipk`). Choose way A or way B.
+
+### Way A: download it
+
+Download `boschtv-lg.ipk` from
+https://github.com/boschtv/boschtv/releases/latest/download/boschtv-lg.ipk (or from the newest
+release on the project's GitHub page, under Assets). It holds the app and its small helper service.
+Note the folder you saved it in (for example `Downloads`). Then go on with Part 3.
+
+If the link answers "Not Found", no release carries the file yet. Use way B, or wait for the next
+release.
+
+### Way B: build it yourself
 
 All of this happens in a terminal (on a Mac: the **Terminal** app).
 
@@ -105,24 +124,31 @@ What can go wrong:
 - *An error about the Node.js version:* use Node.js 22 or newer.
 - *On a Mac, errors about certificates while downloading:* this happened on the project's own Mac.
   Run `export NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem` in the terminal and try again.
-- LG's own page recommends Node.js 14 to 16 for its tools. The package was built here with Node.js 26
-  and LG's tools 3.2.6 without trouble. Whether sending it to a TV works with that version was not
+- LG's own page still recommends Node.js 14 to 16 for its tools, but version 3.2.6 of the tools, the
+  one used here, itself asks for Node.js 20 or newer. The package was built here with Node.js 26 and
+  LG's tools 3.2.6 without trouble. Whether sending it to a TV works with that version was not
   tried. **[Not tried on a real TV yet]**
 
 ## Part 3: connect the computer to the TV and install
 
-Do this from the `smarttv/platforms/webos` folder. Keep the Developer Mode app open on the TV with
-**Key Server** on.
+Keep the Developer Mode app open on the TV with **Key Server** on.
 
-```sh
-cd platforms/webos
-```
+The commands below start with `ares-`. They are LG's own command-line tools. How you start them
+depends on how you got the package in Part 2:
+
+- **Way A (download):** install LG's tools once, with `npm install -g @webos-tools/cli@3.2.6` (the
+  version this project uses). Open a new terminal afterwards. Then type the commands exactly as
+  shown, from any folder. If `npm` refuses with a permissions error, see LG's "CLI Installation"
+  page (under Sources).
+- **Way B (built yourself):** the tools were installed by `npm ci` in Part 2. Go to the
+  `smarttv/platforms/webos` folder (from the `smarttv` folder: `cd platforms/webos`) and put `npx `
+  in front of every command, for example `npx ares-device --system-info --device mytv`.
 
 1. Tell LG's tools where your TV is. Replace `192.168.1.50` with your TV's IP address. `mytv` is a
    name you choose. **[Not tried on a real TV yet]**
 
    ```sh
-   npx ares-setup-device --add mytv -i "host=192.168.1.50" -i "port=9922" -i "username=prisoner" -i "default=true"
+   ares-setup-device --add mytv -i "host=192.168.1.50" -i "port=9922" -i "username=prisoner" -i "default=true"
    ```
 
    (`9922` and `prisoner` are fixed values from LG; they are the same for every TV.)
@@ -130,18 +156,25 @@ cd platforms/webos
    **[Not tried on a real TV yet]**
 
    ```sh
-   npx ares-novacom --device mytv --getkey
+   ares-novacom --device mytv --getkey
    ```
 
 3. Check the connection. It should print facts about the TV (model, webOS version).
    **[Not tried on a real TV yet]**
 
    ```sh
-   npx ares-device --system-info --device mytv
+   ares-device --system-info --device mytv
    ```
 
-4. Install BoschTV. Use the file name from Part 2. LG's tools print `Success` when it worked.
-   **[Not tried on a real TV yet]**
+4. Install BoschTV. LG's tools print `Success` when it worked. **[Not tried on a real TV yet]**
+
+   Way A: use the path of the file you downloaded, for example (Mac or Linux, file in `Downloads`):
+
+   ```sh
+   ares-install --device mytv ~/Downloads/boschtv-lg.ipk
+   ```
+
+   Way B: use the file name from Part 2 (you are in `smarttv/platforms/webos`):
 
    ```sh
    npx ares-install --device mytv ../../dist/nl.boschtv.tv_2.32.3_all.ipk
@@ -150,7 +183,7 @@ cd platforms/webos
 5. Start it, from the computer or from the TV's app row. **[Not tried on a real TV yet]**
 
    ```sh
-   npx ares-launch --device mytv nl.boschtv.tv
+   ares-launch --device mytv nl.boschtv.tv
    ```
 
 What can go wrong:
@@ -185,11 +218,11 @@ What can go wrong:
   "for a limited time" and gives no number; LG's staff wrote on LG's developer forum that the
   maximum is now **1000 hours** (about 6 weeks). Once it has run out, you **cannot** extend it any
   more. **[Not tried on a real TV yet]**
-- You can also extend it from the computer (from `smarttv/platforms/webos`), as LG's staff
+- You can also extend it from the computer (started as in Part 3), as LG's staff
   suggested on the forum: **[Not tried on a real TV yet]**
 
   ```sh
-  npx ares-launch --device mytv com.palmdts.devmode -p "extend=true"
+  ares-launch --device mytv com.palmdts.devmode -p "extend=true"
   ```
 
 - **When it runs out:** after the next restart Developer Mode is off, BoschTV disappears from the TV,
@@ -205,8 +238,9 @@ What can go wrong:
 
 There is no automatic update on LG. To get a new version:
 
-1. Download the newer source code and build again (Part 2).
-2. Install the new package with step 4 of Part 3. Steps 1 to 3 are only needed again if the
+1. Get the newer package: download `boschtv-lg.ipk` again (Part 2, way A; the link always gives
+   the newest release), or download the newer source code and build again (Part 2, way B).
+2. Install the new package with step 4 of Part 3, the same way as the first time. Steps 1 to 3 are only needed again if the
    TV's IP address changed or Developer Mode was switched off.
 
 Your login and list may be lost on an update. LG's own sample documentation says that data of
@@ -215,10 +249,10 @@ known yet. If it happens, log in again. **[Not tried on a real TV yet]**
 
 ## Remove
 
-From `smarttv/platforms/webos`: **[Not tried on a real TV yet]**
+Started as in Part 3: **[Not tried on a real TV yet]**
 
 ```sh
-npx ares-install --device mytv --remove nl.boschtv.tv
+ares-install --device mytv --remove nl.boschtv.tv
 ```
 
 You can also remove it on the TV like any other app (long press on the tile, or the app

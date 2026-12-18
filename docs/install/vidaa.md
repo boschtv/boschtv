@@ -39,14 +39,30 @@ For these reasons the work on VIDAA has stopped until someone can try it on a re
 Only for people who want to help test, and who are comfortable running a web server.
 
 - A VIDAA TV, model year 2020 or newer (VIDAA U4 or later). **[Not tried on a real TV yet]**
-- A computer with **Node.js 22** or newer (from https://nodejs.org). The build was done here with
-  Node.js 26 on a Mac.
+- A computer. **Node.js 22** or newer (from https://nodejs.org) is needed only if you build the files
+  yourself (Step 1, way B); the build was done here with Node.js 26 on a Mac.
 - A web host you control, where you can put a folder of files at a fixed address. If the address
   changes later, the app loses everything it saved (login, history, list).
 - Your IPTV login, ideally from a provider you know sends the CORS headers (most people cannot know
   this; just try).
 
-### Step 1: build the files
+### Step 1: get the files
+
+Every release of the project carries the files for a web host as `boschtv-vidaa.zip`. **No release
+carries it yet:** until the next release is published, the download link answers "Not Found". Then
+build the files yourself (way B) or wait for the next release. The file has not been tried on a TV
+either.
+
+**Way A: download it.**
+
+1. Download `boschtv-vidaa.zip` from
+   https://github.com/boschtv/boschtv/releases/latest/download/boschtv-vidaa.zip (or from the newest
+   release on the project's GitHub page, under Assets). It holds the app and, in `vidaa-icons/`, the
+   three icons the TV asks for.
+2. Unzip it into a folder on your web host. Note the address, for example
+   `https://example.org/boschtv/`.
+
+**Way B: build it yourself.**
 
 1. Download the BoschTV source code (on the project's GitHub page: **Code → Download ZIP**, then
    unpack it). Open a terminal in the unpacked folder.
@@ -59,9 +75,9 @@ Only for people who want to help test, and who are comfortable running a web ser
    npm run package -- vidaa
    ```
 
-3. The result is `smarttv/dist/vidaa-hosting.zip`. It holds the app and, in `vidaa-icons/`, the three
-   icons the TV asks for. **[Done on a laptop]**
-4. Unpack it into a folder on your web host. Note the address, for example
+3. The result is `smarttv/dist/vidaa-hosting.zip`. It holds the same as the download: the app and, in
+   `vidaa-icons/`, the three icons the TV asks for. **[Done on a laptop]**
+4. Unzip it into a folder on your web host. Note the address, for example
    `https://example.org/boschtv/`.
 
 ### Step 2: open it on the TV
@@ -112,7 +128,8 @@ way B or C. A bookmark (way A) should stay. **[Not tried on a real TV yet]**
 
 ## Update
 
-Put the newer files in the same folder on your host. The TV loads them the next time the app opens.
+Download `boschtv-vidaa.zip` again (the link in Step 1 always gives the newest release) or build the
+files again, and unzip them over the files in the same folder on your host. The TV loads them the next time the app opens.
 Your saved data stays, as long as the address is exactly the same. **[Not tried on a real TV yet]**
 
 ## Remove

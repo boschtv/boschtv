@@ -18,12 +18,15 @@ function css(hex, file, line) {
 /**
  * androidx.tv.material3's own type scale, for the styles an app may leave alone: name, size, weight, letter
  * spacing, line height (sp). They have no font of the app's: Android draws them with its own, Roboto.
+ * Read from the library the app is built with (tv-material 1.1.0, tokens/TypeScaleTokens): these are the TV
+ * numbers, not those of the phone library (whose bodySmall has 0.4 sp between letters, the TV one 0.2).
+ * Check them again when `tvCompose` in gradle/libs.versions.toml changes.
  */
 const MATERIAL_DEFAULTS = [
   ['displaySmall', 36, 400, 0, 44],
   ['headlineSmall', 24, 400, 0, 32],
   ['titleSmall', 14, 500, 0.1, 20],
-  ['bodySmall', 12, 400, 0.4, 16],
+  ['bodySmall', 12, 400, 0.2, 16],
 ]
 
 /** The stage is 1920 x 1080 and Android TV draws 1080p at 2 pixels per dp and sp (scripts/postcss-dp.mjs). */

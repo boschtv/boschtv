@@ -24,6 +24,7 @@ scripts/stop-simulator.sh
 - Tizen Studio CLI 2.5.25 and the TV Extension 10.0 tools are installed in `~/tizen-studio` (checked here). The CLI needs `JAVA_HOME` set to JDK 17; `scripts/env.sh` does that (checked here).
 - `scripts/package.sh` signs with the profile `boschtv-local` (an author certificate made by `tizen certificate`, password only for this local file). The result is a valid, signed .wgt (checked here). A real TV will refuse it (see "Getting it on a TV").
 - `package.sh` copies the folder, writes `config.xml` (version from `version.properties`) and `icon.png` next to `index.html`, and runs `tizen package -t wgt`.
+- `npm run package -- tizen --unsigned` (in `smarttv/`) writes `dist/BoschTV-tizen-<version>-unsigned.wgt` without a signature and without Tizen Studio. This is the file a release carries as `boschtv-samsung.wgt`; the owner signs it for their own TV with `tizen package -t wgt -s <profile> -- boschtv-samsung.wgt` (see `docs/install/samsung.md`).
 - Port 9433 is used for the simulator inspector because 9333 belongs to the webOS flow.
 - Node needs `export NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem` on this Mac for any network use; the scripts set it.
 
@@ -138,7 +139,7 @@ Facts from Samsung's 2023 video specification (docs: https://developer.samsung.c
 2. Install Tizen Studio (or the CLI tools in `~/tizen-studio`) and the Certificate Manager (installed here).
 3. In Certificate Manager, create a Samsung certificate profile: sign in with the Samsung account, create an author certificate, then a distributor certificate that lists the TV's DUID (TV menu: Support > Contact Samsung > Unique Device ID) (docs: https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/creating-certificates.html). The command line cannot do the Samsung sign-in; the Certificate Manager is a GUI. (The docs page does not describe a command-line way.)
 4. On the TV: Smart Hub > Apps, type 12345 on the remote, switch Developer mode on, enter this Mac's IP, restart the TV (docs: tv-device page above).
-5. `sdb connect <tv-ip>`, then `scripts/tv-install.sh <tv-ip>` with `TIZEN_PROFILE=<your Samsung profile>`. If a Samsung certificate is used, the TV may first need `tizen install-permit -t <target>` (community: jellyfin-tizen README).
+5. Build the package with the Samsung profile, because a package is signed when it is built: `TIZEN_PROFILE=<your Samsung profile> npm run package -- tizen` (in `smarttv/`). Then `scripts/tv-install.sh <tv-ip>`: it connects (`sdb connect`), sends the permission to install (`tizen install-permit -t <target>`; community: jellyfin-tizen README) and installs with Samsung's documented form (`tizen install -n <file> -t <target> -- <folder>`). The steps for a person, with what can go wrong, are in `docs/install/samsung.md`.
 6. `scripts/tv-launch.sh <tv-ip> debug` starts it and prints the inspector port.
 
 Limits:
@@ -177,5 +178,5 @@ Limits:
 3. Get a Samsung TV (2019 or newer ideal), note its model, year and Unique Device ID (Menu > Support > Contact Samsung > Unique Device ID), and put it on the same network as the Mac.
 4. Open Tizen Studio's Certificate Manager (`~/tizen-studio/tools/certificate-manager`), sign in, make an author and a distributor certificate with that DUID. This step needs the Samsung login and cannot be scripted.
 5. Turn on Developer mode on the TV (Apps, 12345, this Mac's IP, restart).
-6. Run `scripts/tv-install.sh <tv-ip>` with the Samsung profile, then `scripts/tv-launch.sh <tv-ip> debug`, press the buttons in the test page, and send back the log.
+6. Build with `TIZEN_PROFILE=<your Samsung profile> npm run package -- tizen`, run `scripts/tv-install.sh <tv-ip>`, then `scripts/tv-launch.sh <tv-ip> debug`, press the buttons in the test page, and send back the log.
 7. Only after the sideload works: apply for a Seller Office account, read the 1:1 Q&A about IPTV players, and prepare screenshots, privacy URL and a test account.

@@ -1,9 +1,14 @@
 #!/bin/bash
-# Builds smarttv/dist/tizen/BoschTV.wgt from a folder of static files (index.html + assets).
-# Usage: package.sh [folder]   default ../../dist/tizen, falling back to hello/
+# Builds smarttv/dist/BoschTV-tizen-<version>.wgt from a folder of static files (index.html + assets).
+# Usage: package.sh [folder] [--unsigned]   default ../../dist/tizen, falling back to hello/
+#   --unsigned  no signature: BoschTV-tizen-<version>-unsigned.wgt, the file a release carries. It needs
+#               no Tizen Studio to make. A TV does not install it as it is: whoever installs it signs it
+#               first, for their own TV (`tizen package -t wgt -s <profile> -- <file>`).
 set -e
 . "$(dirname "$0")/env.sh"
-SRC="${1:-$SMARTTV_DIR/dist/tizen}"
+UNSIGNED=""; FOLDER=""
+for a in "$@"; do case "$a" in --unsigned) UNSIGNED=1 ;; *) FOLDER="$a" ;; esac; done
+SRC="${FOLDER:-$SMARTTV_DIR/dist/tizen}"
 [ -f "$SRC/index.html" ] || SRC="$PLATFORM_DIR/hello"
 SRC="$(cd "$SRC" && pwd)"
 STAGE="$PLATFORM_DIR/.cache/stage"; OUT="$SMARTTV_DIR/dist"
@@ -17,7 +22,17 @@ if ! grep -q 'webapis.js' "$STAGE/index.html"; then
   sed 's|<head>|<head><script src="$WEBAPIS/webapis/webapis.js"></script>|' "$STAGE/index.html" > "$STAGE/index.html.new" && mv "$STAGE/index.html.new" "$STAGE/index.html"
 fi
 rm -f "$STAGE"/*.wgt
-tizen package -t wgt -s "$PROFILE" -o "$OUT" -- "$STAGE" >/dev/null
-mv "$OUT/BoschTV.wgt" "$OUT/BoschTV-tizen-$VERSION.wgt" 2>/dev/null || true
-ls -l "$OUT"/*.wgt
+if [ -n "$UNSIGNED" ]; then
+  # A .wgt is a zip with config.xml at its top. No signature files, no files of this Mac.
+  FILE="$OUT/BoschTV-tizen-$VERSION-unsigned.wgt"
+  rm -f "$FILE"
+  find "$STAGE" -name .DS_Store -delete
+  (cd "$STAGE" && zip -qrX "$FILE" .)
+else
+  FILE="$OUT/BoschTV-tizen-$VERSION.wgt"
+  rm -f "$FILE" "$OUT/BoschTV.wgt"
+  tizen package -t wgt -s "$PROFILE" -o "$OUT" -- "$STAGE" >/dev/null
+  mv "$OUT/BoschTV.wgt" "$FILE"
+fi
+ls -l "$FILE"
 echo "source: $SRC"

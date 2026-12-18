@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // Browse, Search and Detail (and the live search panel) with the keyboard as the remote, against the demo provider
 // (tools/demo-provider, port 8189, has to be running). 1 dp = 2 px on the 1920 x 1080 stage.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/browse/'
+const SHOTS = shots('browse')
 test.setTimeout(120_000)
 
 function watch(page: Page, errors: string[]): void {
@@ -28,6 +29,31 @@ const focusedBox = (page: Page) =>
   })
 
 const nav = (page: Page) => page.evaluate(() => (window as unknown as { __nav: Array<{ name: string; arg: unknown }> }).__nav)
+
+/** Walks the remote over the search keyboard to the key with this label (the keyboard starts on A) and presses OK. */
+async function typeKey(page: Page, key: string): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    const f = await focusedBox(page)
+    if (f && f.text.toLowerCase() === key) {
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(80)
+      return
+    }
+    const target = await page.evaluate((k) => {
+      const el = Array.from(document.querySelectorAll('span,div')).find((e) => e.children.length === 0 && (e.textContent ?? '').trim().toLowerCase() === k) as HTMLElement | undefined
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    }, key)
+    if (!target || !f) throw new Error('key ' + key + ' not found')
+    const cx = f.x + f.w / 2
+    const cy = f.y + f.h / 2
+    if (Math.abs(target.y - cy) > 20) await page.keyboard.press(target.y > cy ? 'ArrowDown' : 'ArrowUp')
+    else await page.keyboard.press(target.x > cx ? 'ArrowRight' : 'ArrowLeft')
+    await page.waitForTimeout(40)
+  }
+  throw new Error('could not reach ' + key)
+}
 
 test('the grid shows the films and the remote moves through them', async ({ page }) => {
   const errors: string[] = []
@@ -87,31 +113,7 @@ test('typing "big" finds Big Buck Bunny, OK opens it', async ({ page }) => {
   watch(page, errors)
   await open(page, 'search')
   await page.waitForTimeout(1500)
-  // The keyboard starts on A: B, I, G are 1 right; 2 right + 1 down ... walk by the key labels.
-  const press = async (key: string) => {
-    for (let i = 0; i < 40; i++) {
-      const f = await focusedBox(page)
-      if (f && f.text.toLowerCase() === key) {
-        await page.keyboard.press('Enter')
-        await page.waitForTimeout(80)
-        return
-      }
-      const target = await page.evaluate((k) => {
-        const el = Array.from(document.querySelectorAll('span,div')).find((e) => e.children.length === 0 && (e.textContent ?? '').trim().toLowerCase() === k) as HTMLElement | undefined
-        if (!el) return null
-        const r = el.getBoundingClientRect()
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-      }, key)
-      if (!target || !f) throw new Error('key ' + key + ' not found')
-      const cx = f.x + f.w / 2
-      const cy = f.y + f.h / 2
-      if (Math.abs(target.y - cy) > 20) await page.keyboard.press(target.y > cy ? 'ArrowDown' : 'ArrowUp')
-      else await page.keyboard.press(target.x > cx ? 'ArrowRight' : 'ArrowLeft')
-      await page.waitForTimeout(40)
-    }
-    throw new Error('could not reach ' + key)
-  }
-  for (const k of ['b', 'i', 'g']) await press(k)
+  for (const k of ['b', 'i', 'g']) await typeKey(page, k)
   // Posters carry no text: the results are found by the remote moving onto the first one (right of the 300 dp keyboard).
   await page.waitForTimeout(2500)
   await page.screenshot({ path: SHOTS + 'e2e-search-big.png' })
@@ -129,6 +131,70 @@ test('typing "big" finds Big Buck Bunny, OK opens it', async ({ page }) => {
   // The key is the catalog's: it is Big Buck Bunny when its own page says so.
   await open(page, 'detail?key=' + encodeURIComponent(String(calls[calls.length - 1].arg)))
   await expect(page.getByText(/Big Buck Bunny/i).first()).toBeVisible({ timeout: 15_000 })
+  expect(errors).toEqual([])
+})
+
+// Android, seen on the emulator (2.32.3, `--guide`, "sin"): the two films are there first; the channel and
+// its programmes then arrive ABOVE them, and the list stays on the films (Compose keeps a grid on the first
+// item in sight, by its key). The films are the end of the list, so the list ends on them: 48 dp under the
+// posters, the heading and the last programmes above, the rest out of sight until the remote goes up.
+test('typing "sin": live rows arrive above the films and the list stays on the films; the remote walks up from there', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'search?guide=full')
+  await page.waitForTimeout(1500)
+  for (const k of ['s', 'i', 'n']) await typeKey(page, k)
+  const heading = page.getByText('Films and series', { exact: true })
+  await expect(heading).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(2500)
+  const posters = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('[data-poster-line] [data-key]')).map((e) => {
+        const r = e.getBoundingClientRect()
+        return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }
+      }),
+    )
+  const headingEnd = async () => Math.round((await heading.boundingBox())!.y + (await heading.boundingBox())!.height)
+  await page.screenshot({ path: SHOTS + 'e2e-search-sin.png' })
+  // Posters of 177 dp ending 48 dp above the bottom; the heading's line ends 16 dp above them.
+  let p = await posters()
+  expect(p.length).toBe(2)
+  expect(p[0]).toMatchObject({ x: 656, y: 630, h: 354 })
+  expect(await headingEnd()).toBe(598)
+  // Live rows are there, above: the first of them ("Channels") is out of sight.
+  await expect(page.getByText('Channels', { exact: true })).toHaveCount(0)
+
+  // Right from the last key of the row goes into the results: the last programme, which slides to the pivot.
+  for (let i = 0; i < 8; i++) {
+    const f = await focusedBox(page)
+    if (f && f.x > 600) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  await page.waitForTimeout(700)
+  const row = (await focusedBox(page))!
+  // A programme line of 584 x 64 dp, 2 % larger while selected, at the pivot.
+  expect(Math.round(row.x)).toBe(644)
+  expect(Math.round(row.y)).toBe(440)
+  expect(Math.round(row.w)).toBe(1191)
+  expect(await headingEnd()).toBe(666)
+  // Down: the film under the middle of the line, and the list is at its end again.
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(700)
+  const film = (await focusedBox(page))!
+  expect({ x: Math.round(film.x), y: Math.round(film.y), w: Math.round(film.w), h: Math.round(film.h) }).toEqual({ x: 954, y: 630, w: 274, h: 354 })
+  expect(await headingEnd()).toBe(598)
+  // Up twice: each line comes to the same place, one line of 64 + 16 dp further each time.
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(700)
+  expect(Math.round((await focusedBox(page))!.y)).toBe(440)
+  expect(await headingEnd()).toBe(666)
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(700)
+  expect(Math.round((await focusedBox(page))!.y)).toBe(440)
+  expect(await headingEnd()).toBe(826)
+  p = await posters()
+  expect(p[0].y).toBe(858)
   expect(errors).toEqual([])
 })
 

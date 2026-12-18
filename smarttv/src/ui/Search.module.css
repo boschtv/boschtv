@@ -56,10 +56,6 @@
   margin-right: 12dp;
 }
 
-.cell > [data-key] {
-  width: 100%;
-}
-
 /* The keys: 38 dp squares, 4 dp apart; under them space, delete and clear at 59 x 38 dp. */
 .keyboardColumn {
   display: block;

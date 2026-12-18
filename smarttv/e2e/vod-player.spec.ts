@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The film player (PlayerActivity.kt) with the keyboard as the remote (Escape = Back, Enter = OK), against the
 // demo provider (tools/demo-provider, port 8189, has to be running; its films come from the internet).
 // Sizes are PlayerActivity.kt's: the screen is 1080 px high here, so 1 dp = 2 px.
 // The bench gives the film a second version ("4K", another demo film's file), as the demo has one file per film.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/vod-player/'
+const SHOTS = shots('vod-player')
 
 function watch(page: Page, errors: string[]): void {
   page.on('pageerror', (e) => errors.push(String(e)))

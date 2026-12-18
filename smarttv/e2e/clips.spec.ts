@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // Subtitles, the clip player and the trailer screen, with the keyboard as the remote (Escape = Back, Enter = OK).
 // The clip plays from the demo provider's catch-up (tools/demo-provider, port 8189, has to be running).
 // Sizes are Subtitles.kt's: letters 4.6% of the screen height, 8% margin (less a quarter letter) from the
 // edge; the screen is 1080 px high here, so 1 dp = 2 px.
 
-const SHOTS = '/private/tmp/claude-501/s/676734897360/scratchpad/shots/live-player/e2e/'
+const SHOTS = shots('clips')
 
 function watch(page: Page, errors: string[]): void {
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -121,11 +122,14 @@ test('a clip plays from catch-up, pauses, shows its label and closes on Back and
   await open(page, 'clip?channel=2001&ago=120')
   const badge = page.getByText('REPLAY', { exact: true })
   await expect(badge).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText("⚽ 23' Bakker · Heracles 1–0 Ajax")).toBeVisible()
+  // The football is a picture now (kit/Emoji: Android's own drawing), the rest of the label is text.
+  const labelText = page.getByText("23' Bakker · Heracles 1–0 Ajax")
+  await expect(labelText).toBeVisible()
+  await expect(labelText.locator('img')).toHaveCount(1)
   await expect(page.getByText('◀ ▶ 10 s · OK pause · Back')).toBeVisible()
 
   // Sizes against ClipActivity.kt: the label card 40 dp from the corner, the replay badge 4 dp round, the bar 4 dp high.
-  const label = await page.getByText("⚽ 23' Bakker · Heracles 1–0 Ajax").evaluate((el) => {
+  const label = await labelText.evaluate((el) => {
     const r = (el.parentElement as HTMLElement).getBoundingClientRect()
     return { left: r.left, top: r.top, radius: getComputedStyle(el.parentElement as HTMLElement).borderRadius }
   })

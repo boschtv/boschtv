@@ -132,7 +132,7 @@ export abstract class Activity<I = void> {
   savedFocus: FocusNode | null = null
   /** @internal */
   readonly backScope: BackScope
-  /** @internal The focus group around everything this activity draws. */
+  /** @internal The focus group around everything this activity draws: its window (FocusNode.window), while it is drawn. */
   group: FocusNode | null = null
 
   constructor() {
@@ -258,7 +258,11 @@ class ActivityStack {
       if (below) {
         const saved = below.savedFocus
         below.savedFocus = null
-        if (saved) focusEngine.requestFocus(saved)
+        // The tile it kept the remote on may be gone meanwhile: Android gave the remote back inside that
+        // window when it went (FocusEngine.settle); here that happens now.
+        if (!saved || !focusEngine.requestFocus(saved)) {
+          if (below.group) focusEngine.handBack(below.group)
+        }
         if (this.visible) this.moveTo(below, 'RESUMED')
       }
     }
@@ -404,6 +408,10 @@ function Frame(props: { activity: AnyActivity; front: boolean; fading: boolean }
   useBackHandler(true, () => activity.finish())
   return (
     <FocusGroup
+      window
+      nodeRef={(node) => {
+        activity.group = node
+      }}
       style={{ ...FRAME, visibility: front ? 'visible' : 'hidden', ...(fading ? FADE_IN : null) }}
       // The remote cannot go into an activity that is not in front. Asked at the moment itself, not when
       // last drawn: an activity closes and the one under it must take the remote in the same breath.

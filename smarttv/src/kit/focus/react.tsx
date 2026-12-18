@@ -90,6 +90,13 @@ export function useFocusNode(isGroup: boolean, focus: FocusProps | undefined, op
     }
   }, [node, parent])
 
+  // When this goes away with the remote on it, Android hands the remote back by itself (FocusEngine.settle).
+  // Here, and not where it is detached: by now everything drawn in the same go is in the tree, as in Compose,
+  // where this happens when the changes of one composition have all been applied. And it is before any
+  // effect of that drawing runs, so a screen that is only told afterwards (a menu bar that comes back) is not
+  // there yet, as on Android.
+  useEffect(() => () => focusEngine.settle(), [])
+
   return node
 }
 
@@ -177,6 +184,9 @@ export interface FocusGroupProps extends DivProps {
    * another, a screen behind a panel). Undefined: always open.
    */
   gate?: boolean
+  /** An Android window of its own (an activity): see [FocusNode.window]. [nodeRef] gets its place in the focus tree. */
+  window?: boolean
+  nodeRef?: (node: FocusNode | null) => void
   data?: Record<string, string | undefined>
   children?: ReactNode
   elementRef?: (el: HTMLDivElement | null) => void
@@ -187,10 +197,17 @@ export interface FocusGroupProps extends DivProps {
  * as a whole. Every scrolling list is one too (a LazyRow or LazyColumn is a focus group in Compose).
  */
 export function FocusGroup(props: FocusGroupProps): JSX.Element {
-  const { focus, gate, children, elementRef, data, ...rest } = props
+  const { focus, gate, window, nodeRef, children, elementRef, data, ...rest } = props
   const merged: FocusProps | undefined =
     gate === undefined ? focus : { ...focus, enter: (d) => (gate ? focus?.enter?.(d) : Cancel) }
   const node = useFocusNode(true, merged)
+  node.window = window === true
+  const nodeRefLatest = useRef(nodeRef)
+  nodeRefLatest.current = nodeRef
+  useLayoutEffect(() => {
+    nodeRefLatest.current?.(node)
+    return () => nodeRefLatest.current?.(null)
+  }, [node])
   const setElement = useCallback(
     (el: HTMLDivElement | null) => {
       node.element = el
@@ -222,6 +239,78 @@ export function useFocusable(options: { focus?: FocusProps; onClick?: () => void
   )
   const at = (e: { screenX: number; screenY: number }) => focusEngine.pointerAt(node, e.screenX, e.screenY)
   return { node, ref, pointer: { onMouseEnter: at, onMouseMove: at, onClick: () => focusEngine.pointerClick(node) } }
+}
+
+/**
+ * `Modifier.focusRestorer(fallback)` put DIRECTLY on a scrolling list (no `.focusGroup()` behind it):
+ *
+ *     LazyColumn(Modifier.focusRequester(results).focusRestorer())
+ *
+ * Coming into the list lands on the tile the remote was on when it left, when that tile is still there;
+ * else on [fallback]; without one, on the tile the remote was sent to. Put `focus` on the list and add
+ * `requester` to its requesters.
+ *
+ * What Compose remembers is the list's own child that held the remote (FocusRestorer.kt, `saveFocusedChild`),
+ * and it only goes back to a child that can take the remote itself. So this restores a list of plain tiles
+ * (a column of result rows); when the list's children are groups (a row of buttons per line) it is the
+ * fallback every time.
+ *
+ * NOT for a restorer with `.focusGroup()` behind it on a list: that is [focusRestorerAroundList].
+ */
+export function useFocusRestorer(fallback: FocusRequester | null): { focus: FocusProps; requester: FocusRequester } {
+  const requester = useFocusRequester()
+  const last = useRef<FocusNode | null>(null)
+  useEffect(
+    () =>
+      focusEngine.onMove((to) => {
+        const group = requester.nodes[0]
+        if (!to || !group) return
+        // The list's own child on the way to the tile.
+        for (let n: FocusNode | null = to; n; n = n.parent) {
+          if (n.parent === group) {
+            last.current = n
+            return
+          }
+        }
+      }),
+    [requester],
+  )
+  const focus = useRef<FocusProps | null>(null)
+  const fallbackRef = useRef(fallback)
+  fallbackRef.current = fallback
+  if (!focus.current) {
+    focus.current = {
+      enter: () => {
+        const l = last.current
+        if (l && !l.isGroup && l.attached && l.rect()) {
+          const r = new FocusRequester()
+          r.nodes.push(l)
+          return r
+        }
+        return fallbackRef.current ?? undefined
+      },
+    }
+  }
+  return { focus: focus.current, requester }
+}
+
+/**
+ * `Modifier.focusRestorer(fallback).focusGroup()` on a scrolling list, the way the Android app writes its
+ * Live TV rows:
+ *
+ *     LazyRow(Modifier.focusRestorer(inner).focusGroup())
+ *
+ * In the Compose version the app is built with (ui 1.13) this never restores. The list has a focus group of
+ * its own between this group and the tiles (Scrollable.kt), so what gets saved is that inner group, and it has
+ * nothing saved itself (FocusRestorer.kt, `restoreFocusedChild`). Coming in therefore ALWAYS lands on
+ * [fallback]: the first tile of a row, whatever tile the remote left it from. When [fallback] is not on
+ * screen, the remote goes on to the tile it was sent to.
+ *
+ * Seen on the TV emulator, Live TV: third tile, Down (first tile of the next row), Right, Up: the first tile.
+ * Look again when the app's Compose version changes (PORTING.md, "Focus").
+ */
+export function focusRestorerAroundList(fallback: FocusRequester): FocusProps {
+  return { enter: () => fallback }
 }
 
 /** For a component that draws its own group element. Wrap its children in `<group.Provider>`. */

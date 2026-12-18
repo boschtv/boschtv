@@ -1,13 +1,12 @@
-import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The login screen (ui/Login.kt) and the phone setup (setup/SetupServer.kt) in the workbench, driven with
 // the keyboard as the remote. Sizes are the Android dp numbers; 1 dp = 2 px. A browser has no server for
 // a phone, so `qr=1` gives the screen a made-up one and `window.__phone(method, path, body)` acts as the
 // phone (src/ui/Login.bench.tsx).
 
-const SHOTS = '/private/tmp/claude-501/s/676734897360/scratchpad/shots/login/e2e/'
-mkdirSync(SHOTS, { recursive: true })
+const SHOTS = shots('login')
 
 function watch(page: Page, errors: string[]): void {
   page.on('pageerror', (e) => errors.push(String(e)))

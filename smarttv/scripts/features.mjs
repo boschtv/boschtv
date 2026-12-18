@@ -97,14 +97,14 @@ const pct = (c) => {
 }
 const block = [
   START,
-  '| Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Done |',
+  '| Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |',
   '| --- | ---: | ---: | ---: | ---: | ---: |',
   ...PLATFORMS.map((n, k) => {
     const c = counts[k]
     return `| ${n} | ${c['✅']} | ${c['🟡']} | ${c['⬜']} | ${c['➖']} | ${pct(c)}% |`
   }),
   '',
-  `${rows} features. Done = (✅ + 🟡) out of everything except ➖.`,
+  `${rows} features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV: that is ✅ alone.`,
   END,
 ]
 const next = [...lines.slice(0, s), ...block, ...lines.slice(e + 1)].join('\n')

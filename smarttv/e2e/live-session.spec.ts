@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The live session (src/player/LiveSession.ts) against the demo provider (tools/demo-provider on port
 // 8189, which has to be running): #bench/live-session shows the session's picture and its state as text.
 // Channels of the demo provider: 2001 plays (2002 is its second version), 2007 always answers 404,
 // 2008 stalls after 10 seconds, 2001/2003/2006 have catch-up.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/player-core'
+const SHOTS = shots('live-session')
 
 const field = (page: Page, name: string) => page.getByTestId('ls-' + name)
 
@@ -41,7 +42,7 @@ test('2001 plays: a first frame, buffering ends, the state says what plays', asy
   await expect(field(page, 'channel')).toContainText('Signal One')
   await expect(field(page, 'problem')).toHaveText('-')
   await expect(field(page, 'stats')).toContainText('1280x720', { timeout: 10_000 })
-  await page.screenshot({ path: `${SHOTS}/2001-playing.png` })
+  await page.screenshot({ path: `${SHOTS}2001-playing.png` })
   expect(errors).toEqual([])
 })
 
@@ -68,7 +69,7 @@ test('2007 ends in a readable problem after the retries', async ({ page }) => {
   // itself about 10 s of the engine's retries (Engine.LoadRetry, as Media3's loader): about 90 s in all.
   await expect(field(page, 'problem')).toHaveText(/\w+/, { timeout: 150_000 })
   await expect(field(page, 'problem')).not.toHaveText('-')
-  await page.screenshot({ path: `${SHOTS}/2007-down.png` })
+  await page.screenshot({ path: `${SHOTS}2007-down.png` })
 })
 
 test('pause, then resume after a while, plays from catch-up behind live', async ({ page }) => {
@@ -87,7 +88,7 @@ test('pause, then resume after a while, plays from catch-up behind live', async 
   await expect(field(page, 'buffering')).toHaveText('false', { timeout: 30_000 })
   await playing(page)
   await expect.poll(async () => Number(await field(page, 'lagMs').textContent()), { timeout: 5000 }).toBeGreaterThan(15_000)
-  await page.screenshot({ path: `${SHOTS}/2001-behind.png` })
+  await page.screenshot({ path: `${SHOTS}2001-behind.png` })
   // Stop: live again.
   await page.keyboard.press('s')
   await expect(field(page, 'behind')).toHaveText('false')
@@ -102,6 +103,6 @@ test('2008 stalls after 10 seconds and is opened again', async ({ page }) => {
   await expect(field(page, 'opened')).toHaveText('1', { timeout: 30_000 })
   // Stuck loading for four seconds after it played: opened again (unstick), and it plays once more.
   await expect.poll(async () => Number(await field(page, 'opened').textContent()), { timeout: 45_000 }).toBeGreaterThan(1)
-  await page.screenshot({ path: `${SHOTS}/2008-reopened.png` })
+  await page.screenshot({ path: `${SHOTS}2008-reopened.png` })
   await expect(field(page, 'problem')).toHaveText('-')
 })

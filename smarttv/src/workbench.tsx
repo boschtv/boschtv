@@ -18,6 +18,9 @@
  * (tools/demo-provider, `?server=http://127.0.0.1:8189` by default) and waits for its catalog.
  * `?login=no` leaves that out, for the screens that come before a login. A bench may also start an
  * activity itself (`startActivity(MainActivity, {})`) and return null.
+ * `?guide=full` first loads the provider's whole programme guide, so the screens look as they do on a TV
+ * that has been in use for more than a minute: the app itself fetches the guide a minute after it opens
+ * (App.refreshGuide), and until then the Live TV page has "Channels: ..." rows instead of programmes.
  * It is loaded only when asked for, so the app itself does not carry it at start.
  */
 import type { ReactNode } from 'react'
@@ -37,6 +40,8 @@ export type Bench = (params: URLSearchParams, c: AppContainer) => ReactNode | Pr
 export type Benches = Record<string, Bench>
 
 const DEMO_SERVER = 'http://127.0.0.1:8189'
+/** App.refreshGuide: the guide is fetched twice a day at most. */
+const GUIDE_EVERY = 12 * 3600_000
 
 /** A bench is shown as an activity, so the players it starts open over it as they do in the app. */
 class BenchActivity extends Activity<{ content: StateFlow<ReactNode> }> {
@@ -94,6 +99,12 @@ async function benchContainer(params: URLSearchParams): Promise<AppContainer> {
   }
   // Someone is watching: the screens draw for the profile in use.
   await c.profiles.id()
+  if (params.get('guide') === 'full' && Date.now() - (await c.prefs.lastGuide()) >= GUIDE_EVERY) {
+    // As App.refreshGuide does it: marked first, so the app's own refresh a minute later finds it done.
+    await c.prefs.markGuide()
+    await c.epg.fillAll(false)
+    c.live.invalidate()
+  }
   return c
 }
 

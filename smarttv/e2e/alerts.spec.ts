@@ -1,14 +1,13 @@
-import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // Alerts, notifications, the match panel and the moments panel (src/ui/Alerts.bench.tsx), driven with the
 // keyboard as the remote. The numbers are the Android app's (Alerts.kt, Notifications.kt, MatchStats.kt,
 // Moments.kt): 1 dp = 2 px on the 1920 x 1080 stage.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/alerts/'
+const SHOTS = shots('alerts')
 
 async function open(page: Page, bench: string, errors: string[]): Promise<void> {
-  mkdirSync(SHOTS, { recursive: true })
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
     // The preview server has no favicon, and a browser on this laptop is not let into ESPN (no CORS): neither is the app's error.

@@ -900,3 +900,299 @@ describe('onMove', () => {
     expect(calls).toEqual([[a, null], [b, a]])
   })
 })
+
+describe('enter and exit: a redirect only counts when the remote did land somewhere else', () => {
+  it('enter names a requester that is not on screen: the remote goes on to the tile it was sent to', () => {
+    const gone = new FocusRequester()
+    const g = group(engine.root, r(0, 0, 400, 100), { enter: () => gone })
+    tile(g, r(0, 0, 100, 100))
+    const b = tile(g, r(200, 0, 100, 100))
+    expect(engine.requestFocus(b)).toBe(true)
+    expect(engine.active).toBe(b)
+  })
+
+  it('enter names a tile that cannot take the remote: the same', () => {
+    const first = new FocusRequester()
+    const g = group(engine.root, r(0, 0, 400, 100), { enter: () => first })
+    const a = tile(g, r(0, 0, 100, 100), { canFocus: false })
+    first.nodes.push(a)
+    const b = tile(g, r(200, 0, 100, 100))
+    expect(engine.requestFocus(b)).toBe(true)
+    expect(engine.active).toBe(b)
+  })
+
+  it('exit names a requester that is not on screen: the remote leaves to where it was sent', () => {
+    const gone = new FocusRequester()
+    const g = group(engine.root, r(0, 0, 100, 100), { exit: () => gone })
+    const a = tile(g, r(0, 0, 100, 100))
+    const out = tile(engine.root, r(300, 0, 100, 100))
+    engine.requestFocus(a)
+    expect(engine.requestFocus(out)).toBe(true)
+    expect(engine.active).toBe(out)
+  })
+
+  it('a row that always sends the remote to its first tile, whatever tile it was left from', () => {
+    // LazyRow(Modifier.focusRestorer(inner).focusGroup()) on Android: see focusRestorerAroundList.
+    const inner1 = new FocusRequester()
+    const inner2 = new FocusRequester()
+    const row1 = group(engine.root, r(0, 0, 600, 100), { enter: () => inner1 })
+    const a1 = tile(row1, r(0, 0, 100, 100))
+    tile(row1, r(120, 0, 100, 100))
+    const c1 = tile(row1, r(240, 0, 100, 100))
+    inner1.nodes.push(a1)
+    const row2 = group(engine.root, r(0, 200, 600, 100), { enter: () => inner2 })
+    const a2 = tile(row2, r(0, 200, 100, 100))
+    const b2 = tile(row2, r(120, 200, 100, 100))
+    inner2.nodes.push(a2)
+    engine.requestFocus(c1)
+    expect(engine.active).toBe(a1) // asked for the third tile from outside the row: the first
+    engine.moveFocus('right')
+    engine.moveFocus('right')
+    expect(engine.active).toBe(c1)
+    engine.moveFocus('down')
+    expect(engine.active).toBe(a2)
+    engine.moveFocus('right')
+    expect(engine.active).toBe(b2)
+    engine.moveFocus('up')
+    expect(engine.active).toBe(a1)
+    // Inside the row a request for a tile is not a way in: it lands on that tile.
+    expect(engine.requestFocus(c1)).toBe(true)
+    expect(engine.active).toBe(c1)
+  })
+})
+
+describe('the tile with the remote goes away: the remote is handed back (settle)', () => {
+  it('lands on the tile nearest the top left corner, going down', () => {
+    const menu = tile(engine.root, r(1200, 400, 600, 90))
+    const a = tile(engine.root, r(96, 500, 200, 200))
+    tile(engine.root, r(320, 500, 200, 200))
+    tile(engine.root, r(96, 800, 200, 200))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    expect(engine.active).toBeNull()
+    engine.settle()
+    expect(engine.active).toBe(a)
+  })
+
+  it('goes through the groups on the way in: a row gives its first tile', () => {
+    const inner = new FocusRequester()
+    const row = group(engine.root, r(0, 500, 1920, 200), { enter: () => inner })
+    const first = tile(row, r(96, 500, 200, 200))
+    const second = tile(row, r(320, 500, 200, 200))
+    inner.nodes.push(first)
+    const menu = tile(engine.root, r(1200, 700, 600, 90))
+    engine.requestFocus(second)
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    engine.settle()
+    expect(engine.active).toBe(first)
+  })
+
+  it('one try, as on Android: when the tile nearest the corner lies behind a closed gate, the remote stays nowhere', () => {
+    const closed = group(engine.root, r(0, 0, 1920, 100), { enter: () => Cancel })
+    tile(closed, r(96, 0, 200, 100))
+    tile(engine.root, r(96, 500, 200, 200))
+    const menu = tile(engine.root, r(1200, 700, 600, 90))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    engine.settle()
+    expect(engine.active).toBeNull()
+  })
+
+  it('does nothing when a screen has asked for the remote meanwhile, or when nothing went away', () => {
+    const menu = tile(engine.root, r(1200, 400, 600, 90))
+    tile(engine.root, r(96, 500, 200, 200))
+    const b = tile(engine.root, r(320, 500, 200, 200))
+    engine.settle()
+    expect(engine.active).toBeNull()
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    engine.requestFocus(b)
+    engine.settle()
+    expect(engine.active).toBe(b)
+  })
+
+  it('once only: a remote that a screen then takes away on purpose stays away', () => {
+    const menu = tile(engine.root, r(1200, 400, 600, 90))
+    const a = tile(engine.root, r(96, 500, 200, 200))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    engine.settle()
+    expect(engine.active).toBe(a)
+    engine.clearFocus()
+    engine.settle()
+    expect(engine.active).toBeNull()
+  })
+
+  it('stays inside the window the tile was in', () => {
+    const under = group(engine.root, r(0, 0, 1920, 1080))
+    tile(under, r(0, 0, 100, 100))
+    const front = group(engine.root, r(0, 0, 1920, 1080))
+    front.window = true
+    const gone = tile(front, r(900, 100, 100, 100))
+    const stays = tile(front, r(900, 600, 100, 100))
+    engine.requestFocus(gone)
+    engine.detach(gone)
+    engine.settle()
+    expect(engine.active).toBe(stays)
+  })
+
+  it('a key that arrives first hands the remote back before it is handled', () => {
+    const menu = tile(engine.root, r(1200, 400, 600, 90))
+    const a = tile(engine.root, r(96, 500, 200, 200))
+    const b = tile(engine.root, r(320, 500, 200, 200))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    engine.handleKey(down(Key.DPAD_RIGHT))
+    expect(engine.active).toBe(b)
+    expect(a.isFocused).toBe(false)
+  })
+
+  it('handBack gives a window the remote when it has it nowhere', () => {
+    const window = group(engine.root, r(0, 0, 1920, 1080))
+    window.window = true
+    const a = tile(window, r(96, 500, 200, 200))
+    engine.handBack(window)
+    expect(engine.active).toBe(a)
+    const other = tile(window, r(500, 500, 200, 200))
+    engine.requestFocus(other)
+    engine.handBack(window)
+    expect(engine.active).toBe(other)
+  })
+})
+
+describe('the remote is handed back: what came in the same go does not count', () => {
+  it('a tile that came after the focused one went is passed over for one that was there', () => {
+    const menu = tile(engine.root, r(1200, 400, 600, 90))
+    const old = tile(engine.root, r(96, 800, 200, 200))
+    tile(engine.root, r(320, 800, 200, 200))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    tile(engine.root, r(96, 100, 200, 200))
+    engine.settle()
+    expect(engine.active).toBe(old)
+  })
+
+  it('it does count for a later request: a screen that asks for the remote gets it there', () => {
+    const menu = tile(engine.root, r(1200, 400, 600, 90))
+    tile(engine.root, r(96, 800, 200, 200))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    const page = group(engine.root, r(0, 0, 1920, 400))
+    const play = tile(page, r(96, 100, 200, 200))
+    tile(page, r(320, 100, 200, 200))
+    engine.settle()
+    expect(engine.requestFocus(page)).toBe(true)
+    expect(engine.active).toBe(play)
+  })
+})
+
+// FocusTargetNode.requestFocus on a group (canFocus = false): the tile nearest the group's corner is asked,
+// and only the groups the remote is not inside yet have their `enter` run.
+describe('asking a group for the remote', () => {
+  it('outside the group: its enter decides', () => {
+    const back = new FocusRequester()
+    const page = group(engine.root, r(0, 400, 1920, 680), { enter: () => back })
+    tile(page, r(96, 500, 200, 200))
+    const second = tile(page, r(320, 500, 200, 200))
+    back.nodes.push(second)
+    const bar = tile(engine.root, r(96, 0, 100, 60))
+    engine.requestFocus(bar)
+    expect(engine.requestFocus(page)).toBe(true)
+    expect(engine.active).toBe(second)
+  })
+
+  it('inside the group already: its enter is not run again, the tile at its corner is taken', () => {
+    const first = new FocusRequester()
+    const page = group(engine.root, r(0, 400, 1920, 680), { enter: () => first })
+    const a = tile(page, r(96, 500, 200, 200))
+    const b = tile(page, r(96, 800, 200, 200))
+    first.nodes.push(b)
+    engine.requestFocus(a)
+    // `enter` would send the remote to b. Android leaves it on a: the tile nearest the page's corner.
+    expect(engine.requestFocus(page)).toBe(true)
+    expect(engine.active).toBe(a)
+  })
+
+  it('a tile that sticks out on the left of the corner does not count, the one at the pivot does', () => {
+    // A row scrolled one tile along: the tile before the focused one shows a sliver at the left edge.
+    const page = group(engine.root, r(0, 455, 1920, 625))
+    const row = group(page, r(0, 516, 1920, 354))
+    tile(row, r(-156, 516, 236, 354))
+    const focused = tile(row, r(96, 516, 630, 354))
+    tile(row, r(742, 516, 236, 354))
+    engine.requestFocus(focused)
+    engine.requestFocus(page)
+    expect(engine.active).toBe(focused)
+  })
+
+  it('a group without tiles: nothing happens, whatever its enter says', () => {
+    const elsewhere = new FocusRequester()
+    const other = tile(engine.root, r(96, 0, 100, 60))
+    elsewhere.nodes.push(other)
+    const empty = group(engine.root, r(0, 400, 1920, 680), { enter: () => elsewhere })
+    expect(engine.requestFocus(empty)).toBe(false)
+    expect(engine.active).toBeNull()
+  })
+})
+
+// A lazy list keeps the items just outside the screen built; Compose does not lay them out, and a tile that
+// is not laid out is not looked at when the remote has to pick one (isEligibleForFocusSearch).
+describe('tiles a list only keeps ready (laidOut)', () => {
+  function page() {
+    const list = group(engine.root, r(0, 455, 1920, 625))
+    const above = group(list, r(0, 13, 1920, 442))
+    const keptTile = tile(above, r(96, 74, 236, 354))
+    const row = group(list, r(0, 455, 1920, 442))
+    const a = tile(row, r(96, 516, 630, 354))
+    const b = tile(row, r(742, 516, 236, 354))
+    list.laidOut = (child) => child !== above
+    return { list, above, keptTile, row, a, b }
+  }
+
+  it('are not picked when a group is asked for the remote', () => {
+    const p = page()
+    engine.requestFocus(p.b)
+    engine.requestFocus(p.list)
+    // Without the rule the tile above (nearer the corner) would win.
+    expect(engine.active).toBe(p.a)
+  })
+
+  it('are not picked when the remote is handed back', () => {
+    const p = page()
+    const menu = tile(engine.root, r(1200, 700, 600, 90))
+    engine.requestFocus(menu)
+    engine.detach(menu)
+    engine.settle()
+    expect(engine.active).toBe(p.a)
+  })
+
+  it('are still reached by a FocusRequester, and by the arrows', () => {
+    const p = page()
+    const req = new FocusRequester()
+    req.nodes.push(p.keptTile)
+    engine.requestFocus(p.a)
+    expect(req.requestFocus()).toBe(true)
+    expect(engine.active).toBe(p.keptTile)
+    engine.requestFocus(p.a)
+    expect(engine.moveFocus('up')).toBe(true)
+    expect(engine.active).toBe(p.keptTile)
+  })
+
+  it('a single tile is taken as it is, kept or not (Compose compares only when there are several)', () => {
+    const list = group(engine.root, r(0, 455, 1920, 625))
+    const only = tile(list, r(96, 74, 236, 354))
+    list.laidOut = () => false
+    expect(engine.requestFocus(list)).toBe(true)
+    expect(engine.active).toBe(only)
+  })
+
+  it('several tiles and none laid out: nothing is picked', () => {
+    const list = group(engine.root, r(0, 455, 1920, 625))
+    tile(list, r(96, 74, 236, 354))
+    tile(list, r(348, 74, 236, 354))
+    list.laidOut = () => false
+    expect(engine.requestFocus(list)).toBe(false)
+    expect(engine.active).toBeNull()
+  })
+})

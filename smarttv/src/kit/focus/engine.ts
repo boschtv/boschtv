@@ -89,6 +89,20 @@ export class FocusNode {
   isFocused = false
   hasFocus = false
   attached = false
+  /**
+   * An Android window of its own (an activity, see kit/activity.tsx). When the tile that has the remote goes
+   * away, Android hands the remote back inside the same window ([FocusEngine.settle]).
+   */
+  window = false
+  /**
+   * On a lazy list: is [child] (a tile or group right under this node) in an item the list has laid out, that
+   * is in sight or holding the remote? The items a list keeps ready just outside the screen are built but not
+   * laid out, and Compose does not look at those when it has to pick a tile by itself
+   * (FocusTargetNode.isEligibleForFocusSearch); a FocusRequester on one of them still reaches it.
+   */
+  laidOut: ((child: FocusNode) => boolean) | null = null
+  /** When this node came into the tree, counted by the engine: see [FocusEngine.settle]. */
+  since = 0
   /** True while this group's own `enter` runs, so a redirect into the group does not ask it again. */
   entering = false
   /** The same for `exit`: Compose does not ask a group's exit again while its own exit redirects the remote. */
@@ -172,6 +186,11 @@ export class FocusEngine {
    */
   interceptKey: ((e: KeyEvent) => boolean) | null = null
   private readonly moveListeners = new Set<(to: FocusNode | null, from: FocusNode | null) => void>()
+  /** The window whose focused tile went away and has not been given the remote back yet (see [settle]). */
+  private orphanIn: FocusNode | null = null
+  /** Counts the nodes that came into the tree; [orphanAt] is the count when the focused tile went. */
+  private tick = 0
+  private orphanAt = 0
   private press: { node: FocusNode; timer: ReturnType<typeof setTimeout> | null; long: boolean } | null = null
   private backDown = false
 
@@ -187,12 +206,25 @@ export class FocusEngine {
   attach(node: FocusNode, parent: FocusNode): void {
     node.parent = parent
     if (parent.children.indexOf(node) < 0) parent.children.push(node)
+    if (!node.attached) node.since = ++this.tick
     node.attached = true
   }
 
   detach(node: FocusNode): void {
-    // The focused tile (or the group around it) goes away: the remote is nowhere until a screen asks for it.
-    if (this.active && this.contains(node, this.active)) this.setActive(null)
+    // The focused tile (or the group around it) goes away: the remote is nowhere, until [settle] hands it
+    // back the way Android does, or a screen asks for it first.
+    if (this.active && this.contains(node, this.active)) {
+      let window: FocusNode = this.root
+      for (let n = node.parent; n; n = n.parent) {
+        if (n.window) {
+          window = n
+          break
+        }
+      }
+      this.setActive(null)
+      this.orphanIn = window
+      this.orphanAt = this.tick
+    }
     if (this.press && this.press.node === node) this.cancelPress()
     const parent = node.parent
     if (parent) {
@@ -230,14 +262,49 @@ export class FocusEngine {
     if (!this.reachable(node)) return false
     if (node.canFocus) return this.performRequestFocus(node, direction)
     if (!node.isGroup) return false
-    // A group: its own `enter` decides; otherwise the tile nearest the corner the remote comes in at.
-    const custom = this.customEnter(node, direction)
-    if (custom !== undefined) return custom
+    // A group cannot take the remote itself: the request goes to the tile nearest the corner the remote
+    // comes in at (FocusTargetNode.requestFocus, findChildCorrespondingToFocusEnter). On its way in, the
+    // groups around that tile have their say (`enter`), this group too, but only those the remote is not
+    // inside yet. So asking a group that already holds the remote does not run its `enter` again: it picks
+    // the tile at its corner, which on a page that keeps the focused row and tile in one place is the
+    // tile that has the remote already.
     return this.focusEnter(node, direction)
   }
 
   clearFocus(): void {
+    this.orphanIn = null
     this.setActive(null)
+  }
+
+  /**
+   * What Android does by itself when the tile that has the remote leaves the screen (a panel closes, a row is
+   * taken away) and no screen has asked for the remote: it hands it back at once. Compose clears the focus
+   * (FocusTargetNode.onDetach), the view then loses it too, and Android asks the view to take it again
+   * (View.clearFocus, `rootViewRequestFocus`): downwards, from the top left corner, among everything in that
+   * window that can take the remote, with every group's `enter` having its say on the way in
+   * (AndroidComposeView.requestFocus, `findChildCorrespondingToFocusEnter`).
+   *
+   * Called when the drawing that removed the tile is complete (kit/focus/react.tsx) and before a key is
+   * handled. Does nothing when the remote is somewhere already.
+   *
+   * What came on screen in that same drawing does not count (unless it is the only tile there is): Android
+   * looks while the new things are composed but not laid out yet, and it only compares tiles that are laid
+   * out. So when a menu closes and a page opens in one go, the remote first goes back to the screen
+   * underneath, and the page then asks for it itself. Seen on the emulator: the Live TV page stands at
+   * its first row under a programme page that was opened from a tile's menu.
+   */
+  settle(): void {
+    const window = this.orphanIn
+    if (!window) return
+    this.orphanIn = null
+    if (this.active || !this.reachable(window)) return
+    this.focusEnter(window, 'down', this.orphanAt)
+  }
+
+  /** The same for a window that comes back in front while the tile it kept the remote on is gone. */
+  handBack(window: FocusNode): void {
+    if (this.active || !this.reachable(window)) return
+    this.requestFocus(window, 'down')
   }
 
   /** [exact]: the group may still refuse, but not send the remote to another tile (see [performRequestFocus]). */
@@ -248,11 +315,22 @@ export class FocusEngine {
     try {
       const target = enter(direction)
       if (target === Cancel) return false
-      if (!exact && target instanceof FocusRequester) return target.requestFocus(direction)
+      if (!exact && target instanceof FocusRequester && this.redirect(target, direction)) return true
       return undefined
     } finally {
       group.entering = false
     }
+  }
+
+  /**
+   * A group's `enter` or `exit` named another place. As in Compose (FocusTargetNode.fetchCustomEnterOrExit) that
+   * only counts when the remote did land somewhere else: a requester that is not on screen, or one that was
+   * refused, changes nothing, and the remote goes on to the tile it was sent to.
+   */
+  private redirect(to: FocusRequester, direction: EnterDirection): boolean {
+    const before = this.active
+    to.requestFocus(direction)
+    return this.active !== before && this.active !== null
   }
 
   /**
@@ -275,7 +353,7 @@ export class FocusEngine {
       try {
         const t = group.props.exit(direction)
         if (t === Cancel) return false
-        if (!exact && t instanceof FocusRequester) return t.requestFocus(direction)
+        if (!exact && t instanceof FocusRequester && this.redirect(t, direction)) return true
       } finally {
         group.exiting = false
       }
@@ -289,12 +367,19 @@ export class FocusEngine {
     return true
   }
 
-  /** Into [group] from outside: its only tile, or the one nearest the corner the remote comes in at. */
-  private focusEnter(group: FocusNode, direction: EnterDirection): boolean {
-    const leaves: FocusNode[] = []
-    this.collectAccessible(group, leaves)
-    if (leaves.length === 0) return false
-    if (leaves.length === 1) return this.performRequestFocus(leaves[0], direction)
+  /**
+   * Into [group]: its only tile, or the one nearest the corner the remote comes in at, among the tiles that
+   * are laid out (Compose: one tile is taken as it is, several are compared and only eligible ones count).
+   * A tile inside a group that came later than [since] came later itself, so looking at the tile is enough.
+   */
+  private focusEnter(group: FocusNode, direction: EnterDirection, since?: number): boolean {
+    const all: FocusNode[] = []
+    const kept = new Set<FocusNode>()
+    this.collectAccessible(group, all, kept, false)
+    if (all.length === 0) return false
+    if (all.length === 1) return this.performRequestFocus(all[0], direction)
+    // [since]: what came into the tree after that moment is not laid out yet either.
+    const leaves = all.filter((n) => !kept.has(n) && (since === undefined || n.since <= since))
     const d: Direction = direction === 'enter' ? 'right' : direction
     const r = group.rect() ?? bounding(leaves)
     if (!r) return false
@@ -306,12 +391,17 @@ export class FocusEngine {
     return best ? this.performRequestFocus(best, direction) : false
   }
 
-  private collectAccessible(node: FocusNode, out: FocusNode[]): void {
+  /** Every tile in [node] into [out]; those in an item its list only keeps ready ([FocusNode.laidOut]) also into [kept]. */
+  private collectAccessible(node: FocusNode, out: FocusNode[], kept: Set<FocusNode>, inKept: boolean): void {
     for (const child of node.children) {
       if (!child.attached) continue
+      const off = inKept || (node.laidOut !== null && !node.laidOut(child))
       if (child.canFocus) {
-        if (child.rect()) out.push(child)
-      } else if (child.isGroup) this.collectAccessible(child, out)
+        if (child.rect()) {
+          out.push(child)
+          if (off) kept.add(child)
+        }
+      } else if (child.isGroup) this.collectAccessible(child, out, kept, off)
     }
   }
 
@@ -357,6 +447,7 @@ export class FocusEngine {
     const nextChain = next ? chainOf(next) : []
     const inNext = new Set(nextChain)
     this.active = next
+    if (next) this.orphanIn = null
     for (let i = prevChain.length - 1; i >= 0; i--) {
       const n = prevChain[i]
       if (!inNext.has(n)) n.setState(false, false)
@@ -375,6 +466,7 @@ export class FocusEngine {
    */
   /** Where a key from the remote comes in: the screen in front first, then [dispatchKey]. */
   handleKey(e: KeyEvent): boolean {
+    this.settle()
     if (e.action === 'down') this.pointerRests()
     return this.interceptKey ? this.interceptKey(e) : this.dispatchKey(e)
   }

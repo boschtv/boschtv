@@ -21,6 +21,10 @@ Same file names, same class, function, property and constant names, same paramet
 say why something is done are carried over. Where the web needs something Android has no word for, it
 goes in `src/kit/` (Compose and coroutine idioms), `src/platform/` (what differs per TV: keys, player,
 storage, lifecycle) or `src/gen/` (generated from the Android resources by `npm run gen`; never edited).
+`src/setup/` is Android's `setup/` (signing in from a phone, see "What only Android has").
+
+Read with this file: [docs/adding-a-feature.md](docs/adding-a-feature.md) (the steps for a new feature)
+and [docs/real-tv-checklist.md](docs/real-tv-checklist.md) (what only a real TV can show).
 
 ## Kotlin and Compose in TypeScript
 
@@ -40,6 +44,8 @@ storage, lifecycle) or `src/gen/` (generated from the Android resources by `npm 
 | `Modifier.focusRequester(r).focusProperties { left = a; enter = { b } }` | `focus={{ requester: r, left: a, enter: () => b }}` |
 | `FocusRequester.Cancel` / `Default` | `Cancel` / `undefined` |
 | `Modifier.focusGroup()`, a `LazyRow`/`LazyColumn`, `MainActivity`'s `gate(open)` | `<FocusGroup>`, `<FocusGroup gate={open}>` |
+| `Modifier.focusRestorer(x).focusGroup()` on a lazy list | `focus={focusRestorerAroundList(x)}` (see "Focus") |
+| `Modifier.focusRestorer()` or `focusRestorer(x)` straight on a lazy list | `useFocusRestorer(x)` (see "Focus") |
 | a clickable `Surface`, `onLongClick` | `<Focusable onClick onLongClick>` |
 | `onFocusChanged { it.isFocused / it.hasFocus }` | `focus={{ onFocusChanged }}` or `onFocused` |
 | `onPreviewKeyEvent` / `onKeyEvent`, `KeyEvent.KEYCODE_DPAD_LEFT`, `repeatCount` | `focus={{ onPreviewKey, onKey }}`, `Key.DPAD_LEFT`, `e.repeatCount` |
@@ -48,6 +54,12 @@ storage, lifecycle) or `src/gen/` (generated from the Android resources by `npm 
 | `Ink.Bg`, `Ink.Bg.copy(alpha = 0.8f)` | `Ink.Bg`, `alpha(Ink.Bg, 0.8)` |
 | `118.dp`, `15.sp` | `118dp`, `15sp` in CSS; `dp(118)` / `px(118)` in code |
 | `tween(180, easing = LinearOutSlowInEasing)` | a CSS transition: `180ms cubic-bezier(0, 0, 0.2, 1)` |
+
+`MutableStateFlow` and `mutableStateOf` do nothing when the new value `equals` the old one, and Kotlin's
+lists, maps, sets, pairs and data classes are equal by content. The kit's flows compare the same way
+(`src/kit/equals.ts`): arrays, plain objects, `Map`, `Set` and dates by content. A value of a class of
+your own is compared by identity unless the class has an `equals(other)` method, so give it one where
+the Kotlin class is a `data class` and the value goes into a flow.
 
 Kotlin `Long` ids and times are plain numbers. Never use `|`, `&` or `1 << n` on a Long mask (genres,
 services): use `bit(n)`, `maskOr`, `maskAnd` and `maskHas` from `src/core/Kt.ts`, which stay exact up to
@@ -73,6 +85,8 @@ left out, or becomes `className` / `style` when a caller really passes one.
 | `Box`, `Row`, `Column`, `Spacer`, `Arrangement.spacedBy(8.dp)` | `<div>` with flexbox in the CSS module; margins instead of `gap` |
 | `AsyncImage` | `<Art>` (a title's picture) or `<Image>` from `kit/Image` |
 | `LazyRow`, `LazyColumn`, `LazyVerticalGrid`, `rememberLazyListState()` | the same names from `kit/lazy`; `CardRow` and friends from `ui/Components` |
+| `rememberAheadListState(ahead, behind)` | the same (`ui/Components`): `new LazyListState(ahead, behind)` |
+| `items(list, key = { it.id })` | `itemKey={(i) => list[i].id}`: the SAME keys as in Kotlin (see "Lists") |
 | `AnimatedVisibility(visible, enter = fadeIn(tween(260)), exit = fadeOut(tween(180)))` | `<AnimatedVisibility visible enter={260} exit={180}>` from `kit/anim` |
 | `Crossfade(tab, animationSpec = tween(180))` | `<Crossfade targetState={tab} ms={180}>` from `kit/anim` |
 | `animateFloatAsState`, `animateDpAsState` | a CSS transition on `transform` or `opacity` |
@@ -149,14 +163,26 @@ is left out with a short note.
 
 | Android | Why not here |
 | --- | --- |
-| `system/Updater`, `UpdateWorker`, the update window and the dot on Settings | the TV's store (or a new package) brings a new version |
+| `system/Updater`, `UpdateWorker`, the update window and the dot on Settings | a TV web app cannot install itself: a new version is a new package from the release, installed the way the first one was (`docs/install/`) |
 | `system/WatchNext` | only Google TV has a "Continue watching" row on its home screen |
-| `setup/SetupServer`, the QR code on the login screen | a web app cannot serve a page to a phone |
 | `SyncWorker` (WorkManager) | a timer while the app is open: `AppContainer.scheduleSync()` |
-| voice search (`RecognizerIntent`), links from the launcher | each TV has its own way; none is wired yet |
+| links from the launcher (a search or a title opened from the TV's home screen) | each TV has its own way; none is wired yet |
 | `player/FrameRateMatch` | the TV matches the frame rate itself |
 | `SoundRoute` and the FFmpeg audio decoder (Bluetooth, Dolby) | the TV decodes and routes sound itself |
 | `GlowTint`'s and the hero's reading of pixels | works only for pictures the server lets a page read (TMDB's); others fall back to the plain look |
+
+Two things are ported in another shape:
+
+- **Signing in from a phone.** `setup/SetupServer.kt` is `src/setup/SetupServer.ts`, with its rules as
+  plain functions (a request in, a response out). The socket belongs to the TV, through
+  `platform.phoneSetup`. On LG, the app's own Node.js service (`platforms/webos/service/setup.js`)
+  listens on port 8765 while a screen asks for it and passes each request to the page. A browser and
+  VIDAA cannot listen at all; Samsung would need a Tizen web service, which has not been tried. There
+  the screen shows what Android shows without a network address: no QR card.
+- **Voice search.** Android's microphone key starts the TV's speech recognizer; the web app draws the
+  same key in the same place, and pressing it opens the TV's own on-screen keyboard on the search text
+  (an `<input>` in place of the typed text), which offers voice typing on TVs that have it; Done or
+  Cancel ends it (key codes in `ui/components/Ime.ts`).
 
 ## Sizes
 
@@ -283,6 +309,65 @@ When a move differs from Android's, look at the groups first. The rules were rea
 Compose version the Android app is built with (`androidx.compose.ui` 1.13, `TwoDimensionalFocusSearch.kt`
 and `FocusTransactions.kt`), and `src/kit/focus/search.ts` and `engine.ts` follow them line by line.
 
+### When nobody presses a key
+
+Some of what a user sees is not in the Kotlin code at all: Android and Compose do it by themselves. The
+kit does the same, so a screen needs no code for it, and must not add any (no "put the remote back"
+effect that the Kotlin screen does not have, no extra `gate`).
+
+- **The tile with the remote goes away** (a menu closes, a row is taken out, a page is removed). Android
+  hands the remote back at once: to the tile nearest the top left corner of that window, going down,
+  with every group's `enter` having its say on the way in (`FocusEngine.settle`). One try: when a
+  closed `gate` refuses that tile, the remote is nowhere until a screen asks for it. What came on
+  screen in the same drawing does not count yet, unless it is the only tile there is. So when a
+  menu closes and a page opens in one go, the screen underneath gets the remote first, and the page
+  then asks for it itself, as its Kotlin code does.
+- **A requester on a group** (`content.requestFocus()` on a page's column): the tile nearest the
+  group's corner is asked. The group's own `enter` runs only when the remote is not inside the group
+  yet. Inside already, nothing visible happens on a page that keeps the focused row and tile at a
+  fixed place: that tile is the one nearest the corner.
+- **Built is not laid out.** A lazy list keeps the items just outside the screen built
+  (`rememberAheadListState`), but Compose does not lay them out, and a tile that is not laid out is
+  never picked in the two cases above. A `FocusRequester` on such a tile still reaches it, and so do
+  the arrows (`FocusNode.laidOut`, set by `kit/lazy`).
+- **An activity is a window of its own** (`kit/activity.tsx`): the remote is handed back inside the
+  window that lost its tile, and a window that comes back in front has the tile it had.
+- **`focusRestorer`**, as Compose 1.13 really does it. Around a lazy list
+  (`focusRestorer(x).focusGroup()`) it never restores: coming in always lands on `x`, because what it
+  saves is the list's own inner group. Straight on a lazy list it restores the list's direct child if
+  that can take the remote, else `x`. That is `focusRestorerAroundList` and `useFocusRestorer` in
+  `kit/focus/react.tsx`. Look at both again when the Android app moves to a newer Compose: this is
+  the part most likely to change.
+
+Two things users may notice come from these rules on Android too, and are the same here: on the Live TV
+page a row is always entered at its first tile, and closing a tile's menu or a programme page there
+lands on the first tile of that row, not on the tile it was opened from (`e2e/live-home.spec.ts`). Home
+has its own `enter` rule and does return to the tile. Change such a thing in the Kotlin code first; the
+port follows by mirroring it.
+
+## Lists
+
+`kit/lazy` is Compose's lazy list: only the items near the screen are built, and the list scrolls by the
+`BringIntoViewSpec` in force (`WithPivot`).
+
+- **Give every list the keys the Kotlin list has.** A list keeps its place by the key of the first item
+  in sight, not by a number of pixels (`LazyListScrollPosition`): when items arrive above that item,
+  the list stays on it. Search is the example: the posters come first, the live rows arrive above
+  them, and the posters stay where they are; the rows lie above until the remote goes up. A list
+  without keys in Kotlin (`item { … }`, `items(list) { … }`) is known by place only: give it `keyless`
+  (the filter list of Browse, the match panel). When only some items have a key, give the others their
+  index as `itemKey` (`SidePanel` does).
+- A grid is a list of lines, and Compose follows the first ITEM in sight, not the line: a list of lines
+  says which items its lines hold (`items` on `LazyColumn`; `LazyVerticalGrid` does it itself, and Search,
+  whose rows and posters are one Compose grid, in `Search.tsx`).
+- The space after the last item belongs to the list's length (`contentPadding`), and the space
+  between items is not there after the last one. A panel that takes its height from its list depends
+  on it.
+- `itemSize` as a function is a guess per item, in dp, used until the item has been drawn and measured.
+  The list ends up where Compose would put it whatever the guess (it works a place out again once the
+  sizes in sight are real), but a wrong guess costs a correction after the slide: give the height the
+  Kotlin code gives the item.
+
 ## Tests
 
 Every Kotlin test is ported next to the code it tests (`npm test`). The rules that read provider
@@ -290,12 +375,23 @@ catalogs are also checked against `contracts/vectors/*.json`: inputs with the an
 gives, written by the Android test suite. A rule changed in Kotlin fails the TypeScript tests until the
 same change is made here.
 
+`e2e/` drives the built app in a real browser with the remote's keys (`npm run e2e`; needs Chrome). It
+starts its own preview and the test provider (`tools/provider/serve.py` on port 8189). Pictures a test
+takes go to `test-results/shots/<group>/` (`e2e/shots.ts`). It is not part of CI yet: run it before a
+release and after any change in `src/kit`.
+
+Every screen can be opened by itself on a bench: `#bench/<name>` in the address (`src/workbench.tsx`
+lists them, `#gallery` shows the building blocks). `?login=no` starts logged out; `?guide=full` loads
+the whole TV guide at once, which is what the Android app has after its first minute.
+
 ## Commands
 
     npm run gen         strings, colours, icons and fonts from the Android app's resources
     npm run dev         in a browser, with the keyboard as the remote
-    npm test            unit tests
+    npm test            unit tests (npm run test:watch: again at every change)
     npm run typecheck
-    npm run lint        old-TV check (lint:compat) and the folder rule (lint:layers)
-    npm run build       dist/<platform>/
+    npm run lint        old-TV check (lint:compat) and the folder rule (lint:layers); each runs alone too
+    npm run build -- <web|webos|tizen|vidaa>      dist/<platform>/ (every platform when none is named)
+    npm run package -- <webos|tizen|vidaa>        the file that TV installs, in dist/
+    npm run package -- release                    the three files a release carries, in dist/release/
     npm run e2e         the built app in a real browser, driven with the remote's keys

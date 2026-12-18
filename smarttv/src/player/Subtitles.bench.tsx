@@ -23,7 +23,7 @@ const CASES: Record<string, Cue[]> = {
   both: [{ text: 'At the top', top: true }, { text: 'At the bottom', top: false }],
 }
 
-/** The seven lines of the test film (scratchpad media/en.srt and nl.srt), and the second each starts at. */
+/** The seven lines of the test film's English and Dutch subtitles, and the second each starts at. */
 export const FILM: Record<string, string[]> = {
   en: [
     'A plain line of subtitles',

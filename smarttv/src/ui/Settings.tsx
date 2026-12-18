@@ -2,8 +2,8 @@
  * ui/Settings.kt: a list of subjects on the left, the chosen one on the right.
  *
  * Left out, because only Android has them (PORTING.md): everything about app updates ("Check for
- * updates", the update state), the "Google TV home screen" lines (WatchNext), and the phone sign-in for
- * OpenSubtitles (QR code, SetupServer).
+ * updates", the update state) and the "Google TV home screen" lines (WatchNext). The phone sign-in for
+ * OpenSubtitles (QR code) is there on a TV that can listen for a phone (`platform.phoneSetup`).
  */
 import { useState, type ReactNode } from 'react'
 import { Language } from '../core/Language'

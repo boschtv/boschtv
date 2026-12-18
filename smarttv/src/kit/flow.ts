@@ -1,8 +1,15 @@
 /**
  * The web counterparts of Kotlin's StateFlow and SharedFlow, so data classes port one to one:
  * `MutableStateFlow(x)` stays `new MutableStateFlow(x)`, `.value` stays `.value`, `collectAsState()`
- * becomes `useFlow(flow)` (see hooks.ts).
+ * becomes `useFlow(flow)` (see hooks.ts). Compose's `var x by mutableStateOf(…)` in a class that screens
+ * read is a `MutableStateFlow` here too.
+ *
+ * Like both in Kotlin, a flow tells nobody when the new value equals the one it has, and "equals" is
+ * Kotlin's: a new list, set, map or plain object with the same content is the same value (equals.ts).
+ * The flow then KEEPS the value it had, so `flow.value` stays the same object and React sees no change
+ * either.
  */
+import { sameValue } from './equals'
 
 export interface StateFlow<T> {
   readonly value: T
@@ -22,9 +29,9 @@ export class MutableStateFlow<T> implements StateFlow<T> {
     return this.current
   }
 
-  /** Like Kotlin, setting the same value again tells nobody. Objects compare by identity, not by content. */
+  /** Like Kotlin, setting an equal value again tells nobody, and the value it had stays (see the top of this file). */
   set value(next: T) {
-    if (Object.is(next, this.current)) return
+    if (sameValue(next, this.current)) return
     this.current = next
     // A copy: a listener may subscribe or unsubscribe while being told.
     Array.from(this.listeners).forEach((fn) => fn(next))
@@ -53,7 +60,12 @@ export function mapFlow<A, B>(source: StateFlow<A>, fn: (value: A) => B): StateF
   let cached: { from: A; to: B } | null = null
   const read = (): B => {
     const from = source.value
-    if (!cached || !Object.is(cached.from, from)) cached = { from, to: fn(from) }
+    if (!cached) cached = { from, to: fn(from) }
+    else if (!Object.is(cached.from, from)) {
+      // An equal result keeps the object given before: Kotlin's `stateIn` and `collectAsState` see no change.
+      const to = fn(from)
+      cached = { from, to: sameValue(to, cached.to) ? cached.to : to }
+    }
     return cached.to
   }
   return {
@@ -79,7 +91,11 @@ export function combineFlows<A, B, R>(a: StateFlow<A>, b: StateFlow<B>, fn: (a: 
   const read = (): R => {
     const av = a.value
     const bv = b.value
-    if (!cached || !Object.is(cached.a, av) || !Object.is(cached.b, bv)) cached = { a: av, b: bv, r: fn(av, bv) }
+    if (!cached) cached = { a: av, b: bv, r: fn(av, bv) }
+    else if (!Object.is(cached.a, av) || !Object.is(cached.b, bv)) {
+      const r = fn(av, bv)
+      cached = { a: av, b: bv, r: sameValue(r, cached.r) ? cached.r : r }
+    }
     return cached.r
   }
   return {

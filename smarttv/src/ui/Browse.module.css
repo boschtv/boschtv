@@ -72,11 +72,6 @@
   min-height: 0;
 }
 
-/* Compose: Modifier.size(118.dp, 177.dp) gives way to the grid cell's tight width, so the poster fills its cell. */
-.grid [data-cell] > [data-key] {
-  width: 100%;
-}
-
 .grid {
   position: absolute;
   left: 0;

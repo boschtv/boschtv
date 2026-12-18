@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The shell and Home against the demo provider (tools/demo-provider, 8189): MainActivity as the app
 // starts it (#bench/main), one home page on its own (#bench/home) and the logo (#bench/splash).
 // 1 dp is 2 px on the 1920 x 1080 stage.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/shell-home/'
+const SHOTS = shots('shell')
 const DP = 2
 
 function watchErrors(page: Page): string[] {
@@ -141,6 +142,34 @@ test('OK on a tile opens the title over Home; Back closes it with the remote on 
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-testid="layer"]')).toHaveCount(0)
   await expect.poll(() => focusedKey(page)).toBe(key)
+  expect(errors).toEqual([])
+})
+
+// Android (seen on the emulator, 2.32.3): the menu closes, the page opens; Back from the page gives the remote
+// back to the tile the menu was opened on. (MainActivity asks Home's column for the remote again when the
+// last page closes: the column holds it already, so nothing moves.)
+test('holding OK on a tile, More info, Back: the remote is on that tile again and stays there', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(400)
+  const key = await focusedKey(page)
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await expect(page.getByTestId('card-menu-0')).toHaveAttribute('data-focused', '')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('card-menu-1')).toHaveAttribute('data-focused', '')
+  await expect(page.getByTestId('card-menu-1')).toContainText('More info')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(0)
+  await expect.poll(() => focusedKey(page)).toBe(key)
+  // Still there after everything that asks for the remote when a page closes has had its turn.
+  await page.waitForTimeout(700)
+  expect(await focusedKey(page)).toBe(key)
   expect(errors).toEqual([])
 })
 

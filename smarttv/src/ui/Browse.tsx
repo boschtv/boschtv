@@ -227,6 +227,7 @@ function Browse(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: 
           className={css.rail}
           count={rail.length}
           itemKey={(i) => rail[i].key}
+          keyless
           itemSize={(i) => rail[i].size}
           spacing={4}
           contentPadding={{ start: EDGE, end: 12, bottom: 32 }}

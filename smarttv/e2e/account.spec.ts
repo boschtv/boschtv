@@ -1,12 +1,11 @@
-import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // Profiles and settings in the workbench (#bench/profiles, #bench/settings),
 // driven with the keyboard as the remote. The sizes are the Android app's dp numbers (ui/Login.kt,
 // Profiles.kt, Settings.kt); 1 dp = 2 px here.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/account/'
-mkdirSync(SHOTS, { recursive: true })
+const SHOTS = shots('account')
 
 function watch(page: Page, errors: string[]): void {
   page.on('pageerror', (e) => errors.push(String(e)))

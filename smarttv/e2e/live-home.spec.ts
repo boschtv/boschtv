@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The Live TV page (src/ui/LiveHome.tsx) and the programme page (src/ui/ProgrammePage.tsx) against the demo
 // provider (tools/demo-provider on port 8189, which has to be running): nine channels with a guide from
@@ -6,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
 // (window.__liveCalls) instead of opening the live player, which another part of the app draws.
 // 1 dp = 2 px on the 1920 x 1080 stage.
 
-const SHOTS = '/private/tmp/claude-501/s/720333156715/scratchpad/shots/live-home'
+const SHOTS = shots('live-home')
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = []
@@ -53,7 +54,7 @@ test('the page shows rows of programmes, the hero follows the remote', async ({ 
   expect(rows.indexOf('browse')).toBeLessThanOrEqual(1)
   expect(rows.length).toBeGreaterThan(2)
   await expect(page.getByTestId('live-row-browse')).toContainText('TV guide')
-  await page.screenshot({ path: `${SHOTS}/page.png` })
+  await page.screenshot({ path: `${SHOTS}page.png` })
 
   // Into a row of channels: the hero names the channel the remote is on, and follows it to the right.
   await goToRow(page, 'popular')
@@ -65,7 +66,7 @@ test('the page shows rows of programmes, the hero follows the remote', async ({ 
     await page.keyboard.press('ArrowRight')
   }
   expect(new Set(names).size).toBe(3)
-  await page.screenshot({ path: `${SHOTS}/moved.png` })
+  await page.screenshot({ path: `${SHOTS}moved.png` })
   expect(errors).toEqual([])
 })
 
@@ -94,7 +95,7 @@ test('deep in the rows the bar hides and Back goes to the top', async ({ page })
   await page.keyboard.press('ArrowDown')
   await expect(page.getByTestId('live-bench')).toHaveAttribute('data-deep', 'true')
   await page.waitForTimeout(400)
-  await page.screenshot({ path: `${SHOTS}/deep.png` })
+  await page.screenshot({ path: `${SHOTS}deep.png` })
   const rails = await box(page, '[data-testid="live-rails"]')
   expect(Math.round(rails.y)).toBe(Math.round(1080 * (1 - 0.585)))
   await page.keyboard.press('Escape')
@@ -130,24 +131,25 @@ test('the search shortcut opens live search over the page, Back closes it', asyn
   expect(await focusedKey(page)).toBe('s/search')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Channel, match, show')).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}/search.png` })
+  await page.screenshot({ path: `${SHOTS}search.png` })
   await page.keyboard.press('Escape')
   await expect(page.getByText('Channel, match, show')).toHaveCount(0)
   await expect.poll(() => focusedKey(page)).toBe('s/search')
 })
 
-test('holding OK opens the tile menu; About this show opens the programme page, Back returns to the tile', async ({ page }) => {
+test('holding OK opens the tile menu; About this show opens the programme page, Back returns to the row', async ({ page }) => {
   await openLive(page)
   await goToRow(page, 'popular')
+  const firstInRow = await focusedKey(page)
   await page.keyboard.press('ArrowRight')
-  const key = await focusedKey(page)
+  expect(await focusedKey(page)).not.toBe(firstInRow)
   // A long press: OK held past 400 ms.
   await page.keyboard.down('Enter')
   await page.waitForTimeout(700)
   await page.keyboard.up('Enter')
   await expect(page.getByTestId('menu-line').first()).toBeVisible()
   await expect(page.getByTestId('menu-line').first()).toContainText('Watch')
-  await page.screenshot({ path: `${SHOTS}/menu.png` })
+  await page.screenshot({ path: `${SHOTS}menu.png` })
   // Favourite channel switches and stays in the panel.
   const fav = page.getByTestId('menu-line').filter({ hasText: 'Favorite channel' })
   await expect(fav).toHaveCount(1)
@@ -162,10 +164,15 @@ test('holding OK opens the tile menu; About this show opens the programme page, 
   await expect(page.getByTestId('programme-page')).toBeVisible()
   await expect(page.getByTestId('live-bench')).toHaveAttribute('data-deep', 'true')
   await page.waitForTimeout(500)
-  await page.screenshot({ path: `${SHOTS}/programme-from-menu.png` })
+  await page.screenshot({ path: `${SHOTS}programme-from-menu.png` })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('programme-page')).toHaveCount(0)
-  await expect.poll(() => focusedKey(page)).toBe(key)
+  // The page means to go back to the tile the menu came from (LiveHome.kt, `restore`), but on Android the
+  // remote ends on the FIRST tile of that row, and so it does here: a row takes the remote in at its first
+  // tile whenever it comes from outside (kit/focus/react.tsx, focusRestorerAroundList), and the remote was
+  // outside: it went to the top of the page when the menu closed. Seen on the emulator (2.32.3).
+  await expect.poll(() => focusedKey(page)).toBe(firstInRow)
+  expect(await focusedRow(page)).toBe('popular')
 })
 
 test('typed channel numbers show large and play that channel', async ({ page }) => {
@@ -175,7 +182,7 @@ test('typed channel numbers show large and play that channel', async ({ page }) 
   const d = await box(page, '[data-testid="live-digits"]')
   expect(Math.round(1920 - (d.x + d.width))).toBe(80)
   expect(Math.round(d.y)).toBe(80)
-  await page.screenshot({ path: `${SHOTS}/digits.png` })
+  await page.screenshot({ path: `${SHOTS}digits.png` })
   await expect.poll(async () => (await calls(page)).slice(-1)[0], { timeout: 5_000 }).toMatch(/^live \d+$/)
   await expect(page.getByTestId('live-digits')).toHaveCount(0)
 })
@@ -197,7 +204,7 @@ test('the preview plays the channel in the big picture, silent', async ({ page }
   })
   expect(muted).toBe(true)
   await page.waitForTimeout(800)
-  await page.screenshot({ path: `${SHOTS}/preview.png` })
+  await page.screenshot({ path: `${SHOTS}preview.png` })
   expect(errors.filter((e) => e.indexOf('404') < 0)).toEqual([])
 })
 
@@ -208,7 +215,7 @@ test('the programme page: buttons by state, Back closes it', async ({ page }) =>
   await expect(page.getByTestId('programme-page')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-focused]')).toHaveText(/Watch now/, { timeout: 5_000 })
   await page.waitForTimeout(500)
-  await page.screenshot({ path: `${SHOTS}/programme-now.png` })
+  await page.screenshot({ path: `${SHOTS}programme-now.png` })
   const title = await box(page, '[data-testid="programme-title"]')
   expect([title.x]).toEqual([96])
   await page.keyboard.press('Enter')
@@ -227,7 +234,7 @@ test('the programme page: buttons by state, Back closes it', async ({ page }) =>
   await expect(page.locator('[data-focused]')).toHaveText(/Remind me/, { timeout: 60_000 })
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-focused]')).toHaveText(/Cancel reminder/)
-  await page.screenshot({ path: `${SHOTS}/programme-next.png` })
+  await page.screenshot({ path: `${SHOTS}programme-next.png` })
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-focused]')).toHaveText(/Remind me/)
   // No catch-up on this channel: the note says so.
@@ -240,7 +247,7 @@ test('the programme page: buttons by state, Back closes it', async ({ page }) =>
   await expect(page.locator('[data-focused]')).toHaveText(/^Watch$/, { timeout: 60_000 })
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await calls(page)).slice(-1)[0]).toMatch(/^replay \d+ \d+$/)
-  await page.screenshot({ path: `${SHOTS}/programme-past.png` })
+  await page.screenshot({ path: `${SHOTS}programme-past.png` })
   expect(errors).toEqual([])
 })
 

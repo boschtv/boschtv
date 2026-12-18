@@ -7,7 +7,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { FocusNode, FocusProps } from '../focus/engine'
 import { DP } from '../stage'
-import { LazyList, type PaddingValues } from './LazyList'
+import { LazyList, type LazyItems, type PaddingValues } from './LazyList'
 import type { LazyListState } from './LazyListState'
 
 /**
@@ -82,6 +82,8 @@ export function LazyVerticalGrid(p: LazyVerticalGridProps): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [columns, cells, hs, p.children, p.count],
   )
+  // Compose follows the first item in sight by its key, and the line that item is in then comes first.
+  const items: LazyItems = { count: p.count, key: p.itemKey, first: (line) => line * columns, line: (item) => Math.floor(item / columns) }
   const onFocusItem = useCallback(
     (line: number, node: FocusNode) => {
       let el: HTMLElement | null = node.element
@@ -99,6 +101,7 @@ export function LazyVerticalGrid(p: LazyVerticalGridProps): JSX.Element {
           state={p.state}
           count={lines}
           itemKey={(line) => 'line' + line + '/' + columns}
+          items={items}
           itemSize={p.cellHeight}
           spacing={p.verticalSpacing}
           contentPadding={pad}

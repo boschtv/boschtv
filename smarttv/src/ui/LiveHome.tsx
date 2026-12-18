@@ -22,8 +22,8 @@ import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
 import { compareBy, distinctBy, firstOrNull, mapNotNull, sortedBy, sortedWith, take, thenBy, thenByDescending } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { useBackHandler } from '../kit/focus/back'
-import { Cancel, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
-import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { Cancel, FocusRequester, type FocusProps } from '../kit/focus/engine'
+import { FocusGroup, focusRestorerAroundList, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLatest, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
@@ -356,6 +356,9 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   const catalogVersion = useFlow(c.sync.version)
   const savedVersion = useFlow(c.liveLibrary.version)
   const previews = useFlow(c.prefs.previews)
+  // A new set with the same channels is no change (kit/equals.ts), as with Compose's mutableStateOf: the rows are
+  // not built again for it. A second build would also take in the channel the page has just tuned and show a
+  // "Continue watching" that Android does not.
   const favorites = useFlow(s.favorites)
   const current = useFlow(s.current)
   const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.rows)
@@ -422,11 +425,11 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   const [restoreTo, setRestoreTo] = useState<[string, string] | null>(null)
   const restoreToRef = useLatest(restoreTo)
   const overlay = actions != null || versionsOf != null || menuOf != null
-  // (Kotlin restores after an overlay only; the search is also covered here, as the rows are gated under it.)
-  const covered = overlay || searching
+  // After an overlay only. When the search closes nothing is put back: the remote is handed back by itself
+  // (FocusEngine.settle) and lands on the first tile of the first row, as on Android.
   useLaunched(
     async (sc) => {
-      if (covered) {
+      if (overlay) {
         const r = focusedRow.current
         const f = focused.value
         setRestoreTo(r != null && f != null ? [r, f.key] : null)
@@ -445,7 +448,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
       await sc.delay(200)
       setRestoreTo(null)
     },
-    [covered],
+    [overlay],
   )
 
   const artVersion = useFlow(c.liveArt.version)
@@ -707,20 +710,12 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
     [overlayRef, s],
   )
 
-  // Coming back into the rows lands on the tile the remote was last on (focusRestorer(first)).
-  const lastInRows = useRef<FocusNode | null>(null)
+  // Kotlin: focusRestorer(first).focusGroup() on the LazyColumn. On Android that never restores: coming into the
+  // rows from outside always lands on the first tile of the first row (kit: focusRestorerAroundList).
   const columnFocus = useMemo<FocusProps>(
     () => ({
       requester: p.focus,
-      enter: () => {
-        const l = lastInRows.current
-        if (l && l.attached) {
-          const r = new FocusRequester()
-          r.nodes.push(l)
-          return r
-        }
-        return first
-      },
+      ...focusRestorerAroundList(first),
       // Up to the menu bar with the remote: the rows are left, nothing is put back here.
       // Left with an arrow key (to the menu bar): not OK, which opens the player and so also takes the focus away.
       onFocusChanged: (st) => {
@@ -779,9 +774,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
                   itemKey={(i) => list[i].id}
                   itemSize={(i) => rowHeight(list[i])}
                   focus={columnFocus}
-                  gate={!overlay && !searching}
                   contentPadding={{ bottom: RAILS_H - 60 }}
-                  onFocusItem={(_i, node) => (lastInRows.current = node)}
                   data-testid="live-rows"
                 >
                   {render}
@@ -1248,22 +1241,9 @@ const LiveRow = memo(function LiveRow(p: {
     const i = row.items.findIndex((it) => it.key === restoreKey)
     if (i >= 0 && !p.restore.nodes.some((n) => n.attached)) void rowState.scrollToItem(i)
   }, [restoreKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Coming into the row lands on the tile it was last on, or the first (focusRestorer(inner)).
-  const last = useRef<FocusNode | null>(null)
-  const focus = useMemo<FocusProps>(
-    () => ({
-      enter: () => {
-        const l = last.current
-        if (l && l.attached) {
-          const r = new FocusRequester()
-          r.nodes.push(l)
-          return r
-        }
-        return inner
-      },
-    }),
-    [inner],
-  )
+  // Kotlin: focusRestorer(inner).focusGroup() on the LazyRow. Coming into the row always lands on its first
+  // tile, as on Android (kit: focusRestorerAroundList).
+  const focus = useMemo<FocusProps>(() => focusRestorerAroundList(inner), [inner])
   const n = row.items.length
   const render = (i: number) => {
     const it = row.items[i]
@@ -1301,7 +1281,6 @@ const LiveRow = memo(function LiveRow(p: {
         spacing={16}
         contentPadding={{ start: EDGE, end: EDGE, top: ROW_PAD_TOP }}
         focus={focus}
-        onFocusItem={(_i, node) => (last.current = node)}
       >
         {render}
       </LazyRow>

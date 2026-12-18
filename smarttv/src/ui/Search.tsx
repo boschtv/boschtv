@@ -9,13 +9,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Service } from '../core/Taxonomy'
 import type { Card } from '../data/Catalog'
+import { Hit } from '../data/LiveSearch'
 import { MutableStateFlow } from '../kit/flow'
 import { chunked } from '../kit/collections'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
 import { useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLaunched } from '../kit/hooks'
 import { adaptiveCells } from '../kit/lazy/LazyVerticalGrid'
-import { LazyColumn } from '../kit/lazy/LazyList'
+import { LazyColumn, type LazyItems } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { DP } from '../kit/stage'
 import { Playback } from '../player/Playback'
@@ -46,38 +47,6 @@ function FlowTint(p: { art: MutableStateFlow<string | null> }): JSX.Element {
       <PageTint art={useFlow(p.art)} />
     </div>
   )
-}
-
-/**
- * Compose's `focusRestorer { fallback }`: coming into the group lands on the tile the remote was last on
- * in it, or on [fallback] the first time. Put `focus` on the group.
- */
-export function useFocusRestorer(fallback: FocusRequester | null): { focus: FocusProps; requester: FocusRequester } {
-  const requester = useFocusRequester()
-  const last = useRef<FocusNode | null>(null)
-  useEffect(
-    () =>
-      focusEngine.onMove((to) => {
-        const group = requester.nodes[0]
-        if (to && group && focusEngine.contains(group, to)) last.current = to
-      }),
-    [requester],
-  )
-  const focus = useMemo<FocusProps>(
-    () => ({
-      enter: () => {
-        const l = last.current
-        if (l && l.attached && l.rect()) {
-          const r = new FocusRequester()
-          r.nodes.push(l)
-          return r
-        }
-        return fallback ?? undefined
-      },
-    }),
-    [fallback],
-  )
-  return { focus, requester }
 }
 
 // ---- the results ------------------------------------------------------------------------------
@@ -137,6 +106,23 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
     return out
   }, [live, titles, columns, text, service])
 
+  // In Kotlin all of this is ONE grid: the live rows and the heading take a whole line each, the posters a
+  // cell. Compose keeps that grid on its first ITEM in sight, found again by its key when the results
+  // change, so the list of lines says which items its lines hold. The heading and the "nothing found" line
+  // have no key in Kotlin: Compose then tells them apart by their place.
+  const items = useMemo((): LazyItems => {
+    const posters = lines.findIndex((l) => l.kind === 'posters')
+    const before = posters < 0 ? lines.length : posters
+    const count = before + titles.length + (posters < 0 ? 0 : lines.length - before - Math.ceil(titles.length / columns))
+    const keyOfLine = (line: number, item: number) => (lines[line].kind === 'live' ? lines[line].key : '#' + item)
+    return {
+      count,
+      key: (item) => (item < before ? keyOfLine(item, item) : item < before + titles.length ? titles[item - before].key : '#' + item),
+      first: (line) => (line < before ? line : Math.min(before + (line - before) * columns, count - 1)),
+      line: (item) => (item < before ? item : before + Math.floor((item - before) / columns)),
+    }
+  }, [lines, titles, columns])
+
   const playLive = (ch: { main: { id: number } }) => Playback.live(ch.main.id)
   const render = (i: number): ReactNode => {
     const line = lines[i]
@@ -159,9 +145,15 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
         )
     }
   }
+  // The height each line has when drawn, in dp, so that nothing has to be put right after measuring:
+  // a titleLarge line is 22 high (the heading has 10 above it, a part's name 10 above and 2 under),
+  // a channel 60, a programme 64 (LiveSearch.kt).
   const sizeOf = (i: number): number => {
     const l = lines[i]
-    return l.kind === 'posters' ? POSTER_H : l.kind === 'live' ? (typeof l.row === 'string' ? 36 : 62) : 34
+    if (l.kind === 'posters') return POSTER_H
+    if (l.kind === 'heading') return 32
+    if (l.kind === 'none') return 22
+    return typeof l.row === 'string' ? 34 : l.row instanceof Hit ? 64 : 60
   }
   const onFocusItem = (_i: number, node: FocusNode) => {
     const el = node.element
@@ -187,6 +179,7 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
           state={list}
           count={lines.length}
           itemKey={(i) => lines[i].key}
+          items={items}
           itemSize={sizeOf}
           spacing={16}
           contentPadding={{ start: 28, end: EDGE, top: 22, bottom: 48 }}
@@ -221,7 +214,7 @@ export const clearText = (_text: string): string => ''
  * `focusGroup()`, so it never acts for an arrow move (its properties land on each key, which nothing comes
  * "into"). Every key is a plain candidate beside the results and the top bar, nothing remembers the last key,
  * and the screen asking for the remote (`requestFocus`) lands on the first key. Compose's own search by
- * position decides the rest. [useFocusRestorer] stays for LiveSearch's result list, a real group there.
+ * position decides the rest. (A restorer that does act is `useFocusRestorer` in kit/focus/react.tsx.)
  *
  * Speak: Android starts the TV's speech recognition. Here the TV's own keyboard takes that place: an <input>
  * stands where the typed text is and gets the browser's focus, which opens the keyboard (voice typing where
