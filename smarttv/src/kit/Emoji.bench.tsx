@@ -12,6 +12,7 @@
 import { useEffect } from 'react'
 import type { Benches } from '../workbench'
 import { Emoji, EmojiText } from './Emoji'
+import { fontSizePx } from './text'
 
 const PROFILE = [
   '🦊🐼🐯🦁🐸🐙🦄🐻🐨🐶🐱🦉🐧🐵🦖🦈',
@@ -97,7 +98,7 @@ export const benches: Benches = {
       <div style={{ position: 'absolute', left: 96, top: 60, width: TILE * 16 + 8 * 16 }}>
         {GLYPHS.map((g, i) => (
           <div key={i} data-tile={g} style={{ display: 'inline-block', width: TILE, height: TILE, margin: '0 8px 8px 0', background: '#1c1c24', borderRadius: 28, verticalAlign: 'top', position: 'relative' }}>
-            <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', marginTop: -FONT / 2, fontSize: FONT, lineHeight: FONT + 'px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+            <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', marginTop: -FONT / 2, ...fontSizePx(FONT), lineHeight: FONT + 'px', textAlign: 'center', whiteSpace: 'nowrap' }}>
               <Emoji>{g}</Emoji>
             </div>
           </div>

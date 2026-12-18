@@ -13,6 +13,7 @@ import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { LazyRow } from '../kit/lazy'
 import { VerticalScroll } from '../kit/scroll'
 import { px } from '../kit/stage'
+import { fontSize } from '../kit/text'
 import { Pill, Tile, useContainer } from './Components'
 import { Field } from './Login'
 import { Sym, SymIcon } from './Sym'
@@ -100,7 +101,7 @@ export const AVATAR_FILES: readonly string[] = avatarArt
  */
 export function Emoji(p: { emoji: string; fontSize: number; className?: string }): JSX.Element {
   return (
-    <span className={css.emoji + (p.className ? ' ' + p.className : '')} style={{ fontSize: px(p.fontSize), lineHeight: px(p.fontSize) }}>
+    <span className={css.emoji + (p.className ? ' ' + p.className : '')} style={{ ...fontSize(p.fontSize), lineHeight: px(p.fontSize) }}>
       <EmojiPicture>{p.emoji}</EmojiPicture>
     </span>
   )
@@ -132,7 +133,7 @@ function firstLetter(name: string): string {
 /** [size] in dp. */
 export function Avatar(p: { avatar: string; color: number; size: number; name?: string; className?: string }): JSX.Element {
   const letter = p.avatar === Avatars.LETTER
-  const fontSize = p.size * (letter ? 0.5 : 0.54)
+  const letterSize = p.size * (letter ? 0.5 : 0.54)
   const art = Avatars.asset(p.avatar)
   return (
     <div
@@ -142,11 +143,11 @@ export function Avatar(p: { avatar: string; color: number; size: number; name?: 
       {art !== null ? (
         <ArtImage asset={art} pad={p.size * 0.1} />
       ) : letter ? (
-        <span className={'text-displayLarge ' + css.letter} style={{ fontSize: px(fontSize), lineHeight: px(fontSize) }}>
+        <span className={'text-displayLarge ' + css.letter} style={{ ...fontSize(letterSize), lineHeight: px(letterSize) }}>
           {firstLetter(p.name ?? '') || '?'}
         </span>
       ) : (
-        <Emoji emoji={p.avatar} fontSize={fontSize} />
+        <Emoji emoji={p.avatar} fontSize={letterSize} />
       )}
     </div>
   )

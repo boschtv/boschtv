@@ -28,8 +28,10 @@ test('texts are as tall as Android makes them, and cut the way Android cuts them
 
   // Cut after three lines: the last line starts where the third line started and is cut where the room ends.
   expect(m.three.cut).toBe(true)
-  expect(m.three.head).toMatch(/dragon,\s*$/)
-  expect(m.three.last).toMatch(/^Sintel decides/)
+  // With Android's letter widths (TEXT_GRID, "Text: the width of a line" in PORTING.md) "whom" no longer fits on
+  // the first line (915.2 of 912 px), so the second line ends at "adult" ("adult dragon," would be 955.8 px).
+  expect(m.three.head).toMatch(/adult\s*$/)
+  expect(m.three.last).toMatch(/^dragon, Sintel d/)
   expect(m.title.cut).toBe(true)
   // A text that fits is left alone.
   expect(m.short.last).toBeNull()

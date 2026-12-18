@@ -53,8 +53,11 @@ To get the app on the TV, follow the install guide first:
 - [ ] **9. Text and pictures.** Do: open Home, a film page, Settings, Profiles (avatars with emoji) and
   the live banner. Compare with the Google TV app on the same provider. Look at: text starting at the
   same place and wrapping at the same words (old TVs measure text slightly differently), emoji drawn as
-  coloured pictures, tiles not clipped. Decides whether the text rules and the emoji pictures hold on the
-  real engine.
+  coloured pictures, tiles not clipped. Also: after a cold start, is any text missing for a moment on
+  the first screen or on a screen opened for the first time, and does the start feel slower than a build
+  made with `TEXT_GRID=0` (the app loads about a hundred small font files, one per weight and text size;
+  "Text: the width of a line" in `PORTING.md`). Decides whether the text rules and the emoji pictures
+  hold on the real engine, and whether the per-size fonts stay on for this TV.
 - [ ] **10. Long watching.** Do: let a channel play for hours, then let the TV sleep and wake. Look at:
   the screensaver, standby, a freeze, memory (does the app restart). Decides: keep-awake and memory.
 - [ ] **11. Does it keep its data?** Do: reinstall the same version with `ares-install`, open the app.

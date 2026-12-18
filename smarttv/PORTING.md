@@ -231,6 +231,57 @@ Where it lives: `scripts/gen/theme.mjs` works the numbers out from `Theme.kt` an
 heights, `e2e/lines.spec.ts` holds them to Android's numbers. To see it in a 2018 TV's browser:
 `node tools/engines/run.mjs 53 'http://127.0.0.1:<port>/#bench/lines?login=no'`.
 
+## Text: the width of a line
+
+Android does not make a text as wide as its letters add up to in the font. Measured on the Android TV
+emulator over 138 texts (Geist in all five weights, Roboto, the ★), on nine screens:
+
+    width of the box = round up( the letters, each rounded to a whole pixel at its size
+                                 + kerning, as it is
+                                 + letter spacing, as it is )
+                       + 1 px when the text has letter spacing
+
+A browser adds the letters up exactly. A line of text was therefore a few pixels wider or narrower than
+on Android (up to 5 px along the tabs of the top bar), and a text cut after three lines could break at
+another word.
+
+**The web gets the same widths from its fonts** (`TEXT_GRID`, on unless a build says `TEXT_GRID=0`):
+
+- `npm run gen` makes one font file for every Geist weight and every text size the app uses
+  (`public/gen/fonts/grid/geist-<weight>-<px>.woff2`, cut by `scripts/gen/grid_fonts.py`). In such a
+  file every letter is as wide as Android draws it at that size; kerning keeps its fractions, as on
+  Android. The letters' shapes are only scaled.
+- The sizes are found, not listed: every `font-size` in `src/**/*.css`, the type scale of `Theme.kt`,
+  and every `fontSize(<number>)` in code. **A new size in a screen gets its files at the next
+  `npm run gen`.** Roboto, a big font that few texts use, gets a file only for a weight and size that one
+  rule names together; any other Roboto text keeps the widths a browser gives it.
+- The build names the file in the font family: `scripts/postcss-weight.mjs` gives every rule that sets
+  a weight or a size the family of that weight and size (`Geist W700 Z30` for 700 at 15sp), wherever each
+  of the two was set: in the same rule, by two classes, or on two different parents. Write `font-weight`
+  and `font-size` as always.
+- **A size set in code:** never `fontSize:` in a style object (`npm run lint` refuses it), but
+  `style={{ ...fontSize(13) }}` from `src/kit/text.ts`, which picks the font as well. Write the number
+  itself where you can, so `npm run gen` finds it. A size worked out while the app runs (an avatar's
+  letter, a subtitle scaled to the video) has no file and keeps a browser's widths.
+- `src/main.tsx` loads the fonts of the type scale before the first screen is drawn (it waits 3 seconds
+  at most) and all the others right after, so no text appears late on a screen opened for the first time.
+
+**What is still different.** A browser does not round a text's box up to the next whole pixel and does
+not add the 1 px for letter spacing: those are rules for boxes, and a font cannot carry them. A text's
+box can so be up to 1 px narrower than on Android (2 px with letter spacing), and along a row of texts
+that adds up: the last tab of the top bar stands 2.4 px further left. One text in 138 ("Fantasy" at
+14sp, 600) is a pixel narrower on Android than its own rule says; nobody knows why.
+
+**To switch it off:** `TEXT_GRID=0 npm run gen && TEXT_GRID=0 npm run build` give the fonts and the CSS
+of before, byte for byte (`e2e/text-width.spec.ts` and the three-line cut in `e2e/lines.spec.ts` then
+fail, as they should). The price of having it on: 114 more font files, 4.4 MB, in every package, and the
+first screen about 0.2 s later in the browsers of 2018 TVs. Whether a real TV pays more is on
+[the real-TV checklist](docs/real-tv-checklist.md).
+
+Where it lives: `scripts/gen/fonts.mjs` (`textSizes`, `generateGrid`), `scripts/gen/grid_fonts.py`,
+`scripts/postcss-weight.mjs` (+ its test), `src/kit/text.ts`. `#bench/textwidth?login=no` shows every way a
+weight and a size can meet, and nine texts with Android's widths; `e2e/text-width.spec.ts` holds them.
+
 ## Fonts
 
 - **Geist**, the app's font, comes from the Android app's `res/font/geist.ttf`. That file holds every
@@ -238,7 +289,8 @@ heights, `e2e/lines.spec.ts` holds them to Android's numbers. To see it in a 201
   weight is also a font family of its own (`'Geist 700'`, in CSS `var(--font-700)`), and the build gives
   every rule that sets a `font-weight` the family that goes with it (`scripts/postcss-weight.mjs`), so
   the right file is used even where something forces every weight to normal (LG's simulator does). Write
-  `font-weight` as always.
+  `font-weight` as always. On top of that every weight has a file for each text size, with Android's
+  letter widths (the section above); the five files of every size stay, for a size that has none.
 - **Roboto.** Four text styles are not set by the app's theme and so are drawn in Android's own font:
   `bodySmall`, `titleSmall`, `headlineSmall`, `displaySmall`. So are the two screens Android draws
   outside the app's theme (the trailer and the clip player). The classes `text-bodySmall` and so on

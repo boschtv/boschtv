@@ -10,6 +10,7 @@
 import { useState, type ReactNode } from 'react'
 import { useFlow, useLaunched } from '../../kit/hooks'
 import { STAGE_H, STAGE_W } from '../../kit/stage'
+import { fontSizePx } from '../../kit/text'
 import { spans, type SubCue } from './Cues'
 import type { Cue, Engine } from './Engine'
 import css from './SubtitleLayer.module.css'
@@ -66,7 +67,7 @@ export function SubtitleLayer(props: {
   const trimmed = (Math.max(0, FONT_HEIGHT - LINE_HEIGHT) / 2) * letter
   const roomV = letter * 0.25 + trimmed
   const room = `${round(roomV)}px ${round(letter * 0.4)}px`
-  const lineStyle = { fontSize: round(letter) + 'px', lineHeight: round(letter * LINE_HEIGHT) + 'px', padding: room }
+  const lineStyle = { ...fontSizePx(round(letter)), lineHeight: round(letter * LINE_HEIGHT) + 'px', padding: room }
   const edge = round(height * (EDGE - SIZE * 0.25)) + 'px'
   const top = texts.filter((c) => c.top)
   const bottom = texts.filter((c) => !c.top)

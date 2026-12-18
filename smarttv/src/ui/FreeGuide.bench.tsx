@@ -13,6 +13,7 @@ import { Lang } from '../core/Text'
 import { Country, ExtraGuide, gunzipText, libraryGunzip, setGunzip } from '../data/ExtraGuide'
 import { MemoryKeyValue } from '../data/KeyValue'
 import type { Benches } from '../workbench'
+import { fontSize } from '../kit/text'
 
 interface Found {
   packed: number
@@ -85,7 +86,7 @@ function FreeGuide(p: { c: AppContainer; code: string; library: boolean }): JSX.
       data-testid="free-guide"
       data-programmes={found ? found.programmes : undefined}
       data-channels={found ? found.channels : undefined}
-      style={{ position: 'absolute', left: 96, top: 160, fontSize: 40, lineHeight: '64px' }}
+      style={{ position: 'absolute', left: 96, top: 160, ...fontSize(20), lineHeight: '64px' }}
     >
       {lines.map((l) => (
         <div key={l}>{l}</div>

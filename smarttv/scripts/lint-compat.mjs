@@ -367,6 +367,9 @@ const SOURCE_RULES = [
   [/\bnew\s+Worker\s*\(/g, 'worker', 'Web Workers are not reliable on TVs: give the screen a turn with TimeSlicer instead'],
   [/\bBigInt\b/g, 'bigint', 'BigInt is missing on old TVs: ids and times fit in a number'],
   [/(?<![\w.$])(?:0[xXoObB][\da-fA-F_]+|\d[\d_]*)n\b/g, 'bigint', 'a BigInt literal is missing on old TVs: ids and times fit in a number'],
+  // A text size in a style object gets no font of its size (see "Text: the width of a line" in PORTING.md). A type
+  // (`fontSize: number`) is no style.
+  [/\bfontSize\s*:(?!\s*number\b)/g, 'font-size-in-code', 'a text size in a style object: use fontSize(sp) from src/kit/text.ts, which also picks the font of that size'],
   [/\.\s*toLocale(?:Lower|Upper)Case\b/g, 'to-locale-case', 'toLocaleLowerCase / toLocaleUpperCase differ per TV: use toLowerCase / toUpperCase'],
 ]
 

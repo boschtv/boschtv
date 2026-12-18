@@ -41,6 +41,8 @@ const outDir = process.env.OUT_DIR ?? `dist/${platform}`
 const previewPort = Number(process.env.PORT ?? 5184)
 // The old-browser lab (tools/engines) reaches this Mac under this name from inside Docker.
 const allowedHosts = ['host.docker.internal']
+// Text in fonts made for each size, as wide as on Android (scripts/gen/fonts.mjs). TEXT_GRID=0: as before.
+const textGrid = process.env.TEXT_GRID !== '0'
 
 export default defineConfig({
   // Relative addresses: a TV opens the app from its own files, not from a web server.
@@ -51,6 +53,7 @@ export default defineConfig({
     __VERSION_CODE__: JSON.stringify(Number(version.versionCode ?? 0)),
     __TMDB_TOKEN__: JSON.stringify(secret('TMDB_TOKEN', 'tmdb.token')),
     __OPENSUBTITLES_KEY__: JSON.stringify(secret('OPENSUBTITLES_API_KEY', 'opensubtitles.apiKey')),
+    __TEXT_GRID__: JSON.stringify(textGrid),
   },
   plugins: [
     react(),
@@ -68,7 +71,7 @@ export default defineConfig({
         return `${name}_${local}_${hash}`
       },
     },
-    postcss: { plugins: [fontWeights(), androidLines(), dpUnits(), autoprefixer()] },
+    postcss: { plugins: [fontWeights({ grid: textGrid }), androidLines(), dpUnits(), autoprefixer()] },
   },
   build: {
     outDir,

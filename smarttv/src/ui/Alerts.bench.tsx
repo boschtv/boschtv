@@ -27,6 +27,7 @@ import type { KeyEvent } from '../kit/keys'
 import { Key } from '../kit/keys'
 import { Replays } from '../player/Replays'
 import type { Benches } from '../workbench'
+import { fontSize } from '../kit/text'
 import { alertKey, AlertToast, AlertOnScreen, ReminderCard, ReplayCard, reminderKey } from './Alerts'
 import { ChoiceRow, LocalContainer, MainButton } from './Components'
 import { MatchPanel } from './MatchStats'
@@ -220,7 +221,7 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
 function ToastScreen(p: { c: AppContainer; top: boolean }): JSX.Element {
   return (
     <LocalContainer.Provider value={p.c}>
-      <div className="text-bodyLarge" style={{ position: 'absolute', left: 120, top: 120, color: '#C3C8E0', fontSize: 28 }}>
+      <div className="text-bodyLarge" style={{ position: 'absolute', left: 120, top: 120, color: '#C3C8E0', ...fontSize(14) }}>
         Keys 1-7 send an alert. OK opens it, Back puts it away.
         <div data-testid="behind" />
       </div>

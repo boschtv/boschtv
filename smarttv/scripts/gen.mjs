@@ -14,7 +14,7 @@ try {
   results.push(generateIcons())
   results.push(generateAssets())
   results.push(generateEmoji())
-  results.push(generateFonts(theme.weights))
+  results.push(generateFonts(theme.weights, theme.types))
   for (const r of results) for (const l of r.lines) console.log(l)
   console.log(results.some((r) => r.changed) ? 'gen: files written' : 'gen: nothing changed')
 } catch (e) {

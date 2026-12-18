@@ -16,6 +16,7 @@ import { LocalBringIntoViewSpec } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { useConst } from '../../kit/hooks'
 import { DP } from '../../kit/stage'
+import { fontSize } from '../../kit/text'
 import { Lines } from '../../kit/Lines'
 import { SymIcon, type Sym } from '../Sym'
 import { t } from '../Texts'
@@ -259,7 +260,7 @@ export function IconAction(p: {
       <Focusable className={cls} style={{ width: size * DP + 'px', height: size * DP + 'px' }} focus={p.focus} onClick={p.onClick} aria-label={p.label}>
         <div className={css.center}>
           {p.glyph != null ? (
-            <span className={'text-labelLarge ' + css.bold} style={{ fontSize: (p.glyph.length > 4 ? 11 : 13) * DP + 'px' }}>
+            <span className={'text-labelLarge ' + css.bold} style={p.glyph.length > 4 ? fontSize(11) : fontSize(13)}>
               {p.glyph}
             </span>
           ) : (

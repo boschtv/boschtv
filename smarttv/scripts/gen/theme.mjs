@@ -1,6 +1,6 @@
 // ui/Theme.kt  ->  src/gen/theme.ts and src/gen/theme.css
 import { join } from 'node:path'
-import { ROBOTO, fontMetrics } from './fonts.mjs'
+import { ROBOTO, fontMetrics, textGrid } from './fonts.mjs'
 import { GenError, HEADER, genDir, kotlin, lineOf, read, writeIfChanged } from './util.mjs'
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
@@ -122,7 +122,9 @@ export function generateTheme() {
     colours.map(([n, v]) => `  --ink-${kebab(n)}: ${v};`).join('\n') + '\n' +
     `  --font: Geist, ${after};\n` +
     weights.map((w) => `  --font-${w}: 'Geist ${w}', ${after};`).join('\n') + '\n' +
-    ROBOTO.map((w) => `  --roboto-${w}: 'Roboto ${w}', ${after};`).join('\n') + '\n}\n\n' +
+    ROBOTO.map((w) => `  --roboto-${w}: 'Roboto ${w}', ${after};`).join('\n') + '\n' +
+    // TEXT_GRID: the three parts of a text's font name until a rule sets them (scripts/postcss-weight.mjs).
+    (textGrid() ? '  --f: Geist;\n  --w: W400;\n  --z: Z28;\n' : '') + '}\n\n' +
     '/* A text style. One line of text is as tall as its font (`line-height: normal`), as on Android, whatever the\n' +
     '   style\'s own line height is: that one only counts between the lines of a longer text, see `lines` below. */\n' +
     types.map((t) => `.text-${t.name} {\n  font-family: ${fontOf(t)};\n  font-size: ${num(t.size)}sp;\n  font-weight: ${t.weight};\n` +
@@ -138,5 +140,5 @@ export function generateTheme() {
 
   const a = writeIfChanged(join(genDir, 'theme.ts'), ts)
   const b = writeIfChanged(join(genDir, 'theme.css'), cssText)
-  return { lines: [`theme: ${colours.length} colours, ${types.length} text styles, weights ${weights.join('/')}`], changed: a || b, weights }
+  return { lines: [`theme: ${colours.length} colours, ${types.length} text styles, weights ${weights.join('/')}`], changed: a || b, weights, types }
 }

@@ -8,6 +8,8 @@ import { FocusRoot } from './kit/focus/react'
 import { setKeyMap } from './kit/keys'
 import { orDefault } from './kit/scope'
 import { fitStage } from './kit/stage'
+import { loadTextFonts } from './kit/text'
+import { Type } from './gen/theme'
 import { MainActivity } from './MainActivity'
 import { platform } from './platform'
 import type { Device } from './platform/Platform'
@@ -19,7 +21,11 @@ async function main(): Promise<void> {
   fitStage(stage)
   setKeyMap(platform.keys)
   Texts.init()
+  // TEXT_GRID: the fonts of the type scale (and of the body text) before the first screen, the others right
+  // after it, so no text is drawn late. See loadTextFonts.
+  const fonts = __TEXT_GRID__ ? loadTextFonts(firstFonts()) : Promise.resolve()
   await platform.init()
+  await fonts
 
   // One part or one screen on its own (#gallery, #bench/detail, ...): see workbench.tsx.
   const hash = window.location.hash
@@ -45,6 +51,15 @@ async function main(): Promise<void> {
   // Another app or the TV's home screen in front: the screens stop, as Android's do.
   platform.onVisibility((visible) => activities.setVisible(visible))
   startActivity(MainActivity, {})
+}
+
+/** The font families of the type scale and the body (14sp, 400), with the symbols at those sizes. */
+function firstFonts(): string[] {
+  const styles = Object.keys(Type).map((k) => Type[k as keyof typeof Type])
+  const sizes = [28].concat(styles.map((t) => t.fontSize * 2))
+  return ['Geist W400 Z28']
+    .concat(styles.map((t) => `${t.fontFamily} W${t.fontWeight} Z${t.fontSize * 2}`))
+    .concat(sizes.map((px) => 'Symbols Z' + px))
 }
 
 void main()

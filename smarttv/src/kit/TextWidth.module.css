@@ -1,0 +1,42 @@
+/* For #bench/textwidth: a size and a weight set by different rules, or inherited (scripts/postcss-weight.mjs). */
+.size {
+  font-size: 15sp;
+}
+
+.weight {
+  font-weight: 700;
+}
+
+.both {
+  font-size: 11sp;
+  font-weight: 600;
+}
+
+.inheritWeight {
+  font-weight: inherit;
+}
+
+.inheritSize {
+  font-size: inherit;
+}
+
+.roboto {
+  font-family: var(--roboto-500);
+  font-size: 14sp;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.row > span {
+  margin-right: 24dp;
+}
+
+/* The title of a row of tiles (Components.module.css, rowTitleText). */
+.rowTitle {
+  font-size: 15sp;
+  font-weight: 700;
+}
