@@ -34,6 +34,7 @@ import { MutableStateFlow } from '../kit/flow'
 import { LONG_PRESS_MS, focusEngine } from '../kit/focus/engine'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useFlow, useLaunched, useProduce } from '../kit/hooks'
+import { useTextBox } from '../kit/text'
 import { preloadEmoji, withEmoji } from '../kit/Emoji'
 import { Image } from '../kit/Image'
 import { Key, digitOf, type KeyEvent } from '../kit/keys'
@@ -69,11 +70,14 @@ import css from './LiveActivity.module.css'
 export const LiveRed = '#E5484D'
 
 export function LiveBadge(p: { className?: string }): JSX.Element {
-  return <span className={'text-labelMedium ' + css.liveBadge + (p.className ? ' ' + p.className : '')}>{t('live_badge')}</span>
+  const text = t('live_badge')
+  const box = useTextBox([text, p.className])
+  return <span ref={box} className={'text-labelMedium ' + css.liveBadge + (p.className ? ' ' + p.className : '')}>{text}</span>
 }
 
 export function Tag(p: { text: string; className?: string }): JSX.Element {
-  return <span className={'text-labelMedium ' + css.tag + (p.className ? ' ' + p.className : '')}>{p.text}</span>
+  const box = useTextBox([p.text, p.className])
+  return <span ref={box} className={'text-labelMedium ' + css.tag + (p.className ? ' ' + p.className : '')}>{p.text}</span>
 }
 
 /** How far into the programme it is, as a thin bar. */

@@ -28,12 +28,13 @@
   overflow: hidden;
 }
 
-/* Column(padding(start = EDGE, top = 56.dp).fillMaxWidth(0.55f), spacedBy(8.dp)): 0.55 of (960 - 48) dp. */
+/* Column(padding(start = EDGE, top = 56.dp).fillMaxWidth(0.55f), spacedBy(8.dp)): 0.55 of (960 - 48) dp, a whole
+   number of pixels as Compose makes it. */
 .column {
   position: absolute;
   left: 48dp;
   top: 56dp;
-  width: 501.6dp;
+  width: whole((960dp - 48dp) * 0.55);
   display: flex;
   flex-direction: column;
 }

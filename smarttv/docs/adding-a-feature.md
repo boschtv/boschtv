@@ -51,6 +51,10 @@ To change or add a rule (full text in `contracts/README.md`):
   expressions. `npm run lint` checks it. See PORTING, "CSS and JavaScript that old TVs understand".
 - Text height: no `line-height` of your own; `lines` for text that wraps, `<Lines max={n}>` for a cut-off
   text, never `-webkit-line-clamp`. See PORTING, "Text: the height of a line".
+- Text width: write `font-size` and `font-weight` as always, the build picks the font that is as wide as
+  Android's. A size set in code: `...fontSize(13)`, never `fontSize:`. Texts side by side in a row of your
+  own, or a box as wide as its label: `useTextBox`. A share of a width that holds wrapping text
+  (`fillMaxWidth(0.52f)`): `whole(...)` in the CSS. See PORTING, "Text: the width of a line" and "Sizes".
 - Focus: every `focusGroup()` is a `<FocusGroup>`, and so is everything that scrolls. See PORTING, "Focus".
 - Sizes are the Android dp numbers (`118dp` in CSS). See PORTING, "Sizes".
 
@@ -77,8 +81,8 @@ Show the same state on both and put the pictures side by side.
    server `http://10.0.2.2:8189`, any username, any password. In the web app use `http://127.0.0.1:8189`.
 2. Press the same keys on both. Compare the same moment: a clock, a video frame and the server address
    differ and are not bugs.
-3. Look at the pictures zoomed. Differences that come from how the two systems measure text (a line up
-   to 1 percent wider, one word wrapping differently) have been accepted so far. Anything else is a bug.
+3. Look at the pictures zoomed. Text is as wide as on Android and wraps at the same words; a text that
+   stands a pixel to the side is usually a row of texts without `useTextBox`. Anything else is a bug too.
 
 ## 8. Tests
 

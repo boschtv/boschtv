@@ -69,12 +69,14 @@
 
 /*
  * Column(padding(start = EDGE, top = 40.dp), fillMaxWidth(0.52f), spacedBy(6.dp)). The padding comes first in
- * Kotlin, so the 52 % is of what is left after it: the text is 0.52 x (width - 48 dp) wide, plus the padding.
+ * Kotlin, so the 52 % is of what is left after it: the text is 0.52 x (960 - 48) dp wide, plus the padding.
+ * That is 948.48 pixels, which Compose lays out 948 wide: whole() rounds as it does, so the plot breaks at
+ * the same words.
  */
 .headerText {
   padding-left: 48dp;
   padding-top: 40dp;
-  width: calc(48dp + (100% - 48dp) * 0.52);
+  width: calc(48dp + whole((960dp - 48dp) * 0.52));
 }
 
 .headerText > * + * {

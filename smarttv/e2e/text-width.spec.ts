@@ -35,3 +35,61 @@ test('texts are as wide as on Android', async ({ page }) => {
   const p = await page.evaluate(() => (window as unknown as { __probe: Probe }).__probe)
   for (const [text, web, android] of p.widths) expect(`${text}: ${web}`).toBe(`${text}: ${android}`)
 })
+
+/** The boxes of the elements that hold exactly these texts and start above [maxY], as [x, width] in stage pixels. */
+const boxesOf = (page: import('@playwright/test').Page, texts: string[], maxY: number) =>
+  page.evaluate(
+    ([wanted, top]) => {
+      const out: Record<string, [number, number]> = {}
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      let n: Node | null
+      while ((n = walk.nextNode())) {
+        const el = n.parentElement
+        const text = (el?.textContent ?? '').trim()
+        if (!el || (wanted as string[]).indexOf(text) < 0) continue
+        const r = el.getBoundingClientRect()
+        // Only above [maxY]: the page under a film page holds the same facts, further down.
+        if (r.width > 0 && r.top < (top as number)) out[text] = [r.left, r.width]
+      }
+      return out
+    },
+    [texts, maxY] as [string[], number],
+  )
+
+test('the tabs of the top bar stand where Android puts them: every label a whole number of pixels wide', async ({ page }) => {
+  await page.goto('/#bench/main')
+  await page.waitForSelector('[data-focused]', { timeout: 30_000 })
+  await page.waitForTimeout(2500)
+  // Measured on the Android TV emulator (uiautomator, 1080p): x and width of each label.
+  expect(await boxesOf(page, ['Home', 'Movies', 'Series', 'Genres', 'My List', 'Live TV'], 120)).toEqual({
+    Home: [384, 86],
+    Movies: [534, 104],
+    Series: [702, 92],
+    Genres: [858, 104],
+    'My List': [1026, 105],
+    'Live TV': [1422, 106],
+  })
+})
+
+test('the facts of a film stand where Android puts them, and its plot is 948 px wide', async ({ page }) => {
+  await page.goto('/#bench/main')
+  await page.waitForSelector('[data-focused]', { timeout: 30_000 })
+  await page.waitForTimeout(2500)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('With Halina Reijn, Thom Hoffman')).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(1200)
+  // Sintel on the Android TV emulator: "2010 • 14 min • ★ 7.3 • Adventure, Fantasy, Animation" at y 261.
+  expect(await boxesOf(page, ['2010', '14 min', '\u2605 7.3', 'Adventure, Fantasy, Animation'], 300)).toEqual({
+    '2010': [96, 72],
+    '14 min': [208, 92],
+    '\u2605 7.3': [340, 74],
+    'Adventure, Fantasy, Animation': [454, 436],
+  })
+  // fillMaxWidth(0.52f) of 1824 px is 948.48: Compose lays it out 948 wide, and so does whole() in the CSS.
+  const plot = await page.evaluate(() => {
+    const el = Array.from(document.querySelectorAll('[class*="Detail_plot"]')).find((e) => e.getBoundingClientRect().width > 0)
+    return el ? el.getBoundingClientRect().width : null
+  })
+  expect(plot).toBe(948)
+})
+

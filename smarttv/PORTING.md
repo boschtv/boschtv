@@ -190,6 +190,17 @@ Android TV draws 1080p at 2 pixels per dp. The app is drawn on a fixed 1920 × 1
 to the TV. Copy the Android numbers as they are: `width: 118dp` in CSS (turned into `236px` when built),
 `dp(118)` in code. Never write a pixel value that was worked out by hand from a dp value.
 
+**A share of a size** (`fillMaxWidth(0.52f)`): Compose rounds what it works out to a whole pixel, CSS keeps
+the fraction. For a box that holds text that wraps, write the sum as Kotlin has it inside `whole(...)` and
+the build rounds it as Compose does (`scripts/postcss-dp.mjs`):
+
+    width: whole((960dp - 48dp) * 0.52);     /* 948.48 on Android's screen, laid out 948 wide */
+
+The film page's text was half a pixel wider without it, and a plot whose line ends within that half pixel
+then breaks at another word. Inside `whole()`: numbers, dp or px lengths, `+ - * /` and brackets, nothing a browser has to work
+out (no `%`). A picture's box (`width: 66%`) can stay a percentage: a fifth of a pixel of picture shows
+nowhere.
+
 ## Text: the height of a line
 
 Android does not size a line of text the way CSS does, and the difference is one to five pixels on every
@@ -266,21 +277,41 @@ another word.
 - `src/main.tsx` loads the fonts of the type scale before the first screen is drawn (it waits 3 seconds
   at most) and all the others right after, so no text appears late on a screen opened for the first time.
 
-**What is still different.** A browser does not round a text's box up to the next whole pixel and does
-not add the 1 px for letter spacing: those are rules for boxes, and a font cannot carry them. A text's
-box can so be up to 1 px narrower than on Android (2 px with letter spacing), and along a row of texts
-that adds up: the last tab of the top bar stands 2.4 px further left. One text in 138 ("Fantasy" at
-14sp, 600) is a pixel narrower on Android than its own rule says; nobody knows why.
+**The box: `useTextBox`.** Rounding up to the next whole pixel, and the 1 px for letter spacing, are rules
+for the text's box, and a font cannot carry them. A browser does neither, so a label came out up to 1 px
+narrower than on Android (2 px with letter spacing), and along a row that added up: the last tab of the
+top bar stood 2.4 px further left. `useTextBox` in `src/kit/text.ts` gives an element Android's box:
+
+    const box = useTextBox<HTMLSpanElement>([p.text])
+    <span ref={box} className="text-labelLarge">{p.text}</span>
+
+- **It is in the shared parts already:** the tabs (`NavItem`), the buttons (`Pill`, `MainButton`), every
+  fact of a facts line (`MetaLine`), the badges (`LiveBadge`, `Tag`). A screen needs it only for a row of
+  texts of its own: texts that stand side by side, or a box that is as wide as its label.
+- The element holds only the text and is a box of its own (a flex item, a block, an inline-block); padding
+  on it is kept. Give the hook everything the text and its font depend on (the text, a `selected` that
+  makes it bold).
+- Not for a text that fills its parent or wraps: that one is as wide as its room on Android as well. A
+  label its row cuts short is left alone for the same reason.
+- It reads the width the browser laid out (once per text and font: forty LIVE badges are one measurement)
+  and waits for the text's font when that is still on its way.
+- A text without it keeps the fraction: at most 1 px (2 with letter spacing), and only what stands after
+  it in the same row moves. A caption centred under its button moves by half of that.
+
+**What is still different.** One text in 138 ("Fantasy" at 14sp, 600) is a pixel narrower on Android than
+its own rule says; nobody knows why. In the browsers of 2018 TVs a text whose width ends less than 1/64 px
+past a whole pixel gets the lower pixel (they store a width in 64ths and round down): 2 texts in 126.
 
 **To switch it off:** `TEXT_GRID=0 npm run gen && TEXT_GRID=0 npm run build` give the fonts and the CSS
-of before, byte for byte (`e2e/text-width.spec.ts` and the three-line cut in `e2e/lines.spec.ts` then
-fail, as they should). The price of having it on: 114 more font files, 4.4 MB, in every package, and the
+of before, byte for byte, and `useTextBox` then does nothing (`e2e/text-width.spec.ts` and the three-line
+cut in `e2e/lines.spec.ts` then fail, as they should). The price of having it on: 114 more font files, 4.4 MB, in every package, and the
 first screen about 0.2 s later in the browsers of 2018 TVs. Whether a real TV pays more is on
 [the real-TV checklist](docs/real-tv-checklist.md).
 
 Where it lives: `scripts/gen/fonts.mjs` (`textSizes`, `generateGrid`), `scripts/gen/grid_fonts.py`,
-`scripts/postcss-weight.mjs` (+ its test), `src/kit/text.ts`. `#bench/textwidth?login=no` shows every way a
-weight and a size can meet, and nine texts with Android's widths; `e2e/text-width.spec.ts` holds them.
+`scripts/postcss-weight.mjs` (+ its test), `src/kit/text.ts` (+ its test). `#bench/textwidth?login=no` shows
+every way a weight and a size can meet, and nine texts with Android's widths; `e2e/text-width.spec.ts`
+holds them, and the places of the top bar's tabs and the film page's facts as measured on Android.
 
 ## Fonts
 

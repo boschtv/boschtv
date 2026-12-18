@@ -16,7 +16,7 @@ import { LocalBringIntoViewSpec } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { useConst } from '../../kit/hooks'
 import { DP } from '../../kit/stage'
-import { fontSize } from '../../kit/text'
+import { fontSize, useTextBox } from '../../kit/text'
 import { Lines } from '../../kit/Lines'
 import { SymIcon, type Sym } from '../Sym'
 import { t } from '../Texts'
@@ -190,12 +190,13 @@ export function Pill(p: {
 }): JSX.Element {
   const h = p.height ?? 32
   const cls = [css.pill, p.primary ? css.primary : p.selected ? css.selected : '', p.className ?? ''].filter(Boolean).join(' ')
+  const box = useTextBox([p.text, p.primary, p.selected, p.className])
   return (
     <Focusable className={cls} style={{ height: h * DP + 'px' }} focus={p.focus} onClick={p.onClick}>
       <div className={css.pillRow} style={{ paddingLeft: (p.text ? 14 : 8) * DP + 'px', paddingRight: (p.text ? 14 : 8) * DP + 'px' }}>
         {p.icon ? <IconPair sym={p.icon} size={18} /> : null}
         {p.icon && p.text ? <span style={{ width: 8 * DP + 'px' }} /> : null}
-        {p.text ? <span className={'text-labelLarge ' + css.oneLine}>{p.text}</span> : null}
+        {p.text ? <span ref={box} className={'text-labelLarge ' + css.oneLine}>{p.text}</span> : null}
       </div>
     </Focusable>
   )
@@ -218,6 +219,7 @@ export function IconPair(p: { sym: Sym; size: number; on?: boolean }): JSX.Eleme
 /** The one labelled button of a screen (Play, Skip intro): a soft rectangle, blue until the remote is on it. */
 export function MainButton(p: { text: string; onClick: () => void; icon?: Sym; primary?: boolean; height?: number; focus?: FocusProps }): JSX.Element {
   const h = p.height ?? 34
+  const box = useTextBox([p.text])
   return (
     <Focusable className={css.mainButton + ' ' + (p.primary === false ? css.wash : css.primary)} style={{ height: h * DP + 'px' }} focus={p.focus} onClick={p.onClick}>
       <div className={css.pillRow} style={{ paddingLeft: (p.icon ? 12 : 16) * DP + 'px', paddingRight: 16 * DP + 'px' }}>
@@ -227,7 +229,7 @@ export function MainButton(p: { text: string; onClick: () => void; icon?: Sym; p
             <span style={{ width: 6 * DP + 'px' }} />
           </>
         ) : null}
-        <span className={'text-labelLarge ' + css.bold + ' ' + css.oneLine}>{p.text}</span>
+        <span ref={box} className={'text-labelLarge ' + css.bold + ' ' + css.oneLine}>{p.text}</span>
       </div>
     </Focusable>
   )
@@ -403,13 +405,19 @@ export function MetaLine(p: { parts: ReadonlyArray<string | null | undefined>; c
   const out: ReactNode[] = []
   parts.forEach((part, i) => {
     if (i > 0) out.push(<Dot key={'d' + i} />)
-    out.push(
-      <span key={i} className={'text-titleMedium ' + css.metaPart}>
-        {part}
-      </span>,
-    )
+    out.push(<MetaPart key={i} text={part} />)
   })
   return <div className={css.metaLine + (p.className ? ' ' + p.className : '')}>{out}</div>
+}
+
+/** One of the facts: a Compose Text of its own, so its box is a whole number of pixels wide (kit/text). */
+function MetaPart(p: { text: string }): JSX.Element {
+  const box = useTextBox([p.text])
+  return (
+    <span ref={box} className={'text-titleMedium ' + css.metaPart}>
+      {p.text}
+    </span>
+  )
 }
 
 export { duration } from '../Format'
@@ -430,6 +438,7 @@ export function NavItem(p: {
   testId?: string
 }): JSX.Element {
   const iconOnly = p.label === ''
+  const box = useTextBox([p.label, p.selected])
   return (
     <Focusable
       className={css.navItem + (p.selected ? ' ' + css.navSelected : '')}
@@ -441,7 +450,7 @@ export function NavItem(p: {
       <div className={css.navInner} style={{ paddingLeft: (iconOnly ? 9 : 14) * DP + 'px', paddingRight: (iconOnly ? 9 : 14) * DP + 'px' }}>
         {p.icon ? <IconPair sym={p.icon} size={iconOnly ? 20 : 17} /> : null}
         {p.icon && !iconOnly ? <span className={css.navGap} /> : null}
-        {!iconOnly ? <span className={'text-titleMedium ' + css.oneLine + (p.selected ? ' ' + css.bold : '')}>{p.label}</span> : null}
+        {!iconOnly ? <span ref={box} className={'text-titleMedium ' + css.oneLine + (p.selected ? ' ' + css.bold : '')}>{p.label}</span> : null}
         {/* Something new in here (a new season): a small dot, like an unread mark. */}
         {p.dot ? <span className={css.navDot} /> : null}
         {/* A short underline under the word marks the page you are on. */}
