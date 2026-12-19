@@ -330,6 +330,34 @@ Where it lives: `scripts/gen/fonts.mjs` (`textSizes`, `generateGrid`), `scripts/
 every way a weight and a size can meet, and nine texts with Android's widths; `e2e/text-width.spec.ts`
 holds them, and the places of the top bar's tabs and the film page's facts as measured on Android.
 
+## Text: Persian, Arabic and Hebrew
+
+Compose gives every Text the direction of its first letter (`TextDirection.ContentOrLtr`, its default in an
+app laid out left to right), and the default `Start` alignment follows it. A provider's Persian title
+therefore reads from the right, starts at the right edge of its box, and when it does not fit it is cut at
+its end, on the left, with the … there. Rows are not turned around: a badge before the title stays on the
+left. The web does the same by itself:
+
+- `global.css` gives every element `unicode-bidi: plaintext`: the direction of its own first letter, for
+  its letters and its alignment.
+- `src/kit/textDirection.ts` (started in `main.tsx`) gives an element that holds such letters
+  `dir="auto"`. TV browsers from before 2019 (Chromium 53 to 76) need it to cut a line at the right end:
+  without it they showed the end of a long Persian title instead of its beginning. It leaves rows and grids
+  alone, and the elements right inside an element with a `dir` of its own. `Lines` puts `dir="auto"` on
+  its text, so its cut last line follows the whole text, as in Compose.
+
+What a screen does:
+
+1. **`text-align: start` or `end`**, never `left` or `right`, where Compose says `Start` or `End`.
+2. **A text that is as wide as its words in Compose** (a `Text` in a `Column` without `fillMaxWidth`) gets
+   the class `wrap` next to its style when it shows what a provider, TMDB or the user wrote (a title, a
+   channel name, a plot): `<div className="text-titleMedium wrap">`. A block is as wide as its room, and a
+   short Persian title would then sit at the right of that room instead of at the start of the column.
+   Texts the app writes itself need nothing: no language of the app is written from the right.
+
+`#bench/lines?login=no&text=<a Persian text>` shows it; `e2e/lines.spec.ts` holds it, and
+`node tools/engines/run.mjs 53 '<that address>'` shows it in the 2018 TV browser.
+
 ## Fonts
 
 - **Geist**, the app's font, comes from the Android app's `res/font/geist.ttf`. That file holds every

@@ -12,6 +12,8 @@
   text-overflow: ellipsis;
   padding: 0.35em 0;
   margin: -0.35em 0;
+  /* Read in the direction of the whole text (the element's dir="auto"), not of this line's first letter. */
+  unicode-bidi: normal;
 }
 
 /* maxLines = 1: the one line there is. */

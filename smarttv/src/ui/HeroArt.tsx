@@ -82,7 +82,7 @@ export function TitleOrLogo(p: { title: string; logo: string | null | undefined;
   const style: CSSProperties = { color: p.color ?? Ink.Text }
   // Text(title, style, color, maxLines, Ellipsis): kit/Lines cuts it as Android does.
   return (
-    <div ref={text}>
+    <div ref={text} className="wrap">
       <Lines max={lines} className={p.textClass ?? 'text-displayMedium'} style={style}>
         {title}
       </Lines>
