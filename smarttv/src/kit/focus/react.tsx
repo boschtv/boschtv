@@ -155,6 +155,7 @@ export function Focusable(props: FocusableProps): JSX.Element {
       onMouseEnter={(e) => focusEngine.pointerAt(node, e.screenX, e.screenY)}
       onMouseMove={(e) => focusEngine.pointerAt(node, e.screenX, e.screenY)}
       onClick={() => focusEngine.pointerClick(node)}
+      onContextMenu={(e) => rightClick(e, node)}
     >
       {content}
     </div>
@@ -238,7 +239,7 @@ export function useFocusable(options: { focus?: FocusProps; onClick?: () => void
     [node],
   )
   const at = (e: { screenX: number; screenY: number }) => focusEngine.pointerAt(node, e.screenX, e.screenY)
-  return { node, ref, pointer: { onMouseEnter: at, onMouseMove: at, onClick: () => focusEngine.pointerClick(node) } }
+  return { node, ref, pointer: { onMouseEnter: at, onMouseMove: at, onClick: () => focusEngine.pointerClick(node), onContextMenu: (e: { preventDefault(): void }) => rightClick(e, node) } }
 }
 
 /**
@@ -390,7 +391,29 @@ export class WheelSteps {
   }
 }
 
-const ARROW_CODES: { [key: string]: number } = { [Key.DPAD_LEFT]: 37, [Key.DPAD_UP]: 38, [Key.DPAD_RIGHT]: 39, [Key.DPAD_DOWN]: 40 }
+const ARROW_CODES: { [key: string]: number } = { [Key.DPAD_LEFT]: 37, [Key.DPAD_UP]: 38, [Key.DPAD_RIGHT]: 39, [Key.DPAD_DOWN]: 40, [Key.BACK]: 27 }
+
+/** A right click: holding OK (a tile's menu); the browser's own menu never shows over a tile. */
+function rightClick(e: { preventDefault(): void }, node: FocusNode): void {
+  e.preventDefault()
+  focusEngine.pointerLongClick(node)
+}
+
+/**
+ * [key] pressed once for the pointer by one of its own controls: as the remote's, with the pointer staying
+ * awake. [within]: only the lists inside it may scroll (FocusEngine.scrollsOnlyIn).
+ */
+export function pressForPointer(key: Key, within: Element | null = null): boolean {
+  const press = { key, repeatCount: 0, eventTime: now(), keyCode: ARROW_CODES[key] ?? 0, native: null }
+  focusEngine.scrollsOnlyIn = within
+  try {
+    const took = focusEngine.handleKey({ ...press, action: 'down' }, true)
+    focusEngine.handleKey({ ...press, action: 'up' }, true)
+    return took
+  } finally {
+    focusEngine.scrollsOnlyIn = null
+  }
+}
 
 /**
  * Put once around the whole app: feeds the remote's keys into the focus engine.
@@ -429,6 +452,12 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
       focusEngine.handleKey({ ...press, action: 'down' })
       focusEngine.handleKey({ ...press, action: 'up' })
     }
+    // A mouse's back button (the fourth) is Back, as Esc is.
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button !== 3) return
+      e.preventDefault()
+      pressForPointer(Key.BACK)
+    }
     // Every movement of the pointer, so the engine knows where it lies also when it is over nothing that
     // takes focus. Not in the capture phase: a tile under the pointer has to hear of the movement first.
     const onPointer = (e: MouseEvent) => focusEngine.pointerMoved(e.screenX, e.screenY)
@@ -445,12 +474,14 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
     window.addEventListener('blur', onBlur)
     window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('mousemove', onPointer)
+    window.addEventListener('mouseup', onMouseUp)
     return () => {
       window.removeEventListener('keydown', onDown, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('mousemove', onPointer)
+      window.removeEventListener('mouseup', onMouseUp)
       focusEngine.onPointerAwake = null
       html.removeAttribute('data-pointer')
     }

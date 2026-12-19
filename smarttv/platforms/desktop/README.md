@@ -3,7 +3,18 @@
 The same app as on the TVs, in a window: the desktop build of `smarttv/` (`npm run build -- desktop`) inside
 [Electron](https://www.electronjs.org/). Electron's Chromium is a desktop browser, so the app plays the way
 the browser build does (`MseEngine`: hls.js and mpegts.js), and the keyboard, the mouse and a trackpad work as
-in the browser build (`kit/focus`: hover selects, the wheel steps like the arrow keys, a click opens).
+in the browser build (`kit/focus`):
+
+- Pointing at a tile selects it where it lies, and a click opens it, like OK.
+- The wheel steps like the arrow keys, one row a notch. The selection keeps its fixed place, and the rows move
+  under it.
+- A row under the pointer shows an arrow at each end. A click turns the row a page, with the remote's own
+  steps, and the page around it holds still (`PageArrows` in `src/ui/components/Rows.tsx`).
+- A right click is holding OK (a tile's menu). The mouse's back button is Back, as Esc is.
+- At a key press the pointer goes to sleep until the mouse really moves again, so rows that slide under it
+  take nothing.
+
+LG's pointer remote gets the same, since it is the same web app.
 
 What this folder adds, and nothing more:
 

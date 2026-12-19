@@ -32,9 +32,9 @@ export function VerticalScroll(p: { className?: string; style?: CSSProperties; m
   const margin = p.margin ?? 0
   useEffect(() => {
     return focusEngine.onMove((to) => {
-      // Pointed at, not walked to: the item stays where it lies (see FocusEngine.byPointer).
-      if (focusEngine.byPointer) return
+      // Pointed at, not walked to: the item stays where it lies (see FocusEngine.holdsScroll).
       const el = box.current
+      if (focusEngine.holdsScroll(el)) return
       const target = to?.element
       if (!el || !target || !el.contains(target)) return
       // Measured on the screen, where the stage may be drawn smaller or larger than it is laid out.

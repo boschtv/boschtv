@@ -35,6 +35,7 @@ import {
   NavItem,
   pictureFades,
   railEdge,
+  PageArrows,
   RingRow,
   RingRowState,
   updateRing,
@@ -689,6 +690,7 @@ function EpisodesRow(p: {
             {tile}
           </LazyRow>
         </WithPivot>
+        <PageArrows ring={ring} list={rowState} count={count} tileW={WIDE_W} top={12} tileH={WIDE_H} />
       </RingRow>
     </div>
   )

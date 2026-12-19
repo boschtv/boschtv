@@ -464,10 +464,14 @@ export class FocusEngine {
    * focused tile outwards, then what a key does by itself: arrows move, OK clicks, Back goes back.
    * Returns whether anything took it.
    */
-  /** Where a key from the remote comes in: the screen in front first, then [dispatchKey]. */
-  handleKey(e: KeyEvent): boolean {
+  /**
+   * Where a key from the remote comes in: the screen in front first, then [dispatchKey]. [byPointer]: pressed
+   * for the pointer by one of its own controls (a row's page arrows, a mouse's back button), so the pointer
+   * stays awake.
+   */
+  handleKey(e: KeyEvent, byPointer = false): boolean {
     this.settle()
-    if (e.action === 'down') this.pointerRests()
+    if (e.action === 'down' && !byPointer) this.pointerRests()
     return this.interceptKey ? this.interceptKey(e) : this.dispatchKey(e)
   }
 
@@ -557,6 +561,19 @@ export class FocusEngine {
    * resting pointer, take focus and slide too, and the row would run off by itself.
    */
   byPointer = false
+  /**
+   * Set while one of the pointer's own controls walks a row by the remote's steps (a row's page arrows):
+   * that row slides as with the remote, and every list around it leaves its scroll alone, as for the
+   * pointer, so the row stays under it.
+   */
+  scrollsOnlyIn: Element | null = null
+
+  /** Whether the list at [el] leaves its scroll alone for the move being announced. */
+  holdsScroll(el: Element | null): boolean {
+    if (this.byPointer) return true
+    const only = this.scrollsOnlyIn
+    return only !== null && (el === null || !only.contains(el))
+  }
   /** Where the pointer last was, over anything. Not known until it first moves. */
   private pointerX = NaN
   private pointerY = NaN
@@ -583,6 +600,7 @@ export class FocusEngine {
     this.pointerX = this.pointerY = this.restX = this.restY = NaN
     this.asleep = true
     this.byPointer = false
+    this.scrollsOnlyIn = null
   }
 
   /** A button of the remote was pressed: the pointer rests from now, where it lies. */
@@ -653,6 +671,19 @@ export class FocusEngine {
     this.pointerWakes()
     if (this.active !== node) this.pointerEnter(node)
     if (!slept && this.active === node) node.onClick?.()
+  }
+
+  /**
+   * A right click on [node]: what holding OK on it does (a tile's menu). Like a click, the first one after
+   * the remote was used only brings the pointer back. False when [node] has no long press.
+   */
+  pointerLongClick(node: FocusNode): boolean {
+    const slept = this.asleep
+    this.pointerWakes()
+    if (this.active !== node) this.pointerEnter(node)
+    if (slept || this.active !== node || !node.onLongClick) return false
+    node.onLongClick()
+    return true
   }
 }
 

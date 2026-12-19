@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Card } from '../../data/Catalog'
 import { HomeRow, RowStyle } from '../../data/Recommender'
 import { cachedPicture, Warm, WideWarm } from './Cards'
-import { AHEAD, BEHIND, fetchAhead, RingRowState, warmRow } from './Rows'
+import { AHEAD, BEHIND, fetchAhead, RingRowState, tilesInView, warmRow } from './Rows'
 import { GuideImages } from '../GuideImage'
 import { FocusNode, focusEngine } from '../../kit/focus/engine'
 
@@ -215,5 +215,15 @@ describe('RingRowState.entryShown', () => {
     tile(s, 0, 96, false)
     expect(s.entryShown(box)).toBe(false)
     expect(new RingRowState().entryShown(box)).toBe(false)
+  })
+})
+
+describe('tilesInView (the page a row\'s arrow turns)', () => {
+  it('counts the tiles that fit whole after the row\'s left edge, at least one', () => {
+    // 960 dp wide, 48 dp edge: 912 dp for posters of 118 dp with a gap of 12.
+    expect(tilesInView(960, 118)).toBe(7)
+    expect(tilesInView(960, 236)).toBe(3)
+    expect(tilesInView(200, 400)).toBe(1)
+    expect(tilesInView(0, 118)).toBe(1)
   })
 })

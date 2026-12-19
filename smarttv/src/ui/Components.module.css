@@ -797,6 +797,47 @@
   opacity: 1;
 }
 
+/* A row's page arrows (Rows.tsx PageArrows): only for the pointer, over the row it is on. */
+.pageArrow {
+  position: absolute;
+  z-index: 4;
+  width: 44dp;
+  height: 44dp;
+  margin-top: -22dp;
+  border-radius: 22dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(10, 10, 36, 0.78);
+  box-shadow: 0 0 0 1dp rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 120ms, background-color 120ms;
+}
+
+.pageBack {
+  left: 2dp;
+}
+
+.pageOn {
+  right: 2dp;
+}
+
+.ringRow:hover .pageArrow {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pageArrow:hover {
+  background: rgba(40, 42, 80, 0.92);
+}
+
+:global(html[data-pointer='off']) .pageArrow {
+  display: none;
+}
+
 /* The tile that slid out to the left of the ring fades into the page colour (set by the page as
    --page-tint and --page-tint-clear, the same colour at alpha 0); only as tall as the tiles. */
 .rowFade {

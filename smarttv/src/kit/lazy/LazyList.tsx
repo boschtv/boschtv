@@ -419,7 +419,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
         if (md.props.focusedItemSize !== undefined) api.relayout()
       }
       md.focusedKey = index < md.props.count ? md.props.itemKey(index) : null
-      if (focusEngine.byPointer) {
+      if (focusEngine.holdsScroll(root.current)) {
         // Pointed at, not walked to: the tile is selected where it lies. Sliding it to its usual place
         // would bring another tile under the pointer, which would take focus and slide in turn.
         const stay = clampScroll(md.scroll, md.layout, md.viewport)

@@ -7,12 +7,15 @@
  * ring, the fade beside it and the pictures ahead are set from the focus engine's callbacks, directly on
  * their elements; the CSS transitions carry the Kotlin animations.
  */
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../../kit/focus/engine'
+import { pressForPointer } from '../../kit/focus/react'
+import { Key } from '../../kit/keys'
 import { useConst, useLatest } from '../../kit/hooks'
 import { LazyRow, type ListInfo } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { DP } from '../../kit/stage'
+import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
 import { EDGE, railEdge, rememberAheadListState, sized, Tile, useContainer, WithPivot } from './Basics'
@@ -56,6 +59,8 @@ export const LOOP_ROUNDS = 2000
 export const AHEAD = 12
 /** And how many behind it, for going back left. */
 export const BEHIND = 5
+/** Space between the tiles of a row. */
+export const TILE_GAP = 12
 
 /** Where the remote is in a row with one fixed ring ([RingRow]). */
 export class RingRowState {
@@ -410,7 +415,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
               itemKey={loops ? (i) => i : (i) => (style === RowStyle.SERVICES ? row.services![i].name : i === row.cards.length ? 'more' : row.cards[i].key)}
               itemSize={tileW}
               focusedItemSize={widen ? FOCUS_WIDE_W : undefined}
-              spacing={12}
+              spacing={TILE_GAP}
               contentPadding={{ start: EDGE, end: EDGE, top: ROW_PAD_TOP, bottom: ROW_PAD_BOTTOM }}
               focus={focus}
               onFocusItem={onFocusItem}
@@ -421,10 +426,88 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
             </LazyRow>
           </div>
         </WithPivot>
+        <PageArrows ring={ring} list={list} count={count} tileW={tileW} top={ROW_PAD_TOP} tileH={tileH} />
       </RingRow>
     </div>
   )
 })
+
+/** How many tiles a row [viewport] dp wide shows at once: the page a row's arrow turns. */
+export function tilesInView(viewport: number, tileW: number): number {
+  return Math.max(1, Math.floor((viewport - EDGE) / (tileW + TILE_GAP)))
+}
+
+/**
+ * With a mouse (the desktop app, LG's pointer remote): the row under the pointer has an arrow at each end that
+ * turns it a page, by the remote's own left and right steps, so the row moves exactly as with the remote. Only
+ * where the row goes on that way, and only while the pointer is in use (put away with it, global.css).
+ */
+export function PageArrows(p: { ring: RingRowState; list: LazyListState; count: number; tileW: number; top: number; tileH: number }): JSX.Element {
+  const anchor = useRef<HTMLSpanElement | null>(null)
+  const [sides, setSides] = useState({ left: false, right: false })
+  const latest = useLatest(p)
+  const read = useCallback(() => {
+    const q = latest.current
+    const first = q.list.firstVisibleItemIndex
+    const left = first > 0
+    const right = first + tilesInView(q.ring.viewport, q.tileW) < q.count
+    setSides((s) => (s.left === left && s.right === right ? s : { left, right }))
+  }, [latest])
+  // Read when the pointer comes over the row: the row may have moved with the remote meanwhile.
+  useEffect(() => {
+    const box = anchor.current?.parentElement
+    if (!box) return
+    box.addEventListener('mouseenter', read)
+    box.addEventListener('mousemove', read)
+    return () => {
+      box.removeEventListener('mouseenter', read)
+      box.removeEventListener('mousemove', read)
+    }
+  }, [read])
+  const turn = (forward: boolean) => {
+    const q = latest.current
+    const s = q.ring
+    const first = q.list.firstVisibleItemIndex
+    const seen = tilesInView(s.viewport, q.tileW)
+    // On: the first tile past the right edge comes to the front. Back: the page before the first tile.
+    const target = forward ? Math.min(q.count - 1, first + seen) : Math.max(0, first - seen)
+    const box = anchor.current?.parentElement ?? null
+    if (!s.focused) {
+      focusEngine.scrollsOnlyIn = box
+      try {
+        s.requesterFor(s.pos).requestFocus()
+      } finally {
+        focusEngine.scrollsOnlyIn = null
+      }
+    }
+    if (!s.focused) return
+    let steps = Math.abs(target - s.pos)
+    const key = target > s.pos ? Key.DPAD_RIGHT : Key.DPAD_LEFT
+    // One step a frame: the row draws the tiles it comes to as it goes, as under a held arrow button. The
+    // page around the row holds still, so the row stays under the pointer.
+    const step = () => {
+      if (steps-- <= 0 || !s.focused) return read()
+      pressForPointer(key, box)
+      requestAnimationFrame(step)
+    }
+    step()
+  }
+  const mid = { top: (p.top + p.tileH / 2) * DP + 'px' }
+  return (
+    <span ref={anchor}>
+      {sides.left && (
+        <div className={css.pageArrow + ' ' + css.pageBack} style={mid} data-page="back" onClick={() => turn(false)}>
+          <SymIcon sym="ExpandMore" size={30} style={{ transform: 'rotate(90deg)' }} />
+        </div>
+      )}
+      {sides.right && (
+        <div className={css.pageArrow + ' ' + css.pageOn} style={mid} data-page="on" onClick={() => turn(true)}>
+          <SymIcon sym="ExpandMore" size={30} style={{ transform: 'rotate(-90deg)' }} />
+        </div>
+      )}
+    </span>
+  )
+}
 
 /** One place in a row. Memoised on its position: a step of the remote does not render it again. */
 const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: RowContext }; row: HomeRow; loops: boolean; showNew: boolean; widen: boolean; more: boolean }): JSX.Element {
