@@ -1000,7 +1000,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
           {live ? <LiveBadge className={css.gapRight8} /> : null}
           <span className={'text-labelSmall ' + css.eyebrow}>{eyebrow.toUpperCase()}</span>
         </div>
-        <Lines max={2} className={'text-displayMedium ' + css.heroTitle}>{a?.title ?? ch?.name ?? ''}</Lines>
+        <Lines max={2} className={'text-displayMedium wrap ' + css.heroTitle}>{a?.title ?? ch?.name ?? ''}</Lines>
         <MetaLine
           parts={[
             a?.episode, a?.subtitle, a?.categories != null ? take(a.categories.split('|'), 2).join(', ') : null, a?.year != null ? String(a.year) : null,
@@ -1081,7 +1081,7 @@ function RoomLines(p: { max: number; style: keyof typeof LINE_BOX; className: st
   })
   return (
     <div ref={ref} className={css.plot}>
-      <Lines max={fit} className={'text-' + p.style + ' ' + p.className}>{p.children}</Lines>
+      <Lines max={fit} className={'text-' + p.style + ' wrap ' + p.className}>{p.children}</Lines>
     </div>
   )
 }
@@ -1485,8 +1485,8 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
       <Tile onClick={p.onClick} onLongClick={p.onLongClick} onFocus={p.onFocus} scale={1} ring={false} focusedColor={Ink.Surface} focusRing={CORNER} focus={p.focus} className={css.wideTile} data={{ 'data-key': item.key }}>
         {content}
       </Tile>
-      <div className={'text-titleMedium ' + css.text + ' ' + css.oneLine + ' ' + css.pad10}>{title}</div>
-      {line != null && line.trim() !== '' ? <div className={'text-bodyMedium ' + css.muted + ' ' + css.oneLine}>{line}</div> : null}
+      <div className={'text-titleMedium wrap ' + css.text + ' ' + css.oneLine + ' ' + css.pad10}>{title}</div>
+      {line != null && line.trim() !== '' ? <div className={'text-bodyMedium wrap ' + css.muted + ' ' + css.oneLine}>{line}</div> : null}
     </div>
   )
 }

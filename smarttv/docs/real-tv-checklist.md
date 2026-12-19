@@ -156,3 +156,7 @@ Whatever the TV, also check these once the first questions are answered:
 - [ ] Sport: a goal alert, the match panel and a goal clip, with a provider that has catch-up and a sport
   channel (the demo provider has no matches).
 - [ ] Reminders and match alerts arrive only while the app is open. That is expected.
+- [ ] Persian or Arabic (a provider in that language): titles, channel names and plots read from the
+  right; a long title on one line shows its beginning and ends in … on the left; a short title on a tile
+  starts where a Latin one does. Compare with the Google TV app ("Text: Persian, Arabic and Hebrew" in
+  PORTING.md). The letters come from the TV's own fonts, as on Android.

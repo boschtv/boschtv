@@ -36,3 +36,65 @@ test('texts are as tall as Android makes them, and cut the way Android cuts them
   // A text that fits is left alone.
   expect(m.short.last).toBeNull()
 })
+
+/**
+ * A Persian text reads from the right, as in Compose (kit/textDirection, global.css): it starts at the right
+ * edge of its box, and a text cut on its line shows its beginning and is cut at its end, on the left. A
+ * Latin text stays as it was. tools/engines runs the same bench in the browsers of old TVs, which need the
+ * dir="auto" to cut at the right end.
+ */
+const PERSIAN =
+  'زنی جوان و تنها به نام سینتل با اژدهایی دوست می‌شود و نامش را اسکیلز می‌گذارد. اما وقتی اژدهای بالغی او را ' +
+  'می‌رباید، سینتل تصمیم می‌گیرد به سفری خطرناک برود تا دوست گمشده‌اش را پیدا کند (2010)!'
+
+interface Placed { dir: string | null; direction: string; boxLeft: number; boxRight: number; firstLeft: number; firstRight: number; cut: boolean }
+
+async function placed(page: import('@playwright/test').Page, text: string | null): Promise<Record<string, Placed>> {
+  // A new page each time: a change of the part after # alone would not load the bench again.
+  await page.goto('about:blank')
+  await page.goto('/#bench/lines?login=no' + (text === null ? '' : '&text=' + encodeURIComponent(text)))
+  await page.waitForFunction(() => (window as unknown as { __probeDone?: boolean }).__probeDone === true)
+  return page.evaluate(() => {
+    const out: Record<string, Placed> = {}
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-lines]'))) {
+      const first = el.firstChild as Text
+      const range = document.createRange()
+      range.setStart(first, 0)
+      range.setEnd(first, 1)
+      const box = el.getBoundingClientRect()
+      out[el.dataset.lines as string] = {
+        dir: el.getAttribute('dir'),
+        direction: getComputedStyle(el).direction,
+        boxLeft: box.left,
+        boxRight: box.right,
+        firstLeft: range.getBoundingClientRect().left,
+        firstRight: range.getBoundingClientRect().right,
+        cut: el.scrollWidth > el.clientWidth + 1,
+      }
+    }
+    return out
+  })
+}
+
+test('a Persian text reads from the right and is cut at its end, as on Android', async ({ page }) => {
+  const m = await placed(page, PERSIAN)
+  for (const name of ['one', 'three', 'title', 'all', 'roboto']) {
+    // The direction of its first letter...
+    expect(m[name].direction, name).toBe('rtl')
+    // ...so its first letter stands at the right edge of its box.
+    expect(Math.abs(m[name].firstRight - m[name].boxRight), name).toBeLessThan(2)
+  }
+  // A text on one line that does not fit: its beginning shows, the end (on the left) is cut.
+  expect(m.one.cut).toBe(true)
+  // A Latin text in the same bench stays left to right.
+  expect(m.short.direction).toBe('ltr')
+  expect(m.star.dir).toBeNull()
+
+  const latin = await placed(page, null)
+  for (const name of ['one', 'three', 'title', 'all', 'roboto', 'short', 'star']) {
+    expect(latin[name].direction, name).toBe('ltr')
+    expect(Math.abs(latin[name].firstLeft - latin[name].boxLeft), name).toBeLessThan(2)
+  }
+  // Only Persian letters bring a dir: a text that is not in Lines keeps its element as it was.
+  expect(latin.all.dir).toBeNull()
+})

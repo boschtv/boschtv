@@ -168,7 +168,7 @@
 .statAway {
   width: 80dp;
   flex-shrink: 0;
-  text-align: right;
+  text-align: end;
   color: var(--ink-text);
 }
 

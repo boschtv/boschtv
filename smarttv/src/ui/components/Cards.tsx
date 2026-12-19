@@ -440,16 +440,16 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
         <Art url={card.wideImage ?? card.backdrop ?? card.poster} title={card.title} size="w500" />
         {overlay}
       </Tile>
-      <div className={'text-titleMedium ' + css.wideTitle + ' ' + css.oneLine}>{card.title}</div>
+      <div className={'text-titleMedium wrap ' + css.wideTitle + ' ' + css.oneLine}>{card.title}</div>
       {p.isNew || card.label != null ? (
-        <div className={'text-bodyMedium ' + css.wideLabel + ' ' + css.oneLine}>
+        <div className={'text-bodyMedium wrap ' + css.wideLabel + ' ' + css.oneLine}>
           {p.isNew ? <span className={css.newWord}>{t('new_word')}</span> : null}
           {p.isNew && card.label != null ? ' · ' : null}
           {card.label}
         </div>
       ) : null}
       {/* An episode: what it is about, in a few lines. */}
-      {p.description && p.description.trim() !== '' ? <Lines max={3} className={'text-bodyMedium ' + css.wideDescription}>{p.description}</Lines> : null}
+      {p.description && p.description.trim() !== '' ? <Lines max={3} className={'text-bodyMedium wrap ' + css.wideDescription}>{p.description}</Lines> : null}
     </div>
   )
 })

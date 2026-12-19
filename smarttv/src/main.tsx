@@ -9,6 +9,7 @@ import { setKeyMap } from './kit/keys'
 import { orDefault } from './kit/scope'
 import { fitStage } from './kit/stage'
 import { loadTextFonts } from './kit/text'
+import { followTextDirection } from './kit/textDirection'
 import { Type } from './gen/theme'
 import { MainActivity } from './MainActivity'
 import { platform } from './platform'
@@ -19,6 +20,8 @@ import { Texts } from './ui/Texts'
 async function main(): Promise<void> {
   const stage = document.getElementById('stage') as HTMLElement
   fitStage(stage)
+  // A Persian or Arabic text reads from the right, as in Compose: see kit/textDirection.
+  followTextDirection(document.body)
   setKeyMap(platform.keys)
   Texts.init()
   // TEXT_GRID: the fonts of the type scale (and of the body text) before the first screen, the others right

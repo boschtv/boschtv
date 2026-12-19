@@ -161,7 +161,7 @@ export function ProgrammePage(p: {
           {live ? <LiveBadge className={css.gapRight8} /> : null}
           <span className={'text-labelSmall ' + css.eyebrow}>{(channel.name + ' · ' + dayTime(a.start) + ' – ' + hm(a.stop)).toUpperCase()}</span>
         </div>
-        <Lines max={others.length === 0 ? 2 : 1} className={'text-displayMedium ' + css.title} data-testid="programme-title">
+        <Lines max={others.length === 0 ? 2 : 1} className={'text-displayMedium wrap ' + css.title} data-testid="programme-title">
           {a.title}
         </Lines>
         <MetaLine
@@ -175,7 +175,7 @@ export function ProgrammePage(p: {
           ]}
         />
         {plot != null ? (
-          <Lines max={descLines} className={'text-bodyLarge ' + css.plot}>
+          <Lines max={descLines} className={'text-bodyLarge wrap ' + css.plot}>
             {plot}
           </Lines>
         ) : null}

@@ -7,6 +7,26 @@ html * {
   font-family: inherit;
 }
 
+/* Compose gives every text the direction of its first letter (TextDirection.ContentOrLtr, its default in
+   an app laid out left to right), and the default Start alignment follows it: a Persian or Arabic text reads
+   from the right, starts at the right edge of its box, and a text that does not fit is cut at its end, on
+   the left. Text without such letters stays left to right. `plaintext` gives each element the direction of
+   its own first letter in the same way; `direction` is left alone, so rows are not turned around (Compose
+   keeps them too). Write `text-align: start` or `end`, never `left` or `right`, where Compose says Start or End.
+   Older TV browsers also need `dir="auto"` on such a text to cut it at the right end: kit/textDirection.ts
+   gives it, by itself. */
+html * {
+  unicode-bidi: plaintext;
+}
+
+/* A Compose Text without fillMaxWidth is as wide as its words (as wide as the room once it wraps or is
+   cut) and sits at the start of its Column. A block is as wide as the room, which only shows when a text
+   reads from the right: a short Persian title would sit on the right. Give such texts `wrap`. */
+.wrap {
+  width: fit-content;
+  max-width: 100%;
+}
+
 html,
 body {
   margin: 0;

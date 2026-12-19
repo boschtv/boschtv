@@ -140,11 +140,13 @@ export function Lines(props: LinesProps): JSX.Element {
   })
 
   if (max <= 1) {
-    return <div {...rest} ref={ref} className={join(className, css.only)}>{text}</div>
+    return <div dir="auto" {...rest} ref={ref} className={join(className, css.only)}>{text}</div>
   }
   const at = fresh ? found.at : null
   return (
-    <div {...rest} ref={ref} className={join(className, 'lines')}>
+    // dir="auto": the direction of the whole text's first letter, which the cut last line follows (Compose
+    // decides it for the whole text too). See kit/textDirection.
+    <div dir="auto" {...rest} ref={ref} className={join(className, 'lines')}>
       {at === null ? text : <>{text.slice(0, at)}<span className={css.last}>{text.slice(at).replace(/^\s+/, '')}</span></>}
     </div>
   )

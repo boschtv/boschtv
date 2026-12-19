@@ -400,7 +400,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
                 genreLine(Genre.of(t0.genres).map((g) => g.name)),
               ]}
             />
-            <Lines max={3} className={'text-bodyLarge ' + css.plot}>{plot}</Lines>
+            <Lines max={3} className={'text-bodyLarge wrap ' + css.plot}>{plot}</Lines>
             {t0.actors != null ? <div className={'text-bodyMedium ' + css.cast}>{t('with_cast', t0.actors)}</div> : null}
             <FocusGroup className={css.buttons} focus={buttonsFocus}>
               {buttons}
