@@ -115,9 +115,9 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     val clean = GuideGenre.ADULT
     val rows = ArrayList<LiveRowData>()
 
-    // The channel watched last comes first, also before it is in the history.
-    val last = (c.liveSession.state.current?.family ?: c.prefs.lastFamily())?.let { snap.byFamily[it] }
-    val recent = (listOfNotNull(last) + c.liveLibrary.recentChannels(15).mapNotNull { snap.byFamily[it.family] }).distinctBy { it.family }
+    // The channels watched in full screen, the last one first: in the history after a minute (see LiveSession.remember).
+    // Not the channel the big picture plays: that is a preview, and on the first visit just the first channel.
+    val recent = c.liveLibrary.recentChannels(15).mapNotNull { snap.byFamily[it.family] }.distinctBy { it.family }
     if (recent.isNotEmpty()) rows += LiveRowData("continue", Texts.get(R.string.continue_watching), recent.map(::tile))
 
     // What is on now on the ordinary channels, as programmes (not channels), in channel order.
@@ -327,8 +327,10 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val restore = remember { FocusRequester() }
     var restoreTo by remember { mutableStateOf<Pair<String, String>?>(null) }
     val overlay = actions != null || versionsOf != null || menuOf != null
-    LaunchedEffect(overlay) {
-        if (overlay) { restoreTo = focusedRow?.let { r -> focused.value?.let { r to it.key } }; return@LaunchedEffect }
+    // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
+    val covering = overlay || searching
+    LaunchedEffect(covering) {
+        if (covering) { restoreTo = focusedRow?.let { r -> focused.value?.let { r to it.key } }; return@LaunchedEffect }
         val (r, k) = restoreTo ?: return@LaunchedEffect
         // The tile may be gone meanwhile (taken out of the favourites from its menu): the same place in its row.
         list.firstOrNull { it.id == r }?.let { row ->
@@ -649,7 +651,8 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
             // once the channel plays. Nothing else covers the screen in full: every full-screen layer is drawn
             // again for every frame of video, and a TV's graphics chip has little to spare.
             if (playing) LiveSurface(c.liveSession.player, bind, Modifier.fillMaxSize())
-            val video by androidx.compose.animation.core.animateFloatAsState(if (playing && showVideo && !s.buffering) 1f else 0f, tween(400), label = "liveVideo")
+            // Not before the channel has played: until then the surface holds the last frame of the one before.
+            val video by androidx.compose.animation.core.animateFloatAsState(if (playing && showVideo && !s.buffering && s.started) 1f else 0f, tween(400), label = "liveVideo")
             if (video < 1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - video }.then(if (playing) Modifier.background(Ink.Bg) else Modifier)) {
                 Crossfade(image, animationSpec = tween(350), label = "liveBackdrop") { url ->
                     if (url != null) GuideImage(url, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
