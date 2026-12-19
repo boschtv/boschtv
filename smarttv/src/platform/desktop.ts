@@ -44,7 +44,7 @@ export const transcoder: Transcoder = {
     return p && Array.isArray(p.audio) ? p : null
   },
   streamUrl(o) {
-    return TRANSCODE + 'stream?url=' + encodeURIComponent(o.url) + '&start=' + Math.round(o.startMs) + '&audio=' + o.audio + '&id=' + encodeURIComponent(o.id) + (o.hevc ? '&hevc=1' : '')
+    return TRANSCODE + 'stream?url=' + encodeURIComponent(o.url) + '&start=' + Math.round(o.startMs) + '&audio=' + o.audio + '&id=' + encodeURIComponent(o.id) + (o.hevc ? '&hevc=1' : '') + (o.live ? '&live=1' : '')
   },
   async startOf(id) {
     const s = await askJson<{ startMs?: number }>(TRANSCODE + 'start?id=' + encodeURIComponent(id))
