@@ -21,6 +21,7 @@ describe('MseEngine error kinds', () => {
   it('finds the provider address inside a proxy address', () => {
     expect(unproxied('http://127.0.0.1:5184/__proxy?url=' + encodeURIComponent('http://h/a/index.m3u8?x=1'), 'f')).toBe('http://h/a/index.m3u8?x=1')
     expect(unproxied('http://h/b.m3u8', 'f')).toBe('http://h/b.m3u8')
+    expect(unproxied('boschtv-relay://fetch/?url=' + encodeURIComponent('http://h/c/index.m3u8?y=2'), 'f')).toBe('http://h/c/index.m3u8?y=2')
     expect(unproxied('', 'f')).toBe('f')
   })
 })
