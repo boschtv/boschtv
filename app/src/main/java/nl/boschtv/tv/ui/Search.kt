@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
@@ -62,13 +63,20 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: nl.boschtv.tv.core.Se
     // The page takes on the colour of the poster the remote is on, as the home screen does with its picture.
     val art = remember { mutableStateOf<String?>(null) }
     PageTint(art)
+    // Live TV is found after the films and goes above them. A grid keeps the first item it shows in place,
+    // which would leave the live rows out of sight above: while the remote is not in the results they show
+    // from the top. With the remote on a result, that result stays where it is.
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var inResults by remember { mutableStateOf(false) }
+    LaunchedEffect(live) { if (!inResults) grid.requestScrollToItem(0) }
     Row(Modifier.fillMaxSize().padding(top = 84.dp)) {
         SearchKeyboard(text, { text = it }, firstKey, Modifier.width(300.dp).padding(start = EDGE).focusRequester(focus).focusRestorer { firstKey },
             hint = if (service != null) stringResource(R.string.search_in, service.label) else stringResource(R.string.search_hint))
         RingHostBox(Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(POSTER_W),
-                modifier = Modifier.fillMaxSize(),
+                state = grid,
+                modifier = Modifier.fillMaxSize().onFocusChanged { inResults = it.hasFocus },
                 contentPadding = PaddingValues(start = 28.dp, end = EDGE, top = 22.dp, bottom = 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

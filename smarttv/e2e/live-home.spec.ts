@@ -142,7 +142,8 @@ test('holding OK opens the tile menu; About this show opens the programme page, 
   await goToRow(page, 'popular')
   const firstInRow = await focusedKey(page)
   await page.keyboard.press('ArrowRight')
-  expect(await focusedKey(page)).not.toBe(firstInRow)
+  const tileOpened = await focusedKey(page)
+  expect(tileOpened).not.toBe(firstInRow)
   // A long press: OK held past 400 ms.
   await page.keyboard.down('Enter')
   await page.waitForTimeout(700)
@@ -167,11 +168,9 @@ test('holding OK opens the tile menu; About this show opens the programme page, 
   await page.screenshot({ path: `${SHOTS}programme-from-menu.png` })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('programme-page')).toHaveCount(0)
-  // The page means to go back to the tile the menu came from (LiveHome.kt, `restore`), but on Android the
-  // remote ends on the FIRST tile of that row, and so it does here: a row takes the remote in at its first
-  // tile whenever it comes from outside (kit/focus/react.tsx, focusRestorerAroundList), and the remote was
-  // outside: it went to the top of the page when the menu closed. Seen on the emulator (2.32.3).
-  await expect.poll(() => focusedKey(page)).toBe(firstInRow)
+  // The remote goes back to the tile the menu came from, not to the first tile of its row (LiveHome.kt: the rows'
+  // focus restorer falls back to `restore` while `restoreTo` is set).
+  await expect.poll(() => focusedKey(page)).toBe(tileOpened)
   expect(await focusedRow(page)).toBe('popular')
 })
 

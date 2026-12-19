@@ -102,6 +102,24 @@ describe('LiveSession', () => {
     expect(session.state.favorites.value).toEqual(new Set(['b']))
   })
 
+  it('startedIsTrueOnlyOnceTheStreamOpenedLastHasPlayed', async () => {
+    expect(session.state.started.value).toBe(false)
+    engine.state('ready')
+    expect(session.state.started.value).toBe(true)
+    // A channel that is tuned, and every attempt at it that fails, is not started: the picture still holds the last frame before.
+    session.tune(B, true)
+    expect(session.state.started.value).toBe(false)
+    await run(100)
+    engine.fail(network)
+    await run(900)
+    expect(session.state.started.value).toBe(false)
+    engine.state('ready')
+    expect(session.state.started.value).toBe(true)
+    // Watching a programme from its start is a stream of its own.
+    session.replay(B, { channelId: 3, start: Date.now() - 3600_000, stop: Date.now(), title: 'News', subtitle: null } as ProgrammeEntity)
+    expect(session.state.started.value).toBe(false)
+  })
+
   it('zapsWithAPauseAndRemembersThePrevious', async () => {
     session.tune(B)
     await run(200)

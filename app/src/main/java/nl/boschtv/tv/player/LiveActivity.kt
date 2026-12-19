@@ -613,7 +613,8 @@ class LiveActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Picture(player)
             Subtitles(player)
-            if (s.buffering && s.problem == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
+            // Also between the attempts at a channel that does not start: it is still being tried.
+            if ((s.buffering || !s.started) && s.problem == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
             s.problem?.let {
                 Text(it, style = MaterialTheme.typography.headlineMedium, color = Ink.Text,
                     modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(24.dp))

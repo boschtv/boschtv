@@ -280,7 +280,7 @@ test('pictures are fetched ahead: the row below before it is reached, and none t
 
 // 2.32.0: a film series row, on Home and on a film's page. The demo provider's films are in no film series at
 // TMDB, so the benches store a made-up one (Home.bench.tsx madeUpFilmSeries) as TMDB's answer would be stored.
-test('a film series row: on Home after the recommendations, on a film page between the cast and More like this', async ({ page }) => {
+test('a film series row: on Home after the recommendations, on a film page above More like this', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = watchErrors(page)
   await page.goto('/#bench/home-series')
@@ -301,7 +301,7 @@ test('a film series row: on Home after the recommendations, on a film page betwe
   await page.goto('/#bench/detail-collection')
   await expect(focused(page)).toHaveCount(1, { timeout: 30_000 })
   await page.waitForTimeout(2500)
-  // Down from the buttons: the cast, then the film series.
+  // Down from the buttons: the film series (the cast only shows after the Cast button).
   const series = page.locator('[data-row="series"]')
   for (let i = 0; i < 4 && !(await series.isVisible()); i++) {
     await page.keyboard.press('ArrowDown')
@@ -317,7 +317,49 @@ test('a film series row: on Home after the recommendations, on a film page betwe
   expect(errors).toEqual([])
 })
 
-test('rows built again draw their new cards; a row that comes back slid along lands on the nearest tile (as on Android)', async ({ page }) => {
+// 2.34.2: the cast only after the Cast button. Nothing is asked of TMDB before; pressed, the row comes first,
+// right under the buttons; pressed again it goes. Needs TMDB (the token of local.properties); without it there is no button.
+test('the cast shows only after the Cast button, right under the buttons', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  const credits: string[] = []
+  page.on('request', (r) => {
+    if (/\/(movie|tv)\/\d+\/(aggregate_)?credits/.test(r.url())) credits.push(r.url())
+  })
+  await page.goto('/#bench/detail')
+  await expect(focused(page)).toHaveCount(1, { timeout: 30_000 })
+  await page.waitForTimeout(2500)
+  const button = page.locator('[aria-label="Cast"]')
+  test.skip((await button.count()) === 0, 'TMDB is off: no Cast button')
+  const row = page.locator('[data-row="cast"]')
+  await expect(row).toHaveCount(0)
+  expect(credits).toEqual([])
+  for (let i = 0; i < 6 && (await focused(page).getAttribute('aria-label')) !== 'Cast'; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  await expect(focused(page)).toHaveAttribute('aria-label', 'Cast')
+  await page.keyboard.press('Enter')
+  await expect(row).toBeVisible({ timeout: 15_000 })
+  expect(credits.length).toBe(1)
+  // Right under the buttons, above every other row.
+  const under = (await button.boundingBox())!
+  const top = (await row.boundingBox())!.y
+  expect(top).toBeGreaterThan(under.y + under.height)
+  for (const other of await page.locator('[data-row]:not([data-row="cast"])').all()) {
+    if (await other.isVisible()) expect((await other.boundingBox())!.y).toBeGreaterThan(top)
+  }
+  await page.screenshot({ path: SHOTS + 'detail-cast.png' })
+  // Pressed again: gone, and not asked again when it comes back.
+  await page.keyboard.press('Enter')
+  await expect(row).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(row).toBeVisible()
+  expect(credits.length).toBe(1)
+  expect(errors).toEqual([])
+})
+
+test('rows built again draw their new cards; a row that comes back slid along lands on the tile it was on', async ({ page }) => {
   test.setTimeout(90_000)
   await openMain(page)
   // Put the first film on My List from the tile menu (hold OK): the rows are built again, the titles seen
@@ -337,8 +379,8 @@ test('rows built again draw their new cards; a row that comes back slid along la
   expect(now).not.toBe(first)
   await expect(page.locator('[data-testid="hero-text"]')).toHaveAttribute('data-key', now!)
 
-  // Three tiles along, five rows down and back up: Compose keeps the row's scroll, not its ring, and the
-  // tile it was on is not built, so the remote lands on the nearest tile by centre: one further.
+  // Two tiles along, five rows down and back up: the row keeps its scroll and its position (RingRowState.Saver),
+  // so the remote lands on the tile it was on, not one further.
   await page.goto('about:blank')
   await openMain(page)
   const row1 = page.locator('[data-testid="home-rows"] [data-row]').first()
@@ -348,5 +390,5 @@ test('rows built again draw their new cards; a row that comes back slid along la
     await page.waitForTimeout(450)
   }
   await page.waitForTimeout(800)
-  expect(await focusedKey(page)).toBe(keys[3])
+  expect(await focusedKey(page)).toBe(keys[2])
 })
