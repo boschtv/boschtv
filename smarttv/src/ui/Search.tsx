@@ -87,6 +87,14 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
   const ring = useRingHost()
   const area = useRef<HTMLDivElement | null>(null)
   const list = useConst(() => new LazyListState())
+  // Live TV is found after the films and goes above them. The list keeps the first item it shows in place,
+  // which would leave the live rows out of sight above: while the remote is not in the results they show
+  // from the top. With the remote on a result, that result stays where it is.
+  const inResults = useRef(false)
+  const resultsFocus = useConst<FocusProps>(() => ({ onFocusChanged: (st) => { inResults.current = st.hasFocus } }))
+  useEffect(() => {
+    if (!inResults.current) void list.scrollToItem(0)
+  }, [live, list])
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const w = area.current ? area.current.clientWidth : 0
@@ -180,6 +188,7 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
           count={lines.length}
           itemKey={(i) => lines[i].key}
           items={items}
+          focus={resultsFocus}
           itemSize={sizeOf}
           spacing={16}
           contentPadding={{ start: 28, end: EDGE, top: 22, bottom: 48 }}

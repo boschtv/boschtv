@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest'
 import { GuideGenre } from '../core/GuideGenre'
 import type { Airing } from '../data/db/Entities'
-import type { LiveChannel } from '../data/LiveChannels'
+import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, Team } from '../data/sport/Model'
 import { sortedBy } from '../kit/collections'
-import { ChannelTile, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile } from './LiveHome'
+import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile } from './LiveHome'
 import { airingKind } from './ProgrammePage'
 
 const ch = (family: string, name: string = family) => ({ family, name, archive: false }) as unknown as LiveChannel
@@ -106,5 +106,24 @@ describe('airingKind', () => {
     expect(airingKind(airing({ subtitle: 'Part two', episode: 'S1 E2' }), a)).toBe('Part two')
     expect(airingKind(airing({ subtitle: 'Part one', episode: 'S1 E2' }), a)).toBe('S1 E2')
     expect(airingKind(airing({ subtitle: 'Part one', episode: 'S1 E1' }), a)).toBeNull()
+  })
+})
+
+describe('continueWatching', () => {
+  const snap = (...all: LiveChannel[]) => ({ byFamily: new Map(all.map((c) => [c.family, c])) }) as unknown as Snapshot
+  const a = ch('a')
+  const b = ch('b')
+  const c = ch('c')
+
+  it('is the channel history only, last watched first, one per channel', () => {
+    expect(continueWatching(snap(a, b, c), [{ family: 'c' }, { family: 'a' }, { family: 'c' }]).map((it) => it.family)).toEqual(['c', 'a'])
+  })
+
+  it('is empty on a fresh profile: the channel the big picture plays does not make a row', () => {
+    expect(continueWatching(snap(a, b, c), [])).toEqual([])
+  })
+
+  it('leaves out a channel that is no longer on the list', () => {
+    expect(continueWatching(snap(a), [{ family: 'gone' }, { family: 'a' }]).map((it) => it.family)).toEqual(['a'])
   })
 })

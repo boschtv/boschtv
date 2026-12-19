@@ -518,6 +518,11 @@ export class Trends {
    * when a title's page is opened and kept while the app runs. Empty without TMDB or for a title TMDB
    * does not know.
    */
+  /** Whether TMDB can say who is in [key]: TMDB is on and knows the title. Nothing is asked. */
+  knowsCast(key: string): boolean {
+    return this.enabled && tmdbKey.find(key) !== null
+  }
+
   async cast(key: string): Promise<Person[]> {
     const cached = this.casts.get(key)
     if (cached) return cached
