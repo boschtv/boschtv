@@ -5,7 +5,8 @@
 
 'use strict'
 
-const { app, BrowserWindow, Menu, ipcMain, net, powerSaveBlocker, protocol, shell } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, net, powerSaveBlocker, protocol, screen, shell } = require('electron')
+const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -54,10 +55,39 @@ function osName() {
   return { os: 'Linux ' + os.release(), model: 'Linux PC' }
 }
 
+/**
+ * How the window was left (its place and size, maximized, full screen): it opens that way again. The
+ * first time it fills the screen, as an app for watching should.
+ */
+const windowFile = () => path.join(app.getPath('userData'), 'window.json')
+
+function savedWindow() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(windowFile(), 'utf8'))
+    const b = saved.bounds
+    // Only on a screen that is still there.
+    const inside = (a) => b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height
+    return screen.getAllDisplays().some((d) => inside(d.workArea)) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function saveWindow() {
+  if (!window) return
+  const state = { bounds: window.getNormalBounds(), maximized: window.isMaximized(), fullScreen: window.isFullScreen() }
+  try {
+    fs.writeFileSync(windowFile(), JSON.stringify(state))
+  } catch {
+    // Not kept: it opens filling the screen next time.
+  }
+}
+
 function createWindow() {
+  const saved = savedWindow()
   window = new BrowserWindow({
-    width: 1280,
-    height: 720,
+    ...(saved ? saved.bounds : { width: 1280, height: 720 }),
+    show: false,
     minWidth: 640,
     minHeight: 360,
     title: 'BoschTV',
@@ -81,6 +111,10 @@ function createWindow() {
   window.webContents.on('will-navigate', (e, url) => {
     if (url.split('#')[0] !== PAGE) e.preventDefault()
   })
+  if (!saved || saved.maximized) window.maximize()
+  if (saved?.fullScreen) window.setFullScreen(true)
+  window.once('ready-to-show', () => window.show())
+  window.on('close', saveWindow)
   window.on('closed', () => {
     window = null
   })
@@ -99,6 +133,9 @@ ipcMain.on('boschtv:keep-awake', (_e, on) => {
   }
 })
 ipcMain.on('boschtv:quit', () => app.quit())
+ipcMain.on('boschtv:full-screen', () => {
+  if (window) window.setFullScreen(!window.isFullScreen())
+})
 
 app.on('second-instance', () => {
   if (!window) return

@@ -2,19 +2,26 @@
 
 The same app as on the TVs, in a window: the desktop build of `smarttv/` (`npm run build -- desktop`) inside
 [Electron](https://www.electronjs.org/). Electron's Chromium is a desktop browser, so the app plays the way
-the browser build does (`MseEngine`: hls.js and mpegts.js), and the keyboard, the mouse and a trackpad work as
-in the browser build (`kit/focus`):
+the browser build does (`MseEngine`: hls.js and mpegts.js). The screen fills the window, whatever its shape
+(`fitStage` with fill, `src/kit/stage.ts`): it stays 1920 wide and grows taller in a taller window. The mouse
+and a trackpad work as on a computer (`focusEngine.mouse = 'computer'`, set in `src/main.tsx`):
 
-- Pointing at a tile selects it where it lies, and a click opens it, like OK.
-- The wheel steps like the arrow keys, one row a notch. The selection keeps its fixed place, and the rows move
-  under it.
+- Pointing at a tile only lights it up. A click selects it and opens it, like OK. So the selection, the big
+  title above the rows and the page never move because the mouse passes over something.
+- The wheel steps like the arrow keys: one row for each swipe of a trackpad or each notch of a wheel,
+  however far the swipe goes (`WheelSteps` per swipe, `src/kit/focus/react.tsx`). The selection keeps its
+  fixed place, and the rows move under it.
 - A row under the pointer shows an arrow at each end. A click turns the row a page, with the remote's own
   steps, and the page around it holds still (`PageArrows` in `src/ui/components/Rows.tsx`).
 - A right click is holding OK (a tile's menu). The mouse's back button is Back, as Esc is.
-- At a key press the pointer goes to sleep until the mouse really moves again, so rows that slide under it
-  take nothing.
+- In a film or on a channel, moving the mouse brings the controls; a click on the picture pauses or plays;
+  a double click fills the screen or gives it back (`src/player/mouse.ts`).
+- At a key press the pointer goes to sleep (its arrow goes) until the mouse really moves again.
 
-LG's pointer remote gets the same, since it is the same web app.
+LG's pointer remote keeps the TV's way: pointing selects, the wheel steps as long as it turns.
+
+The window opens filling the screen the first time, and after that as it was left (`window.json` in the
+app's data folder).
 
 What this folder adds, and nothing more:
 

@@ -14,6 +14,7 @@ export interface DesktopBridge {
   readonly model: string
   keepAwake(on: boolean): void
   quit(): void
+  fullScreen(): void
 }
 
 const bridge = (): DesktopBridge | null =>
@@ -104,6 +105,13 @@ export const desktop: Platform = {
 
   keepAwake(on) {
     bridge()?.keepAwake(on)
+  },
+
+  toggleFullScreen() {
+    const b = bridge()
+    if (b) b.fullScreen()
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+    else void document.documentElement.requestFullscreen().catch(() => undefined)
   },
 
   async device() {

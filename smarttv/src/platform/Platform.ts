@@ -48,6 +48,12 @@ export interface Platform {
   /** Keeps the TV's screensaver away while a video plays. */
   keepAwake(on: boolean): void
 
+  /**
+   * A computer's window: fill the whole screen, or give it back (a double click on a playing film).
+   * Missing on a TV, whose app always fills the screen.
+   */
+  toggleFullScreen?(): void
+
   /** What this TV is and can show. */
   device(): Promise<Device>
 

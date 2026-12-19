@@ -84,15 +84,16 @@ The mouse works as you would expect, and the keyboard works like the TV remote:
 
 | | Mouse | Keyboard |
 | --- | --- | --- |
-| Select | point at it | arrow keys |
-| Open, OK | click | Enter |
-| Next or previous row | scroll wheel | up and down arrows |
+| Select and open, OK | click | arrow keys, Enter |
+| Next or previous row | scroll wheel or swipe: one row each time | up and down arrows |
 | Along a row, a page at a time | the arrow at the end of the row | |
 | Menu of a film or series (My List and more) | right click | hold Enter |
 | Back | the back button on the side of the mouse | Esc or Backspace |
-| Play, pause | | Space |
+| Show the controls of a film or channel | move the mouse | any arrow key |
+| Play, pause | click on the picture | Space |
 | Next or previous channel | | Page Up, Page Down |
-| Full screen | View → Toggle Full Screen | Ctrl+Cmd+F (Mac), F11 (Windows, Linux) |
+| Full screen | double click on a playing film, or View → Toggle Full Screen | Ctrl+Cmd+F (Mac), F11 (Windows, Linux) |
+| Next field when logging in | | Tab (Shift+Tab goes back) |
 
 Films and channels with Dolby or DTS sound play too: the app turns that sound into stereo for the computer's
 speakers or headphones. For that it carries ffmpeg (a free program for video and sound, under the GPL). Its

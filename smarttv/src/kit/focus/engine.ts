@@ -556,6 +556,17 @@ export class FocusEngine {
   // ---- pointer (LG's pointer remote, a mouse, a trackpad) ---------------------------------------
 
   /**
+   * Which pointer this is. 'tv': a TV remote's (LG's), which selects whatever it comes over, as the TV's
+   * own menus do. 'computer': a mouse or trackpad (the desktop app). Coming over something only lights it
+   * up (the `data-hover` attribute, global.css); a click selects it and presses it at once. So the
+   * selection, and the big title and the page that follow it, move only on a click, a key or the wheel,
+   * never because the mouse happens to pass over a row.
+   */
+  mouse: 'tv' | 'computer' = 'tv'
+  /** What a computer's mouse is over and lights up. */
+  private hovered: FocusNode | null = null
+
+  /**
    * True while a move that the pointer caused is being announced ([onMove]). A list leaves its scroll
    * alone then. If it slid the tile to its usual place, another tile would come to lie under the
    * resting pointer, take focus and slide too, and the row would run off by itself.
@@ -601,12 +612,15 @@ export class FocusEngine {
     this.asleep = true
     this.byPointer = false
     this.scrollsOnlyIn = null
+    this.mouse = 'tv'
+    this.hovered = null
   }
 
   /** A button of the remote was pressed: the pointer rests from now, where it lies. */
   private pointerRests(): void {
     this.restX = this.pointerX
     this.restY = this.pointerY
+    this.hover(null)
     if (this.asleep) return
     this.asleep = true
     this.onPointerAwake?.(false)
@@ -648,7 +662,21 @@ export class FocusEngine {
 
   /** The pointer is over [node], at this place on the screen. Counts only as [pointerTo] says. */
   pointerAt(node: FocusNode, x: number, y: number): void {
-    if (this.pointerTo(x, y)) this.pointerEnter(node)
+    if (!this.pointerTo(x, y)) return
+    if (this.mouse === 'computer') this.hover(node.canFocus && this.reachable(node) ? node : null)
+    else this.pointerEnter(node)
+  }
+
+  /** The pointer went off [node]: a computer's mouse no longer lights it up. */
+  pointerLeft(node: FocusNode): void {
+    if (this.hovered === node) this.hover(null)
+  }
+
+  private hover(node: FocusNode | null): void {
+    if (this.hovered === node) return
+    this.hovered?.element?.removeAttribute('data-hover')
+    this.hovered = node
+    node?.element?.setAttribute('data-hover', '')
   }
 
   /** The pointer came over [node]: it takes focus when the screen it is on is the one in front. */

@@ -945,6 +945,40 @@ describe('pointer (Magic Remote)', () => {
     expect(engine.holdsScroll(list)).toBe(true)
     engine.byPointer = false
   })
+
+  it("a computer's mouse only lights up what it passes over; a click selects and presses at once", () => {
+    engine.mouse = 'computer'
+    // Stand-ins for the tiles' elements: which carry the light (data-hover).
+    const lit = new Set<string>()
+    const element = (name: string) =>
+      ({
+        setAttribute: (k: string) => k === 'data-hover' && lit.add(name),
+        removeAttribute: (k: string) => k === 'data-hover' && lit.delete(name),
+      }) as unknown as HTMLDivElement
+    const onClick = vi.fn()
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100), {}, { onClick })
+    a.element = element('a')
+    b.element = element('b')
+    engine.requestFocus(a)
+    wakePointer()
+    engine.pointerAt(b, 250, 50)
+    expect(engine.active).toBe(a)
+    expect([...lit]).toEqual(['b'])
+    engine.pointerAt(a, 50, 50)
+    expect([...lit]).toEqual(['a'])
+    engine.pointerLeft(a)
+    expect([...lit]).toEqual([])
+    engine.pointerAt(b, 260, 50)
+    engine.pointerClick(b)
+    expect(engine.active).toBe(b)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    // A key: the pointer rests and its light goes out.
+    engine.handleKey(down(Key.DPAD_LEFT))
+    engine.handleKey(up(Key.DPAD_LEFT))
+    expect(engine.active).toBe(a)
+    expect([...lit]).toEqual([])
+  })
 })
 
 describe('onMove', () => {

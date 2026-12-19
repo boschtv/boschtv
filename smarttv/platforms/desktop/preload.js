@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('boschtvDesktop', {
   model: info.model,
   keepAwake: (on) => ipcRenderer.send('boschtv:keep-awake', !!on),
   quit: () => ipcRenderer.send('boschtv:quit'),
+  fullScreen: () => ipcRenderer.send('boschtv:full-screen'),
 })

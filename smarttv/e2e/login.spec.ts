@@ -1,3 +1,4 @@
+import { wakePointer } from './pointer-helpers'
 import { expect, test, type Page } from '@playwright/test'
 import { shots } from './shots'
 
@@ -143,6 +144,32 @@ test('typing: Next goes on typing in the next field, Done closes, the cursor sho
   await press(page, 'Enter')
   await expect(page.getByText(/didn't work/).first()).toBeVisible({ timeout: 15000 })
   await page.screenshot({ path: SHOTS + 'wrong-server.png' })
+  expect(errors).toEqual([])
+})
+
+test('with a computer keyboard: a click starts typing, Tab and Shift+Tab move between the fields', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await page.goto('/#bench/login?login=no&qr=1')
+  await page.waitForTimeout(500)
+  await wakePointer(page)
+  await field(page, 0).click()
+  expect(await typingIn(page)).toBe(0)
+  await page.keyboard.type('http://127.0.0.1:9')
+  await page.keyboard.press('Tab')
+  expect(await typingIn(page)).toBe(1)
+  await page.keyboard.type('demo')
+  await page.keyboard.press('Shift+Tab')
+  expect(await typingIn(page)).toBe(0)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  expect(await typingIn(page)).toBe(2)
+  await page.keyboard.type('demo')
+  // From the last field Tab goes on to the button.
+  await page.keyboard.press('Tab')
+  expect(await typingIn(page)).toBe(-1)
+  expect(await focusedText(page)).toMatch(/Log in/)
+  expect(await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['http://127.0.0.1:9', 'demo', 'demo'])
   expect(errors).toEqual([])
 })
 

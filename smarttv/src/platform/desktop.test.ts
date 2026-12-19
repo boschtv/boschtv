@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { desktop, RELAY, type DesktopBridge } from './desktop'
 
 function withBridge(): DesktopBridge {
-  const b: DesktopBridge = { os: 'macOS 15.2', model: 'Mac', keepAwake: vi.fn(), quit: vi.fn() }
+  const b: DesktopBridge = { os: 'macOS 15.2', model: 'Mac', keepAwake: vi.fn(), quit: vi.fn(), fullScreen: vi.fn() }
   vi.stubGlobal('window', { boschtvDesktop: b })
   return b
 }

@@ -76,6 +76,66 @@ test.describe('desktop app', () => {
     }
   })
 
+  test('the mouse: passing over lights up, a click opens, a swipe is one row; in a film it brings the controls and a click pauses', async () => {
+    test.setTimeout(120_000)
+    const { app, page } = await launch()
+    const focusedKey = () => page.evaluate(() => document.querySelector('[data-focused]')?.getAttribute('data-key') ?? null)
+    const heroKey = () => page.locator('[data-testid="hero-text"]').first().getAttribute('data-key')
+    const focusedRow = () => page.evaluate(() => document.querySelector('[data-row]:has([data-focused])')?.getAttribute('data-testid') ?? null)
+    try {
+      await bench(page, 'main')
+      await expect(page.locator('[data-testid="home-rows"] [data-row]').first()).toBeVisible({ timeout: 45_000 })
+      await page.keyboard.press('ArrowDown')
+      await expect.poll(focusedKey, { timeout: 10_000 }).not.toBe(null)
+      await page.waitForTimeout(1000)
+      const first = await focusedKey()
+      const hero = await heroKey()
+      // Over another tile of the row: it lights up, the selection and the big title stay.
+      await wakePointer(page)
+      const other = page.locator('[data-row]:has([data-focused]) [data-key]:not([data-focused])').nth(1)
+      const box = (await other.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 })
+      await expect(other).toHaveAttribute('data-hover', '')
+      await page.waitForTimeout(600)
+      expect(await focusedKey()).toBe(first)
+      expect(await heroKey()).toBe(hero)
+      await page.screenshot({ path: SHOTS + 'mouse-hover.png' })
+      // One swipe of a trackpad, with its run-out: one row down, however far it goes.
+      const row = await focusedRow()
+      const swipe = [4, 12, 30, 60, 80, 70]
+      for (let s = 50; s > 1; s *= 0.88) swipe.push(Math.round(s))
+      for (const d of swipe) {
+        await page.mouse.wheel(0, d)
+        await page.waitForTimeout(12)
+      }
+      await page.waitForTimeout(800)
+      const rows = await page.locator('[data-testid="home-rows"] [data-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+      expect(rows.indexOf(await focusedRow())).toBe(rows.indexOf(row) + 1)
+      // A click on a tile opens it at once.
+      await page.mouse.move(box.x + 30, box.y + 30, { steps: 3 })
+      const tile = page.locator('[data-row]:has([data-focused]) [data-key]').nth(1)
+      await wakePointer(page)
+      await tile.click()
+      await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1, { timeout: 10_000 })
+
+      // A film: the mouse brings the controls, a click on the picture pauses and plays.
+      await bench(page, 'vod?name=Surround')
+      const video = page.locator('video').first()
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 45_000 }).toBeGreaterThan(1)
+      await expect(page.locator('[data-testid="vod-controls"]')).toBeHidden({ timeout: 15_000 })
+      await page.mouse.move(400, 300)
+      await page.mouse.move(640, 330, { steps: 5 })
+      await expect(page.locator('[data-testid="vod-controls"]')).toBeVisible()
+      await page.mouse.click(640, 330)
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+      await page.screenshot({ path: SHOTS + 'mouse-paused.png' })
+      await page.mouse.click(640, 330)
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
+    } finally {
+      await app.close()
+    }
+  })
+
   test('plays a film with Dolby sound through ffmpeg: its sound, both sound tracks, exact seeks', async () => {
     test.setTimeout(120_000)
     const { app, page } = await launch()
