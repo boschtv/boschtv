@@ -42,6 +42,7 @@ serve.MOVIES.append({
 # desktop app's software decoding (platforms/desktop/transcode.js). The clock in the picture shows where it is.
 DOLBY = HERE / ".cache" / "dolby-test.mkv"
 DOLBY_PATH = "/testmedia/dolby-test.mkv"
+DOLBY_LIVE_PATH = "/testmedia/dolby-live.ts"
 DOLBY_ID = 1098
 DOLBY_SECONDS = 120
 serve.MOVIES.append({
@@ -103,6 +104,35 @@ def make_dolby():
         print(f"The surround test film could not be made ({e}); it is listed but will not play.", flush=True)
 
 
+def send_live(h, path):
+    """[path] played on as a live MPEG-TS stream, the way a provider sends a channel, until the player stops."""
+    if not path.exists():
+        h.send_error(404, "The test film was not made (ffmpeg missing?).")
+        return
+    h.send_response(200)
+    h.send_header("Content-Type", "video/mp2t")
+    h.send_header("Cache-Control", "no-cache")
+    h.send_header("Access-Control-Allow-Origin", "*")
+    h.end_headers()
+    if h.command == "HEAD":
+        return
+    proc = subprocess.Popen(
+        ["ffmpeg", "-loglevel", "error", "-re", "-stream_loop", "-1", "-i", str(path),
+         "-map", "0:v", "-map", "0:a", "-c", "copy", "-f", "mpegts", "-flush_packets", "1", "pipe:1"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        while True:
+            data = proc.stdout.read1(188 * 64)
+            if not data:
+                return
+            h.wfile.write(data)
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        pass
+    finally:
+        proc.kill()
+        proc.wait()
+
+
 def send_file(h, path, content_type):
     """The file, or the part of it a Range header asks for: a player seeks with those."""
     if not path.exists():
@@ -151,6 +181,9 @@ def do_GET(self):
         return send_file(self, FILM, "video/x-matroska")
     if url.path == DOLBY_PATH:
         return send_file(self, DOLBY, "video/x-matroska")
+    # The same as a live channel with Dolby sound (the player lab, e2e/desktop.spec.ts).
+    if url.path == DOLBY_LIVE_PATH:
+        return send_live(self, DOLBY)
     # /movie/<user>/<password>/1099.mkv: a test film's address in the catalog.
     films = {str(ID): FILM_PATH, str(DOLBY_ID): DOLBY_PATH}
     if parts[0] == "movie" and len(parts) == 4 and parts[3].rsplit(".", 1)[0] in films:

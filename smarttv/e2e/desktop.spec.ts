@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -120,6 +121,36 @@ test.describe('desktop app', () => {
       expect(await num('lab-position')).toBeGreaterThanOrEqual(84_000)
       await page.screenshot({ path: SHOTS + 'dolby.png' })
       await expect(page.getByTestId('lab-error')).toHaveText('none')
+    } finally {
+      await app.close()
+    }
+  })
+
+  test('a live channel with Dolby sound plays again through ffmpeg, which stops with the player', async () => {
+    test.setTimeout(90_000)
+    const { app, page } = await launch()
+    // The app's own ffmpeg (not the test provider's) reading this channel.
+    const converting = () => execFileSync('ps', ['-axo', 'command']).toString().split('\n').filter((l) => l.indexOf('ffmpeg-static') >= 0 && l.indexOf('dolby-live') >= 0).length
+    try {
+      await page.goto('about:blank')
+      await page.goto('boschtv://app/index.html#player-lab', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByTestId('lab-state')).toHaveText('idle', { timeout: 30_000 })
+      await wakePointer(page)
+      const button = (label: string | RegExp) => page.locator('[data-testid^="lab-btn-"]', { hasText: label })
+      // E-AC-3 5.1 in a live MPEG-TS stream: mpegts.js cannot add it, the engine opens the channel again
+      // through the transcoder, sound as AAC.
+      await page.getByTestId('lab-url').fill('http://127.0.0.1:8189/testmedia/dolby-live.ts')
+      await button('Live: off').click()
+      await button('Open').click()
+      await expect(page.getByTestId('lab-state')).toHaveText('ready', { timeout: 30_000 })
+      const video = page.locator('video').first()
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => v.webkitAudioDecodedByteCount ?? 0), { timeout: 15_000 }).toBeGreaterThan(0)
+      await expect(page.getByTestId('lab-audio')).toContainText('mp4a.40.2')
+      await expect(page.getByTestId('lab-error')).toHaveText('none')
+      // One ffmpeg for the channel (the first attempt's connection is closed before it starts).
+      await expect.poll(converting, { timeout: 5_000 }).toBe(1)
+      await button('Stop').click()
+      await expect.poll(converting, { timeout: 5_000 }).toBe(0)
     } finally {
       await app.close()
     }

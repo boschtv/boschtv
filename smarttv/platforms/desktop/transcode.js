@@ -5,7 +5,8 @@
 // The page (src/player/engine/TranscodingEngine.ts, through src/platform/desktop.ts) asks:
 //   boschtv-relay://transcode/probe?url=…    the file's length and sound tracks, as JSON
 //   boschtv-relay://transcode/stream?url=…&start=<ms>&audio=<n>&live=0|1&id=…&hevc=0|1
-//       a film: fragmented MP4 from <start>; live: MPEG-TS. Ends, and ffmpeg with it, when the page stops reading.
+//       a film: fragmented MP4 from <start>; a channel (live=1): MPEG-TS. Ends, and ffmpeg with it, when the page
+//       stops reading.
 //   boschtv-relay://transcode/start?id=…     where the picture of stream <id> really starts, as JSON: ffmpeg can
 //       only start a copied picture on a keyframe, up to a few seconds before <start>, and the page's clock (and
 //       with it the subtitles) must know by how much.
@@ -47,6 +48,8 @@ function input(url, ua) {
 /** ffmpeg's arguments for one stream. */
 function streamArgs(o) {
   const a = ['-hide_banner', '-loglevel', 'error', '-nostdin'].concat(input(o.url, o.ua))
+  // A channel: started on half a second of it rather than five (ffmpeg's default), as a zap should be quick.
+  if (o.live) a.push('-analyzeduration', '500000', '-probesize', '500000', '-fflags', '+nobuffer')
   // The sound from the same keyframe as the picture (not from <start> exactly): a stream whose sound starts
   // later than its picture stalls Chromium.
   if (!o.live && o.startMs > 0) a.push('-noaccurate_seek', '-ss', (o.startMs / 1000).toFixed(3))
@@ -55,7 +58,8 @@ function streamArgs(o) {
   if (o.hevc && !o.live) a.push('-tag:v', 'hvc1')
   // Stereo: what a computer's speakers and headphones play; a 5.1 track is mixed down by ffmpeg.
   a.push('-c:a', 'aac', '-ac', '2', '-b:a', '192k', '-sn', '-dn')
-  if (o.live) return a.concat(['-f', 'mpegts', 'pipe:1'])
+  // A channel: each piece passed on as soon as it is made (no mux delay, no write buffer).
+  if (o.live) return a.concat(['-muxdelay', '0', '-muxpreload', '0', '-flush_packets', '1', '-f', 'mpegts', 'pipe:1'])
   // A film: fragmented MP4, which a video element plays as it comes.
   a.push('-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', 'pipe:1')
   // From partway in, a second, tiny output: the first picture's time, which stays negative there (the lead-in

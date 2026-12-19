@@ -8,11 +8,12 @@
  * The element's time is the film's: a seek inside what is loaded is the element's own, exact as Media3's; one
  * outside it, or another sound track, starts the stream again from there.
  *
- * Live channels and HLS play as in MseEngine.
+ * Live channels play as in MseEngine; one whose sound Chromium refuses plays again through ffmpeg, as MPEG-TS
+ * with AAC sound (mpegts.js plays that).
  */
 import { MseEngine } from './MseEngine'
 import type { Html5Options } from './Html5Engine'
-import { containerOf, language, sdhLabel, track, type Capabilities, type MediaItem, type TrackType, type Tracks } from './Engine'
+import { containerOf, language, sdhLabel, track, type Capabilities, type MediaItem, type PlayerError, type TrackType, type Tracks } from './Engine'
 
 export interface ProbedAudio {
   language: string | null
@@ -36,8 +37,8 @@ export interface Probe {
 export interface Transcoder {
   /** What the file at [url] holds; null when that could not be told (it plays as it is then). */
   probe(url: string): Promise<Probe | null>
-  /** The address of the file from [startMs] on, with sound track [audio] as AAC. */
-  streamUrl(o: { url: string; startMs: number; audio: number; id: string; hevc: boolean }): string
+  /** The address of the file from [startMs] on, with sound track [audio] as AAC; [live]: a channel, as MPEG-TS. */
+  streamUrl(o: { url: string; startMs: number; audio: number; id: string; hevc: boolean; live?: boolean }): string
   /** Where stream [id]'s picture starts in the film (a keyframe up to a few seconds before its start), in ms. */
   startOf(id: string): Promise<number | null>
 }
@@ -52,6 +53,11 @@ const PLAYABLE = ['aac', 'mp3', 'opus', 'flac', 'vorbis']
 /** A file that plays through the transcoder: sound Chromium cannot play, or more than one track to choose from. */
 export function needsTranscoder(p: Probe): boolean {
   return p.audio.length > 1 || p.audio.some((a) => PLAYABLE.indexOf(a.codec) < 0)
+}
+
+/** Chromium refused a stream's sound (Dolby, DTS): mpegts.js's and hls.js's error when they add it. */
+export function soundRefused(e: PlayerError): boolean {
+  return /codecs="?'?(ac-3|ec-3|dtsc|dtse|dtsh|dtsl|mp4a\.a[56])/i.test(e.message) || /manifestIncompatibleCodecs/.test(e.code ?? '')
 }
 
 /** The track a file marks as its default, else its first. */
@@ -192,6 +198,9 @@ class Feed {
 
 let streams = 0
 
+/** Channels whose sound Chromium refused, by address: the next time they go to the transcoder at once. */
+const refusedSound = new Set<string>()
+
 export class TranscodingEngine extends MseEngine {
   readonly name: string = 'transcoding'
   private readonly transcoder: Transcoder | null
@@ -206,6 +215,8 @@ export class TranscodingEngine extends MseEngine {
   private buffer: SourceBuffer | null = null
   private feed: Feed | null = null
   private appended = 0
+  /** The live stream plays through the transcoder: Chromium refused its sound. */
+  private liveSound = false
 
   constructor(options: TranscodingOptions = {}, video?: HTMLVideoElement) {
     super(options, video)
@@ -224,12 +235,20 @@ export class TranscodingEngine extends MseEngine {
     this.deciding = false
     this.startMs = this.mediaItem?.startPositionMs ?? 0
     this.appended = 0
+    this.liveSound = false
     super.prepare()
   }
 
   protected load(item: MediaItem, generation: number): void {
     const kind = containerOf(item)
     const transcoder = this.transcoder
+    if (transcoder && item.live && refusedSound.has(item.uri)) this.liveSound = true
+    if (transcoder && this.liveSound) {
+      // MseEngine plays the transcoder's MPEG-TS with mpegts.js; the item itself (and its address, for the
+      // checks after a failure) stays the provider's.
+      const id = 'tx' + ++streams + '-' + Date.now().toString(36)
+      return super.load({ ...item, container: 'ts', uri: transcoder.streamUrl({ url: item.uri, startMs: 0, audio: 0, id, hevc: false, live: true }) }, generation)
+    }
     if (!transcoder || item.live || kind === 'hls' || kind === 'ts' || typeof MediaSource === 'undefined') return super.load(item, generation)
     // Opened again after a failure (Html5Engine's retries): where it was.
     if (this.probed) return this.attach(this.startMs)
@@ -313,6 +332,21 @@ export class TranscodingEngine extends MseEngine {
         if (current()) this.failWith({ kind: 'network', message: String(e), code: 'TRANSCODE_STREAM' })
       }
     })()
+  }
+
+  protected failWith(e: PlayerError, retry = true): void {
+    const item = this.item
+    if (item && item.live && this.transcoder && !this.liveSound && this.prepared && soundRefused(e)) {
+      // The channel again through the transcoder, once the stream that is open now (and with it the provider's
+      // connection) is closed.
+      this.liveSound = true
+      refusedSound.add(item.uri)
+      const gen = ++this.generation
+      this.unload()
+      this.load(item, gen)
+      return
+    }
+    super.failWith(e, retry)
   }
 
   protected unload(): void {

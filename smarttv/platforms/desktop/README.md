@@ -46,9 +46,12 @@ in software for Bluetooth headphones. That costs little processor time.
 - At most a minute is loaded ahead, and 30 seconds kept behind; meanwhile ffmpeg, and the provider's
   connection, wait. Closing the player, or another stream, stops ffmpeg and closes the connection, which matters
   for lines that allow one stream.
-- Live channels are not converted yet: one with Dolby sound plays without sound.
+- A live channel plays as it is; when Chromium refuses its sound, the engine opens it again through ffmpeg (MPEG-TS
+  with AAC sound, for mpegts.js), after closing the first connection. The app remembers such a channel until it
+  closes, so the next zap to it goes to ffmpeg at once. That costs about a second more to start.
 
-The tests use "Surround test" from the test provider (`tools/provider/serve.py`): E-AC-3 5.1 and AC-3 tracks.
+The tests use "Surround test" from the test provider (`tools/provider/serve.py`): E-AC-3 5.1 and AC-3 tracks,
+also as a live channel (`/testmedia/dolby-live.ts`).
 
 ffmpeg is a separate program the app starts, under its own licence (LGPL/GPL, `node_modules/ffmpeg-static/
 ffmpeg.LICENSE`); a packaged app carries that licence next to it.
