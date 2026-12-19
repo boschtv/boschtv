@@ -24,6 +24,8 @@ What this folder adds, and nothing more:
 | `transcode.js` | Films with sound Chromium cannot play (Dolby AC-3 and E-AC-3, DTS, TrueHD), or with more than one sound track: ffmpeg copies the picture and makes the chosen sound track AAC, as fragmented MP4 that the page feeds to the video element (`src/player/engine/TranscodingEngine.ts`). The page asks `boschtv-relay://transcode/…`. |
 | `relay.js` | Fetches a provider's plain-HTTP addresses for the page and passes the answers on with CORS headers: the same contract as `scripts/dev-proxy.mjs` and LG's `platforms/webos/service/relay.js`. The page asks `boschtv-relay://fetch/?url=<address>` (`src/platform/desktop.ts`). No network port is opened. |
 | `preload.js` | The only things the page may ask of the main process (`window.boschtvDesktop`); the page itself runs sandboxed, with context isolation. |
+| `scripts/package.mjs` | The packages people install, with electron-builder (below). |
+| `scripts/make-icon.mjs`, `icons/icon.png` | The app's icon, made from the app's own logo (`app/src/main/res/drawable/ic_logo.xml`). |
 
 The page's address must never change: what the app keeps (profiles, history, the catalog) belongs to it.
 
@@ -64,5 +66,43 @@ in software for Bluetooth headphones. That costs little processor time.
 The tests use "Surround test" from the test provider (`tools/provider/serve.py`): E-AC-3 5.1 and AC-3 tracks,
 also as a live channel (`/testmedia/dolby-live.ts`).
 
-ffmpeg is a separate program the app starts, under its own licence (LGPL/GPL, `node_modules/ffmpeg-static/
-ffmpeg.LICENSE`); a packaged app carries that licence next to it.
+ffmpeg is a separate program the app starts, under its own licence (GPL: `ffmpeg.LICENSE` next to it, in
+`node_modules/ffmpeg-static/` while developing and among a packaged app's resources).
+
+## Packages
+
+```sh
+cd smarttv
+npm run package -- desktop      # builds the page, checks the bundle, then scripts/package.mjs
+```
+
+That makes, in `smarttv/dist/desktop-release/`, the files a release carries (`tools/release.sh` runs
+`npm run package -- release`, which includes them):
+
+| File | For | Checked |
+| --- | --- | --- |
+| `boschtv-mac-apple-silicon.dmg` | Macs with an M chip | started from the package; Home, and the Dolby film with sound |
+| `boschtv-mac-intel.dmg` | Intel Macs | the same, on an M-chip Mac through Rosetta |
+| `boschtv-windows.exe` | Windows 10 and 11, installed for one user, without an administrator | made only; never started on Windows |
+| `boschtv-linux.AppImage` | any 64-bit Linux | started in Ubuntu 24.04 (container, virtual screen) as far as the login screen |
+| `boschtv-linux.deb` | Debian, Ubuntu (it also installs the AppArmor rule newer Ubuntu needs for Chromium's sandbox) | made only |
+
+How they are made:
+
+- All five are made on a Mac: electron-builder edits the Windows program's icon and details itself, without
+  Wine, and makes the Linux packages too.
+- Each carries ffmpeg for its own computer as a plain file among its resources: `main.js` gives that one to
+  `transcode.js`. `scripts/package.mjs` fetches it with ffmpeg-static's own installer, for that platform, from
+  where ffmpeg-static fetches its own (kept in `node_modules/ffmpeg-static/.boschtv/`). So ffmpeg-static is
+  only a developer's tool here, and nothing has to be unpacked from the app's archive.
+- None is signed with a certificate (Apple's and Windows' cost money every year). The Mac app is signed "ad
+  hoc", which an M-chip Mac needs to run it at all. The first start asks the user to allow it
+  (`docs/install/desktop.md`).
+- Electron's fuses, as its security checklist asks: no running as plain Node, no Node options or inspector
+  flags from outside, the app only from its archive, no extra rights for `file://` pages, and on the Mac the
+  archive checked against what was signed. Cookie encryption stays off: the app keeps no cookies, and on a Mac
+  signed ad hoc it would ask for the keychain after every update. With these fuses Playwright cannot drive a
+  packaged app (it needs the inspector); start one with `--remote-debugging-port` and connect over CDP to
+  look inside.
+- The app does not update itself yet: a new version is installed over the old one, which keeps what the app
+  stored (`~/Library/Application Support/BoschTV`, `%APPDATA%\BoschTV`, `~/.config/BoschTV`).

@@ -16,9 +16,17 @@
 const { spawn } = require('node:child_process')
 const { Readable } = require('node:stream')
 
-/** ffmpeg-static's program; in the packaged app outside the archive (electron-builder asarUnpack). */
+/** The ffmpeg program main.js gives ([useFfmpeg]); while developing, ffmpeg-static's. */
+let program = null
+
+/** The packaged app carries its own platform's ffmpeg among its resources (scripts/package.mjs). */
+function useFfmpeg(file) {
+  program = file
+}
+
 function ffmpegPath() {
-  return require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked')
+  if (program === null) program = require('ffmpeg-static')
+  return program
 }
 
 /**
@@ -206,4 +214,4 @@ function handle(request) {
   return json({ error: 'not found' }, 404)
 }
 
-module.exports = { handle, streamArgs, leadIn, parseProbe }
+module.exports = { handle, useFfmpeg, streamArgs, leadIn, parseProbe }

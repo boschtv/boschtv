@@ -1,10 +1,14 @@
-// Builds the app for one TV platform and wraps it the way that TV installs it.
+// Builds the app for one platform and wraps it the way that platform installs it.
 //
 //   npm run package -- webos      dist/nl.boschtv.tv_<version>_all.ipk   (app + provider relay service)
 //   npm run package -- tizen      dist/BoschTV-tizen-<version>.wgt       (signed with the local profile)
 //   npm run package -- vidaa      dist/vidaa-hosting.zip                 (static files to put on a host)
-//   npm run package -- release    all three, as the files a release carries, in dist/release/:
-//                                   boschtv-lg.ipk, boschtv-samsung.wgt (not signed), boschtv-vidaa.zip
+//   npm run package -- desktop    dist/desktop-release/: the Mac, Windows and Linux apps
+//                                   (platforms/desktop/scripts/package.mjs; needs `npm ci` there)
+//   npm run package -- release    all of them, as the files a release carries, in dist/release/:
+//                                   boschtv-lg.ipk, boschtv-samsung.wgt (not signed), boschtv-vidaa.zip,
+//                                   and the desktop apps (DESKTOP below; they are made on a Mac only:
+//                                   add --no-desktop to leave them out, as CI's Linux job does)
 //   add --no-build to wrap the dist/<platform> that is already there
 //   add --unsigned (tizen) for a .wgt without a signature: dist/BoschTV-tizen-<version>-unsigned.wgt.
 //     A Samsung TV installs only what is signed for that very TV, so a download for everybody cannot be
@@ -12,7 +16,7 @@
 //
 // The work of each platform is done by the scripts in platforms/<platform>/scripts; this file builds,
 // checks that the bundle carries only its own platform's code, runs them and lists what is inside.
-// tools/release.sh runs `release` and attaches the three files; their names are fixed, so that
+// tools/release.sh runs `release` and attaches the files; their names are fixed, so that
 // https://github.com/<repo>/releases/latest/download/<name> always is the newest one.
 
 import { spawnSync } from 'node:child_process'
@@ -28,12 +32,16 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
 const what = args.find((a) => !a.startsWith('-'))
 const build = !args.includes('--no-build')
+const withDesktop = !args.includes('--no-desktop')
 
 /** A string that only that platform's shell contains: another platform's bundle must not have it. */
-const MARKERS = { webos: 'nl.boschtv.tv.relay', tizen: 'tvinputdevice', vidaa: 'Hisense_GetModelName' }
+const MARKERS = { webos: 'nl.boschtv.tv.relay', tizen: 'tvinputdevice', vidaa: 'Hisense_GetModelName', desktop: 'boschtv-relay://transcode/' }
+
+/** The desktop apps platforms/desktop/scripts/package.mjs makes, by the names a release gives them. */
+const DESKTOP = ['boschtv-mac-apple-silicon.dmg', 'boschtv-mac-intel.dmg', 'boschtv-windows.exe', 'boschtv-linux.AppImage', 'boschtv-linux.deb']
 
 if (!what || !(what in MARKERS || what === 'release')) {
-  console.error('Usage: npm run package -- webos|tizen|vidaa|release [--no-build] [--unsigned]')
+  console.error('Usage: npm run package -- webos|tizen|vidaa|desktop|release [--no-build] [--unsigned] [--no-desktop]')
   process.exit(1)
 }
 
@@ -58,6 +66,7 @@ const version = /^versionName=(.*)$/m.exec(readFileSync(join(root, '..', 'versio
 function packageFile(platform, unsigned) {
   if (platform === 'webos') return join(out, `nl.boschtv.tv_${version}_all.ipk`)
   if (platform === 'tizen') return join(out, `BoschTV-tizen-${version}${unsigned ? '-unsigned' : ''}.wgt`)
+  if (platform === 'desktop') return join(out, 'desktop-release')
   return join(out, 'vidaa-hosting.zip')
 }
 
@@ -98,15 +107,24 @@ function pack(platform, unsigned) {
   mkdirSync(out, { recursive: true })
   const file = packageFile(platform, unsigned)
   // The package of this run and no older one: a script that failed quietly must not pass for one that worked.
-  rmSync(file, { force: true })
-  run('bash', ['scripts/package.sh', dist].concat(unsigned ? ['--unsigned'] : []), { cwd: join(root, 'platforms', platform) })
+  rmSync(file, { recursive: true, force: true })
+  if (platform === 'desktop') run(process.execPath, ['scripts/package.mjs'], { cwd: join(root, 'platforms', 'desktop') })
+  else run('bash', ['scripts/package.sh', dist].concat(unsigned ? ['--unsigned'] : []), { cwd: join(root, 'platforms', platform) })
   if (!existsSync(file)) {
     console.error(`${file} was not made.`)
     process.exit(1)
   }
 
   console.log('\nInside the package:')
-  if (platform === 'webos') {
+  if (platform === 'desktop') {
+    for (const name of DESKTOP) {
+      if (!existsSync(join(file, name))) {
+        console.error(`dist/desktop-release/${name} was not made.`)
+        process.exit(1)
+      }
+      console.log(`${name}  ${(statSync(join(file, name)).size / 1048576).toFixed(1)} MB`)
+    }
+  } else if (platform === 'webos') {
     const tmp = mkdtempSync(join(tmpdir(), 'ipk-'))
     try {
       // An .ipk is an `ar` archive that holds data.tar.gz.
@@ -158,8 +176,12 @@ if (what === 'release') {
   rmSync(release, { recursive: true, force: true })
   mkdirSync(release, { recursive: true })
   for (const [platform, name] of files) copyFileSync(pack(platform, platform === 'tizen'), join(release, name))
+  if (withDesktop) {
+    const desktop = pack('desktop', false)
+    for (const name of DESKTOP) copyFileSync(join(desktop, name), join(release, name))
+  }
   console.log(`\ndist/release/ for ${version}:`)
-  for (const [, name] of files) console.log(`  ${name}  ${(statSync(join(release, name)).size / 1048576).toFixed(1)} MB`)
+  for (const name of files.map(([, n]) => n).concat(withDesktop ? DESKTOP : [])) console.log(`  ${name}  ${(statSync(join(release, name)).size / 1048576).toFixed(1)} MB`)
 } else {
   pack(what, what === 'tizen' && args.includes('--unsigned'))
 }

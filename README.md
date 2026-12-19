@@ -19,8 +19,9 @@ username, password), the login nearly every IPTV provider gives out.
 
 ## Install
 
-Pick your TV. Only the Google TV app is in daily use. The app for LG, Samsung and VIDAA has run on a
-laptop only (in a browser and in LG's and Samsung's simulators), never on a real LG, Samsung or VIDAA TV.
+Pick your TV or computer. Only the Google TV app is in daily use. The app for LG, Samsung and VIDAA has run
+on a laptop only (in a browser and in LG's and Samsung's simulators), never on a real LG, Samsung or VIDAA TV.
+The desktop app is new: it was started on a Mac, and on Linux in a container, but not yet on Windows.
 
 | Your TV | System | What you need | Full guide |
 | --- | --- | --- | --- |
@@ -28,9 +29,10 @@ laptop only (in a browser and in LG's and Samsung's simulators), never on a real
 | LG | webOS | A computer once, and a free LG developer account | [lg.md](docs/install/lg.md) |
 | Samsung | Tizen | A computer or phone on the same network, and a free Samsung account | [samsung.md](docs/install/samsung.md) |
 | Hisense, and some Toshiba and Sharp TVs | VIDAA | A web host you control | [vidaa.md](docs/install/vidaa.md) |
+| A Mac, Windows PC or Linux PC | Desktop | Nothing else | [desktop.md](docs/install/desktop.md) |
 
 Every release carries one file per TV: `boschtv.apk` (Google TV), `boschtv-lg.ipk` (LG),
-`boschtv-samsung.wgt` (Samsung) and `boschtv-vidaa.zip` (VIDAA). If a link below answers "Not Found", the
+`boschtv-samsung.wgt` (Samsung) and `boschtv-vidaa.zip` (VIDAA), and the desktop app for each computer. If a link below answers "Not Found", the
 newest release was made before that file was added: build it yourself (the full guide shows how) or wait
 for the next release.
 
@@ -100,6 +102,14 @@ address, so the app's files (`boschtv-vidaa.zip`) have to be on a web host you c
 providers will probably refuse calls from a web page. If you only want BoschTV on such a TV, plug in a
 Google TV stick and follow the Google TV steps above. For people who want to help test:
 [docs/install/vidaa.md](docs/install/vidaa.md).
+
+### Mac, Windows and Linux
+
+The same app in a window, with the mouse and keyboard. Download the file for your computer from the newest
+release: `boschtv-mac-apple-silicon.dmg` (Mac with an M chip), `boschtv-mac-intel.dmg`, `boschtv-windows.exe`,
+or `boschtv-linux.deb` / `boschtv-linux.AppImage`. None is signed with a paid certificate, so the first start
+asks you to allow it: on a Mac in System Settings → Privacy & Security ("Open Anyway"), on Windows with
+"More info" → "Run anyway". Every step: [docs/install/desktop.md](docs/install/desktop.md).
 
 ## What it does
 

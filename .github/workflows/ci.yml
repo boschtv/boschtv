@@ -1,5 +1,5 @@
 # Tests, lints and builds every push to main and every pull request, forks included: the Android app
-# (job build) and the app for the other TVs (job smarttv).
+# (job build), the app for the other TVs (job smarttv) and the desktop app (job desktop).
 # Needs no secrets: the build is signed with the runner's debug key and has no TMDB token,
 # so a pull request can never reach the release key or tokens. Releases are made locally
 # with tools/release.sh, which keeps the signing key off GitHub.
@@ -85,8 +85,9 @@ jobs:
         run: npm test
       - name: Build for a laptop browser
         run: npm run build -- web
+      # The desktop apps have a job of their own: their Mac packages are made on a Mac only.
       - name: Build and package for every TV
-        run: npm run package -- release
+        run: npm run package -- release --no-desktop
       # After the builds, so that the built code is checked too.
       - name: Old-TV check and folder rule
         run: npm run lint
@@ -95,4 +96,42 @@ jobs:
         with:
           name: boschtv-ci-smarttv
           path: smarttv/dist/release/
+          retention-days: 14
+
+  # The desktop app (smarttv/platforms/desktop): the same build, wrapped by electron-builder for Mac, Windows
+  # and Linux. On a Mac, which makes all five packages (a .dmg can only be made there). No secrets: without a
+  # TMDB token the apps build and start, they only miss what TMDB would add, and nothing is signed.
+  desktop:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: smarttv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            smarttv/package-lock.json
+            smarttv/platforms/desktop/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+      - name: Font tools
+        run: pip install fonttools brotli
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix platforms/desktop
+      - name: Generate from the Android resources
+        run: npm run gen
+      - name: Build, check and package the desktop app
+        run: npm run package -- desktop
+      - name: Keep the packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: boschtv-ci-desktop
+          path: smarttv/dist/desktop-release/
           retention-days: 14

@@ -15,6 +15,8 @@ const transcode = require('./transcode')
 // The page's own files: next to the app when packaged (electron-builder extraResources), the build output
 // while developing.
 const WEB = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', '..', 'dist', 'desktop')
+// The packaged app's ffmpeg, for its own platform, is beside the page's files (scripts/package.mjs).
+if (app.isPackaged) transcode.useFfmpeg(path.join(process.resourcesPath, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'))
 
 // The page comes from boschtv://app/, not from file://: a page from files gets rights a browser page has not
 // (Electron's security checklist), and what the app keeps (profiles, history, the catalog) belongs to the
