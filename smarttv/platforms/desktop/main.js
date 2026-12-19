@@ -1,6 +1,7 @@
 // The desktop app (Mac, Windows, Linux): one window showing the same app as the TVs, built for the desktop
 // (`npm run build -- desktop` in smarttv/, into dist/desktop). This file only makes the window and does
-// for the page what a browser page may not do itself (relay.js, keeping the computer awake, quitting).
+// for the page what a browser page may not do itself (relay.js, transcode.js, keeping the computer awake,
+// quitting).
 
 'use strict'
 
@@ -9,6 +10,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const relay = require('./relay')
+const transcode = require('./transcode')
 
 // The page's own files: next to the app when packaged (electron-builder extraResources), the build output
 // while developing.
@@ -104,7 +106,8 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   protocol.handle(SCHEME, serveFile)
-  protocol.handle(relay.SCHEME, relay.handle)
+  // boschtv-relay://fetch/… the provider relay, boschtv-relay://transcode/… film sound made playable.
+  protocol.handle(relay.SCHEME, (request) => (new URL(request.url).host === 'transcode' ? transcode.handle(request) : relay.handle(request)))
   // The usual menus (the Mac's app menu, copy and paste, full screen, zoom stays out: the app scales itself).
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([

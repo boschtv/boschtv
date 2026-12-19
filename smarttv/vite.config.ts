@@ -93,7 +93,7 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5183, allowedHosts },
   preview: { host: '127.0.0.1', port: previewPort, allowedHosts },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'platforms/desktop/*.test.mjs'],
     environment: 'node',
     restoreMocks: true,
     css: { modules: { classNameStrategy: 'non-scoped' } },

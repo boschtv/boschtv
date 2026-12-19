@@ -1,5 +1,5 @@
 import { DESKTOP_KEYS } from '../kit/keys'
-import { MseEngine } from '../player/engine/MseEngine'
+import { TranscodingEngine, type Probe, type Transcoder } from '../player/engine/TranscodingEngine'
 import { directFirst } from './directFirst'
 import type { Platform } from './Platform'
 
@@ -26,6 +26,32 @@ const bridge = (): DesktopBridge | null =>
  */
 export const RELAY = 'boschtv-relay://fetch/?url='
 
+/** The main process's ffmpeg (platforms/desktop/transcode.js): film sound Chromium cannot play, made AAC. */
+const TRANSCODE = 'boschtv-relay://transcode/'
+
+async function askJson<T>(address: string): Promise<T | null> {
+  try {
+    const r = await fetch(address)
+    return r.ok ? ((await r.json()) as T) : null
+  } catch (_ignored) {
+    return null
+  }
+}
+
+export const transcoder: Transcoder = {
+  async probe(url) {
+    const p = await askJson<Probe>(TRANSCODE + 'probe?url=' + encodeURIComponent(url))
+    return p && Array.isArray(p.audio) ? p : null
+  },
+  streamUrl(o) {
+    return TRANSCODE + 'stream?url=' + encodeURIComponent(o.url) + '&start=' + Math.round(o.startMs) + '&audio=' + o.audio + '&id=' + encodeURIComponent(o.id) + (o.hevc ? '&hevc=1' : '')
+  },
+  async startOf(id) {
+    const s = await askJson<{ startMs?: number }>(TRANSCODE + 'start?id=' + encodeURIComponent(id))
+    return s && typeof s.startMs === 'number' ? s.startMs : null
+  },
+}
+
 /** An https server without CORS headers (the free TV guide's): tried directly, through the relay when refused. */
 const aroundBlocked = directFirst({
   direct: (address, init) => fetch(address, init),
@@ -36,7 +62,8 @@ const aroundBlocked = directFirst({
 
 /**
  * The desktop app (Mac, Windows, Linux): this build inside Electron, whose Chromium is a desktop browser, so
- * it plays the way the browser build does (MseEngine). The keyboard is the remote (DESKTOP_KEYS); the mouse
+ * it plays the way the browser build does (MseEngine), and films with Dolby or DTS sound, or more than one
+ * sound track, through the main process's ffmpeg (TranscodingEngine). The keyboard is the remote (DESKTOP_KEYS); the mouse
  * and trackpad work as on LG's pointer remote (kit/focus).
  */
 export const desktop: Platform = {
@@ -91,7 +118,7 @@ export const desktop: Platform = {
   },
 
   createEngine() {
-    return new MseEngine({ resolve: (u) => desktop.url(u) })
+    return new TranscodingEngine({ resolve: (u) => desktop.url(u), transcoder: bridge() !== null ? transcoder : null })
   },
 
   // Later: the main process can serve the phone page as LG's service does.

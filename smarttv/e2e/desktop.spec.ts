@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { wakePointer } from './pointer-helpers'
 import { shots } from './shots'
 
 // The desktop app itself (platforms/desktop): Electron with the desktop build (`npm run build -- desktop`),
@@ -21,8 +22,13 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
     executablePath,
     args: [DIR],
     env: { ...process.env, BOSCHTV_USER_DATA: mkdtempSync(join(tmpdir(), 'boschtv-desktop-')) },
+    // English, as the browser tests: a film with English sound never looks for subtitles online then.
+    locale: 'en-US',
   })
   const page = await app.firstWindow()
+  // And should it look: no OpenSubtitles from a test (an answer, not a refusal, so it does not go round
+  // through the relay either).
+  await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
   await page.setViewportSize({ width: 1280, height: 720 })
   return { app, page }
 }
@@ -64,6 +70,78 @@ test.describe('desktop app', () => {
       expect(await ask(page, api, false)).toMatch(/^refused/)
       expect(await ask(page, api, true)).toBe('status 200')
       expect(await ask(page, 'http://127.0.0.1:1/x', true)).toBe('status 502')
+    } finally {
+      await app.close()
+    }
+  })
+
+  test('plays a film with Dolby sound through ffmpeg: its sound, both sound tracks, exact seeks', async () => {
+    test.setTimeout(120_000)
+    const { app, page } = await launch()
+    try {
+      // The player lab with the platform's engine; "Surround test" (tools/provider/serve.py) has an E-AC-3 5.1 and
+      // an AC-3 track, neither of which Chromium plays itself. Through the provider's redirect, as the catalog.
+      await page.goto('about:blank')
+      await page.goto('boschtv://app/index.html#player-lab', { waitUntil: 'domcontentloaded' })
+      await expect(page.getByTestId('lab-state')).toHaveText('idle', { timeout: 30_000 })
+      await wakePointer(page)
+      const num = async (id: string) => Number(await page.getByTestId(id).textContent())
+      const button = (label: string | RegExp) => page.locator('[data-testid^="lab-btn-"]', { hasText: label })
+      await page.getByTestId('lab-url').fill('http://127.0.0.1:8189/movie/demo/demo/1098.mkv')
+      await button('Open').click()
+      await expect(page.getByTestId('lab-state')).toHaveText('ready', { timeout: 30_000 })
+      await expect.poll(() => num('lab-position'), { timeout: 20_000 }).toBeGreaterThan(1500)
+      const video = page.locator('video').first()
+      const sound = () => video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => v.webkitAudioDecodedByteCount ?? 0)
+      // Sound is decoded (Chromium decodes none of the file's own), the film has its full length.
+      await expect.poll(sound, { timeout: 10_000 }).toBeGreaterThan(0)
+      expect(await num('lab-duration')).toBe(120_000)
+      expect(await video.evaluate((v: HTMLVideoElement) => v.src)).toMatch(/^blob:/)
+      // Both tracks, in their languages, the file's default playing; the other one plays from where it was.
+      await expect(page.getByTestId('lab-audio')).toContainText(/^eng.*selected \| dut/)
+      const before = await num('lab-position')
+      await button('Sound').click()
+      await expect(page.getByTestId('lab-audio')).toContainText(/^eng[^|]*\| dut.*selected$/)
+      await expect(page.getByTestId('lab-state')).toHaveText('ready', { timeout: 20_000 })
+      await expect.poll(() => num('lab-position'), { timeout: 20_000 }).toBeGreaterThan(before + 1000)
+      expect(await num('lab-position')).toBeLessThan(before + 8000)
+      // A seek past what is loaded lands where it was asked (not on the keyframe before it), and plays on.
+      await page.getByTestId('lab-seek').fill('83300')
+      await button('Seek to').click()
+      await expect(page.getByTestId('lab-state')).toHaveText('ready', { timeout: 20_000 })
+      expect(await num('lab-position')).toBeGreaterThanOrEqual(83_300)
+      expect(await num('lab-position')).toBeLessThan(85_000)
+      await expect.poll(() => num('lab-position'), { timeout: 20_000 }).toBeGreaterThan(84_500)
+      await expect.poll(sound, { timeout: 10_000 }).toBeGreaterThan(0)
+      // Back into what is loaded: the element's own seek.
+      await page.getByTestId('lab-seek').fill('84000')
+      await button('Seek to').click()
+      await expect(page.getByTestId('lab-state')).toHaveText('ready', { timeout: 10_000 })
+      expect(await num('lab-position')).toBeGreaterThanOrEqual(84_000)
+      await page.screenshot({ path: SHOTS + 'dolby.png' })
+      await expect(page.getByTestId('lab-error')).toHaveText('none')
+    } finally {
+      await app.close()
+    }
+  })
+
+  test('a Dolby film from the catalog plays with its sound in the film player', async () => {
+    test.setTimeout(120_000)
+    const { app, page } = await launch()
+    try {
+      await bench(page, 'vod?name=Surround')
+      const video = page.locator('video').first()
+      await expect(video).toBeAttached({ timeout: 45_000 })
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(3)
+      expect(await video.evaluate((v: HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) => v.webkitAudioDecodedByteCount ?? 0)).toBeGreaterThan(0)
+      // The two sound tracks in the player's "Subtitles and audio" panel, as on Google TV.
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      await page.screenshot({ path: SHOTS + 'dolby-player.png' })
+      await wakePointer(page)
+      await page.getByLabel('Subtitles and audio').first().click()
+      await page.waitForTimeout(1200)
+      await page.screenshot({ path: SHOTS + 'dolby-panel.png' })
     } finally {
       await app.close()
     }
