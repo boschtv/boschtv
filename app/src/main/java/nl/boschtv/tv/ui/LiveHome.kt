@@ -528,7 +528,10 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().focusRequester(focus).focusRestorer(first).focusGroup()
+                        // A panel or page over the rows that closes leaves nothing focused, and the focus system puts the
+                        // remote back in the rows by itself, before the page does: on the tile it came from, not on the
+                        // first tile. Going there, the rows would scroll up and the tile's row, out of sight, forget it.
+                        modifier = Modifier.fillMaxSize().focusRequester(focus).focusRestorer(if (restoreTo != null) restore else first).focusGroup()
                             // Up to the menu bar with the remote: the rows are left, nothing is put back here.
                             // Left with an arrow key (to the menu bar): not OK, which opens the player and so also takes the focus away.
                             .onFocusChanged { if (!it.hasFocus && keyMoves && System.currentTimeMillis() - keyAt < 700) leftRows = true },
