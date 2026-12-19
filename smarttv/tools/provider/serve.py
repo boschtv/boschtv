@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The provider the smart TV app's tests and workbench log in to: the repository's demo provider
-(tools/demo-provider) plus one generated film, "Subtitle test", that has an English and a Dutch subtitle
-track. With that film the look of subtitles can be put next to the Android app's, line by line
+(tools/demo-provider) plus two generated films: "Subtitle test", that has an English and a Dutch subtitle
+track, and "Surround test", with Dolby sound a desktop browser cannot play (E-AC-3 5.1 and AC-3). ("Dolby" is
+not in its name: the catalog drops that word from titles as a quality tag.) With that film the look of subtitles can be put next to the Android app's, line by line
 (#bench/subtitles?case=l1 ... l7, #bench/vod?name=Subtitle&subs=1).
 
     python3 tools/provider/serve.py          # port 8189, the port the tests expect
@@ -37,6 +38,18 @@ serve.MOVIES.append({
             "line, italic, bold and underlined words, yellow words, a line at the top, and two speakers.",
     "duration_secs": SECONDS, "cast": "", "director": "", "trailer": None, "stream": None,
 })
+# "Surround test": sound a desktop browser does not play (E-AC-3 5.1, and AC-3 as a second track), for the
+# desktop app's software decoding (platforms/desktop/transcode.js). The clock in the picture shows where it is.
+DOLBY = HERE / ".cache" / "dolby-test.mkv"
+DOLBY_PATH = "/testmedia/dolby-test.mkv"
+DOLBY_ID = 1098
+DOLBY_SECONDS = 120
+serve.MOVIES.append({
+    "id": DOLBY_ID, "tmdb": 0, "name": "Surround test", "year": 2026, "licence": "generated test pattern",
+    "categories": ["Test"], "genre": "Test", "rating": 0, "poster": "", "backdrop": "",
+    "plot": "A test pattern with Dolby sound: English E-AC-3 5.1 (a low tone) and Dutch AC-3 stereo (a higher one).",
+    "duration_secs": DOLBY_SECONDS, "cast": "", "director": "", "trailer": None, "stream": None,
+})
 serve.MOVIE_CATS = serve.categories(serve.MOVIES)
 
 
@@ -66,10 +79,34 @@ def make_film():
         print(f"The subtitle test film could not be made ({e}); it is listed but will not play.", flush=True)
 
 
+def make_dolby():
+    """A 720p clock with two Dolby sound tracks: E-AC-3 5.1 (English, 440 Hz) and AC-3 stereo (Dutch, 660 Hz)."""
+    if DOLBY.exists():
+        return
+    DOLBY.parent.mkdir(exist_ok=True)
+    part = DOLBY.with_suffix(".part.mkv")
+    command = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", f"testsrc=size=1280x720:rate=25:duration={DOLBY_SECONDS}",
+        "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:duration={DOLBY_SECONDS}",
+        "-f", "lavfi", "-i", f"sine=frequency=660:sample_rate=48000:duration={DOLBY_SECONDS}",
+        "-map", "0:v", "-map", "1:a", "-map", "2:a",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "50",
+        "-c:a:0", "eac3", "-ac:a:0", "6", "-b:a:0", "192k", "-metadata:s:a:0", "language=eng", "-metadata:s:a:0", "title=English 5.1",
+        "-c:a:1", "ac3", "-ac:a:1", "2", "-b:a:1", "96k", "-metadata:s:a:1", "language=dut", "-metadata:s:a:1", "title=Nederlands",
+        str(part),
+    ]
+    try:
+        subprocess.run(command, check=True)
+        part.rename(DOLBY)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"The surround test film could not be made ({e}); it is listed but will not play.", flush=True)
+
+
 def send_file(h, path, content_type):
     """The file, or the part of it a Range header asks for: a player seeks with those."""
     if not path.exists():
-        h.send_error(404, "The subtitle test film was not made (ffmpeg missing?).")
+        h.send_error(404, "The test film was not made (ffmpeg missing?).")
         return
     size = path.stat().st_size
     start, end, status = 0, size - 1, 200
@@ -112,10 +149,13 @@ def do_GET(self):
     parts = url.path.strip("/").split("/")
     if url.path == FILM_PATH:
         return send_file(self, FILM, "video/x-matroska")
-    # /movie/<user>/<password>/1099.mkv: the film's address in the catalog.
-    if parts[0] == "movie" and len(parts) == 4 and parts[3].rsplit(".", 1)[0] == str(ID):
+    if url.path == DOLBY_PATH:
+        return send_file(self, DOLBY, "video/x-matroska")
+    # /movie/<user>/<password>/1099.mkv: a test film's address in the catalog.
+    films = {str(ID): FILM_PATH, str(DOLBY_ID): DOLBY_PATH}
+    if parts[0] == "movie" and len(parts) == 4 and parts[3].rsplit(".", 1)[0] in films:
         self.send_response(302)
-        self.send_header("Location", f"http://{self.headers.get('Host')}{FILM_PATH}")
+        self.send_header("Location", f"http://{self.headers.get('Host')}{films[parts[3].rsplit('.', 1)[0]]}")
         self.end_headers()
         return None
     return _get(self)
@@ -128,5 +168,6 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8189
     serve.media.ensure(serve.channels.CHANNELS)
     make_film()
-    print(f"Demo provider with the subtitle test film on port {port}.", flush=True)
+    make_dolby()
+    print(f"Demo provider with the subtitle and surround test films on port {port}.", flush=True)
     ThreadingHTTPServer(("", port), serve.Handler).serve_forever()
