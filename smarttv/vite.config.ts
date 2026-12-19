@@ -25,7 +25,7 @@ function properties(path: string): Record<string, string> {
   return out
 }
 
-const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa']
+const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa', 'desktop']
 const platform = process.env.PLATFORM ?? 'web'
 if (!PLATFORMS.includes(platform)) throw new Error(`PLATFORM must be one of ${PLATFORMS.join(', ')}, not "${platform}"`)
 
