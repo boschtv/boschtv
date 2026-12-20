@@ -111,6 +111,20 @@ test.describe('desktop app', () => {
       await page.waitForTimeout(800)
       const rows = await page.locator('[data-testid="home-rows"] [data-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
       expect(rows.indexOf(await focusedRow())).toBe(rows.indexOf(row) + 1)
+      // The arrow at the end of a row: one tile along for each click, as the arrow keys.
+      const rowKeys = () => page.locator('[data-row]:has([data-focused]) [data-key]').evaluateAll((els) => els.map((el) => el.getAttribute('data-key')))
+      const along = await rowKeys()
+      const at = along.indexOf(await focusedKey())
+      await wakePointer(page)
+      const sel = (await page.locator('[data-focused]').boundingBox())!
+      await page.mouse.move(sel.x + sel.width / 2, sel.y + sel.height / 2, { steps: 4 })
+      const arrow = page.locator('[data-row]:has([data-focused]) [data-arrow="on"]')
+      await arrow.click()
+      await expect.poll(focusedKey).toBe(along[at + 1])
+      await arrow.click()
+      await expect.poll(focusedKey).toBe(along[at + 2])
+      await page.locator('[data-row]:has([data-focused]) [data-arrow="back"]').click()
+      await expect.poll(focusedKey).toBe(along[at + 1])
       // A click on a tile opens it at once.
       await page.mouse.move(box.x + 30, box.y + 30, { steps: 3 })
       const tile = page.locator('[data-row]:has([data-focused]) [data-key]').nth(1)

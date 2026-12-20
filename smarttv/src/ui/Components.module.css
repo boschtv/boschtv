@@ -797,8 +797,8 @@
   opacity: 1;
 }
 
-/* A row's page arrows (Rows.tsx PageArrows): only for the pointer, over the row it is on. */
-.pageArrow {
+/* A row's arrows (Rows.tsx RowArrows): only for the pointer, over the row it is on. */
+.rowArrow {
   position: absolute;
   z-index: 4;
   width: 44dp;
@@ -817,24 +817,24 @@
   transition: opacity 120ms, background-color 120ms;
 }
 
-.pageBack {
+.arrowBack {
   left: 2dp;
 }
 
-.pageOn {
+.arrowOn {
   right: 2dp;
 }
 
-.ringRow:hover .pageArrow {
+.ringRow:hover .rowArrow {
   opacity: 1;
   pointer-events: auto;
 }
 
-.pageArrow:hover {
+.rowArrow:hover {
   background: rgba(40, 42, 80, 0.92);
 }
 
-:global(html[data-pointer='off']) .pageArrow {
+:global(html[data-pointer='off']) .rowArrow {
   display: none;
 }
 

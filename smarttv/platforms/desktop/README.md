@@ -11,8 +11,8 @@ and a trackpad work as on a computer (`focusEngine.mouse = 'computer'`, set in `
 - The wheel steps like the arrow keys: one row for each swipe of a trackpad or each notch of a wheel,
   however far the swipe goes (`WheelSteps` per swipe, `src/kit/focus/react.tsx`). The selection keeps its
   fixed place, and the rows move under it.
-- A row under the pointer shows an arrow at each end. A click turns the row a page, with the remote's own
-  steps, and the page around it holds still (`PageArrows` in `src/ui/components/Rows.tsx`).
+- A row under the pointer shows an arrow at each end. A click moves one tile along, exactly as the left and
+  right arrow keys, and the page around it holds still (`RowArrows` in `src/ui/components/Rows.tsx`).
 - A right click is holding OK (a tile's menu). The mouse's back button is Back, as Esc is.
 - In a film or on a channel, moving the mouse brings the controls; a click on the picture pauses or plays;
   a double click fills the screen or gives it back (`src/player/mouse.ts`).

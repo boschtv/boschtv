@@ -466,7 +466,7 @@ export class FocusEngine {
    */
   /**
    * Where a key from the remote comes in: the screen in front first, then [dispatchKey]. [byPointer]: pressed
-   * for the pointer by one of its own controls (a row's page arrows, a mouse's back button), so the pointer
+   * for the pointer by one of its own controls (a row's arrows, a mouse's back button), so the pointer
    * stays awake.
    */
   handleKey(e: KeyEvent, byPointer = false): boolean {
@@ -573,7 +573,7 @@ export class FocusEngine {
    */
   byPointer = false
   /**
-   * Set while one of the pointer's own controls walks a row by the remote's steps (a row's page arrows):
+   * Set while one of the pointer's own controls steps a row with the remote's buttons (a row's arrows):
    * that row slides as with the remote, and every list around it leaves its scroll alone, as for the
    * pointer, so the row stays under it.
    */

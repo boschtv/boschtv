@@ -426,31 +426,26 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
             </LazyRow>
           </div>
         </WithPivot>
-        <PageArrows ring={ring} list={list} count={count} tileW={tileW} top={ROW_PAD_TOP} tileH={tileH} />
+        <RowArrows ring={ring} count={count} top={ROW_PAD_TOP} tileH={tileH} />
       </RingRow>
     </div>
   )
 })
 
-/** How many tiles a row [viewport] dp wide shows at once: the page a row's arrow turns. */
-export function tilesInView(viewport: number, tileW: number): number {
-  return Math.max(1, Math.floor((viewport - EDGE) / (tileW + TILE_GAP)))
-}
-
 /**
- * With a mouse (the desktop app, LG's pointer remote): the row under the pointer has an arrow at each end that
- * turns it a page, by the remote's own left and right steps, so the row moves exactly as with the remote. Only
- * where the row goes on that way, and only while the pointer is in use (put away with it, global.css).
+ * With a mouse (the desktop app, LG's pointer remote): the row under the pointer has an arrow at each end. A
+ * click is one press of the remote's left or right button on that row: the selection goes one tile along and
+ * the row moves exactly as with the arrow keys. Only where the selection can go that way, and only while the
+ * pointer is in use (put away with it, global.css).
  */
-export function PageArrows(p: { ring: RingRowState; list: LazyListState; count: number; tileW: number; top: number; tileH: number }): JSX.Element {
+export function RowArrows(p: { ring: RingRowState; count: number; top: number; tileH: number }): JSX.Element {
   const anchor = useRef<HTMLSpanElement | null>(null)
   const [sides, setSides] = useState({ left: false, right: false })
   const latest = useLatest(p)
   const read = useCallback(() => {
     const q = latest.current
-    const first = q.list.firstVisibleItemIndex
-    const left = first > 0
-    const right = first + tilesInView(q.ring.viewport, q.tileW) < q.count
+    const left = q.ring.pos > 0
+    const right = q.ring.pos < q.count - 1
     setSides((s) => (s.left === left && s.right === right ? s : { left, right }))
   }, [latest])
   // Read when the pointer comes over the row: the row may have moved with the remote meanwhile.
@@ -464,14 +459,11 @@ export function PageArrows(p: { ring: RingRowState; list: LazyListState; count: 
       box.removeEventListener('mousemove', read)
     }
   }, [read])
-  const turn = (forward: boolean) => {
-    const q = latest.current
-    const s = q.ring
-    const first = q.list.firstVisibleItemIndex
-    const seen = tilesInView(s.viewport, q.tileW)
-    // On: the first tile past the right edge comes to the front. Back: the page before the first tile.
-    const target = forward ? Math.min(q.count - 1, first + seen) : Math.max(0, first - seen)
+  const step = (forward: boolean) => {
+    const s = latest.current.ring
+    // The page around the row holds still, so the row stays under the pointer.
     const box = anchor.current?.parentElement ?? null
+    // From another row: first onto this row's tile, as the up and down buttons would land.
     if (!s.focused) {
       focusEngine.scrollsOnlyIn = box
       try {
@@ -480,28 +472,19 @@ export function PageArrows(p: { ring: RingRowState; list: LazyListState; count: 
         focusEngine.scrollsOnlyIn = null
       }
     }
-    if (!s.focused) return
-    let steps = Math.abs(target - s.pos)
-    const key = target > s.pos ? Key.DPAD_RIGHT : Key.DPAD_LEFT
-    // One step a frame: the row draws the tiles it comes to as it goes, as under a held arrow button. The
-    // page around the row holds still, so the row stays under the pointer.
-    const step = () => {
-      if (steps-- <= 0 || !s.focused) return read()
-      pressForPointer(key, box)
-      requestAnimationFrame(step)
-    }
-    step()
+    if (s.focused) pressForPointer(forward ? Key.DPAD_RIGHT : Key.DPAD_LEFT, box)
+    requestAnimationFrame(read)
   }
   const mid = { top: (p.top + p.tileH / 2) * DP + 'px' }
   return (
     <span ref={anchor}>
       {sides.left && (
-        <div className={css.pageArrow + ' ' + css.pageBack} style={mid} data-page="back" onClick={() => turn(false)}>
+        <div className={css.rowArrow + ' ' + css.arrowBack} style={mid} data-arrow="back" onClick={() => step(false)}>
           <SymIcon sym="ExpandMore" size={30} style={{ transform: 'rotate(90deg)' }} />
         </div>
       )}
       {sides.right && (
-        <div className={css.pageArrow + ' ' + css.pageOn} style={mid} data-page="on" onClick={() => turn(true)}>
+        <div className={css.rowArrow + ' ' + css.arrowOn} style={mid} data-arrow="on" onClick={() => step(true)}>
           <SymIcon sym="ExpandMore" size={30} style={{ transform: 'rotate(-90deg)' }} />
         </div>
       )}

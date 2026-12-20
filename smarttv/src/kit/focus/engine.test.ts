@@ -920,7 +920,7 @@ describe('pointer (Magic Remote)', () => {
     expect(engine.pointerAwake).toBe(false)
   })
 
-  it('holdsScroll: lists hold still for the pointer, and outside the one list a page arrow walks', () => {
+  it('holdsScroll: lists hold still for the pointer, and outside the one list the arrow of a row steps', () => {
     // Stand-ins for a page's elements: the page holds the row, the row holds its list.
     type Box = { inside: Box | null; contains(other: Box): boolean }
     const box = (inside: Box | null): Box => ({

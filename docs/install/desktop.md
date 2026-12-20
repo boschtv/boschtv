@@ -86,7 +86,7 @@ The mouse works as you would expect, and the keyboard works like the TV remote:
 | --- | --- | --- |
 | Select and open, OK | click | arrow keys, Enter |
 | Next or previous row | scroll wheel or swipe: one row each time | up and down arrows |
-| Along a row, a page at a time | the arrow at the end of the row | |
+| Along a row, one tile at a time | the arrow at the end of the row | left and right arrows |
 | Menu of a film or series (My List and more) | right click | hold Enter |
 | Back | the back button on the side of the mouse | Esc or Backspace |
 | Show the controls of a film or channel | move the mouse | any arrow key |

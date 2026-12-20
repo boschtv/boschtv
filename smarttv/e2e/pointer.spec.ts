@@ -143,7 +143,7 @@ const arrowHidden = (page: Page) => page.evaluate(() => document.documentElement
 test('after an arrow button the mouse sleeps: the page sliding under it and a trembling hand change nothing', async ({ page }) => {
   await open(page)
   // The hand brings the mouse over the rows and leaves it there (on a tile fully on screen: the half one at
-  // the right edge lies under the row's page arrow).
+  // the right edge lies under the row's arrow).
   const pointed = await pointAt(page, 3)
   const rest = (await top10(page, 3).boundingBox())!
   const x = rest.x + rest.width / 2
@@ -256,32 +256,30 @@ const shown = (page: Page, row: string) =>
       .map((el) => el.getAttribute('data-key'))
   }, row)
 
-test('a row under the pointer has page arrows: on turns it a page, back turns it back, and the pointer stays', async ({ page }) => {
+test('a row under the pointer has an arrow at each end: each click is one tile along, as the arrow buttons, and the pointer stays', async ({ page }) => {
   await open(page)
   await wakePointer(page)
   // The Top 10: on screen, and longer than the screen.
   const row = 'row-top10-movies'
-  const tiles = page.locator(`[data-testid="${row}"] [data-key]`)
-  const box = (await tiles.nth(1).boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
-  const on = page.locator(`[data-testid="${row}"] [data-page="on"]`)
-  const back = page.locator(`[data-testid="${row}"] [data-page="back"]`)
+  const keys = await page.locator(`[data-testid="${row}"] [data-key]`).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')))
+  await pointAt(page, 0)
+  const on = page.locator(`[data-testid="${row}"] [data-arrow="on"]`)
+  const back = page.locator(`[data-testid="${row}"] [data-arrow="back"]`)
   // At its start the row only goes on.
   await expect(on).toBeVisible()
   await expect(back).toHaveCount(0)
-  const first = await shown(page, row!)
   await on.click()
-  // The first tile past the right edge is selected and comes to the front; what was on screen has gone left.
-  await expect.poll(async () => first.indexOf(await focusedKey(page)), { timeout: 5_000 }).toBe(-1)
-  await page.waitForTimeout(400)
-  const second = await shown(page, row!)
-  expect(second).toContain(await focusedKey(page))
-  expect(second.filter((k) => first.indexOf(k) >= 0).length).toBeLessThanOrEqual(1)
+  await expect.poll(() => focusedKey(page)).toBe(keys[1])
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-pointer'))).toBeNull()
   await expect(back).toBeVisible()
+  await on.click()
+  await on.click()
+  await expect.poll(() => focusedKey(page)).toBe(keys[3])
   await back.click()
-  await page.waitForTimeout(500)
-  expect(first).toContain(await focusedKey(page))
+  await expect.poll(() => focusedKey(page)).toBe(keys[2])
+  await back.click()
+  await back.click()
+  await expect.poll(() => focusedKey(page)).toBe(keys[0])
   await expect(back).toHaveCount(0)
   expect(await scrolled(page)).toEqual([])
 })
