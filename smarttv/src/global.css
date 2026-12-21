@@ -105,6 +105,18 @@ html[data-pointer='off'] * {
   cursor: none !important;
 }
 
+/* A computer's mouse (the desktop app) selects on a click, not on passing over: what it is over lights up
+   a little, so you see what a click would press (kit/focus/engine.ts, mouse). */
+[data-hover] {
+  cursor: pointer;
+}
+[data-hover]:not([data-focused]) {
+  filter: brightness(1.25);
+}
+html[data-pointer='off'] [data-hover] {
+  filter: none;
+}
+
 /* Bold pieces of a subtitle line. */
 b,
 strong {

@@ -32,6 +32,7 @@ import { Lines } from '../kit/Lines'
 import { distinct, distinctBy } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { Cancel, type FocusRequester } from '../kit/focus/engine'
+import { playerMouse } from './mouse'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow } from '../kit/hooks'
 import { Image } from '../kit/Image'
@@ -361,6 +362,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         player={player}
         ui={ui}
         onToggle={() => this.toggle()}
+        onPointer={() => this.pointerShows()}
         onRestart={() => this.restart()}
         onNext={() => this.playNext()}
         onSeek={(it) => this.scrub(it > 0, 0)}
@@ -1348,6 +1350,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.ui.touched = Date.now()
   }
 
+  /** A computer's mouse moved over the film (player/mouse.ts): the controls come, as at a key. */
+  private pointerShows(): void {
+    if (this.ui.stillWatching.value || this.ui.panelOpen) return
+    this.unattended = 0
+    this.show()
+  }
+
   /**
    * Skipping, the way streaming apps do it: the bar and the clock move instantly and speed up the longer
    * you keep going; the stream is only asked to jump once, shortly after the last press (or on OK).
@@ -1782,6 +1791,8 @@ function VodScreen(p: {
   player: Engine
   ui: VodUi
   onToggle: () => void
+  /** A computer's mouse moved over the film. */
+  onPointer: () => void
   onRestart: () => void
   onNext: () => void
   onSeek: (step: number) => void
@@ -1816,7 +1827,16 @@ function VodScreen(p: {
     return () => clearTimeout(timer)
   }, [playing, ui])
   return (
-    <div className={css.screen} data-testid="vod-player">
+    <div
+      className={css.screen}
+      data-testid="vod-player"
+      {...playerMouse(visible || tracksOpen || speedOpen || stillWatching, {
+        moved: p.onPointer,
+        clicked: () => {
+          if (!tracksOpen && !speedOpen && !stillWatching) p.onToggle()
+        },
+      })}
+    >
       <VideoSurface engine={player} className={css.fill} testId="vod-video" />
       <Subtitles player={player} online={onlineOn ? online : null} offsetMs={subOffset} className={css.fill} />
       {/* Until the first picture: the title's own picture, dimmed, so pressing Play does not cut to black. */}

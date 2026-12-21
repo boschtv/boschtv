@@ -464,10 +464,14 @@ export class FocusEngine {
    * focused tile outwards, then what a key does by itself: arrows move, OK clicks, Back goes back.
    * Returns whether anything took it.
    */
-  /** Where a key from the remote comes in: the screen in front first, then [dispatchKey]. */
-  handleKey(e: KeyEvent): boolean {
+  /**
+   * Where a key from the remote comes in: the screen in front first, then [dispatchKey]. [byPointer]: pressed
+   * for the pointer by one of its own controls (a row's arrows, a mouse's back button), so the pointer
+   * stays awake.
+   */
+  handleKey(e: KeyEvent, byPointer = false): boolean {
     this.settle()
-    if (e.action === 'down') this.pointerRests()
+    if (e.action === 'down' && !byPointer) this.pointerRests()
     return this.interceptKey ? this.interceptKey(e) : this.dispatchKey(e)
   }
 
@@ -552,11 +556,35 @@ export class FocusEngine {
   // ---- pointer (LG's pointer remote, a mouse, a trackpad) ---------------------------------------
 
   /**
+   * Which pointer this is. 'tv': a TV remote's (LG's), which selects whatever it comes over, as the TV's
+   * own menus do. 'computer': a mouse or trackpad (the desktop app). Coming over something only lights it
+   * up (the `data-hover` attribute, global.css); a click selects it and presses it at once. So the
+   * selection, and the big title and the page that follow it, move only on a click, a key or the wheel,
+   * never because the mouse happens to pass over a row.
+   */
+  mouse: 'tv' | 'computer' = 'tv'
+  /** What a computer's mouse is over and lights up. */
+  private hovered: FocusNode | null = null
+
+  /**
    * True while a move that the pointer caused is being announced ([onMove]). A list leaves its scroll
    * alone then. If it slid the tile to its usual place, another tile would come to lie under the
    * resting pointer, take focus and slide too, and the row would run off by itself.
    */
   byPointer = false
+  /**
+   * Set while one of the pointer's own controls steps a row with the remote's buttons (a row's arrows):
+   * that row slides as with the remote, and every list around it leaves its scroll alone, as for the
+   * pointer, so the row stays under it.
+   */
+  scrollsOnlyIn: Element | null = null
+
+  /** Whether the list at [el] leaves its scroll alone for the move being announced. */
+  holdsScroll(el: Element | null): boolean {
+    if (this.byPointer) return true
+    const only = this.scrollsOnlyIn
+    return only !== null && (el === null || !only.contains(el))
+  }
   /** Where the pointer last was, over anything. Not known until it first moves. */
   private pointerX = NaN
   private pointerY = NaN
@@ -583,12 +611,16 @@ export class FocusEngine {
     this.pointerX = this.pointerY = this.restX = this.restY = NaN
     this.asleep = true
     this.byPointer = false
+    this.scrollsOnlyIn = null
+    this.mouse = 'tv'
+    this.hovered = null
   }
 
   /** A button of the remote was pressed: the pointer rests from now, where it lies. */
   private pointerRests(): void {
     this.restX = this.pointerX
     this.restY = this.pointerY
+    this.hover(null)
     if (this.asleep) return
     this.asleep = true
     this.onPointerAwake?.(false)
@@ -630,7 +662,21 @@ export class FocusEngine {
 
   /** The pointer is over [node], at this place on the screen. Counts only as [pointerTo] says. */
   pointerAt(node: FocusNode, x: number, y: number): void {
-    if (this.pointerTo(x, y)) this.pointerEnter(node)
+    if (!this.pointerTo(x, y)) return
+    if (this.mouse === 'computer') this.hover(node.canFocus && this.reachable(node) ? node : null)
+    else this.pointerEnter(node)
+  }
+
+  /** The pointer went off [node]: a computer's mouse no longer lights it up. */
+  pointerLeft(node: FocusNode): void {
+    if (this.hovered === node) this.hover(null)
+  }
+
+  private hover(node: FocusNode | null): void {
+    if (this.hovered === node) return
+    this.hovered?.element?.removeAttribute('data-hover')
+    this.hovered = node
+    node?.element?.setAttribute('data-hover', '')
   }
 
   /** The pointer came over [node]: it takes focus when the screen it is on is the one in front. */
@@ -653,6 +699,19 @@ export class FocusEngine {
     this.pointerWakes()
     if (this.active !== node) this.pointerEnter(node)
     if (!slept && this.active === node) node.onClick?.()
+  }
+
+  /**
+   * A right click on [node]: what holding OK on it does (a tile's menu). Like a click, the first one after
+   * the remote was used only brings the pointer back. False when [node] has no long press.
+   */
+  pointerLongClick(node: FocusNode): boolean {
+    const slept = this.asleep
+    this.pointerWakes()
+    if (this.active !== node) this.pointerEnter(node)
+    if (slept || this.active !== node || !node.onLongClick) return false
+    node.onLongClick()
+    return true
   }
 }
 

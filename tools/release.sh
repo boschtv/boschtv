@@ -18,7 +18,9 @@
 #
 # The same release carries the app for the other TVs (smarttv/, one shared app), built from the same
 # version: boschtv-lg.ipk, boschtv-samsung.wgt (not signed: a Samsung TV takes only what its owner signed
-# for it) and boschtv-vidaa.zip. Their names never change, so
+# for it) and boschtv-vidaa.zip, and the desktop app (smarttv/platforms/desktop): boschtv-mac-apple-silicon.dmg,
+# boschtv-mac-intel.dmg, boschtv-windows.exe, boschtv-linux.AppImage and boschtv-linux.deb. Their names never
+# change, so
 #   https://github.com/<repo>/releases/latest/download/boschtv-lg.ipk
 # is always the newest one; docs/install/ links to them.
 # It also writes docs/install/lg.json, the app list LG's Homebrew Channel reads (tools/lg-homebrew.py). They need Node.js and, for the fonts, Python with
@@ -80,25 +82,27 @@ echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/
 
 # The other TVs. Checked like the Android app is (its unit tests ran above), then one package per TV.
 TVS=()
+DESKTOP=(boschtv-mac-apple-silicon.dmg boschtv-mac-intel.dmg boschtv-windows.exe boschtv-linux.AppImage boschtv-linux.deb)
 rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
+for f in "${DESKTOP[@]}"; do rm -f "dist/$f"; done
 if [ -z "$ONLY" ]; then
-    echo "Building the LG, Samsung and VIDAA packages…"
+    echo "Building the LG, Samsung, VIDAA and desktop packages…"
     # Node on a Mac does not always know the system's certificates; npm then cannot download anything.
     if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f /etc/ssl/cert.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem; fi
-    for d in smarttv smarttv/platforms/webos smarttv/platforms/vidaa; do
+    for d in smarttv smarttv/platforms/webos smarttv/platforms/vidaa smarttv/platforms/desktop; do
         # What is installed has to be what the lock file says; installing again only when it is not.
         [ "$d/node_modules/.package-lock.json" -nt "$d/package-lock.json" ] || (cd "$d" && npm ci --no-audit --no-fund)
     done
     # The old-TV check comes last: it then reads the built code too.
     (cd smarttv && npm run gen && npm run typecheck && npm test && npm run package -- release && npm run lint)
-    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
+    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip "${DESKTOP[@]}"; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
     # The list LG's Homebrew Channel reads (docs/install/lg.md): commit docs/install/lg.json with
     # version.properties, then TVs that added the list offer this version.
     python3 tools/lg-homebrew.py "$NAME" dist/boschtv-lg.ipk "$REPO"
     TVS+=("dist/boschtv-lg.manifest.json")
     echo "dist/ ready: $(for f in "${TVS[@]}"; do printf '%s (%s) ' "${f#dist/}" "$(du -h "$f" | cut -f1)"; done)"
 else
-    echo "Leaving the LG, Samsung and VIDAA packages out of this release (--android-only)."
+    echo "Leaving the LG, Samsung, VIDAA and desktop packages out of this release (--android-only)."
 fi
 
 if [ "$DRY" = "--dry-run" ]; then echo "Dry run: nothing published."; exit 0; fi
@@ -106,11 +110,14 @@ if [ "$DRY" = "--dry-run" ]; then echo "Dry run: nothing published."; exit 0; fi
 BODY="${NOTES:-BoschTV $NAME}"
 if [ -z "$ONLY" ]; then BODY="$BODY
 
-**Which file is for which TV** ([how to install](https://github.com/$REPO/blob/main/docs/install/README.md))
+**Which file is for which device** ([how to install](https://github.com/$REPO/blob/main/docs/install/README.md))
 - Google TV, Android TV: \`boschtv.apk\`
 - LG (webOS): \`boschtv-lg.ipk\`
 - Samsung (Tizen): \`boschtv-samsung.wgt\`, to sign for your own TV before installing
 - Hisense and other VIDAA TVs: \`boschtv-vidaa.zip\`
+- Mac: \`boschtv-mac-apple-silicon.dmg\` (M chip) or \`boschtv-mac-intel.dmg\`
+- Windows: \`boschtv-windows.exe\`
+- Linux: \`boschtv-linux.AppImage\`, or \`boschtv-linux.deb\` for Debian and Ubuntu
 
 The other files are for the app's own updates."; fi
 gh release create "v$NAME" dist/boschtv.apk dist/boschtv-*.dm dist/update.json ${TVS[@]+"${TVS[@]}"} --repo "$REPO" --title "BoschTV $NAME" --notes "$BODY"

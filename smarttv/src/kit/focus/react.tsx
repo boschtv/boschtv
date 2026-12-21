@@ -154,7 +154,9 @@ export function Focusable(props: FocusableProps): JSX.Element {
       ref={setElement}
       onMouseEnter={(e) => focusEngine.pointerAt(node, e.screenX, e.screenY)}
       onMouseMove={(e) => focusEngine.pointerAt(node, e.screenX, e.screenY)}
-      onClick={() => focusEngine.pointerClick(node)}
+      onMouseLeave={() => focusEngine.pointerLeft(node)}
+      onClick={(e) => click(e, node)}
+      onContextMenu={(e) => rightClick(e, node)}
     >
       {content}
     </div>
@@ -238,7 +240,17 @@ export function useFocusable(options: { focus?: FocusProps; onClick?: () => void
     [node],
   )
   const at = (e: { screenX: number; screenY: number }) => focusEngine.pointerAt(node, e.screenX, e.screenY)
-  return { node, ref, pointer: { onMouseEnter: at, onMouseMove: at, onClick: () => focusEngine.pointerClick(node) } }
+  return {
+    node,
+    ref,
+    pointer: {
+      onMouseEnter: at,
+      onMouseMove: at,
+      onMouseLeave: () => focusEngine.pointerLeft(node),
+      onClick: (e: { preventDefault(): void }) => click(e, node),
+      onContextMenu: (e: { preventDefault(): void }) => rightClick(e, node),
+    },
+  }
 }
 
 /**
@@ -351,6 +363,16 @@ const WHEEL_ROW_MS = 150
 const WHEEL_PAGE_MS = 220
 /** A pause this long ends a turn of the wheel: what was left over of it does not count for the next. */
 const WHEEL_REST_MS = 250
+/**
+ * One step per swipe (a computer): a pause this long ends a swipe. A trackpad sends a move every few
+ * milliseconds while the fingers move and, after they leave, its run-out (ever smaller moves) without a
+ * pause, so a whole swipe is one stream.
+ */
+const SWIPE_REST_MS = 160
+/** How far a swipe has to go before it steps: one line, a notch of a Mac's mouse wheel. */
+const SWIPE_STEP_PX = 40
+/** The soonest a new push during a swipe's run-out steps again. */
+const SWIPE_AGAIN_MS = 300
 
 /**
  * The wheel of a mouse, a trackpad or LG's pointer remote, as steps of the remote: down and up go from
@@ -363,6 +385,18 @@ export class WheelSteps {
   private sign = 0
   private last = -Infinity
   private stepped = -Infinity
+  /** Per swipe: this swipe has had its step. */
+  private spent = false
+  /** Per swipe: the largest move of the swipe, and the smallest since its step. */
+  private high = 0
+  private low = Infinity
+
+  /**
+   * [perSwipe] (the desktop app): one step for each swipe of a trackpad or each turn of a wheel, however
+   * far it goes, as a computer's page scrolls by one row per flick. Otherwise the steps keep coming
+   * while the wheel turns, at the pace of a held arrow button (a TV's pointer remote).
+   */
+  constructor(private readonly perSwipe = false) {}
 
   /** The arrow to press for this turn of the wheel at time [t] (ms), or null when it is not a step yet. */
   turn(deltaX: number, deltaY: number, deltaMode: number, t: number): Key | null {
@@ -374,6 +408,7 @@ export class WheelSteps {
     const axis = vertical ? 'y' : 'x'
     const sign = px > 0 ? 1 : -1
     const turnedBack = axis === this.axis && sign !== this.sign
+    if (this.perSwipe) return this.swipe(vertical, px, turnedBack || axis !== this.axis || t - this.last > SWIPE_REST_MS, axis, sign, t)
     if (turnedBack || axis !== this.axis || t - this.last > WHEEL_REST_MS) this.sum = 0
     // Turning the wheel back is a new wish, not the run-out of the last one: it steps at once.
     if (turnedBack) this.stepped = -Infinity
@@ -385,12 +420,75 @@ export class WheelSteps {
     if (t - this.stepped < (vertical ? WHEEL_PAGE_MS : WHEEL_ROW_MS)) return null
     this.sum = 0
     this.stepped = t
-    if (vertical) return px > 0 ? Key.DPAD_DOWN : Key.DPAD_UP
-    return px > 0 ? Key.DPAD_RIGHT : Key.DPAD_LEFT
+    return arrow(vertical, px)
+  }
+
+  private swipe(vertical: boolean, px: number, fresh: boolean, axis: string, sign: number, t: number): Key | null {
+    this.axis = axis
+    this.sign = sign
+    this.last = t
+    const size = Math.abs(px)
+    if (fresh) {
+      this.sum = 0
+      this.spent = false
+      this.high = 0
+    }
+    this.high = Math.max(this.high, size)
+    if (this.spent) {
+      // The run-out of a swipe that has stepped never steps again. A new push during it does: moves that
+      // grow back to half the swipe's strength after they had died down to a third of it.
+      this.low = Math.min(this.low, size)
+      const pushed = this.low <= this.high / 3 && size >= this.high / 2 && size >= 3 * this.low
+      if (!pushed || t - this.stepped < SWIPE_AGAIN_MS) return null
+      this.spent = false
+      this.sum = 0
+    }
+    this.sum += size
+    if (this.sum < SWIPE_STEP_PX) return null
+    this.spent = true
+    this.low = Infinity
+    this.stepped = t
+    return arrow(vertical, px)
   }
 }
 
-const ARROW_CODES: { [key: string]: number } = { [Key.DPAD_LEFT]: 37, [Key.DPAD_UP]: 38, [Key.DPAD_RIGHT]: 39, [Key.DPAD_DOWN]: 40 }
+function arrow(vertical: boolean, px: number): Key {
+  if (vertical) return px > 0 ? Key.DPAD_DOWN : Key.DPAD_UP
+  return px > 0 ? Key.DPAD_RIGHT : Key.DPAD_LEFT
+}
+
+const ARROW_CODES: { [key: string]: number } = { [Key.DPAD_LEFT]: 37, [Key.DPAD_UP]: 38, [Key.DPAD_RIGHT]: 39, [Key.DPAD_DOWN]: 40, [Key.BACK]: 27 }
+
+/**
+ * A click on something that takes focus. Marked as taken (defaultPrevented), so what lies around it can
+ * tell a click on one of its buttons from a click on itself (a player: a click on the picture pauses).
+ */
+function click(e: { preventDefault(): void }, node: FocusNode): void {
+  e.preventDefault()
+  focusEngine.pointerClick(node)
+}
+
+/** A right click: holding OK (a tile's menu); the browser's own menu never shows over a tile. */
+function rightClick(e: { preventDefault(): void }, node: FocusNode): void {
+  e.preventDefault()
+  focusEngine.pointerLongClick(node)
+}
+
+/**
+ * [key] pressed once for the pointer by one of its own controls: as the remote's, with the pointer staying
+ * awake. [within]: only the lists inside it may scroll (FocusEngine.scrollsOnlyIn).
+ */
+export function pressForPointer(key: Key, within: Element | null = null): boolean {
+  const press = { key, repeatCount: 0, eventTime: now(), keyCode: ARROW_CODES[key] ?? 0, native: null }
+  focusEngine.scrollsOnlyIn = within
+  try {
+    const took = focusEngine.handleKey({ ...press, action: 'down' }, true)
+    focusEngine.handleKey({ ...press, action: 'up' }, true)
+    return took
+  } finally {
+    focusEngine.scrollsOnlyIn = null
+  }
+}
 
 /**
  * Put once around the whole app: feeds the remote's keys into the focus engine.
@@ -418,7 +516,7 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
       tracker.reset()
       focusEngine.resetKeys()
     }
-    const wheel = new WheelSteps()
+    const wheel = new WheelSteps(focusEngine.mouse === 'computer')
     const onWheel = (e: WheelEvent) => {
       if (typing()) return
       // The page itself never scrolls: the app moves its own lists.
@@ -428,6 +526,12 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
       const press = { key, repeatCount: 0, eventTime: now(), keyCode: ARROW_CODES[key], native: null }
       focusEngine.handleKey({ ...press, action: 'down' })
       focusEngine.handleKey({ ...press, action: 'up' })
+    }
+    // A mouse's back button (the fourth) is Back, as Esc is.
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button !== 3) return
+      e.preventDefault()
+      pressForPointer(Key.BACK)
     }
     // Every movement of the pointer, so the engine knows where it lies also when it is over nothing that
     // takes focus. Not in the capture phase: a tile under the pointer has to hear of the movement first.
@@ -445,12 +549,14 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
     window.addEventListener('blur', onBlur)
     window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('mousemove', onPointer)
+    window.addEventListener('mouseup', onMouseUp)
     return () => {
       window.removeEventListener('keydown', onDown, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('mousemove', onPointer)
+      window.removeEventListener('mouseup', onMouseUp)
       focusEngine.onPointerAwake = null
       html.removeAttribute('data-pointer')
     }

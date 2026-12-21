@@ -4,6 +4,12 @@
  * (`width: 118dp`, turned into pixels when the app is built) and code uses [dp]. The whole app is drawn on
  * a 1920 × 1080 stage that is scaled to the TV's real size (a 720p or 4K panel), so every screen has the
  * exact proportions of the Android app.
+ *
+ * On a computer the window can have any shape, and bars around a 16:9 stage look broken there: the desktop
+ * app has the stage fill the window instead ([fitStage] with fill). It keeps 1920 wide and grows taller in a
+ * taller window (a 16:10 MacBook), or keeps 1080 high and grows wider in a wider one, so a dp stays the
+ * same size and the screens only get more room. Code that needs the stage's size asks [stageWidth] and
+ * [stageHeight].
  */
 import type { Rect } from './focus/search'
 
@@ -23,20 +29,37 @@ export function px(n: number): string {
 }
 
 let scale = 1
+let width = STAGE_W
+let height = STAGE_H
 
 /** How much the stage is scaled to fill the TV (1 on a 1080p screen). */
 export function stageScale(): number {
   return scale
 }
 
-/** Sizes [stage] to 1920 × 1080 and scales it to the window, now and whenever the window changes. */
-export function fitStage(stage: HTMLElement): () => void {
+/** The stage's width in stage pixels: 1920, or more in a desktop window wider than 16:9. */
+export function stageWidth(): number {
+  return width
+}
+
+/** The stage's height in stage pixels: 1080, or more in a desktop window taller than 16:9. */
+export function stageHeight(): number {
+  return height
+}
+
+/**
+ * Sizes [stage] to 1920 × 1080 and scales it to the window, now and whenever the window changes. [fill]
+ * (the desktop app): the stage takes the window's shape instead of leaving bars around it.
+ */
+export function fitStage(stage: HTMLElement, fill = false): () => void {
   const fit = () => {
     const w = window.innerWidth || STAGE_W
     const h = window.innerHeight || STAGE_H
     scale = Math.min(w / STAGE_W, h / STAGE_H)
-    stage.style.width = STAGE_W + 'px'
-    stage.style.height = STAGE_H + 'px'
+    width = fill ? Math.max(STAGE_W, Math.round(w / scale)) : STAGE_W
+    height = fill ? Math.max(STAGE_H, Math.round(h / scale)) : STAGE_H
+    stage.style.width = width + 'px'
+    stage.style.height = height + 'px'
     // No transform at all on a 1080p TV: a scaled layer costs a TV's graphics chip for nothing.
     if (Math.abs(scale - 1) < 0.001) {
       scale = 1
@@ -45,8 +68,8 @@ export function fitStage(stage: HTMLElement): () => void {
       stage.style.transformOrigin = '0 0'
       stage.style.transform = 'scale(' + scale + ')'
     }
-    stage.style.left = Math.round((w - STAGE_W * scale) / 2) + 'px'
-    stage.style.top = Math.round((h - STAGE_H * scale) / 2) + 'px'
+    stage.style.left = Math.round((w - width * scale) / 2) + 'px'
+    stage.style.top = Math.round((h - height * scale) / 2) + 'px'
   }
   fit()
   window.addEventListener('resize', fit)

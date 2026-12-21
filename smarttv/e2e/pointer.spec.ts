@@ -30,9 +30,17 @@ async function open(page: Page): Promise<void> {
   await page.waitForTimeout(400)
   // Remembers where the pointer last was on the screen, as the browser reports it.
   await page.evaluate(() => {
-    const w = window as unknown as { pointerAt: [number, number] | null }
+    const w = window as unknown as { pointerAt: [number, number] | null; movedOnto: string | null }
     w.pointerAt = null
-    window.addEventListener('mousemove', (e) => (w.pointerAt = [e.screenX, e.screenY]), true)
+    w.movedOnto = null
+    window.addEventListener(
+      'mousemove',
+      (e) => {
+        w.pointerAt = [e.screenX, e.screenY]
+        w.movedOnto = (e.target as Element).closest?.('[data-key]')?.getAttribute('data-key') ?? null
+      },
+      true,
+    )
   })
 }
 
@@ -134,9 +142,10 @@ const arrowHidden = (page: Page) => page.evaluate(() => document.documentElement
 
 test('after an arrow button the mouse sleeps: the page sliding under it and a trembling hand change nothing', async ({ page }) => {
   await open(page)
-  // The hand brings the mouse over the rows and leaves it there.
-  const pointed = await pointAt(page, 4)
-  const rest = (await top10(page, 4).boundingBox())!
+  // The hand brings the mouse over the rows and leaves it there (on a tile fully on screen: the half one at
+  // the right edge lies under the row's arrow).
+  const pointed = await pointAt(page, 3)
+  const rest = (await top10(page, 3).boundingBox())!
   const x = rest.x + rest.width / 2
   const y = rest.y + rest.height / 2
   expect(await arrowHidden(page)).toBe(false)
@@ -168,6 +177,7 @@ test('after an arrow button the mouse sleeps: the page sliding under it and a tr
   // Moved for real, into the row the buttons are on: the arrow is back and the tile under it is selected.
   // (Which tile that is cannot be told beforehand: the selected tile of this row is wide, so the tiles
   // shift when the selection changes.)
+  // (So the tile asked about is the one the pointer's last movement came onto, as the browser reported it.)
   const to = await page.evaluate(() => {
     const row = document.querySelector('[data-focused]')!.closest('[data-testid^="row-"]')!
     const r = (row.querySelectorAll('[data-key]')[2] as HTMLElement).getBoundingClientRect()
@@ -176,7 +186,22 @@ test('after an arrow button the mouse sleeps: the page sliding under it and a tr
   await page.mouse.move(to.x, to.y, { steps: 6 })
   await expect.poll(() => arrowHidden(page)).toBe(false)
   await page.waitForTimeout(600)
-  const under = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('[data-key]')?.getAttribute('data-key') ?? null, [to.x, to.y])
+  // Then a little way along the row, onto a plain tile beside the wide selected one: a selected tile widens
+  // to the right from where it begins, so the one the pointer comes onto stays under it.
+  const beside = await page.evaluate((avoid) => {
+    const sel = document.querySelector('[data-focused]')!
+    const s = sel.getBoundingClientRect()
+    const tiles = Array.from(sel.closest('[data-testid^="row-"]')!.querySelectorAll('[data-key]'))
+      .map((el) => ({ key: el.getAttribute('data-key'), r: el.getBoundingClientRect() }))
+      .filter((t) => t.r.left >= 0 && t.r.right <= window.innerWidth && t.key !== avoid)
+    const left = tiles.filter((t) => t.r.right <= s.left).pop()
+    const right = tiles.find((t) => t.r.left >= s.right)
+    const r = (left ?? right)!.r
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }, byButtons)
+  await page.mouse.move(beside.x, beside.y, { steps: 3 })
+  await page.waitForTimeout(600)
+  const under = await page.evaluate(() => (window as unknown as { movedOnto: string | null }).movedOnto)
   expect(under).not.toBeNull()
   expect(await focusedKey(page)).toBe(under)
   expect(under).not.toBe(byButtons)
@@ -217,4 +242,58 @@ test('a click with a mouse that sleeps only selects; the next click opens', asyn
   await page.mouse.down()
   await page.mouse.up()
   await expect(page.getByTestId('log')).toContainText('Click')
+})
+
+/** Keys of the tiles of [row] that lie fully on screen. */
+const shown = (page: Page, row: string) =>
+  page.evaluate((id) => {
+    const w = window.innerWidth
+    return Array.from(document.querySelectorAll(`[data-testid="${id}"] [data-key]`))
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.left >= 0 && r.right <= w && r.width > 0
+      })
+      .map((el) => el.getAttribute('data-key'))
+  }, row)
+
+test('a row under the pointer has an arrow at each end: each click is one tile along, as the arrow buttons, and the pointer stays', async ({ page }) => {
+  await open(page)
+  await wakePointer(page)
+  // The Top 10: on screen, and longer than the screen.
+  const row = 'row-top10-movies'
+  const keys = await page.locator(`[data-testid="${row}"] [data-key]`).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')))
+  await pointAt(page, 0)
+  const on = page.locator(`[data-testid="${row}"] [data-arrow="on"]`)
+  const back = page.locator(`[data-testid="${row}"] [data-arrow="back"]`)
+  // At its start the row only goes on.
+  await expect(on).toBeVisible()
+  await expect(back).toHaveCount(0)
+  await on.click()
+  await expect.poll(() => focusedKey(page)).toBe(keys[1])
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-pointer'))).toBeNull()
+  await expect(back).toBeVisible()
+  await on.click()
+  await on.click()
+  await expect.poll(() => focusedKey(page)).toBe(keys[3])
+  await back.click()
+  await expect.poll(() => focusedKey(page)).toBe(keys[2])
+  await back.click()
+  await back.click()
+  await expect.poll(() => focusedKey(page)).toBe(keys[0])
+  await expect(back).toHaveCount(0)
+  expect(await scrolled(page)).toEqual([])
+})
+
+test('a right click is holding OK (the tile menu); the mouse back button is Back', async ({ page }) => {
+  await open(page)
+  await wakePointer(page)
+  const tile = page.locator('[data-key="k1"]').first()
+  await tile.scrollIntoViewIfNeeded()
+  await tile.click({ button: 'right' })
+  await expect(page.getByTestId('side-panel')).toBeVisible()
+  await page.mouse.move(300, 300, { steps: 3 })
+  // The fourth button of a mouse: Back, as Esc. The pointer stays in use.
+  await page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true })))
+  await expect(page.getByTestId('side-panel')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-pointer'))).toBeNull()
 })

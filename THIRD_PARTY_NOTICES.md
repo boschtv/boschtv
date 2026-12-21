@@ -30,6 +30,13 @@ All under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) 
 
 The material icons in the app come from Google's Material Symbols (Apache License 2.0).
 
+### The desktop app (Mac, Windows, Linux)
+
+| Part | Version | Licence | By |
+| --- | --- | --- | --- |
+| [Electron](https://www.electronjs.org/), with Chromium and Node.js inside | 45.8.2 | MIT (Chromium's own licences ship in the app as `LICENSES.chromium.html`) | OpenJS Foundation and Electron contributors; The Chromium Authors |
+| FFmpeg, as the static builds [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) fetches | ffmpeg-static 5.3.0 (the FFmpeg version differs per computer) | [GPL](https://www.ffmpeg.org/legal.html): a separate program the app starts; its build's licence, with where its source is, ships next to it as `ffmpeg.LICENSE` | The FFmpeg developers |
+
 ## Font
 
 **Geist** by Vercel, in `app/src/main/res/font/geist.ttf`, under the

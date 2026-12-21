@@ -9,7 +9,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useFlow, useLaunched } from '../../kit/hooks'
-import { STAGE_H, STAGE_W } from '../../kit/stage'
+import { stageHeight, stageWidth } from '../../kit/stage'
 import { fontSizePx } from '../../kit/text'
 import { spans, type SubCue } from './Cues'
 import type { Cue, Engine } from './Engine'
@@ -32,7 +32,7 @@ export function SubtitleLayer(props: {
   width?: number
   height?: number
 }): JSX.Element {
-  const { engine, online = null, offsetMs = 0, width = STAGE_W, height = STAGE_H } = props
+  const { engine, online = null, offsetMs = 0, width = stageWidth(), height = stageHeight() } = props
   const own = useFlow(engine.cues)
   const [downloaded, setDownloaded] = useState<Cue[]>([])
   // Subtitles downloaded on their own: the lines for where the film is now, checked every 50 ms.

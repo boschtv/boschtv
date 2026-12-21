@@ -885,6 +885,100 @@ describe('pointer (Magic Remote)', () => {
     engine.pointerClick(b)
     expect(onClick).toHaveBeenCalledTimes(1)
   })
+
+  it('a right click is a long press of OK; while the pointer sleeps it only brings it back', () => {
+    const onLongClick = vi.fn()
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100), {}, { onLongClick })
+    const plain = tile(engine.root, r(400, 0, 100, 100))
+    wakePointer()
+    engine.requestFocus(a)
+    engine.handleKey(down(Key.DPAD_UP))
+    engine.handleKey(up(Key.DPAD_UP))
+    expect(engine.pointerLongClick(b)).toBe(false)
+    expect(engine.active).toBe(b)
+    expect(onLongClick).not.toHaveBeenCalled()
+    expect(engine.pointerLongClick(b)).toBe(true)
+    expect(onLongClick).toHaveBeenCalledTimes(1)
+    // A tile without a long press: selected, nothing more.
+    expect(engine.pointerLongClick(plain)).toBe(false)
+    expect(engine.active).toBe(plain)
+  })
+
+  it("a key pressed by the pointer's own control leaves it awake; the remote's puts it to sleep", () => {
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100))
+    wakePointer()
+    engine.requestFocus(a)
+    engine.handleKey(down(Key.DPAD_RIGHT), true)
+    engine.handleKey(up(Key.DPAD_RIGHT), true)
+    expect(engine.active).toBe(b)
+    expect(engine.pointerAwake).toBe(true)
+    engine.handleKey(down(Key.DPAD_LEFT))
+    engine.handleKey(up(Key.DPAD_LEFT))
+    expect(engine.active).toBe(a)
+    expect(engine.pointerAwake).toBe(false)
+  })
+
+  it('holdsScroll: lists hold still for the pointer, and outside the one list the arrow of a row steps', () => {
+    // Stand-ins for a page's elements: the page holds the row, the row holds its list.
+    type Box = { inside: Box | null; contains(other: Box): boolean }
+    const box = (inside: Box | null): Box => ({
+      inside,
+      contains(other) {
+        for (let at: Box | null = other; at; at = at.inside) if (at === this) return true
+        return false
+      },
+    })
+    const as = (b: Box) => b as unknown as Element
+    const outerBox = box(null)
+    const rowBox = box(outerBox)
+    const [outer, row, list] = [as(outerBox), as(rowBox), as(box(rowBox))]
+    expect(engine.holdsScroll(outer)).toBe(false)
+    engine.scrollsOnlyIn = row
+    expect(engine.holdsScroll(list)).toBe(false)
+    expect(engine.holdsScroll(row)).toBe(false)
+    expect(engine.holdsScroll(outer)).toBe(true)
+    expect(engine.holdsScroll(null)).toBe(true)
+    engine.scrollsOnlyIn = null
+    engine.byPointer = true
+    expect(engine.holdsScroll(list)).toBe(true)
+    engine.byPointer = false
+  })
+
+  it("a computer's mouse only lights up what it passes over; a click selects and presses at once", () => {
+    engine.mouse = 'computer'
+    // Stand-ins for the tiles' elements: which carry the light (data-hover).
+    const lit = new Set<string>()
+    const element = (name: string) =>
+      ({
+        setAttribute: (k: string) => k === 'data-hover' && lit.add(name),
+        removeAttribute: (k: string) => k === 'data-hover' && lit.delete(name),
+      }) as unknown as HTMLDivElement
+    const onClick = vi.fn()
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100), {}, { onClick })
+    a.element = element('a')
+    b.element = element('b')
+    engine.requestFocus(a)
+    wakePointer()
+    engine.pointerAt(b, 250, 50)
+    expect(engine.active).toBe(a)
+    expect([...lit]).toEqual(['b'])
+    engine.pointerAt(a, 50, 50)
+    expect([...lit]).toEqual(['a'])
+    engine.pointerLeft(a)
+    expect([...lit]).toEqual([])
+    engine.pointerAt(b, 260, 50)
+    engine.pointerClick(b)
+    expect(engine.active).toBe(b)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    // A key: the pointer rests and its light goes out.
+    engine.handleKey(down(Key.DPAD_LEFT))
+    engine.handleKey(up(Key.DPAD_LEFT))
+    expect(engine.active).toBe(a)
+    expect([...lit]).toEqual([])
+  })
 })
 
 describe('onMove', () => {

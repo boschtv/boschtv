@@ -25,7 +25,7 @@ function properties(path: string): Record<string, string> {
   return out
 }
 
-const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa']
+const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa', 'desktop']
 const platform = process.env.PLATFORM ?? 'web'
 if (!PLATFORMS.includes(platform)) throw new Error(`PLATFORM must be one of ${PLATFORMS.join(', ')}, not "${platform}"`)
 
@@ -93,7 +93,7 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: 5183, allowedHosts },
   preview: { host: '127.0.0.1', port: previewPort, allowedHosts },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'platforms/desktop/*.test.mjs'],
     environment: 'node',
     restoreMocks: true,
     css: { modules: { classNameStrategy: 'non-scoped' } },

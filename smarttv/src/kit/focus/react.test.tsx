@@ -494,6 +494,44 @@ describe('the wheel as steps of the remote', () => {
     expect(w.turn(0, 40, 0, 516)).toBe(Key.DPAD_DOWN)
   })
 
+  it('per swipe (a computer): a trackpad swipe with its whole run-out is one step', () => {
+    const w = new WheelSteps(true)
+    const steps: Array<[number, Key]> = []
+    // The fingers speed up and leave; the trackpad's run-out goes on for a second, ever smaller.
+    const swipe = [4, 12, 30, 60, 80, 70]
+    for (let s = 50; s > 1; s *= 0.9) swipe.push(Math.round(s))
+    swipe.forEach((d, i) => {
+      const k = w.turn(0, d, 0, i * 16)
+      if (k !== null) steps.push([i * 16, k])
+    })
+    expect(steps).toEqual([[32, Key.DPAD_DOWN]])
+  })
+
+  it('per swipe: a second swipe after a pause, or during the run-out, steps again; back steps at once', () => {
+    const w = new WheelSteps(true)
+    let t = 0
+    const run = (moves: number[]) => moves.map((d) => w.turn(0, d, 0, (t += 16))).filter((k) => k !== null)
+    expect(run([20, 40, 60, 40, 20, 10, 5, 2])).toEqual([Key.DPAD_DOWN])
+    t += 400
+    expect(run([20, 40, 60, 40, 20])).toEqual([Key.DPAD_DOWN])
+    // The run-out of that one dies down, and a new flick comes on it without a pause.
+    expect(run([10, 8, 6, 5, 4, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 8, 25, 50, 60, 30, 10, 4])).toEqual([Key.DPAD_DOWN])
+    expect(run([-50])).toEqual([Key.DPAD_UP])
+    // Sideways: along the row, one tile a swipe.
+    t += 400
+    expect(w.turn(30, 0, 0, (t += 16))).toBe(null)
+    expect(w.turn(60, 2, 0, (t += 16))).toBe(Key.DPAD_RIGHT)
+    expect(w.turn(40, 0, 0, (t += 16))).toBe(null)
+  })
+
+  it("per swipe: each notch of a Mac's mouse wheel (a line) is a step, a small nudge is none", () => {
+    const w = new WheelSteps(true)
+    expect(w.turn(0, 40, 0, 0)).toBe(Key.DPAD_DOWN)
+    expect(w.turn(0, 40, 0, 300)).toBe(Key.DPAD_DOWN)
+    expect(w.turn(0, 1, 1, 600)).toBe(Key.DPAD_DOWN)
+    expect(w.turn(0, 6, 0, 900)).toBe(null)
+  })
+
   it('a wheel over the app moves the remote one tile', () => {
     mount(
       h(FocusRoot, null,

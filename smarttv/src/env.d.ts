@@ -1,5 +1,5 @@
 // Values the build writes into the code (see vite.config.ts).
-declare const __PLATFORM__: 'web' | 'webos' | 'tizen' | 'vidaa'
+declare const __PLATFORM__: 'web' | 'webos' | 'tizen' | 'vidaa' | 'desktop'
 declare const __VERSION_NAME__: string
 declare const __VERSION_CODE__: number
 declare const __TMDB_TOKEN__: string

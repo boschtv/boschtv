@@ -1,10 +1,10 @@
-# Install BoschTV on your TV
+# Install BoschTV on your TV or computer
 
 BoschTV is a player. It has no channels, films or series of its own. You log in with your own IPTV
 subscription (server address, username and password, the "Xtream Codes" login most providers give
 out). This project does not sell, recommend or link to any provider.
 
-Your login, your history and your list stay on the TV. They are not sent to this project.
+Your login, your history and your list stay on the TV or computer. They are not sent to this project.
 
 ## Which guide do I need?
 
@@ -16,6 +16,7 @@ Find your TV brand, then open the guide for its system.
 | LG | webOS | [lg.md](lg.md) |
 | Samsung | Tizen | [samsung.md](samsung.md) |
 | Hisense, and some Toshiba and Sharp TVs | VIDAA | [vidaa.md](vidaa.md) |
+| A Mac, Windows PC or Linux PC | Desktop | [desktop.md](desktop.md) |
 
 Not sure? Look at the home screen. Google TV says "Google TV" or shows Google's apps row. LG
 has a row of app tiles at the bottom with "LG" in the settings. Samsung's home screen is called
@@ -29,6 +30,7 @@ has a row of app tiles at the bottom with "LG" in the settings. Samsung's home s
 | LG webOS | A free LG developer account, the TV, and a computer once (Windows, Mac or Linux). The easy way needs no commands: webOS Dev Manager puts Homebrew Channel on the TV, and BoschTV installs and updates from there with the remote. | About 30 minutes (easy way), about 1 hour (command line) | The Developer Mode session must be extended before it runs out (LG staff say it can last up to 1000 hours, about 6 weeks). If it runs out, the app is removed and you install again. Updates: on the TV with Homebrew Channel, or with the computer. | **No** |
 | Samsung Tizen | A free Samsung account, the TV, and a computer **or** a phone running Apps2Samsung (clicks, no commands; it makes the certificate and signs `boschtv-samsung.wgt`). The command-line way needs Tizen Studio on a computer. | About 30 minutes (Apps2Samsung), 1 to 2 hours (Tizen Studio) | Not known. Samsung's own FAQ says apps installed this way are removed when the TV is switched off. The certificate also expires (Samsung does not say when). Every update is installed again with Apps2Samsung. | **No** |
 | VIDAA | A web host you control, the TV, and the `boschtv-vidaa.zip` download (or the source code to build it) | Not known | Not known | **No**. VIDAA is on hold in this project. |
+| Desktop (Mac, Windows, Linux) | The computer. No account. | About 5 minutes | Never. A new version is installed over the old one, by hand for now. | Mac: **yes**, on a laptop. Linux: in a container only. Windows: **no** |
 
 ## Please read this first
 

@@ -7,12 +7,15 @@
  * ring, the fade beside it and the pictures ahead are set from the focus engine's callbacks, directly on
  * their elements; the CSS transitions carry the Kotlin animations.
  */
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../../kit/focus/engine'
+import { pressForPointer } from '../../kit/focus/react'
+import { Key } from '../../kit/keys'
 import { useConst, useLatest } from '../../kit/hooks'
 import { LazyRow, type ListInfo } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { DP } from '../../kit/stage'
+import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
 import { EDGE, railEdge, rememberAheadListState, sized, Tile, useContainer, WithPivot } from './Basics'
@@ -56,6 +59,8 @@ export const LOOP_ROUNDS = 2000
 export const AHEAD = 12
 /** And how many behind it, for going back left. */
 export const BEHIND = 5
+/** Space between the tiles of a row. */
+export const TILE_GAP = 12
 
 /** Where the remote is in a row with one fixed ring ([RingRow]). */
 export class RingRowState {
@@ -410,7 +415,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
               itemKey={loops ? (i) => i : (i) => (style === RowStyle.SERVICES ? row.services![i].name : i === row.cards.length ? 'more' : row.cards[i].key)}
               itemSize={tileW}
               focusedItemSize={widen ? FOCUS_WIDE_W : undefined}
-              spacing={12}
+              spacing={TILE_GAP}
               contentPadding={{ start: EDGE, end: EDGE, top: ROW_PAD_TOP, bottom: ROW_PAD_BOTTOM }}
               focus={focus}
               onFocusItem={onFocusItem}
@@ -421,10 +426,71 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
             </LazyRow>
           </div>
         </WithPivot>
+        <RowArrows ring={ring} count={count} top={ROW_PAD_TOP} tileH={tileH} />
       </RingRow>
     </div>
   )
 })
+
+/**
+ * With a mouse (the desktop app, LG's pointer remote): the row under the pointer has an arrow at each end. A
+ * click is one press of the remote's left or right button on that row: the selection goes one tile along and
+ * the row moves exactly as with the arrow keys. Only where the selection can go that way, and only while the
+ * pointer is in use (put away with it, global.css).
+ */
+export function RowArrows(p: { ring: RingRowState; count: number; top: number; tileH: number }): JSX.Element {
+  const anchor = useRef<HTMLSpanElement | null>(null)
+  const [sides, setSides] = useState({ left: false, right: false })
+  const latest = useLatest(p)
+  const read = useCallback(() => {
+    const q = latest.current
+    const left = q.ring.pos > 0
+    const right = q.ring.pos < q.count - 1
+    setSides((s) => (s.left === left && s.right === right ? s : { left, right }))
+  }, [latest])
+  // Read when the pointer comes over the row: the row may have moved with the remote meanwhile.
+  useEffect(() => {
+    const box = anchor.current?.parentElement
+    if (!box) return
+    box.addEventListener('mouseenter', read)
+    box.addEventListener('mousemove', read)
+    return () => {
+      box.removeEventListener('mouseenter', read)
+      box.removeEventListener('mousemove', read)
+    }
+  }, [read])
+  const step = (forward: boolean) => {
+    const s = latest.current.ring
+    // The page around the row holds still, so the row stays under the pointer.
+    const box = anchor.current?.parentElement ?? null
+    // From another row: first onto this row's tile, as the up and down buttons would land.
+    if (!s.focused) {
+      focusEngine.scrollsOnlyIn = box
+      try {
+        s.requesterFor(s.pos).requestFocus()
+      } finally {
+        focusEngine.scrollsOnlyIn = null
+      }
+    }
+    if (s.focused) pressForPointer(forward ? Key.DPAD_RIGHT : Key.DPAD_LEFT, box)
+    requestAnimationFrame(read)
+  }
+  const mid = { top: (p.top + p.tileH / 2) * DP + 'px' }
+  return (
+    <span ref={anchor}>
+      {sides.left && (
+        <div className={css.rowArrow + ' ' + css.arrowBack} style={mid} data-arrow="back" onClick={() => step(false)}>
+          <SymIcon sym="ExpandMore" size={30} style={{ transform: 'rotate(90deg)' }} />
+        </div>
+      )}
+      {sides.right && (
+        <div className={css.rowArrow + ' ' + css.arrowOn} style={mid} data-arrow="on" onClick={() => step(true)}>
+          <SymIcon sym="ExpandMore" size={30} style={{ transform: 'rotate(-90deg)' }} />
+        </div>
+      )}
+    </span>
+  )
+}
 
 /** One place in a row. Memoised on its position: a step of the remote does not render it again. */
 const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: RowContext }; row: HomeRow; loops: boolean; showNew: boolean; widen: boolean; more: boolean }): JSX.Element {

@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
-const ALL = ['web', 'webos', 'tizen', 'vidaa']
+const ALL = ['web', 'webos', 'tizen', 'vidaa', 'desktop']
 const wanted = process.argv.slice(2)
 const platforms = wanted.length > 0 ? wanted : ALL
 for (const p of platforms) {

@@ -97,7 +97,7 @@ Show the same state on both and put the pictures side by side.
 ## 9. Differences between TVs go in `src/platform/`
 
 When a TV cannot do something, the screen asks the platform object (`src/platform/Platform.ts`), never
-`if (webos)` in a screen. Each TV has its own file: `webos.ts`, `tizen.ts`, `vidaa.ts`. A capability one TV
+`if (webos)` in a screen. Each platform has its own file: `webos.ts`, `tizen.ts`, `vidaa.ts`, `desktop.ts`. A capability one TV
 lacks is `null` or missing there, and the screen shows what Android shows without it. Example: the QR card
 of the login screen shows only when `platform.phoneSetup` is not null (LG).
 
@@ -108,6 +108,8 @@ root. It checks the table and rewrites the numbers at the top. Rules for the mar
 
 - Google TV is ✅ when the Android app has it.
 - LG, Samsung and VIDAA are 🟡 when the shared code has it. Never ✅: nothing ran on a real TV.
+- Desktop is 🟡 when the shared code has it, and ✅ only when the desktop app's own tests check it
+  (`e2e/desktop.spec.ts`). A feature that exists only for a TV remote or a TV home screen is ➖ there.
 - ⬜ when it is not built or built in part (say what is missing in Notes). ➖ when that TV cannot have it
   (say why in Notes). A TV that lacks a capability gets its own mark.
 - The "detail" link points to a heading in `docs/inventory/*.md`; the script checks that it exists.
