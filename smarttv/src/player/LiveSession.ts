@@ -97,6 +97,11 @@ export class LiveState {
   /** What is on now (first) and next, as far as the guide knows. */
   readonly programmes = new MutableStateFlow<ProgrammeEntity[]>([])
   readonly buffering = new MutableStateFlow(true)
+  /**
+   * The stream opened last has played. Until then the picture still shows what played before it (another
+   * channel's last frame), also between the attempts at a channel that keeps failing.
+   */
+  readonly started = new MutableStateFlow(false)
   readonly problem = new MutableStateFlow<string | null>(null)
   /** Set while watching a programme from its beginning instead of live. */
   readonly replay = new MutableStateFlow<ProgrammeEntity | null>(null)
@@ -217,6 +222,7 @@ export class LiveSession {
         if (s === 'ready') {
           this.attempt = 0
           state.problem.value = null
+          state.started.value = true
           this.wasReady = true
           state.opened.value = state.opened.value + 1
         }
@@ -344,6 +350,7 @@ export class LiveSession {
     state.current.value = ch
     state.problem.value = null
     state.buffering.value = true
+    state.started.value = false
     state.hint.value = null
     if (version === null || state.version.value?.copy.id !== version.copy.id) {
       this.tried.clear()
@@ -386,6 +393,7 @@ export class LiveSession {
     if (!this.shown) return
     const copy = this.state.version.value?.copy ?? ch.main
     this.toLive()
+    this.state.started.value = false
     const player = this.player
     player.setMediaItem(Playback.item(this.c.prefs.source.value.live(copy.id, this.ext), ch.name, null, true))
     player.prepare()
@@ -560,6 +568,7 @@ export class LiveSession {
     state.replay.value = p
     state.problem.value = null
     state.buffering.value = true
+    state.started.value = false
     this.tuneJob?.cancel()
     this.tuneJob = this.launch(async (s) => {
       const v = state.version.value

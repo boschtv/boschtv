@@ -361,6 +361,7 @@
     <string name="track_forced">alleen anderstalige dialogen</string>
     <string name="more_languages">Meer talen (%1$d)</string>
     <string name="cast">Cast</string>
+    <string name="no_cast">Geen cast bekend voor deze titel.</string>
     <string name="row_because_liked">Omdat je %1$s goed vond</string>
     <string name="row_watch_again">Nog een keer kijken</string>
     <string name="version_standard">Standaard</string>

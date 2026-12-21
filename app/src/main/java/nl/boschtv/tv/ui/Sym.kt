@@ -27,6 +27,7 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     ExpandLess(R.drawable.sym_expand_less, R.drawable.sym_expand_less_fill),
     ExpandMore(R.drawable.sym_expand_more, R.drawable.sym_expand_more_fill),
     Forward30(R.drawable.sym_forward_30, R.drawable.sym_forward_30_fill),
+    Group(R.drawable.sym_group, R.drawable.sym_group_fill),
     Hd(R.drawable.sym_hd, R.drawable.sym_hd_fill),
     History(R.drawable.sym_history, R.drawable.sym_history_fill),
     Info(R.drawable.sym_info, R.drawable.sym_info_fill),

@@ -41,7 +41,8 @@
 | Opened from Continue watching: the episode row starts scrolled to the episode being watched and the remote lands on it | Detail.kt: atEpisode, episodeFocus | same |
 | Coming back from the player (page resumes): the remote returns to the watched episode (when opened from Continue watching) or to the Play button | Detail.kt: ON_RESUME | same |
 | Series whose episodes did not load: text "The episodes couldn't be loaded. Press Play to try again." | Detail.kt: episodes_failed | same |
-| Cast row (only when 3 or more people): round 76 dp photos with name and role under, 14 dp apart; OK opens a browse page of titles with that person | Detail.kt: cast | same |
+| Cast round button (people icon, caption "Cast"), films and series, only with TMDB and a title TMDB knows: pressed, TMDB is asked who is in it (not before) and a cast row comes first in the list, right under the buttons, the list going to the top with it; pressed again the row goes; the button is filled in accent colour while on; off on every page; TMDB knows no one: "No cast known for this title." in its place | Detail.kt: showCast, trends.knowsCast | same |
+| Cast row: round 76 dp photos with name and role under, 14 dp apart; OK opens a browse page of titles with that person | Detail.kt: cast | same |
 | "More like this" row appears only when at least 5 similar titles exist; recommendations come from the local recommender | Detail.kt: similar | same |
 | TMDB lookup fills in plot, genres and picture in the viewer's language when the provider's text was English only | Detail.kt: trends.lookUpOne | same |
 | Back from the detail page leaves it (no extra step on this page) | Detail.kt (no BackHandler) | same |
@@ -287,7 +288,7 @@
 - IconAction on page = 31 dp circle, icon 55% of size, scale 1.06 on focus; in player = 36 dp plain, icon 62% (Components.kt:407)
 - Detail seasons tab row: contentPadding EDGE-14 dp, gap 4 dp; many seasons threshold = more than 6 (Detail.kt:254, 263)
 - Detail episode tile = WIDE_W 236 dp (Components.kt:741), gap 12 dp
-- Cast photo = 76 dp circle, column 92 dp, gap 14 dp; cast row only when 3+ people; "More like this" only when 5+ (Detail.kt:336-352)
+- Cast photo = 76 dp circle, column 92 dp, gap 14 dp; cast row only after the Cast button; "More like this" only when 5+ (Detail.kt:336-352)
 - Detail first focus delay = 80 ms (Detail.kt:113); season focus delay 60 ms
 - Player controls auto-hide = 4500 ms idle (PlayerActivity.kt:398)
 - Player tick = 500 ms; position save every 20 ticks = 10 s (PlayerActivity.kt:377-399)

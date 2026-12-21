@@ -923,6 +923,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const player = session.player
   const current = useFlow(s.current)
   const buffering = useFlow(s.buffering)
+  const started = useFlow(s.started)
   const problem = useFlow(s.problem)
   const clip = useFlow(s.clip)
   const size = useFlow(s.size)
@@ -1049,7 +1050,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
     <div className={css.screen} data-testid="live-screen" data-panel={panel.name}>
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
       <Subtitles player={player} />
-      {buffering && problem === null && panel !== LivePanel.GUIDE ? (
+      {/* Also between the attempts at a channel that does not start: it is still being tried. */}
+      {(buffering || !started) && problem === null && panel !== LivePanel.GUIDE ? (
         <div className={css.center}>
           <Spinner />
         </div>
