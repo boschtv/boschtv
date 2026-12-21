@@ -21,7 +21,7 @@ type MpegtsLib = typeof Mpegts
 let libs: Promise<{ Hls: HlsClass; mpegts: MpegtsLib }> | null = null
 
 function loadLibs(): Promise<{ Hls: HlsClass; mpegts: MpegtsLib }> {
-  if (__PLATFORM__ !== 'web' && __PLATFORM__ !== 'desktop') return Promise.reject(new Error('hls.js and mpegts.js are only in the web and desktop builds'))
+  if (__PLATFORM__ !== 'web' && __PLATFORM__ !== 'desktop' && __PLATFORM__ !== 'phone') return Promise.reject(new Error('hls.js and mpegts.js are only in the web, desktop and phone builds'))
   if (!libs) {
     libs = Promise.all([import('hls.js'), import('mpegts.js')]).then(([h, m]) => ({
       Hls: h.default,

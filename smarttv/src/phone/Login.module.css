@@ -1,0 +1,116 @@
+/* Logging in on a phone (Login.tsx). */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(var(--phone-top) + 48px) 24px calc(var(--phone-bottom) + 32px);
+}
+
+.close {
+  position: absolute;
+  top: calc(var(--phone-top) + 8px);
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.brandName {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.field {
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ink-line);
+  background: var(--ink-surface);
+  color: var(--ink-text);
+  font-size: 16px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.field:focus {
+  border-color: var(--ink-accent);
+}
+
+.field::placeholder {
+  color: var(--ink-muted);
+}
+
+.submit {
+  height: 50px;
+  margin-top: 6px;
+  border-radius: 10px;
+  background: var(--ink-accent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.submit:disabled {
+  opacity: 0.7;
+}
+
+.status {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-accent-soft);
+  white-space: pre-wrap;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.example {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-accent-soft);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}

@@ -1,0 +1,38 @@
+import { createContext, useContext } from 'react'
+import type { BrowseArgs } from '../ui/Home'
+
+/** The tabs of the bar at the bottom. */
+export type Tab = 'home' | 'search' | 'live' | 'mylist'
+
+/**
+ * A page that opens over the tabs, as the TV app's layers do (MainActivity's Layer). The phone's Back (the
+ * gesture, Android's back button, the browser's) closes the top one, as does the arrow at its top.
+ */
+export type Page =
+  | { readonly kind: 'detail'; readonly key: string }
+  | { readonly kind: 'browse'; readonly args: BrowseArgs }
+  | { readonly kind: 'genres' }
+  | { readonly kind: 'profiles' }
+  | { readonly kind: 'settings' }
+
+/** What a phone screen uses to go somewhere: `useNav()`. */
+export interface PhoneNav {
+  readonly tab: Tab
+  /** Another tab; the pages open over the tabs close. The tab already shown goes back to its top. */
+  setTab(tab: Tab): void
+  open(page: Page): void
+  /** Closes the page on top, as the phone's Back does. */
+  back(): void
+  /** Closes every page: back on the tabs. */
+  closeAll(): void
+  /** A film's or series' page. */
+  openTitle(key: string): void
+}
+
+export const NavContext = createContext<PhoneNav | null>(null)
+
+export function useNav(): PhoneNav {
+  const nav = useContext(NavContext)
+  if (nav == null) throw new Error('useNav outside the phone shell')
+  return nav
+}

@@ -1,0 +1,341 @@
+/* The phone's building blocks (parts.tsx). CSS pixels; the colours are the TV app's (gen/theme.css). */
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.progress {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progressDone {
+  height: 100%;
+  background: var(--ink-accent);
+}
+
+/* A poster: 2:3, rounded, its title on the plain surface while it has no picture. */
+.poster {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--phone-poster);
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--ink-surface);
+  scroll-snap-align: start;
+}
+
+.posterImage {
+  position: absolute;
+  inset: 0;
+}
+
+.posterTitle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--ink-soft);
+  overflow: hidden;
+}
+
+.posterProgress {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+}
+
+/* A wide tile: 16:9 picture, the title and what is next under it. */
+.wide {
+  flex: 0 0 auto;
+  width: min(62vw, 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: start;
+  scroll-snap-align: start;
+}
+
+.wideImage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--ink-surface);
+  margin-bottom: 6px;
+}
+
+.wideProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+
+.wideTitle {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wideLabel {
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Top 10: the number stands behind the poster's left edge. */
+.ranked {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  padding-left: 34px;
+  scroll-snap-align: start;
+}
+
+.rank {
+  position: absolute;
+  left: -4px;
+  bottom: -14px;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink-bg);
+  -webkit-text-stroke: 2px var(--ink-soft);
+  letter-spacing: -6px;
+}
+
+/* A row: title, See all, and the tiles moved sideways with a finger. */
+.row {
+  margin-top: 22px;
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 var(--phone-edge);
+  margin-bottom: 10px;
+}
+
+.rowTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rowMore {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-accent-soft);
+}
+
+.rowTrack {
+  display: flex;
+  gap: var(--phone-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 var(--phone-edge) 4px;
+  scroll-padding: 0 var(--phone-edge);
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px var(--phone-gap);
+  padding: 0 var(--phone-edge);
+}
+
+.endSensor {
+  grid-column: 1 / -1;
+  height: 1px;
+}
+
+/* The top of a page over the tabs. */
+.pageBar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: calc(52px + var(--phone-top));
+  padding: var(--phone-top) 8px 0 4px;
+  background: rgba(10, 10, 36, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.pageBarOver {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: linear-gradient(rgba(10, 10, 36, 0.7), rgba(10, 10, 36, 0));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.barButton {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  flex: 0 0 auto;
+}
+
+.barButton:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pageTitle {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pageTitleSpace {
+  flex: 1 1 auto;
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding-bottom: calc(24px + var(--phone-bottom));
+}
+
+.scrollerTabs {
+  padding-bottom: calc(var(--phone-bar) + 24px + var(--phone-bottom));
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.buttonMain {
+  background: var(--ink-text);
+  color: var(--ink-bg);
+}
+
+.buttonPlain {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink-text);
+}
+
+.button:active {
+  opacity: 0.8;
+}
+
+.buttonWide {
+  width: 100%;
+}
+
+.iconButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 64px;
+  padding: 6px 4px;
+  color: var(--ink-text);
+}
+
+.iconButton[aria-pressed='true'] {
+  color: var(--ink-accent-soft);
+}
+
+.iconLabel {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.chip {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-text);
+}
+
+.chipOn {
+  background: var(--ink-text);
+  border-color: var(--ink-text);
+  color: var(--ink-bg);
+}
+
+.loading {
+  width: 32px;
+  height: 32px;
+  margin: 80px auto;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: var(--ink-accent);
+  animation: phone-spin 0.9s linear infinite;
+}
+
+@keyframes phone-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.empty {
+  margin: 80px var(--phone-edge);
+  text-align: center;
+  font-size: 15px;
+  color: var(--ink-muted);
+}

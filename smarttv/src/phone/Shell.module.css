@@ -1,0 +1,64 @@
+/* The phone shell (Shell.tsx): the tabs, the bar at the bottom, the pages over them. */
+
+.shell {
+  position: absolute;
+  inset: 0;
+}
+
+.tab {
+  position: absolute;
+  inset: 0;
+}
+
+.tab[hidden] {
+  display: none;
+}
+
+/* A page over the tabs, and over the bar: Back closes it. */
+.page {
+  position: absolute;
+  inset: 0;
+  background: var(--ink-bg);
+  animation: phone-page-in 180ms ease-out;
+}
+
+@keyframes phone-page-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  height: calc(var(--phone-bar) + var(--phone-bottom));
+  padding-bottom: var(--phone-bottom);
+  background: rgba(10, 10, 36, 0.94);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.barItem {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--ink-muted);
+}
+
+.barItemOn {
+  color: var(--ink-text);
+}
+
+.barLabel {
+  font-size: 11px;
+  font-weight: 500;
+}

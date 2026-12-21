@@ -1,0 +1,58 @@
+/* The phone app's page (src/phone/), over the TV app's page rules (global.css), which its players still use.
+   Sizes here and in the phone's screens are CSS pixels, never dp or sp: a phone is laid out for its own
+   screen, not for a 1920 x 1080 stage. The colours are the TV app's (gen/theme.css). */
+
+:root {
+  /* Space between the screen's left and right edge and what is on it. */
+  --phone-edge: 16px;
+  /* Between the tiles of a row. */
+  --phone-gap: 8px;
+  /* The tab bar's own height; the phone's home indicator comes below it. */
+  --phone-bar: 56px;
+  --phone-top: env(safe-area-inset-top, 0px);
+  --phone-bottom: env(safe-area-inset-bottom, 0px);
+  /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */
+  --phone-poster: min(28vw, 150px);
+}
+
+body {
+  font-size: 15px;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink-bg);
+}
+
+/* Only the players use the stage on a phone (PhoneApp.tsx): it covers the phone's screens while one plays,
+   on black where a picture held upright leaves room. */
+.phone-player {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+}
+
+.phone-player[hidden] {
+  display: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}

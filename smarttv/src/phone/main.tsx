@@ -1,0 +1,45 @@
+import '../gen/fonts.css'
+import '../gen/theme.css'
+import '../global.css'
+import './phone.css'
+import { createRoot } from 'react-dom/client'
+import { App } from '../App'
+import { activities } from '../kit/activity'
+import { focusEngine } from '../kit/focus/engine'
+import { FocusRoot } from '../kit/focus/react'
+import { setKeyMap } from '../kit/keys'
+import { orDefault } from '../kit/scope'
+import { followTextDirection } from '../kit/textDirection'
+import { platform } from '../platform'
+import type { Device } from '../platform/Platform'
+import { alertsToNotices } from '../ui/Alerts'
+import { Texts } from '../ui/Texts'
+import { PhoneApp } from './PhoneApp'
+
+/**
+ * The phone app: the TV app's start (src/main.tsx) with the phone's own screens. Everything behind the
+ * screens is the same: the container (App.ts), the data, the texts, and the players, which open over the
+ * screens on the stage, as on a TV.
+ */
+async function main(): Promise<void> {
+  const root = document.getElementById('app') as HTMLElement
+  // The players' buttons: a tap is a click, as the desktop app's mouse (kit/focus/engine.ts).
+  focusEngine.mouse = 'computer'
+  followTextDirection(document.body)
+  setKeyMap(platform.keys)
+  Texts.init()
+  await platform.init()
+  const unknown: Device = { model: '', os: '', uhd: false, hdr: false }
+  const c = await App.onCreate({ device: await orDefault(unknown, () => platform.device()) })
+  alertsToNotices(c)
+  // A player that closes leaves the phone's screens, not the app.
+  activities.onEmpty = () => {}
+  platform.onVisibility((visible) => activities.setVisible(visible))
+  createRoot(root).render(
+    <FocusRoot>
+      <PhoneApp />
+    </FocusRoot>,
+  )
+}
+
+void main()
