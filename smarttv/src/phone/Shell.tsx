@@ -12,6 +12,7 @@ import { MyListTab } from './MyList'
 import { NavContext, type Page, type PhoneNav, type Tab } from './nav'
 import { Icon, PhoneIcon } from './parts'
 import { ProfilesPage } from './Profiles'
+import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
 import { SettingsPage } from './Settings'
 import css from './Shell.module.css'
@@ -30,7 +31,9 @@ export function Shell(): JSX.Element {
   const [pages, setPages] = useState<readonly Page[]>([])
   const [top, setTop] = useState(0)
   const latest = useLatest({ pages, tab })
-  const history = usePhoneHistory(() => setPages((list) => list.slice(0, -1)))
+  // Sheets over the page (Sheet), the last one on top: Back closes them before the page.
+  const overlays = useRef<Array<() => void>>([])
+  const history = usePhoneHistory(() => setPages((list) => list.slice(0, -1)), overlays)
 
   const nav = useMemo<PhoneNav>(() => {
     const closeAll = () => {
@@ -57,6 +60,17 @@ export function Shell(): JSX.Element {
       },
       closeAll,
       openTitle: (key) => open({ kind: 'detail', key }),
+      overlay(onBack) {
+        history.push()
+        const entry = () => onBack()
+        overlays.current.push(entry)
+        return () => {
+          const i = overlays.current.indexOf(entry)
+          if (i < 0) return // Back closed it: its entry is gone already
+          overlays.current.splice(i, 1)
+          history.drop(1)
+        }
+      },
     }
   }, [tab, latest, history])
 
@@ -106,6 +120,8 @@ function PageView(p: { page: Page }): JSX.Element {
       return <BrowsePage args={page.args} />
     case 'genres':
       return <GenresPage />
+    case 'programme':
+      return <ProgrammePage ch={page.ch} a={page.a} art={page.art} />
     case 'profiles':
       return <ProfilesPage />
     case 'settings':
@@ -143,7 +159,7 @@ interface PhoneHistory {
  * is the remote's Back for it (it closes a panel, or the player); a player that stays open gets its entry
  * again, and one that closes by itself takes its entry off.
  */
-function usePhoneHistory(onPageBack: () => void): PhoneHistory {
+function usePhoneHistory(onPageBack: () => void, overlays: { current: Array<() => void> }): PhoneHistory {
   const onBack = useLatest(onPageBack)
   const skip = useRef(0)
   const playerEntry = useRef(false)
@@ -165,6 +181,11 @@ function usePhoneHistory(onPageBack: () => void): PhoneHistory {
         skip.current--
         return
       }
+      const sheet = overlays.current.pop()
+      if (sheet) {
+        sheet()
+        return
+      }
       if (activities.stack.value.length > 0) {
         playerEntry.current = false
         pressForPointer(Key.BACK)
@@ -181,7 +202,7 @@ function usePhoneHistory(onPageBack: () => void): PhoneHistory {
     }
     window.addEventListener('popstate', popped)
     return () => window.removeEventListener('popstate', popped)
-  }, [history, onBack])
+  }, [history, onBack, overlays])
 
   useEffect(() => {
     if (playing && !playerEntry.current) {

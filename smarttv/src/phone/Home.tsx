@@ -3,14 +3,14 @@ import { TitleQuery, type Card } from '../data/Catalog'
 import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
 import { RowStyle, type HomeRow } from '../data/Recommender'
 import { Genre } from '../core/Taxonomy'
-import { useFlow, useLaunched } from '../kit/hooks'
+import { useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { Playback } from '../player/Playback'
 import { useContainer } from '../ui/Components'
 import { BrowseArgs, serviceLogoOf } from '../ui/Home'
-import { Avatar } from '../ui/Profiles'
 import { genreLine, t } from '../ui/Texts'
 import { useNav } from './nav'
-import { Button, Chip, Empty, firstPicture, Icon, Loading, Logo, Picture, Poster, RankedPoster, Row, Scroller, WideTile } from './parts'
+import { Featured, type FeaturedPicture } from './Featured'
+import { Button, Chip, ClearChip, Empty, firstPicture, Loading, Poster, RankedPoster, Row, Scroller, TabTop, WideTile } from './parts'
 import css from './Home.module.css'
 
 /**
@@ -19,36 +19,22 @@ import css from './Home.module.css'
  * the genres.
  */
 export function HomeTab(p: { toTop: number }): JSX.Element {
-  const c = useContainer()
   const nav = useNav()
   const [kind, setKind] = useState<number | null>(null)
   const rows = useHomeRows(kind)
   const [scrolled, setScrolled] = useState(false)
-  const me = useFlow(c.profiles.active)
-  const hero = useMemo(() => heroCards(rows ?? []), [rows])
+  const featured = useMemo(() => featuredCard(rows ?? []), [rows])
+  const choose = (k: number) => setKind(kind === k ? null : k)
 
   return (
     <Scroller tabs toTop={p.toTop} onScroll={(top) => setScrolled(top > 8)}>
-      <header className={css.top + (scrolled ? ' ' + css.topSolid : '')}>
-        <div className={css.topLine}>
-          <Logo size={30} />
-          <span className={css.space} />
-          <button className={css.topButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
-            <Icon sym="Settings" size={24} />
-          </button>
-          {me ? (
-            <button className={css.topButton} onClick={() => nav.open({ kind: 'profiles' })} aria-label={t('switch_profile')}>
-              {/* Avatar counts in dp: 15 is 30 CSS pixels. */}
-              <Avatar avatar={me.avatar} color={me.color} size={15} name={me.name} />
-            </button>
-          ) : null}
-        </div>
-        <div className={css.chips}>
-          <Chip label={t('tab_movies')} on={kind === KIND_MOVIE} onTap={() => setKind(kind === KIND_MOVIE ? null : KIND_MOVIE)} />
-          <Chip label={t('tab_series')} on={kind === KIND_SERIES} onTap={() => setKind(kind === KIND_SERIES ? null : KIND_SERIES)} />
-          <Chip label={t('tab_genres')} onTap={() => nav.open({ kind: 'genres' })} />
-        </div>
-      </header>
+      <TabTop scrolled={scrolled}>
+        {/* As Netflix's phone app: once one is chosen, a ✕ before it goes back to everything, and the other goes. */}
+        {kind != null ? <ClearChip onTap={() => setKind(null)} /> : null}
+        {kind !== KIND_SERIES ? <Chip label={t('tab_movies')} on={kind === KIND_MOVIE} onTap={() => choose(KIND_MOVIE)} /> : null}
+        {kind !== KIND_MOVIE ? <Chip label={t('tab_series')} on={kind === KIND_SERIES} onTap={() => choose(KIND_SERIES)} /> : null}
+        <Chip label={t('tab_genres')} onTap={() => nav.open({ kind: 'genres' })} />
+      </TabTop>
       {rows == null ? (
         <Loading />
       ) : rows.length === 0 ? (
@@ -56,7 +42,7 @@ export function HomeTab(p: { toTop: number }): JSX.Element {
         <Empty text={t('nothing_yet')} />
       ) : (
         <>
-          {hero.length > 0 ? <Hero cards={hero} /> : null}
+          {featured != null ? <FeaturedTitle card={featured} /> : null}
           {rows.map((row) => (
             <HomeRowView key={row.id} row={row} />
           ))}
@@ -91,48 +77,56 @@ function useHomeRows(kind: number | null): readonly HomeRow[] | null {
   return rows && rows.kind === kind ? rows.rows : null
 }
 
-/** The titles at the top: the first ones of the first row that recommends (not Continue watching, not My List). */
-function heroCards(rows: readonly HomeRow[]): Card[] {
+/**
+ * The title at the top: the first one of the first row that recommends (not Continue watching, not My List),
+ * the one the TV's big picture shows before the remote moves.
+ */
+function featuredCard(rows: readonly HomeRow[]): Card | null {
   const row = rows.find((r) => r.id !== 'continue' && r.id !== 'mylist' && (r.style === RowStyle.POSTER || r.style === RowStyle.TOP) && r.cards.length > 0)
-  return row ? row.cards.slice(0, 5) : []
+  return row ? row.cards[0] : null
 }
 
-/** A few titles side by side, a whole one at a time: their picture, name or logo, genres, Play and More info. */
-function Hero(p: { cards: readonly Card[] }): JSX.Element {
+/** The featured title: its poster upright, its wide picture sideways, its genres, Play and My List. */
+function FeaturedTitle(p: { card: Card }): JSX.Element {
   const c = useContainer()
   const nav = useNav()
-  // Their wide picture, logo and genres are looked up when the catalog lacks them (Prefetch), as on the TV.
+  const scope = useScope()
+  // Its wide picture, logo and genres are looked up when the catalog lacks them (Prefetch), as on the TV.
   const filled = useFlow(c.prefetch.filled)
   const posters = useFlow(c.prefetch.posters)
-  const keys = p.cards.map((x) => x.key).join(',')
+  const libraryVersion = useFlow(c.library.version)
+  const key = p.card.key
   useEffect(() => {
-    const list = keys.split(',')
-    c.prefetch.want(list)
-    for (const key of list) c.prefetch.needArt(key, true)
-  }, [c, keys])
+    c.prefetch.want([key])
+    c.prefetch.needArt(key, true)
+  }, [c, key])
+  const card = filled.get(key) ?? p.card
+  const inList = useProduce(false, () => c.library.inList(key), [key, libraryVersion])
+  const poster = firstPicture(card.poster, posters.get(key))
+  const wide = firstPicture(card.keyArt, card.backdrop, card.altBackdrop)
+  const logo = firstPicture(card.logo)
+  // Key art has the name in it. A poster mostly does too: its logo goes over it when there is one, else nothing.
+  const tall: FeaturedPicture = poster ? { urls: [poster], named: logo == null } : { urls: wide ? [wide] : [], named: !!card.keyArt }
   return (
-    <div className={css.hero}>
-      {p.cards.map((card0) => {
-        const card = filled.get(card0.key) ?? card0
-        // Key art has the title in the picture; other pictures get the logo, or the name, over them.
-        const picture = firstPicture(card.keyArt, card.backdrop, card.altBackdrop, card.poster, posters.get(card.key))
-        const logo = card.keyArt ? null : firstPicture(card.logo)
-        return (
-          <article key={card.key} className={css.slide}>
-            <button className={css.slideImage} onClick={() => nav.openTitle(card.key)}>
-              <Picture src={picture} />
-              <div className={css.slideShade} />
-              {card.keyArt ? null : logo ? <img className={css.slideLogo} src={logo} alt={card.title} /> : <span className={css.slideName}>{card.title}</span>}
-            </button>
-            <p className={css.slideGenres}>{genreLine(Genre.of(card.genres).map((g) => g.name))}</p>
-            <div className={css.slideButtons}>
-              <Button kind="main" icon="PlayArrow" label={t('play')} onTap={() => Playback.title(card.key)} />
-              <Button kind="plain" icon="Info" label={t('more_info')} onTap={() => nav.openTitle(card.key)} />
-            </div>
-          </article>
-        )
-      })}
-    </div>
+    <Featured
+      tall={tall}
+      wide={wide ? { urls: [wide], named: !!card.keyArt } : tall}
+      logo={logo}
+      name={card.title}
+      meta={genreLine(Genre.of(card.genres).map((g) => g.name))}
+      onTap={() => nav.openTitle(key)}
+      testId="featured"
+    >
+      <Button kind="main" icon="PlayArrow" label={t('play')} onTap={() => Playback.title(key)} />
+      <Button
+        kind="plain"
+        icon={inList ? 'Check' : 'Add'}
+        label={t('tab_my_list')}
+        onTap={() => scope.launch(async () => {
+          await c.library.toggleList(key)
+        })}
+      />
+    </Featured>
   )
 }
 

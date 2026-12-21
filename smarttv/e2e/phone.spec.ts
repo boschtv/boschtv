@@ -69,13 +69,30 @@ test.describe('phone app', () => {
     await expect(search.locator('input[type="search"]')).toHaveValue('sintel')
   })
 
-  test('Live TV lists the channels with what is on, and a tap plays one', async ({ page }) => {
+  test('Live TV has the TV\u2019s rows; a tap plays a channel, holding one opens its menu', async ({ page }) => {
     test.setTimeout(180_000)
     await logIn(page)
     await page.getByRole('button', { name: 'Live TV' }).tap()
     const live = page.locator('[data-tab="live"]')
-    await expect(live.getByText('Fractal Sport')).toBeVisible({ timeout: 30_000 })
-    await live.getByText('Fractal Sport').tap()
+    // The TV's rows (useLiveRows): Browse first, then the channel groups, with the first one big on top.
+    await expect(live.getByTestId('live-row-browse')).toBeVisible({ timeout: 30_000 })
+    await expect(live.getByTestId('live-featured')).toBeVisible()
+    const channel = live.locator('[data-testid^="live-row-g/"] [data-key^="c/"]').first()
+    await expect(channel).toBeVisible()
+
+    // Holding a tile: the TV's menu as a sheet; the phone's Back closes only the sheet.
+    await channel.scrollIntoViewIfNeeded()
+    const box = (await channel.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+    await page.mouse.down()
+    await page.waitForTimeout(800)
+    await page.mouse.up()
+    await expect(page.getByTestId('menu-line').first()).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('menu-line')).toHaveCount(0)
+    await expect(live).toBeVisible()
+
+    await channel.tap()
     await expect(player(page)).toBeVisible()
     await expect(page.getByTestId('live-screen')).toBeVisible()
     await page.goBack()

@@ -146,3 +146,36 @@ button.row:active {
 .switchOn .knob {
   transform: translateX(20px);
 }
+
+/* OpenSubtitles sign-in: two plain fields (16px, so iOS does not zoom in). */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 14px 12px;
+}
+
+.input {
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ink-line);
+  background: var(--ink-bg);
+  color: var(--ink-text);
+  font-size: 16px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--ink-accent-soft);
+}
+
+.input::placeholder {
+  color: var(--ink-muted);
+}
+
+.formNote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-accent-soft);
+}

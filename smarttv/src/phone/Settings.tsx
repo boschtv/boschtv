@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { BuildConfig } from '../BuildConfig'
 import { Language } from '../core/Language'
 import type { ContentPrefs } from '../core/Taxonomy'
+import { SignIn, type Quota } from '../data/OnlineSubtitles'
 import { SyncFailed, SyncRunning } from '../data/Sync'
-import { useFlow, useScope } from '../kit/hooks'
+import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { Avatar } from '../ui/Profiles'
-import { languageTitle, t } from '../ui/Texts'
+import { languageTitle, plural, t } from '../ui/Texts'
 import { useNav } from './nav'
 import { Chip, PageBar, PhoneIcon, Scroller } from './parts'
 import { Confirm } from './Profiles'
@@ -19,6 +20,16 @@ function timeText(ms: number): string {
   const month = d.toLocaleDateString(typeof navigator === 'undefined' ? undefined : navigator.language, { month: 'short' })
   return d.getDate() + ' ' + month + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
 }
+
+const pad2 = (n: number) => (n < 10 ? '0' : '') + n
+const locale = () => (typeof navigator === 'undefined' ? undefined : navigator.language)
+/** "d MMMM yyyy" */
+function dateText(ms: number): string {
+  const d = new Date(ms)
+  return d.getDate() + ' ' + d.toLocaleDateString(locale(), { month: 'long' }) + ' ' + d.getFullYear()
+}
+/** "HH:mm" */
+const clock = (d: Date) => pad2(d.getHours()) + ':' + pad2(d.getMinutes())
 
 /** What the page can ask "Sure?" about. */
 type Ask = { title: string; text?: string; yes: string; run: () => Promise<void> }
@@ -36,6 +47,10 @@ export function SettingsPage(): JSX.Element {
   const content = useFlow(c.prefs.content)
   const subs = useFlow(c.prefs.subscriptions)
   const lastSync = useFlow(c.prefs.lastSync)
+  const source = useFlow(c.prefs.source)
+  const account = useFlow(c.prefs.account)
+  const sleepCheck = useFlow(c.prefs.sleepCheck)
+  const [historyNote, setHistoryNote] = useState<string | null>(null)
   const sync = useFlow(c.sync.state)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -47,6 +62,9 @@ export function SettingsPage(): JSX.Element {
       setNote(t('settings_changed'))
       c.refreshIfStale(true)
     })
+
+  const validUntil =
+    account.expiresAt !== null ? (account.trial ? t('trial_suffix', dateText(account.expiresAt)) : dateText(account.expiresAt)) : t('unknown')
 
   const running = sync instanceof SyncRunning
   const status = running
@@ -93,6 +111,11 @@ export function SettingsPage(): JSX.Element {
       </Section>
 
       <Section title={t('subscription')}>
+        <Row label={t('server')} value={source.host.replace(/^http:\/\//, '').replace(/^https:\/\//, '')} />
+        <Row label={t('user')} value={source.username} />
+        <Row label={t('valid_until')} value={validUntil} />
+        <Row label={t('screens')} value={plural('n_screens', account.maxConnections)} />
+        {account.problem !== null ? <p className={css.note}>{account.problem}</p> : null}
         {subs.map((sub) =>
           sub.id === c.subscription ? (
             <Row key={sub.id} label={sub.label} value={t('active')} />
@@ -110,6 +133,15 @@ export function SettingsPage(): JSX.Element {
         <Row label={t('add_subscription')} chevron onTap={() => (c.adding.value = true)} />
       </Section>
 
+      <Section title={t('playback')}>
+        <Row
+          label={t('still_watching_setting')}
+          hint={t('still_watching_hint')}
+          on={sleepCheck}
+          onTap={() => scope.launch(async () => c.prefs.setSleepCheck(!sleepCheck))}
+        />
+      </Section>
+
       <Section title={t('catalog')}>
         <Row label={t('update_catalog')} onTap={running ? undefined : () => c.refreshIfStale(true)} />
         <p className={css.hint}>{status}</p>
@@ -121,13 +153,31 @@ export function SettingsPage(): JSX.Element {
         <p className={css.hint}>{t('auto_updates')}</p>
       </Section>
 
+      <OnlineSubtitles />
+
       <Section title={t('data')}>
+        <Row
+          label={t('clear_history')}
+          onTap={() =>
+            setAsk({
+              title: t('clear_history'),
+              text: t('sure_again'),
+              yes: t('clear_history'),
+              run: async () => {
+                await c.library.clearHistory()
+                setHistoryNote(t('history_cleared'))
+              },
+            })
+          }
+        />
         <Row label={t('log_out')} onTap={() => setAsk({ title: t('log_out'), yes: t('log_out'), run: async () => c.logout() })} />
+        {historyNote !== null ? <p className={css.note}>{historyNote}</p> : null}
       </Section>
 
       <Section title={t('app')}>
         <Row label={t('version')} value={BuildConfig.VERSION_NAME} />
         {/* Required by TMDB's API terms. */}
+        <p className={css.hint}>{t('open_source')}</p>
         <p className={css.hint}>{t('tmdb_credit')}</p>
         <p className={css.hint}>{t('avatar_credit')}</p>
       </Section>
@@ -147,6 +197,109 @@ export function SettingsPage(): JSX.Element {
         />
       ) : null}
     </Scroller>
+  )
+}
+
+/**
+ * Subtitles from OpenSubtitles: on or off, and the viewer's own account. Without one, downloads count
+ * against the household's daily share; with an account, against its own. Typed in here, no QR code.
+ */
+function OnlineSubtitles(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const subs = c.onlineSubs
+  const on = useFlow(subs.on)
+  const account = useFlow(subs.account)
+  const [quota, setQuota] = useState<Quota | null>(null)
+  useLaunched(async (s) => {
+    if (account === null) return
+    setQuota(null)
+    setQuota(await s.guard(subs.quota()))
+  }, [account])
+
+  if (!subs.available)
+    return (
+      <Section title={t('os_section')}>
+        <p className={css.hint}>{t('os_not_in_build')}</p>
+      </Section>
+    )
+
+  return (
+    <Section title={t('os_section')}>
+      <Row label={t('os_download')} hint={t('os_download_hint')} on={on} onTap={() => void subs.setOn(!on)} />
+      {account !== null ? (
+        <>
+          <Row label={t('user')} value={account} />
+          <Row label={t('os_today')} value={quota !== null ? t('os_left', quota.remaining, quota.allowed) : '…'} />
+          <Row label={t('os_sign_out')} onTap={() => scope.launch(async () => subs.signOut())} />
+        </>
+      ) : (
+        <SignedOut />
+      )}
+    </Section>
+  )
+}
+
+/** The signed-out part: account hint, the two fields and the sign-in button. */
+function SignedOut(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const subs = c.onlineSubs
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  const signIn = () => {
+    if (busy) return
+    // OpenSubtitles signs apps in by username only; an email address is refused as a wrong password.
+    if (user.indexOf('@') >= 0) {
+      setStatus(t('os_no_email'))
+      return
+    }
+    setBusy(true)
+    setStatus(t('logging_in'))
+    scope.launch(async () => {
+      const r = await subs.signIn(user, pass)
+      setStatus(r === SignIn.OK ? null : r === SignIn.WRONG ? t('os_wrong') : t('os_failed'))
+      setBusy(false)
+    })
+  }
+  return (
+    <>
+      <p className={css.hint}>{t('os_account_hint')}</p>
+      {!subs.downloadsLeft() ? <p className={css.note}>{t('os_none_left_until', clock(new Date(subs.noneLeftUntil)))}</p> : null}
+      <form
+        className={css.form}
+        onSubmit={(e) => {
+          e.preventDefault()
+          signIn()
+        }}
+      >
+        <input
+          className={css.input}
+          type="text"
+          value={user}
+          onChange={(e) => setUser(e.target.value)}
+          placeholder={t('os_username')}
+          aria-label={t('os_username')}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="username"
+          spellCheck={false}
+        />
+        <input
+          className={css.input}
+          type="password"
+          value={pass}
+          onChange={(e) => setPass(e.target.value)}
+          placeholder={t('password')}
+          aria-label={t('password')}
+          autoComplete="current-password"
+        />
+        {status !== null ? <p className={css.formNote}>{status}</p> : null}
+      </form>
+      <Row label={busy ? t('busy') : t('os_sign_in')} onTap={busy ? undefined : signIn} />
+    </>
   )
 }
 

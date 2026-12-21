@@ -1,8 +1,9 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
 import { useFlow, useLatest } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
+import { Avatar } from '../ui/Profiles'
 import { DrawableIcon, SymIcon } from '../ui/Sym'
 import { t } from '../ui/Texts'
 import { useNav } from './nav'
@@ -263,4 +264,134 @@ export function Loading(): JSX.Element {
 /** A quiet line in the middle of an empty page ("Nothing found for …"). */
 export function Empty(p: { text: string }): JSX.Element {
   return <p className={css.empty}>{p.text}</p>
+}
+
+/** The round ✕ before the chips while one is chosen: back to everything (as Netflix's phone app). */
+export function ClearChip(p: { onTap: () => void }): JSX.Element {
+  return (
+    <button className={css.clearChip} onClick={p.onTap} aria-label={t('everything')}>
+      <PhoneIcon name="close" size={18} />
+    </button>
+  )
+}
+
+/**
+ * A sheet from the bottom of the screen over everything (a tile's menu, which channel): its title, a line
+ * under it, and its lines. A tap beside it, or the phone's Back, closes it.
+ */
+export function Sheet(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode }): JSX.Element {
+  useBack(p.onClose)
+  return (
+    <div className={css.sheetBackdrop} onClick={p.onClose}>
+      <div className={css.sheet} role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()}>
+        <div className={css.sheetGrip} />
+        <h2 className={css.sheetTitle}>{p.title}</h2>
+        {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
+        <div className={css.sheetLines}>{p.children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** A line of a sheet: an icon and what it does; [on]: a switch that is on (a tick), null for one that goes somewhere. */
+export function SheetLine(p: { icon?: SymName; label: string; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
+  return (
+    <button className={css.sheetLine} onClick={p.onTap} aria-pressed={p.on ?? undefined} data-testid={p.testId}>
+      {p.icon ? <Icon sym={p.icon} size={22} filled={p.on === true} /> : null}
+      <span className={css.sheetLabel}>{p.label}</span>
+      {p.on === true ? <Icon sym="Check" size={20} /> : p.on == null ? <PhoneIcon name="chevron" size={20} style={{ opacity: 0.5 }} /> : null}
+    </button>
+  )
+}
+
+/**
+ * The phone's Back while [onBack] is there (PhoneNav.overlay): Back (the gesture, Android's button) closes a
+ * sheet rather than the page under it.
+ */
+function useBack(onBack: () => void): void {
+  const latest = useLatest(onBack)
+  const overlay = useNav().overlay
+  useEffect(() => overlay(() => latest.current()), [overlay, latest])
+}
+
+/**
+ * Holding a finger on something for half a second ([onHold]: its menu, as holding OK on the TV). The tap that
+ * ends the hold does nothing else; moving the finger (scrolling) is no hold.
+ */
+export function useHold(onHold: () => void): {
+  onPointerDown: (e: PointerEvent) => void
+  onPointerMove: (e: PointerEvent) => void
+  onPointerUp: () => void
+  onPointerCancel: () => void
+  onClickCapture: (e: MouseEvent) => void
+  onContextMenu: (e: MouseEvent) => void
+} {
+  const latest = useLatest(onHold)
+  const st = useRef<{ timer: ReturnType<typeof setTimeout> | null; x: number; y: number; held: boolean }>({ timer: null, x: 0, y: 0, held: false })
+  const stop = () => {
+    if (st.current.timer != null) clearTimeout(st.current.timer)
+    st.current.timer = null
+  }
+  return {
+    onPointerDown: (e) => {
+      stop()
+      st.current.held = false
+      st.current.x = e.clientX
+      st.current.y = e.clientY
+      st.current.timer = setTimeout(() => {
+        st.current.timer = null
+        st.current.held = true
+        latest.current()
+      }, 500)
+    },
+    onPointerMove: (e) => {
+      if (Math.abs(e.clientX - st.current.x) > 10 || Math.abs(e.clientY - st.current.y) > 10) stop()
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onClickCapture: (e) => {
+      if (st.current.held) {
+        st.current.held = false
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    },
+    // Android's own long press (and a right click): the same menu, not the browser's.
+    onContextMenu: (e) => {
+      e.preventDefault()
+      if (!st.current.held) {
+        stop()
+        st.current.held = true
+        latest.current()
+      }
+    },
+  }
+}
+
+/**
+ * The top of a tab: the logo (or the tab's [title]), settings and who is watching; under it [children] (the
+ * chips). Over the page's glow at first, solid once the page is [scrolled] under it.
+ */
+export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactNode }): JSX.Element {
+  const c = useContainer()
+  const nav = useNav()
+  const me = useFlow(c.profiles.active)
+  return (
+    <header className={css.tabTop + (p.scrolled ? ' ' + css.tabTopSolid : '')}>
+      <div className={css.tabTopLine}>
+        {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
+        <span className={css.tabTopSpace} />
+        <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
+          <Icon sym="Settings" size={22} />
+        </button>
+        {me ? (
+          <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'profiles' })} aria-label={t('switch_profile')}>
+            {/* Avatar counts in dp: 13 is 26 CSS pixels. */}
+            <Avatar avatar={me.avatar} color={me.color} size={13} name={me.name} />
+          </button>
+        ) : null}
+      </div>
+      {p.children ? <div className={css.tabTopChips}>{p.children}</div> : null}
+    </header>
+  )
 }

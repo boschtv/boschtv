@@ -1,4 +1,7 @@
 import { createContext, useContext } from 'react'
+import type { Airing } from '../data/db/Entities'
+import type { LiveChannel } from '../data/LiveChannels'
+import type { FilmArt } from '../data/Trends'
 import type { BrowseArgs } from '../ui/Home'
 
 /** The tabs of the bar at the bottom. */
@@ -12,6 +15,8 @@ export type Page =
   | { readonly kind: 'detail'; readonly key: string }
   | { readonly kind: 'browse'; readonly args: BrowseArgs }
   | { readonly kind: 'genres' }
+  /** A programme of the TV guide (Live TV). */
+  | { readonly kind: 'programme'; readonly ch: LiveChannel; readonly a: Airing; readonly art?: FilmArt | null }
   | { readonly kind: 'profiles' }
   | { readonly kind: 'settings' }
 
@@ -27,6 +32,11 @@ export interface PhoneNav {
   closeAll(): void
   /** A film's or series' page. */
   openTitle(key: string): void
+  /**
+   * Something over the page (a sheet) that the phone's Back closes first: [onBack] closes it. Returns what to
+   * call when it closes by itself (a choice in it, a tap beside it).
+   */
+  overlay(onBack: () => void): () => void
 }
 
 export const NavContext = createContext<PhoneNav | null>(null)
