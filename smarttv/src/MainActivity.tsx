@@ -5,7 +5,7 @@
  * version (system/Updater.ts). Left out, because only Android has them (PORTING.md): the Assistant's spoken search (`link(intent)` turning
  * ACTION_SEARCH into boschtv://search). `window.setBackgroundDrawable(null)` has no counterpart.
  */
-import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { App } from './App'
 import { Genre, type Service } from './core/Taxonomy'
 import { TitleQuery, type Card } from './data/Catalog'
@@ -409,6 +409,8 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // The pages that have finished coming in (and are not going): everything under them is hidden.
   const [opaque, setOpaque] = useState<Layer[]>([])
   const hiddenBelow = (i: number) => opaque.some((o) => layers.indexOf(o) > i)
+  let topAt = layers.length - 1
+  while (topAt >= 0 && layers[topAt] === leaving) topAt--
   const onDeep = (deep: boolean) => setBarHidden(deep)
 
   // Kotlin builds these anew on every drawing, equal by content; here one object per scope.
@@ -465,24 +467,31 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
         <LayerView
           key={layerId(layer)}
           layer={layer}
-          top={i === layers.length - 1 && !picker && !notices && !updating && !covered && leaving !== layer}
+          // The page in front: on Back the one underneath is in front at once, while the closed one fades out.
+          top={i === topAt && !picker && !notices && !updating && !covered}
           leaving={leaving === layer}
           hidden={hiddenBelow(i)}
           onOpaque={(on) => setOpaque((o) => (on ? (o.indexOf(layer) < 0 ? o.concat([layer]) : o) : o.filter((x) => x !== layer)))}
         >
-          {layer.kind === 'detail' ? (
-            <DetailScreen key_={layer.key} nav={nav} atEpisode={layer.atEpisode} />
-          ) : layer.kind === 'browse' ? (
-            <BrowseLayer args={layer.args} nav={nav} />
-          ) : (
-            <ProgrammePage
-              ch={layer.ch}
-              airing={layer.airing}
-              onDone={() => close(layer)}
-              onWatch={(och) => Playback.live(och.main.id)}
-              onReplay={(och, oa) => Playback.liveReplay(och.main.id, oa.start)}
-            />
-          )}
+          {(own, back) =>
+            layer.kind === 'detail' ? (
+              <DetailScreen key_={layer.key} nav={nav} focus={own} back={back} atEpisode={layer.atEpisode} />
+            ) : layer.kind === 'browse' ? (
+              layer.args.person != null ? (
+                <PersonTitles args={layer.args} nav={nav} focus={own} back={back} />
+              ) : (
+                <BrowseScreen args={layer.args} nav={nav} focus={own} back={back} />
+              )
+            ) : (
+              <ProgrammePage
+                ch={layer.ch}
+                airing={layer.airing}
+                onDone={() => close(layer)}
+                onWatch={(och) => Playback.live(och.main.id)}
+                onReplay={(och, oa) => Playback.liveReplay(och.main.id, oa.start)}
+              />
+            )
+          }
         </LayerView>
       ))}
       <CardMenuHost nav={nav} library={c.library} />
@@ -632,8 +641,34 @@ function TabPage(p: { name: string; children: ReactNode }): JSX.Element {
  * A page that opens over the tab: it fades in over the one underneath, and out again on Back. The big
  * picture sits at the same spot on both, so it seems to stay while the rest changes around it.
  */
-function LayerView(p: { layer: Layer; top: boolean; leaving: boolean; hidden: boolean; onOpaque: (on: boolean) => void; children: ReactNode }): JSX.Element {
+function LayerView(p: {
+  layer: Layer
+  top: boolean
+  leaving: boolean
+  hidden: boolean
+  onOpaque: (on: boolean) => void
+  children: (own: FocusRequester, back: FocusRequester) => ReactNode
+}): JSX.Element {
   const [shown, setShown] = useState(false)
+  const own = useFocusRequester()
+  // The tile that opened the page over this one (an actor, a film in "More like this"), set by the page.
+  const back = useFocusRequester()
+  // Back from a page opened over this one: the remote comes back here, to the tile that opened it. Left
+  // alone, it stayed on the page that went and was lost with it: no key but Back did anything any more.
+  const under = useRef(false)
+  const holds = useRef(false)
+  useLaunched(
+    async () => {
+      if (!p.top) {
+        under.current = true
+        return
+      }
+      if (!under.current) return
+      under.current = false
+      if (!holds.current && !back.requestFocus()) own.requestFocus()
+    },
+    [p.top],
+  )
   const onOpaque = useLatest(p.onOpaque)
   useLaunched(
     async (s) => {
@@ -660,17 +695,12 @@ function LayerView(p: { layer: Layer; top: boolean; leaving: boolean; hidden: bo
       className={css.fill + (p.layer.kind === 'browse' ? ' ' + css.bg : '') + (p.hidden ? ' ' + css.hidden : '')}
       style={{ opacity, transition: 'opacity ' + (p.leaving ? LAYER_FADE_OUT : LAYER_FADE_IN) + 'ms cubic-bezier(0.4, 0, 0.2, 1)' }}
       gate={p.top}
+      focus={{ onFocusChanged: (f) => (holds.current = f.hasFocus) }}
       data={{ 'data-testid': 'layer', 'data-layer': p.layer.kind }}
     >
-      {p.children}
+      {p.children(own, back)}
     </FocusGroup>
   )
-}
-
-/** A browse page over the tab, with its own focus requester. */
-function BrowseLayer(p: { args: BrowseArgs; nav: Nav }): JSX.Element {
-  const own = useFocusRequester()
-  return p.args.person != null ? <PersonTitles args={p.args} nav={p.nav} focus={own} /> : <BrowseScreen args={p.args} nav={p.nav} focus={own} />
 }
 
 function TopBar(p: {
@@ -812,7 +842,7 @@ function ScopePicker(p: { current: Service | null; onPick: (s: Service | null) =
 }
 
 /** What is in the catalog with one actor, opened from the cast on a title's page. */
-function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester }): JSX.Element | null {
+function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; back: FocusRequester }): JSX.Element | null {
   const c = useContainer()
   const [cards, setCards] = useState<Card[] | null>(null)
   useLaunched(
@@ -833,7 +863,7 @@ function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester }):
     },
     [p.args],
   )
-  return cards != null ? <BrowseScreen args={p.args} nav={p.nav} focus={p.focus} fixed={cards} /> : null
+  return cards != null ? <BrowseScreen args={p.args} nav={p.nav} focus={p.focus} fixed={cards} back={p.back} /> : null
 }
 
 function MyList(p: { nav: Nav; focus: FocusRequester }): JSX.Element | null {

@@ -68,8 +68,12 @@ import nl.boschtv.tv.data.toCard
 import nl.boschtv.tv.data.backdrop
 import nl.boschtv.tv.player.Playback
 
+/**
+ * [focus] lands on the play button. [back] is put on the tile that opened a page over this one (an actor, a
+ * film in a row), so Back from that page lands on it again.
+ */
 @Composable
-fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
+fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusRequester, atEpisode: Boolean = false) {
     val c = rememberContainer()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -101,7 +105,9 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     val seasonYears = remember(episodes) { episodes.filter { it.airedYear > 0 }.groupBy { it.season }.mapValues { (_, l) -> l.minOf { it.airedYear } } }
     /** Episodes added lately (a new season): marked NEW, and the page opens on their season. */
     val fresh = remember(episodes) { nl.boschtv.tv.data.newEpisodes(episodes) }
-    val playFocus = remember { FocusRequester() }
+    val playFocus = focus
+    /** What opened the page that is over this one now: "cast/<person>", "series" or "similar". */
+    var opened by remember(key) { mutableStateOf<String?>(null) }
     /** The episode being watched, for landing on it when coming back from the player. */
     val episodeFocus = remember { FocusRequester() }
     var inRows by remember(key) { mutableStateOf(false) }
@@ -276,8 +282,9 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                             items(people.size, key = { people[it].id }) { i ->
                                 val p = people[i]
                                 Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Tile({ nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
-                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, people.size), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
+                                    Tile({ opened = "cast/${p.id}"; nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
+                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, people.size)
+                                            .then(if (opened == "cast/${p.id}") Modifier.focusRequester(back) else Modifier), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
                                         AsyncImage(p.photo, p.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                                     }
                                     Text(p.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
@@ -371,13 +378,15 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             series?.let { (name, films) ->
                 item("series") {
                     Box(Modifier.padding(top = 6.dp)) {
-                        CardRow(HomeRow("series", name, films), onFocus = {}, onClick = { nav.openTitle(it.key) })
+                        CardRow(HomeRow("series", name, films), onFocus = {}, onClick = { opened = "series"; nav.openTitle(it.key) },
+                            restore = if (opened == "series") back else null)
                     }
                 }
             }
             if (similar.size >= 5) item("similar") {
                 Box(Modifier.padding(top = 6.dp)) {
-                    CardRow(HomeRow("similar", stringResource(R.string.more_like_this), similar), onFocus = {}, onClick = { nav.openTitle(it.key) })
+                    CardRow(HomeRow("similar", stringResource(R.string.more_like_this), similar), onFocus = {}, onClick = { opened = "similar"; nav.openTitle(it.key) },
+                        restore = if (opened == "similar") back else null)
                 }
             }
             } } }
