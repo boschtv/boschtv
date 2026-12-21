@@ -3,6 +3,7 @@ import { activities, ActivityHost, type Activity } from '../kit/activity'
 import { useFlow } from '../kit/hooks'
 import { fitStage } from '../kit/stage'
 import { LiveActivity, LivePanel } from '../player/LiveActivity'
+import { PictureSize } from '../player/LiveSession'
 import { clock, Playback } from '../player/Playback'
 import { PlayerActivity, type TrackOption } from '../player/PlayerActivity'
 import { platform } from '../platform'
@@ -326,36 +327,156 @@ function VodOptions(p: { activity: PlayerActivity }): JSX.Element {
   )
 }
 
-/** Live TV small: what is on and LIVE over the picture. Big: the TV's own controls, with the size and out. */
+/**
+ * Live TV, small and big: the phone's own controls, as the film's: play and pause in the middle with 30 seconds
+ * back and ahead (the TV's pause and rewind of live), LIVE or Back to live with what is on under it, the
+ * options as a sheet. The TV's bar and settings panel are not drawn on a phone (phone.css); its other panels
+ * (the guide, the channel list, a programme's info) still are, full screen, with a cross to close them.
+ */
 function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: boolean) => void; onClose: () => void }): JSX.Element {
   const c = useContainer()
+  const session = c.liveSession
   const ui = p.activity.ui
   const panel = useFlow(ui.panel)
   const bar = useFlow(ui.bar)
   const banner = useFlow(ui.banner)
-  const current = useFlow(c.liveSession.state.current)
-  const programmes = useFlow(c.liveSession.state.programmes)
+  const current = useFlow(session.state.current)
+  const programmes = useFlow(session.state.programmes)
+  const paused = useFlow(session.state.paused)
+  const behind = useFlow(session.state.behind)
+  const replay = useFlow(session.state.replay)
+  const buffering = useFlow(session.state.buffering)
   const setBig = p.setBig
-  // The guide, the channel list, settings: the TV's panels need the whole screen.
+  // Every panel but the settings (the phone's sheet) is the TV's own: the guide, the channel list, the
+  // programme's info, a match, search. They need the whole screen, and a cross to close them.
+  const tvPanel = panel !== LivePanel.NONE && panel !== LivePanel.SETTINGS
   useEffect(() => {
-    if (panel !== LivePanel.NONE) setBig(true)
-  }, [panel, setBig])
+    if (tvPanel) setBig(true)
+  }, [tvPanel, setBig])
   const now = Date.now()
-  const on = programmes.find((it) => it.start <= now && it.stop > now) ?? null
+  const on = replay ?? programmes.find((it) => it.start <= now && it.stop > now) ?? null
+  const press = (action: () => void) => () => {
+    action()
+    p.activity.showBar()
+  }
+  const live = !behind && replay === null
   return (
-    <Overlay
-      shown={bar || banner}
-      big={p.big}
-      left={<CloseButton big={p.big} onClose={p.onClose} />}
-      right={<SizeButton big={p.big} setBig={setBig} />}
-      bottom={
-        p.big ? null : (
+    <>
+      <Overlay
+        shown={(bar || banner || paused) && panel === LivePanel.NONE}
+        big={p.big}
+        left={<CloseButton big={p.big} onClose={p.onClose} />}
+        right={
+          <>
+            <button className={css.corner} onClick={() => p.activity.open(LivePanel.SETTINGS)} aria-label={t('settings')} data-testid="phone-options">
+              <Icon sym="Settings" size={p.big ? 30 : 24} />
+            </button>
+            <SizeButton big={p.big} setBig={setBig} />
+          </>
+        }
+        center={
+          <>
+            <button className={css.skip} onClick={press(() => session.skip(-30_000))} aria-label={t('back_30')}>
+              <PhoneIcon name="rewind" size={p.big ? 46 : 30} />
+            </button>
+            <button className={css.play} onClick={press(() => session.togglePause())} aria-label={t(paused ? 'play' : 'pause')} data-testid="phone-play">
+              {buffering && !paused ? <span className={css.spinner} /> : <PhoneIcon name={paused ? 'play' : 'pause'} size={p.big ? 58 : 38} />}
+            </button>
+            {/* Ahead only when behind: there is nothing after the live moment. */}
+            <button className={css.skip + (live ? ' ' + css.off : '')} onClick={press(() => session.skip(30_000))} aria-label={t('forward_30')} disabled={live}>
+              <PhoneIcon name="forward" size={p.big ? 46 : 30} />
+            </button>
+          </>
+        }
+        bottom={
           <span className={css.liveLine}>
-            <span className={css.live}>{t('live_badge')}</span>
+            {live ? (
+              <span className={css.live}>{t('live_badge')}</span>
+            ) : (
+              <button className={css.toLive} onClick={press(() => session.goLive())} data-testid="phone-to-live">
+                {t('to_live')}
+              </button>
+            )}
             <span className={css.liveName}>{[current?.name ?? null, on?.title ?? null].filter((x): x is string => x != null).join(' · ')}</span>
           </span>
-        )
-      }
-    />
+        }
+      />
+      {panel === LivePanel.SETTINGS ? <LiveOptions activity={p.activity} /> : null}
+      {tvPanel ? (
+        <button className={css.panelClose} onClick={() => p.activity.close()} aria-label={t('back')} data-testid="phone-panel-close">
+          <PhoneIcon name="close" size={28} />
+        </button>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * Live TV's options as a sheet, the lines of the TV's settings panel: the channel's versions, sound,
+ * subtitles and picture size. A choice closes it; so does the phone's Back (the TV player closes its panel).
+ */
+function LiveOptions(p: { activity: LiveActivity }): JSX.Element {
+  const c = useContainer()
+  const session = c.liveSession
+  const versions = useFlow(session.state.versions)
+  const version = useFlow(session.state.version)
+  const audio = useFlow(session.state.audio)
+  const text = useFlow(session.state.text)
+  const size = useFlow(session.state.size)
+  const close = () => p.activity.close()
+  const tracks = (title: StringKey, list: readonly TrackOption[], testId: string): ReactNode =>
+    list.length === 0 ? null : (
+      <>
+        <SheetSection title={t(title)} />
+        {list.map((o, i) => (
+          <SheetLine
+            key={i + '/' + o.label}
+            label={o.label}
+            detail={o.detail}
+            on={o.selected}
+            testId={testId}
+            onTap={() => {
+              o.select()
+              close()
+            }}
+          />
+        ))}
+      </>
+    )
+  return (
+    <SheetView title={t('settings')} onClose={close} testId="phone-options-sheet">
+      {versions.length > 1 ? (
+        <>
+          <SheetSection title={t('version')} />
+          {versions.map((v, i) => (
+            <SheetLine
+              key={i + '/' + v.label}
+              label={v.label}
+              on={v === version}
+              testId="option-version"
+              onTap={() => {
+                session.chooseVersion(v)
+                close()
+              }}
+            />
+          ))}
+        </>
+      ) : null}
+      {tracks('sound', audio.length > 1 ? audio : [], 'option-audio')}
+      {tracks('subtitles', text, 'option-subtitles')}
+      <SheetSection title={t('picture')} />
+      {PictureSize.entries.map((it) => (
+        <SheetLine
+          key={it.name}
+          label={t(it.label)}
+          detail={it.detail ? t(it.detail) : undefined}
+          on={it === size}
+          onTap={() => {
+            session.setSize(it)
+            close()
+          }}
+        />
+      ))}
+    </SheetView>
   )
 }

@@ -298,3 +298,64 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Ahead on live TV at the live moment: nothing to go to. */
+.off {
+  opacity: 0.35;
+}
+
+/* Instead of LIVE when behind it (paused, rewound): a tap goes back to the live moment. */
+.toLive {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #10102a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.big .liveLine {
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.big .live {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.big .toLive {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  font-size: 15px;
+}
+
+.big .liveName {
+  font-size: 17px;
+}
+
+/* Over the TV's guide, channel list or programme info (full screen): a cross to close them, as Back does. */
+.panelClose {
+  position: absolute;
+  z-index: 3;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+:global(.phone-player-turned) .panelClose {
+  top: 12px;
+  right: max(12px, env(safe-area-inset-bottom, 0px));
+}
