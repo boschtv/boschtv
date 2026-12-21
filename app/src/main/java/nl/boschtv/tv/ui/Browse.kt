@@ -68,9 +68,12 @@ private fun yearText(label: Int): String = when {
     else -> stringResource(label)
 }
 
-/** A full grid of titles: "See all", Genres, My List. With [BrowseArgs.filters] it has a filter rail. */
+/**
+ * A full grid of titles: "See all", Genres, My List. With [BrowseArgs.filters] it has a filter rail. [back]: for a
+ * page over another one, put on the title that was opened from here, so Back lands on it again.
+ */
 @Composable
-fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<Card>? = null) {
+fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<Card>? = null, back: FocusRequester? = null) {
     val c = rememberContainer()
     var query by remember(args) { mutableStateOf(args.query.copy(limit = PAGE, offset = 0)) }
     val items = remember(args) { mutableStateListOf<Card>() }
@@ -79,6 +82,7 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
     val grid = rememberLazyGridState()
     val firstCard = remember { FocusRequester() }
     val firstFilter = remember { FocusRequester() }
+    var opened by remember(args) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(query, fixed) {
         if (fixed != null) { items.clear(); items.addAll(fixed); total = fixed.size; exhausted = true; return@LaunchedEffect }
@@ -180,7 +184,9 @@ fun BrowseScreen(args: BrowseArgs, nav: Nav, focus: FocusRequester, fixed: List<
                         if (!exhausted && i >= items.size - 14) LaunchedEffect(items.size) {
                             if (query.offset + PAGE <= items.size) query = query.copy(offset = query.offset + PAGE)
                         }
-                        PosterCard(card, { nav.openTitle(card.key) }, if (i == 0) Modifier.focusRequester(firstCard) else Modifier, onFocus = { art.value = card.poster })
+                        PosterCard(card, { opened = card.key; nav.openTitle(card.key) },
+                            (if (i == 0) Modifier.focusRequester(firstCard) else Modifier).then(if (back != null && card.key == opened) Modifier.focusRequester(back) else Modifier),
+                            onFocus = { art.value = card.poster })
                     }
                 }
             }

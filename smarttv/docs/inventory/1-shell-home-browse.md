@@ -57,6 +57,7 @@
 | --- | --- | --- |
 | Pages open on top of the tab as a stack: title page, browse/"See all" grid, programme page; several can stack | MainActivity.kt: Layer, layers | same |
 | A new page fades in over 260 ms; Back fades it out over 180 ms and then removes it | MainActivity.kt: LAYER_FADE_IN / LAYER_FADE_OUT | same |
+| Back from a page opened over another page (an actor from the cast, a title from a row on a title page, a title from a grid page) puts the remote on the tile that opened it, right away while the page fades out; without that tile, on the play button (title page) or the grid (grid page) | MainActivity.kt: Main (topAt, back, under) | same |
 | Only the top page can take focus; everything below is gated | MainActivity.kt: gate(top) | same |
 | A title page paints its own background (the colour of its picture); a browse grid page gets the normal dark background | MainActivity.kt: Main (layer is Browse) | same |
 | Opening a title from "Continue watching" opens its title page underneath and starts playing straight away; Back from the player lands on the title page at the episode being watched | MainActivity.kt: nav.resumeTitle, Layer.Detail(atEpisode) | same |
