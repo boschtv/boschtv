@@ -89,7 +89,13 @@ export function Poster(p: { card: Card; width?: string; onTap?: () => void }): J
   const nav = useNav()
   const poster = usePoster(p.card)
   return (
-    <button className={css.poster} style={p.width ? { width: p.width } : undefined} data-key={p.card.key} onClick={p.onTap ?? (() => nav.openTitle(p.card.key))}>
+    <button
+      className={css.poster}
+      style={p.width ? { width: p.width } : undefined}
+      data-key={p.card.key}
+      aria-label={p.card.title}
+      onClick={p.onTap ?? (() => nav.openTitle(p.card.key))}
+    >
       {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
       {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} className={css.posterProgress} /> : null}
     </button>

@@ -1,6 +1,297 @@
-import { PageBar } from './parts'
+import { useMemo, useRef, useState } from 'react'
+import { Genre } from '../core/Taxonomy'
+import { backdrop as backdropOf, Card, filmLength, TitleQuery, toCard } from '../data/Catalog'
+import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
+import { KIND_MOVIE } from '../data/db/Entities'
+import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
+import { newEpisodes } from '../data/NewEpisodes'
+import type { Person } from '../data/Trends'
+import { distinct, sorted } from '../kit/collections'
+import { useFlow, useLaunched, useScope } from '../kit/hooks'
+import { orDefault, orNull } from '../kit/scope'
+import { Playback } from '../player/Playback'
+import { useContainer } from '../ui/Components'
+import { duration } from '../ui/Format'
+import { BrowseArgs } from '../ui/Home'
+import { format, genreLine, t, Texts, versionLabel } from '../ui/Texts'
+import { useNav } from './nav'
+import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, Poster, Progress, Row, Scroller } from './parts'
+import css from './Detail.module.css'
 
-/** A film's or series' page. To be built. */
+/**
+ * A film's or series' page, as the TV app's Detail screen but top to bottom for a finger: the picture and
+ * title, Play, the small buttons, the plot, who is in it, the seasons and episodes, and more like this.
+ * The data is asked for in the TV app's order: the catalog's own copy first (instant), then plot, cast and
+ * fresh episodes, then the rows underneath.
+ */
 export function DetailPage(p: { titleKey: string }): JSX.Element {
-  return <PageBar title={p.titleKey} />
+  const key = p.titleKey
+  const c = useContainer()
+  const nav = useNav()
+  const scope = useScope()
+  const libraryVersion = useFlow(c.library.version)
+
+  const [title, setTitle] = useState<TitleEntity | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [episodes, setEpisodes] = useState<EpisodeEntity[]>([])
+  const [progress, setProgress] = useState<Map<string, ProgressEntity>>(new Map())
+  const [resume, setResume] = useState<[EpisodeEntity, number] | null>(null)
+  const [inList, setInList] = useState(false)
+  const [liked, setLiked] = useState<boolean | null>(null)
+  const [similar, setSimilar] = useState<Card[]>([])
+  /** The other films of the film series this one is part of, under the series' name. */
+  const [series, setSeries] = useState<[string, Card[]] | null>(null)
+  const [trailer, setTrailer] = useState<string | null>(null)
+  /** Who is in it: asked of TMDB only when the Cast button is tapped, null until then. */
+  const [cast, setCast] = useState<Person[] | null>(null)
+  const [showCast, setShowCast] = useState(false)
+  const [showVersions, setShowVersions] = useState(false)
+  const [plotOpen, setPlotOpen] = useState(false)
+  const [season, setSeason] = useState(-1)
+  /** A season tapped stays; until then the page follows the episode list as it comes in. */
+  const seasonPicked = useRef(false)
+  const [attempt, setAttempt] = useState(0)
+  const chosenAll = useFlow(Playback.Quality.chosen)
+
+  useLaunched(async (s) => {
+    setLoading(true)
+    let tt = await s.guard(c.catalog.title(key)) // instant, from the local catalog
+    setTitle(tt)
+    setInList(await s.guard(c.library.inList(key)))
+    setLiked(await s.guard(c.library.rating(key)))
+    setEpisodes(await s.guard(c.catalog.episodes(key)))
+    tt = (await s.guard(c.catalog.detail(key))) ?? tt // then plot, cast and a fresh episode list
+    setTitle(tt)
+    // The provider's description is often English only: TMDB may have it in the viewer's language.
+    if (await s.guard(orDefault(false, () => c.trends.lookUpOne(key)))) {
+      tt = (await s.guard(c.catalog.title(key))) ?? tt
+      setTitle(tt)
+    }
+    setEpisodes(await s.guard(c.catalog.episodes(key)))
+    setLoading(false)
+    setSeries(await s.guard(orNull(() => c.recommender.filmSeries(key))))
+    if (tt) setSimilar(await s.guard(c.recommender.similar(toCard(tt))))
+    setTrailer(await s.guard(orNull(() => c.trends.trailer(key))))
+  }, [key, attempt])
+
+  const fresh = useMemo(() => newEpisodes(episodes), [episodes])
+  // What depends on the library: back from the player this shows how far it got.
+  useLaunched(async (s) => {
+    const prog = new Map((await s.guard(c.library.progressOf(key))).map((it) => [it.contentId, it] as [string, ProgressEntity]))
+    setProgress(prog)
+    const r = await s.guard(c.library.resumePoint(key))
+    setResume(r)
+    setInList(await s.guard(c.library.inList(key)))
+    setLiked(await s.guard(c.library.rating(key)))
+    if (!seasonPicked.current || episodes.every((it) => it.season !== season)) {
+      // Not watched here yet but a new season is in: open on that. Watching already: the season you are at.
+      const fresher = episodes.filter((it) => fresh.has(it.id) && !prog.has(ContentIds.of(it))).map((it) => it.season)
+      const newSeasonNo = fresher.length > 0 ? Math.min(...fresher) : null
+      setSeason((prog.size === 0 ? newSeasonNo : null) ?? r?.[0].season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
+    }
+  }, [key, libraryVersion, episodes.length])
+
+  const t0 = title
+  if (!t0) {
+    return (
+      <Scroller>
+        <PageBar />
+        {loading ? <Loading /> : <Empty text={t('no_description')} />}
+      </Scroller>
+    )
+  }
+
+  const backdrop = firstPicture(backdropOf(t0), t0.poster)
+  const isMovie = t0.kind === KIND_MOVIE
+  const seasons = sorted(distinct(episodes.map((it) => it.season)))
+  const movieProgress = progress.get(ContentIds.movie(t0.key))
+  const versions = c.catalog.versions(t0).slice(1)
+  const plot = t0.lPlot ?? t0.dPlot ?? t0.pPlot ?? (loading ? '' : t('no_description'))
+  const people = [t0.director, t0.actors != null ? t('with_cast', t0.actors) : null].filter((x): x is string => !!x)
+
+  // Play and, under it, "From the start" when there is something to continue.
+  let playLabel: string
+  let onPlay: () => void
+  let restart = false
+  if (isMovie) {
+    const pr = movieProgress && !movieProgress.finished && movieProgress.positionMs > 0 ? movieProgress : null
+    const left = pr ? Math.floor((pr.durationMs - pr.positionMs) / 60_000) : 0
+    playLabel = pr ? t('continue_left', duration(left * 60)) : t('play')
+    onPlay = () => Playback.title(t0.key)
+    restart = pr !== null
+  } else {
+    const r = resume
+    // Nothing came back: the provider did not answer. Offer another try rather than claim there is nothing.
+    playLabel =
+      r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
+    onPlay = () => {
+      if (r !== null) Playback.title(t0.key, r[0].id)
+      else if (!loading) setAttempt(attempt + 1)
+    }
+  }
+
+  // A series' sharper listing is a choice for the whole series, as on the TV; a film's copies just play.
+  const stored = chosenAll.get(t0.key)
+  const picked = stored === Playback.Quality.REGULAR ? null : stored === undefined ? Playback.sharpest(c.catalog, t0)?.streamId ?? null : stored
+
+  const toggleList = () => scope.launch(async () => setInList(await c.library.toggleList(t0.key)))
+  const rate = (to: boolean) => {
+    const next = liked === to ? null : to
+    setLiked(next)
+    scope.launch(async () => c.library.rate(t0.key, next))
+  }
+  const toggleCast = () => {
+    const on = !showCast
+    setShowCast(on)
+    if (on && cast === null) scope.launch(async () => setCast(await orDefault<Person[]>([], () => c.trends.cast(key))))
+  }
+
+  const shown = episodes.filter((it) => it.season === season)
+
+  return (
+    <Scroller>
+      <div className={css.picture}>
+        <Picture src={backdrop} />
+        <div className={css.fade} />
+        <PageBar over />
+      </div>
+
+      <div className={css.body}>
+        {t0.tLogo ? <img className={css.logo} src={t0.tLogo} alt={t0.name} /> : <h1 className={css.name}>{t0.name}</h1>}
+        <p className={css.meta}>
+          {[
+            t0.year?.toString(),
+            duration(isMovie ? filmLength(t0.durationSecs, t0.tRuntime, movieProgress?.durationMs ?? null) : t0.durationSecs),
+            t0.rating > 0 ? format(Texts.language, '★ %.1f', [t0.rating]) : null,
+            genreLine(Genre.of(t0.genres).map((g) => g.name), 3),
+          ]
+            .filter((x) => !!x)
+            .join(' · ')}
+        </p>
+
+        <div className={css.play}>
+          <Button kind="main" wide icon="PlayArrow" label={playLabel} onTap={onPlay} />
+          {restart ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, null, null, null, true)} /> : null}
+          {!isMovie && progress.size > 0 && resume !== null ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, episodes[0]?.id ?? null)} /> : null}
+        </div>
+
+        <div className={css.actions}>
+          <IconButton icon={inList ? 'BookmarkAdded' : 'BookmarkAdd'} label={inList ? t('in_my_list') : t('tab_my_list')} on={inList} onTap={toggleList} />
+          <IconButton icon="ThumbUp" label={t('like')} on={liked === true} onTap={() => rate(true)} />
+          <IconButton icon="ThumbDown" label={t('dislike')} on={liked === false} onTap={() => rate(false)} />
+          {trailer !== null ? <IconButton icon="Movie" label={t('trailer')} onTap={() => Playback.trailer(trailer, t0.name, backdrop ?? '')} /> : null}
+          {c.trends.knowsCast(key) ? <IconButton icon="Group" label={t('cast')} on={showCast} onTap={toggleCast} /> : null}
+          {versions.length > 0 ? <IconButton icon="Hd" label={t('version')} on={showVersions} onTap={() => setShowVersions(!showVersions)} /> : null}
+        </div>
+
+        {showVersions ? (
+          <div className={css.versions}>
+            {versions.map((v) => {
+              const on = picked === v.streamId
+              return (
+                <button
+                  key={v.streamId}
+                  className={css.version}
+                  onClick={() => {
+                    if (isMovie) Playback.title(t0.key, null, v.streamId, v.container)
+                    else Playback.Quality.choose(t0.key, on ? Playback.Quality.REGULAR : v.streamId)
+                  }}
+                >
+                  <span>{versionLabel(v.label)}</span>
+                  {!isMovie && on ? <Icon sym="Check" size={20} /> : isMovie ? <Icon sym="PlayArrow" size={20} /> : null}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
+
+        {plot ? (
+          <button className={css.plotButton} onClick={() => setPlotOpen(!plotOpen)}>
+            <span className={css.plot + (plotOpen ? '' : ' ' + css.plotClamped)}>{plot}</span>
+          </button>
+        ) : null}
+        {people.length > 0 ? <p className={css.people}>{people.join(' · ')}</p> : null}
+      </div>
+
+      {showCast && cast !== null ? (
+        cast.length === 0 ? (
+          <p className={css.none}>{t('no_cast')}</p>
+        ) : (
+          <Row title={t('cast')}>
+            {cast.map((person) => (
+              <button key={person.id} className={css.person} onClick={() => nav.open({ kind: 'browse', args: new BrowseArgs(person.name, new TitleQuery(), false, person.id) })}>
+                <span className={css.photo}>
+                  <Picture src={person.photo} />
+                </span>
+                <span className={css.personName}>{person.name}</span>
+                {person.role ? <span className={css.personRole}>{person.role}</span> : null}
+              </button>
+            ))}
+          </Row>
+        )
+      ) : null}
+
+      {episodes.length > 0 ? (
+        <section className={css.seasons}>
+          <div className={css.chips}>
+            {seasons.map((n) => (
+              <Chip
+                key={n}
+                label={t('season_n', n)}
+                on={n === season}
+                onTap={() => {
+                  setSeason(n)
+                  seasonPicked.current = true
+                }}
+              />
+            ))}
+          </div>
+          <ul className={css.episodes}>
+            {shown.map((e) => (
+              <Episode key={e.id} e={e} progress={progress.get(ContentIds.of(e))} fallback={backdrop} isNew={fresh.has(e.id) && !progress.has(ContentIds.of(e))} onTap={() => Playback.title(t0.key, e.id)} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {/* The episodes did not come (the provider did not answer): say so; Play tries again. */}
+      {!isMovie && episodes.length === 0 && !loading ? <p className={css.none}>{t('episodes_failed')}</p> : null}
+
+      {series !== null ? (
+        <Row title={series[0]} cards={series[1]}>
+          {series[1].map((card) => (
+            <Poster key={card.key} card={card} />
+          ))}
+        </Row>
+      ) : null}
+      {similar.length >= 5 ? (
+        <Row title={t('more_like_this')} cards={similar}>
+          {similar.map((card) => (
+            <Poster key={card.key} card={card} />
+          ))}
+        </Row>
+      ) : null}
+    </Scroller>
+  )
+}
+
+/** One episode: its still (with how far it got), "number. name", its length and two lines of plot. */
+function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fallback: string | null; isNew: boolean; onTap: () => void }): JSX.Element {
+  const { e, progress: pr } = p
+  const frac = pr ? (pr.finished ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : 0
+  const line = [duration(e.durationSecs) || null, pr?.finished === true ? t('watched') : p.isNew ? t('new_episodes') : null].filter((x): x is string => x != null).join(' · ')
+  return (
+    <li>
+      <button className={css.episode} onClick={p.onTap}>
+        <span className={css.still}>
+          <Picture src={firstPicture(e.image, p.fallback)} />
+          {frac > 0 ? <Progress value={frac} className={css.stillProgress} /> : null}
+        </span>
+        <span className={css.episodeText}>
+          <span className={css.episodeName}>{e.number + '. ' + e.name}</span>
+          {line ? <span className={css.episodeLine}>{line}</span> : null}
+          {e.plot ? <span className={css.episodePlot}>{e.plot}</span> : null}
+        </span>
+      </button>
+    </li>
+  )
 }

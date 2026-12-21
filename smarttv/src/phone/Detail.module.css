@@ -1,0 +1,242 @@
+/* A film's or series' page (Detail.tsx). */
+
+/* The backdrop, 16:9; its bottom melts into the page colour. */
+.picture {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--ink-surface);
+  overflow: hidden;
+}
+
+.fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(10, 10, 36, 0) 45%, var(--ink-bg) 100%);
+  pointer-events: none;
+}
+
+.body {
+  position: relative;
+  margin-top: -28px;
+  padding: 0 var(--phone-edge);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.logo {
+  max-width: 60%;
+  max-height: 84px;
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+.name {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.meta {
+  margin: 10px 0 14px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.play {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actions {
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.versions {
+  width: 100%;
+  margin-top: 8px;
+  border-radius: 8px;
+  background: var(--ink-surface);
+  overflow: hidden;
+}
+
+.version {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 15px;
+  text-align: start;
+}
+
+.version + .version {
+  border-top: 1px solid var(--ink-line);
+}
+
+.version:active {
+  background: var(--ink-surface-hi);
+}
+
+.plotButton {
+  width: 100%;
+  margin-top: 12px;
+  text-align: start;
+}
+
+.plot {
+  display: block;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-text);
+}
+
+.plotClamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.people {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.none {
+  margin: 20px var(--phone-edge) 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+/* Cast: round photos. */
+.person {
+  flex: 0 0 auto;
+  width: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ink-surface);
+  margin-bottom: 4px;
+}
+
+.personName {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.personRole {
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Seasons and their episodes. */
+.seasons {
+  margin-top: 22px;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  padding: 0 var(--phone-edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.episodes {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0 var(--phone-edge);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.episode {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: start;
+}
+
+.still {
+  position: relative;
+  flex: 0 0 38%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--ink-surface);
+}
+
+.stillProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+
+.episodeText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.episodeName {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.episodeLine {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.episodePlot {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
