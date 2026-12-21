@@ -4,6 +4,7 @@ import './global.css'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ActivityHost, activities, startActivity } from './kit/activity'
+import { focusEngine } from './kit/focus/engine'
 import { FocusRoot } from './kit/focus/react'
 import { setKeyMap } from './kit/keys'
 import { orDefault } from './kit/scope'
@@ -19,7 +20,11 @@ import { Texts } from './ui/Texts'
 
 async function main(): Promise<void> {
   const stage = document.getElementById('stage') as HTMLElement
-  fitStage(stage)
+  // A computer: the stage fills its window, whatever its shape (kit/stage.ts; a TV's screen is 16:9), and
+  // the pointer is a mouse that selects on a click, not on passing over (kit/focus/engine.ts, mouse).
+  const computer = platform.name === 'desktop'
+  fitStage(stage, computer)
+  if (computer) focusEngine.mouse = 'computer'
   // A Persian or Arabic text reads from the right, as in Compose: see kit/textDirection.
   followTextDirection(document.body)
   setKeyMap(platform.keys)

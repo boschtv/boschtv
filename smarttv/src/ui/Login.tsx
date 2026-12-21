@@ -250,6 +250,9 @@ export function CatalogProgress(p: { running: SyncRunning }): JSX.Element {
  */
 let typingMovesOn = false
 
+/** Tab, from a computer's keyboard (no TV remote has it). */
+const TAB = 9
+
 export function Field(p: {
   value: string
   onChange: (v: string) => void
@@ -297,6 +300,19 @@ export function Field(p: {
     onPreviewKey: (e) => {
       const r = p.focus?.onPreviewKey?.(e)
       if (r === true) return true
+      // Tab and Shift+Tab, as in any form on a computer: to the field below or above, typing on there (on
+      // the last field, Tab goes on to the button below it).
+      if (e.keyCode === TAB) {
+        if (e.action === 'down') {
+          typingMovesOn = true
+          try {
+            focusEngine.moveFocus(e.native?.shiftKey === true ? 'up' : 'down')
+          } finally {
+            typingMovesOn = false
+          }
+        }
+        return true
+      }
       if (!typing()) return false
       if (isImeDone(e)) {
         if (e.action === 'down') latest.current(true)

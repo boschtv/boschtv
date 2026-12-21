@@ -11,7 +11,7 @@ const root = path.resolve(here, '..', '..')
 const file = path.join(root, 'FEATURES.md')
 const checkOnly = process.argv.includes('--check')
 
-const PLATFORMS = ['Google TV', 'LG webOS', 'Samsung Tizen', 'VIDAA']
+const PLATFORMS = ['Google TV', 'LG webOS', 'Samsung Tizen', 'VIDAA', 'Desktop']
 const MARKS = ['✅', '🟡', '⬜', '➖']
 const START = '<!-- progress:start -->'
 const END = '<!-- progress:end -->'
@@ -66,16 +66,16 @@ for (let i = 0; i < lines.length; i++) {
   }
   if (/^:?-+:?$/.test(cells[0])) continue
   rows++
-  if (cells.length !== 6) { fail(i + 1, `a row needs 6 cells, found ${cells.length}`); continue }
+  if (cells.length !== HEADER.length) { fail(i + 1, `a row needs ${HEADER.length} cells, found ${cells.length}`); continue }
   if (!cells[0]) fail(i + 1, 'empty feature text')
   PLATFORMS.forEach((name, k) => {
     const m = cells[k + 1]
     if (!MARKS.includes(m)) fail(i + 1, `${name}: "${m}" is not one of ${MARKS.join(' ')}`)
     else counts[k][m]++
   })
-  const notes = cells[5]
+  const notes = cells[HEADER.length - 1]
   if (!notes) fail(i + 1, 'Notes is empty')
-  if (cells.slice(1, 5).includes('➖') && !notes.replace(/\[[^\]]*\]\([^)]*\)/g, '').trim()) {
+  if (cells.slice(1, 1 + PLATFORMS.length).includes('➖') && !notes.replace(/\[[^\]]*\]\([^)]*\)/g, '').trim()) {
     fail(i + 1, 'a ➖ needs its reason in Notes')
   }
   for (const m of notes.matchAll(/\]\(([^)#]+)#([^)]+)\)/g)) {
@@ -104,7 +104,7 @@ const block = [
     return `| ${n} | ${c['✅']} | ${c['🟡']} | ${c['⬜']} | ${c['➖']} | ${pct(c)}% |`
   }),
   '',
-  `${rows} features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV: that is ✅ alone.`,
+  `${rows} features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.`,
   END,
 ]
 const next = [...lines.slice(0, s), ...block, ...lines.slice(e + 1)].join('\n')

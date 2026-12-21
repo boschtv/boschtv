@@ -45,6 +45,7 @@ import { px } from '../kit/stage'
 import { VerticalScroll } from '../kit/scroll'
 import { substringBefore } from '../kit/strings'
 import { platform } from '../platform'
+import { playerMouse } from './mouse'
 import { AlertBell, alertText, scoreLine } from '../ui/Alerts'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
@@ -480,6 +481,20 @@ export class LiveActivity extends Activity<LiveIntent> {
       this.ui.banner.value = false
       this.s.hint.value = null
     })
+  }
+
+  /** A computer's mouse moved over the picture (player/mouse.ts): the playback bar, as at OK. */
+  pointerShows(): void {
+    if (this.ui.panel.value !== LivePanel.NONE || this.ui.actions.value !== null) return
+    if (!this.ui.bar.value) this.barOnPlay = true
+    this.showBar()
+  }
+
+  /** A click on the picture: pause or play, as the remote's play button does. */
+  pointerClicked(): void {
+    if (this.ui.panel.value !== LivePanel.NONE || this.ui.actions.value !== null) return
+    this.session.togglePause()
+    this.showBar()
   }
 
   /** The playback bar, away again a few seconds after the last key unless paused. */
@@ -1047,7 +1062,12 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const breakLabel = match?.event.secondHalf === true ? t('at_full_time') : match !== null ? t('at_half_time') : t('at_show_end')
 
   return (
-    <div className={css.screen} data-testid="live-screen" data-panel={panel.name}>
+    <div
+      className={css.screen}
+      data-testid="live-screen"
+      data-panel={panel.name}
+      {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked() })}
+    >
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
       <Subtitles player={player} />
       {/* Also between the attempts at a channel that does not start: it is still being tried. */}

@@ -4,8 +4,8 @@
  * hls.js and mpegts.js, which unpack the stream in JavaScript and feed the browser's Media Source
  * Extensions. Everything else (state, tracks, subtitles, the picture) is Html5Engine's.
  *
- * The two libraries are loaded only in the web build (`__PLATFORM__ === 'web'`): a TV build never
- * carries them, its own engine plays HLS and MPEG-TS itself. Note for TVs: MSE plays at most Full HD on
+ * The two libraries are loaded only in the web and desktop builds (Electron's Chromium is a desktop browser): a TV
+ * build never carries them, its own engine plays HLS and MPEG-TS itself. Note for TVs: MSE plays at most Full HD on
  * Samsung and does not pass Dolby sound, so it is no fallback there (AVPLAY.md section 7).
  */
 import type Hls from 'hls.js'
@@ -21,7 +21,7 @@ type MpegtsLib = typeof Mpegts
 let libs: Promise<{ Hls: HlsClass; mpegts: MpegtsLib }> | null = null
 
 function loadLibs(): Promise<{ Hls: HlsClass; mpegts: MpegtsLib }> {
-  if (__PLATFORM__ !== 'web') return Promise.reject(new Error('hls.js and mpegts.js are only in the web build'))
+  if (__PLATFORM__ !== 'web' && __PLATFORM__ !== 'desktop') return Promise.reject(new Error('hls.js and mpegts.js are only in the web and desktop builds'))
   if (!libs) {
     libs = Promise.all([import('hls.js'), import('mpegts.js')]).then(([h, m]) => ({
       Hls: h.default,
@@ -277,8 +277,8 @@ export class MseEngine extends Html5Engine {
 
 /**
  * hls.js finds a playlist's pieces from the address the playlist came from. Through the development
- * proxy that is the proxy's own address, so "piece1.ts" would be looked for next to the proxy. This
- * loader reports the provider's address instead (the one inside the proxy address).
+ * proxy (or the desktop app's relay) that is the proxy's own address, so "piece1.ts" would be looked for
+ * next to the proxy. This loader reports the provider's address instead (the one inside the proxy address).
  */
 function unproxiedLoader(Hls: HlsClass): HlsConfig['loader'] {
   const Base = Hls.DefaultConfig.loader
@@ -297,15 +297,21 @@ function unproxiedLoader(Hls: HlsClass): HlsConfig['loader'] {
   return Unproxied
 }
 
+/** How a proxy address starts: the development proxy's, and the desktop app's relay (platform/desktop.ts). */
+const PROXIES = ['/__proxy?url=', 'boschtv-relay://fetch/?url=']
+
 /** The provider's address inside a proxy address ("…/__proxy?url=<address>"); [fallback] for any other. */
 export function unproxied(url: string, fallback: string): string {
-  const at = url.indexOf('/__proxy?url=')
-  if (at < 0) return url || fallback
-  try {
-    return decodeURIComponent(url.slice(at + 13).split('&')[0]!)
-  } catch {
-    return fallback
+  for (const marker of PROXIES) {
+    const at = url.indexOf(marker)
+    if (at < 0) continue
+    try {
+      return decodeURIComponent(url.slice(at + marker.length).split('&')[0]!)
+    } catch {
+      return fallback
+    }
   }
+  return url || fallback
 }
 
 /** hls.js's fatal errors → the kinds the Kotlin code tells apart. */

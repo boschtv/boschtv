@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { DP, STAGE_H, STAGE_W, dp, fitStage, px, stageRect, stageScale } from './stage'
+import { DP, STAGE_H, STAGE_W, dp, fitStage, px, stageHeight, stageRect, stageScale, stageWidth } from './stage'
 
 function resizeTo(w: number, h: number) {
   Object.defineProperty(window, 'innerWidth', { value: w, configurable: true })
@@ -65,6 +65,25 @@ describe('fitStage', () => {
     resizeTo(2000, 1080)
     window.dispatchEvent(new Event('resize'))
     expect(stage.style.left).toBe('40px')
+  })
+
+  it('fill (a computer): the stage takes the window\'s shape, a dp keeps its size', () => {
+    // A 16:10 MacBook: as wide as ever, taller.
+    resizeTo(1440, 900)
+    stop = fitStage(stage, true)
+    expect(stageScale()).toBe(0.75)
+    expect([stageWidth(), stageHeight()]).toEqual([1920, 1200])
+    expect([stage.style.width, stage.style.height, stage.style.left, stage.style.top]).toEqual(['1920px', '1200px', '0px', '0px'])
+    // A wide screen: as tall as ever, wider.
+    resizeTo(2560, 1080)
+    window.dispatchEvent(new Event('resize'))
+    expect(stageScale()).toBe(1)
+    expect([stageWidth(), stageHeight()]).toEqual([2560, 1080])
+    stop()
+    // A TV: always 16:9.
+    resizeTo(1440, 900)
+    stop = fitStage(stage)
+    expect([stageWidth(), stageHeight()]).toEqual([1920, 1080])
   })
 
   it('follows window resizes and stops after the returned function', () => {

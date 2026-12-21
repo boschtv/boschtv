@@ -5,10 +5,10 @@ import type { Engine } from '../player/engine/Engine'
  * What differs between TVs. Everything else in the app is the same code on every platform.
  *
  * One implementation per platform lives next to this file (web.ts for a desktop browser, webos.ts,
- * tizen.ts, vidaa.ts); index.ts picks the one this build is for.
+ * tizen.ts, vidaa.ts, desktop.ts for the desktop app); index.ts picks the one this build is for.
  */
 export interface Platform {
-  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa'
+  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa' | 'desktop'
 
   /** The remote's own key numbers, laid over the ones every TV shares (kit/keys.ts). */
   readonly keys: Record<number, Key>
@@ -47,6 +47,12 @@ export interface Platform {
 
   /** Keeps the TV's screensaver away while a video plays. */
   keepAwake(on: boolean): void
+
+  /**
+   * A computer's window: fill the whole screen, or give it back (a double click on a playing film).
+   * Missing on a TV, whose app always fills the screen.
+   */
+  toggleFullScreen?(): void
 
   /** What this TV is and can show. */
   device(): Promise<Device>

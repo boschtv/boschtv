@@ -15,7 +15,7 @@ import { LinearOutSlowInEasing, type BringIntoViewSpec } from '../../kit/lazy/la
 import { LocalBringIntoViewSpec } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
 import { useConst } from '../../kit/hooks'
-import { DP, STAGE_H, STAGE_W } from '../../kit/stage'
+import { DP, stageHeight, stageWidth } from '../../kit/stage'
 import { fontSize, useTextBox } from '../../kit/text'
 import { Lines } from '../../kit/Lines'
 import { SymIcon, type Sym } from '../Sym'
@@ -477,8 +477,8 @@ export const FADE_PAST = 2
  */
 export function pictureFades(width: number, height: number, across: ReadonlyArray<[number, string]>, down: ReadonlyArray<[number, string]>): CSSProperties {
   // Compose: (constraints.max * fraction).roundToInt().
-  const w = Math.round(STAGE_W * width)
-  const h = Math.round(STAGE_H * height)
+  const w = Math.round(stageWidth() * width)
+  const h = Math.round(stageHeight() * height)
   const at = (v: number) => Math.round(v * 1000) / 1000 + 'px'
   // Kotlin: screenW = size.width / width, left = screenW - size.width; the gradient runs over the whole
   // screen width, from -left to size.width.

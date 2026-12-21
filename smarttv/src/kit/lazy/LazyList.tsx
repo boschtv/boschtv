@@ -20,7 +20,7 @@ import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, u
 import { sortedWith } from '../collections'
 import { focusEngine, type FocusNode, type FocusProps } from '../focus/engine'
 import { useFocusGroup } from '../focus/react'
-import { DP, STAGE_H, STAGE_W, stageScale } from '../stage'
+import { DP, stageHeight, stageScale, stageWidth } from '../stage'
 import {
   bringIntoView,
   clampScroll,
@@ -207,7 +207,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
 
   const m = useRef<Model | null>(null)
   if (!m.current) {
-    const viewport = horizontal ? STAGE_W : STAGE_H
+    const viewport = horizontal ? stageWidth() : stageHeight()
     const layout = makeLayout(props, -1, null)
     let scroll = state.scroll
     if (state.pending) scroll = clampScroll(layout.offsetOf(state.pending.index) - startPad(props) * DP + state.pending.offset * DP, layout, viewport)
@@ -419,7 +419,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
         if (md.props.focusedItemSize !== undefined) api.relayout()
       }
       md.focusedKey = index < md.props.count ? md.props.itemKey(index) : null
-      if (focusEngine.byPointer) {
+      if (focusEngine.holdsScroll(root.current)) {
         // Pointed at, not walked to: the tile is selected where it lies. Sliding it to its usual place
         // would bring another tile under the pointer, which would take focus and slide in turn.
         const stay = clampScroll(md.scroll, md.layout, md.viewport)
