@@ -61,7 +61,7 @@ once.
    https://github.com/webosbrew/dev-manager-desktop/releases/latest), add the TV with its IP address and
    passphrase, and install **Homebrew Channel** from its list.
 3. On the TV, open Homebrew Channel → Settings → **Add repository** and type
-   `https://raw.githubusercontent.com/boschtv/boschtv/main/docs/install/lg.json`. Then open **BoschTV**
+   `https://boschtv.github.io/boschtv/lg.json`. Then open **BoschTV**
    in its list and press **Install**.
 4. Open BoschTV from the TV's app row and log in, on the TV or by scanning the QR code with your phone.
 
