@@ -1,0 +1,207 @@
+/* The phone's own controls over a player (Player.tsx). */
+
+/* Over the small player: catches every tap, so the TV's controls under it never come up. */
+.overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--phone-top);
+  height: var(--phone-small);
+  z-index: 2;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Hidden, the controls take no taps: a tap anywhere brings them. Shown, only the buttons and the bar do. */
+.overlay > :not(.scrim) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms;
+}
+
+.shown > :not(.scrim) {
+  opacity: 1;
+}
+
+.shown .corner,
+.shown .row,
+.shown .bottom {
+  pointer-events: auto;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  transition: opacity 160ms;
+  pointer-events: none;
+}
+
+.shown .scrim {
+  opacity: 1;
+}
+
+.corner {
+  position: absolute;
+  top: 4px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  color: #fff;
+}
+
+.corner:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.left {
+  left: 4px;
+}
+
+.right {
+  right: 4px;
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.play {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 32px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+
+.skip {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  color: #fff;
+}
+
+.play:active,
+.skip:active {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bottom {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time {
+  flex: 0 0 auto;
+  min-width: 38px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.seek {
+  flex: 1 1 auto;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--ink-accent);
+  background: transparent;
+}
+
+.liveLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 6px;
+}
+
+.live {
+  flex: 0 0 auto;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #e5484d;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.liveName {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Over the full-screen player: back to small and out, while the TV's controls show. */
+.big {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.bigButton {
+  top: max(10px, env(safe-area-inset-top, 0px));
+  background: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.left.bigButton {
+  left: max(10px, env(safe-area-inset-left, 0px));
+}
+
+.right.bigButton {
+  right: max(10px, env(safe-area-inset-right, 0px));
+}
+
+.big.shown .bigButton {
+  opacity: 1;
+  pointer-events: auto;
+}

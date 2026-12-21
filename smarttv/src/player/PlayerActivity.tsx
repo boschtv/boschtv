@@ -258,6 +258,19 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
   private player!: Engine
   readonly ui = new VodUi()
+  /**
+   * A phone's own small controls (phone/Player.tsx), over the film while it plays in a box at the top of a
+   * page: play/pause and the remote's left and right, and a jump to a place on the bar.
+   */
+  readonly touch = {
+    toggle: (): void => this.toggle(),
+    skip: (forward: boolean): void => this.scrub(forward, 0),
+    seekTo: (ms: number): void => {
+      if (this.released) return
+      this.ui.scrubTo.value = Math.max(0, ms)
+      this.commitScrub()
+    },
+  }
   private title: TitleEntity | null = null
   private episode: EpisodeEntity | null = null
   private segmentsFor: string | null = null

@@ -13,6 +13,8 @@
   --phone-bottom: env(safe-area-inset-bottom, 0px);
   /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */
   --phone-poster: min(28vw, 150px);
+  /* The small player at the top (Player.tsx): 16:9 across the phone, at most most of a sideways screen. */
+  --phone-small: min(56.25vw, 62vh);
 }
 
 body {
@@ -41,6 +43,51 @@ body {
 
 .phone-player[hidden] {
   display: none;
+}
+
+/* The stage's box: the whole screen, or the small player's place at the top. */
+.phone-player-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Small: a box at the top (under the phone's own top edge), the page under it. */
+.phone-player-small {
+  bottom: auto;
+  height: calc(var(--phone-top) + var(--phone-small));
+}
+
+.phone-player-small .phone-player-box {
+  top: var(--phone-top);
+}
+
+/* Small, the TV's controls stay away: the phone's own lie over the picture. The subtitles a bit larger, so
+   they read at this size (zoom wraps them within the picture, as a larger letter would). */
+.phone-player-small [data-testid='vod-controls'],
+.phone-player-small [data-testid='vod-over'],
+.phone-player-small [data-testid='vod-next-card'],
+.phone-player-small [data-testid='vod-notice'],
+.phone-player-small [data-testid='live-bar'],
+.phone-player-small [data-testid='live-banner'],
+.phone-player-small [data-testid='live-note'] {
+  visibility: hidden;
+}
+
+.phone-player-small [data-testid='subtitles'] {
+  zoom: 1.45;
+}
+
+/* What the phone shows besides the players; with a small player open, it starts under it. */
+.phone-screens {
+  position: absolute;
+  inset: 0;
+}
+
+.phone-screens.under-player {
+  top: calc(env(safe-area-inset-top, 0px) + var(--phone-small));
+  /* The phone's top edge is the player's now. */
+  --phone-top: 0px;
 }
 
 button {

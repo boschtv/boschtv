@@ -48,16 +48,47 @@ test.describe('phone app', () => {
     await expect(player(page)).toBeVisible()
     await expect(page.getByTestId('vod-player')).toBeVisible()
 
-    // A tap on the film brings the controls; a tap beside them puts them away; neither pauses it.
+    // Held upright it plays small at the top, the title page still under it, with the phone's own controls.
     const video = page.locator('.phone-player video')
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.5)
-    const controls = page.getByTestId('vod-controls')
-    await expect(controls).toBeHidden({ timeout: 15_000 })
-    await page.getByTestId('vod-player').tap()
-    await expect(controls).toBeVisible()
-    await page.getByTestId('vod-player').tap()
-    await expect(controls).toBeHidden()
+    const viewport = page.viewportSize()!
+    const box = (await page.locator('.phone-player').boundingBox())!
+    expect(box.height).toBeLessThan(viewport.height / 2)
+    await expect(detail.getByRole('heading').first()).toBeInViewport()
+    await expect(page.getByTestId('vod-controls')).toBeHidden()
+
+    // The controls go by themselves while it plays; a tap brings them, a tap beside the buttons puts them
+    // away; neither pauses it. The play button does.
+    const controls = page.getByTestId('phone-controls')
+    await expect(controls).not.toHaveClass(/shown/, { timeout: 15_000 })
+    const beside = { position: { x: 24, y: box.height / 2 } }
+    await controls.tap(beside)
+    await expect(controls).toHaveClass(/shown/)
+    await controls.tap(beside)
+    await expect(controls).not.toHaveClass(/shown/)
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
+    await controls.tap(beside)
+    await page.getByTestId('phone-play').tap()
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+    // Paused, they stay.
+    await page.waitForTimeout(4000)
+    await expect(controls).toHaveClass(/shown/)
+
+    // Full screen: the TV's controls; back to small with the button over them.
+    await page.getByTestId('phone-big').tap()
+    await expect(page.locator('.phone-player-small')).toHaveCount(0)
+    // Paused, the TV's controls are up; a tap on the film puts them away (and the buttons over them), a tap brings them.
+    await expect(page.getByTestId('vod-controls')).toBeVisible()
+    await page.getByTestId('vod-player').tap({ position: { x: 40, y: 30 } })
+    await expect(page.getByTestId('vod-controls')).toBeHidden()
+    await expect(page.getByTestId('phone-small')).toHaveCSS('opacity', '0')
+    await page.getByTestId('vod-player').tap({ position: { x: 40, y: 30 } })
+    await expect(page.getByTestId('vod-controls')).toBeVisible()
+    await page.getByTestId('phone-small').tap()
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    await expect(controls).toHaveClass(/shown/)
+    await page.getByTestId('phone-play').tap()
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
 
     // Back (the phone's gesture): the player goes, and the title page is still there.
     await page.goBack()
@@ -95,9 +126,21 @@ test.describe('phone app', () => {
     await channel.tap()
     await expect(player(page)).toBeVisible()
     await expect(page.getByTestId('live-screen')).toBeVisible()
-    await page.goBack()
+    // Small on top, Live TV still under it; the ✕ of the phone's controls closes it.
+    await expect(live.getByTestId('live-row-browse')).toBeInViewport()
+    await page.getByTestId('phone-close').tap()
     await expect(player(page)).toBeHidden()
     await expect(live).toBeVisible()
+
+    // Turned sideways it fills the screen; Back closes it.
+    await channel.tap()
+    await expect(page.getByTestId('live-screen')).toBeVisible()
+    const upright = page.viewportSize()!
+    await page.setViewportSize({ width: upright.height, height: upright.width })
+    await expect(page.locator('.phone-player-small')).toHaveCount(0)
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await page.setViewportSize(upright)
   })
 
   test('profiles and settings open from Home, and Back closes them', async ({ page }) => {

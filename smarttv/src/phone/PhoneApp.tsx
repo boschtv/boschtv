@@ -1,11 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { SyncState } from '../data/Sync'
-import { ActivityHost, activities } from '../kit/activity'
 import { useFlow, useLaunched } from '../kit/hooks'
-import { fitStage } from '../kit/stage'
-import { platform } from '../platform'
 import { useContainer } from '../ui/Components'
 import { CatalogProgress, LoginScreen } from './Login'
+import { PlayerLayer, usePhonePlayer } from './Player'
 import { Shell } from './Shell'
 
 /**
@@ -35,50 +33,11 @@ export function PhoneApp(): JSX.Element {
   // Another profile, or one turned into a child's: its own tabs and rows, from the start.
   else if (active != null) screen = <Shell key={active.id + '/' + active.kids} />
   else screen = null
+  const player = usePhonePlayer()
   return (
     <>
-      {screen}
-      <PlayerLayer />
+      <div className={'phone-screens' + (player.small ? ' under-player' : '')}>{screen}</div>
+      <PlayerLayer player={player} />
     </>
   )
-}
-
-/**
- * The players are the TV app's (PlayerActivity, LiveActivity, TrailerActivity: Playback.ts starts them), drawn
- * on the stage over the phone's screens. They are drawn for a wide screen, so while one is open the phone is
- * held sideways where it can be (Platform.holdSideways), and the stage fills the screen as the desktop
- * app's window. A phone that is still upright shows the stage as wide as the phone until it is turned.
- */
-function PlayerLayer(): JSX.Element {
-  const open = useFlow(activities.stack).length > 0
-  const sideways = useSideways()
-  const stage = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!open) return
-    platform.holdSideways?.(true)
-    return () => platform.holdSideways?.(false)
-  }, [open])
-  useLayoutEffect(() => {
-    const el = stage.current
-    if (!open || !el) return
-    return fitStage(el, sideways)
-  }, [open, sideways])
-  return (
-    <div className="phone-player" hidden={!open}>
-      <div id="stage" ref={stage}>
-        <ActivityHost />
-      </div>
-    </div>
-  )
-}
-
-/** Whether the phone is held sideways (wider than tall). */
-function useSideways(): boolean {
-  const [sideways, setSideways] = useState(() => window.innerWidth > window.innerHeight)
-  useEffect(() => {
-    const changed = () => setSideways(window.innerWidth > window.innerHeight)
-    window.addEventListener('resize', changed)
-    return () => window.removeEventListener('resize', changed)
-  }, [])
-  return sideways
 }

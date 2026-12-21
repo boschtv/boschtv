@@ -49,12 +49,14 @@ export function stageHeight(): number {
 
 /**
  * Sizes [stage] to 1920 × 1080 and scales it to the window, now and whenever the window changes. [fill]
- * (the desktop app): the stage takes the window's shape instead of leaving bars around it.
+ * (the desktop app): the stage takes the window's shape instead of leaving bars around it. [area]: the
+ * size of the box to fit in instead of the window (the phone's small player on top of a page).
  */
-export function fitStage(stage: HTMLElement, fill = false): () => void {
+export function fitStage(stage: HTMLElement, fill = false, area?: () => { w: number; h: number }): () => void {
   const fit = () => {
-    const w = window.innerWidth || STAGE_W
-    const h = window.innerHeight || STAGE_H
+    const box = area?.()
+    const w = box?.w || window.innerWidth || STAGE_W
+    const h = box?.h || window.innerHeight || STAGE_H
     scale = Math.min(w / STAGE_W, h / STAGE_H)
     width = fill ? Math.max(STAGE_W, Math.round(w / scale)) : STAGE_W
     height = fill ? Math.max(STAGE_H, Math.round(h / scale)) : STAGE_H
