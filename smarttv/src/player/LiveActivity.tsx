@@ -490,6 +490,14 @@ export class LiveActivity extends Activity<LiveIntent> {
     this.showBar()
   }
 
+  /** A tap beside the bar on a phone (player/mouse.ts): the bar and the banner go, as at Back. */
+  pointerHides(): void {
+    if (this.ui.panel.value !== LivePanel.NONE || this.ui.actions.value !== null) return
+    this.barJob?.cancel()
+    this.ui.bar.value = false
+    this.ui.banner.value = false
+  }
+
   /** A click on the picture: pause or play, as the remote's play button does. */
   pointerClicked(): void {
     if (this.ui.panel.value !== LivePanel.NONE || this.ui.actions.value !== null) return
@@ -1066,7 +1074,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       className={css.screen}
       data-testid="live-screen"
       data-panel={panel.name}
-      {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked() })}
+      {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked(), hide: () => a.pointerHides() })}
     >
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
       <Subtitles player={player} />

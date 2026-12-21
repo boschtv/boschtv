@@ -363,6 +363,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         ui={ui}
         onToggle={() => this.toggle()}
         onPointer={() => this.pointerShows()}
+        onHide={() => this.pointerHides()}
         onRestart={() => this.restart()}
         onNext={() => this.playNext()}
         onSeek={(it) => this.scrub(it > 0, 0)}
@@ -1357,6 +1358,12 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.show()
   }
 
+  /** A tap beside the controls on a phone (player/mouse.ts): they go, as at Back. */
+  private pointerHides(): void {
+    if (this.ui.stillWatching.value || this.ui.panelOpen || this.ui.scrubbing) return
+    this.ui.visible.value = false
+  }
+
   /**
    * Skipping, the way streaming apps do it: the bar and the clock move instantly and speed up the longer
    * you keep going; the stream is only asked to jump once, shortly after the last press (or on OK).
@@ -1793,6 +1800,7 @@ function VodScreen(p: {
   onToggle: () => void
   /** A computer's mouse moved over the film. */
   onPointer: () => void
+  onHide: () => void
   onRestart: () => void
   onNext: () => void
   onSeek: (step: number) => void
@@ -1832,6 +1840,7 @@ function VodScreen(p: {
       data-testid="vod-player"
       {...playerMouse(visible || tracksOpen || speedOpen || stillWatching, {
         moved: p.onPointer,
+        hide: p.onHide,
         clicked: () => {
           if (!tracksOpen && !speedOpen && !stillWatching) p.onToggle()
         },

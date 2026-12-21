@@ -547,14 +547,16 @@ export function FocusRoot(props: { children?: ReactNode }): JSX.Element {
     window.addEventListener('keydown', onDown, true)
     window.addEventListener('keyup', onUp, true)
     window.addEventListener('blur', onBlur)
-    window.addEventListener('wheel', onWheel, { passive: false })
+    // A phone's pages scroll by themselves (a wheel there is a laptop trying the phone app out).
+    const wheels = focusEngine.mouse !== 'touch'
+    if (wheels) window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('mousemove', onPointer)
     window.addEventListener('mouseup', onMouseUp)
     return () => {
       window.removeEventListener('keydown', onDown, true)
       window.removeEventListener('keyup', onUp, true)
       window.removeEventListener('blur', onBlur)
-      window.removeEventListener('wheel', onWheel)
+      if (wheels) window.removeEventListener('wheel', onWheel)
       window.removeEventListener('mousemove', onPointer)
       window.removeEventListener('mouseup', onMouseUp)
       focusEngine.onPointerAwake = null

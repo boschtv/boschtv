@@ -23,8 +23,8 @@ import { PhoneApp } from './PhoneApp'
  */
 async function main(): Promise<void> {
   const root = document.getElementById('app') as HTMLElement
-  // The players' buttons: a tap is a click, as the desktop app's mouse (kit/focus/engine.ts).
-  focusEngine.mouse = 'computer'
+  // The players' buttons: a tap presses what it lands on, every time (kit/focus/engine.ts, player/mouse.ts).
+  focusEngine.mouse = 'touch'
   followTextDirection(document.body)
   setKeyMap(platform.keys)
   Texts.init()
