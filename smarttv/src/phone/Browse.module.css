@@ -1,0 +1,41 @@
+/* See all, a person, a service, a genre (Browse.tsx), and the genres (GenresPage). */
+
+/* One line of choices, moved sideways with a finger. */
+.chips {
+  display: flex;
+  gap: 8px;
+  padding: 4px var(--phone-edge) 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.genres {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--phone-gap);
+  padding: 8px var(--phone-edge) 0;
+}
+
+.tile {
+  min-height: 56px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  background: var(--ink-surface);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink-text);
+}
+
+.tile:active {
+  background: var(--ink-surface-hi);
+}
+
+.heading {
+  margin: 20px var(--phone-edge) 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}

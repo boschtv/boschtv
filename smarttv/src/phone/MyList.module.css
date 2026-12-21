@@ -1,0 +1,10 @@
+/* The My List tab (MyList.tsx). */
+
+/* Under the phone's top edge, as the Live TV tab's title. */
+.title {
+  margin: 0;
+  padding: calc(var(--phone-top) + 12px) var(--phone-edge) 12px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink-text);
+}

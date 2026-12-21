@@ -1,0 +1,156 @@
+/* The Search tab (Search.tsx). */
+
+/* The field stays at the top while the results scroll under it. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: var(--phone-top) var(--phone-edge) 10px;
+  background: rgba(10, 10, 36, 0.94);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 8px;
+  padding: 0 4px 0 12px;
+  gap: 8px;
+  border-radius: 10px;
+  background: var(--ink-surface-hi);
+  color: var(--ink-muted);
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  font-size: 16px; /* under 16px iOS zooms the page in when the field is focused */
+  color: var(--ink-text);
+}
+
+.input::placeholder {
+  color: var(--ink-muted);
+}
+
+/* The browser's own clear cross is replaced by ours, the same on every phone. */
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+}
+
+.prompt {
+  margin: 72px var(--phone-edge) 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.section {
+  margin: 8px var(--phone-edge) 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-text);
+}
+
+/* Matching channels, side by side. */
+.channels {
+  display: flex;
+  gap: var(--phone-gap);
+  padding: 0 var(--phone-edge) 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.channel {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 56px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--ink-surface);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink-soft);
+  overflow: hidden;
+}
+
+.channelLogo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* What is on now: logo, title, channel and time. */
+.airing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px var(--phone-edge);
+  text-align: left;
+}
+
+.airingLogo {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--ink-surface);
+  padding: 4px;
+}
+
+.airingText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.airingTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.airingMeta {
+  font-size: 13px;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titles {
+  padding-top: 8px;
+}
