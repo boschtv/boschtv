@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
 import { useFlow, useLatest } from '../kit/hooks'
@@ -217,6 +217,50 @@ export function PageBar(p: { title?: string; over?: boolean; right?: ReactNode }
 }
 
 /**
+ * The top of a page that starts with a picture (a title, a programme): the back arrow over the picture; as the
+ * page scrolls, the picture slides up until a slim strip of it is left under the arrow, with the name (its logo
+ * when there is one), and that
+ * strip stays while the rest scrolls under it. [picture]: null leaves the picture out (a film playing there
+ * takes its place, and closing it brings the picture back).
+ */
+export function PictureTop(p: { title: string; logo?: string | null; picture: ReactNode | null; testId?: string }): JSX.Element {
+  const nav = useNav()
+  const bar = useRef<HTMLElement | null>(null)
+  const pic = useRef<HTMLDivElement | null>(null)
+  const [solid, setSolid] = useState(false)
+  const shown = p.picture != null
+  useEffect(() => {
+    const scroller = bar.current?.closest<HTMLElement>('[data-scroller]')
+    if (!scroller) return
+    const check = () => {
+      const h = pic.current?.offsetHeight ?? 0
+      const b = bar.current?.offsetHeight ?? 0
+      setSolid(!shown || scroller.scrollTop > h - b - 2)
+    }
+    check()
+    scroller.addEventListener('scroll', check, { passive: true })
+    return () => scroller.removeEventListener('scroll', check)
+  }, [shown])
+  if (!shown) return <span ref={bar as never} className={css.pictureTopNone} />
+  return (
+    <>
+      <header ref={bar} className={css.pageBar + ' ' + css.pageBarOver + (solid ? ' ' + css.pageBarSolid : '')}>
+        <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
+          <PhoneIcon name="back" />
+        </button>
+        {/* The title's logo when it has one, as on its page; its name otherwise. */}
+        <h1 className={css.pageTitle + ' ' + css.pageTitleFade} aria-hidden={!solid}>
+          {p.logo ? <img className={css.pageLogo} src={p.logo} alt={p.title} /> : p.title}
+        </h1>
+      </header>
+      <div ref={pic} className={css.pictureTop} data-testid={p.testId}>
+        {p.picture}
+      </div>
+    </>
+  )
+}
+
+/**
  * A page's or tab's scrolling area, with room for the phone's own edges and, on a tab, for the tab bar.
  * [toTop]: when it grows (the tab tapped again), back to the top.
  */
@@ -228,7 +272,7 @@ export function Scroller(p: { children: ReactNode; className?: string; tabs?: bo
     if (toTop > 0) el.current?.scrollTo({ top: 0, behavior: 'smooth' })
   }, [toTop])
   return (
-    <div ref={el} className={css.scroller + (p.tabs ? ' ' + css.scrollerTabs : '') + (p.className ? ' ' + p.className : '')} onScroll={onScroll ? (e) => onScroll((e.target as HTMLElement).scrollTop) : undefined}>
+    <div ref={el} data-scroller className={css.scroller + (p.tabs ? ' ' + css.scrollerTabs : '') + (p.className ? ' ' + p.className : '')} onScroll={onScroll ? (e) => onScroll((e.target as HTMLElement).scrollTop) : undefined}>
       {p.children}
     </div>
   )
@@ -254,7 +298,16 @@ export function IconButton(p: { icon: SymName; label: string; on?: boolean; onTa
   )
 }
 
-/** A choice among a few: the chips at the top of Home, a season. */
+/** A word in the top line of a tab (Movies, Series, Genres): brighter, on a soft pill, when chosen. */
+export function TopTab(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
+  return (
+    <button className={css.topTab + (p.on ? ' ' + css.topTabOn : '')} onClick={p.onTap} aria-pressed={p.on ?? false}>
+      {p.label}
+    </button>
+  )
+}
+
+/** A choice among a few: a season, a filter. */
 export function Chip(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
   return (
     <button className={css.chip + (p.on ? ' ' + css.chipOn : '')} onClick={p.onTap}>
@@ -288,9 +341,17 @@ export function ClearChip(p: { onTap: () => void }): JSX.Element {
  */
 export function Sheet(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode }): JSX.Element {
   useBack(p.onClose)
+  return <SheetView {...p} />
+}
+
+/**
+ * A sheet as it looks, without taking the phone's Back: for one whose Back is handled elsewhere (the
+ * player's options: Back there is the player's own, which closes them).
+ */
+export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
   return (
     <div className={css.sheetBackdrop} onClick={p.onClose}>
-      <div className={css.sheet} role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()}>
+      <div className={css.sheet} role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
         <div className={css.sheetGrip} />
         <h2 className={css.sheetTitle}>{p.title}</h2>
         {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
@@ -300,12 +361,20 @@ export function Sheet(p: { title: string; subtitle?: string | null; onClose: () 
   )
 }
 
+/** A heading between the lines of a sheet (Subtitles, Audio, Speed). */
+export function SheetSection(p: { title: string }): JSX.Element {
+  return <h3 className={css.sheetSection}>{p.title}</h3>
+}
+
 /** A line of a sheet: an icon and what it does; [on]: a switch that is on (a tick), null for one that goes somewhere. */
-export function SheetLine(p: { icon?: SymName; label: string; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
+export function SheetLine(p: { icon?: SymName; label: string; detail?: string | null; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
   return (
     <button className={css.sheetLine} onClick={p.onTap} aria-pressed={p.on ?? undefined} data-testid={p.testId}>
       {p.icon ? <Icon sym={p.icon} size={22} filled={p.on === true} /> : null}
-      <span className={css.sheetLabel}>{p.label}</span>
+      <span className={css.sheetLabel}>
+        {p.label}
+        {p.detail ? <span className={css.sheetDetail}>{p.detail}</span> : null}
+      </span>
       {p.on === true ? <Icon sym="Check" size={20} /> : p.on == null ? <PhoneIcon name="chevron" size={20} style={{ opacity: 0.5 }} /> : null}
     </button>
   )
@@ -387,7 +456,8 @@ export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactN
     <header className={css.tabTop + (p.scrolled ? ' ' + css.tabTopSolid : '')}>
       <div className={css.tabTopLine}>
         {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
-        <span className={css.tabTopSpace} />
+        {/* What the tab can narrow to (Movies, Series, Genres) as words on the same line: no row of their own. */}
+        {p.children ? <div className={css.tabTopTabs} role="group">{p.children}</div> : <span className={css.tabTopSpace} />}
         <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
           <Icon sym="Settings" size={22} />
         </button>
@@ -398,7 +468,6 @@ export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactN
           </button>
         ) : null}
       </div>
-      {p.children ? <div className={css.tabTopChips}>{p.children}</div> : null}
     </header>
   )
 }

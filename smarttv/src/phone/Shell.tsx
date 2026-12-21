@@ -6,7 +6,7 @@ import { Key } from '../kit/keys'
 import { t } from '../ui/Texts'
 import { BrowsePage, GenresPage } from './Browse'
 import { DetailPage } from './Detail'
-import { HomeTab } from './Home'
+import { HomeTab, ServicePage } from './Home'
 import { LiveTab } from './Live'
 import { MyListTab } from './MyList'
 import { NavContext, type Page, type PhoneNav, type Tab } from './nav'
@@ -120,6 +120,8 @@ function PageView(p: { page: Page }): JSX.Element {
       return <BrowsePage args={page.args} />
     case 'genres':
       return <GenresPage />
+    case 'service':
+      return <ServicePage service={page.service} />
     case 'programme':
       return <ProgrammePage ch={page.ch} a={page.a} art={page.art} />
     case 'profiles':

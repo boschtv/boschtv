@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { Service } from '../core/Taxonomy'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import type { FilmArt } from '../data/Trends'
@@ -15,6 +16,8 @@ export type Page =
   | { readonly kind: 'detail'; readonly key: string }
   | { readonly kind: 'browse'; readonly args: BrowseArgs }
   | { readonly kind: 'genres' }
+  /** A streaming service's Home (the TV's Home with a service chosen). */
+  | { readonly kind: 'service'; readonly service: Service }
   /** A programme of the TV guide (Live TV). */
   | { readonly kind: 'programme'; readonly ch: LiveChannel; readonly a: Airing; readonly art?: FilmArt | null }
   | { readonly kind: 'profiles' }

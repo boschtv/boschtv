@@ -3,7 +3,7 @@ import { SyncState } from '../data/Sync'
 import { useFlow, useLaunched } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { CatalogProgress, LoginScreen } from './Login'
-import { PlayerLayer, usePhonePlayer } from './Player'
+import { PhonePlayerContext, PlayerLayer, usePhonePlayer } from './Player'
 import { Shell } from './Shell'
 
 /**
@@ -35,9 +35,9 @@ export function PhoneApp(): JSX.Element {
   else screen = null
   const player = usePhonePlayer()
   return (
-    <>
+    <PhonePlayerContext.Provider value={player}>
       <div className={'phone-screens' + (player.small ? ' under-player' : '')}>{screen}</div>
-      <PlayerLayer player={player} />
-    </>
+      <PlayerLayer />
+    </PhonePlayerContext.Provider>
   )
 }

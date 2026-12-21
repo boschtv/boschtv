@@ -20,3 +20,11 @@
   max-height: 100%;
   object-fit: contain;
 }
+
+/* Movies and Series on a service's page, in its top bar after the name. */
+.pageWords {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}

@@ -14,7 +14,7 @@ import {
   type LiveItem, type LiveRowData,
 } from '../ui/LiveHome'
 import { format, t, Texts } from '../ui/Texts'
-import { Featured, type FeaturedPicture } from './Featured'
+import { Hero, HeroButton, HeroSlide, type HeroPicture } from './Hero'
 import { useNav } from './nav'
 import { Button, Empty, Icon, Loading, Progress, Row, Scroller, Sheet, SheetLine, TabTop, useHold } from './parts'
 import css from './Live.module.css'
@@ -46,7 +46,8 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
     else if (tap.kind === 'search') nav.setTab('search')
     else Playback.live(c.liveSession.state.current.value?.main.id ?? null, tap.kind)
   }
-  const featured = rows?.[0]?.items[0] ?? null
+  // The top: the first few of the first row (the TV's big picture shows its first before the remote moves).
+  const featured = useMemo(() => (rows?.[0]?.items ?? []).filter(heroItem).slice(0, 5), [rows])
 
   return (
     <Scroller tabs toTop={p.toTop} onScroll={(top) => setScrolled(top > 8)}>
@@ -56,7 +57,13 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
           <Loading />
         ) : (
           <div data-testid="live-home">
-            {featured != null ? <LiveFeatured item={featured} onOpen={open} onPage={page} /> : null}
+            {featured.length > 0 ? (
+              <Hero testId="live-featured">
+                {featured.map((it) => (
+                  <LiveSlide key={it.key} item={it} onOpen={open} onPage={page} />
+                ))}
+              </Hero>
+            ) : null}
             {rows.length === 0 ? <Empty text={t('no_channels')} /> : null}
             {list.map((row) => (
               <LiveRow key={row.id} row={row} favorites={favorites} repeats={repeats} onTap={open} onHold={setMenuOf} />
@@ -130,7 +137,12 @@ function done(a: { start: number; stop: number }, now: number): number {
  * The first tile of the first row, big: what the TV's big picture shows before the remote moves. Its picture,
  * LIVE, the channel and the time, what it is, and Watch (or what a tap on its tile does) and its page.
  */
-function LiveFeatured(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: (ch: LiveChannel, a: Airing, art: FilmArt | null) => void }): JSX.Element | null {
+/** What can be at the top: a channel, a programme or a match (not a shortcut such as the guide). */
+function heroItem(it: LiveItem): boolean {
+  return it instanceof ChannelTile || it instanceof ProgrammeTile || it instanceof MatchTile
+}
+
+function LiveSlide(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: (ch: LiveChannel, a: Airing, art: FilmArt | null) => void }): JSX.Element | null {
   const { item } = p
   const matches = useContext(LocalMatches)
   const now = Date.now()
@@ -154,8 +166,7 @@ function LiveFeatured(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPag
     e != null && e.sport === Sport.SOCCER && e.home != null && e.away != null ? e.home.name + '  ' + scoreLine(match!) + '  ' + e.away.name
     : e != null ? e.title
     : a?.title ?? chan.name
-  const tall: FeaturedPicture = art?.poster ? { urls: [art.poster], named: true } : { urls: GuideImages.choices(a?.image, false, 720), named: false }
-  const wide: FeaturedPicture = { urls: art?.backdrop ? [art.backdrop] : GuideImages.choices(a?.image, true, 1280), named: false }
+  const pictures: HeroPicture[] = (art?.backdrop ? [art.backdrop] : GuideImages.choices(a?.image, true, 1280)).map((url) => ({ url, named: false }))
   const when = a != null ? dayTime(a.start) + ' – ' + hm(a.stop) : e != null && e.state === EventState.LIVE && e.clock.trim() !== '' ? e.clock : null
   const meta = [
     a?.episode, a?.subtitle, a?.categories != null ? take(a.categories.split('|'), 2).join(', ') : null, a?.year != null ? String(a.year) : null,
@@ -165,9 +176,8 @@ function LiveFeatured(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPag
   const plays = tap != null && tap.kind !== 'page'
   const logo = chan.logo != null && chan.logo.trim() !== '' ? chan.logo : null
   return (
-    <Featured
-      tall={tall}
-      wide={wide.urls.length > 0 ? wide : tall}
+    <HeroSlide
+      pictures={pictures}
       name={name}
       eyebrow={
         <>
@@ -179,11 +189,10 @@ function LiveFeatured(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPag
       progress={live && a != null ? done(a, now) : null}
       corner={logo}
       onTap={() => (a != null ? p.onPage(chan, a, art) : p.onOpen(item))}
-      testId="live-featured"
     >
-      {plays ? <Button kind="main" icon="PlayArrow" label={t('watch')} onTap={() => p.onOpen(item)} /> : null}
-      {a != null ? <Button kind={plays ? 'plain' : 'main'} icon="Info" label={t('about_programme')} onTap={() => p.onPage(chan, a!, art)} /> : null}
-    </Featured>
+      {plays ? <HeroButton main icon={<Icon sym="PlayArrow" size={20} />} label={t('watch')} onTap={() => p.onOpen(item)} /> : null}
+      {a != null ? <HeroButton main={!plays} icon={<Icon sym="Info" size={20} />} label={t('about_programme')} onTap={() => p.onPage(chan, a!, art)} /> : null}
+    </HeroSlide>
   )
 }
 

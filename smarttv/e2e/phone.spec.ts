@@ -48,45 +48,56 @@ test.describe('phone app', () => {
     await expect(player(page)).toBeVisible()
     await expect(page.getByTestId('vod-player')).toBeVisible()
 
-    // Held upright it plays small at the top, the title page still under it, with the phone's own controls.
+    // Held upright it plays small at the top, where the title's picture was; the page's Play is its Pause.
     const video = page.locator('.phone-player video')
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.5)
     const viewport = page.viewportSize()!
     const box = (await page.locator('.phone-player').boundingBox())!
     expect(box.height).toBeLessThan(viewport.height / 2)
-    await expect(detail.getByRole('heading').first()).toBeInViewport()
+    await expect(detail.getByRole('button', { name: 'Pause', exact: true })).toBeInViewport()
     await expect(page.getByTestId('vod-controls')).toBeHidden()
 
-    // The controls go by themselves while it plays; a tap brings them, a tap beside the buttons puts them
-    // away; neither pauses it. The play button does.
+    // The phone's controls follow the player's: they go by themselves while it plays; a tap on the film
+    // brings them, a tap beside the buttons puts them away; neither pauses it. The play button does.
     const controls = page.getByTestId('phone-controls')
+    const tapFilm = async () => {
+      const b = (await page.locator('.phone-player-box').boundingBox())!
+      await page.touchscreen.tap(b.x + 24, b.y + b.height / 2)
+    }
     await expect(controls).not.toHaveClass(/shown/, { timeout: 15_000 })
-    const beside = { position: { x: 24, y: box.height / 2 } }
-    await controls.tap(beside)
+    await tapFilm()
     await expect(controls).toHaveClass(/shown/)
-    await controls.tap(beside)
+    await tapFilm()
     await expect(controls).not.toHaveClass(/shown/)
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
-    await controls.tap(beside)
+    await tapFilm()
     await page.getByTestId('phone-play').tap()
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
-    // Paused, they stay.
+    // Paused, they stay; the page's Pause is Play again.
     await page.waitForTimeout(4000)
     await expect(controls).toHaveClass(/shown/)
+    await expect(detail.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
 
-    // Full screen: the TV's controls; back to small with the button over them.
+    // Its options: a sheet with the speeds (and subtitles, audio, versions where the film has them); the
+    // phone's Back closes the sheet, not the film.
+    await page.getByTestId('phone-options').tap()
+    const sheet = page.getByTestId('phone-options-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'Normal' })).toBeVisible()
+    await page.goBack()
+    await expect(sheet).toBeHidden()
+    await expect(player(page)).toBeVisible()
+
+    // Full screen: the same controls, larger; back to small with the button at the top right.
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await page.getByTestId('phone-big').tap()
-    await expect(page.locator('.phone-player-small')).toHaveCount(0)
-    // Paused, the TV's controls are up; a tap on the film puts them away (and the buttons over them), a tap brings them.
-    await expect(page.getByTestId('vod-controls')).toBeVisible()
-    await page.getByTestId('vod-player').tap({ position: { x: 40, y: 30 } })
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await expect(page.getByTestId('phone-play')).toBeVisible()
     await expect(page.getByTestId('vod-controls')).toBeHidden()
-    await expect(page.getByTestId('phone-small')).toHaveCSS('opacity', '0')
-    await page.getByTestId('vod-player').tap({ position: { x: 40, y: 30 } })
-    await expect(page.getByTestId('vod-controls')).toBeVisible()
     await page.getByTestId('phone-small').tap()
     await expect(page.locator('.phone-player-small')).toHaveCount(1)
-    await expect(controls).toHaveClass(/shown/)
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await page.getByTestId('phone-play').tap()
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
 

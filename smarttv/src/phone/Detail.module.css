@@ -1,16 +1,6 @@
 /* A film's or series' page (Detail.tsx). */
 
-/* The backdrop, 16:9; its bottom melts into the page colour. */
-.picture {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  /* A phone held sideways: a strip, so the title and Play still show under it. */
-  max-height: 62vh;
-  background: var(--ink-surface);
-  overflow: hidden;
-}
-
+/* The backdrop (parts' PictureTop); its bottom melts into the page colour. */
 .fade {
   position: absolute;
   inset: 0;
@@ -20,7 +10,7 @@
 
 .body {
   position: relative;
-  margin-top: -28px;
+  margin-top: 4px;
   padding: 0 var(--phone-edge);
   display: flex;
   flex-direction: column;

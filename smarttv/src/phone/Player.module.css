@@ -1,6 +1,7 @@
 /* The phone's own controls over a player (Player.tsx). */
 
-/* Over the small player: catches every tap, so the TV's controls under it never come up. */
+/* Over the player, small or big. It takes no taps itself (they go to the player under it, which shows and
+   hides its controls); its buttons and bar do, while they show. */
 .overlay {
   position: absolute;
   left: 0;
@@ -9,14 +10,20 @@
   height: var(--phone-small);
   z-index: 2;
   color: #fff;
+  pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* Hidden, the controls take no taps: a tap anywhere brings them. Shown, only the buttons and the bar do. */
+.overlay.big {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
 .overlay > :not(.scrim) {
   opacity: 0;
-  pointer-events: none;
   transition: opacity 160ms;
 }
 
@@ -36,16 +43,32 @@
   background: rgba(0, 0, 0, 0.42);
   opacity: 0;
   transition: opacity 160ms;
-  pointer-events: none;
 }
 
 .shown .scrim {
   opacity: 1;
 }
 
-.corner {
+.top {
   position: absolute;
+  left: 4px;
+  right: 4px;
   top: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.big .top {
+  left: max(10px, env(safe-area-inset-left, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  top: max(10px, env(safe-area-inset-top, 0px));
+}
+
+.space {
+  flex: 1 1 auto;
+}
+
+.corner {
   width: 44px;
   height: 44px;
   display: flex;
@@ -57,14 +80,6 @@
 
 .corner:active {
   background: rgba(255, 255, 255, 0.16);
-}
-
-.left {
-  left: 4px;
-}
-
-.right {
-  right: 4px;
 }
 
 .center {
@@ -103,6 +118,35 @@
   color: #fff;
 }
 
+/* Full screen: the size of the big phone apps' players, made for a thumb at arm's length. */
+.big .corner {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+}
+
+.big .row {
+  gap: 64px;
+}
+
+.big .play {
+  width: 92px;
+  height: 92px;
+  border-radius: 46px;
+}
+
+.big .skip {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+}
+
+.big .spinner {
+  width: 46px;
+  height: 46px;
+  border-width: 4px;
+}
+
 .play:active,
 .skip:active {
   background: rgba(255, 255, 255, 0.18);
@@ -128,9 +172,42 @@
   left: 10px;
   right: 10px;
   bottom: 4px;
+}
+
+.big .bottom {
+  left: max(20px, env(safe-area-inset-left, 0px));
+  right: max(20px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  gap: 14px;
+}
+
+/* Turned by the app (the phone held upright, Player.tsx): the screen's edges have moved a quarter round,
+   so the notch is on the left and the home bar on the right. */
+:global(.phone-player-turned) .big .top {
+  left: max(10px, env(safe-area-inset-top, 0px));
+  right: max(10px, env(safe-area-inset-bottom, 0px));
+  top: 10px;
+}
+
+:global(.phone-player-turned) .big .bottom {
+  left: max(20px, env(safe-area-inset-top, 0px));
+  right: max(20px, env(safe-area-inset-bottom, 0px));
+  bottom: 18px;
+}
+
+:global(.phone-player-turned) .overlay.big {
+  padding: 0;
+}
+
+.bottom {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.big .time {
+  min-width: 52px;
+  font-size: 16px;
 }
 
 .time {
@@ -142,12 +219,56 @@
   text-align: center;
 }
 
+/* The seek bar drawn by the app (a browser's own is thin and differs per phone): a line filled up to where
+   the film is, a round knob, and room around it for a finger. */
 .seek {
+  --line: 4px;
+  --knob: 16px;
   flex: 1 1 auto;
-  height: 28px;
+  height: 32px;
   margin: 0;
-  accent-color: var(--ink-accent);
   background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.big .seek {
+  --line: 6px;
+  --knob: 22px;
+  height: 44px;
+}
+
+.seek::-webkit-slider-runnable-track {
+  height: var(--line);
+  border-radius: var(--line);
+  background: linear-gradient(to right, var(--ink-accent) var(--done, 0%), rgba(255, 255, 255, 0.32) var(--done, 0%));
+}
+
+.seek::-moz-range-track {
+  height: var(--line);
+  border-radius: var(--line);
+  background: linear-gradient(to right, var(--ink-accent) var(--done, 0%), rgba(255, 255, 255, 0.32) var(--done, 0%));
+}
+
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((var(--line) - var(--knob)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.seek::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
 }
 
 .liveLine {
@@ -176,32 +297,4 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* Over the full-screen player: back to small and out, while the TV's controls show. */
-.big {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.bigButton {
-  top: max(10px, env(safe-area-inset-top, 0px));
-  background: rgba(0, 0, 0, 0.4);
-  opacity: 0;
-  transition: opacity 200ms;
-}
-
-.left.bigButton {
-  left: max(10px, env(safe-area-inset-left, 0px));
-}
-
-.right.bigButton {
-  right: max(10px, env(safe-area-inset-right, 0px));
-}
-
-.big.shown .bigButton {
-  opacity: 1;
-  pointer-events: auto;
 }

@@ -10,12 +10,14 @@ import { distinct, sorted } from '../kit/collections'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { orDefault, orNull } from '../kit/scope'
 import { Playback } from '../player/Playback'
+import type { PlayerActivity } from '../player/PlayerActivity'
 import { useContainer } from '../ui/Components'
 import { duration } from '../ui/Format'
 import { BrowseArgs } from '../ui/Home'
 import { format, genreLine, t, Texts, versionLabel } from '../ui/Texts'
 import { useNav } from './nav'
-import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, Poster, Progress, Row, Scroller } from './parts'
+import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller } from './parts'
+import { usePlayingHere } from './Player'
 import css from './Detail.module.css'
 
 /**
@@ -52,6 +54,8 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   const seasonPicked = useRef(false)
   const [attempt, setAttempt] = useState(0)
   const chosenAll = useFlow(Playback.Quality.chosen)
+  // Its film playing small at the top: the film is where the picture was, and Play is its Pause.
+  const here = usePlayingHere(key)
 
   useLaunched(async (s) => {
     setLoading(true)
@@ -150,11 +154,18 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 
   return (
     <Scroller>
-      <div className={css.picture}>
-        <Picture src={backdrop} />
-        <div className={css.fade} />
-        <PageBar over />
-      </div>
+      <PictureTop
+        title={t0.name}
+        logo={t0.tLogo}
+        picture={
+          here ? null : (
+            <>
+              <Picture src={backdrop} />
+              <div className={css.fade} />
+            </>
+          )
+        }
+      />
 
       <div className={css.body}>
         {t0.tLogo ? <img className={css.logo} src={t0.tLogo} alt={t0.name} /> : <h1 className={css.name}>{t0.name}</h1>}
@@ -170,7 +181,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
         </p>
 
         <div className={css.play}>
-          <Button kind="main" wide icon="PlayArrow" label={playLabel} onTap={onPlay} />
+          {here ? <PauseButton activity={here} /> : <Button kind="main" wide icon="PlayArrow" label={playLabel} onTap={onPlay} />}
           {restart ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, null, null, null, true)} /> : null}
           {!isMovie && progress.size > 0 && resume !== null ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, episodes[0]?.id ?? null)} /> : null}
         </div>
@@ -294,4 +305,10 @@ function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fa
       </button>
     </li>
   )
+}
+
+/** Play's place while its film plays at the top: pause it there, or play on. */
+function PauseButton(p: { activity: PlayerActivity }): JSX.Element {
+  const playing = useFlow(p.activity.ui.playing)
+  return <Button kind="main" wide icon={playing ? 'Pause' : 'PlayArrow'} label={t(playing ? 'pause' : 'play')} onTap={() => p.activity.touch.toggle()} />
 }

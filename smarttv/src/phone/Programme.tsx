@@ -10,7 +10,7 @@ import { useContainer } from '../ui/Components'
 import { airingKind, useProgramme } from '../ui/ProgrammePage'
 import { t } from '../ui/Texts'
 import { GuidePicture, LiveBadge } from './Live'
-import { Button, IconButton, PageBar, Row, Scroller } from './parts'
+import { Button, IconButton, PictureTop, Row, Scroller } from './parts'
 import css from './Programme.module.css'
 
 /**
@@ -50,12 +50,16 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
 
   return (
     <Scroller>
-      <PageBar over />
-      <div ref={top} className={css.picture}>
-        {g.art?.backdrop ? <img className={css.fill} src={g.art.backdrop} alt="" /> : <GuidePicture url={g.picture} wide width={1280} />}
-        <div className={css.fade} />
-      </div>
-      <div className={css.body} data-testid="programme-page">
+      <PictureTop
+        title={a.title}
+        picture={
+          <>
+            {g.art?.backdrop ? <img className={css.fill} src={g.art.backdrop} alt="" /> : <GuidePicture url={g.picture} wide width={1280} />}
+            <div className={css.fade} />
+          </>
+        }
+      />
+      <div ref={top} className={css.body} data-testid="programme-page">
         <div className={css.eyebrow}>
           {g.live ? <LiveBadge /> : null}
           <span>{channel.name + ' · ' + dayTime(a.start) + ' – ' + hm(a.stop)}</span>
@@ -103,7 +107,7 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
                   if (onNow && g.again.length > 0) Playback.live(och.main.id)
                   else {
                     g.show(och, o)
-                    top.current?.scrollIntoView({ behavior: 'smooth' })
+                    top.current?.closest('[data-scroller]')?.scrollTo({ top: 0, behavior: 'smooth' })
                   }
                 }}
               >

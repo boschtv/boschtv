@@ -200,13 +200,46 @@
   backdrop-filter: blur(12px);
 }
 
+/* Over a page's picture (PictureTop): it stays at the top, see-through until the picture is a strip under it. */
 .pageBarOver {
-  position: absolute;
-  left: 0;
-  right: 0;
-  background: linear-gradient(rgba(10, 10, 36, 0.7), rgba(10, 10, 36, 0));
+  z-index: 6;
+  margin-bottom: calc(-52px - var(--phone-top));
+  background: linear-gradient(rgba(10, 10, 36, 0.6), rgba(10, 10, 36, 0));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  transition: background-color 200ms;
+}
+
+.pageBarSolid {
+  background: rgba(10, 10, 36, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.pageTitleFade {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.pageBarSolid .pageTitleFade {
+  opacity: 1;
+}
+
+/* The picture: 16:9 (a strip when the phone is sideways); it slides up until only the bar's height of it is
+   left, then stays. */
+.pictureTop {
+  position: sticky;
+  top: calc(52px + var(--phone-top) - min(56.25vw, 62vh));
+  z-index: 5;
+  width: 100%;
+  height: min(56.25vw, 62vh);
+  overflow: hidden;
+  background: var(--ink-surface);
+}
+
+.pictureTopNone {
+  display: block;
+  height: 8px;
 }
 
 .barButton {
@@ -231,6 +264,16 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A title's logo in the bar: as high as a line of the name, never wider than half the bar. */
+.pageLogo {
+  display: block;
+  height: 26px;
+  max-width: 55%;
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
 }
 
 .pageTitleSpace {
@@ -426,6 +469,28 @@
   font-size: 15px;
 }
 
+.sheetDetail {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.sheetSection {
+  margin: 14px 0 2px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.sheetSection:first-child {
+  margin-top: 2px;
+}
+
 /* The top of a tab (TabTop): over the page at first, solid once the page scrolls under it. */
 .tabTop {
   position: sticky;
@@ -475,11 +540,41 @@
   background: rgba(255, 255, 255, 0.12);
 }
 
-.tabTopChips {
+.tabTopTabs {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px var(--phone-edge) 0;
+  gap: 2px;
+  margin-left: 10px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.tabTopTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.topTab {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.topTab:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.topTabOn {
+  color: var(--ink-text);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.tabTopTabs .clearChip {
+  width: 28px;
+  height: 28px;
 }

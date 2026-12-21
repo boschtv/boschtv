@@ -1,13 +1,5 @@
 /* A programme's page (Programme.tsx). */
 
-.picture {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: 56vh;
-  background: var(--ink-surface);
-  overflow: hidden;
-}
 
 .fill {
   position: absolute;

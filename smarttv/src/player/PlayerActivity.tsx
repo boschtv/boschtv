@@ -263,6 +263,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    * page: play/pause and the remote's left and right, and a jump to a place on the bar.
    */
   readonly touch = {
+    /** The title playing (a series' key for its episodes). */
+    key: (): string => this.intent.key,
     toggle: (): void => this.toggle(),
     skip: (forward: boolean): void => this.scrub(forward, 0),
     seekTo: (ms: number): void => {
@@ -270,6 +272,14 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       this.ui.scrubTo.value = Math.max(0, ms)
       this.commitScrub()
     },
+    /** The controls stay a little longer (a finger is on them). */
+    keep: (): void => {
+      if (!this.released) this.show()
+    },
+    /** A tap beside the buttons: they go. */
+    hide: (): void => this.pointerHides(),
+    speeds: (): readonly number[] => (this.released ? [] : this.player.capabilities.speeds),
+    setSpeed: (speed: number): void => this.setSpeed(speed),
   }
   private title: TitleEntity | null = null
   private episode: EpisodeEntity | null = null

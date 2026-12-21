@@ -17,6 +17,19 @@
   --phone-small: min(56.25vw, 62vh);
 }
 
+/* No zooming, as in an app: a double tap is two taps, and two fingers do not zoom the page (iPhone's Safari
+   leaves out user-scalable=no). A slider takes the finger itself. */
+html,
+body,
+#app,
+#app * {
+  touch-action: pan-x pan-y;
+}
+
+#app input[type='range'] {
+  touch-action: none;
+}
+
 body {
   font-size: 15px;
   -webkit-tap-highlight-color: transparent;
@@ -45,6 +58,27 @@ body {
   display: none;
 }
 
+/* What turns with the player (the film and the phone's controls over it). */
+.phone-player-turn {
+  position: absolute;
+  inset: 0;
+}
+
+/* Big while the phone is held upright: a quarter turn clockwise, the width and height swapped, as the
+   screen of a phone turned to the left would show it. */
+.phone-player-turned .phone-player-turn {
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+  -webkit-transform: rotate(90deg) translateY(-100%);
+  transform: rotate(90deg) translateY(-100%);
+}
+
 /* The stage's box: the whole screen, or the small player's place at the top. */
 .phone-player-box {
   position: absolute;
@@ -62,9 +96,16 @@ body {
   top: var(--phone-top);
 }
 
-/* Small, the TV's controls stay away: the phone's own lie over the picture. The subtitles a bit larger, so
-   they read at this size (zoom wraps them within the picture, as a larger letter would). */
-.phone-player-small [data-testid='vod-controls'],
+/* A film's controls and its side panels are the phone's own (phone/Player.tsx), small or big: the TV's,
+   made for a remote, stay away. */
+.phone-player [data-testid='vod-controls'],
+.phone-player [data-testid='vod-tracks'],
+.phone-player [data-testid='vod-speed'] {
+  visibility: hidden;
+}
+
+/* Small, the rest of the TV's controls stay away too. The subtitles a bit larger, so they read at this
+   size (zoom wraps them within the picture, as a larger letter would). */
 .phone-player-small [data-testid='vod-over'],
 .phone-player-small [data-testid='vod-next-card'],
 .phone-player-small [data-testid='vod-notice'],
