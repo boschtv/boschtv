@@ -3,6 +3,7 @@ import { SyncState } from '../data/Sync'
 import { ActivityHost, activities } from '../kit/activity'
 import { useFlow, useLaunched } from '../kit/hooks'
 import { fitStage } from '../kit/stage'
+import { platform } from '../platform'
 import { useContainer } from '../ui/Components'
 import { CatalogProgress, LoginScreen } from './Login'
 import { Shell } from './Shell'
@@ -44,13 +45,19 @@ export function PhoneApp(): JSX.Element {
 
 /**
  * The players are the TV app's (PlayerActivity, LiveActivity, TrailerActivity: Playback.ts starts them), drawn
- * on the stage over the phone's screens. Held sideways the stage fills the screen, as the desktop app's
- * window; held upright the picture is as wide as the phone, with the controls on it.
+ * on the stage over the phone's screens. They are drawn for a wide screen, so while one is open the phone is
+ * held sideways where it can be (Platform.holdSideways), and the stage fills the screen as the desktop
+ * app's window. A phone that is still upright shows the stage as wide as the phone until it is turned.
  */
 function PlayerLayer(): JSX.Element {
   const open = useFlow(activities.stack).length > 0
   const sideways = useSideways()
   const stage = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    platform.holdSideways?.(true)
+    return () => platform.holdSideways?.(false)
+  }, [open])
   useLayoutEffect(() => {
     const el = stage.current
     if (!open || !el) return

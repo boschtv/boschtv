@@ -55,6 +55,13 @@ export interface Platform {
    */
   toggleFullScreen?(): void
 
+  /**
+   * A phone: hold the screen sideways and filled while a player is open ([on]), and give it back after.
+   * As the phone apps of the streaming services do: the players are drawn for a wide screen. Missing on a
+   * TV and a computer.
+   */
+  holdSideways?(on: boolean): void
+
   /** What this TV is and can show. */
   device(): Promise<Device>
 

@@ -15,4 +15,23 @@ export const phone: Platform = {
   async device() {
     return { model: 'Phone', os: navigator.userAgent, uhd: false, hdr: false }
   },
+
+  holdSideways(on) {
+    // A page may only lock the screen's turn while it fills the screen (Android's Chrome, as YouTube's site
+    // does). An iPhone's browser can do neither: there the phone is turned by hand.
+    const doc = document.documentElement
+    const turn = screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }
+    const quiet = (p: Promise<unknown> | undefined) => void p?.catch(() => {})
+    if (on) {
+      if (document.fullscreenElement || !doc.requestFullscreen) quiet(turn?.lock?.('landscape'))
+      else quiet(doc.requestFullscreen({ navigationUI: 'hide' }).then(() => turn?.lock?.('landscape')))
+    } else {
+      try {
+        turn?.unlock()
+      } catch {
+        // Nothing was locked.
+      }
+      if (document.fullscreenElement) quiet(document.exitFullscreen())
+    }
+  },
 }
