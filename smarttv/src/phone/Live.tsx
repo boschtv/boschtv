@@ -44,7 +44,8 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
     else if (tap.kind === 'versions') setVersionsOf(tap.m)
     // The phone's own search looks through live TV too.
     else if (tap.kind === 'search') nav.setTab('search')
-    else Playback.live(c.liveSession.state.current.value?.main.id ?? null, tap.kind)
+    // The guide and the channel list are pages: nothing plays (the line has one stream) until a tap there.
+    else nav.open({ kind: tap.kind })
   }
   // The top: the first few of the first row (the TV's big picture shows its first before the remote moves).
   const featured = useMemo(() => (rows?.[0]?.items ?? []).filter(heroItem).slice(0, 5), [rows])

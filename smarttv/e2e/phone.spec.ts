@@ -78,23 +78,39 @@ test.describe('phone app', () => {
     await expect(controls).toHaveClass(/shown/)
     await expect(detail.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
 
-    // Its options: a sheet with the speeds (and subtitles, audio, versions where the film has them); the
-    // phone's Back closes the sheet, not the film.
+    // Its choices, small: a list of subjects, each its own sheet (here the speeds); the phone's Back closes
+    // the sheet, not the film.
     await page.getByTestId('phone-options').tap()
-    const sheet = page.getByTestId('phone-options-sheet')
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByRole('button', { name: 'Normal' })).toBeVisible()
+    const menu = page.getByTestId('phone-options-sheet')
+    await expect(menu).toBeVisible()
+    await menu.getByTestId('menu-speed').tap()
+    const speeds = page.getByTestId('phone-speed')
+    await expect(speeds.getByRole('button', { name: 'Normal' })).toBeVisible()
+    await expect(menu).toBeHidden()
     await page.goBack()
-    await expect(sheet).toBeHidden()
+    await expect(speeds).toBeHidden()
     await expect(player(page)).toBeVisible()
 
-    // Full screen: the same controls, larger; back to small with the button at the top right.
+    // Full screen: the same controls, larger, with a row of labelled buttons; each opens a panel over the
+    // film that its cross or the phone's Back closes (not the film).
     if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await page.getByTestId('phone-big').tap()
     await expect(page.locator('.phone-player-big')).toHaveCount(1)
     if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await expect(page.getByTestId('phone-play')).toBeVisible()
     await expect(page.getByTestId('vod-controls')).toBeHidden()
+    await page.getByTestId('action-tracks').tap()
+    const tracks = page.getByTestId('phone-tracks')
+    await expect(tracks).toBeVisible()
+    await tracks.getByTestId('panel-close').tap()
+    await expect(tracks).toBeHidden()
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await page.getByTestId('action-speed').tap()
+    await expect(speeds).toBeVisible()
+    await page.goBack()
+    await expect(speeds).toBeHidden()
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await page.getByTestId('phone-small').tap()
     await expect(page.locator('.phone-player-small')).toHaveCount(1)
     if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
@@ -143,15 +159,37 @@ test.describe('phone app', () => {
     await expect(player(page)).toBeHidden()
     await expect(live).toBeVisible()
 
-    // Turned sideways it fills the screen; Back closes it.
+    // Turned sideways it fills the screen, with the guide among its buttons: a panel over the picture that
+    // Back closes (not the player); Back again closes the player.
     await channel.tap()
     await expect(page.getByTestId('live-screen')).toBeVisible()
     const upright = page.viewportSize()!
     await page.setViewportSize({ width: upright.height, height: upright.width })
     await expect(page.locator('.phone-player-small')).toHaveCount(0)
+    const liveControls = page.getByTestId('phone-controls')
+    if (!(await liveControls.getAttribute('class'))!.includes('shown')) await page.locator('.phone-player-box').tap({ position: { x: 300, y: 40 } })
+    await page.getByTestId('action-guide').tap()
+    const guide = page.getByTestId('phone-guide')
+    await expect(guide.getByTestId('guide-grid')).toBeVisible()
+    await expect(guide.locator('[data-testid="guide-grid"] button').first()).toBeVisible({ timeout: 20_000 })
+    await page.goBack()
+    await expect(guide).toBeHidden()
+    await expect(player(page)).toBeVisible()
     await page.goBack()
     await expect(player(page)).toBeHidden()
     await page.setViewportSize(upright)
+
+    // The guide and the channel list are pages of their own: nothing plays until a channel is tapped.
+    await live.getByRole('button', { name: /All channels/ }).first().evaluate((b: HTMLElement) => b.click())
+    const list = page.locator('[data-page="channels"]')
+    await expect(list.getByTestId('guide-row').first()).toBeVisible({ timeout: 20_000 })
+    await expect(player(page)).toBeHidden()
+    await list.getByTestId('guide-row').first().tap()
+    await expect(page.getByTestId('live-screen')).toBeVisible()
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await page.goBack()
+    await expect(list).toHaveCount(0)
   })
 
   test('profiles and settings open from Home, and Back closes them', async ({ page }) => {

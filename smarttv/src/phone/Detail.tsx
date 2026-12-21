@@ -286,13 +286,14 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 }
 
 /** One episode: its still (with how far it got), "number. name", its length and two lines of plot. */
-function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fallback: string | null; isNew: boolean; onTap: () => void }): JSX.Element {
+/** One episode in a season's list: its still with how far it was watched, its name and length, its plot. Also the player's episode list (PlayerPanels). */
+export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fallback: string | null; isNew: boolean; on?: boolean; onTap: () => void }): JSX.Element {
   const { e, progress: pr } = p
   const frac = pr ? (pr.finished ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : 0
   const line = [duration(e.durationSecs) || null, pr?.finished === true ? t('watched') : p.isNew ? t('new_episodes') : null].filter((x): x is string => x != null).join(' · ')
   return (
     <li>
-      <button className={css.episode} onClick={p.onTap}>
+      <button className={css.episode + (p.on ? ' ' + css.episodeOn : '')} onClick={p.onTap} aria-current={p.on ? 'true' : undefined}>
         <span className={css.still}>
           <Picture src={firstPicture(e.image, p.fallback)} />
           {frac > 0 ? <Progress value={frac} className={css.stillProgress} /> : null}

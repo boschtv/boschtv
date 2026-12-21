@@ -232,3 +232,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* The episode playing, in the player's episode list. */
+.episodeOn {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}

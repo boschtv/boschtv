@@ -102,6 +102,8 @@ body {
 .phone-player [data-testid='live-bar'],
 .phone-player [data-testid='live-banner'],
 .phone-player [data-testid='live-settings'],
+.phone-player [data-testid='live-channels'],
+.phone-player [data-testid='timeline'],
 .phone-player [data-testid='vod-tracks'],
 .phone-player [data-testid='vod-speed'] {
   visibility: hidden;

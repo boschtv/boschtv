@@ -1,0 +1,258 @@
+import type { ReactNode } from 'react'
+import { GuideGenre } from '../core/GuideGenre'
+import type { Airing, ProgrammeEntity } from '../data/db/Entities'
+import type { LiveChannel } from '../data/LiveChannels'
+import { useFlow } from '../kit/hooks'
+import type { LiveActivity } from '../player/LiveActivity'
+import { PictureSize } from '../player/LiveSession'
+import { Playback } from '../player/Playback'
+import type { TrackOption } from '../player/PlayerActivity'
+import { useContainer } from '../ui/Components'
+import { t } from '../ui/Texts'
+import { ChannelList, GuideGrid } from './Guide'
+import { useNav } from './nav'
+import { PageBar, Scroller, SheetLine, SheetView } from './parts'
+import { Line, PanelFrame, Section } from './PlayerPanels'
+import css from './LivePanels.module.css'
+
+/*
+ * Live TV's choices on a phone, as the film's (PlayerPanels.tsx): the guide, the channel list, subtitles and
+ * sound, the picture and the channel's versions, each a panel of its own over the picture (full screen) or a
+ * sheet (small). The guide and the channel list are also pages of their own, from the Live TV tab.
+ */
+
+/** A subject of live TV's choices. 'menu': the list of subjects (only small, where there is no row of buttons). */
+export type LivePanelName = 'menu' | 'guide' | 'channels' | 'tracks' | 'picture' | 'versions'
+
+/** The guide's programme as the Live TV page's airings are: what its page and the TV's tap rules take. */
+export function airingOf(ch: LiveChannel, p: ProgrammeEntity): Airing {
+  return {
+    channelId: p.channelId,
+    channelName: ch.name,
+    logo: ch.logo,
+    family: ch.family,
+    start: p.start,
+    stop: p.stop,
+    title: p.title,
+    description: p.description,
+    subtitle: p.subtitle,
+    categories: p.categories,
+    genres: p.genres,
+    episode: p.episode,
+    image: p.image,
+    year: p.year,
+  }
+}
+
+/**
+ * What a tap on a programme in the guide does, as on the TV (LiveHome's liveTap): a film opens its page; what is
+ * on now plays; what was on plays from catch-up where the channel has it; the rest opens its page.
+ */
+export function guideTap(ch: LiveChannel, p: ProgrammeEntity, now: number = Date.now()): 'page' | 'watch' | 'replay' {
+  if (GuideGenre.any(p.genres, GuideGenre.FILM)) return 'page'
+  if (p.start <= now && p.stop > now) return 'watch'
+  if (p.stop <= now && ch.archive) return 'replay'
+  return 'page'
+}
+
+/** Small: the subjects, each opening its own sheet. */
+export function LiveMenu(p: { show: (panel: LivePanelName) => void; onClose: () => void }): JSX.Element {
+  const c = useContainer()
+  const versions = useFlow(c.liveSession.state.versions)
+  return (
+    <SheetView title={t('settings')} onClose={p.onClose} testId="phone-options-sheet">
+      <SheetLine label={t('tv_guide')} on={null} onTap={() => p.show('guide')} testId="menu-guide" />
+      <SheetLine label={t('all_channels')} on={null} onTap={() => p.show('channels')} testId="menu-channels" />
+      <SheetLine label={t('subs_audio')} on={null} onTap={() => p.show('tracks')} testId="menu-tracks" />
+      <SheetLine label={t('picture')} on={null} onTap={() => p.show('picture')} testId="menu-picture" />
+      {versions.length > 1 ? <SheetLine label={t('version')} on={null} onTap={() => p.show('versions')} testId="menu-versions" /> : null}
+    </SheetView>
+  )
+}
+
+/**
+ * The guide over live TV: a channel's logo switches to it; a programme on now too, one that was on plays from
+ * catch-up where the channel keeps it. Small, a tall sheet.
+ */
+export function LiveGuidePanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element {
+  const c = useContainer()
+  const session = c.liveSession
+  const current = useFlow(session.state.current)
+  const tune = (ch: LiveChannel) => {
+    session.tune(ch, true)
+    p.onClose()
+  }
+  return (
+    <PanelFrame big={p.big} title={t('tv_guide')} onClose={p.onClose} testId="phone-guide">
+      <div className={p.big ? css.fill : css.tall}>
+        <GuideGrid
+          playing={current?.family ?? null}
+          onChannel={tune}
+          onProgramme={(ch, prog) => {
+            const now = Date.now()
+            if (prog.stop <= now && ch.archive) {
+              session.replay(ch, prog)
+              p.onClose()
+            } else if (prog.start <= now) tune(ch)
+          }}
+        />
+      </div>
+    </PanelFrame>
+  )
+}
+
+/** Every channel, with what is on, over live TV: a tap switches to it. */
+export function LiveChannelsPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element {
+  const c = useContainer()
+  const session = c.liveSession
+  const current = useFlow(session.state.current)
+  return (
+    <PanelFrame big={p.big} title={t('all_channels')} onClose={p.onClose} testId="phone-channels">
+      <ChannelList
+        playing={current?.family ?? null}
+        onChannel={(ch) => {
+          session.tune(ch, true)
+          p.onClose()
+        }}
+      />
+    </PanelFrame>
+  )
+}
+
+/** Subtitles and sound of the channel: big side by side (a choice keeps it open), small one list. */
+export function LiveTracksPanel(p: { big: boolean; onClose: () => void }): JSX.Element {
+  const c = useContainer()
+  const text = useFlow(c.liveSession.state.text)
+  const audio = useFlow(c.liveSession.state.audio)
+  const big = p.big
+  const lines = (list: readonly TrackOption[], testId: string): ReactNode =>
+    list.map((o, i) => (
+      <Line
+        key={i + '/' + o.label}
+        big={big}
+        label={o.label}
+        detail={o.detail}
+        on={o.selected}
+        testId={testId}
+        onTap={() => {
+          o.select()
+          if (!big) p.onClose()
+        }}
+      />
+    ))
+  const subtitles = (
+    <>
+      <Section big={big} title={t('subtitles')} />
+      {text.length > 0 ? lines(text, 'option-subtitles') : <Line big={big} label={t('no_subtitles')} on={false} onTap={() => {}} />}
+    </>
+  )
+  const sound = (
+    <>
+      <Section big={big} title={t('audio')} />
+      {lines(audio, 'option-audio')}
+    </>
+  )
+  return (
+    <PanelFrame big={big} title={t('subs_audio')} onClose={p.onClose} testId="phone-tracks">
+      {big ? (
+        <div className={css.columns}>
+          <div className={css.column}>{subtitles}</div>
+          <div className={css.column}>{sound}</div>
+        </div>
+      ) : (
+        <>
+          {subtitles}
+          {sound}
+        </>
+      )}
+    </PanelFrame>
+  )
+}
+
+/** The picture's size: as the channel sends it, or filled, stretched, zoomed. */
+export function PicturePanel(p: { big: boolean; onClose: () => void }): JSX.Element {
+  const c = useContainer()
+  const size = useFlow(c.liveSession.state.size)
+  return (
+    <PanelFrame big={p.big} title={t('picture')} onClose={p.onClose} testId="phone-picture">
+      <div className={p.big ? css.list : undefined}>
+        {PictureSize.entries.map((it) => (
+          <Line
+            key={it.name}
+            big={p.big}
+            label={t(it.label)}
+            detail={it.detail ? t(it.detail) : null}
+            on={it === size}
+            onTap={() => {
+              c.liveSession.setSize(it)
+              p.onClose()
+            }}
+          />
+        ))}
+      </div>
+    </PanelFrame>
+  )
+}
+
+/** The channel's versions (other copies, often on another server, or in other qualities). */
+export function LiveVersionsPanel(p: { big: boolean; onClose: () => void }): JSX.Element {
+  const c = useContainer()
+  const session = c.liveSession
+  const versions = useFlow(session.state.versions)
+  const version = useFlow(session.state.version)
+  return (
+    <PanelFrame big={p.big} title={t('version')} onClose={p.onClose} testId="phone-versions">
+      <div className={p.big ? css.list : undefined}>
+        {versions.map((v, i) => (
+          <Line
+            key={i + '/' + v.label}
+            big={p.big}
+            label={v.label}
+            on={v === version}
+            testId="option-version"
+            onTap={() => {
+              session.chooseVersion(v)
+              p.onClose()
+            }}
+          />
+        ))}
+      </div>
+    </PanelFrame>
+  )
+}
+
+/** The TV guide as a page of the Live TV tab: nothing plays until a channel or programme is tapped. */
+export function GuidePage(): JSX.Element {
+  const nav = useNav()
+  const c = useContainer()
+  const current = useFlow(c.liveSession.state.current)
+  return (
+    <div className={css.page}>
+      <PageBar title={t('tv_guide')} />
+      <div className={css.pageFill}>
+        <GuideGrid
+          playing={current?.family ?? null}
+          onChannel={(ch) => Playback.live(ch.main.id)}
+          onProgramme={(ch, prog) => {
+            const tap = guideTap(ch, prog)
+            if (tap === 'watch') Playback.live(ch.main.id)
+            else if (tap === 'replay') Playback.liveReplay(ch.main.id, prog.start)
+            else nav.open({ kind: 'programme', ch, a: airingOf(ch, prog) })
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Every channel as a page of the Live TV tab, with what is on: a tap plays it. */
+export function ChannelsPage(): JSX.Element {
+  const c = useContainer()
+  const current = useFlow(c.liveSession.state.current)
+  return (
+    <Scroller>
+      <PageBar title={t('all_channels')} />
+      <ChannelList playing={current?.family ?? null} onChannel={(ch) => Playback.live(ch.main.id)} />
+    </Scroller>
+  )
+}

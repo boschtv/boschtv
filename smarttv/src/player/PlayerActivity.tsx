@@ -280,6 +280,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     hide: (): void => this.pointerHides(),
     speeds: (): readonly number[] => (this.released ? [] : this.player.capabilities.speeds),
     setSpeed: (speed: number): void => this.setSpeed(speed),
+    /** The episode playing (null for a film): its season opens in the phone's episode list. */
+    episode: (): EpisodeEntity | null => this.episode,
+    /** The next episode now, as the remote's next button. */
+    next: (): void => this.playNext(),
   }
   private title: TitleEntity | null = null
   private episode: EpisodeEntity | null = null

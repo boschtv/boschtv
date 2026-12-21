@@ -16,6 +16,9 @@ export type Page =
   | { readonly kind: 'detail'; readonly key: string }
   | { readonly kind: 'browse'; readonly args: BrowseArgs }
   | { readonly kind: 'genres' }
+  /** Live TV's guide and its list of channels, as pages (nothing plays until a tap). */
+  | { readonly kind: 'guide' }
+  | { readonly kind: 'channels' }
   /** A streaming service's Home (the TV's Home with a service chosen). */
   | { readonly kind: 'service'; readonly service: Service }
   /** A programme of the TV guide (Live TV). */
