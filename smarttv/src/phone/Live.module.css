@@ -1,0 +1,186 @@
+/* The Live TV tab (Live.tsx). */
+
+.title {
+  margin: 0;
+  padding: calc(var(--phone-top) + 12px) var(--phone-edge) 4px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink-text);
+}
+
+.heading {
+  margin: 12px 0 8px;
+  padding: 0 var(--phone-edge);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink-text);
+}
+
+/* Channels watched last. */
+.recent {
+  display: flex;
+  gap: 12px;
+  padding: 0 var(--phone-edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.recentTile {
+  flex: 0 0 auto;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.recentLogo {
+  width: 84px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ink-surface);
+}
+
+.recentName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* Sticky under the title. Where it sticks, its shadow (same colour, moved up by the safe area) covers the strip
+   above it, so nothing shows through there. */
+.chips {
+  position: sticky;
+  top: var(--phone-top);
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  padding: 10px var(--phone-edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--ink-bg);
+  box-shadow: 0 calc(-1 * var(--phone-top)) 0 var(--ink-bg);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  padding-right: 4px;
+  border-bottom: 1px solid var(--ink-line);
+}
+
+.play {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 10px var(--phone-edge);
+  text-align: left;
+}
+
+.logoTile {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--ink-surface);
+}
+
+.logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.letters {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.now {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-text);
+}
+
+.bar {
+  display: block;
+  height: 3px;
+  margin: 3px 0 1px;
+  border-radius: 2px;
+  background: var(--ink-line);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink-accent);
+}
+
+.times {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.next {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.star {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+}
+
+.star[aria-pressed='true'] {
+  color: var(--ink-accent-soft);
+}
+
+.more {
+  height: 1px;
+}
