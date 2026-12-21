@@ -134,37 +134,24 @@ test('typing "big" finds Big Buck Bunny, OK opens it', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-// Android, seen on the emulator (2.32.3, `--guide`, "sin"): the two films are there first; the channel and
-// its programmes then arrive ABOVE them, and the list stays on the films (Compose keeps a grid on the first
-// item in sight, by its key). The films are the end of the list, so the list ends on them: 48 dp under the
-// posters, the heading and the last programmes above, the rest out of sight until the remote goes up.
-test('typing "sin": live rows arrive above the films and the list stays on the films; the remote walks up from there', async ({ page }) => {
+// Live TV is found after the films and goes above them. While the remote is not in the results the list is
+// scrolled back to the top, so "Channels" and "On now" show; the films are below them.
+test('typing "sin": live rows arrive above the films and the list shows them from the top; with the remote in the results the list stays', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
   await open(page, 'search?guide=full')
   await page.waitForTimeout(1500)
   for (const k of ['s', 'i', 'n']) await typeKey(page, k)
-  const heading = page.getByText('Films and series', { exact: true })
-  await expect(heading).toBeVisible({ timeout: 15_000 })
+  // The first live row ("Channels") is in sight at the top of the results, the films are further down.
+  const channels = page.getByText('Channels', { exact: true })
+  await expect(channels).toBeVisible({ timeout: 15_000 })
   await page.waitForTimeout(2500)
-  const posters = () =>
-    page.evaluate(() =>
-      Array.from(document.querySelectorAll('[data-poster-line] [data-key]')).map((e) => {
-        const r = e.getBoundingClientRect()
-        return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }
-      }),
-    )
-  const headingEnd = async () => Math.round((await heading.boundingBox())!.y + (await heading.boundingBox())!.height)
   await page.screenshot({ path: SHOTS + 'e2e-search-sin.png' })
-  // Posters of 177 dp ending 48 dp above the bottom; the heading's line ends 16 dp above them.
-  let p = await posters()
-  expect(p.length).toBe(2)
-  expect(p[0]).toMatchObject({ x: 656, y: 630, h: 354 })
-  expect(await headingEnd()).toBe(598)
-  // Live rows are there, above: the first of them ("Channels") is out of sight.
-  await expect(page.getByText('Channels', { exact: true })).toHaveCount(0)
+  await expect(channels).toBeVisible()
+  expect((await channels.boundingBox())!.y).toBeLessThan(300)
+  await expect(page.locator('[data-poster-line] [data-key]')).toHaveCount(0)
 
-  // Right from the last key of the row goes into the results: the last programme, which slides to the pivot.
+  // Right from the last key of the row goes into the results, and the remote walks down to the films.
   for (let i = 0; i < 8; i++) {
     const f = await focusedBox(page)
     if (f && f.x > 600) break
@@ -172,29 +159,11 @@ test('typing "sin": live rows arrive above the films and the list stays on the f
     await page.waitForTimeout(250)
   }
   await page.waitForTimeout(700)
-  const row = (await focusedBox(page))!
-  // A programme line of 584 x 64 dp, 2 % larger while selected, at the pivot.
-  expect(Math.round(row.x)).toBe(644)
-  expect(Math.round(row.y)).toBe(440)
-  expect(Math.round(row.w)).toBe(1191)
-  expect(await headingEnd()).toBe(666)
-  // Down: the film under the middle of the line, and the list is at its end again.
-  await page.keyboard.press('ArrowDown')
-  await page.waitForTimeout(700)
-  const film = (await focusedBox(page))!
-  expect({ x: Math.round(film.x), y: Math.round(film.y), w: Math.round(film.w), h: Math.round(film.h) }).toEqual({ x: 954, y: 630, w: 274, h: 354 })
-  expect(await headingEnd()).toBe(598)
-  // Up twice: each line comes to the same place, one line of 64 + 16 dp further each time.
-  await page.keyboard.press('ArrowUp')
-  await page.waitForTimeout(700)
-  expect(Math.round((await focusedBox(page))!.y)).toBe(440)
-  expect(await headingEnd()).toBe(666)
-  await page.keyboard.press('ArrowUp')
-  await page.waitForTimeout(700)
-  expect(Math.round((await focusedBox(page))!.y)).toBe(440)
-  expect(await headingEnd()).toBe(826)
-  p = await posters()
-  expect(p[0].y).toBe(858)
+  for (let i = 0; i < 30 && (await page.locator('[data-poster-line] [data-focused]').count()) === 0; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(250)
+  }
+  await expect(page.locator('[data-poster-line] [data-focused]')).toHaveCount(1)
   expect(errors).toEqual([])
 })
 

@@ -373,6 +373,9 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     /** Someone in a title's cast: TMDB's number for them, their name, who they play, and their photo. */
     data class Person(val id: Long, val name: String, val role: String?, val photo: String)
 
+    /** Whether TMDB can say who is in [key]: TMDB is on and knows the title. Nothing is asked. */
+    fun knowsCast(key: String) = enabled && tmdbKey.find(key) != null
+
     private val casts = java.util.concurrent.ConcurrentHashMap<String, List<Person>>()
 
     /**

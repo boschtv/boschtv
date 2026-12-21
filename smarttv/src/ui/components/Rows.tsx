@@ -100,9 +100,9 @@ export class RingRowState {
   /**
    * Whether the tile at [pos] is built and on screen inside [box] (the row). Compose builds only the tiles
    * on screen when a row comes back into the list (its cache window fills only as the row scrolls), so a
-   * row that comes back slid along (its LazyRow scroll is saved, its RingRowState is not: `remember`) has
-   * no tile 0 to land on and the remote goes to the nearest tile instead. Once the remote has been in the
-   * row, its tile is the one under the ring, always on screen.
+   * row that comes back slid along (its scroll and its position are both saved) may not have that tile built
+   * yet, and the remote goes to the nearest tile instead. Once the remote has been in the row, its tile is
+   * the one under the ring, always on screen.
    */
   entryShown(box: { left: number; right: number } | null): boolean {
     const r = this.requesters.get(this.pos)
@@ -142,6 +142,15 @@ export function ringTarget(loops: boolean, pos: number, count: number, tileW: nu
  * row's `rememberSaveable` state was when it left the list). Given by the screen, one per page.
  */
 export const SavedRowLists = createContext<Map<string, LazyListState> | null>(null)
+
+/**
+ * Where the remote was in a row, kept with the row's saved scroll (Kotlin: RingRowState.Saver, rememberSaveable).
+ * A row that comes back lands on that tile, not on whichever tile is nearest under the restored scroll.
+ */
+const savedPos = new WeakMap<LazyListState, number>()
+
+/** The position saved for a row's list: 0 for a row that was never on. Exported for tests. */
+export const savedRingPos = (list: LazyListState): number => savedPos.get(list) ?? 0
 
 export interface RingRowProps {
   count: number
@@ -281,14 +290,12 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   const tileW = wide ? WIDE_W : top ? RANK_W : style === RowStyle.SERVICES ? 104 : POSTER_W
   const tileH = wide ? WIDE_H : style === RowStyle.SERVICES ? 104 : POSTER_H
 
-  // A fresh ring for a row that changes shape (Kotlin: key(loops, cycle)).
-  const ring = useMemo(() => new RingRowState(), [loops, cycle]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ctx = useLatest<RowContext>({ props: p, ring })
   // The gallery and component tests draw rows without an app behind them.
   const prefetch = (useContainer() as AppContainer | undefined)?.prefetch ?? null
   // Compose's rememberLazyListState is saveable: a row that leaves the list and comes back (Home's
-  // LazyColumn keeps each item's saved state by its key) is slid along as far as before. Its ring is not
-  // (RingRowState is a plain `remember`).
+  // LazyColumn keeps each item's saved state by its key) is slid along as far as before. So is the ring's
+  // position (RingRowState.Saver): the remote then lands on the tile it was on, not on whichever tile is
+  // nearest under the restored scroll.
   const own = rememberAheadListState(wide ? 520 : 400, 270)
   const saved = useContext(SavedRowLists)
   const savedKey = row.id + '/' + loops + '/' + cycle
@@ -301,6 +308,13 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
     }
     return s
   }, [saved, savedKey, own])
+  // A fresh ring for a row that changes shape (Kotlin: key(loops, cycle)); one that comes back has its position.
+  const ring = useMemo(() => {
+    const r = new RingRowState()
+    r.pos = savedPos.get(list) ?? 0
+    return r
+  }, [loops, cycle]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = useLatest<RowContext>({ props: p, ring })
 
   // The restore requester follows the selected tile without rebuilding it.
   useEffect(() => {
@@ -313,6 +327,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
       const c = ctx.current
       const s = c.ring
       s.pos = pos
+      savedPos.set(list, pos)
       s.focused = true
       s.at = lies === undefined ? null : lies / DP
       const i = pos % n
@@ -333,7 +348,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
         c.props.onFocusId?.(row.id + '/' + card.key)
       }
     },
-    [ctx, n, row, style, widen, tileW],
+    [ctx, list, n, row, style, widen, tileW],
   )
   const onInfo = useCallback(
     (info: ListInfo) => {

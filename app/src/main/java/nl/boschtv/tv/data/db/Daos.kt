@@ -157,7 +157,7 @@ interface ChannelDao {
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
         "WHERE p.stop <= :now AND c.archive = 1 AND p.title IN (:titles) " +
         "AND p.start > :now - (CASE WHEN c.archiveDays > 0 THEN c.archiveDays ELSE 2 END) * 86400000 " +
-        "GROUP BY $FAMILY, p.start ORDER BY p.start DESC LIMIT :limit")
+        "GROUP BY $FAMILY, p.start ORDER BY p.start DESC, MIN(c.sort) LIMIT :limit")
     suspend fun missed(titles: List<String>, now: Long, limit: Int): List<Airing>
 
     /** Programmes whose title contains [q] and that have not ended yet, soonest first. */
@@ -194,29 +194,34 @@ interface ChannelDao {
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
         "WHERE p.stop > :from AND p.start < :to AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%' " +
         "OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%') " +
-        "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END LIMIT :limit")
+        "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit")
     suspend fun searchAirings(q: String, from: Long, to: Long, exclude: Long, latest: Boolean, limit: Int): List<Airing>
 
     /** Every coming airing of a programme by its title, once per channel. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit")
+        "WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
     suspend fun airingsOf(title: String, now: Long, limit: Int): List<Airing>
 
     /** The airings of these titles from [from] to [to]: the next episode of shows you watch. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit")
+        "WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
     suspend fun airingsOfAll(titles: List<String>, from: Long, to: Long, limit: Int): List<Airing>
 
     /** Sport on from [from] to [to], with the channel's group: what live matches are looked for in. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start")
+        "WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort)")
     suspend fun sportBetween(from: Long, to: Long, sport: Long): List<Airing>
 
     /** The latest a channel's guide reaches. */
     @Query("SELECT MAX(stop) FROM programmes") suspend fun guideEnd(): Long?
 }
 
-/** A channel's family, or for a catalog from before families were kept, the channel itself. */
+/**
+ * A channel's family, or for a catalog from before families were kept, the channel itself. A query grouped by
+ * it shows one copy's listing per airing, and copies can differ (one fetched on its own has no episode). So
+ * every such query also orders by MIN(c.sort): SQLite then takes the other columns from the first copy in
+ * channel order, the same one in every list. Without it, which copy shows depends on the order of the rows.
+ */
 private const val FAMILY = "COALESCE(NULLIF(c.family, ''), c.id)"
 
 private const val AIRING = "p.channelId AS channelId, c.name AS channelName, c.logo AS logo, c.family AS family, p.start AS start, p.stop AS stop, " +

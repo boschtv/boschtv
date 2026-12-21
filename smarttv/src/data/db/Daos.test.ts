@@ -175,6 +175,24 @@ describe('ChannelDao', () => {
     expect(await dao.withSource(0, now + 1.5 * H)).toEqual([1])
   })
 
+  it('shows the same copy of a programme in every list: the one on the channel that comes first', async () => {
+    const db = await fresh()
+    const dao = db.channels()
+    const now = 100 * H
+    // Two copies of one channel: the one with the lower sort has the episode, the other (fetched on its own) has not,
+    // and it is the one that was stored first.
+    await dao.insertChannels([ch(1, 'Sport HD', { family: '0/sp', sort: 2, archive: true, archiveDays: 3 }), ch(2, 'Sport 4K', { family: '0/sp', sort: 1, archive: true, archiveDays: 3 })])
+    const at = (start: number, title: string) => [pr(1, start, start + H, title, { genres: 8, subtitle: null }), pr(2, start, start + H, title, { genres: 8, subtitle: 'Aflevering 3' })]
+    await dao.insertProgrammes([...at(now - 2 * H, 'Studio'), ...at(now + H, 'Studio')])
+    const subtitles = (l: Array<{ subtitle: string | null; channelId: number }>) => l.map((a) => [a.channelId, a.subtitle])
+    const first = [[2, 'Aflevering 3']]
+    expect(subtitles(await dao.missed(['Studio'], now, 5))).toEqual(first)
+    expect(subtitles(await dao.searchAirings('studio', now, now + 3 * H, 0, false, 5))).toEqual(first)
+    expect(subtitles(await dao.airingsOf('studio', now, 5))).toEqual(first)
+    expect(subtitles(await dao.airingsOfAll(['Studio'], now, now + 3 * H, 5))).toEqual(first)
+    expect(subtitles(await dao.sportBetween(now, now + 3 * H, 8))).toEqual(first)
+  })
+
   it('replaces and prunes programmes', async () => {
     const db = await fresh()
     const dao = db.channels()

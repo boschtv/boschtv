@@ -1016,6 +1016,15 @@ class RingRowState {
     var enterHeld by mutableStateOf(0)
     /** Width of the selected tile, in a row where it can turn wide (null: as wide as the others). */
     var selW by mutableStateOf<Dp?>(null)
+
+    companion object {
+        /**
+         * Keeps [pos] while the row is far off screen: the list lets go of the row, but keeps its saved state,
+         * as it keeps the row's scroll. Coming back, the remote then lands on the tile it was on, not on
+         * whichever tile is nearest under the restored scroll.
+         */
+        val Saver = androidx.compose.runtime.saveable.Saver<RingRowState, Int>(save = { it.pos }, restore = { RingRowState().apply { pos = it } })
+    }
 }
 
 /**
@@ -1029,7 +1038,7 @@ class RingRowState {
 fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, /** Part of the tile left of what the ring goes round (a Top 10 numeral). */ inset: Dp = 0.dp,
     /** Width of the selected tile when it is wider than the rest ([FOCUS_WIDE_W]); the tiles before it are all [tileW]. */
     ringW: Dp = tileW, content: @Composable (RingRowState) -> Unit) {
-    val s = remember { RingRowState() }
+    val s = androidx.compose.runtime.saveable.rememberSaveable(saver = RingRowState.Saver) { RingRowState() }
     val density = LocalDensity.current
     // A row whose selected tile can turn wide: the ring is as wide as that tile is now (it stays a poster
     // until its wide picture is ready).

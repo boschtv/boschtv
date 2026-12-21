@@ -154,7 +154,7 @@
 | A soccer match on the channel adds the two team logos and the score, with the match clock in red while live or "Full time" | Banner | same |
 | At the right it lists the keys: "OK pause . hold OK settings . left channels . right guide . up/down zap" (with "pause & match stats" when a match is on); not shown behind live or in a replay | Banner; R.string.live_keys / live_keys_match | same |
 | The banner hides its hint when it hides | LiveActivity.showBanner | same |
-| While buffering with no problem a comet-style spinner shows in the middle (not over the guide) | Screen; Spinner | same |
+| While buffering, or until the stream opened last has played (LiveState.started, also between attempts at a channel that does not start), with no problem a comet-style spinner shows in the middle (not over the guide) | Screen; Spinner | same |
 | A problem (no channels, channel down, catch-up failed) shows in the middle in a rounded dark box (24 dp padding, 16 dp radius) | Screen | same |
 | Texts: "No channels found. Update the catalog in Settings." / "This channel isn't working right now" / "Catch-up doesn't work for this show" / "Switched to %s: the other version kept stopping" / "This channel can't be rewound" / "No subtitles to switch on: many channels show them in the picture itself" | strings.xml | same |
 

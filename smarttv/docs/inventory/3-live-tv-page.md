@@ -33,7 +33,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | --- | --- | --- |
 | Rows are sorted by a fixed rank: Continue watching, On TV now, Favorites, TV channels category, Watch later, Your shows: next on, Missed? Watch it back, Popular channels, Tonight at 20:30, Films on now, Shows tonight, Series on TV, Films tonight, Sport on now, Talk shows & entertainment, Reality, Documentaries, News on now, the film-genre rows, For kids, Music, Sport tomorrow; the other channel categories come after | LiveHome.kt: ROW_ORDER, rowRank | same |
 | Two rows are added by the screen on top of that rank: "Everything on TV" (three shortcut tiles) comes right under Continue watching (or first when there is none), then "Sport today" (match tiles of today, max 20, only matches not over or with a catch-up/repeat; left out when empty); all rows after that follow the rank | LiveTvScreen: list = ... add(...) | same |
-| "Continue watching": the channel played last comes first (also before it is in the history), then the recent channels (15 max, one per channel) | buildRows: recent | same |
+| "Continue watching": only the channel history: channels watched in full screen for over a minute, last one first (15 max, one per channel); not the channel the big picture plays, so a fresh profile has no such row | buildRows: recent | same |
 | "On TV now": what is on now on the ordinary channels (General, Belgian/regional and Series categories) as programme tiles, in channel number order, adult genre left out; only shown with at least 3; max 40 | buildRows: now/tv | same |
 | "Watch later": programmes saved for later, by start time, with "Watch back" when already over | buildRows: later | same |
 | "Your shows: next on": the next airing (within 4 days) of each followed show and each show watched for a while lately (up to 60 titles), once per title, daily news/talk shows left out unless followed | buildRows: shows | same |
@@ -91,7 +91,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | OK on a match tile: a finished match plays from its start from catch-up; a match not yet on opens its programme page (to be reminded; marked as sport so it offers alerts); a match on several channels (or not sure) opens the channel choice; else plays its channel | open: MatchTile | same |
 | OK on Search live TV opens the live search over the page; OK on TV guide / All channels opens the full-screen guide / channel list in the player | open: ShortcutTile | same |
 | Holding OK on any tile except a shortcut opens the tile menu (see below) | onLongClick | same |
-| After a page, menu or choice closes, focus returns to the tile it was opened from (or the same place in its row if that tile is gone, e.g. removed from favourites) | restoreTo / restore | same |
+| After a page, menu, choice or the live search closes, focus returns to the exact tile it was opened from (poster rows too), not the first tile of the first row; while that tile is waited for, the rows' focus restorer falls back to it (or the same place in its row if that tile is gone, e.g. removed from favourites) | restoreTo / restore; covering = overlay or searching | same |
 | Coming back from the full screen player puts the focus on the tile the remote was on (also when the main screen was closed behind the player) | leftAt / LaunchedEffect(list, backAt) | same |
 | If the rows are made again while you look and the focused tile vanishes, focus goes back to the same place in its row, not another row | LiveTvScreen: spot logic | same |
 | Typing channel numbers on the remote (up to 4 digits) shows them large at the top right (44 sp on a dark rounded box); 1.4 s after the last digit the channel with that number plays full screen | LiveTvScreen: digits | same |
@@ -107,6 +107,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | The preview is always silent (volume 0); sound belongs to full screen | LiveTvScreen: session.player.volume = 0f | player: muted playback |
 | If Settings previews is off for the page, no video plays: only still pictures | previews.first | same |
 | The preview plays only while the page is on screen (started when the app is visible, detached when it stops); going to the full-screen player hands the same playing channel over; Back returns with the same channel still playing | lifecycle observer, session.attach/detach | player: one player shared |
+| The big picture shows only once the channel has played (LiveState.started, false from every tune, retry or replay until it plays): until then the picture of the programme stays, so the last frame of the channel before never shows over one that keeps failing | LiveHero: playing && showVideo && !buffering && started | same |
 | Tuning from the page switches at once (no fade) and also leaves a catch-up replay or "behind live" state back to live | session.tune(immediate = true) | player |
 | The preview picture is on its own video layer under the page; nothing full-screen is drawn over it (a TV's graphics chip has little to spare) | LiveSurface | player: video underneath, UI overlays with transparent areas |
 
@@ -178,6 +179,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Results are grouped under headings: Channels, On now, Later, Watch again; each at most 40 rows in the live search | liveRows | same |
 | Every typed word must be found; a word matches the start of a word, or anywhere in the text when it has 4+ letters; accents and capitals ignored ("ajax psv" finds "PSV - Ajax") | LiveSearch: words/all/fold | same |
 | Channels: by name, or by number when only digits typed (exact number first), then names starting with the first word, then by number; max 30 | LiveSearch.find | same |
+| A programme on several copies of one channel (same family and start) shows the listing of the copy that comes first in channel order (lowest sort), in every list and search: the queries grouped by family also order by it | ChannelDao: FAMILY, MIN(c.sort) | same |
 | Programmes are searched on title, subtitle, categories and channel name, in the next 8 days (later) and the last 7 days (watch again); adult programmes left out | LiveSearch.find | same |
 | Today's matches are searched by clubs (and their aliases), league and title even if the guide only names the league; one hit per channel that shows it, marked "Channel not sure" when guessed | LiveSearch.find: matches | same |
 | "On now" sorted by channel number, max 30; "Later" shows each show once at its next time (matches once per channel), max 40; "Watch again" only on channels with catch-up and within their days, one per title, max 30 | LiveSearch.find | same |
@@ -185,7 +187,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | A programme row (64 dp high): channel logo, a LIVE badge with "start – end" when on now else the day and time, title, and "episode or subtitle · channel" | AiringHitRow | same |
 | A focused row turns white with dark text and grows 2% | Tile(scale 1.02, focusedColor Text) | same |
 | OK on a programme row opens its programme page over the search; Back from it returns to the same result (or the keyboard) | LiveSearchPanel: covered / wasCovered | same |
-| Back from the search (when no programme page is open) closes it and returns to the Live page | LiveTvScreen: BackHandler | same |
+| Back from the search (when no programme page is open) closes it and returns to the Live page, with the remote on the "Search live TV" tile | LiveTvScreen: BackHandler | same |
 | Focus stays inside the search: the page below cannot be reached by going past an edge | LiveSearchPanel: focusProperties exit | same |
 | The same live results also appear as part of the app's main search (a few rows per part there, all of them in live search) | LiveSearch.kt: liveHits(max) | same |
 
@@ -216,7 +218,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Feature | Where | Port |
 | --- | --- | --- |
 | Favourite channels are per profile; adding or removing one is done from the tile menu ("Favorite channel" switch) or from the full-screen channel list; they show in the Favorites row and as a star on the tile | LiveTileMenu, c.library.toggleFavorite | storage |
-| "Continue watching" holds channels watched, most recent first, one per channel, at most 15 on the page; the one playing or last played always leads | buildRows, LiveLibrary.recentChannels | storage |
+| "Continue watching" holds channels watched in full screen for over a minute, most recent first, one per channel, at most 15 on the page; the channel the big picture plays does not lead or join it | buildRows, LiveLibrary.recentChannels | storage |
 | Watch history of channels is kept 60 days, per profile, with the programme and how long it was watched | LiveLibrary.recentChannels/pruneHistory | storage |
 | Watch later saves one programme (kept after it is over for 8 days past its end, then removed); it shows in "Watch later" with "Watch back" once over | LiveLibrary.toggleLater/prune | storage |
 | Follow a show saves its title (all channels); the page then shows its next airing and what was missed | LiveLibrary.toggleFollow | storage |

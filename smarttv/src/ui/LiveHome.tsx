@@ -10,7 +10,7 @@ import { GuideGenre } from '../core/GuideGenre'
 import { maskOr } from '../core/Kt'
 import { Lang } from '../core/Text'
 import type { Airing, ProgrammeEntity } from '../data/db/Entities'
-import { Category, type LiveChannel } from '../data/LiveChannels'
+import { Category, type LiveChannel, type Snapshot } from '../data/LiveChannels'
 import { on } from '../data/LiveLibrary'
 import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
 import { LiveSport } from '../data/sport/LiveSport'
@@ -120,6 +120,14 @@ function at(plusDays: number, h: number, m: number = 0): number {
 
 const lower = (s: string) => s.toLowerCase()
 
+/**
+ * The channels of "Continue watching": only the history, the channel watched last first. The channel the big
+ * picture plays is not in it (a preview does not count as watching): on a fresh profile there is no row at all.
+ */
+export function continueWatching(snap: Snapshot, history: ReadonlyArray<{ family: string }>): LiveChannel[] {
+  return distinctBy(mapNotNull(history, (it) => snap.byFamily.get(it.family)), (it) => it.family)
+}
+
 /** The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport. */
 export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>): Promise<LiveRowData[]> {
   const snap = await c.live.snapshot()
@@ -137,11 +145,9 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   const clean = GuideGenre.ADULT
   const rows: LiveRowData[] = []
 
-  // The channel watched last comes first, also before it is in the history.
-  const lastFamily = c.liveSession.state.current.value?.family ?? (await c.prefs.lastFamily())
-  const last = lastFamily != null ? snap.byFamily.get(lastFamily) ?? null : null
-  const history = mapNotNull(await c.liveLibrary.recentChannels(15), (it) => snap.byFamily.get(it.family))
-  const recent = distinctBy((last ? [last] : []).concat(history), (it) => it.family)
+  // The channels watched in full screen, the last one first: in the history after a minute (see LiveSession.remember).
+  // Not the channel the big picture plays: that is a preview, and on the first visit just the first channel.
+  const recent = continueWatching(snap, await c.liveLibrary.recentChannels(15))
   if (recent.length > 0) rows.push(new LiveRowData('continue', t('continue_watching'), recent.map(tile)))
 
   // What is on now on the ordinary channels, as programmes (not channels), in channel order.
@@ -357,8 +363,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   const savedVersion = useFlow(c.liveLibrary.version)
   const previews = useFlow(c.prefs.previews)
   // A new set with the same channels is no change (kit/equals.ts), as with Compose's mutableStateOf: the rows are
-  // not built again for it. A second build would also take in the channel the page has just tuned and show a
-  // "Continue watching" that Android does not.
+  // not built again for it.
   const favorites = useFlow(s.favorites)
   const current = useFlow(s.current)
   const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.rows)
@@ -425,11 +430,11 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   const [restoreTo, setRestoreTo] = useState<[string, string] | null>(null)
   const restoreToRef = useLatest(restoreTo)
   const overlay = actions != null || versionsOf != null || menuOf != null
-  // After an overlay only. When the search closes nothing is put back: the remote is handed back by itself
-  // (FocusEngine.settle) and lands on the first tile of the first row, as on Android.
+  // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
+  const covering = overlay || searching
   useLaunched(
     async (sc) => {
-      if (overlay) {
+      if (covering) {
         const r = focusedRow.current
         const f = focused.value
         setRestoreTo(r != null && f != null ? [r, f.key] : null)
@@ -448,7 +453,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
       await sc.delay(200)
       setRestoreTo(null)
     },
-    [overlay],
+    [covering],
   )
 
   const artVersion = useFlow(c.liveArt.version)
@@ -710,19 +715,21 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
     [overlayRef, s],
   )
 
-  // Kotlin: focusRestorer(first).focusGroup() on the LazyColumn. On Android that never restores: coming into the
-  // rows from outside always lands on the first tile of the first row (kit: focusRestorerAroundList).
+  // Kotlin: focusRestorer(if (restoreTo != null) restore else first).focusGroup() on the LazyColumn. Coming into the
+  // rows from outside lands on the first tile of the first row; while a tile is to be gone back to (a panel or page
+  // over the rows closes) it lands there instead. Going to the first tile, the rows would scroll up and the tile's
+  // row, out of sight, forget it.
   const columnFocus = useMemo<FocusProps>(
     () => ({
       requester: p.focus,
-      ...focusRestorerAroundList(first),
+      enter: () => (restoreToRef.current != null ? restore : first),
       // Up to the menu bar with the remote: the rows are left, nothing is put back here.
       // Left with an arrow key (to the menu bar): not OK, which opens the player and so also takes the focus away.
       onFocusChanged: (st) => {
         if (!st.hasFocus && keyMoves.current && Date.now() - keyAt.current < 700) leftRows.current = true
       },
     }),
-    [p.focus, first],
+    [p.focus, first, restore, restoreToRef],
   )
 
   const onTileFocus = useLatest((row: LiveRowData, item: LiveItem) => {
@@ -957,6 +964,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
   const current = useFlow(s.current)
   const replay = useFlow(s.replay)
   const buffering = useFlow(s.buffering)
+  const started = useFlow(s.started)
   const programmes = useFlow(s.programmes)
   const item = useFlow(p.focused) ?? p.fallback
   const now = Date.now()
@@ -968,7 +976,8 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
     : current?.family ?? null
   const showVideo = playing && itemFamily != null && itemFamily === current?.family && replay == null
   const image = item instanceof ChannelTile ? item.now?.image ?? null : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image : null
-  const video = playing && showVideo && !buffering
+  // Not before the channel has played: until then the surface holds the last frame of the one before.
+  const video = playing && showVideo && !buffering && started
 
   const heroMatch = useMatchOf(item)
   const heroRepeat = repeatOfIn(useContext(LocalRepeats), item, current?.family ?? null)

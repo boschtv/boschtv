@@ -86,7 +86,11 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     /** The other films of the film series this one is part of, in order of release, under the series' name. */
     var series by remember(key) { mutableStateOf<Pair<String, List<Card>>?>(null) }
     var trailer by remember(key) { mutableStateOf<String?>(null) }
-    var cast by remember(key) { mutableStateOf<List<nl.boschtv.tv.data.Trends.Person>>(emptyList()) }
+    /** Who is in it: asked of TMDB only when the Cast button is pressed, null until then. */
+    var cast by remember(key) { mutableStateOf<List<nl.boschtv.tv.data.Trends.Person>?>(null) }
+    /** The Cast button is on: the people show in a row right under the buttons. Off again on every page. */
+    var showCast by remember(key) { mutableStateOf(false) }
+    val rowsState = androidx.compose.foundation.lazy.rememberLazyListState()
     var season by remember(key) { mutableIntStateOf(-1) }
     /** A season chosen with the remote stays; until then the page follows the episode list as it comes in. */
     var seasonPicked by remember(key) { mutableStateOf(false) }
@@ -122,7 +126,6 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         series = runCatching { c.recommender.filmSeries(key) }.getOrNull()
         title?.let { similar = c.recommender.similar(it.toCard()) }
         trailer = runCatching { c.trends.trailer(key) }.getOrNull()
-        cast = runCatching { c.trends.cast(key) }.getOrDefault(emptyList())
     }
     LaunchedEffect(key, libraryVersion, episodes.size) {
         progress = c.library.progressOf(key).associateBy { it.contentId }
@@ -234,6 +237,16 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         trailer?.let { id ->
                             IconAction(Sym.Movie, stringResource(R.string.trailer), { Playback.trailer(ctx, id, t.name, t.backdrop() ?: t.poster) })
                         }
+                        // Who is in it, only when wanted: the row comes under the buttons, pressed again it goes.
+                        if (c.trends.knowsCast(key)) IconAction(Sym.Group, stringResource(R.string.cast), {
+                            showCast = !showCast
+                            // The row goes in above the others: the rows go to the top with it, or it would come in out of sight.
+                            if (showCast && cast != null) rowsState.requestScrollToItem(0)
+                            else if (showCast) scope.launch {
+                                val people = runCatching { c.trends.cast(key) }.getOrDefault(emptyList())
+                                rowsState.requestScrollToItem(0); cast = people
+                            }
+                        }, active = showCast)
                         IconAction(if (inList) Sym.BookmarkAdded else Sym.BookmarkAdd, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
                         IconAction(Sym.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)
                         IconAction(Sym.ThumbDown, stringResource(R.string.dislike), { scope.launch { liked = if (liked == false) null else false; c.library.rate(t.key, liked) } }, active = liked == false)
@@ -248,7 +261,33 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         if (!focusManager.moveFocus(FocusDirection.Up)) runCatching { playFocus.requestFocus() }
                         true
                     } else false
-                }, contentPadding = PaddingValues(top = 4.dp, bottom = 260.dp)) {
+                }, state = rowsState, contentPadding = PaddingValues(top = 4.dp, bottom = 260.dp)) {
+            // Who is in it, with their photo, when the Cast button is on: OK shows what else the catalog has with
+            // them. First, so it shows right under the button; nothing while TMDB is asked, words when it knows no one.
+            val people = cast
+            if (showCast && people != null) item("cast") {
+                if (people.isEmpty()) Text(stringResource(R.string.no_cast), style = MaterialTheme.typography.titleMedium, color = Ink.Soft, modifier = Modifier.padding(start = EDGE, top = 4.dp, bottom = 12.dp))
+                else Column(Modifier.padding(top = 6.dp)) {
+                    Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
+                        Text(stringResource(R.string.cast), style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
+                    }
+                    WithPivot(EDGE) {
+                        LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(people.size, key = { people[it].id }) { i ->
+                                val p = people[i]
+                                Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Tile({ nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
+                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, people.size), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
+                                        AsyncImage(p.photo, p.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                                    }
+                                    Text(p.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                                    p.role?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (episodes.isNotEmpty()) {
                 val seasons = episodes.map { it.season }.distinct().sorted()
                 item("seasons") {
@@ -328,29 +367,6 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             // The episodes did not come (the provider did not answer): say so in words; Play tries again.
             if (t.kind != KIND_MOVIE && episodes.isEmpty() && !loading) item("failed") {
                 Text(stringResource(R.string.episodes_failed), style = MaterialTheme.typography.titleMedium, color = Ink.Soft, modifier = Modifier.padding(start = EDGE, top = 4.dp, bottom = 12.dp))
-            }
-            // Who is in it, with their photo: OK shows what else the catalog has with them.
-            if (cast.size >= 3) item("cast") {
-                Column(Modifier.padding(top = 6.dp)) {
-                    Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
-                        Text(stringResource(R.string.cast), style = MaterialTheme.typography.titleLarge.copy(fontSize = ROW_TITLE_SP.sp), color = Ink.Text, maxLines = 1)
-                    }
-                    WithPivot(EDGE) {
-                        LazyRow(contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(cast.size, key = { cast[it].id }) { i ->
-                                val p = cast[i]
-                                Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Tile({ nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
-                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, cast.size), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
-                                        AsyncImage(p.photo, p.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-                                    }
-                                    Text(p.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                                    p.role?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                }
-                            }
-                        }
-                    }
-                }
             }
             series?.let { (name, films) ->
                 item("series") {

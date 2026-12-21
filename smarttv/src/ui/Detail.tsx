@@ -84,7 +84,10 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   /** The other films of the film series this one is part of, in order of release, under the series' name. */
   const [series, setSeries] = useState<[string, Card[]] | null>(null)
   const [trailer, setTrailer] = useState<string | null>(null)
-  const [cast, setCast] = useState<Person[]>([])
+  /** Who is in it: asked of TMDB only when the Cast button is pressed, null until then. */
+  const [cast, setCast] = useState<Person[] | null>(null)
+  /** The Cast button is on: the people show in a row right under the buttons. Off again on every page. */
+  const [showCast, setShowCast] = useState(false)
   const [season, setSeason] = useState(-1)
   /** A season chosen with the remote stays; until then the page follows the episode list as it comes in. */
   const seasonPicked = useRef(false)
@@ -109,6 +112,10 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   const [attempt, setAttempt] = useState(0)
   const buttonsHadFocus = useRef(false)
   const listState = useConst(() => new LazyListState())
+  // The cast row goes in above the others: the rows go to the top with it, or it would come in out of sight.
+  useEffect(() => {
+    if (showCast && cast !== null) void listState.scrollToItem(0)
+  }, [showCast, cast])
 
   useLaunched(async (s) => {
     setLoading(true)
@@ -134,7 +141,6 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
     setSeries(await s.guard(orNull(() => c.recommender.filmSeries(key))))
     if (tt) setSimilar(await s.guard(c.recommender.similar(toCard(tt))))
     setTrailer(await s.guard(orNull(() => c.trends.trailer(key))))
-    setCast(await s.guard(orDefault<Person[]>([], () => c.trends.cast(key))))
   }, [key, attempt])
   useLaunched(async (s) => {
     const prog = new Map((await s.guard(c.library.progressOf(key))).map((it) => [it.contentId, it] as [string, ProgressEntity]))
@@ -237,6 +243,22 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
     const id = trailer
     buttons.push(<IconAction key="trailer" icon="Movie" label={t('trailer')} onClick={() => Playback.trailer(id, t0.name, backdrop)} />)
   }
+  // Who is in it, only when wanted: the row comes under the buttons, pressed again it goes.
+  if (c.trends.knowsCast(key)) {
+    buttons.push(
+      <IconAction
+        key="cast"
+        icon="Group"
+        label={t('cast')}
+        onClick={() => {
+          const on = !showCast
+          setShowCast(on)
+          if (on && cast === null) scope.launch(async () => setCast(await orDefault<Person[]>([], () => c.trends.cast(key))))
+        }}
+        active={showCast}
+      />,
+    )
+  }
   buttons.push(
     <IconAction
       key="list"
@@ -279,6 +301,12 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   }
 
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
+  // Who is in it, with their photo, when the Cast button is on: OK shows what else the catalog has with
+  // them. First, so it shows right under the button; nothing while TMDB is asked, words when it knows no one.
+  if (showCast && cast !== null) {
+    if (cast.length === 0) items.push({ key: 'cast', size: 40, node: <div className={'text-titleMedium ' + css.failed}>{t('no_cast')}</div> })
+    else items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} /> })
+  }
   if (episodes.length > 0) {
     items.push({
       key: 'seasons',
@@ -325,8 +353,6 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   if (!isMovie && episodes.length === 0 && !loading) {
     items.push({ key: 'failed', size: 40, node: <div className={'text-titleMedium ' + css.failed}>{t('episodes_failed')}</div> })
   }
-  // Who is in it, with their photo: OK shows what else the catalog has with them.
-  if (cast.length >= 3) items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} /> })
   if (series !== null) {
     const [name, films] = series
     items.push({
@@ -673,7 +699,7 @@ function EpisodesRow(p: {
 function CastRow(p: { cast: Person[]; nav: Nav }): JSX.Element {
   const { cast } = p
   return (
-    <div className={css.castRow}>
+    <div className={css.castRow} data-row="cast">
       <div className={css.castTitleBox}>
         <span className={'text-titleLarge ' + css.castTitle}>{t('cast')}</span>
       </div>

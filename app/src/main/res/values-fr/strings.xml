@@ -361,6 +361,7 @@
     <string name="track_forced">dialogues étrangers uniquement</string>
     <string name="more_languages">Autres langues (%1$d)</string>
     <string name="cast">Distribution</string>
+    <string name="no_cast">Aucune distribution connue pour ce titre.</string>
     <string name="row_because_liked">Parce que vous avez aimé %1$s</string>
     <string name="row_watch_again">À revoir</string>
     <string name="version_standard">Standard</string>

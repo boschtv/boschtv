@@ -72,6 +72,11 @@ class LiveState {
     /** What is on now (first) and next, as far as the guide knows. */
     var programmes by mutableStateOf<List<ProgrammeEntity>>(emptyList())
     var buffering by mutableStateOf(true)
+    /**
+     * The stream opened last has played. Until then the picture still shows what played before it (another
+     * channel's last frame), also between the attempts at a channel that keeps failing.
+     */
+    var started by mutableStateOf(false)
     var problem by mutableStateOf<String?>(null)
     /** Set while watching a programme from its beginning instead of live. */
     var replay by mutableStateOf<ProgrammeEntity?>(null)
@@ -128,7 +133,7 @@ class LiveSession(private val c: AppContainer) {
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(s: Int) {
                 state.buffering = s == Player.STATE_BUFFERING
-                if (s == Player.STATE_READY) { attempt = 0; state.problem = null; wasReady = true; state.opened++ }
+                if (s == Player.STATE_READY) { attempt = 0; state.problem = null; state.started = true; wasReady = true; state.opened++ }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) retry()
             }
@@ -207,7 +212,7 @@ class LiveSession(private val c: AppContainer) {
     fun tune(ch: LiveChannel, immediate: Boolean = false, version: ChannelVersion? = null) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
         state.replay = null; toLive()
-        state.current = ch; state.problem = null; state.buffering = true; state.hint = null
+        state.current = ch; state.problem = null; state.buffering = true; state.started = false; state.hint = null
         if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
         tuneJob?.cancel()
         tuneJob = scope.launch {
@@ -241,6 +246,7 @@ class LiveSession(private val c: AppContainer) {
         if (!shown) return
         val copy = state.version?.copy ?: ch.main
         toLive()
+        state.started = false
         player.setMediaItem(Playback.item(c.prefs.source().live(copy.id, ext), ch.name))
         player.prepare()
         player.playWhenReady = true
@@ -363,7 +369,7 @@ class LiveSession(private val c: AppContainer) {
     /** Watch a programme from its start through the provider's catch-up. */
     fun replay(ch: LiveChannel, p: ProgrammeEntity) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
-        state.current = ch; state.replay = p; state.problem = null; state.buffering = true
+        state.current = ch; state.replay = p; state.problem = null; state.buffering = true; state.started = false
         tuneJob?.cancel()
         tuneJob = scope.launch {
             if (state.versions.isEmpty() || state.version?.let { ch.has(it.copy.id) } != true) {

@@ -204,7 +204,7 @@ describe('RingRowState.entryShown', () => {
   })
 
   it('a row that comes back slid along has no tile 0 on screen: the remote goes to the nearest tile', () => {
-    // Compose: the LazyRow scroll is saved, the RingRowState (pos 0) is not, and only the tiles on screen are built.
+    // Compose builds only the tiles on screen when a row comes back, so a tile that lies off screen is not there to land on.
     const s = new RingRowState()
     tile(s, 0, -260)
     expect(s.entryShown(box)).toBe(false)

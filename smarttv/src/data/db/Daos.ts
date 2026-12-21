@@ -616,6 +616,8 @@ export class ChannelDao {
   /**
    * GROUP BY COALESCE(NULLIF(c.family, ''), c.id), p.start: one programme per channel family and start. Of a
    * group the one on the channel that comes first (lowest `sort`) is shown, as SQLite does for MIN(c.sort).
+   * Copies can differ (one fetched on its own has no episode), so every query grouped by family also orders
+   * by MIN(c.sort): the copy whose listing shows is fixed, the same one in every list.
    */
   private grouped(rows: Iterable<{ p: ProgrammeEntity; c: ChannelEntity }>): Array<{ p: ProgrammeEntity; c: ChannelEntity }> {
     const groups = new Map<string, { p: ProgrammeEntity; c: ChannelEntity }>()
@@ -629,7 +631,7 @@ export class ChannelDao {
 
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId WHERE p.stop <= :now AND c.archive = 1 AND p.title IN (:titles)
   //   AND p.start > :now - (CASE WHEN c.archiveDays > 0 THEN c.archiveDays ELSE 2 END) * 86400000
-  //   GROUP BY $FAMILY, p.start ORDER BY p.start DESC LIMIT :limit
+  //   GROUP BY $FAMILY, p.start ORDER BY p.start DESC, MIN(c.sort) LIMIT :limit
   /** What already aired on these titles and is still in the provider's archive: missed episodes. */
   async missed(titles: readonly string[], now: number, limit: number): Promise<Airing[]> {
     const wanted = new Set(titles)
@@ -644,7 +646,7 @@ export class ChannelDao {
         if (p.start > cutoff && p.stop <= now && wanted.has(p.title)) hits.push({ p, c })
       }
     })
-    return smallest(this.grouped(hits), (a, b) => b.p.start - a.p.start, limit).map(toAiring)
+    return smallest(this.grouped(hits), (a, b) => b.p.start - a.p.start || a.c.sort - b.c.sort, limit).map(toAiring)
   }
 
   // SELECT p.channelId AS channelId, c.name AS channelName, c.logo AS logo, p.start AS start, p.stop AS stop, p.title AS title
@@ -711,7 +713,7 @@ export class ChannelDao {
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId
   //   WHERE p.stop > :from AND p.start < :to AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%'
   //   OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%')
-  //   GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END LIMIT :limit
+  //   GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit
   /**
    * What the guide has with [q] in its title, its second line (the competition, the episode), its kind or its
    * channel's name, from [from] to [to], soonest first ([latest]: latest first). Once per channel and time.
@@ -724,11 +726,11 @@ export class ChannelDao {
       if (bitsOverlap(p.genres, exclude)) return
       if (like(p.title) || like(p.subtitle) || like(p.categories) || like(c.name)) hits.push({ p, c })
     }, from, to)
-    return smallest(this.grouped(hits), (a, b) => (latest ? b.p.start - a.p.start : a.p.start - b.p.start), limit).map(toAiring)
+    return smallest(this.grouped(hits), (a, b) => (latest ? b.p.start - a.p.start : a.p.start - b.p.start) || a.c.sort - b.c.sort, limit).map(toAiring)
   }
 
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId
-  //   WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit
+  //   WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit
   /** Every coming airing of a programme by its title, once per channel. */
   async airingsOf(title: string, now: number, limit: number): Promise<Airing[]> {
     const t = asciiLower(title)
@@ -736,11 +738,11 @@ export class ChannelDao {
     this.joined((p, c) => {
       if (asciiLower(p.title) === t) hits.push({ p, c })
     }, now, Number.MAX_VALUE)
-    return smallest(this.grouped(hits), (a, b) => a.p.start - b.p.start, limit).map(toAiring)
+    return smallest(this.grouped(hits), (a, b) => a.p.start - b.p.start || a.c.sort - b.c.sort, limit).map(toAiring)
   }
 
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId
-  //   WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start LIMIT :limit
+  //   WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit
   /** The airings of these titles from [from] to [to]: the next episode of shows you watch. */
   async airingsOfAll(titles: readonly string[], from: number, to: number, limit: number): Promise<Airing[]> {
     const wanted = new Set(titles)
@@ -748,18 +750,18 @@ export class ChannelDao {
     this.joined((p, c) => {
       if (wanted.has(p.title)) hits.push({ p, c })
     }, from, to)
-    return smallest(this.grouped(hits), (a, b) => a.p.start - b.p.start, limit).map(toAiring)
+    return smallest(this.grouped(hits), (a, b) => a.p.start - b.p.start || a.c.sort - b.c.sort, limit).map(toAiring)
   }
 
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId
-  //   WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start
+  //   WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort)
   /** Sport on from [from] to [to], with the channel's group: what live matches are looked for in. */
   async sportBetween(from: number, to: number, sport: number): Promise<Airing[]> {
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
       if (bitsOverlap(p.genres, sport)) hits.push({ p, c })
     }, from, to)
-    return smallest(this.grouped(hits), (a, b) => a.p.start - b.p.start, hits.length).map(toAiring)
+    return smallest(this.grouped(hits), (a, b) => a.p.start - b.p.start || a.c.sort - b.c.sort, hits.length).map(toAiring)
   }
 
   // SELECT MAX(stop) FROM programmes
