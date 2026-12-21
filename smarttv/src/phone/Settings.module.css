@@ -1,0 +1,148 @@
+/* Settings (Settings.tsx). */
+
+.section {
+  margin-top: 22px;
+}
+
+.sectionTitle {
+  margin: 0 0 6px;
+  padding: 0 var(--phone-edge);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+/* The rows sit on a surface, a thin line between them. */
+.rows {
+  margin: 0 var(--phone-edge);
+  border-radius: 14px;
+  background: var(--ink-surface);
+  overflow: hidden;
+}
+
+.group {
+  display: contents;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 14px;
+  text-align: left;
+  color: var(--ink-text);
+}
+
+.rows > .row + .row,
+.rows > .group > .row,
+.rows > .group + .row,
+.rows > .row + .group {
+  border-top: 1px solid var(--ink-line);
+}
+
+.rows > .group:first-child > .row:first-child {
+  border-top: 0;
+}
+
+button.row:active {
+  background: var(--ink-surface-hi);
+}
+
+.lead {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.rowText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowLabel {
+  font-size: 16px;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.rowHint {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.value {
+  flex: 0 0 auto;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px 4px;
+}
+
+.hint {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.note {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--ink-accent-soft);
+}
+
+.progress {
+  height: 3px;
+  margin: 0 14px 6px;
+  border-radius: 2px;
+  background: var(--ink-line);
+  overflow: hidden;
+}
+
+.progressDone {
+  height: 100%;
+  background: var(--ink-accent);
+}
+
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 51px;
+  height: 31px;
+  border-radius: 16px;
+  background: var(--ink-line);
+  transition: background-color 160ms;
+}
+
+.switchOn {
+  background: var(--ink-accent);
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms;
+}
+
+.switchOn .knob {
+  transform: translateX(20px);
+}
