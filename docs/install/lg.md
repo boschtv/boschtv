@@ -92,10 +92,10 @@ with Dev Manager's install button. Updates then also need the computer.)
 
 1. On the TV, open **Homebrew Channel**.
 2. Open its **Settings**, choose **Add repository**, and type this address with the remote
-   (it is long; type it carefully, everything in lower case):
+   (type it carefully, everything in lower case):
 
    ```
-   https://raw.githubusercontent.com/boschtv/boschtv/main/docs/install/lg.json
+   https://boschtv.github.io/boschtv/lg.json
    ```
 
    Then press **Add repository**.
@@ -106,7 +106,7 @@ Typing the address with the remote is the slowest part. If you have the command-
 (Part 3, steps 1 and 2), this opens Homebrew Channel with the address already filled in:
 
 ```sh
-ares-launch --device mytv org.webosbrew.hbchannel -p '{"launchMode":"addRepository","url":"https://raw.githubusercontent.com/boschtv/boschtv/main/docs/install/lg.json"}'
+ares-launch --device mytv org.webosbrew.hbchannel -p '{"launchMode":"addRepository","url":"https://boschtv.github.io/boschtv/lg.json"}'
 ```
 
 ### Updates, the easy way

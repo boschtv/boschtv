@@ -112,7 +112,7 @@ if [ -z "$ONLY" ]; then BODY="$BODY
 
 **Which file is for which device** ([how to install](https://github.com/$REPO/blob/main/docs/install/README.md))
 - Google TV, Android TV: \`boschtv.apk\`
-- LG (webOS): \`boschtv-lg.ipk\`
+- LG (webOS): \`boschtv-lg.ipk\`, or add \`https://boschtv.github.io/boschtv/lg.json\` in Homebrew Channel on the TV
 - Samsung (Tizen): \`boschtv-samsung.wgt\`, to sign for your own TV before installing
 - Hisense and other VIDAA TVs: \`boschtv-vidaa.zip\`
 - Mac: \`boschtv-mac-apple-silicon.dmg\` (M chip) or \`boschtv-mac-intel.dmg\`

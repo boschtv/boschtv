@@ -1,0 +1,35 @@
+# Puts docs/install/lg.json, the list LG's Homebrew Channel reads, on GitHub Pages: people type its address
+# with a TV remote, and https://boschtv.github.io/boschtv/lg.json is a lot shorter than the raw file's.
+# Runs when a release PR brings a new lg.json to main. The raw address keeps working (the app itself and
+# TVs that added it before read that one).
+name: LG list
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/install/lg.json, .github/workflows/lg-list.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: lg-list
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: https://boschtv.github.io/boschtv/lg.json
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir site && python3 -m json.tool docs/install/lg.json site/lg.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
