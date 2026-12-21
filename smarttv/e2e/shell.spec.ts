@@ -359,6 +359,81 @@ test('the cast shows only after the Cast button, right under the buttons', async
   expect(errors).toEqual([])
 })
 
+// 2.35.1: Back from a page opened over a title's page (an actor's films, a film in a row) left the remote
+// nowhere: every arrow went to the page underneath, which may not take it, and only Back still did anything.
+// Back now gives the remote to the tile that opened the page. Needs TMDB for the cast, as above.
+test('an actor from the cast, Back: the remote is on that actor again and the arrows work', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(2500)
+  const button = page.locator('[data-layer="detail"] [aria-label="Cast"]')
+  test.skip((await button.count()) === 0, 'TMDB is off: no Cast button')
+  for (let i = 0; i < 6 && (await focused(page).getAttribute('aria-label')) !== 'Cast'; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  await page.keyboard.press('Enter')
+  const row = page.locator('[data-row="cast"]')
+  await expect(row).toBeVisible({ timeout: 15_000 })
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  const onActor = row.locator('[data-focused]')
+  await expect(onActor).toHaveCount(1)
+  const actor = await onActor.boundingBox()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="browse"]')).toHaveCount(1)
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(1)
+  await expect(onActor).toHaveCount(1)
+  expect((await onActor.boundingBox())!.x).toBeCloseTo(actor!.x, 0)
+  await page.waitForTimeout(700)
+  await expect(onActor).toHaveCount(1)
+  // The arrows work: Left to the actor before, Up to the buttons.
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => (await onActor.boundingBox())?.x ?? 0).toBeLessThan(actor!.x)
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('[data-layer="detail"] [data-focused]')).toHaveCount(1)
+  await expect(onActor).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+// The same for a title opened from a title's page: Back lands on its tile in the row.
+test('a film from a row on a title page, Back: the remote is on that film again and the arrows work', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(3000)
+  const rows = page.locator('[data-layer="detail"] [data-row="similar"], [data-layer="detail"] [data-row="series"]')
+  test.skip((await rows.count()) === 0, 'no row of other titles on this page')
+  for (let i = 0; i < 8 && (await rows.locator('[data-focused]').count()) === 0; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(400)
+  }
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(300)
+  const key = await focusedKey(page)
+  expect(key).toBeTruthy()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(2)
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(1)
+  await expect.poll(() => focusedKey(page)).toBe(key)
+  await page.waitForTimeout(700)
+  expect(await focusedKey(page)).toBe(key)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedKey(page)).not.toBe(key)
+  expect(errors).toEqual([])
+})
+
 test('rows built again draw their new cards; a row that comes back slid along lands on the tile it was on', async ({ page }) => {
   test.setTimeout(90_000)
   await openMain(page)

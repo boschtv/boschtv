@@ -62,12 +62,15 @@ export function seasonLabel(season: number, year: number | null | undefined): st
   return t('season_n', season) + (year != null ? ' · ' + year : '')
 }
 
-/** `remember(key)`: another title starts the page over. */
-export function DetailScreen(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element {
+/**
+ * `remember(key)`: another title starts the page over. [focus] lands on the play button. [back] is put on the
+ * tile that opened a page over this one (an actor, a film in a row), so Back from that page lands on it again.
+ */
+export function DetailScreen(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusRequester; atEpisode?: boolean }): JSX.Element {
   return <Detail key={p.key_} {...p} />
 }
 
-function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element {
+function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusRequester; atEpisode?: boolean }): JSX.Element {
   const { key_: key, nav } = p
   const atEpisode = p.atEpisode ?? false
   const c = useContainer()
@@ -103,7 +106,9 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   }, [episodes])
   /** Episodes added lately (a new season): marked NEW, and the page opens on their season. */
   const fresh = useMemo(() => newEpisodes(episodes), [episodes])
-  const playFocus = useFocusRequester()
+  const playFocus = p.focus
+  /** What opened the page that is over this one now: "cast/<person>", "series" or "similar". */
+  const [opened, setOpened] = useState<string | null>(null)
   /** The episode being watched, for landing on it when coming back from the player. */
   const episodeFocus = useFocusRequester()
   const [inRows, setInRows] = useState(false)
@@ -306,7 +311,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   // them. First, so it shows right under the button; nothing while TMDB is asked, words when it knows no one.
   if (showCast && cast !== null) {
     if (cast.length === 0) items.push({ key: 'cast', size: 40, node: <div className={'text-titleMedium ' + css.failed}>{t('no_cast')}</div> })
-    else items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} /> })
+    else items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} opened={opened} back={p.back} onOpen={setOpened} /> })
   }
   if (episodes.length > 0) {
     items.push({
@@ -362,7 +367,15 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
       node: (
         // The same box as "More like this" below: 6 dp above the row.
         <div className={css.similar}>
-          <CardRow row={new HomeRow('series', name, films)} onFocus={() => {}} onClick={(card) => nav.openTitle(card.key)} />
+          <CardRow
+            row={new HomeRow('series', name, films)}
+            onFocus={() => {}}
+            onClick={(card) => {
+              setOpened('series')
+              nav.openTitle(card.key)
+            }}
+            restore={opened === 'series' ? p.back : null}
+          />
         </div>
       ),
     })
@@ -373,7 +386,15 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
       size: 6 + ROW_TITLE_H + 8 + 177 + 10,
       node: (
         <div className={css.similar}>
-          <CardRow row={new HomeRow('similar', t('more_like_this'), similar)} onFocus={() => {}} onClick={(card) => nav.openTitle(card.key)} />
+          <CardRow
+            row={new HomeRow('similar', t('more_like_this'), similar)}
+            onFocus={() => {}}
+            onClick={(card) => {
+              setOpened('similar')
+              nav.openTitle(card.key)
+            }}
+            restore={opened === 'similar' ? p.back : null}
+          />
         </div>
       ),
     })
@@ -698,7 +719,7 @@ function EpisodesRow(p: {
 
 // ---- who is in it --------------------------------------------------------------------------------
 
-function CastRow(p: { cast: Person[]; nav: Nav }): JSX.Element {
+function CastRow(p: { cast: Person[]; nav: Nav; opened: string | null; back: FocusRequester; onOpen: (id: string) => void }): JSX.Element {
   const { cast } = p
   return (
     <div className={css.castRow} data-row="cast">
@@ -718,13 +739,16 @@ function CastRow(p: { cast: Person[]; nav: Nav }): JSX.Element {
             return (
               <div className={css.person}>
                 <Tile
-                  onClick={() => p.nav.openBrowse(new BrowseArgs(person.name, new TitleQuery(), false, person.id))}
+                  onClick={() => {
+                    p.onOpen('cast/' + person.id)
+                    p.nav.openBrowse(new BrowseArgs(person.name, new TitleQuery(), false, person.id))
+                  }}
                   className={css.photo}
                   shape={38}
                   focusRing={38}
                   scale={1}
                   ring={false}
-                  focus={railEdge(i, cast.length)}
+                  focus={railEdge(i, cast.length, p.opened === 'cast/' + person.id ? { requester: p.back } : {})}
                 >
                   <Image src={person.photo} alt={person.name} scale="crop" position="center top" />
                 </Tile>

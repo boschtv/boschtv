@@ -310,8 +310,10 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles, onNotices = { notices = true }) { t -> tab = t } }
             }
         }
+        // The page in front: on Back the one underneath is in front at once, while the closed one fades out.
+        val topAt = layers.indexOfLast { it !== leaving }
         layers.forEachIndexed { i, layer ->
-            val top = i == layers.lastIndex && !picker && !notices && !updating && !covered && leaving !== layer
+            val top = i == topAt && !picker && !notices && !updating && !covered
             // A page fades in over the one underneath, and out again on Back. The big picture sits at the same
             // spot on both, so it seems to stay while the rest changes around it.
             val shown = remember(layer) { androidx.compose.animation.core.Animatable(0f) }
@@ -322,12 +324,25 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 if (leaving !== layer) { delay(300); if (layer !in opaque) opaque.add(layer) }
             }
             androidx.compose.runtime.DisposableEffect(layer) { onDispose { opaque.remove(layer) } }
+            val own = remember(layer) { FocusRequester() }
+            // The tile that opened the page over this one (an actor, a film in "More like this"), set by the page.
+            val back = remember(layer) { FocusRequester() }
+            // Back from a page opened over this one: the remote comes back here, to the tile that opened it. Left
+            // alone, it stayed on the page that went and was lost with it: no key but Back did anything any more.
+            var under by remember(layer) { mutableStateOf(false) }
+            var holds by remember(layer) { mutableStateOf(false) }
+            LaunchedEffect(layer, top) {
+                if (!top) { under = true; return@LaunchedEffect }
+                if (!under) return@LaunchedEffect
+                under = false
+                if (!holds && !runCatching { back.requestFocus() }.getOrDefault(false)) runCatching { own.requestFocus() }
+            }
             // A title's page paints its own background, in the colour of its picture; a grid page gets the usual one.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(i)) 0f else shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier).gate(top)) {
-                val own = remember(layer) { FocusRequester() }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(i)) 0f else shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier)
+                .onFocusChanged { holds = it.hasFocus }.gate(top)) {
                 when (layer) {
-                    is Layer.Detail -> DetailScreen(layer.key, nav, atEpisode = layer.atEpisode)
-                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own) else BrowseScreen(layer.args, nav, own)
+                    is Layer.Detail -> DetailScreen(layer.key, nav, own, back, atEpisode = layer.atEpisode)
+                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own, back) else BrowseScreen(layer.args, nav, own, back = back)
                     is Layer.Programme -> nl.boschtv.tv.ui.ProgrammePage(layer.ch, layer.airing, onDone = { if (leaving == null) leaving = layer },
                         onWatch = { och -> Playback.live(ctx, och.main.id) }, onReplay = { och, oa -> Playback.liveReplay(ctx, och.main.id, oa.start) })
                 }
@@ -505,7 +520,7 @@ private fun ScopePicker(current: Service?, onPick: (Service?) -> Unit) {
 
 /** What is in the catalog with one actor, opened from the cast on a title's page. */
 @Composable
-private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester) {
+private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester, back: FocusRequester) {
     val c = rememberContainer()
     var cards by remember(args) { mutableStateOf<List<Card>?>(null) }
     LaunchedEffect(args) {
@@ -513,7 +528,7 @@ private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester) {
         val found = c.catalog.byKeys(keys)
         cards = keys.mapNotNull { found[it] }
     }
-    cards?.let { BrowseScreen(args, nav, focus, fixed = it) }
+    cards?.let { BrowseScreen(args, nav, focus, fixed = it, back = back) }
 }
 
 @Composable
