@@ -67,6 +67,8 @@
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
+  /* A phone held sideways: a strip, so the rows still show under it. */
+  max-height: 58vh;
   border-radius: 10px;
   overflow: hidden;
   background: var(--ink-surface);

@@ -1,0 +1,99 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { devices, expect, test, type Page } from '@playwright/test'
+
+// The phone app (src/phone, `npm run build -- phone`) on an iPhone-sized screen with touch, against the demo
+// provider on 8189. Its build is served on PHONE_PORT (playwright.config.ts). Skipped when it is not built.
+
+const BUILT = existsSync(fileURLToPath(new URL('../dist/phone/index.html', import.meta.url)))
+const PORT = Number(process.env.PHONE_PORT ?? 5196)
+// Chrome with an iPhone's screen, touch and pixel density (the device's own browser is WebKit).
+const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 14']
+
+test.use({ ...iphone, baseURL: `http://127.0.0.1:${PORT}`, locale: 'en-US' })
+
+async function logIn(page: Page): Promise<void> {
+  // No OpenSubtitles from a test (an answer, not a refusal).
+  await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
+  await page.goto('/')
+  await page.getByTestId('login-server').fill('http://127.0.0.1:8189')
+  await page.getByTestId('login-username').fill('demo')
+  await page.getByTestId('login-password').fill('demo')
+  await page.getByTestId('login-submit').tap()
+  await page.getByRole('button', { name: 'Continue' }).tap()
+  await expect(page.locator('nav')).toBeVisible({ timeout: 120_000 })
+}
+
+/** The player layer over the screens: shown while a player is open. */
+const player = (page: Page) => page.locator('.phone-player')
+
+test.describe('phone app', () => {
+  test.skip(!BUILT, 'the phone app is not built (npm run build -- phone)')
+
+  test('finds a film, plays it over its page, and the phone\u2019s Back closes the player, then the page', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    const home = page.locator('[data-tab="home"]')
+    await expect(home.getByRole('button', { name: 'Play' }).first()).toBeVisible()
+
+    await page.getByRole('button', { name: 'Search' }).tap()
+    const search = page.locator('[data-tab="search"]')
+    await search.locator('input[type="search"]').fill('sintel')
+    await search.getByRole('button', { name: 'Sintel' }).first().tap()
+
+    const detail = page.locator('[data-page="detail"]')
+    await expect(detail).toBeVisible()
+    await expect(detail.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 20_000 })
+    await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await expect(player(page)).toBeVisible()
+    await expect(page.getByTestId('vod-player')).toBeVisible()
+
+    // A tap on the film brings the controls; a tap beside them puts them away; neither pauses it.
+    const video = page.locator('.phone-player video')
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.5)
+    const controls = page.getByTestId('vod-controls')
+    await expect(controls).toBeHidden({ timeout: 15_000 })
+    await page.getByTestId('vod-player').tap()
+    await expect(controls).toBeVisible()
+    await page.getByTestId('vod-player').tap()
+    await expect(controls).toBeHidden()
+    expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
+
+    // Back (the phone's gesture): the player goes, and the title page is still there.
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await expect(detail).toBeVisible()
+    // Back again: the title page goes, and Search is where it was.
+    await page.goBack()
+    await expect(detail).toHaveCount(0)
+    await expect(search.locator('input[type="search"]')).toHaveValue('sintel')
+  })
+
+  test('Live TV lists the channels with what is on, and a tap plays one', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Live TV' }).tap()
+    const live = page.locator('[data-tab="live"]')
+    await expect(live.getByText('Fractal Sport')).toBeVisible({ timeout: 30_000 })
+    await live.getByText('Fractal Sport').tap()
+    await expect(player(page)).toBeVisible()
+    await expect(page.getByTestId('live-screen')).toBeVisible()
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await expect(live).toBeVisible()
+  })
+
+  test('profiles and settings open from Home, and Back closes them', async ({ page }) => {
+    test.setTimeout(150_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Switch profile' }).tap()
+    await expect(page.locator('[data-page="profiles"]').getByText('Who\u2019s watching?').or(page.locator('[data-page="profiles"]').getByText("Who's watching?"))).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('[data-page="profiles"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Settings' }).tap()
+    const settings = page.locator('[data-page="settings"]')
+    await expect(settings.getByText('Log out')).toBeVisible()
+    await settings.getByRole('button', { name: 'Back' }).tap()
+    await expect(settings).toHaveCount(0)
+  })
+})

@@ -31,7 +31,7 @@ import { AnimatedVisibility } from '../kit/anim'
 import { Lines } from '../kit/Lines'
 import { distinct, distinctBy } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
-import { Cancel, type FocusRequester } from '../kit/focus/engine'
+import { Cancel, focusEngine, type FocusRequester } from '../kit/focus/engine'
 import { playerMouse } from './mouse'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow } from '../kit/hooks'
@@ -1597,7 +1597,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           this.cancelScrub()
           return true
         }
-        if (wasVisible && player.isPlaying.value) {
+        // On a phone a tap puts the controls away, and Back (its gesture) leaves the film at once.
+        if (wasVisible && player.isPlaying.value && focusEngine.mouse !== 'touch') {
           ui.visible.value = false
           return true
         }

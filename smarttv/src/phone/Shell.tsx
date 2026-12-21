@@ -65,14 +65,14 @@ export function Shell(): JSX.Element {
       <div className={css.shell}>
         {TABS.map((id) =>
           seen.has(id) ? (
-            <div key={id} className={css.tab} hidden={id !== tab}>
+            <div key={id} className={css.tab} hidden={id !== tab} data-tab={id}>
               <TabView id={id} toTop={id === tab ? top : 0} />
             </div>
           ) : null,
         )}
         <TabBar tab={tab} onTab={(id) => nav.setTab(id)} />
         {pages.map((page, i) => (
-          <div key={i} className={css.page} style={{ zIndex: 10 + i }}>
+          <div key={i} className={css.page} style={{ zIndex: 10 + i }} data-page={page.kind}>
             <PageView page={page} />
           </div>
         ))}

@@ -805,6 +805,12 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (bar) {
       switch (code) {
         case Key.BACK:
+          // On a phone a tap puts the bar away, and Back (its gesture) leaves live TV, unless it first
+          // brings a programme that was paused or replayed back to live, as on the TV.
+          if (!shifted && focusEngine.mouse === 'touch') {
+            this.finish()
+            return true
+          }
           ui.bar.value = false
           if (shifted) {
             session.goLive()
@@ -899,7 +905,7 @@ export class LiveActivity extends Activity<LiveIntent> {
         if (shifted) {
           session.goLive()
           this.showBanner()
-        } else if (ui.banner.value) ui.banner.value = false
+        } else if (ui.banner.value && focusEngine.mouse !== 'touch') ui.banner.value = false
         else this.finish()
         break
       default:

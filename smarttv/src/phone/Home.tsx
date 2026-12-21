@@ -10,7 +10,7 @@ import { BrowseArgs, serviceLogoOf } from '../ui/Home'
 import { Avatar } from '../ui/Profiles'
 import { genreLine, t } from '../ui/Texts'
 import { useNav } from './nav'
-import { Button, Chip, firstPicture, Icon, Loading, Logo, Picture, Poster, RankedPoster, Row, Scroller, WideTile } from './parts'
+import { Button, Chip, Empty, firstPicture, Icon, Loading, Logo, Picture, Poster, RankedPoster, Row, Scroller, WideTile } from './parts'
 import css from './Home.module.css'
 
 /**
@@ -51,6 +51,9 @@ export function HomeTab(p: { toTop: number }): JSX.Element {
       </header>
       {rows == null ? (
         <Loading />
+      ) : rows.length === 0 ? (
+        // As the TV's Home: a row needs a few titles, and a small catalog may have none that do.
+        <Empty text={t('nothing_yet')} />
       ) : (
         <>
           {hero.length > 0 ? <Hero cards={hero} /> : null}

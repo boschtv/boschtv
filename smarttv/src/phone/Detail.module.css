@@ -5,6 +5,8 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
+  /* A phone held sideways: a strip, so the title and Play still show under it. */
+  max-height: 62vh;
   background: var(--ink-surface);
   overflow: hidden;
 }
