@@ -11,6 +11,7 @@ import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.BuildConfig
 import nl.boschtv.tv.core.asObj
@@ -45,6 +46,7 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
     val state: StateFlow<State> = _state
     val enabled get() = BuildConfig.UPDATE_URL.isNotBlank()
     private var lastCheck = 0L
+    private val installing = Mutex()
 
     /** Looks for a newer version; quiet unless one is found. At most once every few hours unless [force]. */
     suspend fun check(force: Boolean = false) = withContext(Dispatchers.IO) {
@@ -72,10 +74,12 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
 
     /**
      * Android installs our updates without asking: from Android 12, when this app installed the version
-     * that is on the TV (a first copy from Downloader or a computer still asks once).
+     * that is on the TV (a first copy from Downloader or a computer still asks once) and may install apps at
+     * all ("Install unknown apps" in the TV's settings).
      */
     fun canUpdateSilently(): Boolean = Build.VERSION.SDK_INT >= 31 && runCatching {
-        app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName == app.packageName
+        app.packageManager.canRequestPackageInstalls() &&
+            app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName == app.packageName
     }.getOrDefault(false)
 
     /**
@@ -84,13 +88,36 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
      */
     suspend fun autoUpdate(onScreen: () -> Boolean) = withContext(Dispatchers.IO) {
         if (!enabled || !canUpdateSilently() || onScreen()) return@withContext
+        if (closeLeftovers()) return@withContext   // one is going in right now
         check(force = true)
         if (_state.value !is State.Available || onScreen()) return@withContext
         install(auto = true, onScreen = onScreen)
     }
 
-    /** Downloads the new version and opens Android's install confirmation (none for an [auto] update). */
-    suspend fun install(auto: Boolean = false, onScreen: () -> Boolean = { false }) = withContext(Dispatchers.IO) {
+    /**
+     * Closes installs of ours that never finished: the app was stopped while it wrote one, or Android waits
+     * for an OK nobody is asked for. Android keeps those for days, also after a restart, and meanwhile Google
+     * TV's home screen can show BoschTV as still installing and not open it on a normal press. One handed to
+     * Android in the last minutes may still be going in: it is left alone unless [all], and the answer is true.
+     */
+    fun closeLeftovers(all: Boolean = false): Boolean {
+        val installer = app.packageManager.packageInstaller
+        var busy = false
+        runCatching { installer.mySessions }.getOrDefault(emptyList()).forEach { s ->
+            val recent = Build.VERSION.SDK_INT >= 30 && s.isCommitted && System.currentTimeMillis() - s.createdMillis < 10 * 60_000L
+            // One from before the app was removed and installed again is not ours to close: Android refuses.
+            if (all || !recent) runCatching { installer.abandonSession(s.sessionId) } else busy = true
+        }
+        return busy
+    }
+
+    /** Downloads the new version and opens Android's install confirmation (none for an [auto] update). One at a time. */
+    suspend fun install(auto: Boolean = false, onScreen: () -> Boolean = { false }) {
+        if (!installing.tryLock()) return
+        try { download(auto, onScreen) } finally { installing.unlock() }
+    }
+
+    private suspend fun download(auto: Boolean, onScreen: () -> Boolean) = withContext(Dispatchers.IO) {
         val available = _state.value as? State.Available ?: return@withContext
         val file = File(app.cacheDir, "update/boschtv.apk").apply { parentFile?.mkdirs(); delete() }
         val ok = runCatching {
@@ -136,7 +163,15 @@ class Updater(private val app: Context, private val http: OkHttpClient) {
             setAppPackageName(app.packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
+        closeLeftovers(all = true)
         val id = installer.createSession(params)
+        try { write(installer, id, apk, dm, auto) } catch (e: Exception) {
+            runCatching { installer.abandonSession(id) }
+            throw e
+        }
+    }
+
+    private fun write(installer: PackageInstaller, id: Int, apk: File, dm: File?, auto: Boolean) {
         installer.openSession(id).use { session ->
             apk.inputStream().use { input -> session.openWrite("boschtv.apk", 0, apk.length()).use { out -> input.copyTo(out); session.fsync(out) } }
             // Named as the APK, with .dm: Android reads it as that APK's dex metadata.
@@ -152,16 +187,20 @@ private const val EXTRA_AUTO = "nl.boschtv.tv.auto"
 
 /**
  * Android reports back here; when it needs the user's OK it hands us the confirmation screen to show.
- * Not for an update started in the background: no screen pops up over whatever is on the TV; the
- * update stays offered in the app instead.
+ * Not for an update started in the background: no screen pops up over whatever is on the TV. That install
+ * is closed (left open, the home screen can show the app as installing for days, see [Updater.closeLeftovers])
+ * and the update stays offered in the app instead.
  */
 class InstallResult : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) == PackageInstaller.STATUS_PENDING_USER_ACTION &&
-            !intent.getBooleanExtra(EXTRA_AUTO, false)) {
-            @Suppress("DEPRECATION")
-            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-            context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) != PackageInstaller.STATUS_PENDING_USER_ACTION) return
+        if (intent.getBooleanExtra(EXTRA_AUTO, false)) {
+            val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+            runCatching { context.packageManager.packageInstaller.abandonSession(id) }
+            return
         }
+        @Suppress("DEPRECATION")
+        val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+        context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

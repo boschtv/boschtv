@@ -253,6 +253,9 @@ class App : Application(), ImageLoaderFactory {
                 container.notices.add(title, line, a.channel?.family?.takeIf { a.sure }, a.event.id.takeIf { m != null && a.sure }, m?.takeIf { a.sure }?.let(nl.boschtv.tv.data.sport.MatchAlerts::momentKey))
             }
         }
+        // An update that never finished can keep the app "installing" on the TV's home screen. A new version starts
+        // here right after it went in, so one stuck beside it is gone at once too.
+        container.scope.launch { container.updater.closeLeftovers() }
         nl.boschtv.tv.system.UpdateWorker.schedule(this)
         // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
