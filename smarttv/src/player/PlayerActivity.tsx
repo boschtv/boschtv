@@ -260,6 +260,11 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   readonly ui = new VodUi()
   private title: TitleEntity | null = null
   private episode: EpisodeEntity | null = null
+  /**
+   * The episode whose file the player holds. [episode] is already the next one while its file is still being
+   * looked up; what the player says until then is about the one before, or about nothing yet.
+   */
+  private inPlayer: EpisodeEntity | null = null
   private segmentsFor: string | null = null
   private streamId = 0
   private container: string | null = null
@@ -1261,6 +1266,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.fileGen++
     this.dropOnline()
     ui.onlineResults.value = null
+    this.inPlayer = this.episode
     const player = this.player
     player.setMediaItem({ ...Playback.item(url, ui.title.value, ui.subtitle.value), startPositionMs: Math.max(positionMs, 0) })
     player.prepare()
@@ -1272,6 +1278,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   private onEnded(): void {
+    // The next episode is on its way already: this is the end of the one before.
+    if (this.ui.switching.value) return
     this.save(true)
     if (this.ui.next.value !== null) this.autoNext()
     else this.finish()
@@ -1430,11 +1438,12 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (this.released) return
     const ti = this.title
     if (ti === null) return
+    const ep = this.inPlayer
+    if (ep === null && this.episode !== null) return // still being looked up: there is no place to keep yet
     const player = this.player
     const d = player.duration
     const dur = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
     const pos = ended && dur > 0 ? dur : player.currentPosition
-    const ep = this.episode
     const c = this.c
     const streamId = this.streamId
     const container = this.container

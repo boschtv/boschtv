@@ -186,6 +186,16 @@ class SyncManager(
         if (now > before + 25) throw IllegalStateException(Texts.get(R.string.incomplete_list))
     }
 
+    /**
+     * The provider gave no titles of this [kind] at all, or no categories to put them in. Providers do that when a
+     * line is busy, so what is stored counts as [seen] and stays; the rest of the update goes on.
+     */
+    private fun keepStored(kind: Int, stored: Set<String>, seen: MutableSet<String>): Collection<Candidate> {
+        val prefix = if (kind == KIND_MOVIE) "m:" else "s:"
+        stored.filterTo(seen) { it.startsWith(prefix) }
+        return emptyList()
+    }
+
     @Volatile private var shown = false
     private fun step(p: Float, msg: String) { state.value = SyncState.Running(p, msg, shown) }
 
@@ -221,13 +231,13 @@ class SyncManager(
         val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
 
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, known)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, known) ?: keepStored(KIND_MOVIE, stored.keys, seen)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, known)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, known) ?: keepStored(KIND_SERIES, stored.keys, seen)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen)
@@ -266,13 +276,14 @@ class SyncManager(
         }.joinToString(" · ")
     }
 
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, known: Map<String, String>): Collection<Candidate> {
+    /** The provider's titles of one kind that the viewer wants to see; null when it gave none at all. */
+    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, known: Map<String, String>): Collection<Candidate>? {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
         // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
         val catQuality = HashMap<String, String?>()
-        client.forEach(src, action) { o ->
+        val given = client.forEach(src, action) { o ->
             val catId = o.str("category_id") ?: return@forEach
             val cat = cats[catId] ?: return@forEach
             var catLang = cat.lang ?: return@forEach
@@ -327,7 +338,7 @@ class SyncManager(
             val existing = out[key]
             if (existing == null) out[key] = cand else merge(existing, cand)
         }
-        return out.values
+        return out.values.takeIf { given > 0 && cats.isNotEmpty() }
     }
 
     private val ENGLISH = "en"
@@ -451,7 +462,7 @@ class SyncManager(
     /** @return the number of channels kept, and whether anything about them changed. */
     private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, CategoryInfo>, gen: Long, content: ContentPrefs): Pair<Int, Boolean> {
         val byGroup = LinkedHashMap<String, MutableList<JsonObj>>()
-        client.forEach(src, "get_live_streams") { o ->
+        val given = client.forEach(src, "get_live_streams") { o ->
             val catId = o.str("category_id") ?: return@forEach
             val info = cats[catId] ?: return@forEach
             if (info.lang == null) return@forEach
@@ -462,6 +473,8 @@ class SyncManager(
             }
             byGroup.getOrPut(catId) { ArrayList() } += o
         }
+        // No channels at all, or no groups: as with the titles (keepStored), the stored ones stay.
+        if (given == 0 || cats.isEmpty()) db.channels().all().size.let { if (it > 0) return it to false }
         // Home-language groups first, then the regional ones (Flemish), then English; provider order inside each.
         val groupIds = order.filter { byGroup.containsKey(it) }
             .sortedBy { when (cats[it]?.lang) { Lang.HOME -> 0; Lang.REGIONAL -> 1; else -> 2 } }

@@ -114,23 +114,34 @@ class XtreamClient(private val http: OkHttpClient) {
         return out
     }
 
-    /** Streams a top-level JSON array (or id-keyed object) and hands each element to [onItem]. */
-    fun forEach(src: Source, action: String, vararg extra: Pair<String, String>, onItem: (JsonObj) -> Unit) {
+    /**
+     * Streams a top-level JSON array (or id-keyed object) and hands each element to [onItem]. Gives how many there
+     * were. A list that stops halfway is an error, not a shorter list: what is missing would count as gone.
+     */
+    fun forEach(src: Source, action: String, vararg extra: Pair<String, String>, onItem: (JsonObj) -> Unit): Int {
+        var count = 0
+        fun item(value: Any?) { value.asObj()?.let { count++; onItem(it) } }
         get(url(src, action, *extra), Unit) { r ->
-            when (r.peek()) {
-                JsonReader.Token.BEGIN_ARRAY -> {
-                    r.beginArray()
-                    while (r.hasNext()) r.readJsonValue().asObj()?.let(onItem)
-                    r.endArray()
+            val start = r.peek()
+            try {
+                when (start) {
+                    JsonReader.Token.BEGIN_ARRAY -> {
+                        r.beginArray()
+                        while (r.hasNext()) item(r.readJsonValue())
+                        r.endArray()
+                    }
+                    JsonReader.Token.BEGIN_OBJECT -> {
+                        r.beginObject()
+                        while (r.hasNext()) { r.nextName(); item(r.readJsonValue()) }
+                        r.endObject()
+                    }
+                    else -> r.skipValue()
                 }
-                JsonReader.Token.BEGIN_OBJECT -> {
-                    r.beginObject()
-                    while (r.hasNext()) { r.nextName(); r.readJsonValue().asObj()?.let(onItem) }
-                    r.endObject()
-                }
-                else -> r.skipValue()
+            } catch (e: EOFException) {
+                throw IOException(Texts.get(R.string.incomplete_list), e)
             }
         }
+        return count
     }
 
     /** The provider's whole programme guide as one XMLTV file, handed to [block] as a stream. */

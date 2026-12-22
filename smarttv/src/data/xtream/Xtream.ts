@@ -191,29 +191,33 @@ export class XtreamClient {
    * Streams a top-level JSON array (or id-keyed object) and hands each element to [onItem], giving the
    * screen a turn now and then. [extra] are more query parameters (Kotlin: the vararg pairs).
    */
-  forEach(src: Source, action: string, onItem: (o: JsonObj) => void | Promise<void>, scope?: Scope): Promise<void>
-  forEach(src: Source, action: string, extra: Extra, onItem: (o: JsonObj) => void | Promise<void>, scope?: Scope): Promise<void>
+  forEach(src: Source, action: string, onItem: (o: JsonObj) => void | Promise<void>, scope?: Scope): Promise<number>
+  forEach(src: Source, action: string, extra: Extra, onItem: (o: JsonObj) => void | Promise<void>, scope?: Scope): Promise<number>
   async forEach(
     src: Source,
     action: string,
     a: Extra | ((o: JsonObj) => void | Promise<void>),
     b?: ((o: JsonObj) => void | Promise<void>) | Scope,
     c?: Scope,
-  ): Promise<void> {
+  ): Promise<number> {
     const extra: Extra = typeof a === 'function' ? [] : a
     const onItem = (typeof a === 'function' ? a : b) as (o: JsonObj) => void | Promise<void>
     const scope = (typeof a === 'function' ? b : c) as Scope | undefined
     const reader = new JsonItemReader()
     const slice = new TimeSlicer()
+    let count = 0
     await this.asked(() =>
       this.http.stream(this.url(src, action, extra), async (text) => {
         for (const raw of reader.push(text)) {
           if (slice.due()) await slice.rest()
           if (scope) scope.ensureActive()
+          count++
           await onItem(new JsonObj(raw))
         }
       }, { scope }),
     )
+    if (reader.cutOff) throw new Error(t('incomplete_list'))
+    return count
   }
 
   /**

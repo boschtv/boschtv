@@ -87,7 +87,7 @@ export class MseEngine extends Html5Engine {
   }
 
   private loadHls(Hls: HlsClass, item: MediaItem): void {
-    const start = item.startPositionMs ?? 0
+    const start = this.pendingStart
     const config: Partial<HlsConfig> = {
       // A provider's playlist and pieces are plain HTTP without CORS: each request goes through the proxy.
       xhrSetup: (xhr: XMLHttpRequest, url: string) => {

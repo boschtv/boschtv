@@ -225,6 +225,11 @@ class PlayerActivity : ComponentActivity() {
     private val ui = VodUi()
     private var title: TitleEntity? = null
     private var episode: EpisodeEntity? = null
+    /**
+     * The episode whose file the player holds. [episode] is already the next one while its file is still being
+     * looked up; what the player says until then is about the one before, or about nothing yet.
+     */
+    private var inPlayer: EpisodeEntity? = null
     private var segmentsFor: String? = null
     private var streamId: Long = 0
     private var container: String? = null
@@ -913,6 +918,7 @@ class PlayerActivity : ComponentActivity() {
     private fun start(url: String, positionMs: Long) {
         retries = 0; ui.error = null; settled = false
         gapChecked = false; fileGen++; dropOnline(); ui.onlineResults = null
+        inPlayer = episode
         player.setMediaItem(Playback.item(url, ui.title, ui.subtitle), positionMs.coerceAtLeast(0))
         player.prepare()
         ui.position = positionMs.coerceAtLeast(0); ui.duration = 0; ui.switching = false
@@ -921,6 +927,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun onEnded() {
+        // The next episode is on its way already: this is the end of the one before.
+        if (ui.switching) return
         save(ended = true)
         if (ui.next != null) autoNext() else finish()
     }
@@ -1041,9 +1049,10 @@ class PlayerActivity : ComponentActivity() {
     private fun save(ended: Boolean = false) {
         if (released) return
         val t = title ?: return
+        val ep = inPlayer
+        if (ep == null && episode != null) return   // still being looked up: there is no place to keep yet
         val dur = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
         val pos = if (ended && dur > 0) dur else player.currentPosition
-        val ep = episode
         c.scope.launch {
             if (ep != null) c.library.saveEpisode(ep, pos, dur) else c.library.saveMovie(t, streamId, container, pos, dur)
         }
