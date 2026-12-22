@@ -1,5 +1,6 @@
 # Tests, lints and builds every push to main and every pull request, forks included: the Android app
-# (job build), the app for the other TVs (job smarttv) and the desktop app (job desktop).
+# (job build), the app for the other TVs (job smarttv) and the desktop app for Windows and Linux (job desktop;
+# the Mac packages have a workflow of their own, desktop-mac.yml).
 # Needs no secrets: the build is signed with the runner's debug key and has no TMDB token,
 # so a pull request can never reach the release key or tokens. Releases are made locally
 # with tools/release.sh, which keeps the signing key off GitHub.
@@ -98,11 +99,11 @@ jobs:
           path: smarttv/dist/release/
           retention-days: 14
 
-  # The desktop app (smarttv/platforms/desktop): the same build, wrapped by electron-builder for Mac, Windows
-  # and Linux. On a Mac, which makes all five packages (a .dmg can only be made there). No secrets: without a
-  # TMDB token the apps build and start, they only miss what TMDB would add, and nothing is signed.
+  # The desktop app (smarttv/platforms/desktop) for Windows and Linux: the same build, wrapped by
+  # electron-builder. No secrets: without a TMDB token the apps build and start, they only miss what TMDB
+  # would add, and nothing is signed. The Mac packages can only be made on a Mac: desktop-mac.yml.
   desktop:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
@@ -128,7 +129,7 @@ jobs:
       - name: Generate from the Android resources
         run: npm run gen
       - name: Build, check and package the desktop app
-        run: npm run package -- desktop
+        run: npm run package -- desktop win linux
       - name: Keep the packages
         uses: actions/upload-artifact@v7
         with:

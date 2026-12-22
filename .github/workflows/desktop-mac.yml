@@ -1,0 +1,58 @@
+# Builds the Mac packages of the desktop app (smarttv/platforms/desktop): a .dmg can only be made on a Mac.
+# Apart from ci.yml, and only for pull requests that change how the desktop app is made, because GitHub often
+# has no Mac free: the job then fails after 15 minutes without having started, which says nothing about the
+# code. Also by hand (Actions > Desktop for Mac > Run workflow). A release makes these packages on the
+# maintainer's own Mac (tools/release.sh), and stops when that fails.
+# Needs no secrets, and nothing is signed with a certificate.
+name: Desktop for Mac
+
+on:
+  pull_request:
+    paths:
+      - smarttv/platforms/desktop/**
+      - smarttv/scripts/package.mjs
+      - .github/workflows/desktop-mac.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop-mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: smarttv
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            smarttv/package-lock.json
+            smarttv/platforms/desktop/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+      - name: Font tools
+        run: pip install fonttools brotli
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix platforms/desktop
+      - name: Generate from the Android resources
+        run: npm run gen
+      - name: Build, check and package the desktop app
+        run: npm run package -- desktop mac
+      - name: Keep the packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: boschtv-ci-desktop-mac
+          path: smarttv/dist/desktop-release/
+          retention-days: 14
