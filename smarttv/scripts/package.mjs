@@ -5,7 +5,7 @@
 //   npm run package -- vidaa      dist/vidaa-hosting.zip                 (static files to put on a host)
 //   npm run package -- desktop    dist/desktop-release/: the Mac, Windows and Linux apps
 //                                   (platforms/desktop/scripts/package.mjs; needs `npm ci` there);
-//                                   `desktop win linux` makes only those (mac, win, linux): a .dmg needs a Mac
+//                                   `desktop linux` makes only those (mac, win, linux): a .dmg needs a Mac
 //   npm run package -- release    all of them, as the files a release carries, in dist/release/:
 //                                   boschtv-lg.ipk, boschtv-samsung.wgt (not signed), boschtv-vidaa.zip,
 //                                   and the desktop apps (DESKTOP below; they are made on a Mac only:
