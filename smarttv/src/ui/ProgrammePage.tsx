@@ -36,25 +36,52 @@ import css from './ProgrammePage.module.css'
 const TWO_SIDES = /\s(-|–|vs\.?|v)\s/
 const RACE = /\b(race|grand prix|gp)\b/i
 
-export function ProgrammePage(p: {
-  ch: LiveChannel
-  airing: Airing
-  /** Kotlin's `LiveArt.Art`. */
-  art?: FilmArt | null
-  onDone: () => void
-  onWatch: (ch: LiveChannel) => void
-  onReplay: (ch: LiveChannel, airing: Airing) => void
-}): JSX.Element {
-  const { airing, onWatch, onReplay } = p
+/** What a programme's page shows and offers, the same on the TV and the phone (useProgramme). */
+export interface Programme {
+  /** The airing shown: the one the page opened with, or another one chosen on it. */
+  readonly channel: LiveChannel
+  readonly a: Airing
+  show(ch: LiveChannel, a: Airing): void
+  readonly art: FilmArt | null
+  readonly live: boolean
+  readonly aired: boolean
+  /** It can be watched back (catch-up keeps it). */
+  readonly inArchive: boolean
+  /** Still to come on a channel without catch-up. */
+  readonly noArchive: boolean
+  /** Over, and no longer in catch-up. */
+  readonly gone: boolean
+  readonly reminded: boolean
+  readonly isLater: boolean
+  readonly isFollowed: boolean
+  /** The film in your library, to watch at once. */
+  readonly mine: string | null
+  /** The match it is, when it is still to come or under way: alerts can be had for it. */
+  readonly match: SportEvent | null
+  /** A sport programme still to come named by its two sides (or a race). */
+  readonly twoSides: boolean
+  /** Every other time it is on; empty when it is on just this once. */
+  readonly again: Airing[]
+  /** [again], or for a film on just this once the other films on in the coming day. */
+  readonly others: Airing[]
+  readonly snap: Snapshot | null
+  readonly picture: string | null
+  readonly plot: string | null
+  /** What it is: episode, categories, year, rating, length. */
+  readonly meta: Array<string | null | undefined>
+  /** The page's main button. */
+  readonly main: 'watch' | 'replay' | 'remind' | 'library' | 'follow'
+}
+
+export function useProgramme(ch: LiveChannel, airing: Airing, art?: FilmArt | null): Programme {
   const c = useContainer()
-  const scope = useScope()
-  const [shown, setShown] = useState<[LiveChannel, Airing]>(() => [p.ch, airing])
+  const [shown, setShown] = useState<[LiveChannel, Airing]>(() => [ch, airing])
   const [channel, a] = shown
   const art2 = useProduce<FilmArt | null>(
-    p.art ?? c.liveArt.of(a),
+    art ?? c.liveArt.of(a),
     async (_s, set) => {
       // Another programme chosen on this page: its own picture, not the one before.
-      let value = a.title !== airing.title ? c.liveArt.of(a) : p.art ?? c.liveArt.of(a)
+      let value = a.title !== airing.title ? c.liveArt.of(a) : art ?? c.liveArt.of(a)
       set(value)
       if (value == null && GuideGenre.any(a.genres, GuideGenre.FILM)) {
         await c.liveArt.fetch([a])
@@ -106,21 +133,69 @@ export function ProgrammePage(p: {
   const inArchive = channel.archive && a.start > now - (days > 0 ? days : 2) * 86_400_000
   const noArchive = !live && !aired && !channel.archive
   const gone = aired && !inArchive
+  // Every time it is on: another channel, another day. A film on just this once: other films instead.
+  const again = airings.filter((it) => it.start !== a.start || it.family !== a.family)
+  const mine = art2?.libraryKey ?? null
+  return {
+    channel,
+    a,
+    show: (och, oa) => setShown([och, oa]),
+    art: art2,
+    live,
+    aired,
+    inArchive,
+    noArchive,
+    gone,
+    reminded,
+    isLater: c.liveLibrary.isLater(saved, a),
+    isFollowed: c.liveLibrary.isFollowed(saved, a.title),
+    mine,
+    match,
+    twoSides,
+    again,
+    others: again.length > 0 ? again : moreFilms,
+    snap,
+    picture: art2?.backdrop ?? a.image,
+    plot: a.description ?? art2?.plot ?? null,
+    meta: [
+      a.episode,
+      a.subtitle != null && !(a.description != null && a.description.startsWith(a.subtitle.replace(/\.+$/, ''))) ? a.subtitle : null,
+      a.categories != null ? take(a.categories.split('|'), 2).join(', ') : null,
+      a.year != null ? String(a.year) : null,
+      art2 != null && art2.rating > 0 ? format(Texts.language, '★ %.1f', [art2.rating]) : null,
+      duration((a.stop - a.start) / 1000),
+    ],
+    main: live ? 'watch' : aired && inArchive ? 'replay' : !aired ? 'remind' : mine != null ? 'library' : 'follow',
+  }
+}
+
+export function ProgrammePage(p: {
+  ch: LiveChannel
+  airing: Airing
+  /** Kotlin's `LiveArt.Art`. */
+  art?: FilmArt | null
+  onDone: () => void
+  onWatch: (ch: LiveChannel) => void
+  onReplay: (ch: LiveChannel, airing: Airing) => void
+}): JSX.Element {
+  const { onWatch, onReplay } = p
+  const c = useContainer()
+  const scope = useScope()
+  const g = useProgramme(p.ch, p.airing, p.art)
+  const { channel, a, live, aired, inArchive, noArchive, gone, reminded, isLater, isFollowed, mine, match, twoSides, again, others, snap, picture, plot } = g
+  const setShown = ([och, oa]: [LiveChannel, Airing]) => g.show(och, oa)
   const note = noArchive || gone
+  const now = Date.now()
   const first = useFocusRequester()
   useLaunched(
     async (s) => {
       await s.delay(80)
       first.requestFocus()
     },
-    [shown],
+    [a],
   )
   useBackHandler(true, p.onDone)
 
-  // Every time it is on: another channel, another day. A film on just this once: other films instead.
-  const again = airings.filter((it) => it.start !== a.start || it.family !== a.family)
-  const others = again.length > 0 ? again : moreFilms
-  const picture = art2?.backdrop ?? a.image
   const fades = useMemo(
     () =>
       pictureFades(
@@ -131,9 +206,6 @@ export function ProgrammePage(p: {
       ),
     [],
   )
-  const mine = art2?.libraryKey ?? null
-  const isLater = c.liveLibrary.isLater(saved, a)
-  const isFollowed = c.liveLibrary.isFollowed(saved, a.title)
   const launch = (f: () => Promise<unknown>) => () => {
     scope.launch(async () => {
       await f()
@@ -141,14 +213,13 @@ export function ProgrammePage(p: {
   }
   const firstFocus: FocusProps = { requester: first }
   let main: JSX.Element
-  if (live) main = <MainButton text={t('watch_now')} onClick={() => onWatch(channel)} focus={firstFocus} icon="PlayArrow" />
-  else if (aired && inArchive) main = <MainButton text={t('watch')} onClick={() => onReplay(channel, a)} focus={firstFocus} icon="PlayArrow" />
-  else if (!aired) main = <MainButton text={t(reminded ? 'reminder_off' : 'remind_me')} onClick={launch(() => c.liveLibrary.toggleReminder(a))} focus={firstFocus} icon="Bedtime" />
-  else if (mine != null) main = <MainButton text={t('watch_in_library')} onClick={() => Playback.title(mine)} focus={firstFocus} icon="PlayArrow" />
+  if (g.main === 'watch') main = <MainButton text={t('watch_now')} onClick={() => onWatch(channel)} focus={firstFocus} icon="PlayArrow" />
+  else if (g.main === 'replay') main = <MainButton text={t('watch')} onClick={() => onReplay(channel, a)} focus={firstFocus} icon="PlayArrow" />
+  else if (g.main === 'remind') main = <MainButton text={t(reminded ? 'reminder_off' : 'remind_me')} onClick={launch(() => c.liveLibrary.toggleReminder(a))} focus={firstFocus} icon="Bedtime" />
+  else if (g.main === 'library' && mine != null) main = <MainButton text={t('watch_in_library')} onClick={() => Playback.title(mine)} focus={firstFocus} icon="PlayArrow" />
   else main = <MainButton text={t('follow')} onClick={launch(() => c.liveLibrary.toggleFollow(a))} focus={firstFocus} icon="Star" />
   const bellName = a.title + ' · ' + channel.name + ' · ' + hm(a.start)
   const descLines = others.length === 0 ? 4 : note ? 2 : 3
-  const plot = a.description ?? art2?.plot ?? null
 
   return (
     // The remote stays on this page: nothing of the page under it can be reached past an edge.
@@ -164,16 +235,7 @@ export function ProgrammePage(p: {
         <Lines max={others.length === 0 ? 2 : 1} className={'text-displayMedium wrap ' + css.title} data-testid="programme-title">
           {a.title}
         </Lines>
-        <MetaLine
-          parts={[
-            a.episode,
-            a.subtitle != null && !(a.description != null && a.description.startsWith(a.subtitle.replace(/\.+$/, ''))) ? a.subtitle : null,
-            a.categories != null ? take(a.categories.split('|'), 2).join(', ') : null,
-            a.year != null ? String(a.year) : null,
-            art2 != null && art2.rating > 0 ? format(Texts.language, '★ %.1f', [art2.rating]) : null,
-            duration((a.stop - a.start) / 1000),
-          ]}
-        />
+        <MetaLine parts={g.meta} />
         {plot != null ? (
           <Lines max={descLines} className={'text-bodyLarge wrap ' + css.plot}>
             {plot}

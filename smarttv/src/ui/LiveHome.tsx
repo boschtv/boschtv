@@ -339,6 +339,100 @@ export function rowRank(id: string): number {
 /** Rows kept from the last time, so the page comes up at once when you come back to it. */
 const LiveRowsCache: { rows: LiveRowData[] | null; sport: LiveSport.Match[]; repeats: LiveSport.Repeat[] } = { rows: null, sport: [], repeats: [] }
 
+/** What the Live TV page shows: the same on the TV and the phone (useLiveRows). */
+export interface LiveRows {
+  /** The rows made from the guide; null until they were made once. */
+  readonly rows: LiveRowData[] | null
+  /** The rows as drawn: [rows] with Browse and today's sport near the top. */
+  readonly list: LiveRowData[]
+  readonly sport: LiveSport.Match[]
+  readonly repeats: LiveSport.Repeat[]
+  /** The favourite channels (families). */
+  readonly favorites: ReadonlySet<string>
+}
+
+/**
+ * The rows of the Live TV page, as the TV and the phone show them: the ones of the last visit at once, then
+ * made fresh (buildRows) whenever the catalog, what was saved, the favourites or the films' posters change,
+ * and once a show on them has ended; today's matches and their repeats every minute. [onFirst]: run once,
+ * when the rows come for the first time.
+ */
+export function useLiveRows(onFirst?: () => void): LiveRows {
+  const c = useContainer()
+  const catalogVersion = useFlow(c.sync.version)
+  const savedVersion = useFlow(c.liveLibrary.version)
+  const artVersion = useFlow(c.liveArt.version)
+  // A new set with the same channels is no change (kit/equals.ts), as with Compose's mutableStateOf: the rows are
+  // not built again for it.
+  const favorites = useFlow(c.liveSession.state.favorites)
+  const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.rows)
+  const [sport, setSport] = useState<LiveSport.Match[]>(LiveRowsCache.sport)
+  const [repeats, setRepeats] = useState<LiveSport.Repeat[]>(LiveRowsCache.repeats)
+  // Made again only when the rows or today's sport change: new row objects would redraw every row.
+  const list = useMemo(() => {
+    const out = (rows ?? []).slice()
+    // Today's sport goes right under Continue watching, when there is any.
+    const shown = sport.filter((it) => !it.over || it.again != null)
+    if (shown.length > 0) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('sport', t('live_sport'), take(shown, 20).map((m) => new MatchTile(m))))
+    // The whole guide and every channel, near the top: the rows only show a selection.
+    out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true)]))
+    return out
+  }, [rows, sport])
+  // The rows follow the clock: once a show on them has ended they are made again, the next one in its place.
+  // Not more than every five minutes, so moving through the rows stays smooth.
+  const [tick, setTick] = useState(0)
+  useLaunched(
+    async (sc) => {
+      const now = Date.now()
+      let next: number | null = null
+      for (const r of rows ?? []) {
+        for (const it of r.items) {
+          const stop = it instanceof ProgrammeTile ? it.a.stop : it instanceof ChannelTile ? it.now?.stop ?? null : null
+          if (stop != null && stop > now && (next == null || stop < next)) next = stop
+        }
+      }
+      if (next == null) return
+      await sc.delay(Math.max(next - now + 5_000, 5 * 60_000))
+      setTick((x) => x + 1)
+    },
+    [rows],
+  )
+  const firstRef = useLatest(onFirst)
+  useLaunched(
+    async (sc) => {
+      const built = await sc.guard(buildRows(c, favorites))
+      const was = LiveRowsCache.rows == null && rows == null
+      setRows(built)
+      LiveRowsCache.rows = built
+      if (was && firstRef.current) {
+        await sc.delay(60)
+        firstRef.current()
+      }
+      // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
+      const films: Airing[] = []
+      for (const r of built) if (r.posters) for (const it of r.items) if (it instanceof ProgrammeTile) films.push(it.a)
+      await sc.guard(c.liveArt.fetch(films))
+    },
+    [catalogVersion, savedVersion, favorites, artVersion, tick],
+  )
+  useLaunched(async (sc) => {
+    for (;;) {
+      const m = await sc.guard(withTimeoutOrNull(10_000, c.sport.today()))
+      if (m != null) {
+        setSport(m)
+        LiveRowsCache.sport = m
+      }
+      const r = await sc.guard(withTimeoutOrNull(20_000, c.sport.repeats()))
+      if (r != null) {
+        setRepeats(r)
+        LiveRowsCache.repeats = r
+      }
+      await sc.delay(60_000)
+    }
+  }, [])
+  return { rows, list, sport, repeats, favorites }
+}
+
 /** A tile the remote was on: its row, its key, its place in the row; [byRemote]: moved there with the remote. */
 class Spot {
   constructor(readonly row: string, readonly key: string, readonly index: number, readonly time: number, readonly byRemote: boolean) {}
@@ -359,26 +453,14 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   const scope = useScope()
   const session = c.liveSession
   const s = session.state
-  const catalogVersion = useFlow(c.sync.version)
-  const savedVersion = useFlow(c.liveLibrary.version)
   const previews = useFlow(c.prefs.previews)
-  // A new set with the same channels is no change (kit/equals.ts), as with Compose's mutableStateOf: the rows are
-  // not built again for it.
-  const favorites = useFlow(s.favorites)
   const current = useFlow(s.current)
-  const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.rows)
-  const [sport, setSport] = useState<LiveSport.Match[]>(LiveRowsCache.sport)
-  const [repeats, setRepeats] = useState<LiveSport.Repeat[]>(LiveRowsCache.repeats)
-  // Made again only when the rows or today's sport change: new row objects would redraw every row.
-  const list = useMemo(() => {
-    const out = (rows ?? []).slice()
-    // Today's sport goes right under Continue watching, when there is any.
-    const shown = sport.filter((it) => !it.over || it.again != null)
-    if (shown.length > 0) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('sport', t('live_sport'), take(shown, 20).map((m) => new MatchTile(m))))
-    // The whole guide and every channel, near the top: the rows only show a selection.
-    out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true)]))
-    return out
-  }, [rows, sport])
+  const first = useFocusRequester()
+  const activeRef = useLatest(active)
+  // The rows, as the phone's Live TV has them. The first time they come, the remote goes to the first tile.
+  const { rows, list, sport, repeats, favorites } = useLiveRows(() => {
+    if (activeRef.current) first.requestFocus()
+  })
   const listRef = useLatest(list)
   // Read only by the big picture: a move of the remote redraws it and the two tiles, not the page.
   const focused = useConst(() => new MutableStateFlow<LiveItem | null>(null))
@@ -388,7 +470,6 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
   const [versionsOf, setVersionsOf] = useState<LiveSport.Match | null>(null)
   // Holding OK on a tile: what can be done with it (watch, alerts, remind me, favourite ...).
   const [menuOf, setMenuOf] = useState<LiveItem | null>(null)
-  const first = useFocusRequester()
   const listState = rememberAheadListState(260, 260)
   // The tile a programme's page (or a match's versions) was opened from: Back returns to it, not to a neighbour.
   const focusedRow = useRef<string | null>(null)
@@ -456,60 +537,6 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
     [covering],
   )
 
-  const artVersion = useFlow(c.liveArt.version)
-  // The rows follow the clock: once a show on them has ended they are made again, the next one in its place.
-  // Not more than every five minutes, so moving through the rows stays smooth.
-  const [tick, setTick] = useState(0)
-  useLaunched(
-    async (sc) => {
-      const now = Date.now()
-      let next: number | null = null
-      for (const r of rows ?? []) {
-        for (const it of r.items) {
-          const stop = it instanceof ProgrammeTile ? it.a.stop : it instanceof ChannelTile ? it.now?.stop ?? null : null
-          if (stop != null && stop > now && (next == null || stop < next)) next = stop
-        }
-      }
-      if (next == null) return
-      await sc.delay(Math.max(next - now + 5_000, 5 * 60_000))
-      setTick((x) => x + 1)
-    },
-    [rows],
-  )
-  const activeRef = useLatest(active)
-  useLaunched(
-    async (sc) => {
-      const built = await sc.guard(buildRows(c, favorites))
-      const was = LiveRowsCache.rows == null && rows == null
-      setRows(built)
-      LiveRowsCache.rows = built
-      if (was && activeRef.current) {
-        await sc.delay(60)
-        first.requestFocus()
-      }
-      // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
-      const films: Airing[] = []
-      for (const r of built) if (r.posters) for (const it of r.items) if (it instanceof ProgrammeTile) films.push(it.a)
-      await sc.guard(c.liveArt.fetch(films))
-    },
-    [catalogVersion, savedVersion, favorites, artVersion, tick],
-  )
-  useLaunched(async (sc) => {
-    for (;;) {
-      const m = await sc.guard(withTimeoutOrNull(10_000, c.sport.today()))
-      if (m != null) {
-        setSport(m)
-        LiveRowsCache.sport = m
-      }
-      const r = await sc.guard(withTimeoutOrNull(20_000, c.sport.repeats()))
-      if (r != null) {
-        setRepeats(r)
-        LiveRowsCache.repeats = r
-      }
-      await sc.delay(60_000)
-    }
-  }, [])
-
   // The big picture plays the channel while this page is on screen (Settings › previews can switch that off).
   const playing = previews[0]
   const lifecycle = useLifecycle()
@@ -570,30 +597,14 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
 
   const watch = (ch: LiveChannel) => Playback.live(ch.main.id)
   const open = (it: LiveItem) => {
-    const now = Date.now()
-    if (it instanceof ChannelTile) watch(it.ch)
-    else if (it instanceof MatchTile) {
-      // A finished match plays from its start, from catch-up: its channel live shows something else by now.
-      const again = it.m.over ? it.m.again : null
-      // Not on yet: its page, to be reminded (its channel now shows something else).
-      const ahead = !it.m.over && !it.m.onAir(now) ? it.m.best : null
-      if (again != null) Playback.liveReplay(again.channel.main.id, again.start)
-      // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
-      else if (ahead != null) setActions([ahead.channel, sportAiring(ahead, it.m)])
-      else if (it.m.versions.length > 1 || it.m.unsure) setVersionsOf(it.m)
-      else watch(it.m.best.channel)
-    } else if (it instanceof ShortcutTile) {
-      if (it.search) setSearching(true)
-      else Playback.live(s.current.value?.main.id ?? null, it.guide ? 'guide' : 'channels')
-    } else {
-      const ch = it.ch
-      if (!ch) return
-      // A film opens its page (watch it now, from your library, remind me, every airing).
-      if (GuideGenre.any(it.a.genres, GuideGenre.FILM)) setActions([ch, it.a])
-      else if (it.a.start <= now && it.a.stop > now) watch(ch)
-      else if (it.a.stop <= now && ch.archive) Playback.liveReplay(ch.main.id, it.a.start)
-      else setActions([ch, it.a])
-    }
+    const tap = liveTap(it)
+    if (tap == null) return
+    if (tap.kind === 'watch') watch(tap.ch)
+    else if (tap.kind === 'replay') Playback.liveReplay(tap.ch.main.id, tap.start)
+    else if (tap.kind === 'page') setActions([tap.ch, tap.a])
+    else if (tap.kind === 'versions') setVersionsOf(tap.m)
+    else if (tap.kind === 'search') setSearching(true)
+    else Playback.live(s.current.value?.main.id ?? null, tap.kind)
   }
   const openRef = useLatest(open)
 
@@ -847,8 +858,41 @@ function LiveSearch(p: { covered: boolean; onClose: () => void; onChannel: (ch: 
   return <LiveSearchPanel onChannel={p.onChannel} onAiring={p.onAiring} covered={p.covered} />
 }
 
+/** What a tile does when it is chosen (OK on the TV, a tap on the phone). */
+export type LiveTap =
+  | { readonly kind: 'watch'; readonly ch: LiveChannel }
+  | { readonly kind: 'replay'; readonly ch: LiveChannel; readonly start: number }
+  /** The programme's own page. */
+  | { readonly kind: 'page'; readonly ch: LiveChannel; readonly a: Airing }
+  /** A match on more than one channel: which one. */
+  | { readonly kind: 'versions'; readonly m: LiveSport.Match }
+  | { readonly kind: 'guide' | 'channels' | 'search' }
+
+export function liveTap(it: LiveItem, now: number = Date.now()): LiveTap | null {
+  if (it instanceof ChannelTile) return { kind: 'watch', ch: it.ch }
+  if (it instanceof MatchTile) {
+    // A finished match plays from its start, from catch-up: its channel live shows something else by now.
+    const again = it.m.over ? it.m.again : null
+    // Not on yet: its page, to be reminded (its channel now shows something else).
+    const ahead = !it.m.over && !it.m.onAir(now) ? it.m.best : null
+    if (again != null) return { kind: 'replay', ch: again.channel, start: again.start }
+    // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
+    if (ahead != null) return { kind: 'page', ch: ahead.channel, a: sportAiring(ahead, it.m) }
+    if (it.m.versions.length > 1 || it.m.unsure) return { kind: 'versions', m: it.m }
+    return { kind: 'watch', ch: it.m.best.channel }
+  }
+  if (it instanceof ShortcutTile) return { kind: it.search ? 'search' : it.guide ? 'guide' : 'channels' }
+  const ch = it.ch
+  if (!ch) return null
+  // A film opens its page (watch it now, from your library, remind me, every airing).
+  if (GuideGenre.any(it.a.genres, GuideGenre.FILM)) return { kind: 'page', ch, a: it.a }
+  if (it.a.start <= now && it.a.stop > now) return { kind: 'watch', ch }
+  if (it.a.stop <= now && ch.archive) return { kind: 'replay', ch, start: it.a.start }
+  return { kind: 'page', ch, a: it.a }
+}
+
 /** An airing that stands for a match still to come: marked as sport, so its page offers alerts. */
-function sportAiring(v: LiveSport.Version, m: LiveSport.Match): Airing {
+export function sportAiring(v: LiveSport.Version, m: LiveSport.Match): Airing {
   return {
     channelId: v.channel.main.id, channelName: v.channel.name, logo: v.channel.logo, family: v.channel.family, start: v.start, stop: v.stop,
     title: m.event.title, description: null, subtitle: m.event.leagueName, categories: null, genres: GuideGenre.SPORT, episode: null, image: null, year: null,
@@ -887,7 +931,7 @@ export const LocalMatches = createContext<LiveSport.Match[]>([])
 export const LocalRepeats = createContext<LiveSport.Repeat[]>([])
 
 /** A match shown again behind a tile: what is on now on a channel, or a programme at its own times. */
-function repeatOfIn(repeats: readonly LiveSport.Repeat[], item: LiveItem | null, playingFamily: string | null): LiveSport.Repeat | null {
+export function repeatOfIn(repeats: readonly LiveSport.Repeat[], item: LiveItem | null, playingFamily: string | null): LiveSport.Repeat | null {
   if (repeats.length === 0) return null
   const now = Date.now()
   let family: string
@@ -928,7 +972,7 @@ function useMatchOf(item: LiveItem | null): LiveSport.Match | null {
   return matchOfIn(matches, item)
 }
 
-function matchOfIn(matches: readonly LiveSport.Match[], item: LiveItem | null): LiveSport.Match | null {
+export function matchOfIn(matches: readonly LiveSport.Match[], item: LiveItem | null): LiveSport.Match | null {
   if (matches.length === 0) return null
   const now = Date.now()
   if (item instanceof ChannelTile) return matchOn(matches, item.ch.family, item.now?.start ?? now, item.now?.stop ?? now + 1)
@@ -1456,38 +1500,7 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
     )
   }
 
-  let title: string
-  let line: string | null
-  if (tileRepeat != null && tileMatch == null) {
-    title = tileRepeat.event.title
-    line = [tileRepeat.channel.name, t('repeat')].join(' · ')
-  } else if (tileMatch != null && tileMatch.event.home != null) {
-    title = tileMatch.event.title
-    const name = item instanceof ChannelTile ? item.ch.name : item instanceof ProgrammeTile ? item.ch?.name ?? item.a.channelName : null
-    line = [name, tileMatch.event.leagueName].filter((x): x is string => x != null).join(' · ')
-  } else if (item instanceof ChannelTile) {
-    title = item.ch.name
-    line = item.now?.title ?? null
-  } else if (item instanceof ProgrammeTile) {
-    title = item.a.title
-    line = [item.ch?.name ?? item.a.channelName, item.a.episode ?? item.a.subtitle].filter((x): x is string => x != null).join(' · ')
-  } else if (item instanceof MatchTile) {
-    title = item.m.event.title
-    const again = item.m.over ? item.m.again : null
-    line = (
-      again != null
-        ? [again.channel.name, t('row_watch_again')]
-        : item.m.unsure
-          ? [take(item.m.versions, 3).map((it) => it.channel.name).join(' / ') + '?']
-          : [item.m.best.channel.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
-    ).join(' · ')
-  } else if (item.search) {
-    title = t('search_live_title')
-    line = t('search_live_explain')
-  } else {
-    title = t(item.guide ? 'tv_guide' : 'all_channels')
-    line = t(item.guide ? 'guide_shortcut_line' : 'channels_shortcut_line')
-  }
+  const { title, line } = tileText(item, tileMatch, tileRepeat)
 
   return (
     <div className={css.wideColumn}>
@@ -1498,6 +1511,32 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
       {line != null && line.trim() !== '' ? <div className={'text-bodyMedium wrap ' + css.muted + ' ' + css.oneLine}>{line}</div> : null}
     </div>
   )
+}
+
+/** The title under a tile and the line under that; [match] and [repeat]: the match behind the tile (matchOfIn, repeatOfIn). */
+export function tileText(item: LiveItem, match: LiveSport.Match | null, repeat: LiveSport.Repeat | null): { title: string; line: string | null } {
+  if (repeat != null && match == null) return { title: repeat.event.title, line: [repeat.channel.name, t('repeat')].join(' · ') }
+  if (match != null && match.event.home != null) {
+    const name = item instanceof ChannelTile ? item.ch.name : item instanceof ProgrammeTile ? item.ch?.name ?? item.a.channelName : null
+    return { title: match.event.title, line: [name, match.event.leagueName].filter((x): x is string => x != null).join(' · ') }
+  }
+  if (item instanceof ChannelTile) return { title: item.ch.name, line: item.now?.title ?? null }
+  if (item instanceof ProgrammeTile) {
+    return { title: item.a.title, line: [item.ch?.name ?? item.a.channelName, item.a.episode ?? item.a.subtitle].filter((x): x is string => x != null).join(' · ') }
+  }
+  if (item instanceof MatchTile) {
+    const again = item.m.over ? item.m.again : null
+    const line = (
+      again != null
+        ? [again.channel.name, t('row_watch_again')]
+        : item.m.unsure
+          ? [take(item.m.versions, 3).map((it) => it.channel.name).join(' / ') + '?']
+          : [item.m.best.channel.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
+    ).join(' · ')
+    return { title: item.m.event.title, line }
+  }
+  if (item.search) return { title: t('search_live_title'), line: t('search_live_explain') }
+  return { title: t(item.guide ? 'tv_guide' : 'all_channels'), line: t(item.guide ? 'guide_shortcut_line' : 'channels_shortcut_line') }
 }
 
 function Progress(p: { a: Airing }): JSX.Element {
@@ -1540,29 +1579,37 @@ export function MatchVersions(p: { m: LiveSport.Match; onDone: () => void; onPic
   )
 }
 
-/** What holding OK on a tile of the Live TV page offers. */
-class Act {
+/** What holding OK on a tile of the Live TV page offers (holding a tile on the phone). */
+export class Act {
   constructor(readonly label: string, readonly icon: Sym, readonly on: boolean, readonly run: () => void) {}
+  /** It switches something (shows a tick while on), rather than going somewhere. */
+  get switches(): boolean {
+    return this.icon !== 'PlayArrow' && this.icon !== 'Replay' && this.icon !== 'Info'
+  }
 }
 
-const TWO_SIDES = /\s(-|–|vs\.?|v)\s/
-const RACE = /\b(race|grand prix|gp)\b/i
+/** Where the lines of a tile's menu go; [done] closes the menu. */
+export interface TileMenuTo {
+  done: () => void
+  watch: (ch: LiveChannel) => void
+  replay: (ch: LiveChannel, start: number) => void
+  page: (ch: LiveChannel, a: Airing) => void
+  versions: (m: LiveSport.Match) => void
+}
+
+/** The menu of a tile: its title, a line under it, and what can be done; null for a tile without a channel. */
+export interface TileMenu {
+  readonly ch: LiveChannel
+  readonly title: string
+  readonly subtitle: string | null
+  readonly acts: Act[]
+}
 
 /**
- * Holding OK on a tile: everything that can be done with it, without opening its page first. Watch it,
- * alerts for a match, a reminder, Watch later, follow the show, the channel as a favourite. A line that
- * switches something stays in the panel, ticked or not, so a second OK undoes it.
+ * Everything that can be done with a tile without opening its page first: watch it, alerts for a match, a
+ * reminder, Watch later, follow the show, the channel as a favourite. Needs LocalMatches around it.
  */
-function LiveTileMenu(p: {
-  item: LiveItem
-  favorites: ReadonlySet<string>
-  onDone: () => void
-  onWatch: (ch: LiveChannel) => void
-  onReplay: (ch: LiveChannel, start: number) => void
-  onPage: (ch: LiveChannel, a: Airing) => void
-  onVersions: (m: LiveSport.Match) => void
-}): JSX.Element | null {
-  const { item } = p
+export function useTileMenu(item: LiveItem, favorites: ReadonlySet<string>, to: TileMenuTo): TileMenu | null {
   const c = useContainer()
   const scope = useScope()
   const now = useConst(() => Date.now())
@@ -1571,8 +1618,6 @@ function LiveTileMenu(p: {
   const saved = useProduce<LiveSavedEntity[]>([], () => c.liveLibrary.savedNow(), [version])
   const reminders = useProduce<ReminderEntity[]>([], () => c.liveLibrary.reminded(), [version])
   const match = useMatchOf(item) ?? (item instanceof MatchTile ? item.m : null)
-  const first = useFocusRequester()
-  const onDone = useLatest(p.onDone)
   // A programme: the airing, its channel. A match tile stands for its best airing.
   let ch: LiveChannel | null = null
   let a: Airing | null = null
@@ -1586,13 +1631,10 @@ function LiveTileMenu(p: {
     ch = item.m.best.channel
     a = sportAiring(item.m.best, item.m)
   }
-  useEffect(() => {
-    if (ch == null) onDone.current()
-  }, [ch == null]) // eslint-disable-line react-hooks/exhaustive-deps
   if (ch == null) return null
   const chan = ch
   const go = (f: () => void) => () => {
-    p.onDone()
+    to.done()
     f()
   }
   const bg = (f: () => Promise<unknown>) => () => {
@@ -1616,40 +1658,67 @@ function LiveTileMenu(p: {
   else if (twoSides && a != null) alert = [MatchAlerts.key(chan.family, a.start), a.stop + 3 * 3_600_000, null]
   const again = item instanceof MatchTile && item.m.over ? item.m.again : null
 
-  const lines: Act[] = []
-  if (again != null) lines.push(new Act(t('watch_from_start'), 'Replay', false, go(() => p.onReplay(again.channel, again.start))))
-  else if (item instanceof MatchTile && item.m.onAir(now) && (item.m.versions.length > 1 || item.m.unsure)) lines.push(new Act(t('watch'), 'PlayArrow', false, go(() => p.onVersions(item.m))))
-  else if (item instanceof ChannelTile || onAir) lines.push(new Act(t('watch'), 'PlayArrow', false, go(() => p.onWatch(chan))))
+  const acts: Act[] = []
+  if (again != null) acts.push(new Act(t('watch_from_start'), 'Replay', false, go(() => to.replay(again.channel, again.start))))
+  else if (item instanceof MatchTile && item.m.onAir(now) && (item.m.versions.length > 1 || item.m.unsure)) acts.push(new Act(t('watch'), 'PlayArrow', false, go(() => to.versions(item.m))))
+  else if (item instanceof ChannelTile || onAir) acts.push(new Act(t('watch'), 'PlayArrow', false, go(() => to.watch(chan))))
   if (a != null && !(item instanceof MatchTile) && chan.archive && (aired || onAir)) {
     const start = a.start
-    lines.push(new Act(t('watch_from_start'), 'Replay', false, go(() => p.onReplay(chan, start))))
+    acts.push(new Act(t('watch_from_start'), 'Replay', false, go(() => to.replay(chan, start))))
   }
   if (alert != null) {
     const [key, until, event] = alert
     const name = [event?.title ?? a?.title ?? null, chan.name, (event?.start ?? a?.start) != null ? hm((event?.start ?? a?.start)!) : null].filter((x): x is string => x != null).join(' · ')
-    lines.push(new Act(t('alerts_for_match'), 'Notifications', alertsOn.has(key), bg(() => c.alerts.toggle(key, until, event, name))))
+    acts.push(new Act(t('alerts_for_match'), 'Notifications', alertsOn.has(key), bg(() => c.alerts.toggle(key, until, event, name))))
   }
   if (a != null && !aired && !onAir) {
     const aa = a
     const isOn = reminders.some((it) => it.family === aa.family && it.start === aa.start)
-    lines.push(new Act(t('remind_me'), 'Bedtime', isOn, bg(() => c.liveLibrary.toggleReminder(aa))))
+    acts.push(new Act(t('remind_me'), 'Bedtime', isOn, bg(() => c.liveLibrary.toggleReminder(aa))))
   }
   if (a != null && !(item instanceof ChannelTile) && !GuideGenre.any(a.genres, GuideGenre.NEWS)) {
     const aa = a
-    lines.push(new Act(t('later_add'), 'BookmarkAdd', c.liveLibrary.isLater(saved, aa), bg(() => c.liveLibrary.toggleLater(aa))))
-    if (match == null) lines.push(new Act(t('follow'), 'Star', c.liveLibrary.isFollowed(saved, aa.title), bg(() => c.liveLibrary.toggleFollow(aa))))
+    acts.push(new Act(t('later_add'), 'BookmarkAdd', c.liveLibrary.isLater(saved, aa), bg(() => c.liveLibrary.toggleLater(aa))))
+    if (match == null) acts.push(new Act(t('follow'), 'Star', c.liveLibrary.isFollowed(saved, aa.title), bg(() => c.liveLibrary.toggleFollow(aa))))
   }
   if (a != null) {
     const aa = a
-    lines.push(new Act(t('about_programme'), 'Info', false, go(() => p.onPage(chan, aa))))
+    acts.push(new Act(t('about_programme'), 'Info', false, go(() => to.page(chan, aa))))
   }
-  lines.push(new Act(t('favorite_channel'), 'LiveTv', p.favorites.has(chan.family), bg(() => c.library.toggleFavorite(chan.copies))))
+  acts.push(new Act(t('favorite_channel'), 'LiveTv', favorites.has(chan.family), bg(() => c.library.toggleFavorite(chan.copies))))
+  return { ch: chan, title, subtitle, acts }
+}
+
+const TWO_SIDES = /\s(-|–|vs\.?|v)\s/
+const RACE = /\b(race|grand prix|gp)\b/i
+
+/**
+ * Holding OK on a tile: everything that can be done with it, without opening its page first. Watch it,
+ * alerts for a match, a reminder, Watch later, follow the show, the channel as a favourite. A line that
+ * switches something stays in the panel, ticked or not, so a second OK undoes it.
+ */
+function LiveTileMenu(p: {
+  item: LiveItem
+  favorites: ReadonlySet<string>
+  onDone: () => void
+  onWatch: (ch: LiveChannel) => void
+  onReplay: (ch: LiveChannel, start: number) => void
+  onPage: (ch: LiveChannel, a: Airing) => void
+  onVersions: (m: LiveSport.Match) => void
+}): JSX.Element | null {
+  const first = useFocusRequester()
+  const onDone = useLatest(p.onDone)
+  const menu = useTileMenu(p.item, p.favorites, { done: p.onDone, watch: p.onWatch, replay: p.onReplay, page: p.onPage, versions: p.onVersions })
+  useEffect(() => {
+    if (menu == null) onDone.current()
+  }, [menu == null]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (menu == null) return null
 
   return (
-    <SidePanel title={title} onDone={p.onDone} subtitle={subtitle} first={first} icon="LiveTv">
-      {lines.map((l, i) => {
+    <SidePanel title={menu.title} onDone={p.onDone} subtitle={menu.subtitle} first={first} icon="LiveTv">
+      {menu.acts.map((l, i) => {
         // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
-        const switches = l.icon !== 'PlayArrow' && l.icon !== 'Replay' && l.icon !== 'Info'
+        const switches = l.switches
         return (
           <ChoiceRow
             key={l.label + '/' + i}

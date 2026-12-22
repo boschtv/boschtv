@@ -1,0 +1,473 @@
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import type { Card } from '../data/Catalog'
+import type { SymName } from '../gen/icons'
+import { useFlow, useLatest } from '../kit/hooks'
+import { useContainer } from '../ui/Components'
+import { Avatar } from '../ui/Profiles'
+import { DrawableIcon, SymIcon } from '../ui/Sym'
+import { t } from '../ui/Texts'
+import { useNav } from './nav'
+import css from './parts.module.css'
+
+/**
+ * The phone's building blocks: what every phone screen is made of, so they look and behave alike. A screen
+ * puts these together and adds as little styling of its own as it can (its own module.css next to it).
+ */
+
+/** An icon of the app's set (ui/Sym), [size] in CSS pixels; in the colour of the text around it. */
+export function Icon(p: { sym: SymName; size?: number; filled?: boolean; style?: CSSProperties }): JSX.Element {
+  // SymIcon counts in dp, two stage pixels each.
+  return <SymIcon sym={p.sym} size={(p.size ?? 24) / 2} filled={p.filled} style={p.style} />
+}
+
+/**
+ * Icons the app's set (ui/Sym, from the Android app) does not have and only a phone needs: Material Icons
+ * (Google, Apache License 2.0), as SVG paths on a 24 x 24 grid.
+ */
+const PHONE_ICONS = {
+  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  chevron: 'M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z',
+  play: 'M8 5v14l11-7z',
+  pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
+  rewind: 'M11 18V6l-8.5 6 8.5 6zm.5-6 8.5 6V6l-8.5 6z',
+  forward: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',
+  fullscreen: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
+  fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
+  down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
+} as const
+
+export function PhoneIcon(p: { name: keyof typeof PHONE_ICONS; size?: number; style?: CSSProperties }): JSX.Element {
+  const size = p.size ?? 24
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false" style={{ display: 'block', flexShrink: 0, ...p.style }}>
+      <path d={PHONE_ICONS[p.name]} fill="currentColor" />
+    </svg>
+  )
+}
+
+/** The app's logo, [size] in CSS pixels. */
+export function Logo(p: { size?: number }): JSX.Element {
+  return <DrawableIcon name="ic_logo" size={(p.size ?? 28) / 2} />
+}
+
+/**
+ * The first of [urls] that is a picture. The catalog writes "" for "looked up, there is none" (Card.logo,
+ * keyArt), so `??` is not enough.
+ */
+export function firstPicture(...urls: ReadonlyArray<string | null | undefined>): string | null {
+  for (const u of urls) if (u) return u
+  return null
+}
+
+/** A picture that loads when it comes near the screen, and leaves its place empty when it does not load. */
+export function Picture(p: { src: string | null | undefined; className?: string; alt?: string }): JSX.Element | null {
+  if (!p.src) return null
+  return (
+    <img
+      className={css.picture + (p.className ? ' ' + p.className : '')}
+      src={p.src}
+      alt={p.alt ?? ''}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')}
+    />
+  )
+}
+
+/** A thin bar of how far a film or episode was watched; [value] 0..1. */
+export function Progress(p: { value: number; className?: string }): JSX.Element {
+  return (
+    <div className={css.progress + (p.className ? ' ' + p.className : '')}>
+      <div className={css.progressDone} style={{ width: Math.max(0, Math.min(1, p.value)) * 100 + '%' }} />
+    </div>
+  )
+}
+
+/** The poster a title has, or the one found for it since its row was built (Prefetch.needPosters). */
+function usePoster(card: Card): string | null {
+  const found = useFlow(useContainer().prefetch.posters)
+  return firstPicture(card.poster, found.get(card.key))
+}
+
+/** A film's or series' poster; a tap opens its page. [width]: a CSS length, the row's poster width by default. */
+export function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
+  const nav = useNav()
+  const poster = usePoster(p.card)
+  return (
+    <button
+      className={css.poster}
+      style={p.width ? { width: p.width } : undefined}
+      data-key={p.card.key}
+      aria-label={p.card.title}
+      onClick={p.onTap ?? (() => nav.openTitle(p.card.key))}
+    >
+      {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
+      {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} className={css.posterProgress} /> : null}
+    </button>
+  )
+}
+
+/** A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is. */
+export function WideTile(p: { card: Card; onTap: () => void }): JSX.Element {
+  const card = p.card
+  const image = firstPicture(card.wideImage, card.backdrop, card.poster)
+  return (
+    <button className={css.wide} data-key={card.key} onClick={p.onTap}>
+      <div className={css.wideImage}>
+        <Picture src={image} />
+        {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
+      </div>
+      <span className={css.wideTitle}>{card.title}</span>
+      {card.label ? <span className={css.wideLabel}>{card.label}</span> : null}
+    </button>
+  )
+}
+
+/** A Top 10 place: its number beside the poster. */
+export function RankedPoster(p: { card: Card; rank: number }): JSX.Element {
+  return (
+    <div className={css.ranked}>
+      <span className={css.rank}>{p.rank}</span>
+      <Poster card={p.card} />
+    </div>
+  )
+}
+
+/**
+ * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger. Tiles
+ * without a poster are looked up right away (Prefetch.needPosters), as on the TV.
+ */
+export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() => void) | null; children: ReactNode }): JSX.Element {
+  const c = useContainer()
+  const cards = p.cards
+  useEffect(() => {
+    if (!cards) return
+    const missing = cards.filter((x) => x.poster == null).map((x) => x.key)
+    if (missing.length > 0) c.prefetch.needPosters(missing)
+  }, [c, cards])
+  return (
+    <section className={css.row}>
+      <header className={css.rowHead}>
+        <h2 className={css.rowTitle}>{p.title}</h2>
+        {p.onMore ? (
+          <button className={css.rowMore} onClick={p.onMore}>
+            {t('see_all')}
+            <PhoneIcon name="chevron" size={18} />
+          </button>
+        ) : null}
+      </header>
+      <div className={css.rowTrack}>{p.children}</div>
+    </section>
+  )
+}
+
+/** Posters in a grid that fills the width, three or more across (search results, My List, See all). */
+export function Grid(p: { cards: readonly Card[]; onEnd?: () => void }): JSX.Element {
+  const onEnd = p.onEnd
+  const c = useContainer()
+  const cards = p.cards
+  useEffect(() => {
+    const missing = cards.filter((x) => x.poster == null).map((x) => x.key)
+    if (missing.length > 0) c.prefetch.needPosters(missing)
+  }, [c, cards])
+  return (
+    <div className={css.grid}>
+      {p.cards.map((card) => (
+        <Poster key={card.key} card={card} width="100%" />
+      ))}
+      {onEnd ? <EndSensor onEnd={onEnd} /> : null}
+    </div>
+  )
+}
+
+/** Tells when the end of a list comes on screen: time to load the next page. */
+function EndSensor(p: { onEnd: () => void }): JSX.Element {
+  const el = useRef<HTMLDivElement | null>(null)
+  const onEnd = useLatest(p.onEnd)
+  useEffect(() => {
+    const at = el.current
+    if (!at || typeof IntersectionObserver === 'undefined') return
+    const seen = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) onEnd.current()
+    }, { rootMargin: '600px' })
+    seen.observe(at)
+    return () => seen.disconnect()
+  }, [onEnd])
+  return <div className={css.endSensor} ref={el} />
+}
+
+/**
+ * The top of a page that opens over the tabs: back, and its title. [over]: drawn over the page's picture,
+ * transparent until the page scrolls.
+ */
+export function PageBar(p: { title?: string; over?: boolean; right?: ReactNode }): JSX.Element {
+  const nav = useNav()
+  return (
+    <header className={css.pageBar + (p.over ? ' ' + css.pageBarOver : '')}>
+      <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
+        <PhoneIcon name="back" />
+      </button>
+      {p.title ? <h1 className={css.pageTitle}>{p.title}</h1> : <span className={css.pageTitleSpace} />}
+      {p.right ?? null}
+    </header>
+  )
+}
+
+/**
+ * The top of a page that starts with a picture (a title, a programme): the back arrow over the picture; as the
+ * page scrolls, the picture slides up until a slim strip of it is left under the arrow, with the name (its logo
+ * when there is one), and that
+ * strip stays while the rest scrolls under it. [picture]: null leaves the picture out (a film playing there
+ * takes its place, and closing it brings the picture back).
+ */
+export function PictureTop(p: { title: string; logo?: string | null; picture: ReactNode | null; testId?: string }): JSX.Element {
+  const nav = useNav()
+  const bar = useRef<HTMLElement | null>(null)
+  const pic = useRef<HTMLDivElement | null>(null)
+  const [solid, setSolid] = useState(false)
+  const shown = p.picture != null
+  useEffect(() => {
+    const scroller = bar.current?.closest<HTMLElement>('[data-scroller]')
+    if (!scroller) return
+    const check = () => {
+      const h = pic.current?.offsetHeight ?? 0
+      const b = bar.current?.offsetHeight ?? 0
+      setSolid(!shown || scroller.scrollTop > h - b - 2)
+    }
+    check()
+    scroller.addEventListener('scroll', check, { passive: true })
+    return () => scroller.removeEventListener('scroll', check)
+  }, [shown])
+  if (!shown) return <span ref={bar as never} className={css.pictureTopNone} />
+  return (
+    <>
+      <header ref={bar} className={css.pageBar + ' ' + css.pageBarOver + (solid ? ' ' + css.pageBarSolid : '')}>
+        <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
+          <PhoneIcon name="back" />
+        </button>
+        {/* The title's logo when it has one, as on its page; its name otherwise. */}
+        <h1 className={css.pageTitle + ' ' + css.pageTitleFade} aria-hidden={!solid}>
+          {p.logo ? <img className={css.pageLogo} src={p.logo} alt={p.title} /> : p.title}
+        </h1>
+      </header>
+      <div ref={pic} className={css.pictureTop} data-testid={p.testId}>
+        {p.picture}
+      </div>
+    </>
+  )
+}
+
+/**
+ * A page's or tab's scrolling area, with room for the phone's own edges and, on a tab, for the tab bar.
+ * [toTop]: when it grows (the tab tapped again), back to the top.
+ */
+export function Scroller(p: { children: ReactNode; className?: string; tabs?: boolean; toTop?: number; onScroll?: (top: number) => void }): JSX.Element {
+  const el = useRef<HTMLDivElement | null>(null)
+  const onScroll = p.onScroll
+  const toTop = p.toTop ?? 0
+  useEffect(() => {
+    if (toTop > 0) el.current?.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [toTop])
+  return (
+    <div ref={el} data-scroller className={css.scroller + (p.tabs ? ' ' + css.scrollerTabs : '') + (p.className ? ' ' + p.className : '')} onScroll={onScroll ? (e) => onScroll((e.target as HTMLElement).scrollTop) : undefined}>
+      {p.children}
+    </div>
+  )
+}
+
+/** A big button: Play, and the like. [kind] 'main' is white, as the TV app's focused button. */
+export function Button(p: { label: string; icon?: SymName; kind?: 'main' | 'plain'; onTap: () => void; wide?: boolean }): JSX.Element {
+  return (
+    <button className={css.button + ' ' + (p.kind === 'main' ? css.buttonMain : css.buttonPlain) + (p.wide ? ' ' + css.buttonWide : '')} onClick={p.onTap}>
+      {p.icon ? <Icon sym={p.icon} size={22} /> : null}
+      <span>{p.label}</span>
+    </button>
+  )
+}
+
+/** A round button with only an icon and a short word under it (My List, Like, Trailer). */
+export function IconButton(p: { icon: SymName; label: string; on?: boolean; onTap: () => void }): JSX.Element {
+  return (
+    <button className={css.iconButton} onClick={p.onTap} aria-pressed={p.on}>
+      <Icon sym={p.icon} size={26} filled={p.on} />
+      <span className={css.iconLabel}>{p.label}</span>
+    </button>
+  )
+}
+
+/** A word in the top line of a tab (Movies, Series, Genres): brighter, on a soft pill, when chosen. */
+export function TopTab(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
+  return (
+    <button className={css.topTab + (p.on ? ' ' + css.topTabOn : '')} onClick={p.onTap} aria-pressed={p.on ?? false}>
+      {p.label}
+    </button>
+  )
+}
+
+/** A choice among a few: a season, a filter. */
+export function Chip(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
+  return (
+    <button className={css.chip + (p.on ? ' ' + css.chipOn : '')} onClick={p.onTap}>
+      {p.label}
+    </button>
+  )
+}
+
+/** Shown while a page's data comes in. */
+export function Loading(): JSX.Element {
+  return <div className={css.loading} aria-label={t('loading')} />
+}
+
+/** A quiet line in the middle of an empty page ("Nothing found for …"). */
+export function Empty(p: { text: string }): JSX.Element {
+  return <p className={css.empty}>{p.text}</p>
+}
+
+/** The round ✕ before the chips while one is chosen: back to everything (as Netflix's phone app). */
+export function ClearChip(p: { onTap: () => void }): JSX.Element {
+  return (
+    <button className={css.clearChip} onClick={p.onTap} aria-label={t('everything')}>
+      <PhoneIcon name="close" size={18} />
+    </button>
+  )
+}
+
+/**
+ * A sheet from the bottom of the screen over everything (a tile's menu, which channel): its title, a line
+ * under it, and its lines. A tap beside it, or the phone's Back, closes it.
+ */
+export function Sheet(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode }): JSX.Element {
+  useBack(p.onClose)
+  return <SheetView {...p} />
+}
+
+/**
+ * A sheet as it looks, without taking the phone's Back: for one whose Back is handled elsewhere (the
+ * player's options: Back there is the player's own, which closes them).
+ */
+export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
+  return (
+    <div className={css.sheetBackdrop} onClick={p.onClose}>
+      <div className={css.sheet} role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
+        <div className={css.sheetGrip} />
+        <h2 className={css.sheetTitle}>{p.title}</h2>
+        {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
+        <div className={css.sheetLines}>{p.children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** A heading between the lines of a sheet (Subtitles, Audio, Speed). */
+export function SheetSection(p: { title: string }): JSX.Element {
+  return <h3 className={css.sheetSection}>{p.title}</h3>
+}
+
+/** A line of a sheet: an icon and what it does; [on]: a switch that is on (a tick), null for one that goes somewhere. */
+export function SheetLine(p: { icon?: SymName; label: string; detail?: string | null; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
+  return (
+    <button className={css.sheetLine} onClick={p.onTap} aria-pressed={p.on ?? undefined} data-testid={p.testId}>
+      {p.icon ? <Icon sym={p.icon} size={22} filled={p.on === true} /> : null}
+      <span className={css.sheetLabel}>
+        {p.label}
+        {p.detail ? <span className={css.sheetDetail}>{p.detail}</span> : null}
+      </span>
+      {p.on === true ? <Icon sym="Check" size={20} /> : p.on == null ? <PhoneIcon name="chevron" size={20} style={{ opacity: 0.5 }} /> : null}
+    </button>
+  )
+}
+
+/**
+ * The phone's Back while [onBack] is there (PhoneNav.overlay): Back (the gesture, Android's button) closes a
+ * sheet rather than the page under it.
+ */
+function useBack(onBack: () => void): void {
+  const latest = useLatest(onBack)
+  const overlay = useNav().overlay
+  useEffect(() => overlay(() => latest.current()), [overlay, latest])
+}
+
+/**
+ * Holding a finger on something for half a second ([onHold]: its menu, as holding OK on the TV). The tap that
+ * ends the hold does nothing else; moving the finger (scrolling) is no hold.
+ */
+export function useHold(onHold: () => void): {
+  onPointerDown: (e: PointerEvent) => void
+  onPointerMove: (e: PointerEvent) => void
+  onPointerUp: () => void
+  onPointerCancel: () => void
+  onClickCapture: (e: MouseEvent) => void
+  onContextMenu: (e: MouseEvent) => void
+} {
+  const latest = useLatest(onHold)
+  const st = useRef<{ timer: ReturnType<typeof setTimeout> | null; x: number; y: number; held: boolean }>({ timer: null, x: 0, y: 0, held: false })
+  const stop = () => {
+    if (st.current.timer != null) clearTimeout(st.current.timer)
+    st.current.timer = null
+  }
+  return {
+    onPointerDown: (e) => {
+      stop()
+      st.current.held = false
+      st.current.x = e.clientX
+      st.current.y = e.clientY
+      st.current.timer = setTimeout(() => {
+        st.current.timer = null
+        st.current.held = true
+        latest.current()
+      }, 500)
+    },
+    onPointerMove: (e) => {
+      if (Math.abs(e.clientX - st.current.x) > 10 || Math.abs(e.clientY - st.current.y) > 10) stop()
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onClickCapture: (e) => {
+      if (st.current.held) {
+        st.current.held = false
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    },
+    // Android's own long press (and a right click): the same menu, not the browser's.
+    onContextMenu: (e) => {
+      e.preventDefault()
+      if (!st.current.held) {
+        stop()
+        st.current.held = true
+        latest.current()
+      }
+    },
+  }
+}
+
+/**
+ * The top of a tab: the logo (or the tab's [title]), settings and who is watching; under it [children] (the
+ * chips). Over the page's glow at first, solid once the page is [scrolled] under it.
+ */
+export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactNode }): JSX.Element {
+  const c = useContainer()
+  const nav = useNav()
+  const me = useFlow(c.profiles.active)
+  return (
+    <header className={css.tabTop + (p.scrolled ? ' ' + css.tabTopSolid : '')}>
+      <div className={css.tabTopLine}>
+        {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
+        {/* What the tab can narrow to (Movies, Series, Genres) as words on the same line: no row of their own. */}
+        {p.children ? <div className={css.tabTopTabs} role="group">{p.children}</div> : <span className={css.tabTopSpace} />}
+        <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
+          <Icon sym="Settings" size={22} />
+        </button>
+        {me ? (
+          <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'profiles' })} aria-label={t('switch_profile')}>
+            {/* Avatar counts in dp: 13 is 26 CSS pixels. */}
+            <Avatar avatar={me.avatar} color={me.color} size={13} name={me.name} />
+          </button>
+        ) : null}
+      </div>
+    </header>
+  )
+}

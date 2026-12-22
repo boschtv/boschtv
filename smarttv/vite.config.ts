@@ -25,7 +25,7 @@ function properties(path: string): Record<string, string> {
   return out
 }
 
-const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa', 'desktop']
+const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa', 'desktop', 'phone']
 const platform = process.env.PLATFORM ?? 'web'
 if (!PLATFORMS.includes(platform)) throw new Error(`PLATFORM must be one of ${PLATFORMS.join(', ')}, not "${platform}"`)
 
@@ -52,6 +52,9 @@ const previewPort = Number(process.env.PORT ?? 5184)
 const allowedHosts = ['host.docker.internal']
 // Text in fonts made for each size, as wide as on Android (scripts/gen/fonts.mjs). TEXT_GRID=0: as before.
 const textGrid = process.env.TEXT_GRID !== '0'
+// The phone app is a page of its own (phone.html, src/phone/), with the same data, player and texts as the TV
+// app. The build names it index.html again (scripts/build.mjs), as an app shell expects.
+const page = platform === 'phone' ? 'phone.html' : 'index.html'
 
 export default defineConfig({
   // Relative addresses: a TV opens the app from its own files, not from a web server.
@@ -85,6 +88,7 @@ export default defineConfig({
   },
   build: {
     outDir,
+    rollupOptions: { input: here + page },
     emptyOutDir: true,
     assetsInlineLimit: 0,
     sourcemap: false,

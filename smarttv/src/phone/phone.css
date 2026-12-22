@@ -1,0 +1,149 @@
+/* The phone app's page (src/phone/), over the TV app's page rules (global.css), which its players still use.
+   Sizes here and in the phone's screens are CSS pixels, never dp or sp: a phone is laid out for its own
+   screen, not for a 1920 x 1080 stage. The colours are the TV app's (gen/theme.css). */
+
+:root {
+  /* Space between the screen's left and right edge and what is on it. */
+  --phone-edge: 16px;
+  /* Between the tiles of a row. */
+  --phone-gap: 8px;
+  /* The tab bar's own height; the phone's home indicator comes below it. */
+  --phone-bar: 56px;
+  --phone-top: env(safe-area-inset-top, 0px);
+  --phone-bottom: env(safe-area-inset-bottom, 0px);
+  /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */
+  --phone-poster: min(28vw, 150px);
+  /* The small player at the top (Player.tsx): 16:9 across the phone, at most most of a sideways screen. */
+  --phone-small: min(56.25vw, 62vh);
+}
+
+/* No zooming, as in an app: a double tap is two taps, and two fingers do not zoom the page (iPhone's Safari
+   leaves out user-scalable=no). A slider takes the finger itself. */
+html,
+body,
+#app,
+#app * {
+  touch-action: pan-x pan-y;
+}
+
+#app input[type='range'] {
+  touch-action: none;
+}
+
+body {
+  font-size: 15px;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink-bg);
+}
+
+/* Only the players use the stage on a phone (PhoneApp.tsx): it covers the phone's screens while one plays,
+   on black where a picture held upright leaves room. */
+.phone-player {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+}
+
+.phone-player[hidden] {
+  display: none;
+}
+
+/* What turns with the player (the film and the phone's controls over it). */
+.phone-player-turn {
+  position: absolute;
+  inset: 0;
+}
+
+/* Big while the phone is held upright: a quarter turn clockwise, the width and height swapped, as the
+   screen of a phone turned to the left would show it. */
+.phone-player-turned .phone-player-turn {
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+  -webkit-transform: rotate(90deg) translateY(-100%);
+  transform: rotate(90deg) translateY(-100%);
+}
+
+/* The stage's box: the whole screen, or the small player's place at the top. */
+.phone-player-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Small: a box at the top (under the phone's own top edge), the page under it. */
+.phone-player-small {
+  bottom: auto;
+  height: calc(var(--phone-top) + var(--phone-small));
+}
+
+.phone-player-small .phone-player-box {
+  top: var(--phone-top);
+}
+
+/* A film's controls and its side panels are the phone's own (phone/Player.tsx), small or big: the TV's,
+   made for a remote, stay away. */
+.phone-player [data-testid='vod-controls'],
+.phone-player [data-testid='live-bar'],
+.phone-player [data-testid='live-banner'],
+.phone-player [data-testid='live-settings'],
+.phone-player [data-testid='live-channels'],
+.phone-player [data-testid='timeline'],
+.phone-player [data-testid='vod-tracks'],
+.phone-player [data-testid='vod-speed'] {
+  visibility: hidden;
+}
+
+/* Small, the rest of the TV's controls stay away too. The subtitles a bit larger, so they read at this
+   size (zoom wraps them within the picture, as a larger letter would). */
+.phone-player-small [data-testid='vod-over'],
+.phone-player-small [data-testid='vod-next-card'],
+.phone-player-small [data-testid='vod-notice'],
+.phone-player-small [data-testid='live-note'] {
+  visibility: hidden;
+}
+
+.phone-player-small [data-testid='subtitles'] {
+  zoom: 1.45;
+}
+
+/* What the phone shows besides the players; with a small player open, it starts under it. */
+.phone-screens {
+  position: absolute;
+  inset: 0;
+}
+
+.phone-screens.under-player {
+  top: calc(env(safe-area-inset-top, 0px) + var(--phone-small));
+  /* The phone's top edge is the player's now. */
+  --phone-top: 0px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}

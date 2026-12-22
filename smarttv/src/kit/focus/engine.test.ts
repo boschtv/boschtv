@@ -979,6 +979,28 @@ describe('pointer (Magic Remote)', () => {
     expect(engine.active).toBe(a)
     expect([...lit]).toEqual([])
   })
+
+  it('a finger on a phone presses what it taps at once, every time; the moves before a tap do nothing', () => {
+    engine.mouse = 'touch'
+    const onClick = vi.fn()
+    const onLongClick = vi.fn()
+    const a = tile(engine.root, r(0, 0, 100, 100))
+    const b = tile(engine.root, r(200, 0, 100, 100), {}, { onClick, onLongClick })
+    engine.requestFocus(a)
+    // The mouse events a browser makes up for a tap: no focus moves.
+    engine.pointerAt(b, 250, 50)
+    expect(engine.active).toBe(a)
+    // The first tap of all already presses, as does one after a key of a keyboard.
+    engine.pointerClick(b)
+    expect(engine.active).toBe(b)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    engine.handleKey(down(Key.DPAD_LEFT))
+    engine.handleKey(up(Key.DPAD_LEFT))
+    engine.pointerClick(b)
+    expect(onClick).toHaveBeenCalledTimes(2)
+    expect(engine.pointerLongClick(b)).toBe(true)
+    expect(onLongClick).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('onMove', () => {

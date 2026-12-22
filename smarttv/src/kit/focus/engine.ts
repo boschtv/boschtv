@@ -560,9 +560,11 @@ export class FocusEngine {
    * own menus do. 'computer': a mouse or trackpad (the desktop app). Coming over something only lights it
    * up (the `data-hover` attribute, global.css); a click selects it and presses it at once. So the
    * selection, and the big title and the page that follow it, move only on a click, a key or the wheel,
-   * never because the mouse happens to pass over a row.
+   * never because the mouse happens to pass over a row. 'touch': a finger on a phone's screen (the phone
+   * app). It has nothing that hovers and nothing that sleeps: a tap selects what it lands on and presses
+   * it at once, every time.
    */
-  mouse: 'tv' | 'computer' = 'tv'
+  mouse: 'tv' | 'computer' | 'touch' = 'tv'
   /** What a computer's mouse is over and lights up. */
   private hovered: FocusNode | null = null
 
@@ -662,6 +664,8 @@ export class FocusEngine {
 
   /** The pointer is over [node], at this place on the screen. Counts only as [pointerTo] says. */
   pointerAt(node: FocusNode, x: number, y: number): void {
+    // The mouse events a browser makes up for a tap come just before its click, which does the work.
+    if (this.mouse === 'touch') return
     if (!this.pointerTo(x, y)) return
     if (this.mouse === 'computer') this.hover(node.canFocus && this.reachable(node) ? node : null)
     else this.pointerEnter(node)
@@ -695,7 +699,7 @@ export class FocusEngine {
    * it, so the first click only brings it back and selects what it is over; the next one clicks.
    */
   pointerClick(node: FocusNode): void {
-    const slept = this.asleep
+    const slept = this.asleep && this.mouse !== 'touch'
     this.pointerWakes()
     if (this.active !== node) this.pointerEnter(node)
     if (!slept && this.active === node) node.onClick?.()
@@ -706,7 +710,7 @@ export class FocusEngine {
    * the remote was used only brings the pointer back. False when [node] has no long press.
    */
   pointerLongClick(node: FocusNode): boolean {
-    const slept = this.asleep
+    const slept = this.asleep && this.mouse !== 'touch'
     this.pointerWakes()
     if (this.active !== node) this.pointerEnter(node)
     if (slept || this.active !== node || !node.onLongClick) return false

@@ -444,6 +444,11 @@ function walk(dir, keep, out = []) {
 
 const isTest = (p) => /\.test\.[cm]?[jt]sx?$/.test(p)
 
+// The phone app (src/phone/, dist/phone/) never runs on a TV: phones have current engines (Safari's on an
+// iPhone, Chrome's on Android). The shared code it uses is still checked, where it lives.
+const PHONE = join('src', 'phone')
+const forTv = (root) => (p) => relative(root, p).indexOf(PHONE) !== 0
+
 /**
  * Checks src/ and, when there is one, dist/.
  * @returns {Finding[]}
@@ -453,10 +458,11 @@ export function lintTree(root) {
   const findings = []
   const name = (p) => relative(root, p).split(sep).join('/')
 
-  for (const p of walk(join(root, 'src'), (p) => p.endsWith('.css'))) {
+  const tv = forTv(root)
+  for (const p of walk(join(root, 'src'), (p) => p.endsWith('.css') && tv(p))) {
     findings.push(...lintCss(readFileSync(p, 'utf8'), name(p), { warnPx: p.endsWith('.module.css') }))
   }
-  for (const p of walk(join(root, 'src'), (p) => /\.[tj]sx?$/.test(p) && !p.endsWith('.d.ts') && !isTest(p))) {
+  for (const p of walk(join(root, 'src'), (p) => /\.[tj]sx?$/.test(p) && !p.endsWith('.d.ts') && !isTest(p) && tv(p))) {
     const rel = name(p)
     findings.push(...lintJs(readFileSync(p, 'utf8'), rel, { isCollections: rel === 'src/kit/collections.ts' }))
   }
@@ -464,6 +470,7 @@ export function lintTree(root) {
   const dist = join(root, 'dist')
   if (existsSync(dist)) {
     for (const platform of readdirSync(dist)) {
+      if (platform === 'phone') continue
       const assets = join(dist, platform, 'assets')
       if (!existsSync(assets) || !statSync(assets).isDirectory()) continue
       for (const p of walk(assets, (p) => p.endsWith('.js'))) findings.push(...lintJs(readFileSync(p, 'utf8'), name(p), { built: true }))

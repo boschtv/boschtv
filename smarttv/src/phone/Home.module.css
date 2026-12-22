@@ -1,0 +1,30 @@
+/* The Home tab (Home.tsx). */
+
+/* A streaming service's logo, in a row of them. */
+.service {
+  flex: 0 0 auto;
+  width: 120px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--ink-surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.serviceLogo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Movies and Series on a service's page, in its top bar after the name. */
+.pageWords {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}

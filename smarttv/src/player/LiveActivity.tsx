@@ -490,6 +490,14 @@ export class LiveActivity extends Activity<LiveIntent> {
     this.showBar()
   }
 
+  /** A tap beside the bar on a phone (player/mouse.ts): the bar and the banner go, as at Back. */
+  pointerHides(): void {
+    if (this.ui.panel.value !== LivePanel.NONE || this.ui.actions.value !== null) return
+    this.barJob?.cancel()
+    this.ui.bar.value = false
+    this.ui.banner.value = false
+  }
+
   /** A click on the picture: pause or play, as the remote's play button does. */
   pointerClicked(): void {
     if (this.ui.panel.value !== LivePanel.NONE || this.ui.actions.value !== null) return
@@ -797,6 +805,12 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (bar) {
       switch (code) {
         case Key.BACK:
+          // On a phone a tap puts the bar away, and Back (its gesture) leaves live TV, unless it first
+          // brings a programme that was paused or replayed back to live, as on the TV.
+          if (!shifted && focusEngine.mouse === 'touch') {
+            this.finish()
+            return true
+          }
           ui.bar.value = false
           if (shifted) {
             session.goLive()
@@ -891,7 +905,7 @@ export class LiveActivity extends Activity<LiveIntent> {
         if (shifted) {
           session.goLive()
           this.showBanner()
-        } else if (ui.banner.value) ui.banner.value = false
+        } else if (ui.banner.value && focusEngine.mouse !== 'touch') ui.banner.value = false
         else this.finish()
         break
       default:
@@ -1066,7 +1080,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       className={css.screen}
       data-testid="live-screen"
       data-panel={panel.name}
-      {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked() })}
+      {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked(), hide: () => a.pointerHides() })}
     >
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
       <Subtitles player={player} />

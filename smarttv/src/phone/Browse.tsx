@@ -1,0 +1,131 @@
+import { useRef, useState } from 'react'
+import { Genre, Mix } from '../core/Taxonomy'
+import { TitleQuery, Sort, type Card } from '../data/Catalog'
+import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
+import { useFlow, useLaunched } from '../kit/hooks'
+import { useContainer } from '../ui/Components'
+import { BrowseArgs } from '../ui/Home'
+import { genreTitle, mixTitle, sortTitle, t } from '../ui/Texts'
+import { useNav } from './nav'
+import { Chip, Empty, Grid, Loading, PageBar, Scroller } from './parts'
+import css from './Browse.module.css'
+
+/** Titles asked for at a time, as on the TV. */
+const PAGE = 60
+
+/**
+ * See all, a service, a genre, or (with a person) what the catalog has with one actor. Sixty titles at a time,
+ * the next sixty when the end comes on screen. [BrowseArgs.filters] adds the choices of kind and order.
+ */
+export function BrowsePage(p: { args: BrowseArgs }): JSX.Element {
+  // Another set of arguments starts the page over, as on the TV.
+  return <Browse key={p.args.title + '/' + (p.args.person ?? '')} args={p.args} />
+}
+
+function Browse(p: { args: BrowseArgs }): JSX.Element {
+  const { args } = p
+  const c = useContainer()
+  const [query, setQuery] = useState<TitleQuery>(() => args.query.copy({ limit: PAGE, offset: 0 }))
+  const [items, setItems] = useState<Card[] | null>(null)
+  const [exhausted, setExhausted] = useState(false)
+  const latest = useRef({ query, items })
+  latest.current = { query, items }
+  // A person's page is a fixed list of titles; the others are paged from the catalog.
+  const person = args.person
+
+  useLaunched(
+    async (s) => {
+      if (person != null) {
+        let keys: string[] = []
+        try {
+          keys = await s.guard(c.trends.personTitles(person))
+        } catch (e) {
+          s.ensureActive()
+        }
+        const found = await s.guard(c.catalog.byKeys(keys))
+        const out: Card[] = []
+        for (const k of keys) {
+          const f = found.get(k)
+          if (f) out.push(f)
+        }
+        setItems(out)
+        setExhausted(true)
+        return
+      }
+      const page = await s.guard(c.catalog.cards(query))
+      const base = query.offset === 0 ? [] : (latest.current.items ?? [])
+      const known = new Set(base.map((it) => it.key))
+      setItems(base.concat(page.filter((it) => !known.has(it.key))))
+      setExhausted(page.length < PAGE)
+    },
+    [query, person],
+  )
+
+  const more = () => {
+    const q = latest.current.query
+    if (!exhausted && latest.current.items != null) setQuery(q.copy({ offset: q.offset + PAGE }))
+  }
+  // A choice starts the list again from the first title.
+  const choose = (change: { kind?: number | null; sort?: Sort }) => {
+    setItems(null)
+    setExhausted(false)
+    setQuery(query.copy({ ...change, offset: 0 }))
+  }
+
+  return (
+    <Scroller>
+      <PageBar title={args.title} />
+      {args.filters ? (
+        <>
+          <div className={css.chips}>
+            <Chip label={t('everything')} on={query.kind == null} onTap={() => choose({ kind: null })} />
+            <Chip label={t('tab_movies')} on={query.kind === KIND_MOVIE} onTap={() => choose({ kind: KIND_MOVIE })} />
+            <Chip label={t('tab_series')} on={query.kind === KIND_SERIES} onTap={() => choose({ kind: KIND_SERIES })} />
+          </div>
+          <div className={css.chips}>
+            {Sort.entries.map((s) => (
+              <Chip key={s.name} label={sortTitle(s.name)} on={query.sort === s} onTap={() => choose({ sort: s })} />
+            ))}
+          </div>
+        </>
+      ) : null}
+      {items == null ? <Loading /> : items.length === 0 ? <Empty text={t('nothing_found_filter')} /> : <Grid cards={items} onEnd={exhausted ? undefined : more} />}
+    </Scroller>
+  )
+}
+
+/**
+ * The genres, then the ready-made pairs (mixes). A tap opens that genre as a page with the kind and order
+ * choices; a kids profile only ever sees children's titles, as on the TV.
+ */
+export function GenresPage(): JSX.Element {
+  const c = useContainer()
+  const nav = useNav()
+  const kids = useFlow(c.profiles.active)?.kids ?? false
+  const open = (title: string, bits: number) =>
+    nav.open({
+      kind: 'browse',
+      // services 0: every service; genresAny keeps a kids profile to children's titles.
+      args: new BrowseArgs(title, new TitleQuery({ services: 0, genresAll: bits, genresAny: kids ? Genre.KIDS.bit : 0 }), true),
+    })
+  return (
+    <Scroller>
+      <PageBar title={t('tab_genres')} />
+      <div className={css.genres}>
+        {Genre.entries.map((g) => (
+          <button key={g.name} className={css.tile} onClick={() => open(genreTitle(g.name), g.bit)}>
+            {genreTitle(g.name)}
+          </button>
+        ))}
+      </div>
+      <h2 className={css.heading}>{t('filter_mixes')}</h2>
+      <div className={css.genres}>
+        {Mix.entries.map((m) => (
+          <button key={m.name} className={css.tile} onClick={() => open(mixTitle(m.name), m.bits)}>
+            {mixTitle(m.name)}
+          </button>
+        ))}
+      </div>
+    </Scroller>
+  )
+}

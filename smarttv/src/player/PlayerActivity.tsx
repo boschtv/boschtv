@@ -31,7 +31,7 @@ import { AnimatedVisibility } from '../kit/anim'
 import { Lines } from '../kit/Lines'
 import { distinct, distinctBy } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
-import { Cancel, type FocusRequester } from '../kit/focus/engine'
+import { Cancel, focusEngine, type FocusRequester } from '../kit/focus/engine'
 import { playerMouse } from './mouse'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow } from '../kit/hooks'
@@ -258,6 +258,33 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
   private player!: Engine
   readonly ui = new VodUi()
+  /**
+   * A phone's own small controls (phone/Player.tsx), over the film while it plays in a box at the top of a
+   * page: play/pause and the remote's left and right, and a jump to a place on the bar.
+   */
+  readonly touch = {
+    /** The title playing (a series' key for its episodes). */
+    key: (): string => this.intent.key,
+    toggle: (): void => this.toggle(),
+    skip: (forward: boolean): void => this.scrub(forward, 0),
+    seekTo: (ms: number): void => {
+      if (this.released) return
+      this.ui.scrubTo.value = Math.max(0, ms)
+      this.commitScrub()
+    },
+    /** The controls stay a little longer (a finger is on them). */
+    keep: (): void => {
+      if (!this.released) this.show()
+    },
+    /** A tap beside the buttons: they go. */
+    hide: (): void => this.pointerHides(),
+    speeds: (): readonly number[] => (this.released ? [] : this.player.capabilities.speeds),
+    setSpeed: (speed: number): void => this.setSpeed(speed),
+    /** The episode playing (null for a film): its season opens in the phone's episode list. */
+    episode: (): EpisodeEntity | null => this.episode,
+    /** The next episode now, as the remote's next button. */
+    next: (): void => this.playNext(),
+  }
   private title: TitleEntity | null = null
   private episode: EpisodeEntity | null = null
   private segmentsFor: string | null = null
@@ -363,6 +390,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         ui={ui}
         onToggle={() => this.toggle()}
         onPointer={() => this.pointerShows()}
+        onHide={() => this.pointerHides()}
         onRestart={() => this.restart()}
         onNext={() => this.playNext()}
         onSeek={(it) => this.scrub(it > 0, 0)}
@@ -1357,6 +1385,12 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.show()
   }
 
+  /** A tap beside the controls on a phone (player/mouse.ts): they go, as at Back. */
+  private pointerHides(): void {
+    if (this.ui.stillWatching.value || this.ui.panelOpen || this.ui.scrubbing) return
+    this.ui.visible.value = false
+  }
+
   /**
    * Skipping, the way streaming apps do it: the bar and the clock move instantly and speed up the longer
    * you keep going; the stream is only asked to jump once, shortly after the last press (or on OK).
@@ -1590,7 +1624,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           this.cancelScrub()
           return true
         }
-        if (wasVisible && player.isPlaying.value) {
+        // On a phone a tap puts the controls away, and Back (its gesture) leaves the film at once.
+        if (wasVisible && player.isPlaying.value && focusEngine.mouse !== 'touch') {
           ui.visible.value = false
           return true
         }
@@ -1793,6 +1828,7 @@ function VodScreen(p: {
   onToggle: () => void
   /** A computer's mouse moved over the film. */
   onPointer: () => void
+  onHide: () => void
   onRestart: () => void
   onNext: () => void
   onSeek: (step: number) => void
@@ -1832,6 +1868,7 @@ function VodScreen(p: {
       data-testid="vod-player"
       {...playerMouse(visible || tracksOpen || speedOpen || stillWatching, {
         moved: p.onPointer,
+        hide: p.onHide,
         clicked: () => {
           if (!tracksOpen && !speedOpen && !stillWatching) p.onToggle()
         },

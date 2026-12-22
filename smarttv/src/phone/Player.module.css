@@ -1,0 +1,447 @@
+/* The phone's own controls over a player (Player.tsx). */
+
+/* Over the player, small or big. It takes no taps itself (they go to the player under it, which shows and
+   hides its controls); its buttons and bar do, while they show. */
+.overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--phone-top);
+  height: var(--phone-small);
+  z-index: 2;
+  color: #fff;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.overlay.big {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.overlay > :not(.scrim) {
+  opacity: 0;
+  transition: opacity 160ms;
+}
+
+.shown > :not(.scrim) {
+  opacity: 1;
+}
+
+.shown .corner,
+.shown .row,
+.shown .bottom,
+.shown .action,
+.shown .toLive {
+  pointer-events: auto;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  transition: opacity 160ms;
+}
+
+.shown .scrim {
+  opacity: 1;
+}
+
+.top {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.big .top {
+  left: max(10px, env(safe-area-inset-left, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  top: max(10px, env(safe-area-inset-top, 0px));
+}
+
+.space {
+  flex: 1 1 auto;
+}
+
+.corner {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  color: #fff;
+}
+
+.corner:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.play {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 32px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+
+.skip {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  color: #fff;
+}
+
+/* Full screen: the size of the big phone apps' players, made for a thumb at arm's length. */
+.big .corner {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+}
+
+.big .row {
+  gap: 64px;
+}
+
+.big .play {
+  width: 92px;
+  height: 92px;
+  border-radius: 46px;
+}
+
+.big .skip {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+}
+
+.big .spinner {
+  width: 46px;
+  height: 46px;
+  border-width: 4px;
+}
+
+.play:active,
+.skip:active {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #fff;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The bar to drag and, big, the row of buttons under it. */
+.foot {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.big .foot {
+  left: max(24px, env(safe-area-inset-left, 0px));
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  gap: 2px;
+}
+
+.big .bottom {
+  gap: 14px;
+}
+
+/* The labelled buttons under a big film: subtitles and audio, speed, version, episodes, next episode. */
+/* One line; where they do not fit (a series has five) the row scrolls sideways. */
+.actions {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.actions::-webkit-scrollbar {
+  display: none;
+}
+
+/* Centred while they fit, from the start when they scroll. */
+.actions > :first-child {
+  margin-left: auto;
+}
+
+.actions > :last-child {
+  margin-right: auto;
+}
+
+.action {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 22px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.action:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* The speed playing, where the other buttons have their icon. */
+.speedMark {
+  min-width: 24px;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* What plays, at the top of a big player, between out and the size. */
+.heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 12px;
+  text-align: center;
+}
+
+.headingTitle {
+  max-width: 100%;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headingSub {
+  max-width: 100%;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.75);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Turned by the app (the phone held upright, Player.tsx): the screen's edges have moved a quarter round,
+   so the notch is on the left and the home bar on the right. */
+:global(.phone-player-turned) .big .top {
+  left: max(10px, env(safe-area-inset-top, 0px));
+  right: max(10px, env(safe-area-inset-bottom, 0px));
+  top: 10px;
+}
+
+:global(.phone-player-turned) .big .foot {
+  left: max(24px, env(safe-area-inset-top, 0px));
+  right: max(24px, env(safe-area-inset-bottom, 0px));
+  bottom: 10px;
+}
+
+:global(.phone-player-turned) .overlay.big {
+  padding: 0;
+}
+
+.bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.big .time {
+  min-width: 52px;
+  font-size: 16px;
+}
+
+.time {
+  flex: 0 0 auto;
+  min-width: 38px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The seek bar drawn by the app (a browser's own is thin and differs per phone): a line filled up to where
+   the film is, a round knob, and room around it for a finger. */
+.seek {
+  --line: 4px;
+  --knob: 16px;
+  flex: 1 1 auto;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.big .seek {
+  --line: 6px;
+  --knob: 22px;
+  height: 44px;
+}
+
+.seek::-webkit-slider-runnable-track {
+  height: var(--line);
+  border-radius: var(--line);
+  background: linear-gradient(to right, var(--ink-accent) var(--done, 0%), rgba(255, 255, 255, 0.32) var(--done, 0%));
+}
+
+.seek::-moz-range-track {
+  height: var(--line);
+  border-radius: var(--line);
+  background: linear-gradient(to right, var(--ink-accent) var(--done, 0%), rgba(255, 255, 255, 0.32) var(--done, 0%));
+}
+
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((var(--line) - var(--knob)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.seek::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.liveLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 6px;
+}
+
+.live {
+  flex: 0 0 auto;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #e5484d;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.liveName {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ahead on live TV at the live moment: nothing to go to. */
+.off {
+  opacity: 0.35;
+}
+
+/* Instead of LIVE when behind it (paused, rewound): a tap goes back to the live moment. */
+.toLive {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #10102a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.big .liveLine {
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.big .live {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.big .toLive {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  font-size: 15px;
+}
+
+.big .liveName {
+  font-size: 17px;
+}
+
+/* Over the TV's guide, channel list or programme info (full screen): a cross to close them, as Back does. */
+.panelClose {
+  position: absolute;
+  z-index: 3;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+:global(.phone-player-turned) .panelClose {
+  top: 12px;
+  right: max(12px, env(safe-area-inset-bottom, 0px));
+}

@@ -39,7 +39,10 @@ testing. That has not been built or tried.
 - `src/core`: the catalog rules (names, languages, genres, guide titles), ported from `core/*.kt`.
 - `src/data`: everything the app knows: catalog, database (IndexedDB), library, sync, guide, sport, Xtream.
 - `src/kit`: what Compose and Kotlin coroutines give Android: focus, lazy lists, flows, animation, images.
-- `src/platform`: what differs per TV: `webos.ts`, `tizen.ts`, `vidaa.ts` and `web.ts` (a desktop browser).
+- `src/platform`: what differs per TV: `webos.ts`, `tizen.ts`, `vidaa.ts` and `web.ts` (a desktop browser);
+  `desktop.ts` for the desktop app and `phone.ts` for the phone app.
+- `src/phone`: the phone app's own touch screens (tabs, title page, search, Live TV, profiles, settings), on
+  the same data, texts and players as the TV app. Its page is `phone.html`; the players open over it.
 - `src/player`: the film and live players, the video engines (`engine/`) and the guide timeline.
 - `src/setup`: the phone page for logging in and the QR code (the TV's own server socket is in `platform`).
 - `src/ui`: the screens, one `.tsx` and one `.module.css` each, and the benches (`*.bench.tsx`).
@@ -58,7 +61,8 @@ Run them in `smarttv/` after `npm ci`.
 | Command | What it does | Needs |
 | --- | --- | --- |
 | `npm run dev` | the app in a desktop browser on `http://127.0.0.1:5183`, keyboard as remote; `#bench/<name>` and `#gallery` for single screens | Node |
-| `npm run build` | `dist/<platform>/` for `web`, `webos`, `tizen`, `vidaa` (all, or name one) | Node |
+| `npm run build` | `dist/<platform>/` for `web`, `webos`, `tizen`, `vidaa`, `desktop`, `phone` (all, or name one) | Node |
+| `npm run build -- phone`, then `PLATFORM=phone PORT=5190 npx vite preview` | the phone app on `http://127.0.0.1:5190`, for Chrome's device view at phone size; add `--host` to open it from a phone's browser on the same Wi-Fi (at the laptop's address) | Node |
 | `npm run package -- webos` (or `tizen`, `vidaa`) | builds, then wraps the app the way that TV installs it | Node; webOS and VIDAA also `npm ci` in `platforms/<name>` |
 | `npm run package -- tizen --unsigned` | the Samsung package without a signature: `dist/BoschTV-tizen-<version>-unsigned.wgt` | Node; Tizen Studio is not needed |
 | `npm run package -- release` | all three as a release carries them, in `dist/release/`: `boschtv-lg.ipk`, `boschtv-samsung.wgt` (not signed), `boschtv-vidaa.zip` | Node; `npm ci` in `platforms/webos` and `platforms/vidaa` |

@@ -1,0 +1,42 @@
+/* Live TV's choices on a phone and the guide's pages (LivePanels.tsx). */
+
+/* The guide fills a full-screen panel; in a sheet it takes most of the screen's height. */
+.fill {
+  height: 100%;
+}
+
+.tall {
+  height: 70vh;
+  height: 70dvh;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  height: 100%;
+}
+
+.column {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 12px;
+}
+
+.list {
+  max-width: 640px;
+}
+
+/* The guide as a page: its bar at the top, the guide filling the rest (it scrolls itself, both ways). */
+.page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pageFill {
+  flex: 1 1 auto;
+  min-height: 0;
+}
