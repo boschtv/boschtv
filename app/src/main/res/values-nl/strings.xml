@@ -72,6 +72,8 @@
     <string name="in_my_list">In mijn lijst</string>
     <string name="season_n">Seizoen %1$d</string>
     <string name="watched">bekeken</string>
+    <string name="mark_watched">Markeren als bekeken</string>
+    <string name="mark_not_watched">Markeren als niet bekeken</string>
     <string name="more_like_this">Meer zoals dit</string>
     <string name="version_english">Engels gesproken</string>
     <string name="version_dubbed">Nagesynchroniseerd</string>
