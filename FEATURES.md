@@ -15,13 +15,13 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 <!-- progress:start -->
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Google TV | 308 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 290 | 6 | 12 | 98% |
-| Samsung Tizen | 0 | 287 | 9 | 12 | 97% |
-| VIDAA | 0 | 282 | 8 | 18 | 97% |
-| Desktop | 1 | 285 | 6 | 16 | 98% |
+| Google TV | 312 | 0 | 0 | 0 | 100% |
+| LG webOS | 0 | 294 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 291 | 9 | 12 | 97% |
+| VIDAA | 0 | 286 | 8 | 18 | 97% |
+| Desktop | 1 | 289 | 6 | 16 | 98% |
 
-308 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
+312 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
 <!-- progress:end -->
 
 ## Getting started
@@ -409,7 +409,8 @@ Which rows appear on Home, Movies and Series, in what order, and how "for you" i
 | Feature | Google TV | LG webOS | Samsung Tizen | VIDAA | Desktop | Notes |
 | --- | :---: | :---: | :---: | :---: | :---: | --- |
 | Continue watching keeps one tile per title (at most 30, newest first, 90 days), shows the episode line or time left and a progress bar, and can hide a title without erasing history | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#continue-watching-progress-and-history-rules) |
-| Opening an episode from before the furthest one seen, for a moment, does not put it in Continue watching; watching a quarter of it, or on from the one before it, does | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#continue-watching-progress-and-history-rules) Tested. |
+| Opening an episode from before the furthest one seen, for a moment, does not put it in Continue watching; watching a quarter of it or five minutes, or on from the one before it, does | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#continue-watching-progress-and-history-rules) Tested. |
+| Watching a seen film or episode again keeps its checkmark, and puts it in Continue watching at the place you left off; after it comes the next episode, seen or not | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#continue-watching-progress-and-history-rules) Tested. |
 | Caught-up series are checked for new episodes, and Play on a series resumes the episode in progress or the one after the furthest finished | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#continue-watching-progress-and-history-rules) [more](smarttv/docs/inventory/6-catalog-rules.md#catalog-sync-when-and-how-often) [more](smarttv/docs/inventory/2-detail-player.md#saving-position-and-watched-state-librarykt-playeractivitykt) |
 | My List, likes, dislikes and starred channels are kept per profile, and anything you started, finished or disliked is never suggested | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#continue-watching-progress-and-history-rules) [more](smarttv/docs/inventory/6-catalog-rules.md#recommendations-signals-and-weights) |
 | Home starts with Continue watching, then "Top 10 movies this week" and "Top 10 series this week" from TMDB's weekly list | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) [more](smarttv/docs/inventory/6-catalog-rules.md#trends-source-matching-against-the-providers-list) |
