@@ -116,9 +116,6 @@ function settings(b, exe) {
     appImage: { artifactName: b.targets.AppImage },
     deb: { artifactName: b.targets.deb },
     publish: null,
-    // The Windows installer runs once while it is made, to write its uninstaller. On Linux that takes Wine:
-    // electron-builder's own copy, so none has to be installed. A Mac does it without.
-    ...(process.platform === 'linux' && { toolsets: { wine: '1.0.1' } }),
   }
 }
 
