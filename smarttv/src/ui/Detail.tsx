@@ -99,6 +99,7 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
   const [seasonList, setSeasonList] = useState(false)
   /** The episode OK was held on: what can be done with it, on the right. */
   const [held, setHeld] = useState<EpisodeEntity | null>(null)
+  const [heldMenu, setHeldMenu] = useState(false)
   const heldTile = useFocusRequester()
   const seasonTab = useFocusRequester()
   // The year each season was first shown, where the provider says.
@@ -356,7 +357,10 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           episodeFocus={episodeFocus}
           held={held}
           heldTile={heldTile}
-          onHold={setHeld}
+          onHold={(e) => {
+            setHeld(e)
+            setHeldMenu(true)
+          }}
         />
       ),
     })
@@ -478,15 +482,15 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           </WithPivot>
         </div>
       </div>
-      {held ? (
+      {held && heldMenu ? (
         <EpisodeMenu
           e={held}
           watched={progress.get(ContentIds.of(held))?.finished === true}
           onPlay={() => Playback.title(t0.key, held.id)}
-          // The tile has the remote again before the panel goes, so it does not wander off.
+          // The panel lets the remote out only once it is gone: then the tile gets it back.
           onDone={() => {
-            heldTile.requestFocus()
-            setHeld(null)
+            setHeldMenu(false)
+            setTimeout(() => heldTile.requestFocus(), 60)
           }}
         />
       ) : null}

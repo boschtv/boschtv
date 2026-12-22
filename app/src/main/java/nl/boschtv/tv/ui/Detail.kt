@@ -102,6 +102,7 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
     var seasonList by remember(key) { mutableStateOf(false) }
     /** The episode OK was held on: what can be done with it, on the right. */
     var held by remember(key) { mutableStateOf<EpisodeEntity?>(null) }
+    var heldMenu by remember(key) { mutableStateOf(false) }
     val heldTile = remember { FocusRequester() }
     val seasonTab = remember { FocusRequester() }
     // The year each season was first shown, where the provider says.
@@ -368,7 +369,7 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                                 WideCard(card, { Playback.title(ctx, t.key, episodeId = e.id) },
                                     Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier)
                                         .then(if (e.id == held?.id) Modifier.focusRequester(heldTile) else Modifier),
-                                    onFocus = { ring.pos = index }, onLongClick = { held = e }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
+                                    onFocus = { ring.pos = index }, onLongClick = { held = e; heldMenu = true }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
                             }
                         }
                     }
@@ -396,10 +397,10 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
             } } }
         }
         }
-        held?.let { e ->
+        held?.takeIf { heldMenu }?.let { e ->
             EpisodeMenu(e, progress[nl.boschtv.tv.data.db.ContentIds.of(e)]?.finished == true, { Playback.title(ctx, t.key, episodeId = e.id) },
-                // The tile has the remote again before the panel goes, so it does not wander off.
-                onDone = { runCatching { heldTile.requestFocus() }; held = null })
+                // The panel lets the remote out only once it is gone: then the tile gets it back.
+                onDone = { heldMenu = false; scope.launch { delay(60); runCatching { heldTile.requestFocus() } } })
         }
         if (seasonList) {
             val seasons = episodes.map { it.season }.distinct().sorted()
