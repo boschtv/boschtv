@@ -2,6 +2,7 @@ package nl.boschtv.tv.data.xtream
 
 import nl.boschtv.tv.R
 import nl.boschtv.tv.ui.Texts
+import com.squareup.moshi.JsonEncodingException
 import com.squareup.moshi.JsonReader
 import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.asObj
@@ -11,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.EOFException
 import java.io.IOException
+import java.net.ProtocolException
 
 const val USER_AGENT = "BoschTV/2.0 (Android TV)"
 
@@ -137,8 +139,10 @@ class XtreamClient(private val http: OkHttpClient) {
                     }
                     else -> r.skipValue()
                 }
-            } catch (e: EOFException) {
-                throw IOException(Texts.get(R.string.incomplete_list), e)
+            } catch (e: IOException) {
+                // The end came between two titles, inside one, or before the length the provider had promised.
+                val cutOff = e is EOFException || e is JsonEncodingException || e is ProtocolException
+                throw if (cutOff) IOException(Texts.get(R.string.incomplete_list), e) else e
             }
         }
         return count

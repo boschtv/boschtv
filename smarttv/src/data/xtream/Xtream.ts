@@ -1,4 +1,4 @@
-import { Http, HttpError } from '../../kit/http'
+import { Http, HttpError, NetworkError, TimeoutError } from '../../kit/http'
 import { Scope, TimeSlicer } from '../../kit/scope'
 import { removeSuffix, isBlank, ifBlank, pad } from '../../kit/strings'
 import { t } from '../../ui/Texts'
@@ -215,7 +215,10 @@ export class XtreamClient {
           await onItem(new JsonObj(raw))
         }
       }, { scope }),
-    )
+    ).catch((e) => {
+      // The line broke before the length the provider had promised: said below, as any other cut.
+      if (!(e instanceof NetworkError) || e instanceof TimeoutError || !reader.cutOff) throw e
+    })
     if (reader.cutOff) throw new Error(t('incomplete_list'))
     return count
   }
