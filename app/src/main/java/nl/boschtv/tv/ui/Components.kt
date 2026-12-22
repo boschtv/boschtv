@@ -807,6 +807,7 @@ val WIDE_H = 133.dp
 
 @Composable
 fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false, isNew: Boolean = false,
+             /** Seen before: keeps the tick while it is being watched again, next to the bar. */ seen: Boolean = false,
              /** Holding OK opens the film/series menu ([CardMenu]), told this row. */ menuRow: String? = null) {
     val ctx = LocalContext.current
     val me = remember { FocusRequester() }
@@ -816,16 +817,18 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
                 card.progress?.let { p ->
-                    if (p >= 0.999f) {
-                        // Seen to the end: the picture steps back a little, so what is still to watch stands out,
-                        // and a solid tick in the corner says it at a glance on any image.
-                        Box(Modifier.fillMaxSize().background(Color(0x59000000)))
+                    val done = p >= 0.999f
+                    // Seen to the end: the picture steps back a little, so what is still to watch stands out,
+                    // and a solid tick in the corner says it at a glance on any image.
+                    if (done) Box(Modifier.fillMaxSize().background(Color(0x59000000)))
+                    if (done || seen) {
                         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp)
                             .border(1.5.dp, Color(0x40000000), CircleShape).padding(1.5.dp)
                             .background(Ink.Accent, CircleShape), contentAlignment = Alignment.Center) {
                             Icon(Sym.Check.vector(), contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
-                    } else if (p > 0f) {
+                    }
+                    if (!done && p > 0f) {
                         // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
                         // Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(44.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))

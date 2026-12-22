@@ -60,6 +60,8 @@ import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.HomeRow
+import nl.boschtv.tv.data.resumeMs
+import nl.boschtv.tv.data.rewatching
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.ProgressEntity
@@ -209,7 +211,7 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                         .focusGroup(),   // so the row knows when focus is anywhere inside it, not only on its first button
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (t.kind == KIND_MOVIE) {
-                            val p = progress["m:${t.key}"]?.takeIf { !it.finished && it.positionMs > 0 }
+                            val p = progress["m:${t.key}"]?.takeIf { it.resumeMs > 0 }
                             val left = p?.let { (it.durationMs - it.positionMs) / 60_000 }
                             MainButton(if (p != null) stringResource(R.string.continue_left, duration(left!! * 60)) else stringResource(R.string.play), { Playback.title(ctx, t.key) },
                                 Modifier.focusRequester(playFocus), icon = Sym.PlayArrow)
@@ -362,14 +364,14 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                             items(shown.size, key = { shown[it].id }) { index ->
                                 val e = shown[index]
                                 val p = progress[nl.boschtv.tv.data.db.ContentIds.of(e)]
-                                val frac = p?.let { if (it.finished) 1f else if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f }
+                                val frac = p?.let { if (it.finished && !it.rewatching) 1f else if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f }
                                 val card = Card(e.id, 1, "${e.number}. ${e.name}", null, null, e.image ?: backdrop, 0.0, 0, 0, 0, 0, 0, e.plot,
                                     progress = frac, label = listOfNotNull(duration(e.durationSecs).ifBlank { null }, if (p?.finished == true) stringResource(R.string.watched) else null).joinToString(" · ").ifBlank { null },
                                     wideImage = e.image ?: backdrop)
                                 WideCard(card, { Playback.title(ctx, t.key, episodeId = e.id) },
                                     Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier)
                                         .then(if (e.id == held?.id) Modifier.focusRequester(heldTile) else Modifier),
-                                    onFocus = { ring.pos = index }, onLongClick = { held = e; heldMenu = true }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
+                                    onFocus = { ring.pos = index }, onLongClick = { held = e; heldMenu = true }, description = e.plot, framed = true, isNew = e.id in fresh && p == null, seen = p?.finished == true)
                             }
                         }
                     }

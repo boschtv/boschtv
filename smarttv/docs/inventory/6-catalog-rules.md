@@ -169,10 +169,10 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 ### Continue watching, progress and history rules
 | Feature | Where | Port |
 | --- | --- | --- |
-| Continue watching has one tile per title: the film or the episode in progress, at most 30, newest first. An episode from before the furthest one seen only counts when a quarter of it was watched, or the one before it was finished just before | Library.kt: continueWatching | same |
+| Continue watching has one tile per title: the film or the episode in progress, at most 30, newest first. An episode from before the furthest one seen only counts when more than five minutes of it (or a quarter, if short) were watched, or the one before it was finished just before | Library.kt: continueWatching | same |
 | Nothing is saved until the viewer is a minute in (unless a progress row already exists) | Library.kt: save | same |
 | A film or episode is finished when at least 93 percent is played, or (for files over 10 minutes) less than 2 minutes remain | Library.kt: save | same |
-| Watching something again that was finished keeps it marked as seen; the checkmark stays and it does not return to Continue watching | Library.kt: keepsSeen | same |
+| Watching something again that was finished keeps its checkmark; after five minutes it is in Continue watching with its place, and at its end the next episode follows. A shorter look changes nothing | Library.kt: rewatching | same |
 | Finishing an episode adds the next episode to Continue watching (at 0) | Library.kt: queueNext | same |
 | After a catalog sync, a series you are caught up on gets its episode list re-checked (at most 40 series from the last 400 progress rows); a newer episode is added to Continue watching labelled "New season - S2" or "New episode - S2 E5" | Library.kt: refreshNextUp | same |
 | A series with an episode in progress is not re-checked for new ones; an old episode opened for a moment does not count as in progress | Library.kt: refreshNextUp | same |

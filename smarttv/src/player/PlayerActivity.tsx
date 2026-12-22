@@ -18,6 +18,7 @@ import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Ent
 import { backdrop, type Version } from '../data/Catalog'
 import { DownloadResult, SubtitleWanted, type SavedSubtitles } from '../data/OnlineSubtitles'
 import type { Segments } from '../data/SkipTimes'
+import { resumeMs } from '../data/Library'
 import { Copies, EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
 import { defaultLocale } from '../core/Language'
@@ -605,7 +606,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       ui.title.value = ti.name
       ui.subtitle.value = ti.year !== null ? String(ti.year) : null
       ui.plot.value = ti.lPlot ?? ti.dPlot ?? ti.pPlot
-      this.start(c.prefs.source.value.movie(this.streamId, this.container), restart || saved?.finished === true ? 0 : (saved?.positionMs ?? 0))
+      this.start(c.prefs.source.value.movie(this.streamId, this.container), restart || !saved ? 0 : resumeMs(saved))
       this.showVersions()
     } else {
       if ((await s.guard(c.catalog.episodes(key))).length === 0) await s.guard(c.catalog.detail(key, 0))
@@ -615,7 +616,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       if (wanted !== null) {
         const p = await s.guard(c.library.progress(ContentIds.of(wanted)))
         ep = wanted
-        pos = restart || p?.finished === true ? 0 : (p?.positionMs ?? 0)
+        pos = restart || !p ? 0 : resumeMs(p)
       } else {
         const point = await s.guard(c.library.resumePoint(key))
         if (point === null) return this.finish()
