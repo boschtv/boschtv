@@ -231,6 +231,7 @@ class PlayerActivity : ComponentActivity() {
      */
     private var inPlayer: EpisodeEntity? = null
     private var segmentsFor: String? = null
+    private val nextGuard = NextGuard()
     private var streamId: Long = 0
     private var container: String? = null
     private var retries = 0
@@ -365,7 +366,7 @@ class PlayerActivity : ComponentActivity() {
                 } else ui.error = Texts.get(R.string.play_failed)
             }
         })
-        setContent { BoschTheme { VodScreen(player, ui, ::toggle, ::restart, ::playNext, { scrub(it > 0, 0) }, { frameRate.view = it },
+        setContent { BoschTheme { VodScreen(player, ui, ::toggle, ::restart, ::nextPressed, { scrub(it > 0, 0) }, { frameRate.view = it },
             VodActions(::keepWatching, ::setSpeed)) { finish() } } }
         lifecycleScope.launch { load() }
         lifecycleScope.launch { sleepCheck = c.prefs.sleepCheck.first() }
@@ -384,6 +385,7 @@ class PlayerActivity : ComponentActivity() {
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) { save(); finishAffinity(); continue }
                 if (ui.stillWatching || ui.switching) continue
+                if (ui.playing) nextGuard.playing(android.os.SystemClock.elapsedRealtime())
                 ui.position = player.currentPosition.coerceAtLeast(0)
                 ui.duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
                 // A skip button is "fresh" for a few seconds from the moment its intro or recap begins.
@@ -398,7 +400,10 @@ class PlayerActivity : ComponentActivity() {
                 val ep = episode
                 if (ep != null && ui.duration > 0 && segmentsFor != ep.id) {
                     segmentsFor = ep.id
-                    launch { ui.segments = c.skips.forEpisode(ep.titleKey, ep.season, ep.number, ui.duration) }
+                    launch {
+                        val found = c.skips.forEpisode(ep.titleKey, ep.season, ep.number, ui.duration)
+                        if (episode?.id == ep.id) ui.segments = found   // not the next one's, when that came first
+                    }
                 }
                 if (ui.visible && !ui.panelOpen && ui.playing && !ui.scrubbing && System.currentTimeMillis() - ui.touched > 4500) { ui.visible = false; ui.seeking = false }
                 if (++tick % 20 == 0 && ui.playing) save()
@@ -954,9 +959,16 @@ class PlayerActivity : ComponentActivity() {
         playNext()
     }
 
+    /** "Next episode" pressed by the viewer. Pressed again while it is on its way, it does nothing more. */
+    private fun nextPressed() {
+        if (ui.error == null && nextGuard.holdsNext(android.os.SystemClock.elapsedRealtime())) return
+        playNext()
+    }
+
     private fun playNext() {
         val n = ui.next ?: return
         if (ui.switching) return
+        nextGuard.begin(android.os.SystemClock.elapsedRealtime())
         save(ended = true)
         ui.switching = true; ui.visible = false
         // Every film and episode starts at normal speed; the new file opens with the TV's own sound again.
@@ -1052,7 +1064,9 @@ class PlayerActivity : ComponentActivity() {
         val ep = inPlayer
         if (ep == null && episode != null) return   // still being looked up: there is no place to keep yet
         val dur = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        val pos = if (ended && dur > 0) dur else player.currentPosition
+        val at = player.currentPosition
+        val seen = ended || ep != null && ep.id == segmentsFor && seenToCredits(at, dur, ui.creditsAt)
+        val pos = if (seen && dur > 0) dur else at
         c.scope.launch {
             if (ep != null) c.library.saveEpisode(ep, pos, dur) else c.library.saveMovie(t, streamId, container, pos, dur)
         }
@@ -1118,6 +1132,10 @@ class PlayerActivity : ComponentActivity() {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) { finish(); return true }
             return super.dispatchKeyEvent(event)
         }
+        // Presses after "Next episode", while that one is on its way: none of them is for the new episode.
+        if (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (ui.error == null && nextGuard.holdsOk(android.os.SystemClock.elapsedRealtime())) return true
+        } else if (event.keyCode != KeyEvent.KEYCODE_MEDIA_NEXT) nextGuard.move()
         val wasVisible = ui.visible
         val floating = ui.floating   // as it was before this key
         ui.touched = System.currentTimeMillis()
@@ -1126,7 +1144,7 @@ class PlayerActivity : ComponentActivity() {
             val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER
             when {
                 ok && floating is Floating.Skip -> { player.seekTo(floating.to); ui.position = floating.to; return true }
-                ok && floating is Floating.Next && !ui.onKeep -> { playNext(); return true }
+                ok && floating is Floating.Next && !ui.onKeep -> { nextPressed(); return true }
                 event.keyCode == KeyEvent.KEYCODE_BACK && floating is Floating.Next -> { ui.stayInCredits = true; return true }
             }
         }
@@ -1143,7 +1161,7 @@ class PlayerActivity : ComponentActivity() {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { toggle(); return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { scrub(true, event.repeatCount); return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { scrub(false, event.repeatCount); return true }
-            KeyEvent.KEYCODE_MEDIA_NEXT -> { playNext(); return true }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> { if (event.repeatCount == 0) nextPressed(); return true }
             KeyEvent.KEYCODE_BACK -> when {
                 ui.tracksOpen -> { ui.tracksOpen = false; return true }
                 ui.speedOpen -> { ui.speedOpen = false; return true }

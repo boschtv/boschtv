@@ -596,6 +596,43 @@ describe('skip intro and next episode', () => {
     expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
   })
 
+  it('OK pressed many times on "Next episode" goes one episode on, and leaves the new one alone', async () => {
+    fake.segments = new Segments(null, null, 1_000_000)
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    engine.duration = 1_800_000
+    engine.currentPosition = 1_002_000
+    await vi.advanceTimersByTimeAsync(1000)
+    a.ui.visible.value = false
+    for (let i = 0; i < 8; i++) {
+      a.dispatchKeyEvent(key(Key.DPAD_CENTER))
+      a.dispatchKeyEvent(key(Key.MEDIA_NEXT))
+      await vi.advanceTimersByTimeAsync(250)
+    }
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
+    expect(engine.playWhenReady).toBe(true)
+    expect(fake.saved.some((it) => it.indexOf('episode e12') === 0)).toBe(false)
+    // It plays for a while: Next is a choice again.
+    read(engine)
+    engine.currentPosition = 5_000
+    await vi.advanceTimersByTimeAsync(3000)
+    a.dispatchKeyEvent(key(Key.MEDIA_NEXT))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e13'))
+  })
+
+  it('left while the credits roll, an episode is saved as seen', async () => {
+    fake.segments = new Segments(null, null, 1_600_000)
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    engine.duration = 1_800_000
+    engine.currentPosition = 1_602_000
+    await vi.advanceTimersByTimeAsync(1000)
+    a.finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved[fake.saved.length - 1]).toBe('episode e11 1800000/1800000')
+  })
+
   it('asks "Still watching?" before the third episode in a row that nobody touched the remote for', async () => {
     fake.episodes = [ep(1), ep(2), ep(3), ep(4), ep(5)]
     const a = await open({ key: series.key, episode: 'e11' })

@@ -100,6 +100,10 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
     var seasonPicked by remember(key) { mutableStateOf(false) }
     /** All seasons as a list, for a series with many of them. */
     var seasonList by remember(key) { mutableStateOf(false) }
+    /** The episode OK was held on: what can be done with it, on the right. */
+    var held by remember(key) { mutableStateOf<EpisodeEntity?>(null) }
+    var heldMenu by remember(key) { mutableStateOf(false) }
+    val heldTile = remember { FocusRequester() }
     val seasonTab = remember { FocusRequester() }
     // The year each season was first shown, where the provider says.
     val seasonYears = remember(episodes) { episodes.filter { it.airedYear > 0 }.groupBy { it.season }.mapValues { (_, l) -> l.minOf { it.airedYear } } }
@@ -363,8 +367,9 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                                     progress = frac, label = listOfNotNull(duration(e.durationSecs).ifBlank { null }, if (p?.finished == true) stringResource(R.string.watched) else null).joinToString(" · ").ifBlank { null },
                                     wideImage = e.image ?: backdrop)
                                 WideCard(card, { Playback.title(ctx, t.key, episodeId = e.id) },
-                                    Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier),
-                                    onFocus = { ring.pos = index }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
+                                    Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier)
+                                        .then(if (e.id == held?.id) Modifier.focusRequester(heldTile) else Modifier),
+                                    onFocus = { ring.pos = index }, onLongClick = { held = e; heldMenu = true }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
                             }
                         }
                     }
@@ -392,6 +397,11 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
             } } }
         }
         }
+        held?.takeIf { heldMenu }?.let { e ->
+            EpisodeMenu(e, progress[nl.boschtv.tv.data.db.ContentIds.of(e)]?.finished == true, { Playback.title(ctx, t.key, episodeId = e.id) },
+                // The panel lets the remote out only once it is gone: then the tile gets it back.
+                onDone = { heldMenu = false; scope.launch { delay(60); runCatching { heldTile.requestFocus() } } })
+        }
         if (seasonList) {
             val seasons = episodes.map { it.season }.distinct().sorted()
             val first = remember { FocusRequester() }
@@ -408,6 +418,24 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                         detail = listOfNotNull(seasonYears[s]?.toString(), androidx.compose.ui.res.pluralStringResource(R.plurals.n_episodes, n, n)).joinToString(" · "))
                 }
             }
+        }
+    }
+}
+
+/** Holding OK on an episode: play it, or set its checkmark by hand. The tile gets the remote back. */
+@Composable
+private fun EpisodeMenu(e: EpisodeEntity, watched: Boolean, onPlay: () -> Unit, onDone: () -> Unit) {
+    val c = rememberContainer()
+    val first = remember { FocusRequester() }
+    SidePanel("${e.number}. ${e.name}", onDone, subtitle = stringResource(R.string.season_n, e.season), first = first, icon = Sym.List) {
+        item("play") {
+            ChoiceRow(stringResource(R.string.play), false, { onDone(); onPlay() }, Modifier.focusRequester(first), icon = Sym.PlayArrow.vector(false), opens = true)
+        }
+        item("watched") {
+            ChoiceRow(stringResource(if (watched) R.string.mark_not_watched else R.string.mark_watched), false, {
+                c.scope.launch { if (watched) c.library.markNotWatched(e) else c.library.markWatched(e) }
+                onDone()
+            }, icon = (if (watched) Sym.Replay else Sym.Check).vector(false))
         }
     }
 }

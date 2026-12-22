@@ -47,6 +47,7 @@ import { SymIcon } from '../ui/Sym'
 import { t, Texts, versionNames, type StringKey } from '../ui/Texts'
 import { TIME_UNSET, language as trackLanguage, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
 import { VideoSurface } from './engine/VideoSurface'
+import { NextGuard, seenToCredits } from './EpisodeRules'
 import { LiveSession } from './LiveSession'
 import { Playback, clock, countAsWatching, keepScreenOnWhilePlaying } from './Playback'
 import { Replays } from './Replays'
@@ -266,6 +267,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    */
   private inPlayer: EpisodeEntity | null = null
   private segmentsFor: string | null = null
+  private readonly nextGuard = new NextGuard()
   private streamId = 0
   private container: string | null = null
   private retries = 0
@@ -369,7 +371,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         onToggle={() => this.toggle()}
         onPointer={() => this.pointerShows()}
         onRestart={() => this.restart()}
-        onNext={() => this.playNext()}
+        onNext={() => this.nextPressed()}
         onSeek={(it) => this.scrub(it > 0, 0)}
         actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s))}
         onClose={() => this.finish()}
@@ -401,6 +403,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           continue
         }
         if (ui.stillWatching.value || ui.switching.value) continue
+        if (ui.playing.value) this.nextGuard.playing(now())
         ui.position.value = Math.max(player.currentPosition, 0)
         const d = player.duration
         ui.duration.value = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
@@ -421,7 +424,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           this.segmentsFor = ep.id
           const length = ui.duration.value
           s.launch(async (inner) => {
-            ui.segments.value = await inner.guard(this.c.skips.forEpisode(ep.titleKey, ep.season, ep.number, length))
+            const found = await inner.guard(this.c.skips.forEpisode(ep.titleKey, ep.season, ep.number, length))
+            if (this.episode?.id === ep.id) ui.segments.value = found // not the next one's, when that came first
           })
         }
         if (ui.visible.value && !ui.panelOpen && ui.playing.value && !ui.scrubbing && Date.now() - ui.touched > 4500) {
@@ -1314,11 +1318,18 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.playNext()
   }
 
+  /** "Next episode" pressed by the viewer. Pressed again while it is on its way, it does nothing more. */
+  private nextPressed(): void {
+    if (this.ui.error.value === null && this.nextGuard.holdsNext(now())) return
+    this.playNext()
+  }
+
   private playNext(): void {
     const ui = this.ui
     const n = ui.next.value
     if (n === null) return
     if (ui.switching.value) return
+    this.nextGuard.begin(now())
     this.save(true)
     ui.switching.value = true
     ui.visible.value = false
@@ -1443,7 +1454,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const player = this.player
     const d = player.duration
     const dur = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
-    const pos = ended && dur > 0 ? dur : player.currentPosition
+    const at = player.currentPosition
+    const seen = ended || (ep !== null && ep.id === this.segmentsFor && seenToCredits(at, dur, this.ui.creditsAt))
+    const pos = seen && dur > 0 ? dur : at
     const c = this.c
     const streamId = this.streamId
     const container = this.container
@@ -1541,6 +1554,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       }
       return super.dispatchKeyEvent(event)
     }
+    // Presses after "Next episode", while that one is on its way: none of them is for the new episode.
+    if (key === Key.DPAD_CENTER) {
+      if (ui.error.value === null && this.nextGuard.holdsOk(now())) return true
+    } else if (key !== Key.MEDIA_NEXT) this.nextGuard.move()
     const wasVisible = ui.visible.value
     const floating = ui.floating // as it was before this key
     ui.touched = Date.now()
@@ -1554,7 +1571,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         return true
       }
       if (ok && floating instanceof FloatingNext && !ui.onKeep) {
-        this.playNext()
+        this.nextPressed()
         return true
       }
       if (key === Key.BACK && floating instanceof FloatingNext) {
@@ -1584,7 +1601,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         this.scrub(false, event.repeatCount)
         return true
       case Key.MEDIA_NEXT:
-        this.playNext()
+        if (event.repeatCount === 0) this.nextPressed()
         return true
       case Key.BACK:
         if (ui.tracksOpen.value) {
