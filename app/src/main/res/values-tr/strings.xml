@@ -72,6 +72,8 @@
     <string name="in_my_list">Listemde</string>
     <string name="season_n">%1$d. Sezon</string>
     <string name="watched">izlendi</string>
+    <string name="mark_watched">İzlendi olarak işaretle</string>
+    <string name="mark_not_watched">İzlenmedi olarak işaretle</string>
     <string name="more_like_this">Benzerleri</string>
     <string name="version_english">İngilizce ses</string>
     <string name="version_dubbed">Dublajlı</string>

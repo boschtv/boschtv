@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
@@ -87,6 +89,8 @@ class Taste(
 class Library(private val user: UserDatabase, private val channels: ChannelDao, private val catalog: Catalog, private val profiles: Profiles) {
     private val dao get() = user.library()
     val version = MutableStateFlow(0)
+    /** Progress is read and then written: one at a time, or a late save would undo the checkmark of the one before it. */
+    private val writing = Mutex()
 
     /** Everything read or written here is the active profile's. */
     private suspend fun pid() = profiles.id()
@@ -119,26 +123,59 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
      * does not say): then the length saved before, or the catalog's, is kept. Saving 0 would empty the
      * "Continue watching" bar and its time left.
      */
-    private suspend fun save(p: ProgressEntity, episode: EpisodeEntity? = null, knownMs: Long = 0) = withContext(Dispatchers.IO) {
+    private suspend fun save(p: ProgressEntity, episode: EpisodeEntity? = null, knownMs: Long = 0) = write {
         val before = dao.progress(p.profileId, p.contentId)
         val dur = p.durationMs.takeIf { it > 0 } ?: before?.durationMs?.takeIf { it > 0 } ?: knownMs.coerceAtLeast(0)
         // Under a minute in: not worth a "Continue watching" tile yet.
-        if (p.positionMs < 60_000 && before == null) return@withContext
+        if (p.positionMs < 60_000 && before == null) return@write
         val finished = dur > 0 && (p.positionMs >= dur * 0.93 || dur - p.positionMs < 120_000 && dur > 600_000)
         // Watching something again that was already seen keeps it seen: the checkmark stays, it does not
         // come back in "Continue watching", and where the series goes on next is still decided by it.
-        if (keepsSeen(before?.finished, finished)) return@withContext
+        if (keepsSeen(before?.finished, finished)) return@write
         dao.saveProgress(p.copy(durationMs = dur, finished = finished, updatedAt = System.currentTimeMillis()))
         if (finished && episode != null) queueNext(p.profileId, episode)
         changed()
     }
 
-    /** Finishing an episode puts the next one in "Continue watching". */
+    private suspend fun write(block: suspend () -> Unit) = withContext(Dispatchers.IO) { writing.withLock { block() } }
+
+    /**
+     * Finishing an episode puts the next one in "Continue watching": from the start, or where it was left
+     * when it was already begun. One seen before stays seen.
+     */
     private suspend fun queueNext(profile: Long, finished: EpisodeEntity) {
         val next = nextEpisode(finished.titleKey, finished.id) ?: return
-        if (dao.progress(profile, ContentIds.of(next)) == null) {
-            dao.saveProgress(episodeRow(profile, next, 0, next.durationSecs * 1000).copy(updatedAt = System.currentTimeMillis()))
-        }
+        val before = dao.progress(profile, ContentIds.of(next))
+        if (before?.finished == true) return
+        dao.saveProgress((before ?: episodeRow(profile, next, 0, next.durationSecs * 1000)).copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    /**
+     * Ticks an episode off without playing it. The furthest one moves the series on to the episode after it;
+     * an earlier one only gets its checkmark, and where the viewer is stays as it was.
+     */
+    suspend fun markWatched(e: EpisodeEntity) = write {
+        val profile = pid()
+        val rows = dao.progressOf(profile, e.titleKey)
+        val before = rows.firstOrNull { it.contentId == ContentIds.of(e) }
+        if (before?.finished == true) return@write
+        val now = System.currentTimeMillis()
+        val later = rows.filter { it.at > episodeAt(e.season, e.number) && (it.finished || it.positionMs > 0) }
+        val dur = before?.durationMs?.takeIf { it > 0 } ?: (e.durationSecs * 1000)
+        dao.saveProgress((before ?: episodeRow(profile, e, 0, 0)).copy(
+            positionMs = dur, durationMs = dur, finished = true,
+            updatedAt = later.minOfOrNull { it.updatedAt }?.coerceAtMost(before?.updatedAt ?: now) ?: now,
+        ))
+        if (later.isEmpty()) queueNext(profile, e)
+        changed()
+    }
+
+    /** Takes the checkmark off: the episode is to be watched again, from its start. */
+    suspend fun markNotWatched(e: EpisodeEntity) = write {
+        val before = dao.progress(pid(), ContentIds.of(e)) ?: return@write
+        if (!before.finished) return@write
+        dao.saveProgress(before.copy(positionMs = 0, finished = false))
+        changed()
     }
 
     /**
@@ -157,7 +194,8 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
 
     /**
      * After a catalog refresh: every series we are fully caught up on gets its episode list re-checked,
-     * so a newly released episode shows up in "Continue watching" by itself. Done for every profile.
+     * so a newly released episode shows up in "Continue watching" by itself, also when an older episode was
+     * opened again since. Done for every profile.
      */
     suspend fun refreshNextUp() = withContext(Dispatchers.IO) {
         catalog.refreshWhatsNew()
@@ -169,25 +207,28 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     private suspend fun refreshNextUp(profile: Long): Boolean {
         val bySeries = dao.recentProgress(profile, 400).filter { it.isEpisode }.groupBy { it.titleKey }
         var added = false
-        for ((key, rows) in bySeries.entries.take(40)) {
-            if (rows.any { !it.finished }) continue
-            val last = rows.maxByOrNull { (it.season ?: 0) * 10_000 + (it.number ?: 0) } ?: continue
+        for (key in bySeries.keys.take(40)) {
+            val rows = dao.progressOf(profile, key)
+            val last = furthestSeen(rows) ?: continue
+            if (rows.any { !it.finished && it.at > last.at }) continue
             catalog.detail(key, maxAgeMs = 3600_000L) ?: continue
             val eps = catalog.episodes(key)
-            val next = eps.firstOrNull { it.season * 10_000 + it.number > (last.season ?: 0) * 10_000 + (last.number ?: 0) } ?: continue
-            if (dao.progress(profile, ContentIds.of(next)) != null) continue
-            dao.saveProgress(episodeRow(profile, next, 0, next.durationSecs * 1000).copy(
-                label = if (next.season > (last.season ?: 0)) nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_season_n, next.season)
-                    else nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_episode, next.season, next.number), updatedAt = System.currentTimeMillis(),
-            ))
-            added = true
+            val next = eps.firstOrNull { episodeAt(it.season, it.number) > last.at } ?: continue
+            write {
+                if (dao.progress(profile, ContentIds.of(next)) != null) return@write
+                dao.saveProgress(episodeRow(profile, next, 0, next.durationSecs * 1000).copy(
+                    label = if (next.season > (last.season ?: 0)) nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_season_n, next.season)
+                        else nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_episode, next.season, next.number), updatedAt = System.currentTimeMillis(),
+                ))
+                added = true
+            }
         }
         return added
     }
 
-    /** One tile per title: the most recent unfinished film or episode. */
+    /** One tile per title: the film, or the episode of a series, the viewer is in the middle of ([inProgress]). */
     suspend fun continueWatching(): List<Card> = withContext(Dispatchers.IO) {
-        val rows = shown(dao.recentProgress(pid(), 300).filter { !it.finished }).distinctBy { it.titleKey }.take(30)
+        val rows = current(30)
         val cards = catalog.byKeys(rows.map { it.titleKey })
         // An episode shows its own still, as in the episode list: the one stored now, which TMDB may have
         // filled in after the tile was made (the "next episode" tile is made before its still is known).
@@ -209,17 +250,28 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     }
 
     suspend fun rawContinue(limit: Int): List<ProgressEntity> = withContext(Dispatchers.IO) {
-        shown(dao.recentProgress(pid(), 300).filter { !it.finished }).distinctBy { it.titleKey }.take(limit)
+        current(limit)
     }
 
-    /** Where "Play" on a series should start: the unfinished episode, else the one after the last watched. */
+    private suspend fun current(limit: Int): List<ProgressEntity> {
+        val profile = pid()
+        val rows = dao.recentProgress(profile, 300).filter { !it.finished }.map { it.titleKey }.distinct()
+            .mapNotNull { inProgress(dao.progressOf(profile, it)) }
+        return shown(rows).sortedByDescending { it.updatedAt }.take(limit)
+    }
+
+    /**
+     * Where "Play" on a series should start: the episode in progress, else the one after the furthest seen.
+     * All seen: the one after the last watched, for who is watching it all again.
+     */
     suspend fun resumePoint(titleKey: String): Pair<EpisodeEntity, Long>? = withContext(Dispatchers.IO) {
         val eps = catalog.episodes(titleKey)
         if (eps.isEmpty()) return@withContext null
-        val rows = dao.progressOf(pid(), titleKey).sortedByDescending { it.updatedAt }
+        val rows = dao.progressOf(pid(), titleKey)
         // The history knows an episode by season and number; which video that is comes from the current catalog.
-        val current = rows.firstOrNull { !it.finished }
-        val lastDone = rows.firstOrNull { it.finished }
+        val current = inProgress(rows)
+        val lastDone = furthestSeen(rows)?.takeIf { far -> eps.any { episodeAt(it.season, it.number) > far.at } }
+            ?: rows.filter { it.finished }.maxByOrNull { it.updatedAt }
         resumeEpisode(eps, current?.season, current?.number, lastDone?.season, lastDone?.number)
             .let { (e, isCurrent) -> e to if (isCurrent) current!!.positionMs else 0L }
     }
@@ -235,7 +287,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
     private suspend fun shown(rows: List<ProgressEntity>): List<ProgressEntity> =
         freshInContinue(shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at }), System.currentTimeMillis())
-    suspend fun clearHistory() = withContext(Dispatchers.IO) { dao.clearAllProgress(pid()); dao.clearHidden(pid()); changed() }
+    suspend fun clearHistory() = write { dao.clearAllProgress(pid()); dao.clearHidden(pid()); changed() }
 
     suspend fun inList(key: String) = withContext(Dispatchers.IO) { dao.inList(pid(), key) }
     suspend fun toggleList(key: String): Boolean = withContext(Dispatchers.IO) {
@@ -397,7 +449,7 @@ internal fun matchFavorites(
  * series: the first episode after that point is taken instead.
  */
 internal fun resumeEpisode(eps: List<EpisodeEntity>, season: Int?, number: Int?, doneSeason: Int?, doneNumber: Int?): Pair<EpisodeEntity, Boolean> {
-    fun EpisodeEntity.at() = this.season.toLong() * 100_000 + this.number
+    fun EpisodeEntity.at() = episodeAt(this.season, this.number)
     if (season != null && number != null) {
         eps.firstOrNull { it.season == season && it.number == number }?.let { return it to true }
         eps.firstOrNull { it.at() > season.toLong() * 100_000 + number }?.let { return it to false }
@@ -408,15 +460,50 @@ internal fun resumeEpisode(eps: List<EpisodeEntity>, season: Int?, number: Int?,
     return eps.first() to false
 }
 
+/** An episode's place in the order of its series. */
+internal fun episodeAt(season: Int, number: Int): Long = season * 100_000L + number
+private val ProgressEntity.at: Long get() = episodeAt(season ?: 0, number ?: 0)
+
+/** Of the [rows] of one series: the episode furthest in it that was seen to the end. */
+internal fun furthestSeen(rows: List<ProgressEntity>): ProgressEntity? = rows.filter { it.finished }.maxByOrNull { it.at }
+
+/** Opened, but left before a quarter of it was seen (ten minutes, when its length is not known). */
+private fun glimpsed(p: ProgressEntity): Boolean =
+    p.positionMs > 0 && p.positionMs < if (p.durationMs > 0) p.durationMs / 4 else 600_000L
+
+/**
+ * What the viewer is in the middle of, from all the [rows] of one title; null when that is nothing.
+ *
+ * A series goes on after the furthest episode seen. An episode from before that point counts only when it was
+ * watched since, and for more than a look: opening an old episode for a moment does not move the viewer back
+ * there. Watching on from there does, as then the episode before it was seen since as well.
+ */
+internal fun inProgress(rows: List<ProgressEntity>): ProgressEntity? {
+    val far = furthestSeen(rows)
+    fun ahead(p: ProgressEntity) = far == null || p.at > far.at
+    val open = rows.filter { !it.finished && (ahead(it) || it.updatedAt > far!!.updatedAt) }
+    fun meant(p: ProgressEntity): Boolean {
+        if (!glimpsed(p)) return true
+        val previous = rows.filter { it.at < p.at }.maxByOrNull { it.at } ?: return false
+        return previous.finished && previous.updatedAt >= far!!.updatedAt
+    }
+    val latest = open.filter { meant(it) }.maxByOrNull { it.updatedAt }
+        ?: open.filter { ahead(it) }.maxByOrNull { it.updatedAt }
+        ?: return null
+    // Several still to begin (checkmarks taken off by hand): the first of them.
+    if (latest.positionMs > 0 || !ahead(latest)) return latest
+    return open.filter { it.positionMs == 0L && ahead(it) }.minByOrNull { it.at } ?: latest
+}
+
 /** A rewatch that has not reached the end again leaves an episode or film marked as seen. */
 internal fun keepsSeen(wasFinished: Boolean?, nowFinished: Boolean): Boolean = wasFinished == true && !nowFinished
 
-/** [rows] without the titles in [hidden] (title → when it was taken out), unless watched again after that. */
 /** Untouched for three months: no longer something you are in the middle of. */
 internal const val CONTINUE_MAX_AGE_MS = 90L * 24 * 3600 * 1000
 
 internal fun freshInContinue(rows: List<ProgressEntity>, now: Long): List<ProgressEntity> =
     rows.filter { now - it.updatedAt < CONTINUE_MAX_AGE_MS }
 
+/** [rows] without the titles in [hidden] (title → when it was taken out), unless watched again after that. */
 internal fun shownInContinue(rows: List<ProgressEntity>, hidden: Map<String, Long>): List<ProgressEntity> =
     if (hidden.isEmpty()) rows else rows.filter { p -> hidden[p.titleKey]?.let { p.updatedAt > it } ?: true }

@@ -57,6 +57,7 @@ import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.TitleQuery
+import nl.boschtv.tv.data.inProgress
 import nl.boschtv.tv.data.kindLabel
 
 @Immutable
@@ -319,7 +320,7 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
         delay(2500)
         // Something this profile is in the middle of: show where they are, not the first episode.
         // Only the real player saves progress, so watching a preview never moves that spot.
-        val resume = runCatching { c.library.progressOf(key).filter { !it.finished }.maxByOrNull { it.updatedAt } }.getOrNull()
+        val resume = runCatching { inProgress(c.library.progressOf(key)) }.getOrNull()
         val resumeUrl = resume?.let { runCatching { c.catalog.resumeUrl(it) }.getOrNull() }
         startMs = if (resumeUrl != null && resume.positionMs > 0) (resume.positionMs - 3_000).coerceAtLeast(0) else INTRO_SKIP_MS
         // The screen can be left while the lines above wait (Home button, another app): starting now

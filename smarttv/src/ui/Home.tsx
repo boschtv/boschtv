@@ -8,7 +8,7 @@ import { Flags, Genre, Service } from '../core/Taxonomy'
 import type { Card, TitleQuery } from '../data/Catalog'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
-import { kindLabel } from '../data/Library'
+import { inProgress, kindLabel } from '../data/Library'
 import type { HomeRow } from '../data/Recommender'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
@@ -491,7 +491,7 @@ function Preview(p: { card: Card | null; sound: boolean; className: string }): J
       await s.delay(2500)
       // Something this profile is in the middle of: show where they are, not the first episode.
       // Only the real player saves progress, so watching a preview never moves that spot.
-      const resume = await s.guard(orNull(async () => latestOf((await c.library.progressOf(key)).filter((x) => !x.finished))))
+      const resume = await s.guard(orNull(async () => inProgress(await c.library.progressOf(key))))
       const resumeUrl = resume != null ? await s.guard(orNull(() => c.catalog.resumeUrl(resume))) : null
       startMs.current = resumeUrl != null && resume != null && resume.positionMs > 0 ? Math.max(resume.positionMs - 3_000, 0) : INTRO_SKIP_MS
       // The screen can be left while the lines above wait (Home button, another app): starting now
@@ -586,13 +586,6 @@ function PreviewPlayer(p: { stream: string; startMs: number; sound: boolean; hol
       <VideoSurface engine={player} mode="zoom" className={css.fill} style={extra !== 1 ? { transform: 'scale(' + extra + ')' } : undefined} />
     </div>
   )
-}
-
-/** `maxByOrNull { it.updatedAt }`: the first one with the latest time. */
-function latestOf<T extends { updatedAt: number }>(list: readonly T[]): T | null {
-  let best: T | null = null
-  for (const x of list) if (best == null || x.updatedAt > best.updatedAt) best = x
-  return best
 }
 
 /** A small copy of the frame on screen, or null when the TV or the server does not let a page read it. */

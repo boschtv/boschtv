@@ -97,6 +97,10 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
   const seasonPicked = useRef(false)
   /** All seasons as a list, for a series with many of them. */
   const [seasonList, setSeasonList] = useState(false)
+  /** The episode OK was held on: what can be done with it, on the right. */
+  const [held, setHeld] = useState<EpisodeEntity | null>(null)
+  const [heldMenu, setHeldMenu] = useState(false)
+  const heldTile = useFocusRequester()
   const seasonTab = useFocusRequester()
   // The year each season was first shown, where the provider says.
   const seasonYears = useMemo(() => {
@@ -351,6 +355,12 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           fresh={fresh}
           backdrop={backdrop}
           episodeFocus={episodeFocus}
+          held={held}
+          heldTile={heldTile}
+          onHold={(e) => {
+            setHeld(e)
+            setHeldMenu(true)
+          }}
         />
       ),
     })
@@ -472,6 +482,18 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           </WithPivot>
         </div>
       </div>
+      {held && heldMenu ? (
+        <EpisodeMenu
+          e={held}
+          watched={progress.get(ContentIds.of(held))?.finished === true}
+          onPlay={() => Playback.title(t0.key, held.id)}
+          // The panel lets the remote out only once it is gone: then the tile gets it back.
+          onDone={() => {
+            setHeldMenu(false)
+            setTimeout(() => heldTile.requestFocus(), 60)
+          }}
+        />
+      ) : null}
       {seasonList ? (
         <SeasonList seasons={seasons} season={season} episodes={episodes} seasonYears={seasonYears} onDone={() => setSeasonList(false)} onPick={(s) => { setSeason(s); seasonPicked.current = true; setSeasonList(false) }} />
       ) : null}
@@ -628,6 +650,39 @@ function SeasonList(p: {
   )
 }
 
+// ---- one episode ---------------------------------------------------------------------------------
+
+/** Holding OK on an episode: play it, or set its checkmark by hand. The tile gets the remote back. */
+function EpisodeMenu(p: { e: EpisodeEntity; watched: boolean; onPlay: () => void; onDone: () => void }): JSX.Element {
+  const { e, watched } = p
+  const c = useContainer()
+  const first = useFocusRequester()
+  return (
+    <SidePanel title={e.number + '. ' + e.name} onDone={p.onDone} subtitle={t('season_n', e.season)} first={first} icon="List">
+      <ChoiceRow
+        text={t('play')}
+        selected={false}
+        onClick={() => {
+          p.onDone()
+          p.onPlay()
+        }}
+        focus={{ requester: first }}
+        icon="PlayArrow"
+        opens
+      />
+      <ChoiceRow
+        text={t(watched ? 'mark_not_watched' : 'mark_watched')}
+        selected={false}
+        onClick={() => {
+          c.scope.launch(() => (watched ? c.library.markNotWatched(e) : c.library.markWatched(e)))
+          p.onDone()
+        }}
+        icon={watched ? 'Replay' : 'Check'}
+      />
+    </SidePanel>
+  )
+}
+
 // ---- the episodes --------------------------------------------------------------------------------
 
 /** The episodes of the season in a row under one fixed ring, as the rows of the home screen: they slide under it. */
@@ -641,6 +696,9 @@ function EpisodesRow(p: {
   fresh: ReadonlySet<string>
   backdrop: string | null
   episodeFocus: FocusRequester
+  held: EpisodeEntity | null
+  heldTile: FocusRequester
+  onHold: (e: EpisodeEntity) => void
 }): JSX.Element {
   const c = useContainer()
   void c
@@ -681,10 +739,12 @@ function EpisodesRow(p: {
     )
     const requesters: FocusRequester[] = [ring.requesterFor(index)]
     if (e.id === current) requesters.push(p.episodeFocus)
+    if (e.id === p.held?.id) requesters.push(p.heldTile)
     return (
       <WideCard
         card={card}
         onClick={() => Playback.title(p.titleKey, e.id)}
+        onLongClick={() => p.onHold(e)}
         focus={railEdge(index, count, { requester: requesters })}
         description={e.plot}
         framed

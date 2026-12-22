@@ -14,6 +14,7 @@ is what keeps two codebases maintainable: same structure, same names, shared res
 | `data/Catalog.kt`, `data/db/Daos.kt`, `data/xtream/Xtream.kt`, `data/sport/…` | `src/data/Catalog.ts`, `src/data/db/Daos.ts`, … |
 | `ui/Home.kt` | `src/ui/Home.tsx` + `src/ui/Home.module.css` |
 | `player/PlayerActivity.kt` | `src/player/PlayerActivity.tsx` |
+| `player/EpisodeRules.kt` | `src/player/EpisodeRules.ts` |
 | `App.kt` (`AppContainer`) | `src/App.ts` |
 | tests in `app/src/test/…/FooTest.kt` | `src/…/Foo.test.ts` next to the code |
 

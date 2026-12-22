@@ -169,19 +169,19 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 ### Continue watching, progress and history rules
 | Feature | Where | Port |
 | --- | --- | --- |
-| Continue watching has one tile per title: the most recent unfinished film or episode, at most 30, newest first | Library.kt: continueWatching | same |
+| Continue watching has one tile per title: the film or the episode in progress, at most 30, newest first. An episode from before the furthest one seen only counts when a quarter of it was watched, or the one before it was finished just before | Library.kt: continueWatching | same |
 | Nothing is saved until the viewer is a minute in (unless a progress row already exists) | Library.kt: save | same |
 | A film or episode is finished when at least 93 percent is played, or (for files over 10 minutes) less than 2 minutes remain | Library.kt: save | same |
 | Watching something again that was finished keeps it marked as seen; the checkmark stays and it does not return to Continue watching | Library.kt: keepsSeen | same |
 | Finishing an episode adds the next episode to Continue watching (at 0) | Library.kt: queueNext | same |
 | After a catalog sync, a series you are caught up on gets its episode list re-checked (at most 40 series from the last 400 progress rows); a newer episode is added to Continue watching labelled "New season - S2" or "New episode - S2 E5" | Library.kt: refreshNextUp | same |
-| A series with any unfinished episode in history is not re-checked for new ones | Library.kt: refreshNextUp | same |
+| A series with an episode in progress is not re-checked for new ones; an old episode opened for a moment does not count as in progress | Library.kt: refreshNextUp | same |
 | The tile's label is the episode line "S2 · E4 · name" (or the "new" label above), else "<time> left" rounded down to whole minutes | Library.kt: continueWatching, episodeRow, remaining | same |
 | The tile's progress bar is position over duration (0 to 1); a still of the episode (from the episode list), else the progress row's image, else the title's backdrop is the wide picture | Library.kt: continueWatching | same |
 | An unknown length keeps the length saved earlier or the catalog's, so the bar does not empty while a player is still loading | Library.kt: save | same |
 | Titles not touched for 90 days leave Continue watching | Library.kt: CONTINUE_MAX_AGE_MS | same |
 | Hiding a title from Continue watching removes it from that row only; watching it again later (updated after the hide time) brings it back; history and resume point are kept | Library.kt: removeFromContinue, shownInContinue | same |
-| Play on a series resumes the unfinished episode at its position, else the episode after the last finished one, else episode 1; if the saved episode no longer exists the first episode after it is taken | Library.kt: resumePoint, resumeEpisode | same |
+| Play on a series resumes the episode in progress at its position, else the episode after the furthest finished one, else episode 1; if the saved episode no longer exists the first episode after it is taken | Library.kt: resumePoint, resumeEpisode | same |
 | A film resumes on the version the viewer chose, if the provider still has it, else the title's own file | Catalog.kt: resumeUrl | same |
 | A countdown "episodes left in season" only counts when the season has at least 3 episodes | Library.kt: leftInSeason | same |
 | History, My List, thumbs and favourites belong to the active profile; clearing history also clears the hidden list | Library.kt | storage |

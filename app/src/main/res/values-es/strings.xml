@@ -72,6 +72,8 @@
     <string name="in_my_list">En Mi lista</string>
     <string name="season_n">Temporada %1$d</string>
     <string name="watched">visto</string>
+    <string name="mark_watched">Marcar como visto</string>
+    <string name="mark_not_watched">Marcar como no visto</string>
     <string name="more_like_this">Más títulos similares</string>
     <string name="version_english">Audio en inglés</string>
     <string name="version_dubbed">Doblada</string>
