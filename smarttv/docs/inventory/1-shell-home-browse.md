@@ -182,7 +182,7 @@
 | Wide tile (Continue watching): 236 x 133 dp picture, title underneath (one line), then "New · <label>" line in muted text (the "New" word in light blue semi-bold), episode description up to 3 lines when given | Components.kt: WideCard, WIDE_W/H | same |
 | Wide tile picture is the wide image, else backdrop, else poster (w500) | Components.kt: WideCard | same |
 | Progress bar on a wide tile: 4 dp round bar floating 10 dp from the sides and 9 dp from the bottom on a black gradient (44 dp, up to 70% black); track 35% white, fill near-white, minimum shown 3%; no bar when not started | Components.kt: WideCard (progress) | same |
-| A finished tile (progress 100%): the picture is dimmed (35% black) and a solid blue circle with a white tick (28 dp) sits top-right, with a dark rim | Components.kt: WideCard | same |
+| A finished tile (progress 100%): the picture is dimmed (35% black) and a solid blue circle with a white tick (28 dp) sits top-right, with a dark rim. A seen episode that is being watched again keeps the tick, next to its bar and without the dimming | Components.kt: WideCard | same |
 | Top 10 tile: a huge rank numeral (132 sp, 800 weight; 92 sp and tighter for 10) stands behind the left edge of the poster, bright white at the top fading out towards the bottom; the poster covers the numeral's right edge; tile is 118 + 64 dp wide | Components.kt: RankNumeral, RANK_INSET, RANK_W | same |
 | Rank numeral is the position in the list (1 to 10) | Components.kt: CardRow (RankNumeral(i + 1)) | same |
 | In ranked rows the ring goes round the poster only (not the numeral) | Components.kt: RingRow (inset) | same |

@@ -1,12 +1,12 @@
-// Ported from ContinueHideTest.kt and the parts of UserDataTest.kt that test Library.kt (keepsSeen,
-// matchFavorites, resumeEpisode). The tests after those are new: Kotlin has none for the history, My List,
+// Ported from ContinueHideTest.kt and the parts of UserDataTest.kt that test Library.kt
+// (matchFavorites, resumeEpisode). The tests after those are new: Kotlin has none for the history, My List,
 // favourites, taste, and the HashMap order that [javaHashOrder] copies (the answers come from a real JVM).
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { EpisodeEntity, type ChannelEntity } from './db/Entities'
 import type { FavoriteEntity, ProgressEntity } from './db/UserDatabase'
 import {
-  CONTINUE_MAX_AGE_MS, freshInContinue, javaHashOrder, keepsSeen, matchFavorites, resumeEpisode, shownInContinue,
+  CONTINUE_MAX_AGE_MS, freshInContinue, javaHashOrder, matchFavorites, resumeEpisode, shownInContinue,
 } from './Library'
 
 const row = (key: string, at: number): ProgressEntity => ({
@@ -41,13 +41,6 @@ const channel = (id: number, name: string, epg: string | null, sort: number): Ch
   ({ id, name, search: name.toLowerCase(), logo: null, groupId: 'g', epgId: epg, num: sort, sort, archive: false, gen: 0 }) as ChannelEntity
 
 describe('UserDataTest (library parts)', () => {
-  it('rewatchingKeepsTheCheckmark', () => {
-    expect(keepsSeen(true, false)).toBe(true) // seen, started again: stays seen
-    expect(keepsSeen(true, true)).toBe(false)
-    expect(keepsSeen(false, false)).toBe(false) // ordinary progress is saved
-    expect(keepsSeen(null, false)).toBe(false)
-  })
-
   it('favouritesFollowTheChannelName', () => {
     const fav = (channel: string, epgId: string | null, addedAt: number): FavoriteEntity => ({ profileId: 1, channel, epgId, addedAt })
     const npo = fav('npo 1 hd', 'NPO1.nl', 10)

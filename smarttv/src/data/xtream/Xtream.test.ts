@@ -12,7 +12,7 @@ beforeAll(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 /** A fake provider: [answer] gets the address and returns the body in pieces, or a status. */
-function provider(answer: (url: URL) => { status?: number; pieces: string[] }) {
+function provider(answer: (url: URL) => { status?: number; pieces: string[]; broken?: boolean }) {
   const asked: string[] = []
   vi.stubGlobal('fetch', async (u: string) => {
     asked.push(u)
@@ -21,7 +21,10 @@ function provider(answer: (url: URL) => { status?: number; pieces: string[] }) {
     const body = new ReadableStream<Uint8Array>({
       start(c) {
         a.pieces.forEach((p) => c.enqueue(enc.encode(p)))
-        c.close()
+        if (!a.broken) c.close()
+      },
+      pull(c) {
+        if (a.broken && c.desiredSize === 1) c.error(new TypeError('network error'))
       },
     })
     return new Response(body, { status: a.status ?? 200 })
@@ -194,12 +197,16 @@ describe('XtreamClient', () => {
     expect(got).toEqual([7, 8])
   })
 
-  it('treats an empty or cut-off list as what it has, not as a failure', async () => {
+  it('an empty answer gives nothing; a list that stops halfway is an error, not a shorter list', async () => {
     const got: string[] = []
-    await provider(() => ({ pieces: ['[{"a":"1"},{"a":"2"},{"a":'] })).client.forEach(src, 'x', (o) => void got.push(o.str('a')!))
-    expect(got).toEqual(['1', '2'])
-    await provider(() => ({ pieces: [''] })).client.forEach(src, 'x', () => void got.push('never'))
-    expect(got).toEqual(['1', '2'])
+    expect(await provider(() => ({ pieces: [''] })).client.forEach(src, 'x', () => void got.push('never'))).toBe(0)
+    expect(await provider(() => ({ pieces: ['[{"a":"1"},{"a":"2"}]'] })).client.forEach(src, 'x', () => undefined)).toBe(2)
+    for (const cut of ['[{"a":"1"},{"a":"2"},{"a":', '[{"a":"1"},{"a":"2"}', '[{"a":"1"},'])
+      await expect(provider(() => ({ pieces: [cut] })).client.forEach(src, 'x', (o) => void got.push(o.str('a')!))).rejects.toThrow('incomplete list')
+    expect(got).toEqual(['1', '2', '1', '2', '1'])
+    const dropped = provider(() => ({ pieces: ['[{"a":"3"},{"a":'], broken: true })).client
+    await expect(dropped.forEach(src, 'x', (o) => void got.push(o.str('a')!))).rejects.toThrow('incomplete list')
+    expect(got[5]).toBe('3')
   })
 
   it('gives the screen a turn on a long list and can be cancelled', async () => {

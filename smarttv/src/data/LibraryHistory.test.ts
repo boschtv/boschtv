@@ -100,6 +100,31 @@ describe('Library progress', () => {
     expect(p.positionMs).toBe(2_350_000)
   })
 
+  it('goes on with a seen episode that is watched again, and keeps every checkmark', async () => {
+    const eps = [ep(1, 1), ep(1, 2), ep(1, 3), ep(1, 4)]
+    const { lib } = await setup(eps, [card('s:t1', KIND_SERIES, Genre.DRAMA.bit)])
+    for (const e of eps.slice(0, 3)) {
+      await lib.saveEpisode(e, 100_000, 2_400_000)
+      await lib.saveEpisode(e, 2_350_000, 2_400_000)
+    }
+    const now = async () => {
+      await new Promise((r) => setTimeout(r, 2))
+      return (await lib.rawContinue(9)).map((p) => [p.number, p.positionMs])
+    }
+    expect(await now()).toEqual([[4, 0]])
+    // Episodes 2 and 3 went by unseen: back to 2.
+    await lib.saveEpisode(eps[1], 400_000, 2_400_000)
+    expect(await now()).toEqual([[2, 400_000]])
+    expect(await lib.resumePoint('s:t1')).toEqual([eps[1], 400_000])
+    await lib.saveEpisode(eps[1], 2_350_000, 2_400_000)
+    expect(await now()).toEqual([[3, 0]])
+    await lib.saveEpisode(eps[2], 70_000, 2_400_000)
+    expect(await now()).toEqual([[3, 70_000]])
+    await lib.saveEpisode(eps[2], 2_350_000, 2_400_000)
+    expect(await now()).toEqual([[4, 0]])
+    expect((await lib.progressOf('s:t1')).filter((p) => p.finished).map((p) => p.number).sort()).toEqual([1, 2, 3])
+  })
+
   it('saves a film under its own name, with the backdrop it has', async () => {
     const { lib } = await setup()
     await lib.saveMovie(title('m:t9', 6000), 77, 'mkv', 600_000, 0)

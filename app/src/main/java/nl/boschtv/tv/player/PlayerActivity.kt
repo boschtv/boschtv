@@ -79,6 +79,7 @@ import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.TitleEntity
+import nl.boschtv.tv.data.resumeMs
 import nl.boschtv.tv.ui.BoschTheme
 import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.ChoiceRow
@@ -439,14 +440,14 @@ class PlayerActivity : ComponentActivity() {
             autoSharp = sharp != null && streamId == sharp.streamId && stored == null && intent.getLongExtra(Playback.STREAM, 0) == 0L && savedStream == null
             checkSubs = autoSharp; unproven = autoSharp
             ui.title = t.name; ui.subtitle = t.year?.toString(); ui.plot = t.lPlot ?: t.dPlot ?: t.pPlot
-            start(c.prefs.source().movie(streamId, container), if (restart || saved?.finished == true) 0 else saved?.positionMs ?: 0)
+            start(c.prefs.source().movie(streamId, container), if (restart) 0 else saved?.resumeMs ?: 0)
             showVersions()
         } else {
             if (c.catalog.episodes(key).isEmpty()) c.catalog.detail(key, maxAgeMs = 0)
             val wanted = intent.getStringExtra(Playback.EPISODE)?.let { c.catalog.episode(it) }
             val (ep, pos) = if (wanted != null) {
                 val p = c.library.progress(ContentIds.of(wanted))
-                wanted to if (restart || p?.finished == true) 0L else p?.positionMs ?: 0L
+                wanted to if (restart) 0L else p?.resumeMs ?: 0L
             } else c.library.resumePoint(key) ?: return finish()
             startEpisode(ep, if (restart) 0 else pos)
             showVersions()

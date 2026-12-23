@@ -387,6 +387,8 @@ export interface WideCardProps {
   description?: string | null
   framed?: boolean
   isNew?: boolean
+  /** Seen before: keeps the tick while it is being watched again, next to the bar. */
+  seen?: boolean
   menuRow?: string | null
   focus?: FocusProps
 }
@@ -399,29 +401,29 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
   const progress = card.progress
   let overlay: ReactNode = null
   if (progress != null) {
-    if (progress >= 0.999) {
-      // Seen to the end: the picture steps back a little, so what is still to watch stands out,
-      // and a solid tick in the corner says it at a glance on any image.
-      overlay = (
-        <>
-          <div className={css.dim} />
+    const done = progress >= 0.999
+    overlay = (
+      <>
+        {/* Seen to the end: the picture steps back a little, so what is still to watch stands out,
+            and a solid tick in the corner says it at a glance on any image. */}
+        {done ? <div className={css.dim} /> : null}
+        {done || p.seen ? (
           <div className={css.doneTick}>
             <SymIcon sym="Check" size={19} />
           </div>
-        </>
-      )
-    } else if (progress > 0) {
-      // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
-      // Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
-      overlay = (
-        <>
-          <div className={css.progressShade} />
-          <div className={css.progressTrack}>
-            <div className={css.progressFill} style={{ width: Math.min(1, Math.max(0.03, progress)) * 100 + '%' }} />
-          </div>
-        </>
-      )
-    }
+        ) : null}
+        {/* How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
+            Not started yet (the next episode), or the length is unknown: no bar, rather than a stub. */}
+        {!done && progress > 0 ? (
+          <>
+            <div className={css.progressShade} />
+            <div className={css.progressTrack}>
+              <div className={css.progressFill} style={{ width: Math.min(1, Math.max(0.03, progress)) * 100 + '%' }} />
+            </div>
+          </>
+        ) : null}
+      </>
+    )
   }
   const menuRow = p.menuRow
   return (

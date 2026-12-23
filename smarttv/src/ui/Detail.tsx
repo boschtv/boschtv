@@ -7,6 +7,7 @@ import { Genre, Service } from '../core/Taxonomy'
 import { Card, toCard, backdrop as backdropOf, filmLength } from '../data/Catalog'
 import type { Person } from '../data/Trends'
 import { HomeRow } from '../data/Recommender'
+import { resumeMs, rewatching } from '../data/Library'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
 import { KIND_MOVIE } from '../data/db/Entities'
 import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
@@ -210,7 +211,7 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
 
   const buttons: ReactNode[] = []
   if (isMovie) {
-    const pr = movieProgress && !movieProgress.finished && movieProgress.positionMs > 0 ? movieProgress : null
+    const pr = movieProgress && resumeMs(movieProgress) > 0 ? movieProgress : null
     const left = pr ? Math.floor((pr.durationMs - pr.positionMs) / 60_000) : 0
     buttons.push(
       <MainButton key="play" text={pr ? t('continue_left', duration(left * 60)) : t('play')} onClick={() => Playback.title(t0.key)} focus={{ requester: playFocus }} icon="PlayArrow" />,
@@ -730,7 +731,7 @@ function EpisodesRow(p: {
   const tile = (index: number): ReactNode => {
     const e = shown[index]
     const pr = p.progress.get(ContentIds.of(e))
-    const frac = pr ? (pr.finished ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : null
+    const frac = pr ? (pr.finished && !rewatching(pr) ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : null
     const pic = e.image ?? p.backdrop
     const card = new Card(
       e.id, 1, e.number + '. ' + e.name, null, null, pic, 0, 0, 0, 0, 0, 0, e.plot, frac,
@@ -749,6 +750,7 @@ function EpisodesRow(p: {
         description={e.plot}
         framed
         isNew={p.fresh.has(e.id) && pr === undefined}
+        seen={pr?.finished === true}
       />
     )
   }

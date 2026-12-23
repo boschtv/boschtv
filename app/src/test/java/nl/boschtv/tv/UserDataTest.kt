@@ -5,7 +5,6 @@ import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.FavoriteEntity
 import nl.boschtv.tv.core.Titles
-import nl.boschtv.tv.data.keepsSeen
 import nl.boschtv.tv.data.listingScore
 import nl.boschtv.tv.data.Listing
 import nl.boschtv.tv.data.seriesAlts
@@ -26,13 +25,6 @@ class UserDataTest {
 
     private fun channel(id: Long, name: String, epg: String?, sort: Int) =
         ChannelEntity(id = id, name = name, search = name.lowercase(), logo = null, groupId = "g", epgId = epg, num = sort, sort = sort, archive = false, gen = 0)
-
-    @Test fun rewatchingKeepsTheCheckmark() {
-        assertTrue(keepsSeen(wasFinished = true, nowFinished = false))    // seen, started again: stays seen
-        assertFalse(keepsSeen(wasFinished = true, nowFinished = true))
-        assertFalse(keepsSeen(wasFinished = false, nowFinished = false))  // ordinary progress is saved
-        assertFalse(keepsSeen(wasFinished = null, nowFinished = false))
-    }
 
     /** The Dutch listing is what plays; MULTI and English only when there is no Dutch one. */
     @Test fun dutchListingComesFirst() {
