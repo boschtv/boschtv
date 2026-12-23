@@ -78,6 +78,8 @@ interface Fake {
   segments: Segments | null
   online: { enabled: boolean; candidates: SubCandidate[]; downloads: string[] }
   sleepCheck: boolean
+  /** What TMDB says the title was made in. */
+  made: string | null
 }
 
 let fake: Fake
@@ -96,6 +98,7 @@ function container(): void {
     segments: null,
     online: { enabled: false, candidates: [], downloads: [] },
     sleepCheck: true,
+    made: null,
   }
   App.container = {
     scope: new Scope(),
@@ -127,6 +130,7 @@ function container(): void {
       leftInSeason: async (e: EpisodeEntity) => fake.episodes.filter((x) => x.season === e.season && x.number > e.number).length,
       resumePoint: async () => [fake.episodes[0], 0],
     },
+    trends: { originalLanguage: async () => fake.made },
     skips: { forEpisode: async () => fake.segments },
     onlineSubs: {
       get enabled() {
@@ -134,7 +138,7 @@ function container(): void {
       },
       downloadsLeft: () => true,
       saved: async () => null,
-      search: async () => fake.online.candidates,
+      search: async (w: { language: string }) => fake.online.candidates.filter((it) => it.language === w.language),
       download: async (_w: unknown, c: SubCandidate) => {
         fake.online.downloads.push(c.release)
         return new DownloadResult.Done(new SavedSubtitles(SubtitleCues.parseSrt('1\n00:00:01,000 --> 00:00:02,000\nHallo\n'), 25, c.release))
@@ -148,7 +152,7 @@ function container(): void {
       get sleepCheck() {
         return new MutableStateFlow(fake.sleepCheck)
       },
-      contentNow: async () => new ContentPrefs(true, true, false, Language.DUTCH),
+      contentNow: async () => new ContentPrefs([Language.DUTCH, Language.FLEMISH, Language.ENGLISH]),
       source: new MutableStateFlow(source),
     },
   } as never
@@ -364,6 +368,76 @@ describe('versions', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(engine.mediaItem?.uri).toBe(source.episode('k11', 'mkv'))
     expect(Playback.Quality.of(series.key)).toBe(2001)
+  })
+
+  it('another sound is one line under Audio, and the versions are the copies with the sound that is heard', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'dub:fa'), new Version(1002, 'mkv', 'copy', 'dub:fa 4K')]
+    const a = await open({ key: film.key })
+    read(engine)
+    // The subtitled film plays: one copy of that sound, and the dub beside it.
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value).toHaveLength(1)
+    engine.currentPosition = 123_000
+    a.ui.otherAudio.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    // No 4K on this screen: the regular copy of the dub, where the film was.
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    // Marked English in the file, as many dubs are: it is the dub all the same.
+    read(engine)
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Regular', true], ['4K', false]])
+    // Back: the sound the first file turned out to have.
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English'])
+  })
+
+  it('the sound a film was made with says so, and its copies are one list', async () => {
+    fake.made = 'en'
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'en'), new Version(1002, 'mkv', 'dub:fa')]
+    const a = await open({ key: film.key })
+    read(engine)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Persian subtitles in the picture', true], ['Regular', false]])
+    // A file that does not say what is spoken: the same line.
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    a.ui.versions.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    a.ui.otherAudio.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English (original)'])
+  })
+
+  it('several sounds in one file: the one it was made with says so, commentary does not', async () => {
+    fake.made = 'en'
+    const a = await open({ key: film.key })
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true }), track('audio', 'a1', { language: 'nl' }), track('audio', 'a2', { language: 'en', label: 'Commentary' })])
+    await vi.advanceTimersByTimeAsync(1)
+    const labels = a.ui.audio.value.map((it) => it.label)
+    expect(labels.filter((it) => it.indexOf('(original)') >= 0)).toEqual(['English (original)'])
+    expect(labels).toContain('Dutch')
+  })
+
+  it('the sound chosen in the panel stays when another copy is taken', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'nl'), new Version(1001, 'mkv', '4K', 'same')]
+    const a = await open({ key: film.key })
+    const both = (): Track[] => [track('audio', 'a0', { language: 'en', selected: true }), track('audio', 'a1', { language: 'nl' })]
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack')).toEqual([])
+    a.ui.audio.value.find((it) => it.label === 'Dutch')!.select()
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack audio a1'])
+    a.ui.versions.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1', 'selectTrack audio a1'])
   })
 
   it('the file the player reads describes itself, leaving out what its name says', () => {
@@ -717,6 +791,20 @@ describe('sound and subtitles', () => {
     expect(a.ui.subOffset.value).toBe(200)
     for (let i = 0; i < 700; i++) shift(-1)
     expect(a.ui.subOffset.value).toBe(-60_000)
+  })
+
+  it('searching online gives a tab per language, opened at the first with something in it', async () => {
+    fake.online.enabled = true
+    fake.online.candidates = [new SubCandidate(1, 'en', 'Big.Film.A', 25, 900, true), new SubCandidate(2, 'en', 'Big.Film.B', 25, 9, false)]
+    const a = await open({ key: film.key })
+    read(engine)
+    a.ui.searchOnline.value!()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.onlineResults.value!.map((it) => [it.language, it.files.length])).toEqual([['Dutch', 0], ['English', 2]])
+    expect(a.ui.onlineTab.value).toBe(1)
+    // The tab says the language: the line does not repeat it.
+    expect(a.ui.onlineResults.value![1]!.files.map((it) => it.label).sort()).toEqual(['Big.Film.A', 'Big.Film.B'])
+    expect(a.ui.onlineResults.value![1]!.files[0]!.detail).not.toContain('English')
   })
 
   it('a file whose sound is already the viewer\'s language gets nothing added', async () => {

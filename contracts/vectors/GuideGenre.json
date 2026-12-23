@@ -37,17 +37,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      [
-        "┃NL┃ Little House on the Prairie (Het kleine huis op de prairie)"
-      ],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["  Film  "],
       "NOS Journaal",
       "plain"
@@ -102,15 +91,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      [""],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["(NL) Kids"],
       null,
       null
@@ -120,7 +100,88 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["1984"],
+      ["12. The Matrix (1999)"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["12.12: The Day"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["1356 تلافی"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["2.0"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["2000~2009 Movies (Sub)"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["2026 Movies (Dub)"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["2026 Movies (Sub)"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["3-Iron"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["4K 2025 Movies (Sub)"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["4K Channels"],
       null,
       null
     ],
@@ -138,7 +199,16 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["7"],
+      ["7- Se7en (1995)"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["8-Bit Christmas"],
       null,
       null
     ],
@@ -165,7 +235,43 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Aflevering 12"],
+      ["Af | DSTV: Novela"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Afg: Tolo"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Afghanstan"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Africa DSTV"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["African Canal+"],
       null,
       null
     ],
@@ -210,11 +316,38 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Avengers: Endgame Encore"],
+      ["Animation (Dub)"],
       null,
       null
     ],
-    "result": 0
+    "result": 2097152
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Anime (Sub)"],
+      null,
+      null
+    ],
+    "result": 2097152
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Arabic Sports"],
+      null,
+      null
+    ],
+    "result": 8
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["BeIN Sports"],
+      null,
+      null
+    ],
+    "result": 8
   },
   {
     "fn": "GuideGenre.of",
@@ -273,6 +406,51 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["CSI: Miami"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["CZ & Slovak"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Ca | Fr: TVA"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Canada | French"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Classic Cartoons (Dub)"],
+      null,
+      null
+    ],
+    "result": 2097168
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["Comedy"],
       null,
       null
@@ -287,6 +465,15 @@
       null
     ],
     "result": 64
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Cops: Reloaded"],
+      null,
+      null
+    ],
+    "result": 0
   },
   {
     "fn": "GuideGenre.of",
@@ -453,7 +640,16 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Dreamers and Losers"],
+      ["Dune (Dub) (2021)"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Dune [Sub]"],
       null,
       null
     ],
@@ -471,7 +667,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["E03"],
+      ["Dz| Canal Algérie"],
       null,
       null
     ],
@@ -490,24 +686,6 @@
     "fn": "GuideGenre.of",
     "args": [
       ["EN: In Theaters"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["EN: Landman 🔥"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["EN: Trending Now"],
       null,
       null
     ],
@@ -543,33 +721,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Episode 1"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Episode 3: The Crumbs"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Episodio 3"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["Erotiek"],
       "NOS Journaal",
       "plain"
@@ -593,6 +744,24 @@
       null
     ],
     "result": 4194304
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Ex-Yu | Hr: HRT 1"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Ex-Yu"],
+      null,
+      null
+    ],
+    "result": 0
   },
   {
     "fn": "GuideGenre.of",
@@ -669,15 +838,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Fast & Furious"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["Film", "Komedie"],
       "NOS Journaal",
       "plain"
@@ -701,15 +861,6 @@
       null
     ],
     "result": 65
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Frozen 2"],
-      null,
-      null
-    ],
-    "result": 0
   },
   {
     "fn": "GuideGenre.of",
@@ -769,6 +920,69 @@
     "fn": "GuideGenre.of",
     "args": [
       ["German Cinema"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Germany Sky"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["HBO Live"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Half Man (2026) ˢᵘᵇ - نیمه مرد"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Half Man (2026) ᵈᵘᵇ - نیمه مرد"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Hello, Dolly! (1969) - سلام, دالی!"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Hercai (2019~2021) ˢᵘᵇ - هرجایی"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Hindi Movies (Dub)"],
       null,
       null
     ],
@@ -840,6 +1054,51 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["IMDB Top 250 (Dub)"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["IMDB Top 250 (Sub)"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["IN | Sport: Star"],
+      null,
+      null
+    ],
+    "result": 8
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["IN-PB: PTC"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["IR: GEM TV"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["IT Chapter Two"],
       null,
       null
@@ -849,11 +1108,83 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["Iran | GEM"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Iran"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Irani Classic Movies"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Irani Dahe 90 Movies"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Irani IRIB Series"],
+      null,
+      null
+    ],
+    "result": 2
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Irani New Movies"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["KOMÖDIE"],
       null,
       null
     ],
     "result": 64
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Khareji Series (Dub)"],
+      null,
+      null
+    ],
+    "result": 2
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Khareji Series (Sub)"],
+      null,
+      null
+    ],
+    "result": 2
   },
   {
     "fn": "GuideGenre.of",
@@ -877,6 +1208,33 @@
     "fn": "GuideGenre.of",
     "args": [
       ["Kids & Family"],
+      null,
+      null
+    ],
+    "result": 16
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Kids (English)"],
+      null,
+      null
+    ],
+    "result": 16
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Kids International"],
+      null,
+      null
+    ],
+    "result": 16
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Kids | VIP: Nick"],
       null,
       null
     ],
@@ -921,11 +1279,29 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["Klute (1971) - کلوت"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["Komedie, Romantiek"],
       null,
       null
     ],
     "result": 1088
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Korean Series"],
+      null,
+      null
+    ],
+    "result": 2
   },
   {
     "fn": "GuideGenre.of",
@@ -939,7 +1315,34 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["Kurdish HD"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["Landman [NL]"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Latin"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["MBC HD"],
       null,
       null
     ],
@@ -993,6 +1396,15 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["Mostanad"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["Movie / Drama"],
       "NOS Journaal",
       "plain"
@@ -1020,7 +1432,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Movies 2024"],
+      ["Movie Franchise (Sub)"],
       null,
       null
     ],
@@ -1029,7 +1441,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Movies [EN]"],
+      ["Movies 2024"],
       null,
       null
     ],
@@ -1043,6 +1455,15 @@
       null
     ],
     "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Must Watch"],
+      null,
+      null
+    ],
+    "result": 0
   },
   {
     "fn": "GuideGenre.of",
@@ -1083,15 +1504,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["NL | News"],
-      null,
-      null
-    ],
-    "result": 4
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["NL | Nu in de bioscoop"],
       null,
       null
@@ -1120,15 +1532,6 @@
     "fn": "GuideGenre.of",
     "args": [
       ["NL: Movies 2024"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["NL: Movies"],
       null,
       null
     ],
@@ -1200,51 +1603,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["NL┃ [REC]"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["NL┃ ┃NL┃ Cooper & Fry (2025)"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Nederlandse films"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Netflix Series"],
-      null,
-      null
-    ],
-    "result": 2
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["News"],
-      null,
-      null
-    ],
-    "result": 4
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["News/Weather"],
       "NOS Journaal",
       "plain"
@@ -1295,6 +1653,24 @@
       null
     ],
     "result": 4
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Nl: NPO 1"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["OSN"],
+      null,
+      null
+    ],
+    "result": 0
   },
   {
     "fn": "GuideGenre.of",
@@ -1326,24 +1702,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["PAKISTAN┃ URDU TV SHOWS"],
-      null,
-      null
-    ],
-    "result": 16384
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Part of the Family"],
-      null,
-      null
-    ],
-    "result": 16
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["Policier", "Thriller"],
       "NOS Journaal",
       "plain"
@@ -1371,97 +1729,16 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Reality"],
-      "NOS Journaal",
-      "plain"
-    ],
-    "result": 8192
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Reality"],
-      "UEFA Champions League",
-      "Arsenal - Real Madrid"
-    ],
-    "result": 8192
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Reality"],
+      ["Popular Movies"],
       null,
       null
     ],
-    "result": 8192
+    "result": 1
   },
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Romantische komedie"],
-      "NOS Journaal",
-      "plain"
-    ],
-    "result": 1088
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Romantische komedie"],
-      "UEFA Champions League",
-      "Arsenal - Real Madrid"
-    ],
-    "result": 1088
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Romantische komedie"],
-      null,
-      null
-    ],
-    "result": 1088
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Sci-Fi & Fantasy"],
-      null,
-      null
-    ],
-    "result": 4096
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Science-Fiction"],
-      "NOS Journaal",
-      "plain"
-    ],
-    "result": 32
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Science-Fiction"],
-      "UEFA Champions League",
-      "Arsenal - Real Madrid"
-    ],
-    "result": 32
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Science-Fiction"],
-      null,
-      null
-    ],
-    "result": 32
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Spiderman: No Way Home"],
+      ["RUS: Rossiya"],
       null,
       null
     ],
@@ -1470,6 +1747,96 @@
   {
     "fn": "GuideGenre.of",
     "args": [
+      ["Reality"],
+      "NOS Journaal",
+      "plain"
+    ],
+    "result": 8192
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Reality"],
+      "UEFA Champions League",
+      "Arsenal - Real Madrid"
+    ],
+    "result": 8192
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Reality"],
+      null,
+      null
+    ],
+    "result": 8192
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Romantische komedie"],
+      "NOS Journaal",
+      "plain"
+    ],
+    "result": 1088
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Romantische komedie"],
+      "UEFA Champions League",
+      "Arsenal - Real Madrid"
+    ],
+    "result": 1088
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Romantische komedie"],
+      null,
+      null
+    ],
+    "result": 1088
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Science-Fiction"],
+      "NOS Journaal",
+      "plain"
+    ],
+    "result": 32
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Science-Fiction"],
+      "UEFA Champions League",
+      "Arsenal - Real Madrid"
+    ],
+    "result": 32
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Science-Fiction"],
+      null,
+      null
+    ],
+    "result": 32
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Sky | Cinema"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
       ["Spielfilm"],
       "NOS Journaal",
       "plain"
@@ -1493,6 +1860,15 @@
       null
     ],
     "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Sport | Ar: beIN 1"],
+      null,
+      null
+    ],
+    "result": 8
   },
   {
     "fn": "GuideGenre.of",
@@ -9026,15 +9402,6 @@
       null
     ],
     "result": 524296
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["Sports"],
-      null,
-      null
-    ],
-    "result": 8
   },
   {
     "fn": "GuideGenre.of",
@@ -9066,11 +9433,11 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Star Wars saga"],
+      ["Spt-VIP | UK: Sky"],
       null,
       null
     ],
-    "result": 512
+    "result": 0
   },
   {
     "fn": "GuideGenre.of",
@@ -9102,38 +9469,11 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["TELUGU┃ The Lord of the Rings: The Rings of Power (2022)"],
+      ["TV Shows & Youtube"],
       null,
       null
     ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["TOP 100"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["TR-3D┃ Venom: Zehirli Öfke"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["TV-Series"],
-      null,
-      null
-    ],
-    "result": 2
+    "result": 16384
   },
   {
     "fn": "GuideGenre.of",
@@ -9192,7 +9532,25 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Turkse series"],
+      ["Theatre"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Turkish Movies"],
+      null,
+      null
+    ],
+    "result": 1
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["Turkish Series"],
       null,
       null
     ],
@@ -9228,7 +9586,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["UFO Sightings"],
+      ["UK India"],
       null,
       null
     ],
@@ -9237,7 +9595,25 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["US Marshals"],
+      ["USA Sport"],
+      null,
+      null
+    ],
+    "result": 8
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["USA | Sport: ESPN"],
+      null,
+      null
+    ],
+    "result": 8
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["United Arab Emirates"],
       null,
       null
     ],
@@ -9246,34 +9622,16 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Warner Bros"],
+      ["VIP Sports"],
       null,
       null
     ],
-    "result": 512
+    "result": 8
   },
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["[DE] Landman"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["[DE] SERIES"],
-      null,
-      null
-    ],
-    "result": 2
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["[EN] Box Office"],
+      ["Wayyak: One"],
       null,
       null
     ],
@@ -9282,7 +9640,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["[EN] Trending Now"],
+      ["XO, Kitty (2023~2025) ˢᵘᵇ"],
       null,
       null
     ],
@@ -9291,7 +9649,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["[MULTI] Landman"],
+      ["Yeman"],
       null,
       null
     ],
@@ -9300,52 +9658,16 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["[NL] Landman (2024)"],
+      ["beIN Sports 1"],
       null,
       null
     ],
-    "result": 0
+    "result": 8
   },
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["[NL] Landman"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["[NL] NL┃ Landman"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["[NL] SERIES"],
-      null,
-      null
-    ],
-    "result": 2
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["[NL] ┃NL┃ Landman"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["|NL| Films"],
+      ["~1939 Classic Movies (Dub)"],
       null,
       null
     ],
@@ -9408,7 +9730,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Épisode 2"],
+      ["معین"],
       null,
       null
     ],
@@ -9417,7 +9739,25 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["Épouvante"],
+      ["پی 22 1393"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["کفشهای جیرجیرک دار 1381"],
+      null,
+      null
+    ],
+    "result": 0
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["کلاه قرمزی 1397~1388"],
       null,
       null
     ],
@@ -9435,16 +9775,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["┃BE┃ VLAAMSE FILMS"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃DE┃ KINO"],
+      ["┃CA┃ FRENCH"],
       null,
       null
     ],
@@ -9453,286 +9784,7 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["┃DE┃ WEIHNACHTSFILME"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ ACTION"],
-      null,
-      null
-    ],
-    "result": 512
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ All Hallows' Eve 2 (2015)"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ CINEMA"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ CINEMATIC UNIVERSE"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ DRAMA"],
-      null,
-      null
-    ],
-    "result": 128
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ NEW RELEASED"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃EN┃ THRILLER┃MYSTERY"],
-      null,
-      null
-    ],
-    "result": 256
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃FR┃ CINÉ"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃FR┃ NOËL"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃HINDI┃ MOVIES"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃MULTI┃ Işık (2019-)"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃MULTI┃ Landman"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ BIOSCOOP"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ BOLLYWOOD"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ DRAMA ┃ ROMANTIEK"],
-      null,
-      null
-    ],
-    "result": 1152
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ FILMS"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ Guarding Stars - 2026"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ JEUGD | BABY"],
-      null,
-      null
-    ],
-    "result": 16
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ KERSTFILMS"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ Marvel's The Punisher HEVC"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ My Youth [마이 유스]"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ NETFLIX KIDS"],
-      null,
-      null
-    ],
-    "result": 16
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ NETFLIX"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ RTL 4 HD"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ Rumble (NL GESPROKEN)"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ SINTERKLAAS"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ SKY CINEMA"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ Show - S01E03"],
-      null,
-      null
-    ],
-    "result": 16384
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ TOP 100"],
+      ["┃NL┃ ENGLISH PREMIER LEAGUE"],
       null,
       null
     ],
@@ -9750,65 +9802,11 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["┃NL┃ The Altruists (2026) - S01E01 - Aflevering 1"],
+      ["✦●✦ Nl: Sport ✦●✦"],
       null,
       null
     ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃NL┃ The Gorge 4K - 2025"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃PPV┃ UFC PPV"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃TR┃ DIZI"],
-      null,
-      null
-    ],
-    "result": 2
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃UK┃ SKY CINEMA"],
-      null,
-      null
-    ],
-    "result": 1
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["┃USA┃ HBO"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
-      ["☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰"],
-      null,
-      null
-    ],
-    "result": 16
+    "result": 8
   },
   {
     "fn": "GuideGenre.of",

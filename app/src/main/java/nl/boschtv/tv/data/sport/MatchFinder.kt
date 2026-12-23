@@ -62,7 +62,7 @@ object MatchFinder {
     private val practiceNumber = Regex("""\b(?:fp|practice|training|libres|libere)\s?([1-3])\b""")
 
     /** The channels showing each event, by event id, in the order to offer them. Events nobody shows are left out. */
-    fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl"): Map<String, List<EventVersion>> {
+    fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
         if (events.isEmpty()) return emptyMap()
         val from = events.minOf { it.start } - 30 * MIN
         val to = events.maxOf { it.start } + 20 * MIN
@@ -71,7 +71,7 @@ object MatchFinder {
             e.id to near.filter { matches(e, it) }
                 .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop) }
                 .distinctBy { it.channelKey }
-                .sortedBy { order(it.language, language) }
+                .sortedBy { order(it.language, language, then) }
         }.filterValues { it.isNotEmpty() }
     }
 
@@ -83,7 +83,7 @@ object MatchFinder {
      * no programme names, the league's programmes on at kick-off that no named match took: the channels it may
      * be on. Not sure, so they are marked [EventVersion.guess] and offered together.
      */
-    fun round(events: List<SportEvent>, guide: List<GuideItem>, found: Map<String, List<EventVersion>>, language: String = "nl"): Map<String, List<EventVersion>> {
+    fun round(events: List<SportEvent>, guide: List<GuideItem>, found: Map<String, List<EventVersion>>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
         val open = events.filter { it.sport != Sport.F1 && it.id !in found && it.home != null && it.away != null }
         if (open.isEmpty()) return emptyMap()
         val programmes = guide.map(::Programme)
@@ -96,7 +96,7 @@ object MatchFinder {
                     p.words.containsAll(league) && p.item.channelKey !in taken
             }.map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true) }
                 .distinctBy { it.channelKey }
-                .sortedBy { order(it.language, language) }
+                .sortedBy { order(it.language, language, then) }
                 // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
                 .plus(programmes.filter { p -> onTime(e, p.item) && switchWords.any(p::has) && p.item.channelKey !in taken }
                     .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true, switching = true) })
@@ -150,19 +150,19 @@ object MatchFinder {
             "ES", "MX", "AR" -> "es"
             "IT" -> "it"
             "PT", "BR" -> "pt"
-            else -> c.lowercase()
+            else -> nl.boschtv.tv.core.Country.ofCode(c)?.language?.iso ?: c.lowercase()
         }
     }
 
-    /** The viewer's own language first, then a regional form of it (Flemish for Dutch), then English, then the rest. */
-    private fun order(lang: String?, viewer: String): Int {
-        val l = lang?.lowercase() ?: return 4
+    /** The viewer's own language first, then a regional form of it (Flemish for Dutch), then their next ones ([then]), English and the rest. */
+    private fun order(lang: String?, viewer: String, then: List<String>): Int {
+        val next = (then + "en").distinct()
+        val l = lang?.lowercase() ?: return next.size + 3
         val v = viewer.lowercase()
         return when {
             l == v -> 0
             l.substringBefore('-') == v.substringBefore('-') -> 1
-            l.substringBefore('-') == "en" -> 2
-            else -> 3
+            else -> 2 + next.indexOf(l.substringBefore('-')).let { if (it < 0) next.size else it }
         }
     }
 

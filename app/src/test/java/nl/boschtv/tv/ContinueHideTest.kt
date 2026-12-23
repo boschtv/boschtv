@@ -2,9 +2,13 @@ package nl.boschtv.tv
 
 import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.CONTINUE_MAX_AGE_MS
+import nl.boschtv.tv.data.Card
+import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.freshInContinue
 import nl.boschtv.tv.data.shownInContinue
+import nl.boschtv.tv.data.withoutTaken
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ContinueHideTest {
@@ -12,6 +16,17 @@ class ContinueHideTest {
 
     @Test fun hiddenTitleIsLeftOut() {
         assertEquals(listOf("b"), shownInContinue(listOf(row("a", 100), row("b", 100)), mapOf("a" to 200L)).map { it.titleKey })
+    }
+
+    /** Home that is still on screen: the title goes at once, the row with its last title. */
+    @Test fun takenOutOfTheRowsOnScreen() {
+        fun card(key: String) = Card(key, 0, key, 2020, null, null, 7.0, 0, 0, 0, 0, 0, null)
+        fun row(id: String, vararg keys: String) = HomeRow(id, id, keys.map(::card))
+        val rows = listOf(row("continue", "a", "b"), row("popular", "a", "c"))
+        fun show(taken: Set<String>) = withoutTaken(rows, taken).map { r -> r.id + ":" + r.cards.joinToString(",") { it.key } }
+        assertEquals(listOf("continue:b", "popular:a,c"), show(setOf("a")))
+        assertEquals(listOf("popular:a,c"), show(setOf("a", "b")))
+        assertSame(rows, withoutTaken(rows, setOf("c")))
     }
 
     @Test fun watchingAgainBringsItBack() {

@@ -121,8 +121,7 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     if (recent.isNotEmpty()) rows += LiveRowData("continue", Texts.get(R.string.continue_watching), recent.map(::tile))
 
     // What is on now on the ordinary channels, as programmes (not channels), in channel order.
-    val mainCats = setOf(LiveChannels.Category.GENERAL.id, LiveChannels.Category.REGIONAL.id, LiveChannels.Category.SERIES.id)
-    val mainChannels = snap.groups.filter { it.id in mainCats }.flatMap { it.channels }.sortedBy { it.number }
+    val mainChannels = snap.main
     val onTv = mainChannels.mapNotNull { ch -> onNow[ch.family]?.takeIf { !GuideGenre.any(it.genres, clean) }?.let { ProgrammeTile(it, ch) } }
     if (onTv.size >= 3) rows += LiveRowData("now/tv", Texts.get(R.string.now_on_tv), onTv.take(40))
 
@@ -230,17 +229,17 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
     // channels showing today's biggest matches while they are on, then the country's most watched channels
     // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
-    val homeLang = c.prefs.content().home
-    val home = "${nl.boschtv.tv.core.Lang.HOME.ordinal}/"
+    val country = c.prefs.content().country
+    val home = c.prefs.content().prefix(country) + "/"
     val events = LiveRowsCache.sport.filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel }
     val reach = snap.all.filter { it.family.startsWith(home) && it.family in onNow }
-        .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(homeLang, ch.family.substringAfter('/'))?.let { ch to it } }
+        .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(country, ch.family.substringAfter('/'))?.let { ch to it } }
         .sortedBy { it.second }.map { it.first }
     val fill = if (reach.size >= 8) emptyList() else snap.all.filter { it.family.startsWith(home) && it.family in onNow }.take(12)
     val popular = (events + reach + fill).distinctBy { it.family }.take(16)
     if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
 
-    // Then the channel categories (the app's own, as in the channel list). Event channels only while an
+    // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
     // event is on: the rest of the time they are empty placeholders.
     snap.groups.forEach { g ->
         val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
@@ -250,16 +249,20 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
 }
 
 /**
- * The order of the rows: what is on, then the channels themselves (your favourites, the ordinary channels
- * in number order), what you follow, the evening's programmes, films in between, then the film genres and
+ * The order of the rows: what is on, then the channels themselves (your favourites, your countries'
+ * channels), what you follow, the evening's programmes, films in between, then the film genres and
  * the rest. Rows not named here keep their place after these, in the order they were made.
  */
 internal val ROW_ORDER = listOf(
-    "continue", "now/tv", "favorites", "g/${LiveChannels.Category.GENERAL.id}", "later", "shows", "missed", "popular", "tonight/tv", "films/now", "tonight/shows", "tv/series", "films/tonight",
+    "continue", "now/tv", "favorites", "g/country", "later", "shows", "missed", "popular", "tonight/tv", "films/now", "tonight/shows", "tv/series", "films/tonight",
     "now/sport", "tv/entertainment", "tv/reality", "tv/docs", "now/news", "films/genre", "tv/kids", "tv/music", "tomorrow/sport",
 )
 
-internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(if (id.startsWith("films/") && id != "films/now" && id != "films/tonight") "films/genre" else id)
+internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(when {
+    id.startsWith("films/") && id != "films/now" && id != "films/tonight" -> "films/genre"
+    id == "g/${LiveChannels.FIRST_COUNTRY}" || id.startsWith("g/${LiveChannels.COUNTRY}") -> "g/country"
+    else -> id
+})
     .let { if (it < 0) ROW_ORDER.size else it }
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. */

@@ -308,6 +308,25 @@ export class AppContainer {
     })
   }
 
+  private contentJob: Scope | null = null
+
+  /** Other languages or countries were chosen: one catalog update once the viewer is done choosing, not one per press. */
+  contentChanged(): void {
+    // Closed before the update has begun: the next start does it.
+    this.scope.launch(async () => void (await this.prefs.markSyncStarted()))
+    this.contentJob?.cancel()
+    this.contentJob = this.scope.launch(async (s) => {
+      await s.delay(4000)
+      const src = await this.prefs.sourceNow()
+      if (!src.isConfigured) return
+      // On its own from here: one more change must not cut the update short.
+      this.scope.launch(async () => {
+        if ((await this.sync.sync(src, true, true)).isSuccess) await orNull(() => this.library.refreshNextUp())
+        this.refreshExtras(true)
+      })
+    })
+  }
+
   /** Trending lists, the guide, details and TMDB lookups: each waits while something plays. */
   private refreshExtras(force: boolean): Scope {
     return this.scope.launch(async (s) => {

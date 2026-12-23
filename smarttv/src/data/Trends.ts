@@ -569,6 +569,37 @@ export class Trends {
     return distinct(keys)
   }
 
+  private readonly originals = new Map<string, string>()
+
+  /**
+   * The language a film or series was made in ("en"), or null when TMDB is off, can't be reached or does not
+   * know the title. A title without a TMDB number is looked up by its name and year. Asked by the player, for
+   * a title with several sounds or copies, and kept while the app runs.
+   */
+  async originalLanguage(key: string, name: string, year: number | null): Promise<string | null> {
+    const known = this.originals.get(key)
+    if (known !== undefined) return known === '' ? null : known
+    if (!this.enabled) return null
+    const film = key.startsWith('m:')
+    const type = film ? 'movie' : 'tv'
+    const m = tmdbKey.find(key)
+    let o: JsonObj | null = null
+    try {
+      if (m) o = await this.item(`${type}/${m.groupValues[2]}`)
+      else {
+        const list = await this.results(`search/${type}?query=${urlEncode(name)}` + (year !== null ? `&${film ? 'year' : 'first_air_date_year'}=${year}` : ''))
+        o = firstOrNull(list, (x) => Titles.sameTitle(name, [x.str('title') ?? x.str('name'), x.str('original_title') ?? x.str('original_name')]))
+      }
+    } catch (e) {
+      if (!(e instanceof Error) || e.message !== 'TMDB 404') return null // asked again next time
+    }
+    // "xx": without words; "cn": TMDB's own code for Cantonese.
+    const l = o?.str('original_language') ?? ''
+    const lang = l === 'xx' ? '' : l === 'cn' ? 'zh' : l
+    this.originals.set(key, lang)
+    return lang === '' ? null : lang
+  }
+
   /**
    * The YouTube id of the title's trailer: the provider's own when it gave one, else TMDB's official
    * trailer in the viewer's language, else in English. Null when neither has one.

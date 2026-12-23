@@ -10,7 +10,7 @@ import { Texts } from '../ui/Texts'
 import { KIND_MOVIE, KIND_SERIES } from './db/Entities'
 import { Card, type Catalog, type TitleQuery } from './Catalog'
 import { Seed, Taste, type Library } from './Library'
-import { FILM_SERIES, HomeRow, ROW_IN_VIEW, Recommender, RowStyle, spreadOut } from './Recommender'
+import { FILM_SERIES, HomeRow, ROW_IN_VIEW, Recommender, RowStyle, spreadOut, withoutTaken } from './Recommender'
 import { FilmSeries, type Trends } from './Trends'
 
 Texts.init('en')
@@ -20,6 +20,22 @@ const card = (key: string, o: Partial<{ kind: number; year: number | null; ratin
     key, o.kind ?? KIND_MOVIE, key, o.year === undefined ? 2020 : o.year, null, null, o.rating ?? 7, o.genres ?? Genre.DRAMA.bit, o.services ?? 0,
     o.flags ?? 0, o.lang ?? 0, o.addedTs ?? 1_700_000_000, null,
   )
+
+describe('withoutTaken', () => {
+  const row = (id: string, ...keys: string[]) => new HomeRow(id, id, keys.map((k) => card(k)))
+  const show = (rows: HomeRow[]) => rows.map((r) => r.id + ':' + r.cards.map((c) => c.key).join(','))
+  const rows = [row('continue', 'a', 'b'), row('popular', 'a', 'c')]
+
+  it('takes a title out of Continue watching only', () => {
+    expect(show(withoutTaken(rows, new Set(['a'])))).toEqual(['continue:b', 'popular:a,c'])
+  })
+  it('the row goes with its last title', () => {
+    expect(show(withoutTaken(rows, new Set(['a', 'b'])))).toEqual(['popular:a,c'])
+  })
+  it('gives the very same list when there is nothing to take out', () => {
+    expect(withoutTaken(rows, new Set(['c']))).toBe(rows)
+  })
+})
 
 describe('spreadOut', () => {
   const row = (id: string, keys: string[], style: RowStyle = RowStyle.POSTER) => new HomeRow(id, id, keys.map((k) => card(k)), style)

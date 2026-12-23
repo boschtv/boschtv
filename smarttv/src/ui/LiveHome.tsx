@@ -8,9 +8,8 @@ import type { AppContainer } from '../App'
 import { ChannelReach } from '../core/ChannelReach'
 import { GuideGenre } from '../core/GuideGenre'
 import { maskOr } from '../core/Kt'
-import { Lang } from '../core/Text'
 import type { Airing, ProgrammeEntity } from '../data/db/Entities'
-import { Category, type LiveChannel, type Snapshot } from '../data/LiveChannels'
+import { COUNTRY, Category, FIRST_COUNTRY, type LiveChannel, type Snapshot } from '../data/LiveChannels'
 import { on } from '../data/LiveLibrary'
 import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
 import { LiveSport } from '../data/sport/LiveSport'
@@ -151,11 +150,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   if (recent.length > 0) rows.push(new LiveRowData('continue', t('continue_watching'), recent.map(tile)))
 
   // What is on now on the ordinary channels, as programmes (not channels), in channel order.
-  const mainCats = new Set([Category.GENERAL.id, Category.REGIONAL.id, Category.SERIES.id])
-  const mainChannels = sortedBy(
-    ([] as LiveChannel[]).concat(...snap.groups.filter((it) => mainCats.has(it.id)).map((it) => it.channels)),
-    (it) => it.number,
-  )
+  const mainChannels = snap.main
   const onTv = mapNotNull(mainChannels, (ch) => {
     const a = onNow.get(ch.family)
     return a && !GuideGenre.any(a.genres, clean) ? new ProgrammeTile(a, ch) : null
@@ -294,14 +289,15 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
   // channels showing today's biggest matches while they are on, then the country's most watched channels
   // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
-  const homeLang = (await c.prefs.contentNow()).home
-  const home = Lang.HOME.ordinal + '/'
+  const content = await c.prefs.contentNow()
+  const country = content.country
+  const home = content.prefix(country) + '/'
   const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
   const reach = sortedBy(
     mapNotNull(
       snap.all.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
       (ch) => {
-        const r = ChannelReach.rank(homeLang, substringAfter(ch.family, '/'))
+        const r = ChannelReach.rank(country, substringAfter(ch.family, '/'))
         return r != null ? ([ch, r] as [LiveChannel, number]) : null
       },
     ),
@@ -311,7 +307,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   const popular = take(distinctBy(events.concat(reach, fill), (it) => it.family), 16)
   if (popular.length > 0) rows.push(new LiveRowData('popular', t('live_popular'), popular.map(tile)))
 
-  // Then the channel categories (the app's own, as in the channel list). Event channels only while an
+  // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
   // event is on: the rest of the time they are empty placeholders.
   for (const g of snap.groups) {
     let tiles = g.channels.map(tile)
@@ -322,17 +318,23 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
 }
 
 /**
- * The order of the rows: what is on, then the channels themselves (your favourites, the ordinary channels
- * in number order), what you follow, the evening's programmes, films in between, then the film genres and
+ * The order of the rows: what is on, then the channels themselves (your favourites, your countries'
+ * channels), what you follow, the evening's programmes, films in between, then the film genres and
  * the rest. Rows not named here keep their place after these, in the order they were made.
  */
 export const ROW_ORDER: readonly string[] = [
-  'continue', 'now/tv', 'favorites', 'g/' + Category.GENERAL.id, 'later', 'shows', 'missed', 'popular', 'tonight/tv', 'films/now', 'tonight/shows', 'tv/series', 'films/tonight',
+  'continue', 'now/tv', 'favorites', 'g/country', 'later', 'shows', 'missed', 'popular', 'tonight/tv', 'films/now', 'tonight/shows', 'tv/series', 'films/tonight',
   'now/sport', 'tv/entertainment', 'tv/reality', 'tv/docs', 'now/news', 'films/genre', 'tv/kids', 'tv/music', 'tomorrow/sport',
 ]
 
 export function rowRank(id: string): number {
-  const i = ROW_ORDER.indexOf(id.startsWith('films/') && id !== 'films/now' && id !== 'films/tonight' ? 'films/genre' : id)
+  const i = ROW_ORDER.indexOf(
+    id.startsWith('films/') && id !== 'films/now' && id !== 'films/tonight'
+      ? 'films/genre'
+      : id === 'g/' + FIRST_COUNTRY || id.startsWith('g/' + COUNTRY)
+        ? 'g/country'
+        : id,
+  )
   return i < 0 ? ROW_ORDER.length : i
 }
 
@@ -765,7 +767,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
 
   // No background of its own: the app's one is underneath (each full-screen layer is a cost on a TV).
   return (
-    <FocusGroup className={css.screen} focus={keys} data={{ 'data-testid': 'live-home' }}>
+    <FocusGroup className={css.screen} focus={keys} through data={{ 'data-testid': 'live-home' }}>
       <LocalMatches.Provider value={sport}>
         <LocalRepeats.Provider value={repeats}>
           <LiveHero focused={focused} fallback={rows?.[0]?.items[0] ?? null} playing={playing} compact={deep} bind={bind} />

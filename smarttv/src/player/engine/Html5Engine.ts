@@ -88,6 +88,11 @@ type VideoWithExtras = HTMLVideoElement & {
   cancelVideoFrameCallback?: (handle: number) => void
 }
 
+/** What a file calls its track, unless that is only the program that made it ("SoundHandler", "Core Media Audio"). */
+export function ownLabel(label: string | null | undefined): string | null {
+  return label && !/handler|^core media|^iso media|^gpac/i.test(label) ? label : null
+}
+
 export class Html5Engine implements Engine {
   readonly name: string = 'html5'
   readonly capabilities: Capabilities
@@ -422,7 +427,7 @@ export class Html5Engine implements Engine {
     if (at) {
       for (let i = 0; i < at.length; i++) {
         const t = at[i]!
-        audio.push(track('audio', String(i), { language: language(t.language), label: t.label || null, selected: !!t.enabled, hearingImpaired: sdhLabel(t.label) || t.kind === 'descriptions' }))
+        audio.push(track('audio', String(i), { language: language(t.language), label: ownLabel(t.label), selected: !!t.enabled, hearingImpaired: sdhLabel(t.label) || t.kind === 'descriptions' }))
       }
     } else if (this.hasAudio()) {
       // No track list here: the one sound track there is.
@@ -433,7 +438,7 @@ export class Html5Engine implements Engine {
       for (let i = 0; i < vt.length; i++) {
         const t = vt[i]!
         const sel = !!t.selected
-        video.push(track('video', String(i), { language: language(t.language), label: t.label || null, selected: sel, width: sel ? v.videoWidth || null : null, height: sel ? v.videoHeight || null : null, frameRate: sel ? this.f.videoFormat.value?.frameRate || null : null }))
+        video.push(track('video', String(i), { language: language(t.language), label: ownLabel(t.label), selected: sel, width: sel ? v.videoWidth || null : null, height: sel ? v.videoHeight || null : null, frameRate: sel ? this.f.videoFormat.value?.frameRate || null : null }))
       }
     } else if (v.videoWidth > 0) {
       video.push(track('video', '0', { selected: true, width: v.videoWidth, height: v.videoHeight, frameRate: this.f.videoFormat.value?.frameRate || null }))

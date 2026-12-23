@@ -188,4 +188,14 @@ class PlaybackTest {
         assertFalse(nl.boschtv.tv.core.TrackList.forced("Dutch"))
         assertEquals(listOf("English", "English 2", "Dutch", "English 3"), nl.boschtv.tv.core.TrackList.distinct(listOf("English", "English", "Dutch", "English")))
     }
+
+    @Test fun aDubbedFileStartsInItsOwnLanguage() {
+        val fa = listOf("fa", "per", "fas")
+        fun dub(vararg langs: String?) = nl.boschtv.tv.core.TrackList.dub(langs.map { nl.boschtv.tv.core.TrackInfo(it, null) }, fa)
+        assertEquals(1, dub("eng", "per"))
+        // The dub is often the one without a language, next to an "English" that is marked.
+        assertEquals(1, dub("eng", "und")); assertEquals(1, dub("eng", null))
+        // Nothing to go by: the file's own default plays.
+        assertEquals(null, dub("eng", "ger")); assertEquals(null, dub())
+    }
 }

@@ -1,9 +1,10 @@
 // Port of CoreTest.kt (and the core parts of SameTest/UserDataTest).
 import { describe, expect, it } from 'vitest'
+import { Country } from './Country'
 import { maskAnd, maskOr } from './Kt'
 import { Language } from './Language'
 import { Categories, ContentPrefs, Flags, Genre, ProviderProfile, Service } from './Taxonomy'
-import { Lang, Tags, Titles } from './Text'
+import { Tags, Titles } from './Text'
 
 const prefs = new ContentPrefs()
 const has = (a: number, b: number): boolean => maskAnd(a, b) !== 0
@@ -41,35 +42,36 @@ describe('CoreTest', () => {
   })
 
   it('readsCategories', () => {
-    let c = Categories.classify('┃NL┃ NETFLIX KIDS', false, prefs)
-    expect(c.lang).toBe(Lang.HOME)
+    let c = Categories.classify('┃NL┃ NETFLIX KIDS', prefs)
+    expect(c.lang).toBe(0)
     expect(c.services).toBe(Service.NETFLIX.bit)
     expect(has(c.genres, Genre.KIDS.bit)).toBe(true)
-    c = Categories.classify('┃NL┃ DRAMA ┃ ROMANTIEK', false, prefs)
+    c = Categories.classify('┃NL┃ DRAMA ┃ ROMANTIEK', prefs)
     expect(c.genres).toBe(maskOr(Genre.DRAMA.bit, Genre.ROMANCE.bit))
-    c = Categories.classify('┃EN┃ THRILLER┃MYSTERY', false, prefs)
-    expect(c.lang).toBe(Lang.EN)
+    c = Categories.classify('┃EN┃ THRILLER┃MYSTERY', prefs)
+    expect(c.lang).toBe(1)
     expect(c.genres).toBe(maskOr(Genre.THRILLER.bit, Genre.MYSTERY.bit))
-    expect(Categories.classify('┃NL┃ BIOSCOOP', false, prefs).flags & Flags.CINEMA).not.toBe(0)
+    expect(Categories.classify('┃NL┃ BIOSCOOP', prefs).flags & Flags.CINEMA).not.toBe(0)
     // Other providers' words for "now in cinemas".
     for (const n of ['┃EN┃ CINEMA', 'EN: In Theaters', '┃DE┃ KINO', '┃FR┃ CINÉ', '[EN] Box Office', 'NL | Nu in de bioscoop']) {
       expect(Categories.flagsOf(n) & Flags.CINEMA, n).not.toBe(0)
     }
     expect(Categories.flagsOf('┃EN┃ CINEMATIC UNIVERSE') & Flags.CINEMA).toBe(0)
-    expect(Categories.classify('┃EN┃ NEW RELEASED', false, prefs).flags & Flags.CINEMA).toBe(0)
-    expect(Categories.classify('┃NL┃ KERSTFILMS', false, prefs).flags & Flags.CHRISTMAS).not.toBe(0)
-    expect(has(Categories.classify('┃NL┃ SINTERKLAAS', false, prefs).genres, Genre.KIDS.bit)).toBe(true)
+    expect(Categories.classify('┃EN┃ NEW RELEASED', prefs).flags & Flags.CINEMA).toBe(0)
+    expect(Categories.classify('┃NL┃ KERSTFILMS', prefs).flags & Flags.CHRISTMAS).not.toBe(0)
+    expect(has(Categories.classify('┃NL┃ SINTERKLAAS', prefs).genres, Genre.KIDS.bit)).toBe(true)
     // Not for us: other languages and the Turkish/Bollywood shelves inside the Dutch section.
-    expect(Categories.classify('┃TR┃ DIZI', false, prefs).lang).toBeNull()
-    expect(Categories.classify('┃NL┃ BOLLYWOOD', false, prefs).lang).toBeNull()
-    expect(Categories.classify('┃NL┃ TURKS NU TE ZIEN', false, prefs).lang).toBeNull()
-    expect(Categories.classify('┃HINDI┃ MOVIES', false, prefs).lang).toBeNull()
-    expect(Categories.classify('FOR ADULTS', true, prefs).lang).toBeNull()
-    // Live: Dutch always, English only when switched on.
-    expect(Categories.classify('┃NL┃ JEUGD | BABY', true, prefs).label).toBe('Jeugd')
-    expect(Categories.classify('┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺', true, prefs).label).toBe('Nederland HD')
-    expect(Categories.classify('┃UK┃ SKY CINEMA', true, prefs).lang).toBeNull()
-    expect(Categories.classify('┃UK┃ SKY CINEMA', true, prefs.copy({ englishLive: true })).lang).toBe(Lang.EN)
+    expect(Categories.classify('┃TR┃ DIZI', prefs).lang).toBeNull()
+    expect(Categories.classify('┃NL┃ BOLLYWOOD', prefs).lang).toBeNull()
+    expect(Categories.classify('┃NL┃ TURKS NU TE ZIEN', prefs).lang).toBeNull()
+    expect(Categories.classify('┃HINDI┃ MOVIES', prefs).lang).toBeNull()
+    expect(Categories.classify('FOR ADULTS', prefs).lang).toBeNull()
+    // TV channels go by country.
+    expect(Categories.live('┃NL┃ JEUGD | BABY').label).toBe('Jeugd')
+    expect(Categories.live('┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺').label).toBe('Nederland HD')
+    expect(Categories.live('┃NL┃ JEUGD | BABY').country).toBe(Country.NETHERLANDS)
+    expect(Categories.live('┃UK┃ SKY CINEMA').country).toBe(Country.UK)
+    expect(Categories.live('FOR ADULTS').adult).toBe(true)
   })
 
   it('readsGenreText', () => {
@@ -105,8 +107,8 @@ describe('CoreTest', () => {
     expect(Tags.of('[NL] ┃NL┃ Landman')).toBe('NL')
     expect(Titles.clean('[NL] NL┃ Landman').name).toBe('Landman')
     expect(Titles.clean('NL┃ UFC ┃ WWE').name).toBe('UFC WWE')
-    expect(Categories.classify('[NL] SERIES', false, prefs).lang).toBe(Lang.HOME)
-    expect(Categories.classify('[DE] SERIES', false, prefs).lang).toBeNull()
+    expect(Categories.classify('[NL] SERIES', prefs).lang).toBe(0)
+    expect(Categories.classify('[DE] SERIES', prefs).lang).toBeNull()
     expect(Tags.of('|NL| Films')).toBe('NL')
     expect(Tags.of('Movies | NL')).toBe('NL')
     expect(Tags.of('Drama [EN]')).toBe('EN')
@@ -145,8 +147,8 @@ describe('CoreTest', () => {
     expect(Tags.language(Tags.of('MULTI┃ NETFLIX'))).toBeNull()
     expect(Titles.clean('MULTI┃ The Lord of the Rings: The Rings of Power (2022)').name).toBe('The Lord of the Rings: The Rings of Power')
     expect(Titles.clean('FR┃ Landman (2024)').name).toBe('Landman')
-    expect(Tags.language(Tags.of('TELUGU┃ The Lord of the Rings: The Rings of Power (2022)'))).toBe(Language.SOUTH_ASIAN)
-    expect(Tags.language(Tags.of('PAKISTAN┃ URDU TV SHOWS'))).toBe(Language.SOUTH_ASIAN)
+    expect(Tags.language(Tags.of('TELUGU┃ The Lord of the Rings: The Rings of Power (2022)'))).toBe(Language.TELUGU)
+    expect(Tags.language(Tags.of('PAKISTAN┃ URDU TV SHOWS'))).toBe(Language.URDU)
     expect(Tags.language(Tags.of('CA FR┃ TVA'))).toBe(Language.FRENCH)
     expect(Tags.language(Tags.of('CA EN┃ CBC'))).toBe(Language.ENGLISH)
     expect(Titles.channel('NL┃ NPO 1')).toBe('NPO 1')
@@ -155,35 +157,35 @@ describe('CoreTest', () => {
     expect(Titles.clean('NL┃ DE HOPI SNELLE SHOW! (2026)').name).toBe('DE HOPI SNELLE SHOW!')
     expect(Tags.language(Tags.of('TR-3D┃ Venom: Zehirli Öfke'))).toBe(Language.TURKISH)
     expect(Titles.clean('TR-3D┃ Venom: Zehirli Öfke').name).toBe('Venom: Zehirli Öfke')
-    expect(Categories.classify('NL┃ HULU', false, prefs).lang).toBe(Lang.HOME)
-    expect(Categories.classify('DE┃ HULU', false, prefs).lang).toBeNull()
-    expect(Categories.classify('FR┃HORROR | HORREUR', false, prefs).lang).toBeNull()
-    expect(Categories.classify('EN┃ APPLE TV+', false, prefs).lang).toBe(Lang.EN)
+    expect(Categories.classify('NL┃ HULU', prefs).lang).toBe(0)
+    expect(Categories.classify('DE┃ HULU', prefs).lang).toBeNull()
+    expect(Categories.classify('FR┃HORROR | HORREUR', prefs).lang).toBeNull()
+    expect(Categories.classify('EN┃ APPLE TV+', prefs).lang).toBe(1)
     expect(ProviderProfile.of(['NL┃ HULU', 'DE┃ HULU', 'MULTI┃ NETFLIX', 'EN┃ FOX']).labelsLanguages).toBe(true)
     // Languages named in words.
-    expect(Categories.classify('Dutch Movies', false, prefs).lang).toBe(Lang.HOME)
-    expect(Categories.classify('Nederlandse films', false, prefs).lang).toBe(Lang.HOME)
-    expect(Categories.classify('German Cinema', false, prefs).lang).toBeNull()
-    expect(Categories.classify('Turkse series', false, prefs).lang).toBeNull()
-    expect(Categories.classify('FR: Films', false, prefs).lang).toBeNull()
+    expect(Categories.classify('Dutch Movies', prefs).lang).toBe(0)
+    expect(Categories.classify('Nederlandse films', prefs).lang).toBe(0)
+    expect(Categories.classify('German Cinema', prefs).lang).toBeNull()
+    expect(Categories.classify('Turkse series', prefs).lang).toBeNull()
+    expect(Categories.classify('FR: Films', prefs).lang).toBeNull()
   })
 
-  /** The viewer's home language decides what stays; English is the fallback; the rest goes. */
+  /** The viewer's languages, in their order, decide what stays; the rest goes. */
   it('followsHomeLanguage', () => {
-    const german = prefs.copy({ home: Language.GERMAN })
-    expect(Categories.classify('┃DE┃ KINO', false, german).lang).toBe(Lang.HOME)
-    expect(Categories.classify('┃EN┃ ACTION', false, german).lang).toBe(Lang.EN)
-    expect(Categories.classify('┃NL┃ FILMS', false, german).lang).toBeNull()
-    expect(Categories.classify('┃BE┃ VLAAMS', false, german).lang).toBeNull()
-    const turkish = prefs.copy({ home: Language.TURKISH })
-    expect(Categories.classify('┃TR┃ DIZI', false, turkish).lang).toBe(Lang.HOME)
-    expect(Categories.classify('┃NL┃ FILMS', false, turkish).lang).toBeNull()
+    const german = new ContentPrefs([Language.GERMAN, Language.ENGLISH])
+    expect(Categories.classify('┃DE┃ KINO', german).lang).toBe(0)
+    expect(Categories.classify('┃EN┃ ACTION', german).lang).toBe(1)
+    expect(Categories.classify('┃NL┃ FILMS', german).lang).toBeNull()
+    expect(Categories.classify('┃BE┃ VLAAMS', german).lang).toBeNull()
+    const turkish = new ContentPrefs([Language.TURKISH, Language.ENGLISH])
+    expect(Categories.classify('┃TR┃ DIZI', turkish).lang).toBe(0)
+    expect(Categories.classify('┃NL┃ FILMS', turkish).lang).toBeNull()
     // Flemish viewers get Dutch titles as their own.
-    expect(Categories.classify('┃NL┃ FILMS', false, prefs.copy({ home: Language.FLEMISH })).lang).toBe(Lang.HOME)
-    expect(Categories.classify('┃BE┃ VLAAMSE FILMS', false, prefs).lang).toBe(Lang.REGIONAL)
-    expect(Categories.classify('┃BE┃ VLAAMSE FILMS', false, prefs.copy({ belgian: false })).lang).toBeNull()
-    // English off: only the home language.
-    expect(Categories.classify('┃EN┃ ACTION', false, prefs.copy({ english: false })).lang).toBeNull()
+    expect(Categories.classify('┃NL┃ FILMS', new ContentPrefs([Language.FLEMISH, Language.DUTCH, Language.ENGLISH])).lang).toBe(0)
+    expect(Categories.classify('┃BE┃ VLAAMSE FILMS', prefs).lang).toBe(0)
+    expect(Categories.classify('┃BE┃ VLAAMSE FILMS', new ContentPrefs([Language.DUTCH, Language.ENGLISH])).lang).toBeNull()
+    // English not chosen: only the home language.
+    expect(Categories.classify('┃EN┃ ACTION', new ContentPrefs([Language.DUTCH])).lang).toBeNull()
   })
 
   /** A provider that hardly labels languages keeps everything instead of ending up empty. */
@@ -191,9 +193,9 @@ describe('CoreTest', () => {
     const names = ['Movies 2024', 'Action', 'Comedy', 'Kids', 'Sports', 'News', 'Documentaries', 'Horror', 'Netflix Series', '4K']
     const profile = ProviderProfile.of(names)
     expect(profile.labelsLanguages).toBe(false)
-    expect(Categories.classify('News', true, prefs, profile).lang).toBe(Lang.HOME)
-    const c = Categories.classify('Netflix Series', false, prefs, profile)
-    expect([c.lang, c.labelled, c.services]).toEqual([Lang.HOME, false, Service.NETFLIX.bit])
+    expect(Categories.countryOf(Categories.live('News'), 'CNN', prefs, profile)).toBe(Country.NETHERLANDS)
+    const c = Categories.classify('Netflix Series', prefs, profile)
+    expect([c.lang, c.labelled, c.services]).toEqual([0, false, Service.NETFLIX.bit])
     // The usual "┃NL┃ …" provider is recognised as labelling.
     expect(ProviderProfile.of(['┃NL┃ FILMS', '┃EN┃ DRAMA', '┃DE┃ KINO', 'TOP 100']).labelsLanguages).toBe(true)
   })

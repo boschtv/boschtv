@@ -52,6 +52,7 @@ object ChannelCopies {
     private val smallCaps = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ".zip("abcdefghijklmnoprstuvwyz").toMap()
     private val marks = Regex("""\p{Mn}+""")
     private val split = Regex("""[^a-z0-9+]+""")
+    private val anyScript = Regex("""[^\p{L}\p{Nd}+]+""")
     private val trimEdges = Regex("""^[\s|┃:\-–•_/]+|[\s|┃:\-–•_/(\[]+$""")
 
     private fun words(name: String): List<String> {
@@ -60,7 +61,10 @@ object ChannelCopies {
         val plain = name.map { smallCaps[it] ?: it }.joinToString("")
         var s = marks.replace(Normalizer.normalize(plain, Normalizer.Form.NFKD), "").lowercase()
         for ((re, to) in joined) s = re.replace(s, to)
-        return s.split(split).filter { it.isNotEmpty() }
+        val latin = s.split(split).filter { it.isNotEmpty() }
+        // "شبکه ۳ HD": nothing but its number and quality is in Latin letters, so its own script names it.
+        if (latin.any { w -> !isQualityWord(w) && w.any { it in 'a'..'z' } } || s.none { it.isLetter() && it !in 'a'..'z' }) return latin
+        return Titles.plainScript(s).split(anyScript).filter { it.isNotEmpty() }
     }
 
     private fun isQualityWord(w: String) = w in uhd || w in fhd || w in hd || w in sd || w in extraWords
@@ -90,8 +94,8 @@ object ChannelCopies {
         return out
     }
 
-    /** [key] within a language group ([nl.boschtv.tv.core.Lang] ordinal): what [nl.boschtv.tv.data.db.ChannelEntity.family] holds. */
-    fun family(lang: Int, name: String) = "$lang/" + key(name)
+    /** [key] within a country ([ContentPrefs.prefix]): what [nl.boschtv.tv.data.db.ChannelEntity.family] holds. */
+    fun family(country: String, name: String) = "$country/" + key(name)
 
     /** One spelling for every copy of a channel: "NPO 1 HD", "npo1 fhd" and "NPO 1 ᴴᴰ" all give "npo1". */
     fun key(name: String): String {
@@ -118,7 +122,7 @@ object ChannelCopies {
 
     /**
      * Gathers the copies of each channel, in the order the channels first appear. [scope] keeps apart what
-     * shares a name but is not the same channel (the English "Discovery" next to the Dutch one).
+     * shares a name but is not the same channel (the British "Discovery" next to the Dutch one).
      */
     fun <T> merge(items: List<T>, name: (T) -> String, scope: (T) -> String = { "" }): List<MergedChannel<T>> {
         val byKey = LinkedHashMap<String, MutableList<T>>()

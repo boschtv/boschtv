@@ -3,12 +3,6 @@ package nl.boschtv.tv.core
 import java.text.Normalizer
 
 /**
- * A language relative to the viewer: their [HOME] language, a [REGIONAL] variant they may add (Flemish
- * for a Dutch viewer), [EN] as fallback, or [OTHER] (filtered out).
- */
-enum class Lang { HOME, REGIONAL, EN, OTHER }
-
-/**
  * Language / country labels in provider names. Providers write them in many ways:
  * "┃NL┃ NETFLIX", "|NL| Films", "[NL] Drama", "(NL) Kids", "NL: Movies", "NL | News", "Movies | NL",
  * "Movies [EN]", or as words: "Dutch Movies", "Nederlandse films", "German Cinema". Which codes and
@@ -40,7 +34,7 @@ object Tags {
      * "NO Time to Die"): only read as a label with a separator ("IT: …", "┃IT┃ …"), never bare.
      * Longer codes are words too ("HOLLAND", "DUTCH", "HINDI"), so the bare form only takes two or three letters.
      */
-    private val notBare = setOf("IT", "US", "IS", "NO", "IN", "ID", "MY", "AL", "BE", "CA", "BA", "SI", "AT", "AF", "KU", "PH", "AR", "ME")
+    private val notBare = setOf("IT", "US", "IS", "NO", "IN", "ID", "MY", "AL", "BE", "CA", "BA", "SI", "AT", "AF", "KU", "PH", "AR", "ME", "SO", "FA", "AZ", "IL", "VE")
 
     /**
      * A code and a space, read as a label only when that cannot be part of the title. The rest of the
@@ -90,26 +84,60 @@ object Tags {
     }
 }
 
-data class CleanTitle(val name: String, val year: Int?, val dubbed: Boolean, val quality: String?)
+/**
+ * What a provider says it did to a copy: put subtitles in the picture ("(Sub)", "ˢᵘᵇ") or replaced its
+ * sound ("(Dub)", "ᵈᵘᵇ"). In which language it does not say: that of its own catalog ([ProviderProfile.base]).
+ */
+enum class Mark {
+    SUB, DUB;
+
+    companion object {
+        private val dub = Regex("""(?i)[(\[]\s*dub(?:bed)?\s*[)\]]|ᵈᵘᵇ""")
+        private val sub = Regex("""(?i)[(\[]\s*sub(?:s|bed|titled)?\s*[)\]]|ˢᵘᵇ""")
+
+        fun of(name: String): Mark? = when {
+            dub.containsMatchIn(name) -> DUB
+            sub.containsMatchIn(name) -> SUB
+            else -> null
+        }
+
+        fun strip(name: String) = sub.replace(dub.replace(name, " "), " ")
+    }
+}
+
+data class CleanTitle(val name: String, val year: Int?, val dubbed: Boolean, val quality: String?, val mark: Mark? = null)
 
 object Titles {
     private val dub = Regex("""(?i)nl[ -]?gesproken|nl[ -]audio|vlaams gesproken""")
     private val uhd = Regex("""(?i)\b(4k|uhd|2160p)\b""")
     private val dolby = Regex("""(?i)\bdolby(\s+vision)?\b""")
     private val hevc = Regex("""(?i)\b(hevc|x265|h265)\b""")
-    private val yearParen = Regex("""[(\[]\s*((?:19|20)\d{2})(?:\s*-\s*(?:(?:19|20)\d{2})?)?\s*[)\]]""")
+    private val yearParen = Regex("""[(\[]\s*((?:19|20)\d{2})(?:\s*[-–~]\s*(?:(?:19|20)\d{2})?)?\s*[)\]]""")
     private val yearTail = Regex("""\s[-–]\s*((?:19|20)\d{2})\s*$""")
     private val square = Regex("""\[[^\]]*]""")
     private val capsParen = Regex("""\((?=[^)]*[A-Z])[A-Z0-9+ \-]{2,16}\)""")
     private val dubParen = Regex("""(?i)\([^)]*gesproken[^)]*\)""")
-    private val junk = Regex("""[\p{So}\p{Sk}\p{Lm}\p{Cf}]""")
+    // Not the mark that keeps two Persian letters apart inside a word.
+    private val junk = Regex("""(?!\u200C)[\p{So}\p{Sk}\p{Lm}\p{Cf}]""")
+    private val arabic = Regex("""[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]""")
+    private val latin = Regex("""[A-Za-z]""")
+    // "Klute - کلوت": the same title once more, in the provider's own script.
+    private val otherScript = Regex("""\s[-–]\s*[^A-Za-z–-]*[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF][^A-Za-z]*$""")
+    // "1356 تلافی", "پی 22 1393", "کلاه قرمزی 1397~1388": the year by the Persian calendar, 621 years behind.
+    private val persianYears = Regex("""^(1[34]\d{2})(?:\s*[~-]\s*(1[34]\d{2}))?\s+(?=\S)|\s+[(]?(1[34]\d{2})(?:\s*[~-]\s*(1[34]\d{2}))?[)]?$""")
+    // "1. The Shawshank Redemption", "12.Angry Men": its place in the list, never "2.0" or "12.12: The Day".
+    private val rank = Regex("""^\d{1,3}\.(?:\s+|(?=\p{L}))(?=\S)""")
     private val spaces = Regex("""\s{2,}""")
     private val episodeCode = Regex("""(?i)^.*?\bS\d{1,3}\s?E\d{1,4}\b\s*[-–:]?\s*""")
     private val marks = Regex("""\p{Mn}+""")
     private val nonAlnum = Regex("""[^a-z0-9]+""")
+    private val anyScript = Regex("""[^\p{L}\p{Nd}]+""")
 
-    fun clean(raw: String): CleanTitle {
-        var s = Tags.strip(raw)
+    /** [ranked]: the title comes from a list in order ("IMDB Top 250"), where a number in front is its place. */
+    fun clean(raw: String, ranked: Boolean = false): CleanTitle {
+        val mark = Mark.of(raw)
+        var s = Tags.strip(if (mark == null) raw else Mark.strip(raw))
+        if (ranked) s = rank.replace(s, "")
         val dubbed = dub.containsMatchIn(s)
         val quality = when {
             dolby.containsMatchIn(s) -> "Dolby Vision"
@@ -129,12 +157,25 @@ object Titles {
         s = spaces.replace(s, " ").trim()
         if (year == null) yearTail.find(s)?.let { year = it.groupValues[1].toIntOrNull(); s = s.removeRange(it.range) }
         s = s.trim(' ', '-', '–', ':', '|').trim()
+        if (arabic.containsMatchIn(s)) {
+            otherScript.find(s)?.let { m ->
+                if (latin.containsMatchIn(s.substring(0, m.range.first))) s = s.removeRange(m.range).trim()
+            }
+            if (arabic.containsMatchIn(s)) {
+                val digits = westernDigits(s)
+                persianYears.find(digits)?.let { m ->
+                    s = digits.removeRange(m.range).trim()
+                    // A series that ran for years counts from its first, whichever way round they are written.
+                    if (year == null) year = m.groupValues.drop(1).mapNotNull { it.toIntOrNull() }.min() + 621
+                }
+            }
+        }
         // Nothing left ("NL┃ [REC]"): the name without its label, rather than nothing at all.
-        return CleanTitle(s.ifBlank { Tags.strip(raw).ifBlank { raw.substringAfterLast('┃').trim().ifBlank { raw.trim() } } }, year, dubbed, quality)
+        return CleanTitle(s.ifBlank { Tags.strip(raw).ifBlank { raw.substringAfterLast('┃').trim().ifBlank { raw.trim() } } }, year, dubbed, quality, mark)
     }
 
     fun channel(raw: String): String =
-        spaces.replace(junk.replace(square.replace(Tags.strip(raw), " "), " "), " ").trim().ifBlank { raw.trim() }
+        spaces.replace(junk.replace(square.replace(Tags.strip(ChannelLabel.of(raw).rest), " "), " "), " ").trim().ifBlank { raw.trim() }
 
     /** "┃NL┃ Show (2026) - S01E02 - The title" -> "The title"; [fallback] when there is none. */
     fun episode(raw: String?, number: Int, fallback: (Int) -> String = { "Episode $it" }): String {
@@ -144,7 +185,7 @@ object Titles {
         return t.ifBlank { fallback(number) }
     }
 
-    private val placeholderEpisode = Regex("""^(?:episode|episodio|episodi|aflevering|afl|folge|capitulo|chapter|part|deel|ep|e)?\s*\d+$""")
+    private val placeholderEpisode = Regex("""^(?:episode|episodio|episodi|aflevering|afl|folge|capitulo|chapter|part|deel|ep|e|قسمت|الحلقة|حلقة|bolum|серия|серія|епизод|эпизод|επεισοδιο)?\s*\d+$""")
 
     /** "Episodio 3", "Aflevering 3", "E03", "3": a name that says no more than the episode's number. */
     fun isPlaceholderEpisodeName(name: String): Boolean = fold(name).let { it.isBlank() || placeholderEpisode.matches(it) }
@@ -152,7 +193,17 @@ object Titles {
     /** Lower-case, accent-free, alphanumeric form used for search and de-duplication. */
     fun fold(s: String): String {
         val n = marks.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
-        return nonAlnum.replace(n, " ").trim()
+        val latin = nonAlnum.replace(n, " ").trim()
+        // "پی 22": a name in another script keeps its own letters, or only its number would be left.
+        if (latin.any { it in 'a'..'z' } || n.none { it.isLetter() }) return latin
+        return anyScript.replace(plainScript(n), " ").trim()
+    }
+
+    /** One spelling where Arabic and Persian keyboards differ: "ي" and "ی", "ك" and "ک", "۳" and "3". */
+    fun plainScript(s: String): String = westernDigits(s).replace('ي', 'ی').replace('ى', 'ی').replace('ك', 'ک')
+
+    private fun westernDigits(s: String): String = buildString(s.length) {
+        for (c in s) append(when (c) { in '۰'..'۹' -> '0' + (c - '۰'); in '٠'..'٩' -> '0' + (c - '٠'); else -> c })
     }
 
     /**

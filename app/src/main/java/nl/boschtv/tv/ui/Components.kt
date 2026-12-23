@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.toSize
@@ -338,8 +339,12 @@ fun Pill(
     primary: Boolean = false,
     icon: Sym? = null,
     height: Dp = 32.dp,
+    /** An arrow in front of or behind the text: where left or right would take it. */
+    back: Boolean = false,
+    forward: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
+    @Composable fun Arrow(turn: Float) = Icon(Sym.ExpandMore.vector(false), contentDescription = null, modifier = Modifier.size(18.dp).rotate(turn))
     Surface(
         onClick = onClick,
         modifier = modifier.height(height).onFocusChanged { focused = it.isFocused },
@@ -352,10 +357,13 @@ fun Pill(
             contentColor = if (selected || primary) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg,
         ),
     ) {
-        Row(Modifier.padding(horizontal = if (text.isEmpty()) 8.dp else 14.dp).height(height), verticalAlignment = Alignment.CenterVertically) {
+        val side = if (text.isEmpty()) 8.dp else 14.dp
+        Row(Modifier.padding(start = if (back) 6.dp else side, end = if (forward) 6.dp else side).height(height), verticalAlignment = Alignment.CenterVertically) {
+            if (back) Arrow(90f)
             if (icon != null) Icon(icon.vector(focused), contentDescription = text.ifEmpty { null }, modifier = Modifier.size(18.dp))
-            if (icon != null && text.isNotEmpty()) Box(Modifier.width(8.dp))
+            if (icon != null && text.isNotEmpty() || back) Box(Modifier.width(if (back) 4.dp else 8.dp))
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (forward) { Box(Modifier.width(4.dp)); Arrow(-90f) }
         }
     }
 }

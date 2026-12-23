@@ -75,6 +75,14 @@ export class HomeRow {
   }
 }
 
+/** The rows without the titles just taken out of "Continue watching"; the very same list when none of them is in it. */
+export function withoutTaken(rows: HomeRow[], taken: ReadonlySet<string>): HomeRow[] {
+  if (!rows.some((r) => r.id === 'continue' && r.cards.some((c) => taken.has(c.key)))) return rows
+  return rows
+    .map((r) => (r.id === 'continue' ? r.copy({ cards: r.cards.filter((c) => !taken.has(c.key)) }) : r))
+    .filter((r) => r.id !== 'continue' || r.cards.length > 0)
+}
+
 interface Season {
   id: string
   title: StringKey

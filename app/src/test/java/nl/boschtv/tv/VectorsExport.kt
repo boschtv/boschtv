@@ -54,8 +54,14 @@ class VectorsExport {
 
     /** The data classes of core/, as plain maps. */
     private fun plain(v: Any): Any? = when (v) {
-        is CleanTitle -> mapOf("name" to v.name, "year" to v.year, "dubbed" to v.dubbed, "quality" to v.quality)
-        is CategoryInfo -> mapOf("lang" to v.lang, "genres" to v.genres, "services" to v.services, "flags" to v.flags, "label" to v.label, "labelled" to v.labelled)
+        is CleanTitle -> mapOf("name" to v.name, "year" to v.year, "dubbed" to v.dubbed, "quality" to v.quality, "mark" to v.mark)
+        is CategoryInfo -> mapOf("lang" to v.lang, "genres" to v.genres, "services" to v.services, "flags" to v.flags, "label" to v.label, "labelled" to v.labelled,
+            "language" to v.language, "mark" to v.mark, "open" to v.open, "ranked" to v.ranked, "spoken" to v.spoken)
+        is ChannelGroup -> mapOf("country" to v.country, "label" to v.label, "adult" to v.adult, "radio" to v.radio)
+        is ChannelLabel -> mapOf("country" to v.country, "rest" to v.rest)
+        is Categories.Use -> mapOf("lang" to v.lang, "language" to v.language, "mark" to v.mark)
+        is ProviderProfile -> mapOf("labelsLanguages" to v.labelsLanguages, "labelsCountries" to v.labelsCountries, "base" to v.base)
+        is ContentPrefs -> mapOf("languages" to v.languages.map { it.name }, "tv" to v.tv.map { it.country.name + if (it.sportOnly) ":sport" else "" }, "legacyHome" to v.legacyHome)
         is CopyQuality -> mapOf("tier" to v.tier, "labelled" to v.labelled, "extras" to v.extras, "backup" to v.backup, "score" to v.score)
         is MergedChannel<*> -> mapOf("key" to v.key, "name" to v.name, "copies" to v.copies)
         is FileInfo -> mapOf("width" to v.width, "height" to v.height, "codec" to v.codec, "hdr" to v.hdr, "kbps" to v.kbps, "resolution" to v.resolution, "describe" to v.describe())
@@ -207,7 +213,25 @@ class VectorsExport {
         out
     }
 
-    private val allNames: List<String> by lazy { (testNames + generated + titles + channelNames + categoryWords).distinct() }
+    /** A Persian provider: no labels on its films, the language of a copy in tiny letters, a country in front of its channels. */
+    private val persianVod = listOf(
+        "Irani New Movies", "Irani Dahe 90 Movies", "Irani Classic Movies", "Turkish Movies", "2026 Movies (Sub)", "2026 Movies (Dub)", "4K 2025 Movies (Sub)", "2000~2009 Movies (Sub)",
+        "~1939 Classic Movies (Dub)", "Popular Movies", "IMDB Top 250 (Sub)", "IMDB Top 250 (Dub)", "Animation (Dub)", "Mostanad", "Hindi Movies (Dub)", "Movie Franchise (Sub)", "Must Watch", "Theatre",
+        "Irani IRIB Series", "Khareji Series (Sub)", "Khareji Series (Dub)", "Anime (Sub)", "Korean Series", "Turkish Series", "TV Shows & Youtube", "Classic Cartoons (Dub)", "Kids (English)",
+    )
+    private val persianNames = listOf(
+        "کفشهای جیرجیرک دار 1381", "1356 تلافی", "پی 22 1393", "کلاه قرمزی 1397~1388", "معین", "Hello, Dolly! (1969) - سلام, دالی!", "Half Man (2026) ᵈᵘᵇ - نیمه مرد", "Half Man (2026) ˢᵘᵇ - نیمه مرد",
+        "Hercai (2019~2021) ˢᵘᵇ - هرجایی", "XO, Kitty (2023~2025) ˢᵘᵇ", "Klute (1971) - کلوت", "Dune (Dub) (2021)", "Dune [Sub]", "12. The Matrix (1999)", "7- Se7en (1995)", "12.12: The Day", "2.0", "3-Iron", "8-Bit Christmas",
+    )
+    private val liveGroups = listOf(
+        "Iran", "Iran | GEM", "Afghanstan", "Africa DSTV", "African Canal+", "Arabic Sports", "Canada | French", "Kurdish HD", "Latin", "UK India", "USA Sport", "United Arab Emirates", "Yeman", "VIP Sports",
+        "4K Channels", "BeIN Sports", "MBC HD", "OSN", "Kids International", "Germany Sky", "CZ & Slovak", "Ex-Yu", "┃NL┃ TURKS NU TE ZIEN", "┃NL┃ ENGLISH PREMIER LEAGUE", "┃BE┃ VLAAMS", "┃CA┃ FRENCH", "FOR ADULTS",
+    )
+    private val liveNames = listOf(
+        "IR: GEM TV", "Afg: Tolo", "Af | DSTV: Novela", "Sport | Ar: beIN 1", "Dz| Canal Algérie", "Ex-Yu | Hr: HRT 1", "IN | Sport: Star", "IN-PB: PTC", "Spt-VIP | UK: Sky", "Ca | Fr: TVA", "USA | Sport: ESPN", "Kids | VIP: Nick",
+        "Nl: NPO 1", "✦●✦ Nl: Sport ✦●✦", "beIN Sports 1", "HBO Live", "Cops: Reloaded", "Sky | Cinema", "CSI: Miami", "RUS: Rossiya", "Wayyak: One",
+    )
+    private val allNames: List<String> by lazy { (persianVod + persianNames + liveGroups + liveNames + testNames + generated + titles + channelNames + categoryWords).distinct() }
 
     // ---------------------------------------------------------------- the test
 
@@ -236,10 +260,11 @@ class VectorsExport {
     }
 
     private fun run() {
-        val prefsList = listOf(ContentPrefs(), ContentPrefs(english = false), ContentPrefs(home = Language.ENGLISH), ContentPrefs(home = Language.FLEMISH, belgian = false),
-            ContentPrefs(home = Language.GERMAN, englishLive = true), ContentPrefs(home = Language.TURKISH), ContentPrefs(home = Language.ARABIC, english = false))
-        fun prefsJson(p: ContentPrefs) = mapOf("english" to p.english, "belgian" to p.belgian, "englishLive" to p.englishLive, "home" to p.home)
-        val profiles = listOf(ProviderProfile.LABELLED, ProviderProfile(false))
+        val prefsList = listOf(ContentPrefs(), ContentPrefs(listOf(Language.DUTCH)), ContentPrefs(listOf(Language.PERSIAN, Language.ENGLISH), listOf(TvCountry(Country.IRAN), TvCountry(Country.UK)), Language.PERSIAN),
+            ContentPrefs.legacy(Language.ENGLISH, belgian = true, english = true, englishLive = false), ContentPrefs.legacy(Language.FLEMISH, belgian = false, english = true, englishLive = false),
+            ContentPrefs.legacy(Language.GERMAN, belgian = true, english = true, englishLive = true), ContentPrefs.legacy(Language.TURKISH, belgian = true, english = true, englishLive = false),
+            ContentPrefs.legacy(Language.ARABIC, belgian = true, english = false, englishLive = false))
+        val profiles = listOf(ProviderProfile.LABELLED, ProviderProfile(false), ProviderProfile(false, labelsCountries = true, base = Language.PERSIAN))
 
         // ---- Text.kt
         val tagStrings = allNames + listOf("PPV", "UCL", "4K", "MULTI", "NL", "nl", "Nl", "FR-4K", "TR-3D", "DUTCH", "dutch", "CA FR", "CA EN", "Turkse", "ABC", "ABCD", "AB", "", "A", "ÉN", "İT", "IT", "ıt", "XX", "24/7", "x1", "NL-SUB", "NL-AUDIO")
@@ -247,6 +272,9 @@ class VectorsExport {
             add("Text", "Tags.of", listOf(n), Tags.of(n))
             add("Text", "Tags.strip", listOf(n), Tags.strip(n))
             add("Text", "Titles.clean", listOf(n), Titles.clean(n))
+            add("Text", "Mark.of", listOf(n), Mark.of(n))
+            add("Text", "Mark.strip", listOf(n), Mark.strip(n))
+            Titles.clean(n, ranked = true).let { if (it != Titles.clean(n)) add("Text", "Titles.clean", listOf(n, true), it) }
             add("Text", "Titles.channel", listOf(n), Titles.channel(n))
             add("Text", "Titles.fold", listOf(n), Titles.fold(n))
             add("Text", "Titles.isDivider", listOf(n), Titles.isDivider(n))
@@ -277,13 +305,19 @@ class VectorsExport {
         for (c in tagStrings.distinct() + listOf("ca fr", "Ca Fr", "ınd", "İD")) add("Language", "Language.ofCode", listOf(c), Language.ofCode(c))
         add("Language", "Language.ofCode", listOf(null), Language.ofCode(null))
         for (n in allNames) add("Language", "Language.ofWords", listOf(n), Language.ofWords(n))
-        for (n in listOf("DUTCH", "FLEMISH", "GERMAN", "GREEK", "OTHER", "dutch", "", "TURKISH", "ARABIC", "NOPE")) add("Language", "Language.named", listOf(n), Language.named(n))
+        for (n in listOf("DUTCH", "FLEMISH", "GERMAN", "GREEK", "OTHER", "dutch", "", "TURKISH", "ARABIC", "PERSIAN", "NORDIC", "NOPE")) {
+            add("Language", "Language.named", listOf(n), Language.named(n))
+            add("Language", "Language.chosen", listOf(n), Language.chosen(n))
+        }
+        for (t in listOf("nl", "vl", "en", "fa", "ku", "xx", "", "original", "4K")) add("Language", "Language.ofToken", listOf(t), Language.ofToken(t))
         add("Language", "Language.named", listOf(null), Language.named(null))
-        for ((l, c) in listOf("nl" to "NL", "nl" to "BE", "nl" to "", "de" to "AT", "fr" to "CA", "es" to "MX", "it" to "IT", "pt" to "BR", "pl" to "PL", "tr" to "TR", "ar" to "AE", "en" to "US", "ja" to "JP", "" to ""))
+        for ((l, c) in listOf("nl" to "NL", "nl" to "BE", "nl" to "", "de" to "AT", "fr" to "CA", "es" to "MX", "it" to "IT", "pt" to "BR", "pl" to "PL", "tr" to "TR", "ar" to "AE", "en" to "US", "ja" to "JP", "fa" to "IR", "fa" to "AF", "sv" to "SE", "hi" to "IN", "" to "")) {
             add("Language", "Language.ofDevice", listOf(l, c), Language.ofDevice(java.util.Locale(l, c)))
+            add("Country", "Country.ofDevice", listOf(l, c), Country.ofDevice(java.util.Locale(l, c)))
+        }
         add("Language", "Language.choices", listOf(), Language.choices.map { it.name })
         add("Language", "Language.allCodes", listOf(), Language.allCodes.toList())
-        add("Language", "Language.entries", listOf(), Language.entries.map { mapOf("name" to it.name, "label" to it.label, "codes" to it.codes.toList(), "selectable" to it.selectable, "locale" to it.locale, "region" to it.region) })
+        add("Language", "Language.entries", listOf(), Language.entries.map { mapOf("name" to it.name, "label" to it.label, "codes" to it.codes.toList(), "selectable" to it.selectable, "locale" to it.locale, "region" to it.region, "iso" to it.iso, "token" to it.token, "spoken" to it.spoken) })
 
         // ---- Taxonomy.kt
         for (n in allNames) {
@@ -293,8 +327,41 @@ class VectorsExport {
             add("Taxonomy", "Categories.flagsOf", listOf(n), Categories.flagsOf(n))
         }
         // classify is the heaviest to write out: every kind of name, but not every combination of every name.
-        for (n in (testNames + categoryWords + generated.take(100)).distinct()) for (live in listOf(false, true)) for (p in prefsList.take(5)) for (profile in profiles)
-            add("Taxonomy", "Categories.classify", listOf(n, live, prefsJson(p), profile.labelsLanguages), Categories.classify(n, live, p, profile))
+        for (n in (persianVod + testNames + categoryWords + generated.take(100)).distinct()) for (p in prefsList.take(5)) for (profile in profiles)
+            add("Taxonomy", "Categories.classify", listOf(n, p, profile), Categories.classify(n, p, profile))
+        for (made in listOf(null, Language.PERSIAN, Language.ENGLISH, Language.DUTCH, Language.TURKISH)) for (mark in listOf(null, Mark.SUB, Mark.DUB)) for (p in prefsList) for (profile in profiles)
+            add("Taxonomy", "Categories.use", listOf(made, mark, p, profile), Categories.use(made, mark, p, profile))
+
+        // ---- Country.kt
+        for (n in allNames) {
+            add("Country", "Country.ofWords", listOf(n), Country.ofWords(n))
+            add("Country", "Country.ofCategory", listOf(n), Country.ofCategory(n))
+            add("Country", "ChannelLabel.of", listOf(n), ChannelLabel.of(n))
+            add("Country", "Categories.live", listOf(n), Categories.live(n))
+        }
+        for (n in liveGroups + liveNames) add("Country", "Country.ofBrand", listOf(n), Country.ofBrand(n))
+        for (t in tagStrings.distinct()) { add("Country", "Country.ofTag", listOf(t), Country.ofTag(t)); add("Country", "Country.ofCode", listOf(t), Country.ofCode(t)) }
+        add("Country", "Country.ofTag", listOf(null), Country.ofTag(null))
+        for (l in Language.entries) add("Country", "Country.of", listOf(l), Country.of(l))
+        for (g in listOf(null) + liveGroups) for (n in liveNames + channelNames.take(12)) for (p in prefsList.take(3)) for (profile in profiles.drop(1))
+            add("Country", "Categories.countryOf", listOf(g, n, p, profile), Categories.countryOf(g?.let(Categories::live), n, p, profile))
+        add("Country", "Country.entries", listOf(), Country.entries.map { mapOf("name" to it.name, "iso" to it.iso, "label" to it.label, "codes" to it.codes.toList(), "language" to it.language,
+            "others" to it.others.map { l -> l.name }, "guide" to it.guide, "code" to it.code) })
+        for (p in prefsList) {
+            add("Country", "ContentPrefs.stored", listOf(p), listOf(p.storedLanguages, p.storedTv))
+            for (c in Country.entries) {
+                add("Country", "ContentPrefs.prefix", listOf(p, c), p.prefix(c))
+                for (prefix in listOf("0", "1", "2", "IR")) add("Country", "ContentPrefs.moved", listOf(p, prefix, c), p.moved(prefix, c))
+            }
+            for (f in listOf("0/npo1", "1/een", "2/bbcone", "IR/gem", "UK/x", "LATIN_AMERICA/x", "zz/x", "x", "")) add("Country", "ContentPrefs.countryOf", listOf(p, f), p.countryOf(f))
+            for ((l, t) in listOf(null to null, "PERSIAN,ENGLISH" to "IR,UK:sport", "" to "", "NOPE,NORDIC" to "XX", "DUTCH,DUTCH" to "NL,NL:sport", "KURDISH" to null, null to "KURDISTAN,INTERNATIONAL:sport"))
+                add("Country", "ContentPrefs.with", listOf(p, l, t), p.with(l, t))
+        }
+        for (l in Language.choices) {
+            add("Country", "ContentPrefs.start", listOf(l, Country.of(l)), ContentPrefs.start(l, Country.of(l) ?: Country.UK))
+            for (b in listOf(true, false)) for (e in listOf(true, false)) for (el in listOf(true, false)) add("Country", "ContentPrefs.legacy", listOf(l, b, e, el), ContentPrefs.legacy(l, b, e, el))
+        }
+
         add("Taxonomy", "Genre.mask", listOf(null), Genre.mask(null))
         for (m in listOf(0L, 1L, 6L, 3L, 1L shl 3, (1L shl 22) - 1, 1L shl 21 or 1L, 5L)) {
             add("Taxonomy", "Genre.of", listOf(m), Genre.of(m).map { it.name })
@@ -310,23 +377,23 @@ class VectorsExport {
             "mixes" to Mix.entries.map { mapOf("name" to it.name, "bits" to it.bits) },
             "flags" to listOf(Flags.TOP, Flags.CINEMA, Flags.CHRISTMAS, Flags.SINTERKLAAS)))
         for (p in prefsList) for (l in Language.entries) {
-            add("Taxonomy", "ContentPrefs.relate", listOf(prefsJson(p), l), p.relate(l))
-            for (rel in Lang.entries) for (live in listOf(false, true)) add("Taxonomy", "ContentPrefs.wants", listOf(prefsJson(p), rel, live), p.wants(rel, live))
+            add("Taxonomy", "ContentPrefs.rank", listOf(p, l), p.rank(l))
+            add("Taxonomy", "ContentPrefs.own", listOf(p, l), p.own(l))
         }
-        val nameLists = listOf(allNames, testNames, allNames.take(10), channelNames, categoryWords, emptyList(), listOf("NL┃ A", "B", "C"), listOf("Movies", "Action", "Comedy", "Kids", "Sports", "News", "Documentaries", "Horror", "Netflix Series", "4K"))
-        for (l in nameLists) add("Taxonomy", "ProviderProfile.of", listOf(l), ProviderProfile.of(l).labelsLanguages)
+        val nameLists = listOf(persianVod, allNames, testNames, allNames.take(10), channelNames, categoryWords, emptyList(), listOf("NL┃ A", "B", "C"), listOf("Movies", "Action", "Comedy", "Kids", "Sports", "News", "Documentaries", "Horror", "Netflix Series", "4K"))
+        for (l in nameLists) add("Taxonomy", "ProviderProfile.of", listOf(l, liveGroups), ProviderProfile.of(l, liveGroups))
 
         // ---- ChannelCopies.kt
         for (n in channelNames + allNames.take(300)) {
             add("ChannelCopies", "ChannelCopies.key", listOf(n), ChannelCopies.key(n))
             add("ChannelCopies", "ChannelCopies.base", listOf(n), ChannelCopies.base(n))
             add("ChannelCopies", "ChannelCopies.quality", listOf(n), ChannelCopies.quality(n))
-            add("ChannelCopies", "ChannelCopies.family", listOf(1, n), ChannelCopies.family(1, n))
+            add("ChannelCopies", "ChannelCopies.family", listOf("IR", n), ChannelCopies.family("IR", n))
             val q = ChannelCopies.quality(n)
             add("ChannelCopies", "ChannelCopies.label", listOf(n, "Standard", "backup"), ChannelCopies.label(q, "Standard", "backup"))
         }
         val numberOneSets = listOf(
-            listOf("ESPN FHD", "ESPN 1 HD", "NPO 1", "NPO").let { l -> listOf(ChannelCopies.family(0, l[0]) to "espn.nl", ChannelCopies.family(0, l[1]) to "espn.nl", ChannelCopies.family(0, l[2]) to "npo1.nl", ChannelCopies.family(0, l[3]) to "npo.nl") },
+            listOf("ESPN FHD", "ESPN 1 HD", "NPO 1", "NPO").let { l -> listOf(ChannelCopies.family("0", l[0]) to "espn.nl", ChannelCopies.family("0", l[1]) to "espn.nl", ChannelCopies.family("0", l[2]) to "npo1.nl", ChannelCopies.family("0", l[3]) to "npo.nl") },
             listOf("0/espn" to "g", "0/espn1" to "g", "0/espn" to "h", "0/a" to null, "0/a1" to null, "0/b" to "", "0/b1" to "", "0/c" to " ", "0/c1" to " ", "1/x" to "z", "1/x1" to "z", "1/x11" to "z"),
         )
         for (f in numberOneSets) add("ChannelCopies", "ChannelCopies.numberOne", listOf(f.map { listOf(it.first, it.second) }), ChannelCopies.numberOne(f))
@@ -369,7 +436,7 @@ class VectorsExport {
         }
 
         // ---- ChannelReach.kt
-        for (l in Language.entries) for (n in channelNames + listOf("npo1", "een", "zdf", "bbcone", "tf1", "antena3", "rai1", "atv", "dazn1", "tv8", "arte")) add("ChannelReach", "ChannelReach.rank", listOf(l, ChannelCopies.key(n)), ChannelReach.rank(l, ChannelCopies.key(n)))
+        for (l in listOf(Country.NETHERLANDS, Country.BELGIUM, Country.GERMANY, Country.UK, Country.FRANCE, Country.SPAIN, Country.ITALY, Country.TURKEY, Country.IRAN)) for (n in channelNames + listOf("npo1", "een", "zdf", "bbcone", "tf1", "antena3", "rai1", "atv", "dazn1", "tv8", "arte")) add("ChannelReach", "ChannelReach.rank", listOf(l, ChannelCopies.key(n)), ChannelReach.rank(l, ChannelCopies.key(n)))
 
         // ---- Copies.kt
         val heavy = EpisodeCopy(1, "a", "mkv", 18_586); val medium = EpisodeCopy(2, "b", "mkv", 7_984); val light = EpisodeCopy(3, "c", "mkv", 1_948)

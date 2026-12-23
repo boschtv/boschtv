@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ContentPrefs } from '../core/Taxonomy'
+import { Country } from '../core/Country'
+import { ContentPrefs, TvCountry } from '../core/Taxonomy'
 import { Language } from '../core/Language'
 import { MemoryStorage, Prefs } from './Prefs'
 import { Source } from './xtream/Xtream'
@@ -13,9 +14,8 @@ describe('Prefs defaults', () => {
     const { prefs } = make()
     expect(prefs.profile.value).toBeNull()
     expect(prefs.source.value.isConfigured).toBe(false)
-    expect(prefs.content.value.english).toBe(true)
-    expect(prefs.content.value.belgian).toBe(true)
-    expect(prefs.content.value.englishLive).toBe(false)
+    expect(prefs.content.value.storedLanguages).toBe('DUTCH,FLEMISH,ENGLISH')
+    expect(prefs.content.value.storedTv).toBe('NL,BE,UK:sport')
     expect(prefs.content.value.home).toBe(Language.DUTCH)
     expect(prefs.account.value).toEqual({ expiresAt: null, maxConnections: 1, trial: false, problem: null })
     expect(prefs.previews.value).toEqual([true, true])
@@ -43,7 +43,7 @@ describe('Prefs saving', () => {
     await a.prefs.saveProfile(3)
     await a.prefs.saveSource(src('a'))
     await a.prefs.setPreviews(false, true)
-    await a.prefs.saveContent(new ContentPrefs(false, true, true, Language.GERMAN))
+    await a.prefs.saveContent(new ContentPrefs([Language.GERMAN, Language.PERSIAN], [new TvCountry(Country.GERMANY), new TvCountry(Country.IRAN, true)]))
     expect(a.storage.getItem('boschtv.profile')).toBe('3')
     expect(a.storage.getItem('boschtv.host')).toBe('http://a.example')
     expect(a.storage.getItem('boschtv.previews')).toBe('false')
@@ -52,8 +52,8 @@ describe('Prefs saving', () => {
     expect(b.source.value).toEqual(src('a'))
     expect(b.previews.value).toEqual([false, true])
     expect(b.content.value.home).toBe(Language.GERMAN)
-    expect(b.content.value.english).toBe(false)
-    expect(b.content.value.englishLive).toBe(true)
+    expect(b.content.value.storedLanguages).toBe('GERMAN,PERSIAN')
+    expect(b.content.value.storedTv).toBe('DE,IR:sport')
   })
 
   it('tells listeners only when what they read changed', async () => {

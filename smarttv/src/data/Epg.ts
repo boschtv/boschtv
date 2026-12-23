@@ -239,10 +239,10 @@ export class Epg {
     if (guide === null) return 0
     const all = await this.db.channels().all()
     if (all.length === 0) return 0
-    // Our channels by language group and name: "0/npo1" -> every copy of NPO 1.
+    // Our channels by country and name: "0/npo1" -> every copy of NPO 1.
     const byFamily = new Map<string, number[]>()
     for (const it of all) {
-      const k = ifBlank(it.family, () => ChannelCopies.family(0, it.name))
+      const k = ifBlank(it.family, () => ChannelCopies.family('0', it.name))
       const list = byFamily.get(k)
       if (list) list.push(it.id)
       else byFamily.set(k, [it.id])
@@ -252,15 +252,15 @@ export class Epg {
     const archived = new Set(all.filter((it) => it.archive).map((it) => it.id))
     const past = from - 7 * 86_400_000
     let stored = 0
-    for (const country of guide.files(content)) {
-      const file = await guide.fetch(country)
+    for (const source of guide.files(content)) {
+      const file = await guide.fetch(source)
       if (file === null) continue
       const ids = new Map<string, number[]>()
       const firstOf = new Map<string, number[]>()
       const store = this.store(from)
       try {
         let n = 0
-        const ours = (name: string): number[] | undefined => byFamily.get(ChannelCopies.family(country.lang.ordinal, name))
+        const ours = (name: string): number[] | undefined => byFamily.get(ChannelCopies.family(content.prefix(source.country), name))
         await XmlTv.read(store.flushing(gunzipText(file.bytes)), {
           wanted: (id) => ids.has(id),
           // "NPO.1.nl" with the name "NPO 1": found among our channels by its name, else by its id.

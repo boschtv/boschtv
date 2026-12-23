@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { Categories, ContentPrefs, ProviderProfile, type CategoryInfo } from '../core/Taxonomy'
+import { Country } from '../core/Country'
+import { Categories, ContentPrefs, ProviderProfile, TvCountry, type CategoryInfo } from '../core/Taxonomy'
 import { Genre } from '../core/Taxonomy'
 import { Language } from '../core/Language'
-import { Lang, Tags, Titles } from '../core/Text'
+import { Tags, Titles } from '../core/Text'
 import { CATALOG_FORMAT, Listing, listingScore, seriesAlts } from './Sync'
 
 /**
@@ -25,14 +26,14 @@ describe('CatalogFormatTest', () => {
 const k = (v: unknown): string => (v === null || v === undefined ? 'null' : String(v))
 
 const infoText = (c: CategoryInfo): string =>
-  `CategoryInfo(lang=${k(c.lang)}, genres=${c.genres}, services=${c.services}, flags=${c.flags}, label=${c.label}, labelled=${c.labelled})`
+  `CategoryInfo(lang=${k(c.lang)}, genres=${c.genres}, services=${c.services}, flags=${c.flags}, label=${c.label}, labelled=${c.labelled}, language=${k(c.language)}, mark=${k(c.mark)}, open=${c.open}, ranked=${c.ranked}, spoken=${k(c.spoken)})`
 
 const cleanText = (name: string): string => {
   const c = Titles.clean(name)
-  return `CleanTitle(name=${c.name}, year=${k(c.year)}, dubbed=${c.dubbed}, quality=${k(c.quality)})`
+  return `CleanTitle(name=${c.name}, year=${k(c.year)}, dubbed=${c.dubbed}, quality=${k(c.quality)}, mark=${k(c.mark)})`
 }
 
-const profileText = (p: ProviderProfile): string => `ProviderProfile(labelsLanguages=${p.labelsLanguages})`
+const profileText = (p: ProviderProfile): string => `ProviderProfile(labelsLanguages=${p.labelsLanguages}, labelsCountries=${p.labelsCountries}, base=${k(p.base)})`
 
 /** FNV-1a over the UTF-16 units, 64 bit, as Kotlin's `h xor ch.code; h *= 0x100000001b3` on a Long; hex of the unsigned value. */
 function fnvHex(text: string): string {
@@ -56,22 +57,22 @@ function fnvHex(text: string): string {
 
 function fingerprint(): string {
   let out = ''
-  const prefs = [new ContentPrefs(), new ContentPrefs().copy({ english: false }), new ContentPrefs().copy({ home: Language.ENGLISH })]
+  const prefs = [
+    new ContentPrefs(), new ContentPrefs([Language.DUTCH]), new ContentPrefs([Language.ENGLISH]),
+    new ContentPrefs([Language.PERSIAN, Language.ENGLISH], [new TvCountry(Country.IRAN)]),
+  ]
   const profiles = [ProviderProfile.LABELLED, ProviderProfile.of(SAMPLES)]
   for (const n of SAMPLES) {
     out += n + '|' + cleanText(n) + '|' + Titles.fold(n) + '|' + k(Tags.of(n)) + '|' + k(Tags.language(Tags.of(n))) + '|' + Genre.mask(n) + '|' +
       Titles.channel(n) + '|' + Titles.isDivider(n) + '|' + k(Titles.tmdbId(n))
     for (const p of prefs) {
       for (const profile of profiles) {
-        out += '|' + infoText(Categories.classify(n, false, p, profile)) + '|' + infoText(Categories.classify(n, true, p, profile))
+        out += '|' + infoText(Categories.classify(n, p, profile)) + '|' + k(Categories.countryOf(Categories.live(n), n, p, profile))
       }
     }
     const l = Tags.language(Tags.of(n))
     if (l !== null) {
-      for (const p of prefs) {
-        const rel = p.relate(l)
-        out += '|' + rel + p.wants(rel, false) + p.wants(rel, true)
-      }
+      for (const p of prefs) out += '|' + k(p.rank(l)) + p.own(l)
     }
     out += '\n'
   }
@@ -83,16 +84,16 @@ function fingerprint(): string {
       }
     }
   }
-  const main = new Listing(1, Lang.HOME, true, null)
+  const main = new Listing(1, Language.DUTCH, true, null)
   out += '[' + seriesAlts(main, [
-    new Listing(2, Lang.HOME, true, '4K'), new Listing(3, Lang.HOME, true, 'Dolby Vision'),
-    new Listing(4, Lang.EN, true, null), new Listing(5, Lang.HOME, false, '4K'), new Listing(1, Lang.HOME, true, null),
+    new Listing(2, Language.DUTCH, true, '4K'), new Listing(3, Language.DUTCH, true, 'Dolby Vision'),
+    new Listing(4, Language.ENGLISH, true, null, null, 1), new Listing(5, Language.DUTCH, false, '4K'), new Listing(1, Language.DUTCH, true, null),
   ], 4).join(', ') + ']'
   return fnvHex(out)
 }
 
-const FORMAT = 3
-const FINGERPRINT = '41a2cb45e74e751e'
+const FORMAT = 4
+const FINGERPRINT = '9b3adc051dc5598'
 const SAMPLES: string[] = [
   "(NL) Kids",
   "4K",

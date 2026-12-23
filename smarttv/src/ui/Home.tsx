@@ -9,7 +9,7 @@ import type { Card, TitleQuery } from '../data/Catalog'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { inProgress, kindLabel } from '../data/Library'
-import type { HomeRow } from '../data/Recommender'
+import { withoutTaken, type HomeRow } from '../data/Recommender'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
 import { MutableStateFlow } from '../kit/flow'
@@ -263,6 +263,17 @@ export function HomeScreen(p: {
         if (stored && stored.length > 0) {
           have = stored
           setSt((o) => (o.page === page ? { ...o, rows: stored } : o))
+        }
+      }
+      // Taken out of "Continue watching" a moment ago: gone at once, not only when every row is made again.
+      if (have != null) {
+        const left = withoutTaken(have, await s.guard(c.library.takenOutOfContinue()))
+        if (left !== have) {
+          setSt((o) => (o.page === page ? { ...o, rows: left } : o))
+          if (activeRef.current && lastId[0] != null && !holds(left, lastId[0])) {
+            await s.delay(60)
+            first.requestFocus()
+          }
         }
       }
       const fromCache = !latest.current.fresh && have != null

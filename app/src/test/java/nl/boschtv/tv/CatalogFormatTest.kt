@@ -3,7 +3,8 @@ package nl.boschtv.tv
 import nl.boschtv.tv.core.Categories
 import nl.boschtv.tv.core.ContentPrefs
 import nl.boschtv.tv.core.Genre
-import nl.boschtv.tv.core.Lang
+import nl.boschtv.tv.core.Country
+import nl.boschtv.tv.core.TvCountry
 import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.ProviderProfile
 import nl.boschtv.tv.core.Tags
@@ -30,32 +31,32 @@ class CatalogFormatTest {
 
     private fun fingerprint(): String {
         val out = StringBuilder()
-        val prefs = listOf(ContentPrefs(), ContentPrefs(english = false), ContentPrefs(home = Language.ENGLISH))
+        val prefs = listOf(ContentPrefs(), ContentPrefs(listOf(Language.DUTCH)), ContentPrefs(listOf(Language.ENGLISH)), ContentPrefs(listOf(Language.PERSIAN, Language.ENGLISH), listOf(TvCountry(Country.IRAN))))
         val profiles = listOf(ProviderProfile.LABELLED, ProviderProfile.of(SAMPLES))
         for (n in SAMPLES) {
             out.append(n).append('|').append(Titles.clean(n)).append('|').append(Titles.fold(n)).append('|')
                 .append(Tags.of(n)).append('|').append(Tags.language(Tags.of(n))).append('|').append(Genre.mask(n)).append('|')
                 .append(Titles.channel(n)).append('|').append(Titles.isDivider(n)).append('|').append(Titles.tmdbId(n))
             for (p in prefs) for (profile in profiles) {
-                out.append('|').append(Categories.classify(n, false, p, profile)).append('|').append(Categories.classify(n, true, p, profile))
+                out.append('|').append(Categories.classify(n, p, profile)).append('|').append(Categories.countryOf(Categories.live(n), n, p, profile))
             }
-            for (p in prefs) Tags.language(Tags.of(n))?.let { l -> val rel = p.relate(l); out.append('|').append(rel).append(p.wants(rel, false)).append(p.wants(rel, true)) }
+            for (p in prefs) Tags.language(Tags.of(n))?.let { l -> out.append('|').append(p.rank(l)).append(p.own(l)) }
             out.append('\n')
         }
         out.append(profiles)
         for (lang in 0..1) for (labelled in listOf(true, false)) for (dubbed in listOf(true, false)) for (q in listOf(null, "4K"))
             out.append(listingScore(lang, labelled, dubbed, q)).append(',')
-        val main = Listing(1, Lang.HOME, true, null)
-        out.append(seriesAlts(main, listOf(Listing(2, Lang.HOME, true, "4K"), Listing(3, Lang.HOME, true, "Dolby Vision"),
-            Listing(4, Lang.EN, true, null), Listing(5, Lang.HOME, false, "4K"), Listing(1, Lang.HOME, true, null)), 4))
+        val main = Listing(1, Language.DUTCH, true, null)
+        out.append(seriesAlts(main, listOf(Listing(2, Language.DUTCH, true, "4K"), Listing(3, Language.DUTCH, true, "Dolby Vision"),
+            Listing(4, Language.ENGLISH, true, null, lang = 1), Listing(5, Language.DUTCH, false, "4K"), Listing(1, Language.DUTCH, true, null)), 4))
         var h = -0x340d631b7bdddcdbL
         for (ch in out) { h = h xor ch.code.toLong(); h *= 0x100000001b3L }
         return java.lang.Long.toHexString(h)
     }
 
     private companion object {
-        const val FORMAT = 3L
-        const val FINGERPRINT = "41a2cb45e74e751e"
+        const val FORMAT = 4L
+        const val FINGERPRINT = "9b3adc051dc5598"
         val SAMPLES = listOf(
         "(NL) Kids",
         "4K",

@@ -1,4 +1,4 @@
-import { Language } from './Language'
+import { Country } from './Country'
 
 /**
  * The channels most people watch, per country, most watched first: from the yearly viewing shares (SKO in the
@@ -8,24 +8,24 @@ import { Language } from './Language'
  *
  * Names as [ChannelCopies.key] writes them ("NPO 1" is "npo1").
  */
-const byLanguage = new Map<Language, string[]>([
-  [Language.DUTCH, [
+const byCountry = new Map<Country, string[]>([
+  [Country.NETHERLANDS, [
     'npo1', 'rtl4', 'sbs6', 'npo3', 'npo2', 'rtl5', 'rtl7', 'veronica', 'net5', 'rtl8', 'sbs9', 'ziggosport', 'espn', 'espn1',
     'discovery', 'nationalgeographic', 'comedycentral', 'nickelodeon', 'rtlz', 'videoland', 'film1premiere', 'ziggosport2', 'espn2',
   ]],
-  [Language.FLEMISH, ['een', 'vrt1', 'vtm', 'play4', 'canvas', 'vrtcanvas', 'vtm2', 'play5', 'ketnet', 'vtm3', 'vtm4', 'play6', 'playsports1', 'eleven1']],
-  [Language.GERMAN, ['zdf', 'daserste', 'ard', 'rtl', 'sat1', 'vox', 'prosieben', 'kabeleins', 'rtlzwei', 'zdfneo', '3sat', 'arte', 'skysportbundesliga', 'dazn1', 'sport1']],
-  [Language.ENGLISH, ['bbcone', 'bbc1', 'itv1', 'itv', 'channel4', 'bbctwo', 'bbc2', 'channel5', 'skysportsmainevent', 'skysportsmain', 'skysportspremierleague', 'tntsports1', 'skyone', 'skyatlantic', 'bbcnews', 'skynews']],
-  [Language.FRENCH, ['tf1', 'france2', 'm6', 'france3', 'france5', 'tmc', 'c8', 'w9', 'bfmtv', 'arte', 'canal', 'canalplus', 'beinsports1', 'rmcsport1']],
-  [Language.SPANISH, ['antena3', 'la1', 'tve1', 'telecinco', 'lasexta', 'cuatro', 'la2', 'movistarlaliga', 'dazn1', 'movistarplus']],
-  [Language.ITALIAN, ['rai1', 'canale5', 'rai3', 'italia1', 'rai2', 'rete4', 'la7', 'skysport', 'dazn1', 'tv8', 'nove']],
-  [Language.TURKISH, ['atv', 'nowtv', 'showtv', 'kanald', 'startv', 'trt1', 'tv8', 'beinsports1', 'trtspor']],
+  [Country.BELGIUM, ['een', 'vrt1', 'vtm', 'play4', 'canvas', 'vrtcanvas', 'vtm2', 'play5', 'ketnet', 'vtm3', 'vtm4', 'play6', 'playsports1', 'eleven1']],
+  [Country.GERMANY, ['zdf', 'daserste', 'ard', 'rtl', 'sat1', 'vox', 'prosieben', 'kabeleins', 'rtlzwei', 'zdfneo', '3sat', 'arte', 'skysportbundesliga', 'dazn1', 'sport1']],
+  [Country.UK, ['bbcone', 'bbc1', 'itv1', 'itv', 'channel4', 'bbctwo', 'bbc2', 'channel5', 'skysportsmainevent', 'skysportsmain', 'skysportspremierleague', 'tntsports1', 'skyone', 'skyatlantic', 'bbcnews', 'skynews']],
+  [Country.FRANCE, ['tf1', 'france2', 'm6', 'france3', 'france5', 'tmc', 'c8', 'w9', 'bfmtv', 'arte', 'canal', 'canalplus', 'beinsports1', 'rmcsport1']],
+  [Country.SPAIN, ['antena3', 'la1', 'tve1', 'telecinco', 'lasexta', 'cuatro', 'la2', 'movistarlaliga', 'dazn1', 'movistarplus']],
+  [Country.ITALY, ['rai1', 'canale5', 'rai3', 'italia1', 'rai2', 'rete4', 'la7', 'skysport', 'dazn1', 'tv8', 'nove']],
+  [Country.TURKEY, ['atv', 'nowtv', 'showtv', 'kanald', 'startv', 'trt1', 'tv8', 'beinsports1', 'trtspor']],
 ])
 
 export const ChannelReach = {
-  /** Where [key] stands among the most watched in [home]: 0 is the most watched; null when it is not on the list. */
-  rank(home: Language, key: string): number | null {
-    const i = byLanguage.get(home)?.indexOf(key)
+  /** Where [key] stands among the most watched in [country]: 0 is the most watched; null when it is not on the list. */
+  rank(country: Country, key: string): number | null {
+    const i = byCountry.get(country)?.indexOf(key)
     return i === undefined || i < 0 ? null : i
   },
 }

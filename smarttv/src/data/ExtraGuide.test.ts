@@ -1,11 +1,11 @@
 import { gzipSync, strToU8 } from 'fflate'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Language } from '../core/Language'
-import { ContentPrefs } from '../core/Taxonomy'
+import { ContentPrefs, TvCountry } from '../core/Taxonomy'
 import { Http } from '../kit/http'
-import { ExtraGuide, Country, gunzipText, libraryGunzip, setGunzip } from './ExtraGuide'
+import { ExtraGuide, Guide, gunzipText, libraryGunzip, setGunzip } from './ExtraGuide'
 import { MemoryKeyValue } from './KeyValue'
-import { Lang } from '../core/Text'
+import { Country } from '../core/Country'
 
 afterEach(() => setGunzip(null))
 
@@ -62,11 +62,11 @@ describe('unpacking the guide file', () => {
 })
 
 describe('ExtraGuide', () => {
-  it('picks the files for the viewer: home country, Flanders with Flemish channels, the UK with English ones', () => {
+  it('picks the files for the viewer: one per chosen country, in their order', () => {
     const guides = new ExtraGuide(new Http(), new MemoryKeyValue())
-    const dutch = new ContentPrefs().copy({ home: Language.DUTCH, belgian: true, englishLive: true })
+    const dutch = new ContentPrefs([Language.DUTCH], [new TvCountry(Country.NETHERLANDS), new TvCountry(Country.BELGIUM), new TvCountry(Country.UK)])
     expect(guides.files(dutch).map((f) => f.code)).toEqual(['NL1', 'BE2', 'UK1'])
-    expect(new Country('NL1', Lang.HOME).url).toBe('https://epgshare01.online/epgshare01/epg_ripper_NL1.xml.gz')
+    expect(new Guide('NL1', Country.NETHERLANDS).url).toBe('https://epgshare01.online/epgshare01/epg_ripper_NL1.xml.gz')
   })
 
   it('downloads the file as bytes, keeps it, and does not ask again within six hours', async () => {
@@ -86,12 +86,12 @@ describe('ExtraGuide', () => {
     try {
       const store = new MemoryKeyValue()
       const guides = new ExtraGuide(http, store)
-      const file = await guides.fetch(new Country('NL1', Lang.HOME))
+      const file = await guides.fetch(new Guide('NL1', Country.NETHERLANDS))
       expect(file).not.toBeNull()
       expect(Array.from(file!.bytes)).toEqual(Array.from(gz))
       expect(asked).toEqual([{ url: 'https://epgshare01.online/epgshare01/epg_ripper_NL1.xml.gz', since: null }])
       // The copy kept here is fresh: no second request.
-      const again = await guides.fetch(new Country('NL1', Lang.HOME))
+      const again = await guides.fetch(new Guide('NL1', Country.NETHERLANDS))
       expect(Array.from(again!.bytes)).toEqual(Array.from(gz))
       expect(asked.length).toBe(1)
       // And what was kept unpacks to the guide.

@@ -100,41 +100,38 @@
   width: 100%;
   height: 100%;
   background: var(--ink-bg);
-  padding-left: 72dp;
-  padding-right: 72dp;
+}
+
+/* In the middle of the screen while it fits, scrolling once more is chosen. */
+.languageStack {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 48dp 72dp;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
 }
 
-.language > * + * {
-  margin-top: 14dp;
+.languageStack > * + * {
+  margin-top: 12dp;
+}
+
+.languageStack > .languages {
+  padding-top: 4dp;
+}
+
+.languageStack > .countries {
+  padding-top: 8dp;
 }
 
 .max760 {
   max-width: 760dp;
 }
 
-.choices {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  /* 900 dp of Android's FlowRow, plus the margin the last tile of a line carries here. */
-  max-width: 906dp;
-  padding-top: 6dp;
-  margin-right: -6dp;
-  margin-bottom: -6dp;
-}
-
-.choices > * {
-  margin-right: 6dp;
-  margin-bottom: 6dp;
-}
-
-/* spacedBy(14.dp) of the column plus the Pill's own padding(top = 10.dp). */
-.continueButton {
-  margin-top: 24dp;
+/* spacedBy(12.dp) of the column plus the Pill's own padding(top = 10.dp). */
+.languageStack > .continueButton {
+  margin-top: 22dp;
 }
 
 /* CatalogProgress */

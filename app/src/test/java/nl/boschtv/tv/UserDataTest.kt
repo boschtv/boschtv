@@ -8,7 +8,7 @@ import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.data.listingScore
 import nl.boschtv.tv.data.Listing
 import nl.boschtv.tv.data.seriesAlts
-import nl.boschtv.tv.core.Lang
+import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.data.matchFavorites
 import nl.boschtv.tv.data.resumeEpisode
 import org.junit.Assert.assertFalse
@@ -40,21 +40,21 @@ class UserDataTest {
 
     /** A sharper listing is a choice only in exactly the same language; everything else is a copy that says what it is. */
     @Test fun sharperSeriesListingInTheSameLanguageIsAChoice() {
-        val nl = Listing(1, Lang.HOME, true, null)
-        val nl4k = Listing(2, Lang.HOME, true, "4K")
-        val multi4k = Listing(3, Lang.HOME, false, "4K")
-        val en4k = Listing(4, Lang.EN, true, "4K")
-        val be4k = Listing(5, Lang.REGIONAL, true, "4K")
-        val nlHevc = Listing(6, Lang.HOME, true, "HEVC")
-        assertEquals(listOf("2;;4K", "3;;copy;multi 4K", "4;;copy;en 4K", "5;;copy;other 4K"), seriesAlts(nl, listOf(nl4k, multi4k, en4k, be4k), 4))
+        val nl = Listing(1, Language.DUTCH, true, null)
+        val nl4k = Listing(2, Language.DUTCH, true, "4K")
+        val multi4k = Listing(3, Language.DUTCH, false, "4K")
+        val en4k = Listing(4, Language.ENGLISH, true, "4K", lang = 1)
+        val be4k = Listing(5, Language.FLEMISH, true, "4K")
+        val nlHevc = Listing(6, Language.DUTCH, true, "HEVC")
+        assertEquals(listOf("2;;4K", "3;;copy;multi 4K", "4;;copy;en 4K", "5;;copy;vl 4K"), seriesAlts(nl, listOf(nl4k, multi4k, en4k, be4k), 4))
         assertEquals(listOf("6;;copy;HEVC"), seriesAlts(nl, listOf(nlHevc), 4))   // HEVC is lighter, not sharper
-        assertEquals(listOf("2;;4K", "7;;Dolby Vision").sorted(), seriesAlts(nl, listOf(nl4k, Listing(7, Lang.HOME, true, "Dolby Vision")), 4).sorted())
+        assertEquals(listOf("2;;4K", "7;;Dolby Vision").sorted(), seriesAlts(nl, listOf(nl4k, Listing(7, Language.DUTCH, true, "Dolby Vision")), 4).sorted())
         // Playing a MULTI listing (no Dutch one): no choice can be said to be the same language.
         assertEquals(listOf("2;;copy;4K"), seriesAlts(multi4k.copy(id = 9, quality = null), listOf(nl4k.copy(labelled = false)), 4))
         // The one that plays is already 4K: nothing to step up to.
         assertEquals(listOf("1;;copy;"), seriesAlts(nl4k, listOf(nl), 4))
         // A choice always fits, the copies fill up what is left.
-        assertEquals(4, seriesAlts(nl, listOf(nl4k) + (10L..20L).map { Listing(it, Lang.EN, true, null) }, 4).size)
+        assertEquals(4, seriesAlts(nl, listOf(nl4k) + (10L..20L).map { Listing(it, Language.ENGLISH, true, null, lang = 1) }, 4).size)
     }
 
     @Test fun sameEpisodeOnAnotherProviderHasTheSameId() {

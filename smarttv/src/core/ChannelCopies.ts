@@ -1,5 +1,6 @@
 import { sortedBy, sortedByDescending } from '../kit/collections'
-import { BE, BS, Regex, ifBlank, isBlank, trim } from './Kt'
+import { BE, BS, Regex, ifBlank, isBlank, isLetter, trim } from './Kt'
+import { Titles } from './Text'
 
 /**
  * What one copy of a channel is, read from its name: its picture class ([tier]: 1 SD, 2 HD, 3 Full HD,
@@ -60,6 +61,8 @@ const smallCaps = new Map<string, string>()
 }
 const marks = new Regex('\\p{Mn}+')
 const split = new Regex('[^a-z0-9+]+')
+const anyScript = new Regex('[^\\p{L}\\p{Nd}+]+')
+const latinLetter = /[a-z]/
 const trimEdges = new Regex('^[\\s|┃:\\-–•_/]+|[\\s|┃:\\-–•_/(\\[]+$')
 const nonSpace = new Regex('\\S+')
 
@@ -70,7 +73,19 @@ function words(name: string): string[] {
   for (let i = 0; i < name.length; i++) plain += smallCaps.get(name.charAt(i)) ?? name.charAt(i)
   let s = marks.replace(plain.normalize('NFKD'), '').toLowerCase()
   for (const [re, to] of joined) s = re.replace(s, to)
-  return split.split(s).filter((w) => w.length > 0)
+  const latin = split.split(s).filter((w) => w.length > 0)
+  // "شبکه ۳ HD": nothing but its number and quality is in Latin letters, so its own script names it.
+  if (latin.some((w) => !isQualityWord(w) && latinLetter.test(w)) || !otherLetter(s)) return latin
+  return anyScript.split(Titles.plainScript(s)).filter((w) => w.length > 0)
+}
+
+/** Whether a text has a letter that is not a-z. */
+function otherLetter(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charAt(i)
+    if ((c < 'a' || c > 'z') && isLetter(c)) return true
+  }
+  return false
 }
 
 function isQualityWord(w: string): boolean {
@@ -112,9 +127,9 @@ export const ChannelCopies = {
     return out
   },
 
-  /** [key] within a language group ([Lang] ordinal): what ChannelEntity.family holds. */
-  family(lang: number, name: string): string {
-    return lang + '/' + ChannelCopies.key(name)
+  /** [key] within a country (ContentPrefs.prefix): what ChannelEntity.family holds. */
+  family(country: string, name: string): string {
+    return country + '/' + ChannelCopies.key(name)
   },
 
   /** One spelling for every copy of a channel: "NPO 1 HD", "npo1 fhd" and "NPO 1 ᴴᴰ" all give "npo1". */

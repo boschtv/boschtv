@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -151,9 +152,10 @@ fun LoginScreen(add: Boolean = false) {
 }
 
 /**
- * After the first login: the viewer's language. It is the language of the subtitles and of the provider's
- * listings, not of the sound, which stays as the film was made; said plainly, because someone who watches
- * English films with Dutch subtitles would otherwise answer "English". The TV's own language is chosen first.
+ * After the first login: the languages of films and series, and the countries of the TV channels. The first
+ * language is that of the subtitles, not of the sound, which stays as the film was made; said plainly,
+ * because someone who watches English films with Dutch subtitles would otherwise put "English" first. The
+ * TV's own language and country are there to start with.
  */
 @Composable
 private fun LanguageStep(onDone: () -> Unit) {
@@ -162,19 +164,20 @@ private fun LanguageStep(onDone: () -> Unit) {
     val content by c.prefs.content.collectAsState(nl.boschtv.tv.core.ContentPrefs())
     val go = remember { FocusRequester() }
     LaunchedEffect(Unit) { c.prefs.startFromDeviceLanguage(); delay(200); runCatching { go.requestFocus() } }
-    Column(Modifier.fillMaxSize().background(Ink.Bg).padding(horizontal = 72.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+    Column(Modifier.fillMaxSize().background(Ink.Bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 72.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_logo), "BoschTV", Modifier.size(52.dp))
             Text("  boschtv", style = MaterialTheme.typography.displayMedium, color = Ink.Text)
         }
         Text(stringResource(R.string.your_language_title), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
-        Text(stringResource(R.string.your_language_hint), style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
-        Text(stringResource(R.string.your_language_example), style = MaterialTheme.typography.bodyLarge, color = Ink.AccentSoft, modifier = Modifier.widthIn(max = 760.dp))
-        androidx.compose.foundation.layout.FlowRow(Modifier.widthIn(max = 900.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (l in nl.boschtv.tv.core.Language.choices) {
-                Pill(l.title(), { if (l != content.home) scope.launch { c.prefs.saveContent(content.copy(home = l)) } }, selected = true, primary = l == content.home)
-            }
-        }
+        fun save(new: nl.boschtv.tv.core.ContentPrefs) { scope.launch { c.prefs.saveContent(new) } }
+        Text(stringResource(R.string.languages_title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 4.dp))
+        LanguageChoices(content, emptyMap(), ::save)
+        Text(stringResource(R.string.languages_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
+        Text(stringResource(R.string.your_language_example), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft, modifier = Modifier.widthIn(max = 760.dp))
+        Text(stringResource(R.string.countries_title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 8.dp))
+        CountryChoices(content, emptyMap(), ::save)
+        Text(stringResource(R.string.countries_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
         Pill(stringResource(R.string.language_continue), onDone, Modifier.padding(top = 10.dp).focusRequester(go), primary = true, height = 40.dp)
         Text(stringResource(R.string.language_later), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
     }
