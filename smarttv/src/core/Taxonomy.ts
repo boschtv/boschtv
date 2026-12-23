@@ -353,6 +353,8 @@ export class CategoryInfo {
     readonly ranked: boolean = false,
     /** The language of its copies as the provider sorts them, whoever is watching: what Settings counts. */
     readonly spoken: Language | null = null,
+    /** A group of copies with several languages in them ("MULTI┃ NETFLIX"). */
+    readonly multi: boolean = false,
   ) {}
 }
 
@@ -453,6 +455,7 @@ export const Categories = {
       open,
       rankedWords.containsMatchIn(body),
       adult ? null : open && Mark.of(name) !== null && profile.base !== null ? profile.base : tagged ?? named,
+      Tags.of(name) === Tags.MULTI,
     )
   },
 

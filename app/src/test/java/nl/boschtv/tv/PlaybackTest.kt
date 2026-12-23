@@ -189,6 +189,21 @@ class PlaybackTest {
         assertEquals(listOf("English", "English 2", "Dutch", "English 3"), nl.boschtv.tv.core.TrackList.distinct(listOf("English", "English", "Dutch", "English")))
     }
 
+    @Test fun aTrackSaysOnlyWhatItsLanguageDoesNot() {
+        fun extra(name: String?) = nl.boschtv.tv.core.TrackList.extra(name, listOf("Dutch", "Nederlands", "nl", "nld", "dut"))
+        for (n in listOf(null, "", "Nederlands", "DUTCH", "Dutch (Full)", "nld - Subtitles", "2", "www.example.com", "Dutch by subs.example.org")) assertEquals(n, null, extra(n))
+        assertEquals("Commentary", extra("Dutch Commentary (Full)"))
+        assertEquals("Belgium", extra("Nederlands (Belgium)"))
+        assertEquals("Songs & Signs", extra("Songs & Signs"))
+        assertEquals("Director's commentary with…", extra("Director's commentary with the whole cast and crew"))
+    }
+
+    @Test fun knowsALineForTheHardOfHearing() {
+        for (l in listOf("[door slams]", "- [MAN] Hello", "(SIGHS) No.", "♪♪", "<i>[music playing]</i>")) assertTrue(l, nl.boschtv.tv.core.TrackList.soundLine(l))
+        // Sung lines and an aside are in every kind of subtitles.
+        for (l in listOf("Hello", "", "♪ Happy birthday to you ♪", "He said (quietly) no", "(", "[1]")) assertFalse(l, nl.boschtv.tv.core.TrackList.soundLine(l))
+    }
+
     @Test fun aDubbedFileStartsInItsOwnLanguage() {
         val fa = listOf("fa", "per", "fas")
         fun dub(vararg langs: String?) = nl.boschtv.tv.core.TrackList.dub(langs.map { nl.boschtv.tv.core.TrackInfo(it, null) }, fa)

@@ -50,7 +50,7 @@ class AppContainer(private val app: Application) {
         .retryOnConnectionFailure(true)
         .build()
     val client = XtreamClient(http)
-    val catalog = Catalog(db, client, prefs)
+    val catalog = Catalog(db, client, prefs, nl.boschtv.tv.data.FileInfos(app, subscription))
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
@@ -105,6 +105,7 @@ class AppContainer(private val app: Application) {
     suspend fun logout() {
         val next = prefs.logout()
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { db.clearAllTables() } }
+        catalog.files.clear()
         catalog.invalidate(); live.invalidate()
         sync.version.value++
         runCatching { watchNext.publish() }
@@ -116,7 +117,7 @@ class AppContainer(private val app: Application) {
     suspend fun forget(id: Int) {
         if (id == subscription) return
         prefs.removeSubscription(id)
-        kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)) } }
+        kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)); app.deleteSharedPreferences(nl.boschtv.tv.data.FileInfos.nameFor(id)) } }
     }
 
     /** Goes on with subscription [id]: the app starts again on that subscription's catalog. */

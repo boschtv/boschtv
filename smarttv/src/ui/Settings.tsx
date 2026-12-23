@@ -201,7 +201,7 @@ function CatalogSection(): JSX.Element {
   const report = useFlow(c.prefs.syncReport)
   const status =
     sync instanceof SyncRunning
-      ? sync.message + ' ' + Math.trunc(sync.progress * 100) + '%'
+      ? sync.message + ' (' + Math.trunc(sync.progress * 100) + '%)'
       : sync instanceof SyncFailed
         ? t('failed_msg', sync.message)
         : lastSync > 0

@@ -108,7 +108,7 @@ fun SettingsScreen(focus: FocusRequester) {
                 }
                 Section.CATALOG -> {
                     val status = when (val st = sync) {
-                        is SyncState.Running -> "${st.message} ${(st.progress * 100).toInt()}%"
+                        is SyncState.Running -> "${st.message} (${(st.progress * 100).toInt()}%)"
                         is SyncState.Failed -> stringResource(R.string.failed_msg, st.message)
                         SyncState.Idle -> if (lastSync > 0) stringResource(R.string.last_updated, time.format(Date(lastSync))) else stringResource(R.string.not_updated)
                     }

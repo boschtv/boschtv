@@ -153,7 +153,7 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
         />
         {busy && running !== null ? (
           <>
-            <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.pre}>{running.message + '  ' + Math.trunc(running.progress * 100) + '%'}</span>
+            <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.pre}>{running.message + ' (' + Math.trunc(running.progress * 100) + '%)'}</span>
             <ProgressBar progress={running.progress} />
             <span className={'text-bodyMedium lines ' + css.muted}>{t('first_time')}</span>
           </>
@@ -235,7 +235,7 @@ export function CatalogProgress(p: { running: SyncRunning }): JSX.Element {
   return (
     <div className={css.progress}>
       <span className={'text-headlineLarge ' + css.text}>{t('building_catalog')}</span>
-      <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.pre}>{p.running.message + '  ' + Math.trunc(p.running.progress * 100) + '%'}</span>
+      <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.pre}>{p.running.message + ' (' + Math.trunc(p.running.progress * 100) + '%)'}</span>
       <ProgressBar progress={p.running.progress} />
       <span className={'text-bodyMedium lines ' + css.muted}>{t('first_time')}</span>
     </div>

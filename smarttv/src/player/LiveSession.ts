@@ -919,9 +919,10 @@ export class LiveSession {
         const info = new TrackInfo(f.language, f.label, f.forced, f.hearingImpaired || TrackList.hearingImpaired(f.label))
         const shown = displayLanguage(language(f.language))
         const lang = shown !== null ? shown.charAt(0).toUpperCase() + shown.slice(1) : null
-        const name = lang ?? f.label ?? t('track_n', i + 1)
+        const plain = lang ?? f.label ?? t('track_n', i + 1)
+        const name = type === 'text' && info.hearingImpaired && !TrackList.hearingImpaired(plain) ? plain + ' (CC)' : plain
         // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
-        const detail = type === 'audio' ? LiveSession.audioName(f) : info.hearingImpaired ? t('track_sdh') : null
+        const detail = type === 'audio' ? LiveSession.audioName(f) : null
         found.push({
           info,
           label: name,

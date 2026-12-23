@@ -100,6 +100,7 @@ fun versionParts(all: List<Version>, i: Int): Pair<String, String> {
     }
     val v = all[i]
     val (what, quality) = parts(v)
+    if (v.label != COPY && v.desc == "multi") return "multi" to quality
     return (if (what.isEmpty() && (v.label == COPY || v.desc == SAME)) parts(all[0]).first else what) to quality
 }
 
