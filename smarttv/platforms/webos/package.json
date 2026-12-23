@@ -15,5 +15,19 @@
   "devDependencies": {
     "@webos-tools/cli": "3.2.6",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "@webos-tools/cli": {
+      "body-parser": "^2.4.0",
+      "brace-expansion@1": "^1.1.22",
+      "brace-expansion@5": "^5.1.6",
+      "cross-spawn": "^7.1.2",
+      "glob@13": "^14.0.9",
+      "proxy-addr": "^2.0.8",
+      "qs": "^6.17.2",
+      "semver": "^7.8.6",
+      "tar": "^8.1.12",
+      "terser": "^5.51.4"
+    }
   }
 }

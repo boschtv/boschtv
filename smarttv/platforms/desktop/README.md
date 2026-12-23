@@ -97,7 +97,13 @@ That makes, in `smarttv/dist/desktop-release/`, the files a release carries (`to
 How they are made:
 
 - All five are made on a Mac: electron-builder edits the Windows program's icon and details itself, without
-  Wine, and makes the Linux packages too.
+  Wine, and makes the Linux packages too. `npm run package -- desktop linux` makes only those (`mac`,
+  `win`, `linux`). On Linux only the Linux ones can be made: the Windows installer would need Wine there.
+- CI makes the Linux and Windows packages for every change (`ci.yml`), each on its own system. The Mac ones are made there
+  only when a pull request changes this folder, or by hand (`desktop-mac.yml`): GitHub often has no Mac free.
+- `overrides` in `package.json` moves packages that electron-builder asks for in an old, vulnerable version to
+  a patched one. Leave out what a newer electron-builder no longer needs, and make all five packages after a
+  change there.
 - Each carries ffmpeg for its own computer as a plain file among its resources: `main.js` gives that one to
   `transcode.js`. `scripts/package.mjs` fetches it with ffmpeg-static's own installer, for that platform, from
   where ffmpeg-static fetches its own (kept in `node_modules/ffmpeg-static/.boschtv/`). So ffmpeg-static is

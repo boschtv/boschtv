@@ -1,5 +1,6 @@
 # Tests, lints and builds every push to main and every pull request, forks included: the Android app
-# (job build), the app for the other TVs (job smarttv) and the desktop app (job desktop).
+# (job build), the app for the other TVs (job smarttv) and the desktop app for Linux and Windows (jobs desktop
+# and desktop-windows; the Mac packages have a workflow of their own, desktop-mac.yml).
 # Needs no secrets: the build is signed with the runner's debug key and has no TMDB token,
 # so a pull request can never reach the release key or tokens. Releases are made locally
 # with tools/release.sh, which keeps the signing key off GitHub.
@@ -98,11 +99,11 @@ jobs:
           path: smarttv/dist/release/
           retention-days: 14
 
-  # The desktop app (smarttv/platforms/desktop): the same build, wrapped by electron-builder for Mac, Windows
-  # and Linux. On a Mac, which makes all five packages (a .dmg can only be made there). No secrets: without a
-  # TMDB token the apps build and start, they only miss what TMDB would add, and nothing is signed.
+  # The desktop app (smarttv/platforms/desktop) for Linux: the same build, wrapped by electron-builder. No secrets:
+  # without a TMDB token the apps build and start, they only miss what TMDB would add, and nothing is signed.
+  # The page goes on to desktop-windows. The Mac packages can only be made on a Mac: desktop-mac.yml.
   desktop:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
@@ -128,10 +129,48 @@ jobs:
       - name: Generate from the Android resources
         run: npm run gen
       - name: Build, check and package the desktop app
-        run: npm run package -- desktop
+        run: npm run package -- desktop linux
       - name: Keep the packages
         uses: actions/upload-artifact@v7
         with:
           name: boschtv-ci-desktop
+          path: smarttv/dist/desktop-release/
+          retention-days: 14
+      - name: Keep the page for the Windows app
+        uses: actions/upload-artifact@v7
+        with:
+          name: boschtv-ci-desktop-page
+          path: smarttv/dist/desktop/
+          retention-days: 1
+
+  # The Windows installer, on Windows: it runs once while it is made (to write its uninstaller), which
+  # needs Wine anywhere else but on a Mac.
+  desktop-windows:
+    needs: desktop
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: smarttv/platforms/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: smarttv/platforms/desktop/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: The page the desktop job built and checked
+        uses: actions/download-artifact@v8
+        with:
+          name: boschtv-ci-desktop-page
+          path: smarttv/dist/desktop
+      - name: Package the Windows app
+        run: node scripts/package.mjs win
+      - name: Keep the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: boschtv-ci-desktop-windows
           path: smarttv/dist/desktop-release/
           retention-days: 14

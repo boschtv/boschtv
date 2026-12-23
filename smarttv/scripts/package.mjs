@@ -4,7 +4,8 @@
 //   npm run package -- tizen      dist/BoschTV-tizen-<version>.wgt       (signed with the local profile)
 //   npm run package -- vidaa      dist/vidaa-hosting.zip                 (static files to put on a host)
 //   npm run package -- desktop    dist/desktop-release/: the Mac, Windows and Linux apps
-//                                   (platforms/desktop/scripts/package.mjs; needs `npm ci` there)
+//                                   (platforms/desktop/scripts/package.mjs; needs `npm ci` there);
+//                                   `desktop linux` makes only those (mac, win, linux): a .dmg needs a Mac
 //   npm run package -- release    all of them, as the files a release carries, in dist/release/:
 //                                   boschtv-lg.ipk, boschtv-samsung.wgt (not signed), boschtv-vidaa.zip,
 //                                   and the desktop apps (DESKTOP below; they are made on a Mac only:
@@ -30,7 +31,7 @@ if (!process.env.NODE_EXTRA_CA_CERTS && existsSync('/etc/ssl/cert.pem')) process
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
-const what = args.find((a) => !a.startsWith('-'))
+const [what, ...only] = args.filter((a) => !a.startsWith('-'))
 const build = !args.includes('--no-build')
 const withDesktop = !args.includes('--no-desktop')
 
@@ -38,10 +39,16 @@ const withDesktop = !args.includes('--no-desktop')
 const MARKERS = { webos: 'nl.boschtv.tv.relay', tizen: 'tvinputdevice', vidaa: 'Hisense_GetModelName', desktop: 'boschtv-relay://transcode/' }
 
 /** The desktop apps platforms/desktop/scripts/package.mjs makes, by the names a release gives them. */
-const DESKTOP = ['boschtv-mac-apple-silicon.dmg', 'boschtv-mac-intel.dmg', 'boschtv-windows.exe', 'boschtv-linux.AppImage', 'boschtv-linux.deb']
+const DESKTOP_FOR = {
+  mac: ['boschtv-mac-apple-silicon.dmg', 'boschtv-mac-intel.dmg'],
+  win: ['boschtv-windows.exe'],
+  linux: ['boschtv-linux.AppImage', 'boschtv-linux.deb'],
+}
+const systems = only.length ? only : Object.keys(DESKTOP_FOR)
+const DESKTOP = systems.flatMap((s) => DESKTOP_FOR[s] ?? [])
 
-if (!what || !(what in MARKERS || what === 'release')) {
-  console.error('Usage: npm run package -- webos|tizen|vidaa|desktop|release [--no-build] [--unsigned] [--no-desktop]')
+if (!what || !(what in MARKERS || what === 'release') || (only.length && (what !== 'desktop' || only.some((s) => !(s in DESKTOP_FOR))))) {
+  console.error('Usage: npm run package -- webos|tizen|vidaa|desktop [mac] [win] [linux]|release [--no-build] [--unsigned] [--no-desktop]')
   process.exit(1)
 }
 
@@ -108,7 +115,7 @@ function pack(platform, unsigned) {
   const file = packageFile(platform, unsigned)
   // The package of this run and no older one: a script that failed quietly must not pass for one that worked.
   rmSync(file, { recursive: true, force: true })
-  if (platform === 'desktop') run(process.execPath, ['scripts/package.mjs'], { cwd: join(root, 'platforms', 'desktop') })
+  if (platform === 'desktop') run(process.execPath, ['scripts/package.mjs', ...only], { cwd: join(root, 'platforms', 'desktop') })
   else run('bash', ['scripts/package.sh', dist].concat(unsigned ? ['--unsigned'] : []), { cwd: join(root, 'platforms', platform) })
   if (!existsSync(file)) {
     console.error(`${file} was not made.`)
