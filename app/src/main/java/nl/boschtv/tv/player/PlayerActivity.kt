@@ -1414,13 +1414,13 @@ class PlayerActivity : ComponentActivity() {
         val key = tracksKey() ?: return
         val id = textId(tracks, g, i)
         if ("$key $id" != soundLinesOf) { soundLinesOf = "$key $id"; soundLines.clear() }
-        if (soundLines.size >= SOUND_LINES) return
-        soundLines += lines
-        if (soundLines.size < SOUND_LINES) return
+        if (soundLines.size < SOUND_LINES) soundLines += lines
+        // Names do not change under the viewer's eyes: with the panel open, the next such line does it.
+        if (soundLines.size < SOUND_LINES || ui.tracksOpen) return
         val known = Playback.seenText(this, "c:$key")
         if (id in known) return
         Playback.seenText(this, "c:$key", (known + id).toList())
-        if (!ui.tracksOpen) readTracks(tracks)   // names do not change under the viewer's eyes
+        readTracks(tracks)
     }
 
     private fun readTracks(tracks: Tracks) {

@@ -1,5 +1,5 @@
 import { compareBy, sortedWith, thenBy } from '../kit/collections'
-import { BE, BS, Regex } from './Kt'
+import { BE, BS, Regex, isDigit, trim } from './Kt'
 
 /** One subtitle or audio track, as the file describes it. [language] is a code ("nl", "en-US"), [name] the file's own label. */
 export class TrackInfo {
@@ -15,6 +15,17 @@ const SDH = new Regex(`${BS}(sdh|cc|hearing|hard of hearing|doven|slechthorend\\
 const FORCED = new Regex(`${BS}(forced|foreign|gedwongen|forcé|forzados?)${BE}`, true)
 const SPOKEN_OVER = new Regex(`${BS}(commentary|commentaar|kommentar|commentaire|comentarios?|audio description|descriptive|described|audiodescri\\w*|narrat\\w*)${BE}`, true)
 
+/** Words in a track's name that tell nothing about it. */
+const NOISE = [
+  'full', 'sub', 'subs', 'subtitle', 'subtitles', 'ondertitel', 'ondertitels', 'ondertiteling', 'untertitel', 'titres', 'subtítulos', 'altyazı',
+  'default', 'normal', 'regular', 'text', 'track', 'audio', 'srt', 'subrip', 'pgs', 'ass', 'ssa', 'vobsub', 'utf', 'utf8', 'und',
+]
+const WORDS = new Regex("[\\p{L}\\p{N}'’]+")
+const ADDRESS = new Regex(`https?:|www\\.|\\w\\.(com|net|org|info|tv|to|me|cc|io)${BE}`, true)
+const EXTRA = 28
+const TAGS = new Regex('<[^>]*>|\\{[^}]*\\}')
+const SOUND = new Regex('^[-–\\s]*[\\[(]\\s*[\\p{L}♪][^\\])]*[\\])]|^[-–\\s]*[♪♫][♪♫\\s]*$')
+
 function code(language: string | null): string | null {
   return language === null ? null : (language.split('-')[0] as string).toLowerCase()
 }
@@ -24,6 +35,36 @@ function code(language: string | null): string | null {
  * languages is normal): the viewer's languages come first, the rest goes behind "More languages".
  */
 export const TrackList = {
+  /**
+   * What a track's [name] says on top of its language: "Commentary" in "English Commentary (Full)". Null when
+   * that is nothing: the language once more ([own]: its names and codes, "Dutch", "Nederlands", "nld"), a word
+   * like "Subtitles", a number, or the address of who made it.
+   */
+  extra(name: string | null, own: readonly string[]): string | null {
+    if (name === null || ADDRESS.containsMatchIn(name)) return null
+    const drop = new Set(NOISE)
+    own.forEach((n) => WORDS.findAll(n.toLowerCase()).forEach((it) => drop.add(it.value)))
+    const words = WORDS.findAll(name)
+    const telling = words.filter((it) => !drop.has(it.value.toLowerCase()))
+    const first = telling[0]
+    const last = telling[telling.length - 1]
+    if (first === undefined || last === undefined) return null
+    let said = first === words[0] && last === words[words.length - 1] ? trim(name) : name.slice(first.start, last.last + 1)
+    for (const [open, close] of [['(', ')'], ['[', ']']] as const) if (said.split(open).length > said.split(close).length) said += close
+    if (said.split('').every(isDigit)) return null
+    if (said.length <= EXTRA) return said
+    const cut = said.slice(0, EXTRA)
+    const space = cut.lastIndexOf(' ')
+    let out = space > EXTRA / 2 ? cut.slice(0, space) : cut
+    while (out !== '' && ' -,([.:'.indexOf(out.charAt(out.length - 1)) >= 0) out = out.slice(0, -1)
+    return out + '…'
+  },
+
+  /** A line only subtitles for the hard of hearing have: "[door slams]", "(SIGHS) No.", "♪♪". */
+  soundLine(text: string): boolean {
+    return SOUND.containsMatchIn(trim(TAGS.replace(text, '')))
+  },
+
   /** Files often only say it in the track's name: "English [SDH]", "Dutch (Forced)". */
   hearingImpaired(name: string | null): boolean {
     return name !== null && SDH.containsMatchIn(name)

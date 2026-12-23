@@ -8,6 +8,7 @@ import { Http } from '../kit/http'
 import { AppDatabase } from './db/AppDatabase'
 import { TitleCore, fingerprint } from './db/Entities'
 import { MemoryStorage, Prefs } from './Prefs'
+import { versionParts } from './AudioSplit'
 import { COPY, SAME, Version, dubbedIn, soundOf } from './Catalog'
 import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts, yearApart } from './Sync'
 import { Source, XtreamClient } from './xtream/Xtream'
@@ -32,6 +33,18 @@ describe('SharperVersionTest', () => {
   it('aMultiOrOtherLanguage4kIsNotMarked', () => {
     const out = filmAlts(main, [new Listing(2, Language.DUTCH, false, '4K'), new Listing(5, Language.FLEMISH, true, 'Dolby Vision')], 4)
     expect(out).toEqual(['2;;4K', '5;;Dolby Vision'])
+  })
+
+  /** "MULTI" is what the provider says a file is: those copies say so, a plain one is never a guess. */
+  it('multiCopiesAreNamedAsTheProviderDoes', () => {
+    const multi = (id: number, quality: string | null = null) => new Listing(id, Language.DUTCH, false, quality, null, 0, false, null, true)
+    expect(filmAlts(main, [multi(2), multi(3, '4K'), multi(4, 'HEVC'), new Listing(5, Language.DUTCH, false, null)], 4)).toEqual([
+      '2;;copy;multi', '3;;4K;multi', '4;;copy;multi HEVC', '5;;copy;',
+    ])
+    // Beside a MULTI that plays there is nothing special about another one.
+    expect(filmAlts(multi(2), [multi(3, '4K')], 4)).toEqual(['3;;4K'])
+    const all = [new Version(1, null, 'original'), new Version(3, null, '4K', 'multi'), new Version(2, null, COPY, 'multi'), new Version(4, null, COPY, 'multi HEVC')]
+    expect([1, 2, 3].map((i) => versionParts(all, i))).toEqual([['multi', '4K'], ['multi', ''], ['multi', 'HEVC']])
   })
 
   it('nothingIsMarkedWhenThePlayingListingNamesNoLanguage', () => {
@@ -93,11 +106,13 @@ describe('UserDataTest (listings)', () => {
   it('sharperSeriesListingInTheSameLanguageIsAChoice', () => {
     const nl = new Listing(1, Language.DUTCH, true, null)
     const nl4k = new Listing(2, Language.DUTCH, true, '4K')
-    const multi4k = new Listing(3, Language.DUTCH, false, '4K')
+    const multi4k = new Listing(3, Language.DUTCH, false, '4K', null, 0, false, null, true)
     const en4k = new Listing(4, Language.ENGLISH, true, '4K', null, 1)
     const be4k = new Listing(5, Language.FLEMISH, true, '4K')
     const nlHevc = new Listing(6, Language.DUTCH, true, 'HEVC')
     expect(seriesAlts(nl, [nl4k, multi4k, en4k, be4k], 4)).toEqual(['2;;4K', '3;;copy;multi 4K', '4;;copy;en 4K', '5;;copy;vl 4K'])
+    // Only what the provider calls MULTI is; a listing it says nothing about is just another one.
+    expect(seriesAlts(nl, [new Listing(3, Language.DUTCH, false, '4K')], 4)).toEqual(['3;;copy;other 4K'])
     expect(seriesAlts(nl, [nlHevc], 4)).toEqual(['6;;copy;HEVC']) // HEVC is lighter, not sharper
     expect(seriesAlts(nl, [nl4k, new Listing(7, Language.DUTCH, true, 'Dolby Vision')], 4).slice().sort()).toEqual(['2;;4K', '7;;Dolby Vision'].sort())
     // Playing a MULTI listing (no Dutch one): no choice can be said to be the same language.
@@ -123,7 +138,7 @@ describe('seriesAlts', () => {
       ],
       4,
     )
-    expect(out).toEqual(['3;;Dolby Vision', '2;;4K', `4;;${COPY};en`, `5;;${COPY};multi 4K`])
+    expect(out).toEqual(['3;;Dolby Vision', '2;;4K', `4;;${COPY};en`, `5;;${COPY};other 4K`])
   })
 
   it('never offers a choice when the playing listing names no language', () => {

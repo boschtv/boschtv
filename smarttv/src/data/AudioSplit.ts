@@ -116,6 +116,7 @@ export function versionParts(all: readonly { label: string; desc?: string | null
   }
   const v = all[i]!
   const [what, quality] = parts(v)
+  if (v.label !== COPY && v.desc === 'multi') return ['multi', quality]
   return [what === '' && (v.label === COPY || v.desc === SAME) ? parts(all[0]!)[0] : what, quality]
 }
 

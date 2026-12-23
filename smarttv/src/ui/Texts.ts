@@ -256,40 +256,72 @@ export function sortTitle(sort: SortName): string {
 
 /**
  * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
- * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
- * sets them apart ("4K", "Several languages"); a language only when the list has more than one. Subtitles in the
- * picture are a choice under Subtitles (pictureSubs) and only named here when the list differs in them. Several
- * with nothing to tell them apart are called after their file ([file]): "1080p", "720p", with the bitrate when that
- * is the same too; "Other copy" when nothing is known of it. Never two alike.
+ * same sound (AudioSplit), so the names leave the sound out. Each is called after what it is: the quality the
+ * provider gives it, else the size of its picture ([file]), after "Several languages" or a language when the list
+ * has more than one, and before the subtitles in its picture when the list differs in them (they are a choice under
+ * Subtitles, pictureSubs). Those still alike get what sets them apart: HDR, codec, then bitrate, and a number only
+ * when nothing does. "Loading…" while the provider is asked about a file with nothing to call it by ([asking]);
+ * "Regular" and "Other copy" when it turns out to have nothing to say.
  */
-export function versionNames(all: readonly { label: string; desc?: string | null }[], shown: readonly number[], file: (i: number) => FileInfo | null = () => null): string[] {
+export function versionNames(
+  all: readonly { label: string; desc?: string | null }[],
+  shown: readonly number[],
+  file: (i: number) => FileInfo | null = () => null,
+  asking: (i: number) => boolean = () => false,
+): string[] {
   const made = shown.map((i) => versionParts(all, i))
   const several = new Set(made.map((it) => it[0]).filter((it) => it !== 'original' && !it.startsWith('sub:'))).size > 1
   const subs = new Set(made.map((it) => it[0])).size > 1
-  const names = made.map(([what, quality], n) => {
-    const spoken = Language.ofToken(what)
-    const kind =
-      (subs && what.startsWith('sub:')) || what === 'multi' || what === 'other' ? versionLabel(what) : spoken !== null && several && shown[n] !== 0 ? languageShort(spoken) : ''
-    return [kind, quality].filter((it) => it !== '').join(' \u00b7 ')
-  })
-  const plain = names.filter((it) => it === '').length
+  const files = shown.map(file)
+  const waiting = new Set<number>()
   let regular = false
-  const called = names.map((name, n) => {
-    if (name !== '') return name
-    const size = plain > 1 ? (file(shown[n]!)?.resolution ?? null) : null
-    if (size !== null) return size
+  const names = made.map(([what, quality], n) => {
+    const f = files[n] ?? null
+    const spoken = Language.ofToken(what)
+    const kind = what === 'multi' ? versionLabel(what) : spoken !== null && several && shown[n] !== 0 ? languageShort(spoken) : null
+    // "HEVC" says how it is packed, not how sharp it is.
+    const sharp = quality === '' || quality === 'HEVC' ? (f?.resolution ?? null) : null
+    const inside = subs && what.startsWith('sub:') ? versionLabel(what) : null
+    const parts = [kind, sharp, quality !== '' ? quality : sharp === null ? (f?.codec ?? null) : null, inside].filter((it) => it !== null)
+    if (parts.length > 0) return parts.join(' \u00b7 ')
+    if (asking(shown[n]!)) {
+      waiting.add(n)
+      return t('loading')
+    }
     if (regular) return t('version_copy')
     regular = true
     return t('version_regular')
   })
-  const seen = new Map<string, number>()
-  return called.map((it, n) => {
-    const rate = names[n] === '' && called.filter((o) => o === it).length > 1 ? (file(shown[n]!)?.rate ?? null) : null
-    const name = rate === null ? it : `${it} \u00b7 ${rate}`
-    const times = (seen.get(name) ?? 0) + 1
-    seen.set(name, times)
-    return times > 1 ? `${name} ${times}` : name
-  })
+  /** Those with the same name, as positions in [names]. */
+  const alike = (): number[][] => {
+    const groups = new Map<string, number[]>()
+    names.forEach((name, n) => {
+      if (waiting.has(n)) return
+      const group = groups.get(name)
+      if (group) group.push(n)
+      else groups.set(name, [n])
+    })
+    return Array.from(groups.values()).filter((it) => it.length > 1)
+  }
+  for (const part of [(f: FileInfo) => f.hdr, (f: FileInfo) => f.codec, (f: FileInfo) => f.rate]) {
+    for (const group of alike()) {
+      const said = group.map((n) => {
+        const f = files[n] ?? null
+        return f === null ? null : part(f)
+      })
+      if (new Set(said).size < 2) continue
+      group.forEach((n, at) => {
+        const it = said[at] ?? null
+        if (it !== null && names[n]!.indexOf(it) < 0) names[n] = `${names[n]} \u00b7 ${it}`
+      })
+    }
+  }
+  for (const group of alike()) {
+    const open = group.filter((n) => asking(shown[n]!)) // what sets it apart may still come
+    open.forEach((n) => (names[n] = `${names[n]} \u00b7 ${t('loading')}`))
+    group.filter((n) => open.indexOf(n) < 0).slice(1).forEach((n, at) => (names[n] = `${names[n]} ${at + 2}`))
+  }
+  return names
 }
 
 /** Version buttons on a film: stored as short tokens ("en", "dub:fa", "4K"), shown in the TV's language. */

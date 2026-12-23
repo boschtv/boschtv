@@ -34,7 +34,8 @@ import { LiveSearch } from './data/LiveSearch'
 import { Notices } from './data/Notices'
 import { OnlineSubtitles, SUBTITLE_STORES } from './data/OnlineSubtitles'
 import { Prefetch } from './data/Prefetch'
-import { Prefs } from './data/Prefs'
+import { FileInfos } from './data/FileInfos'
+import { Prefs, defaultStorage } from './data/Prefs'
 import { Profiles } from './data/Profiles'
 import { Recommender, type HomeRow } from './data/Recommender'
 import { Reminders } from './data/Reminders'
@@ -125,7 +126,7 @@ export class AppContainer {
   ) {
     this.updater = new Updater(http, selfUpdate, BuildConfig.UPDATE_LIST, BuildConfig.VERSION_NAME)
     this.client = new XtreamClient(http)
-    this.catalog = new Catalog(db, this.client, prefs)
+    this.catalog = new Catalog(db, this.client, prefs, new FileInfos(defaultStorage(), subscription))
     this.profiles = new Profiles(user, prefs, this.scope)
     this.library = new Library(user, db.channels(), this.catalog, this.profiles)
     this.trends = new Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
@@ -203,6 +204,7 @@ export class AppContainer {
   async logout(): Promise<void> {
     const next = await this.prefs.logout()
     await orNull(() => this.db.clearAllTables())
+    this.catalog.files.clear()
     this.catalog.invalidate()
     this.live.invalidate()
     this.sync.version.value++
@@ -215,6 +217,7 @@ export class AppContainer {
     if (id === this.subscription) return
     await this.prefs.removeSubscription(id)
     await orNull(() => AppDatabase.deleteDatabase(id))
+    new FileInfos(defaultStorage(), id).clear()
   }
 
   /** Goes on with subscription [id]: the app starts again on that subscription's catalog. */

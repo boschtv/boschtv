@@ -654,7 +654,7 @@ export class Prefs {
 const isEmpty = (s: string | undefined) => s === undefined || s === ''
 
 /** localStorage when there is one that works; else a memory-only stand-in (a private window, a TV that blocks it). */
-function defaultStorage(): KeyValueStorage {
+export function defaultStorage(): KeyValueStorage {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(PREFIX + '__probe', '1')
@@ -665,6 +665,16 @@ function defaultStorage(): KeyValueStorage {
     // Falls through to memory.
   }
   return new MemoryStorage()
+}
+
+/** The keys in [s] that start with [prefix]. Reads the whole storage. */
+export function keysWith(s: KeyValueStorage, prefix: string): string[] {
+  const out: string[] = []
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i)
+    if (k !== null && k.indexOf(prefix) === 0) out.push(k)
+  }
+  return out
 }
 
 /** A storage that lives in memory: for tests, and where localStorage is not usable. */

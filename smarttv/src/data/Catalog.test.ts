@@ -8,6 +8,7 @@ import { AppDatabase } from './db/AppDatabase'
 import { EpisodeEntity, TitleCore, TitleEntity, KIND_SERIES } from './db/Entities'
 import type { ProgressEntity } from './db/UserDatabase'
 import { COPY, Card, Catalog, Enricher, SAME, Sort, TitleQuery, Version, backdrop, filmLength, toCard } from './Catalog'
+import { FileInfos } from './FileInfos'
 import { WhatsNew } from './NewEpisodes'
 import { MemoryStorage, Prefs } from './Prefs'
 import { Source, XtreamClient } from './xtream/Xtream'
@@ -246,11 +247,34 @@ describe('detail', () => {
     expect(await catalog.resumeUrl(progress({ titleKey: 's:t2', season: 9, number: 9 }))).toBeNull()
   })
 
-  it('tells what the provider says about a file, or null', async () => {
-    const { catalog } = await setup({ get_vod_info: () => ({ info: { video: { width: 3840, height: 2160 } } }) })
-    expect((await catalog.movieFile(5))?.resolution).toBe('4K')
-    const none = await setup({})
-    expect(await none.catalog.movieFile(5)).toBeNull()
+  it('asks once what each of a film\'s versions is, and keeps the answers', async () => {
+    const width: Record<string, number> = { '5': 1920, '6': 3840 }
+    const { catalog, asked, db } = await setup({ get_vod_info: (u) => ({ info: u.searchParams.get('vod_id') === '7' ? {} : { video: { width: width[u.searchParams.get('vod_id')!], height: 800 } } }) })
+    await db.catalog().upsertTitles([core('m:t1', { sourceId: 5, alts: '6;mkv;4K\n7;mkv;copy;' }), core('m:t2', { sourceId: 8 })])
+    const film = (await catalog.title('m:t1'))!
+    expect(catalog.filesMissing(film)).toBe(true)
+    let each = 0
+    await catalog.askFiles(film, () => each < 1, () => each++)
+    expect(asked).toEqual(['get_vod_info:5'])
+    // The rest later; what is known is not asked again, nor what the provider had nothing to say about.
+    await catalog.askFiles(film, undefined, () => each++)
+    expect(asked).toEqual(['get_vod_info:5', 'get_vod_info:6', 'get_vod_info:7'])
+    expect([5, 6, 7].map((id) => catalog.files.get(FileInfos.film(id)).info?.resolution ?? null)).toEqual(['1080p', '4K', null])
+    expect([each, catalog.filesMissing(film)]).toEqual([3, false])
+    await catalog.askFiles(film)
+    // A film with one version has no names to tell apart.
+    expect(catalog.filesMissing((await catalog.title('m:t2'))!)).toBe(false)
+    expect(asked).toHaveLength(3)
+  })
+
+  it('leaves a provider that refuses alone, and asks again another time', async () => {
+    const { catalog, asked, db } = await setup({})
+    await db.catalog().upsertTitles([core('m:t1', { sourceId: 5, alts: '6;mkv;4K' })])
+    const film = (await catalog.title('m:t1'))!
+    await catalog.askFiles(film)
+    const once = asked.length
+    expect(asked.every((it) => it === 'get_vod_info:5')).toBe(true)
+    expect([catalog.filesMissing(film), once > 0]).toEqual([true, true])
   })
 })
 
