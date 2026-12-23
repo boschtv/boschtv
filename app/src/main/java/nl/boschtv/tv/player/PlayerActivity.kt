@@ -1355,11 +1355,11 @@ class PlayerActivity : ComponentActivity() {
                 (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
                     val f = g.getTrackFormat(i)
                     val info = nl.boschtv.tv.core.TrackInfo(
-                        language = f.language, name = f.label,
+                        language = f.language?.takeIf { it != "und" }, name = f.label,
                         forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || nl.boschtv.tv.core.TrackList.forced(f.label),
                         hearingImpaired = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0 || nl.boschtv.tv.core.TrackList.hearingImpaired(f.label),
                     )
-                    val lang = f.language?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
+                    val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
                     // What kind of track it is in our own words; otherwise the file's own name when it adds something.
                     val kind = when {
                         info.forced -> Texts.get(R.string.track_forced)
