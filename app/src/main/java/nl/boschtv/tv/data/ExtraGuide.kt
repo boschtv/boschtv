@@ -3,8 +3,7 @@ package nl.boschtv.tv.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.ContentPrefs
-import nl.boschtv.tv.core.Lang
-import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.core.Country
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -18,38 +17,19 @@ import java.io.File
  * A community service, not an official one: it may change or stop. Nothing breaks when it does.
  */
 class ExtraGuide(private val http: OkHttpClient, private val dir: File) {
-    /** One country's file and the language group of our channel list it is for. */
-    data class Country(val code: String, val lang: Lang) {
+    /** One country's file: which of our channels it is for. */
+    data class Guide(val code: String, val country: Country) {
         val url get() = "$BASE/epg_ripper_$code.xml.gz"
     }
 
-    /** The files for this viewer: the home country, Flanders for a Dutch viewer with Flemish channels, the UK with English ones. */
-    fun files(content: ContentPrefs): List<Country> = buildList {
-        homeFile(content.home)?.let { add(Country(it, Lang.HOME)) }
-        if (content.home == Language.DUTCH && content.belgian) add(Country("BE2", Lang.REGIONAL))
-        if (content.home == Language.FLEMISH) add(Country("NL1", Lang.REGIONAL))
-        if (content.englishLive && content.home != Language.ENGLISH) add(Country("UK1", Lang.EN))
-    }
-
-    private fun homeFile(home: Language): String? = when (home) {
-        Language.DUTCH -> "NL1"
-        Language.FLEMISH -> "BE2"
-        Language.ENGLISH -> "UK1"
-        Language.GERMAN -> "DE1"
-        Language.FRENCH -> "FR1"
-        Language.SPANISH -> "ES1"
-        Language.ITALIAN -> "IT1"
-        Language.PORTUGUESE -> "PT1"
-        Language.POLISH -> "PL1"
-        Language.TURKISH -> "TR1"
-        else -> null
-    }
+    /** The files for this viewer: one for each country they chose channels of, where there is one. */
+    fun files(content: ContentPrefs): List<Guide> = content.tv.mapNotNull { tv -> tv.country.guide?.let { Guide(it, tv.country) } }
 
     /**
      * The file, downloaded again only when the copy kept here is older than a few hours and the server
      * has a newer one. Null when there is none to be had.
      */
-    suspend fun fetch(f: Country): File? = withContext(Dispatchers.IO) {
+    suspend fun fetch(f: Guide): File? = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val kept = File(dir, "${f.code}.xml.gz")
         if (kept.exists() && System.currentTimeMillis() - kept.lastModified() < 6 * 3600_000L) return@withContext kept

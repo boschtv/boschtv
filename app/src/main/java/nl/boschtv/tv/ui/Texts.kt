@@ -65,7 +65,7 @@ fun nl.boschtv.tv.core.Mix.title(): String = Texts.get(when (this) {
 /** "Comedy, Romance": the first few genres of a title. */
 fun genreLine(mask: Long, max: Int = 3): String = Genre.of(mask).take(max).joinToString(", ") { it.title() }
 
-/** Language names as shown; the ones that cannot be chosen keep their English name. */
+/** Language names as shown; the ones without a text of ours in the TV's own words, the ones that cannot be chosen in English. */
 fun Language.title(): String = when (this) {
     Language.DUTCH -> R.string.lang_DUTCH
     Language.FLEMISH -> R.string.lang_FLEMISH
@@ -78,8 +78,28 @@ fun Language.title(): String = when (this) {
     Language.POLISH -> R.string.lang_POLISH
     Language.TURKISH -> R.string.lang_TURKISH
     Language.ARABIC -> R.string.lang_ARABIC
+    Language.PERSIAN -> R.string.lang_PERSIAN
+    Language.BALKAN -> R.string.lang_BALKAN
     else -> null
-}?.let { Texts.get(it) } ?: label
+}?.let { Texts.get(it) } ?: java.util.Locale.forLanguageTag(iso).takeIf { selectable }
+    ?.let { l -> l.getDisplayLanguage(java.util.Locale.getDefault()).takeIf { it.isNotBlank() && it != iso } }?.replaceFirstChar(Char::uppercase) ?: label
+
+/** "Persian": the language without what stands behind it between brackets. */
+private fun Language.short() = title().substringBefore(" (")
+
+/** Country names as the TV writes them; the regions that are no country have a text of ours. */
+fun nl.boschtv.tv.core.Country.title(): String = when (this) {
+    nl.boschtv.tv.core.Country.LATIN_AMERICA -> R.string.country_LATIN_AMERICA
+    nl.boschtv.tv.core.Country.CARIBBEAN -> R.string.country_CARIBBEAN
+    nl.boschtv.tv.core.Country.BALKANS -> R.string.country_BALKANS
+    nl.boschtv.tv.core.Country.KURDISTAN -> R.string.country_KURDISTAN
+    nl.boschtv.tv.core.Country.ARAB_WORLD -> R.string.country_ARAB_WORLD
+    nl.boschtv.tv.core.Country.ASIA -> R.string.country_ASIA
+    nl.boschtv.tv.core.Country.AFRICA -> R.string.country_AFRICA
+    nl.boschtv.tv.core.Country.INTERNATIONAL -> R.string.country_INTERNATIONAL
+    else -> null
+}?.let { Texts.get(it) }
+    ?: java.util.Locale("", iso.orEmpty()).getDisplayCountry(java.util.Locale.getDefault()).takeIf { it.isNotBlank() && it != iso } ?: label
 
 fun Sort.title(): String = Texts.get(when (this) {
     Sort.NEW -> R.string.sort_new
@@ -89,7 +109,6 @@ fun Sort.title(): String = Texts.get(when (this) {
     Sort.TOP -> R.string.sort_top
 })
 
-/** Version buttons on a film: stored as short tokens ("en", "dub", "4K"), shown in the TV's language. */
 /**
  * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
  * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
@@ -102,14 +121,7 @@ fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<S
         val name = when {
             i == 0 -> if (series) Texts.get(R.string.version_regular) else versionLabel(v.label)
             v.label != nl.boschtv.tv.data.COPY -> versionLabel(v.label)
-            else -> v.desc.orEmpty().split(' ').filter { it.isNotBlank() }.joinToString(" · ") { tok ->
-                when (tok) {
-                    "en" -> Texts.get(R.string.version_english)
-                    "multi" -> Texts.get(R.string.version_multi)
-                    "other" -> Texts.get(R.string.version_other)
-                    else -> versionLabel(tok)
-                }
-            }.ifBlank { Texts.get(R.string.version_copy, ++copies) }
+            else -> v.desc.orEmpty().split(' ').filter { it.isNotBlank() }.joinToString(" · ", transform = ::versionLabel).ifBlank { Texts.get(R.string.version_copy, ++copies) }
         }
         val n = (seen[name] ?: 0) + 1
         seen[name] = n
@@ -117,10 +129,20 @@ fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<S
     }
 }
 
+/** Version buttons on a film: stored as short tokens ("en", "dub:fa", "4K"), shown in the TV's language. */
 fun versionLabel(token: String): String = when (token) {
     "original", "Origineel" -> Texts.get(R.string.version_original)
     "en", "Engels", "Engels gesproken" -> Texts.get(R.string.version_english)
     "dub", "Nederlands gesproken" -> Texts.get(R.string.version_dubbed)
     "other", "Andere versie" -> Texts.get(R.string.version_other)
-    else -> token   // quality names (4K, Dolby Vision, HEVC) read the same everywhere
+    "multi" -> Texts.get(R.string.version_multi)
+    else -> {
+        val spoken = Language.ofToken(token.substringAfter(':'))
+        when {
+            spoken == null -> token
+            token.startsWith("dub:") -> Texts.get(R.string.version_dubbed_in, spoken.short())
+            token.startsWith("sub:") -> Texts.get(R.string.version_subs_in, spoken.short())
+            else -> Texts.get(R.string.version_audio, spoken.short())
+        }
+    }   // quality names (4K, Dolby Vision, HEVC) read the same everywhere
 }

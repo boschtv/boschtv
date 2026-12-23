@@ -2,12 +2,72 @@
   {
     "fn": "Language.allCodes",
     "args": [],
-    "result": ["NL", "NED", "NLD", "HOLLAND", "DUTCH", "NL-SUB", "NL-AUDIO", "BE", "VL", "BEL", "EN", "UK", "US", "USA", "USS", "GB", "CA", "CA EN", "AU", "IE", "NZ", "ENG", "DE", "GER", "AT", "CH", "DEU", "FR", "FRA", "CA FR", "ES", "ESP", "LAT", "MX", "IT", "ITA", "PT", "BR", "POR", "PL", "POL", "TR", "TUR", "AR", "ARA", "GR", "GRE", "AL", "ALB", "RO", "ROM", "RU", "RUS", "UA", "SE", "NO", "DK", "FI", "IS", "SWE", "NOR", "DAN", "EXYU", "HR", "RS", "BA", "BG", "SI", "MK", "HU", "CZ", "SK", "HUN", "CZE", "IN", "PK", "HINDI", "PAK", "BD", "IR", "AF", "KURD", "KU", "ASIA", "KR", "JP", "CN", "TH", "VN", "PH", "ID", "MY", "KOR", "JAP", "CHN", "AFR", "NG", "ZA"]
+    "result": ["NL", "NED", "NLD", "HOLLAND", "DUTCH", "NL-SUB", "NL-AUDIO", "BE", "VL", "BEL", "EN", "UK", "US", "USA", "USS", "GB", "CA", "CA EN", "AU", "IE", "NZ", "ENG", "DE", "GER", "AT", "CH", "DEU", "FR", "FRA", "CA FR", "ES", "ESP", "LAT", "MX", "IT", "ITA", "PT", "BR", "POR", "PL", "POL", "TR", "TUR", "IR", "IRN", "FA", "AF", "AFG", "KU", "KURD", "AR", "ARA", "TAMIL", "TELUGU", "MALAYALAM", "KANNADA", "MARATHI", "GUJARATI", "IN-PB", "PUNJABI", "BD", "IN-BD", "PK", "PAK", "URDU", "IN", "HINDI", "GR", "GRE", "AL", "ALB", "RO", "ROM", "UA", "UKR", "RU", "RUS", "SE", "SWE", "NO", "NOR", "DK", "DAN", "FI", "EXYU", "EX-YU", "HR", "RS", "BA", "SRB", "BIH", "CRO", "BG", "BUL", "MK", "MKD", "SI", "SLO", "HU", "HUN", "CZ", "CZE", "SK", "SVK", "IL", "ISR", "HEB", "ARM", "AZ", "AZE", "GEO", "KR", "KOR", "JP", "JAP", "JPN", "CN", "CHN", "HK", "TW", "TH", "THA", "VN", "PH", "ID", "IDN", "MY", "MYS", "SOM", "IS", "ASIA", "AFR", "NG", "ZA"]
   },
   {
     "fn": "Language.choices",
     "args": [],
-    "result": ["DUTCH", "FLEMISH", "ENGLISH", "GERMAN", "FRENCH", "SPANISH", "ITALIAN", "PORTUGUESE", "POLISH", "TURKISH", "ARABIC"]
+    "result": ["DUTCH", "FLEMISH", "ENGLISH", "GERMAN", "FRENCH", "SPANISH", "ITALIAN", "PORTUGUESE", "POLISH", "TURKISH", "PERSIAN", "KURDISH", "ARABIC", "TAMIL", "TELUGU", "MALAYALAM", "KANNADA", "MARATHI", "GUJARATI", "PUNJABI", "BENGALI", "URDU", "HINDI", "GREEK", "ALBANIAN", "ROMANIAN", "UKRAINIAN", "RUSSIAN", "SWEDISH", "NORWEGIAN", "DANISH", "FINNISH", "BALKAN", "BULGARIAN", "MACEDONIAN", "SLOVENIAN", "HUNGARIAN", "CZECH", "SLOVAK", "HEBREW", "ARMENIAN", "AZERBAIJANI", "GEORGIAN", "KOREAN", "JAPANESE", "CHINESE", "THAI", "VIETNAMESE", "FILIPINO", "INDONESIAN", "MALAY", "SOMALI"]
+  },
+  {
+    "fn": "Language.chosen",
+    "args": [""],
+    "result": null
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["ARABIC"],
+    "result": "ARABIC"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["DUTCH"],
+    "result": "DUTCH"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["FLEMISH"],
+    "result": "FLEMISH"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["GERMAN"],
+    "result": "GERMAN"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["GREEK"],
+    "result": "GREEK"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["NOPE"],
+    "result": null
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["NORDIC"],
+    "result": null
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["OTHER"],
+    "result": null
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["PERSIAN"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["TURKISH"],
+    "result": "TURKISH"
+  },
+  {
+    "fn": "Language.chosen",
+    "args": ["dutch"],
+    "result": null
   },
   {
     "fn": "Language.entries",
@@ -15,187 +75,619 @@
     "result": [
       {
         "codes": ["NL", "NED", "NLD", "HOLLAND", "DUTCH", "NL-SUB", "NL-AUDIO"],
+        "iso": "nl",
         "label": "Dutch",
         "locale": "nl-NL",
         "name": "DUTCH",
         "region": "NL",
-        "selectable": true
+        "selectable": true,
+        "spoken": "DUTCH",
+        "token": "nl"
       },
       {
         "codes": ["BE", "VL", "BEL"],
+        "iso": "nl",
         "label": "Flemish (Belgium)",
         "locale": "nl-BE",
         "name": "FLEMISH",
         "region": "BE",
-        "selectable": true
+        "selectable": true,
+        "spoken": "DUTCH",
+        "token": "vl"
       },
       {
         "codes": ["EN", "UK", "US", "USA", "USS", "GB", "CA", "CA EN", "AU", "IE", "NZ", "ENG"],
+        "iso": "en",
         "label": "English",
         "locale": "en-US",
         "name": "ENGLISH",
         "region": "US",
-        "selectable": true
+        "selectable": true,
+        "spoken": "ENGLISH",
+        "token": "en"
       },
       {
         "codes": ["DE", "GER", "AT", "CH", "DEU"],
+        "iso": "de",
         "label": "German",
         "locale": "de-DE",
         "name": "GERMAN",
         "region": "DE",
-        "selectable": true
+        "selectable": true,
+        "spoken": "GERMAN",
+        "token": "de"
       },
       {
         "codes": ["FR", "FRA", "CA FR"],
+        "iso": "fr",
         "label": "French",
         "locale": "fr-FR",
         "name": "FRENCH",
         "region": "FR",
-        "selectable": true
+        "selectable": true,
+        "spoken": "FRENCH",
+        "token": "fr"
       },
       {
         "codes": ["ES", "ESP", "LAT", "MX"],
+        "iso": "es",
         "label": "Spanish",
         "locale": "es-ES",
         "name": "SPANISH",
         "region": "ES",
-        "selectable": true
+        "selectable": true,
+        "spoken": "SPANISH",
+        "token": "es"
       },
       {
         "codes": ["IT", "ITA"],
+        "iso": "it",
         "label": "Italian",
         "locale": "it-IT",
         "name": "ITALIAN",
         "region": "IT",
-        "selectable": true
+        "selectable": true,
+        "spoken": "ITALIAN",
+        "token": "it"
       },
       {
         "codes": ["PT", "BR", "POR"],
+        "iso": "pt",
         "label": "Portuguese",
         "locale": "pt-PT",
         "name": "PORTUGUESE",
         "region": "PT",
-        "selectable": true
+        "selectable": true,
+        "spoken": "PORTUGUESE",
+        "token": "pt"
       },
       {
         "codes": ["PL", "POL"],
+        "iso": "pl",
         "label": "Polish",
         "locale": "pl-PL",
         "name": "POLISH",
         "region": "PL",
-        "selectable": true
+        "selectable": true,
+        "spoken": "POLISH",
+        "token": "pl"
       },
       {
         "codes": ["TR", "TUR"],
+        "iso": "tr",
         "label": "Turkish",
         "locale": "tr-TR",
         "name": "TURKISH",
         "region": "TR",
-        "selectable": true
+        "selectable": true,
+        "spoken": "TURKISH",
+        "token": "tr"
+      },
+      {
+        "codes": ["IR", "IRN", "FA", "AF", "AFG"],
+        "iso": "fa",
+        "label": "Persian (Farsi)",
+        "locale": "fa-IR",
+        "name": "PERSIAN",
+        "region": "IR",
+        "selectable": true,
+        "spoken": "PERSIAN",
+        "token": "fa"
+      },
+      {
+        "codes": ["KU", "KURD"],
+        "iso": "ku",
+        "label": "Kurdish",
+        "locale": "ku-TR",
+        "name": "KURDISH",
+        "region": "TR",
+        "selectable": true,
+        "spoken": "KURDISH",
+        "token": "ku"
       },
       {
         "codes": ["AR", "ARA"],
+        "iso": "ar",
         "label": "Arabic",
         "locale": "ar-AE",
         "name": "ARABIC",
         "region": "AE",
-        "selectable": true
+        "selectable": true,
+        "spoken": "ARABIC",
+        "token": "ar"
+      },
+      {
+        "codes": ["TAMIL"],
+        "iso": "ta",
+        "label": "Tamil",
+        "locale": "ta-IN",
+        "name": "TAMIL",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "TAMIL",
+        "token": "ta"
+      },
+      {
+        "codes": ["TELUGU"],
+        "iso": "te",
+        "label": "Telugu",
+        "locale": "te-IN",
+        "name": "TELUGU",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "TELUGU",
+        "token": "te"
+      },
+      {
+        "codes": ["MALAYALAM"],
+        "iso": "ml",
+        "label": "Malayalam",
+        "locale": "ml-IN",
+        "name": "MALAYALAM",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "MALAYALAM",
+        "token": "ml"
+      },
+      {
+        "codes": ["KANNADA"],
+        "iso": "kn",
+        "label": "Kannada",
+        "locale": "kn-IN",
+        "name": "KANNADA",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "KANNADA",
+        "token": "kn"
+      },
+      {
+        "codes": ["MARATHI"],
+        "iso": "mr",
+        "label": "Marathi",
+        "locale": "mr-IN",
+        "name": "MARATHI",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "MARATHI",
+        "token": "mr"
+      },
+      {
+        "codes": ["GUJARATI"],
+        "iso": "gu",
+        "label": "Gujarati",
+        "locale": "gu-IN",
+        "name": "GUJARATI",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "GUJARATI",
+        "token": "gu"
+      },
+      {
+        "codes": ["IN-PB", "PUNJABI"],
+        "iso": "pa",
+        "label": "Punjabi",
+        "locale": "pa-IN",
+        "name": "PUNJABI",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "PUNJABI",
+        "token": "pa"
+      },
+      {
+        "codes": ["BD", "IN-BD"],
+        "iso": "bn",
+        "label": "Bengali",
+        "locale": "bn-BD",
+        "name": "BENGALI",
+        "region": "BD",
+        "selectable": true,
+        "spoken": "BENGALI",
+        "token": "bn"
+      },
+      {
+        "codes": ["PK", "PAK", "URDU"],
+        "iso": "ur",
+        "label": "Urdu",
+        "locale": "ur-PK",
+        "name": "URDU",
+        "region": "PK",
+        "selectable": true,
+        "spoken": "URDU",
+        "token": "ur"
+      },
+      {
+        "codes": ["IN", "HINDI"],
+        "iso": "hi",
+        "label": "Hindi",
+        "locale": "hi-IN",
+        "name": "HINDI",
+        "region": "IN",
+        "selectable": true,
+        "spoken": "HINDI",
+        "token": "hi"
       },
       {
         "codes": ["GR", "GRE"],
+        "iso": "el",
         "label": "Greek",
-        "locale": "en-US",
+        "locale": "el-GR",
         "name": "GREEK",
-        "region": "US",
-        "selectable": false
+        "region": "GR",
+        "selectable": true,
+        "spoken": "GREEK",
+        "token": "el"
       },
       {
         "codes": ["AL", "ALB"],
+        "iso": "sq",
         "label": "Albanian",
-        "locale": "en-US",
+        "locale": "sq-AL",
         "name": "ALBANIAN",
-        "region": "US",
-        "selectable": false
+        "region": "AL",
+        "selectable": true,
+        "spoken": "ALBANIAN",
+        "token": "sq"
       },
       {
         "codes": ["RO", "ROM"],
+        "iso": "ro",
         "label": "Romanian",
-        "locale": "en-US",
+        "locale": "ro-RO",
         "name": "ROMANIAN",
-        "region": "US",
-        "selectable": false
+        "region": "RO",
+        "selectable": true,
+        "spoken": "ROMANIAN",
+        "token": "ro"
       },
       {
-        "codes": ["RU", "RUS", "UA"],
+        "codes": ["UA", "UKR"],
+        "iso": "uk",
+        "label": "Ukrainian",
+        "locale": "uk-UA",
+        "name": "UKRAINIAN",
+        "region": "UA",
+        "selectable": true,
+        "spoken": "UKRAINIAN",
+        "token": "uk"
+      },
+      {
+        "codes": ["RU", "RUS"],
+        "iso": "ru",
         "label": "Russian",
-        "locale": "en-US",
+        "locale": "ru-RU",
         "name": "RUSSIAN",
-        "region": "US",
-        "selectable": false
+        "region": "RU",
+        "selectable": true,
+        "spoken": "RUSSIAN",
+        "token": "ru"
       },
       {
-        "codes": ["SE", "NO", "DK", "FI", "IS", "SWE", "NOR", "DAN"],
+        "codes": ["SE", "SWE"],
+        "iso": "sv",
+        "label": "Swedish",
+        "locale": "sv-SE",
+        "name": "SWEDISH",
+        "region": "SE",
+        "selectable": true,
+        "spoken": "SWEDISH",
+        "token": "sv"
+      },
+      {
+        "codes": ["NO", "NOR"],
+        "iso": "nb",
+        "label": "Norwegian",
+        "locale": "nb-NO",
+        "name": "NORWEGIAN",
+        "region": "NO",
+        "selectable": true,
+        "spoken": "NORWEGIAN",
+        "token": "nb"
+      },
+      {
+        "codes": ["DK", "DAN"],
+        "iso": "da",
+        "label": "Danish",
+        "locale": "da-DK",
+        "name": "DANISH",
+        "region": "DK",
+        "selectable": true,
+        "spoken": "DANISH",
+        "token": "da"
+      },
+      {
+        "codes": ["FI"],
+        "iso": "fi",
+        "label": "Finnish",
+        "locale": "fi-FI",
+        "name": "FINNISH",
+        "region": "FI",
+        "selectable": true,
+        "spoken": "FINNISH",
+        "token": "fi"
+      },
+      {
+        "codes": ["EXYU", "EX-YU", "HR", "RS", "BA", "SRB", "BIH", "CRO"],
+        "iso": "sr",
+        "label": "Serbian, Croatian, Bosnian",
+        "locale": "sr-RS",
+        "name": "BALKAN",
+        "region": "RS",
+        "selectable": true,
+        "spoken": "BALKAN",
+        "token": "sr"
+      },
+      {
+        "codes": ["BG", "BUL"],
+        "iso": "bg",
+        "label": "Bulgarian",
+        "locale": "bg-BG",
+        "name": "BULGARIAN",
+        "region": "BG",
+        "selectable": true,
+        "spoken": "BULGARIAN",
+        "token": "bg"
+      },
+      {
+        "codes": ["MK", "MKD"],
+        "iso": "mk",
+        "label": "Macedonian",
+        "locale": "mk-MK",
+        "name": "MACEDONIAN",
+        "region": "MK",
+        "selectable": true,
+        "spoken": "MACEDONIAN",
+        "token": "mk"
+      },
+      {
+        "codes": ["SI", "SLO"],
+        "iso": "sl",
+        "label": "Slovenian",
+        "locale": "sl-SI",
+        "name": "SLOVENIAN",
+        "region": "SI",
+        "selectable": true,
+        "spoken": "SLOVENIAN",
+        "token": "sl"
+      },
+      {
+        "codes": ["HU", "HUN"],
+        "iso": "hu",
+        "label": "Hungarian",
+        "locale": "hu-HU",
+        "name": "HUNGARIAN",
+        "region": "HU",
+        "selectable": true,
+        "spoken": "HUNGARIAN",
+        "token": "hu"
+      },
+      {
+        "codes": ["CZ", "CZE"],
+        "iso": "cs",
+        "label": "Czech",
+        "locale": "cs-CZ",
+        "name": "CZECH",
+        "region": "CZ",
+        "selectable": true,
+        "spoken": "CZECH",
+        "token": "cs"
+      },
+      {
+        "codes": ["SK", "SVK"],
+        "iso": "sk",
+        "label": "Slovak",
+        "locale": "sk-SK",
+        "name": "SLOVAK",
+        "region": "SK",
+        "selectable": true,
+        "spoken": "SLOVAK",
+        "token": "sk"
+      },
+      {
+        "codes": ["IL", "ISR", "HEB"],
+        "iso": "he",
+        "label": "Hebrew",
+        "locale": "he-IL",
+        "name": "HEBREW",
+        "region": "IL",
+        "selectable": true,
+        "spoken": "HEBREW",
+        "token": "he"
+      },
+      {
+        "codes": ["ARM"],
+        "iso": "hy",
+        "label": "Armenian",
+        "locale": "hy-AM",
+        "name": "ARMENIAN",
+        "region": "AM",
+        "selectable": true,
+        "spoken": "ARMENIAN",
+        "token": "hy"
+      },
+      {
+        "codes": ["AZ", "AZE"],
+        "iso": "az",
+        "label": "Azerbaijani",
+        "locale": "az-AZ",
+        "name": "AZERBAIJANI",
+        "region": "AZ",
+        "selectable": true,
+        "spoken": "AZERBAIJANI",
+        "token": "az"
+      },
+      {
+        "codes": ["GEO"],
+        "iso": "ka",
+        "label": "Georgian",
+        "locale": "ka-GE",
+        "name": "GEORGIAN",
+        "region": "GE",
+        "selectable": true,
+        "spoken": "GEORGIAN",
+        "token": "ka"
+      },
+      {
+        "codes": ["KR", "KOR"],
+        "iso": "ko",
+        "label": "Korean",
+        "locale": "ko-KR",
+        "name": "KOREAN",
+        "region": "KR",
+        "selectable": true,
+        "spoken": "KOREAN",
+        "token": "ko"
+      },
+      {
+        "codes": ["JP", "JAP", "JPN"],
+        "iso": "ja",
+        "label": "Japanese",
+        "locale": "ja-JP",
+        "name": "JAPANESE",
+        "region": "JP",
+        "selectable": true,
+        "spoken": "JAPANESE",
+        "token": "ja"
+      },
+      {
+        "codes": ["CN", "CHN", "HK", "TW"],
+        "iso": "zh",
+        "label": "Chinese",
+        "locale": "zh-CN",
+        "name": "CHINESE",
+        "region": "CN",
+        "selectable": true,
+        "spoken": "CHINESE",
+        "token": "zh"
+      },
+      {
+        "codes": ["TH", "THA"],
+        "iso": "th",
+        "label": "Thai",
+        "locale": "th-TH",
+        "name": "THAI",
+        "region": "TH",
+        "selectable": true,
+        "spoken": "THAI",
+        "token": "th"
+      },
+      {
+        "codes": ["VN"],
+        "iso": "vi",
+        "label": "Vietnamese",
+        "locale": "vi-VN",
+        "name": "VIETNAMESE",
+        "region": "VN",
+        "selectable": true,
+        "spoken": "VIETNAMESE",
+        "token": "vi"
+      },
+      {
+        "codes": ["PH"],
+        "iso": "tl",
+        "label": "Filipino",
+        "locale": "tl-PH",
+        "name": "FILIPINO",
+        "region": "PH",
+        "selectable": true,
+        "spoken": "FILIPINO",
+        "token": "tl"
+      },
+      {
+        "codes": ["ID", "IDN"],
+        "iso": "id",
+        "label": "Indonesian",
+        "locale": "id-ID",
+        "name": "INDONESIAN",
+        "region": "ID",
+        "selectable": true,
+        "spoken": "INDONESIAN",
+        "token": "id"
+      },
+      {
+        "codes": ["MY", "MYS"],
+        "iso": "ms",
+        "label": "Malay",
+        "locale": "ms-MY",
+        "name": "MALAY",
+        "region": "MY",
+        "selectable": true,
+        "spoken": "MALAY",
+        "token": "ms"
+      },
+      {
+        "codes": ["SOM"],
+        "iso": "so",
+        "label": "Somali",
+        "locale": "so-SO",
+        "name": "SOMALI",
+        "region": "SO",
+        "selectable": true,
+        "spoken": "SOMALI",
+        "token": "so"
+      },
+      {
+        "codes": ["IS"],
+        "iso": "en",
         "label": "Nordic",
         "locale": "en-US",
         "name": "NORDIC",
         "region": "US",
-        "selectable": false
+        "selectable": false,
+        "spoken": "NORDIC",
+        "token": "en"
       },
       {
-        "codes": ["EXYU", "HR", "RS", "BA", "BG", "SI", "MK"],
-        "label": "Balkan",
-        "locale": "en-US",
-        "name": "BALKAN",
-        "region": "US",
-        "selectable": false
-      },
-      {
-        "codes": ["HU", "CZ", "SK", "HUN", "CZE"],
-        "label": "Central European",
-        "locale": "en-US",
-        "name": "CENTRAL_EU",
-        "region": "US",
-        "selectable": false
-      },
-      {
-        "codes": ["IN", "PK", "HINDI", "PAK", "BD"],
-        "label": "South Asian",
-        "locale": "en-US",
-        "name": "SOUTH_ASIAN",
-        "region": "US",
-        "selectable": false
-      },
-      {
-        "codes": ["IR", "AF", "KURD", "KU"],
-        "label": "Persian",
-        "locale": "en-US",
-        "name": "PERSIAN",
-        "region": "US",
-        "selectable": false
-      },
-      {
-        "codes": ["ASIA", "KR", "JP", "CN", "TH", "VN", "PH", "ID", "MY", "KOR", "JAP", "CHN"],
+        "codes": ["ASIA"],
+        "iso": "en",
         "label": "East Asian",
         "locale": "en-US",
         "name": "EAST_ASIAN",
         "region": "US",
-        "selectable": false
+        "selectable": false,
+        "spoken": "EAST_ASIAN",
+        "token": "en"
       },
       {
         "codes": ["AFR", "NG", "ZA"],
+        "iso": "en",
         "label": "African",
         "locale": "en-US",
         "name": "AFRICAN",
         "region": "US",
-        "selectable": false
+        "selectable": false,
+        "spoken": "AFRICAN",
+        "token": "en"
       },
       {
         "codes": [],
+        "iso": "en",
         "label": "Other",
         "locale": "en-US",
         "name": "OTHER",
         "region": "US",
-        "selectable": false
+        "selectable": false,
+        "spoken": "OTHER",
+        "token": "en"
       }
     ]
   },
@@ -227,7 +719,7 @@
   {
     "fn": "Language.named",
     "args": ["GREEK"],
-    "result": "DUTCH"
+    "result": "GREEK"
   },
   {
     "fn": "Language.named",
@@ -236,8 +728,18 @@
   },
   {
     "fn": "Language.named",
+    "args": ["NORDIC"],
+    "result": "DUTCH"
+  },
+  {
+    "fn": "Language.named",
     "args": ["OTHER"],
     "result": "DUTCH"
+  },
+  {
+    "fn": "Language.named",
+    "args": ["PERSIAN"],
+    "result": "PERSIAN"
   },
   {
     "fn": "Language.named",
@@ -453,6 +955,21 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["12. The Matrix (1999)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["12.12: The Day"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["1356 تلافی"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["18+ ADULT"],
     "result": null
   },
@@ -483,7 +1000,27 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["2.0"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["2000~2009 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["2012"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["2026 Movies (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["2026 Movies (Sub)"],
     "result": null
   },
   {
@@ -503,12 +1040,27 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["3-Iron"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["300 HEVC"],
     "result": null
   },
   {
     "fn": "Language.ofCode",
     "args": ["300"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["4K 2025 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["4K Channels"],
     "result": null
   },
   {
@@ -524,6 +1076,16 @@
   {
     "fn": "Language.ofCode",
     "args": ["7"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["7- Se7en (1995)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["8-Bit Christmas"],
     "result": null
   },
   {
@@ -668,7 +1230,32 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Af | DSTV: Novela"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Afg: Tolo"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Afghanstan"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Aflevering 12"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Africa DSTV"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["African Canal+"],
     "result": null
   },
   {
@@ -693,12 +1280,27 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Animation (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Anime (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Antena 3"],
     "result": null
   },
   {
     "fn": "Language.ofCode",
     "args": ["Arabic Series"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Arabic Sports"],
     "result": null
   },
   {
@@ -779,6 +1381,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["BeIN Sports 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["BeIN Sports"],
     "result": null
   },
   {
@@ -963,8 +1570,28 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["CSI: Miami"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["CZ & Slovak"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Ca Fr"],
     "result": "FRENCH"
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Ca | Fr: TVA"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Canada | French"],
+    "result": null
   },
   {
     "fn": "Language.ofCode",
@@ -988,6 +1615,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Classic Cartoons (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Comedy Central"],
     "result": null
   },
@@ -999,6 +1631,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["Comédie"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Cops: Reloaded"],
     "result": null
   },
   {
@@ -1263,7 +1900,17 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Dune (Dub) (2021)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Dune Deel 2"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Dune [Sub]"],
     "result": null
   },
   {
@@ -1274,6 +1921,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["Dutch Movies"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Dz| Canal Algérie"],
     "result": null
   },
   {
@@ -1465,6 +2117,16 @@
     "fn": "Language.ofCode",
     "args": ["Eurosport 1 HD"],
     "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Ex-Yu | Hr: HRT 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Ex-Yu"],
+    "result": "BALKAN"
   },
   {
     "fn": "Language.ofCode",
@@ -1733,6 +2395,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Germany Sky"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Guarding Stars ⏺"],
     "result": null
   },
@@ -1744,6 +2411,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["HBO 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["HBO Live"],
     "result": null
   },
   {
@@ -1773,12 +2445,37 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Half Man (2026) ˢᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Half Man (2026) ᵈᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Hello, Dolly! (1969) - سلام, دالی!"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Her"],
     "result": null
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Hercai (2019~2021) ˢᵘᵇ - هرجایی"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Het Klokhuis"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Hindi Movies (Dub)"],
     "result": null
   },
   {
@@ -1794,6 +2491,31 @@
   {
     "fn": "Language.ofCode",
     "args": ["House of the Dragon"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["IMDB Top 250 (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["IMDB Top 250 (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["IN | Sport: Star"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["IN-PB: PTC"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["IR: GEM TV"],
     "result": null
   },
   {
@@ -1820,6 +2542,36 @@
     "fn": "Language.ofCode",
     "args": ["IT"],
     "result": "ITALIAN"
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Iran | GEM"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Iran"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Irani Classic Movies"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Irani Dahe 90 Movies"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Irani IRIB Series"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Irani New Movies"],
+    "result": null
   },
   {
     "fn": "Language.ofCode",
@@ -1918,7 +2670,37 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Khareji Series (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Khareji Series (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Kids (English)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Kids International"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Kids | VIP: Nick"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Kids"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Klute (1971) - کلوت"],
     "result": null
   },
   {
@@ -1933,7 +2715,17 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Korean Series"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Krimi"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Kurdish HD"],
     "result": null
   },
   {
@@ -1979,6 +2771,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["Landman\n"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Latin"],
     "result": null
   },
   {
@@ -2029,6 +2826,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["MAX"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["MBC HD"],
     "result": null
   },
   {
@@ -2268,6 +3070,16 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Mostanad"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Movie Franchise (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Movies 2024"],
     "result": null
   },
@@ -2279,6 +3091,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["Movies | NL"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Must Watch"],
     "result": null
   },
   {
@@ -2983,6 +3800,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Nl: NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Nl┃ Landman"],
     "result": null
   },
@@ -3004,6 +3826,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["OORLOG"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["OSN"],
     "result": null
   },
   {
@@ -3083,6 +3910,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Popular Movies"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Q-music"],
     "result": null
   },
@@ -3154,6 +3986,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["RTL Z"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["RUS: Rossiya"],
     "result": null
   },
   {
@@ -3338,6 +4175,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Sky | Cinema"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Slam!"],
     "result": null
   },
@@ -3363,7 +4205,17 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Sport | Ar: beIN 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Sports"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Spt-VIP | UK: Sky"],
     "result": null
   },
   {
@@ -3508,6 +4360,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["TV Shows & Youtube"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["TV-Series"],
     "result": null
   },
@@ -3538,6 +4395,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Theatre"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Title : S01E01"],
     "result": null
   },
@@ -3554,6 +4416,16 @@
   {
     "fn": "Language.ofCode",
     "args": ["Top Gear"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Turkish Movies"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Turkish Series"],
     "result": null
   },
   {
@@ -3599,6 +4471,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["UK IT 2160p"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["UK India"],
     "result": null
   },
   {
@@ -3718,6 +4595,21 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["USA Sport"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["USA | Sport: ESPN"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["United Arab Emirates"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Up HD"],
     "result": null
   },
@@ -3734,6 +4626,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["VIDEOLAND"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["VIP Sports"],
     "result": null
   },
   {
@@ -3803,7 +4700,17 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["Wayyak: One"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["Wie is de Mol?"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["XO, Kitty (2023~2025) ˢᵘᵇ"],
     "result": null
   },
   {
@@ -3819,6 +4726,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["XX┃ Film"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["Yeman"],
     "result": null
   },
   {
@@ -4243,6 +5155,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["beIN Sports 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["ca fr"],
     "result": "FRENCH"
   },
@@ -4409,6 +5326,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["||"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["~1939 Classic Movies (Dub)"],
     "result": null
   },
   {
@@ -4728,7 +5650,27 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["معین"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["٢٠٢٦"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["پی 22 1393"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["کفشهای جیرجیرک دار 1381"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["کلاه قرمزی 1397~1388"],
     "result": null
   },
   {
@@ -4949,6 +5891,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["┃BE┃ Übermensch (2026)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["┃CA┃ FRENCH"],
     "result": null
   },
   {
@@ -5279,6 +6226,11 @@
   {
     "fn": "Language.ofCode",
     "args": ["┃NL┃ DRAMA ┃ ROMANTIEK"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
+    "args": ["┃NL┃ ENGLISH PREMIER LEAGUE"],
     "result": null
   },
   {
@@ -5708,6 +6660,11 @@
   },
   {
     "fn": "Language.ofCode",
+    "args": ["✦●✦ Nl: Sport ✦●✦"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofCode",
     "args": ["愛と誠"],
     "result": null
   },
@@ -5793,8 +6750,23 @@
   },
   {
     "fn": "Language.ofDevice",
+    "args": ["fa", "AF"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofDevice",
+    "args": ["fa", "IR"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofDevice",
     "args": ["fr", "CA"],
     "result": "FRENCH"
+  },
+  {
+    "fn": "Language.ofDevice",
+    "args": ["hi", "IN"],
+    "result": "HINDI"
   },
   {
     "fn": "Language.ofDevice",
@@ -5804,7 +6776,7 @@
   {
     "fn": "Language.ofDevice",
     "args": ["ja", "JP"],
-    "result": "ENGLISH"
+    "result": "JAPANESE"
   },
   {
     "fn": "Language.ofDevice",
@@ -5833,8 +6805,58 @@
   },
   {
     "fn": "Language.ofDevice",
+    "args": ["sv", "SE"],
+    "result": "SWEDISH"
+  },
+  {
+    "fn": "Language.ofDevice",
     "args": ["tr", "TR"],
     "result": "TURKISH"
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": [""],
+    "result": null
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["4K"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["en"],
+    "result": "ENGLISH"
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["fa"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["ku"],
+    "result": "KURDISH"
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["nl"],
+    "result": "DUTCH"
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["original"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["vl"],
+    "result": "FLEMISH"
+  },
+  {
+    "fn": "Language.ofToken",
+    "args": ["xx"],
+    "result": null
   },
   {
     "fn": "Language.ofWords",
@@ -6035,6 +7057,21 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["12. The Matrix (1999)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["12.12: The Day"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["1356 تلافی"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["18+ ADULT"],
     "result": null
   },
@@ -6065,7 +7102,27 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["2.0"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["2000~2009 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["2012"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["2026 Movies (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["2026 Movies (Sub)"],
     "result": null
   },
   {
@@ -6080,12 +7137,27 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["3-Iron"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["300 HEVC"],
     "result": null
   },
   {
     "fn": "Language.ofWords",
     "args": ["300"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["4K 2025 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["4K Channels"],
     "result": null
   },
   {
@@ -6101,6 +7173,16 @@
   {
     "fn": "Language.ofWords",
     "args": ["7"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["7- Se7en (1995)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["8-Bit Christmas"],
     "result": null
   },
   {
@@ -6225,8 +7307,33 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Af | DSTV: Novela"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Afg: Tolo"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Afghanstan"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Aflevering 12"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Africa DSTV"],
+    "result": "AFRICAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["African Canal+"],
+    "result": "AFRICAN"
   },
   {
     "fn": "Language.ofWords",
@@ -6250,12 +7357,27 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Animation (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Anime (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Antena 3"],
     "result": null
   },
   {
     "fn": "Language.ofWords",
     "args": ["Arabic Series"],
+    "result": "ARABIC"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Arabic Sports"],
     "result": "ARABIC"
   },
   {
@@ -6316,7 +7438,7 @@
   {
     "fn": "Language.ofWords",
     "args": ["BOLLYWOOD"],
-    "result": "SOUTH_ASIAN"
+    "result": "HINDI"
   },
   {
     "fn": "Language.ofWords",
@@ -6336,6 +7458,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["BeIN Sports 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["BeIN Sports"],
     "result": null
   },
   {
@@ -6510,6 +7637,26 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["CSI: Miami"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["CZ & Slovak"],
+    "result": "SLOVAK"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Ca | Fr: TVA"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Canada | French"],
+    "result": "FRENCH"
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Canal+ Séries"],
     "result": null
   },
@@ -6530,6 +7677,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Classic Cartoons (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Comedy Central"],
     "result": null
   },
@@ -6541,6 +7693,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["Comédie"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Cops: Reloaded"],
     "result": null
   },
   {
@@ -6800,7 +7957,17 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Dune (Dub) (2021)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Dune Deel 2"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Dune [Sub]"],
     "result": null
   },
   {
@@ -6812,6 +7979,11 @@
     "fn": "Language.ofWords",
     "args": ["Dutch Movies"],
     "result": "DUTCH"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Dz| Canal Algérie"],
+    "result": null
   },
   {
     "fn": "Language.ofWords",
@@ -7002,6 +8174,16 @@
     "fn": "Language.ofWords",
     "args": ["Eurosport 1 HD"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Ex-Yu | Hr: HRT 1"],
+    "result": "BALKAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Ex-Yu"],
+    "result": "BALKAN"
   },
   {
     "fn": "Language.ofWords",
@@ -7265,6 +8447,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Germany Sky"],
+    "result": "GERMAN"
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Guarding Stars ⏺"],
     "result": null
   },
@@ -7276,6 +8463,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["HBO 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["HBO Live"],
     "result": null
   },
   {
@@ -7305,13 +8497,38 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Half Man (2026) ˢᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Half Man (2026) ᵈᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Hello, Dolly! (1969) - سلام, دالی!"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Her"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Hercai (2019~2021) ˢᵘᵇ - هرجایی"],
     "result": null
   },
   {
     "fn": "Language.ofWords",
     "args": ["Het Klokhuis"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Hindi Movies (Dub)"],
+    "result": "HINDI"
   },
   {
     "fn": "Language.ofWords",
@@ -7326,6 +8543,31 @@
   {
     "fn": "Language.ofWords",
     "args": ["House of the Dragon"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["IMDB Top 250 (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["IMDB Top 250 (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["IN | Sport: Star"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["IN-PB: PTC"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["IR: GEM TV"],
     "result": null
   },
   {
@@ -7352,6 +8594,36 @@
     "fn": "Language.ofWords",
     "args": ["IT"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Iran | GEM"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Iran"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Irani Classic Movies"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Irani Dahe 90 Movies"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Irani IRIB Series"],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Irani New Movies"],
+    "result": "PERSIAN"
   },
   {
     "fn": "Language.ofWords",
@@ -7450,7 +8722,37 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Khareji Series (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Khareji Series (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Kids (English)"],
+    "result": "ENGLISH"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Kids International"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Kids | VIP: Nick"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Kids"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Klute (1971) - کلوت"],
     "result": null
   },
   {
@@ -7461,12 +8763,22 @@
   {
     "fn": "Language.ofWords",
     "args": ["Korean Drama"],
-    "result": "EAST_ASIAN"
+    "result": "KOREAN"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Korean Series"],
+    "result": "KOREAN"
   },
   {
     "fn": "Language.ofWords",
     "args": ["Krimi"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Kurdish HD"],
+    "result": "KURDISH"
   },
   {
     "fn": "Language.ofWords",
@@ -7512,6 +8824,11 @@
     "fn": "Language.ofWords",
     "args": ["Landman\n"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Latin"],
+    "result": "SPANISH"
   },
   {
     "fn": "Language.ofWords",
@@ -7561,6 +8878,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["MAX"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["MBC HD"],
     "result": null
   },
   {
@@ -7800,6 +9122,16 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Mostanad"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Movie Franchise (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Movies 2024"],
     "result": null
   },
@@ -7811,6 +9143,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["Movies | NL"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Must Watch"],
     "result": null
   },
   {
@@ -8500,6 +9837,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Nl: NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Nl┃ Landman"],
     "result": null
   },
@@ -8525,8 +9867,13 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["OSN"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["PAKISTAN┃ URDU TV SHOWS"],
-    "result": "SOUTH_ASIAN"
+    "result": "URDU"
   },
   {
     "fn": "Language.ofWords",
@@ -8596,6 +9943,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["Planet Earth III"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Popular Movies"],
     "result": null
   },
   {
@@ -8671,6 +10023,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["RTL Z"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["RUS: Rossiya"],
     "result": null
   },
   {
@@ -8855,6 +10212,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Sky | Cinema"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Slam!"],
     "result": null
   },
@@ -8880,7 +10242,17 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Sport | Ar: beIN 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Sports"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Spt-VIP | UK: Sky"],
     "result": null
   },
   {
@@ -8911,7 +10283,7 @@
   {
     "fn": "Language.ofWords",
     "args": ["TELUGU┃ The Lord of the Rings: The Rings of Power (2022)"],
-    "result": "SOUTH_ASIAN"
+    "result": "TELUGU"
   },
   {
     "fn": "Language.ofWords",
@@ -9020,6 +10392,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["TV Shows & Youtube"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["TV-Series"],
     "result": null
   },
@@ -9050,6 +10427,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Theatre"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Title : S01E01"],
     "result": null
   },
@@ -9067,6 +10449,16 @@
     "fn": "Language.ofWords",
     "args": ["Top Gear"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Turkish Movies"],
+    "result": "TURKISH"
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Turkish Series"],
+    "result": "TURKISH"
   },
   {
     "fn": "Language.ofWords",
@@ -9107,6 +10499,11 @@
     "fn": "Language.ofWords",
     "args": ["UK IT 2160p"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["UK India"],
+    "result": "HINDI"
   },
   {
     "fn": "Language.ofWords",
@@ -9225,6 +10622,21 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["USA Sport"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["USA | Sport: ESPN"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["United Arab Emirates"],
+    "result": "ARABIC"
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Up HD"],
     "result": null
   },
@@ -9241,6 +10653,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["VIDEOLAND"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["VIP Sports"],
     "result": null
   },
   {
@@ -9310,7 +10727,17 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["Wayyak: One"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["Wie is de Mol?"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["XO, Kitty (2023~2025) ˢᵘᵇ"],
     "result": null
   },
   {
@@ -9321,6 +10748,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["XX┃ Film"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["Yeman"],
     "result": null
   },
   {
@@ -9745,6 +11177,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["beIN Sports 1"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["école"],
     "result": null
   },
@@ -9891,6 +11328,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["||"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["~1939 Classic Movies (Dub)"],
     "result": null
   },
   {
@@ -10185,7 +11627,27 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["معین"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["٢٠٢٦"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["پی 22 1393"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["کفشهای جیرجیرک دار 1381"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["کلاه قرمزی 1397~1388"],
     "result": null
   },
   {
@@ -10410,6 +11872,11 @@
   },
   {
     "fn": "Language.ofWords",
+    "args": ["┃CA┃ FRENCH"],
+    "result": "FRENCH"
+  },
+  {
+    "fn": "Language.ofWords",
     "args": ["┃DE┃ 1917 HEVC"],
     "result": null
   },
@@ -10626,7 +12093,7 @@
   {
     "fn": "Language.ofWords",
     "args": ["┃HINDI┃ MOVIES"],
-    "result": "SOUTH_ASIAN"
+    "result": "HINDI"
   },
   {
     "fn": "Language.ofWords",
@@ -10731,12 +12198,17 @@
   {
     "fn": "Language.ofWords",
     "args": ["┃NL┃ BOLLYWOOD"],
-    "result": "SOUTH_ASIAN"
+    "result": "HINDI"
   },
   {
     "fn": "Language.ofWords",
     "args": ["┃NL┃ DRAMA ┃ ROMANTIEK"],
     "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["┃NL┃ ENGLISH PREMIER LEAGUE"],
+    "result": "ENGLISH"
   },
   {
     "fn": "Language.ofWords",
@@ -11161,6 +12633,11 @@
   {
     "fn": "Language.ofWords",
     "args": ["☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰"],
+    "result": null
+  },
+  {
+    "fn": "Language.ofWords",
+    "args": ["✦●✦ Nl: Sport ✦●✦"],
     "result": null
   },
   {

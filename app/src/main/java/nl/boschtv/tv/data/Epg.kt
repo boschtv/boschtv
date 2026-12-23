@@ -117,14 +117,14 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val all = db.channels().all()
         if (all.isEmpty()) return@withContext 0
         // Our channels by language group and name: "0/npo1" -> every copy of NPO 1.
-        val byFamily = all.groupBy({ it.family.ifBlank { nl.boschtv.tv.core.ChannelCopies.family(0, it.name) } }, { it.id })
+        val byFamily = all.groupBy({ it.family.ifBlank { nl.boschtv.tv.core.ChannelCopies.family("0", it.name) } }, { it.id })
         val from = System.currentTimeMillis() - 3600_000L
         val to = from + 4 * 86_400_000L
         val archived = all.filter { it.archive }.mapTo(HashSet()) { it.id }
         val past = from - 7 * 86_400_000L
         var stored = 0
-        for (country in guide.files(content)) {
-            val file = guide.fetch(country) ?: continue
+        for (source in guide.files(content)) {
+            val file = guide.fetch(source) ?: continue
             val ids = HashMap<String, List<Long>>()
             val firstOf = HashMap<String, List<Long>>()
             val batch = ArrayList<ProgrammeEntity>(2000)
@@ -148,7 +148,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
                             // "NPO.1.nl" with the name "NPO 1": found among our channels by its name, else by its id.
                             onChannel = { id, names ->
                                 val candidates = names + id.substringBeforeLast('.').replace('.', ' ')
-                                fun ours(name: String) = byFamily[nl.boschtv.tv.core.ChannelCopies.family(country.lang.ordinal, name)]
+                                fun ours(name: String) = byFamily[nl.boschtv.tv.core.ChannelCopies.family(content.prefix(source.country), name)]
                                 val exact = candidates.firstNotNullOfOrNull(::ours)
                                 if (exact != null) {
                                     ids[id] = exact

@@ -2,9 +2,9 @@ package nl.boschtv.tv
 
 import nl.boschtv.tv.core.Categories
 import nl.boschtv.tv.core.ContentPrefs
+import nl.boschtv.tv.core.Country
 import nl.boschtv.tv.core.Flags
 import nl.boschtv.tv.core.Genre
-import nl.boschtv.tv.core.Lang
 import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.ProviderProfile
 import nl.boschtv.tv.core.Service
@@ -48,30 +48,31 @@ class CoreTest {
     }
 
     @Test fun readsCategories() {
-        Categories.classify("┃NL┃ NETFLIX KIDS", false, prefs).let {
-            assertEquals(Lang.HOME, it.lang); assertEquals(Service.NETFLIX.bit, it.services); assertTrue(it.genres and Genre.KIDS.bit != 0L)
+        Categories.classify("┃NL┃ NETFLIX KIDS", prefs).let {
+            assertEquals(0, it.lang); assertEquals(Service.NETFLIX.bit, it.services); assertTrue(it.genres and Genre.KIDS.bit != 0L)
         }
-        Categories.classify("┃NL┃ DRAMA ┃ ROMANTIEK", false, prefs).let { assertEquals(Genre.DRAMA.bit or Genre.ROMANCE.bit, it.genres) }
-        Categories.classify("┃EN┃ THRILLER┃MYSTERY", false, prefs).let { assertEquals(Lang.EN, it.lang); assertEquals(Genre.THRILLER.bit or Genre.MYSTERY.bit, it.genres) }
-        assertTrue(Categories.classify("┃NL┃ BIOSCOOP", false, prefs).flags and Flags.CINEMA != 0)
+        Categories.classify("┃NL┃ DRAMA ┃ ROMANTIEK", prefs).let { assertEquals(Genre.DRAMA.bit or Genre.ROMANCE.bit, it.genres) }
+        Categories.classify("┃EN┃ THRILLER┃MYSTERY", prefs).let { assertEquals(1, it.lang); assertEquals(Genre.THRILLER.bit or Genre.MYSTERY.bit, it.genres) }
+        assertTrue(Categories.classify("┃NL┃ BIOSCOOP", prefs).flags and Flags.CINEMA != 0)
         // Other providers' words for "now in cinemas".
         for (n in listOf("┃EN┃ CINEMA", "EN: In Theaters", "┃DE┃ KINO", "┃FR┃ CINÉ", "[EN] Box Office", "NL | Nu in de bioscoop"))
             assertTrue(n, Categories.flagsOf(n) and Flags.CINEMA != 0)
         assertEquals(0, Categories.flagsOf("┃EN┃ CINEMATIC UNIVERSE") and Flags.CINEMA)
-        assertEquals(0, Categories.classify("┃EN┃ NEW RELEASED", false, prefs).flags and Flags.CINEMA)
-        assertTrue(Categories.classify("┃NL┃ KERSTFILMS", false, prefs).flags and Flags.CHRISTMAS != 0)
-        assertTrue(Categories.classify("┃NL┃ SINTERKLAAS", false, prefs).genres and Genre.KIDS.bit != 0L)
+        assertEquals(0, Categories.classify("┃EN┃ NEW RELEASED", prefs).flags and Flags.CINEMA)
+        assertTrue(Categories.classify("┃NL┃ KERSTFILMS", prefs).flags and Flags.CHRISTMAS != 0)
+        assertTrue(Categories.classify("┃NL┃ SINTERKLAAS", prefs).genres and Genre.KIDS.bit != 0L)
         // Not for us: other languages and the Turkish/Bollywood shelves inside the Dutch section.
-        assertNull(Categories.classify("┃TR┃ DIZI", false, prefs).lang)
-        assertNull(Categories.classify("┃NL┃ BOLLYWOOD", false, prefs).lang)
-        assertNull(Categories.classify("┃NL┃ TURKS NU TE ZIEN", false, prefs).lang)
-        assertNull(Categories.classify("┃HINDI┃ MOVIES", false, prefs).lang)
-        assertNull(Categories.classify("FOR ADULTS", true, prefs).lang)
-        // Live: Dutch always, English only when switched on.
-        assertEquals("Jeugd", Categories.classify("┃NL┃ JEUGD | BABY", true, prefs).label)
-        assertEquals("Nederland HD", Categories.classify("┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺", true, prefs).label)
-        assertNull(Categories.classify("┃UK┃ SKY CINEMA", true, prefs).lang)
-        assertEquals(Lang.EN, Categories.classify("┃UK┃ SKY CINEMA", true, prefs.copy(englishLive = true)).lang)
+        assertNull(Categories.classify("┃TR┃ DIZI", prefs).lang)
+        assertNull(Categories.classify("┃NL┃ BOLLYWOOD", prefs).lang)
+        assertNull(Categories.classify("┃NL┃ TURKS NU TE ZIEN", prefs).lang)
+        assertNull(Categories.classify("┃HINDI┃ MOVIES", prefs).lang)
+        assertNull(Categories.classify("FOR ADULTS", prefs).lang)
+        // TV channels go by country.
+        assertEquals("Jeugd", Categories.live("┃NL┃ JEUGD | BABY").label)
+        assertEquals("Nederland HD", Categories.live("┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺").label)
+        assertEquals(Country.NETHERLANDS, Categories.live("┃NL┃ JEUGD | BABY").country)
+        assertEquals(Country.UK, Categories.live("┃UK┃ SKY CINEMA").country)
+        assertTrue(Categories.live("FOR ADULTS").adult)
     }
 
     @Test fun readsGenreText() {
@@ -107,8 +108,8 @@ class CoreTest {
         assertEquals("NL", Tags.of("[NL] ┃NL┃ Landman"))
         assertEquals("Landman", Titles.clean("[NL] NL┃ Landman").name)
         assertEquals("UFC WWE", Titles.clean("NL┃ UFC ┃ WWE").name)
-        assertEquals(Lang.HOME, Categories.classify("[NL] SERIES", false, prefs).lang)
-        assertNull(Categories.classify("[DE] SERIES", false, prefs).lang)
+        assertEquals(0, Categories.classify("[NL] SERIES", prefs).lang)
+        assertNull(Categories.classify("[DE] SERIES", prefs).lang)
         assertEquals("NL", Tags.of("|NL| Films"))
         assertEquals("NL", Tags.of("Movies | NL"))
         assertEquals("EN", Tags.of("Drama [EN]"))
@@ -147,8 +148,8 @@ class CoreTest {
         assertNull(Tags.language(Tags.of("MULTI┃ NETFLIX")))
         assertEquals("The Lord of the Rings: The Rings of Power", Titles.clean("MULTI┃ The Lord of the Rings: The Rings of Power (2022)").name)
         assertEquals("Landman", Titles.clean("FR┃ Landman (2024)").name)
-        assertEquals(Language.SOUTH_ASIAN, Tags.language(Tags.of("TELUGU┃ The Lord of the Rings: The Rings of Power (2022)")))
-        assertEquals(Language.SOUTH_ASIAN, Tags.language(Tags.of("PAKISTAN┃ URDU TV SHOWS")))
+        assertEquals(Language.TELUGU, Tags.language(Tags.of("TELUGU┃ The Lord of the Rings: The Rings of Power (2022)")))
+        assertEquals(Language.URDU, Tags.language(Tags.of("PAKISTAN┃ URDU TV SHOWS")))
         assertEquals(Language.FRENCH, Tags.language(Tags.of("CA FR┃ TVA")))
         assertEquals(Language.ENGLISH, Tags.language(Tags.of("CA EN┃ CBC")))
         assertEquals("NPO 1", Titles.channel("NL┃ NPO 1"))
@@ -157,35 +158,35 @@ class CoreTest {
         assertEquals("DE HOPI SNELLE SHOW!", Titles.clean("NL┃ DE HOPI SNELLE SHOW! (2026)").name)
         assertEquals(Language.TURKISH, Tags.language(Tags.of("TR-3D┃ Venom: Zehirli Öfke")))
         assertEquals("Venom: Zehirli Öfke", Titles.clean("TR-3D┃ Venom: Zehirli Öfke").name)
-        assertEquals(Lang.HOME, Categories.classify("NL┃ HULU", false, prefs).lang)
-        assertNull(Categories.classify("DE┃ HULU", false, prefs).lang)
-        assertNull(Categories.classify("FR┃HORROR | HORREUR", false, prefs).lang)
-        assertEquals(Lang.EN, Categories.classify("EN┃ APPLE TV+", false, prefs).lang)
+        assertEquals(0, Categories.classify("NL┃ HULU", prefs).lang)
+        assertNull(Categories.classify("DE┃ HULU", prefs).lang)
+        assertNull(Categories.classify("FR┃HORROR | HORREUR", prefs).lang)
+        assertEquals(1, Categories.classify("EN┃ APPLE TV+", prefs).lang)
         assertTrue(ProviderProfile.of(listOf("NL┃ HULU", "DE┃ HULU", "MULTI┃ NETFLIX", "EN┃ FOX")).labelsLanguages)
         // Languages named in words.
-        assertEquals(Lang.HOME, Categories.classify("Dutch Movies", false, prefs).lang)
-        assertEquals(Lang.HOME, Categories.classify("Nederlandse films", false, prefs).lang)
-        assertNull(Categories.classify("German Cinema", false, prefs).lang)
-        assertNull(Categories.classify("Turkse series", false, prefs).lang)
-        assertNull(Categories.classify("FR: Films", false, prefs).lang)
+        assertEquals(0, Categories.classify("Dutch Movies", prefs).lang)
+        assertEquals(0, Categories.classify("Nederlandse films", prefs).lang)
+        assertNull(Categories.classify("German Cinema", prefs).lang)
+        assertNull(Categories.classify("Turkse series", prefs).lang)
+        assertNull(Categories.classify("FR: Films", prefs).lang)
     }
 
-    /** The viewer's home language decides what stays; English is the fallback; the rest goes. */
+    /** The viewer's languages, in their order, decide what stays; the rest goes. */
     @Test fun followsHomeLanguage() {
-        val german = prefs.copy(home = Language.GERMAN)
-        assertEquals(Lang.HOME, Categories.classify("┃DE┃ KINO", false, german).lang)
-        assertEquals(Lang.EN, Categories.classify("┃EN┃ ACTION", false, german).lang)
-        assertNull(Categories.classify("┃NL┃ FILMS", false, german).lang)
-        assertNull(Categories.classify("┃BE┃ VLAAMS", false, german).lang)
-        val turkish = prefs.copy(home = Language.TURKISH)
-        assertEquals(Lang.HOME, Categories.classify("┃TR┃ DIZI", false, turkish).lang)
-        assertNull(Categories.classify("┃NL┃ FILMS", false, turkish).lang)
+        val german = ContentPrefs(listOf(Language.GERMAN, Language.ENGLISH))
+        assertEquals(0, Categories.classify("┃DE┃ KINO", german).lang)
+        assertEquals(1, Categories.classify("┃EN┃ ACTION", german).lang)
+        assertNull(Categories.classify("┃NL┃ FILMS", german).lang)
+        assertNull(Categories.classify("┃BE┃ VLAAMS", german).lang)
+        val turkish = ContentPrefs(listOf(Language.TURKISH, Language.ENGLISH))
+        assertEquals(0, Categories.classify("┃TR┃ DIZI", turkish).lang)
+        assertNull(Categories.classify("┃NL┃ FILMS", turkish).lang)
         // Flemish viewers get Dutch titles as their own.
-        assertEquals(Lang.HOME, Categories.classify("┃NL┃ FILMS", false, prefs.copy(home = Language.FLEMISH)).lang)
-        assertEquals(Lang.REGIONAL, Categories.classify("┃BE┃ VLAAMSE FILMS", false, prefs).lang)
-        assertNull(Categories.classify("┃BE┃ VLAAMSE FILMS", false, prefs.copy(belgian = false)).lang)
-        // English off: only the home language.
-        assertNull(Categories.classify("┃EN┃ ACTION", false, prefs.copy(english = false)).lang)
+        assertEquals(0, Categories.classify("┃NL┃ FILMS", ContentPrefs(listOf(Language.FLEMISH, Language.DUTCH, Language.ENGLISH))).lang)
+        assertEquals(0, Categories.classify("┃BE┃ VLAAMSE FILMS", prefs).lang)
+        assertNull(Categories.classify("┃BE┃ VLAAMSE FILMS", ContentPrefs(listOf(Language.DUTCH, Language.ENGLISH))).lang)
+        // English not chosen: only the home language.
+        assertNull(Categories.classify("┃EN┃ ACTION", ContentPrefs(listOf(Language.DUTCH))).lang)
     }
 
     /** A provider that hardly labels languages keeps everything instead of ending up empty. */
@@ -193,8 +194,8 @@ class CoreTest {
         val names = listOf("Movies 2024", "Action", "Comedy", "Kids", "Sports", "News", "Documentaries", "Horror", "Netflix Series", "4K")
         val profile = ProviderProfile.of(names)
         assertFalse(profile.labelsLanguages)
-        assertEquals(Lang.HOME, Categories.classify("News", true, prefs, profile).lang)
-        Categories.classify("Netflix Series", false, prefs, profile).let { assertEquals(Lang.HOME, it.lang); assertFalse(it.labelled); assertEquals(Service.NETFLIX.bit, it.services) }
+        assertEquals(Country.NETHERLANDS, Categories.countryOf(Categories.live("News"), "CNN", prefs, profile))
+        Categories.classify("Netflix Series", prefs, profile).let { assertEquals(0, it.lang); assertFalse(it.labelled); assertEquals(Service.NETFLIX.bit, it.services) }
         // The usual "┃NL┃ …" provider is recognised as labelling.
         assertTrue(ProviderProfile.of(listOf("┃NL┃ FILMS", "┃EN┃ DRAMA", "┃DE┃ KINO", "TOP 100")).labelsLanguages)
     }

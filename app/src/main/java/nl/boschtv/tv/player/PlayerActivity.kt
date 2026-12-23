@@ -159,6 +159,8 @@ class VodUi {
     var useRegular by mutableStateOf<TrackOption?>(null)
     /** Subtitles in the viewer's language or English that another version of this title has (seen when it played). */
     var otherSubs by mutableStateOf<List<TrackOption>>(emptyList())
+    /** Sound that only another version has ("Persian (dubbed)"): choosing it switches to that version. */
+    var otherAudio by mutableStateOf<List<TrackOption>>(emptyList())
     /** "Search online…" in the subtitle panel; null when OpenSubtitles is off or this is not a film or episode. */
     var searchOnline by mutableStateOf<(() -> Unit)?>(null)
     /** What OpenSubtitles offers, once asked; empty while it is being asked. */
@@ -372,7 +374,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch { load() }
         lifecycleScope.launch { sleepCheck = c.prefs.sleepCheck.first() }
         lifecycleScope.launch {
-            languages = listOf(c.prefs.content().home.locale.substringBefore('-'), Locale.getDefault().language, "en").distinct()
+            languages = (c.prefs.content().steps.map { it.iso } + Locale.getDefault().language + "en").distinct()
             // The file's subtitles in the viewer's own language (Dutch is only the starting point of the player).
             if (!released) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setPreferredTextLanguages(*codes(languages.first())).build()
@@ -490,7 +492,7 @@ class PlayerActivity : ComponentActivity() {
     private fun showVersions() {
         val t = title ?: return
         val all = c.catalog.allVersions(t)
-        if (all.size < 2) { ui.versions = emptyList(); ui.otherSubs = emptyList(); return }
+        if (all.size < 2) { ui.versions = emptyList(); ui.otherSubs = emptyList(); ui.otherAudio = emptyList(); return }
         askFiles(t, all)
         val names = nl.boschtv.tv.ui.versionNames(all, series = t.kind != KIND_MOVIE)
         // The playing one as the player sees it; the others as the provider says.
@@ -526,6 +528,9 @@ class PlayerActivity : ComponentActivity() {
             })
         }
         otherVersionSubs(names, all)
+        ui.otherAudio = nl.boschtv.tv.data.otherSounds(all, ui.versions.indexOfFirst { it.selected }).map { i ->
+            TrackOption(nl.boschtv.tv.ui.versionLabel(all[i].sound!!), false, select = { ui.versions.getOrNull(i)?.select?.invoke() })
+        }
     }
 
     private suspend fun startEpisode(ep: EpisodeEntity, positionMs: Long) {
@@ -1445,8 +1450,9 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
                 }
             }
         }
-        // One audio track is no choice: not listed (the panel may be open for the version alone).
-        section(R.string.audio, if (ui.audio.size > 1) ui.audio else emptyList(), allAudio, { allAudio = true }, top = !hasVersions && ui.text.isEmpty(), focusFirst = !hasVersions && ui.text.isEmpty())
+        // One audio track is no choice: not listed (the panel may be open for the version alone). The sound of
+        // other versions stands with it: a dub is often a file of its own.
+        section(R.string.audio, (ui.audio + ui.otherAudio).takeIf { it.size > 1 }.orEmpty(), allAudio, { allAudio = true }, top = !hasVersions && ui.text.isEmpty(), focusFirst = !hasVersions && ui.text.isEmpty())
     }
 }
 

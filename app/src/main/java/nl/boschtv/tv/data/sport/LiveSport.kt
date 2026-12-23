@@ -3,7 +3,6 @@ package nl.boschtv.tv.data.sport
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.core.GuideGenre
-import nl.boschtv.tv.core.Lang
 import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.LiveChannels
@@ -74,7 +73,7 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
         val content = prefs.content()
         val snap = live.snapshot()
         val guide = db.channels().airings(now - 3 * 3_600_000L, now + 12 * 3_600_000L, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
-            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, country(a.family, content.home), a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
+            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
         }
         val found = MatchFinder.repeats(played, guide).mapNotNull { (item, e) ->
             val ch = snap.byFamily[item.channelKey] ?: item.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
@@ -121,12 +120,13 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
         val to = events.maxOf { it.start } + 60 * 60_000L
         // Every programme in that window, not only those marked as sport: a provider's guide often has no categories.
         val guide = db.channels().airings(from, to, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
-            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, country(a.family, content.home), a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
+            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
         }
-        val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.locale.substringBefore('-')
-        val named = MatchFinder.find(events, guide, viewer)
+        val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.iso
+        val then = content.steps.drop(1).map { it.iso }
+        val named = MatchFinder.find(events, guide, viewer, then)
         // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
-        val versions = named + MatchFinder.round(events, guide, named, viewer)
+        val versions = named + MatchFinder.round(events, guide, named, viewer, then)
         android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
         return events.mapNotNull { e ->
             val list = versions[e.id].orEmpty().mapNotNull { v ->
@@ -135,13 +135,5 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
             }.distinctBy { it.channel.family }
             if (list.isEmpty()) null else Match(e, list)
         }
-    }
-
-    /** The country a channel is from, by the language group its family starts with ("0/npo1"). */
-    private fun country(family: String, home: Language): String? = when (family.substringBefore('/').toIntOrNull()?.let { Lang.entries.getOrNull(it) }) {
-        Lang.HOME -> home.codes.first()
-        Lang.REGIONAL -> when (home) { Language.DUTCH -> "BE"; Language.FLEMISH -> "NL"; else -> null }
-        Lang.EN -> "UK"
-        else -> null
     }
 }

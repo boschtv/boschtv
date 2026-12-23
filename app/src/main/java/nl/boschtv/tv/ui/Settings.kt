@@ -64,7 +64,7 @@ fun SettingsScreen(focus: FocusRequester) {
     var confirmLogout by remember { mutableStateOf(false) }
     val date = remember { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
     val time = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
-    fun setContent(new: ContentPrefs) = scope.launch { c.prefs.saveContent(new); note = Texts.get(R.string.settings_changed); c.refreshIfStale(force = true) }
+    fun setContent(new: ContentPrefs) { scope.launch { c.prefs.saveContent(new); note = Texts.get(R.string.settings_changed); c.contentChanged() } }
 
     // A list of subjects on the left, the chosen one on the right: one thing at a time instead of a wall of options.
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Section.SUBSCRIPTION) }
@@ -125,27 +125,13 @@ fun SettingsScreen(focus: FocusRequester) {
                     Text(stringResource(R.string.gtv_note), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                 }
                 Section.CONTENT -> {
-                    // Your language: kept, with English as fallback; every other language is left out.
-                    var choosing by remember { mutableStateOf(false) }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Pill(content.home.title(), { choosing = !choosing }, selected = true, icon = if (choosing) Sym.ExpandLess else Sym.ExpandMore)
-                        Column {
-                            Text(stringResource(R.string.content_language), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
-                            Text(stringResource(R.string.other_langs_left_out), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
-                        }
-                    }
-                    if (choosing) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (l in nl.boschtv.tv.core.Language.choices) {
-                            Pill(l.title(), { choosing = false; if (l != content.home) setContent(content.copy(home = l)) }, selected = l == content.home, primary = l == content.home)
-                        }
-                    }
-                    if (content.home != nl.boschtv.tv.core.Language.ENGLISH) {
-                        Toggle(stringResource(R.string.english_fallback), stringResource(R.string.english_fallback_hint, content.home.title().substringBefore(" (")), content.english) { setContent(content.copy(english = !content.english)) }
-                        Toggle(stringResource(R.string.english_live), stringResource(R.string.english_live_hint), content.englishLive) { setContent(content.copy(englishLive = !content.englishLive)) }
-                    }
-                    if (content.home == nl.boschtv.tv.core.Language.DUTCH) {
-                        Toggle(stringResource(R.string.flemish), "", content.belgian) { setContent(content.copy(belgian = !content.belgian)) }
-                    }
+                    val counts by c.prefs.countryCounts.collectAsState(emptyMap())
+                    Heading(stringResource(R.string.languages_title))
+                    LanguageChoices(content, ::setContent)
+                    Text(stringResource(R.string.languages_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                    Heading(stringResource(R.string.countries_title))
+                    CountryChoices(content, counts, ::setContent)
+                    Text(stringResource(R.string.countries_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                 }
                 Section.PLAYBACK -> {
                     val sleepCheck by c.prefs.sleepCheck.collectAsState(true)

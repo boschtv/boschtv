@@ -177,6 +177,23 @@ class AppContainer(private val app: Application) {
      * mostly a download, and starting it over would only cost more. Descriptions, pictures and details do
      * not wait for it. The background job ([SyncWorker]) follows the same rule.
      */
+    private var contentJob: kotlinx.coroutines.Job? = null
+
+    /** Other languages or countries were chosen: one catalog update once the viewer is done choosing, not one per press. */
+    fun contentChanged() {
+        contentJob?.cancel()
+        contentJob = scope.launch {
+            delay(4000)
+            val src = prefs.source()
+            if (!src.isConfigured) return@launch
+            // On its own from here: one more change must not cut the update short.
+            scope.launch {
+                if (sync.sync(src, shown = true, queue = true).isSuccess) runCatching { library.refreshNextUp() }
+                refreshExtras(true)
+            }
+        }
+    }
+
     fun refreshIfStale(force: Boolean = false) = scope.launch {
         launch { runCatching { updater.check() } }   // independent of the catalog: never waits behind it
         launch { runCatching { trends.loadLogos() } }

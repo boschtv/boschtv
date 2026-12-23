@@ -11,6 +11,7 @@ import nl.boschtv.tv.core.EpisodeCopy
 import nl.boschtv.tv.core.FileInfo
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.JsonObj
+import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.core.asObj
@@ -142,13 +143,38 @@ data class TitleQuery(
 }
 
 /** One file of a title. [desc]: for a [COPY], what it is ("en 4K", "multi", or empty: the same one elsewhere). */
-data class Version(val streamId: Long, val container: String?, val label: String, val desc: String? = null)
+data class Version(val streamId: Long, val container: String?, val label: String, val desc: String? = null) {
+    /**
+     * What is heard in it, as far as the provider says: "dub:fa", "tr" or "en"; "original" for the film's own
+     * sound, which a copy with subtitles in the picture has too; null for a copy it says nothing about.
+     */
+    val sound: String? get() = (if (label == COPY) desc.orEmpty().substringBefore(' ') else label).let {
+        when {
+            it == "original" || it.startsWith("sub:") -> "original"
+            it.startsWith("dub") || Language.ofToken(it) != null -> it
+            else -> null
+        }
+    }
+}
+
+/**
+ * The versions with another sound than the [playing] one, one for each: what the player offers under Audio.
+ * Only when a dub is among them; two listings by language alone ("Dutch", "English") mostly have the same sound.
+ */
+fun otherSounds(all: List<Version>, playing: Int): List<Int> {
+    val here = all.getOrNull(playing)?.sound
+    if (all.none { it.sound?.startsWith("dub") == true }) return emptyList()
+    return all.indices.filter { it != playing && all[it].sound != null && all[it].sound != here }.distinctBy { all[it].sound }
+}
 
 /**
  * Label of a series' other listings among a title's versions; these are never offered as a choice. A series'
  * listing labelled with a quality ("4K") is: the same language, sharper, chosen with its own button.
  */
 const val COPY = "copy"
+
+/** Label of the line that says what a title's own file is watched in ("dub:fa"), when it is not simply the viewer's language. */
+const val MAIN = "main"
 
 /** Marks a film's sharper version from a listing in exactly its language: the same subtitles (see filmAlts in Sync). */
 const val SAME = "same"
@@ -195,8 +221,9 @@ class Catalog(
     }
 
     fun versions(t: TitleEntity): List<Version> = buildList {
-        add(Version(t.sourceId, t.container, if (t.lang == 0) "original" else "en"))
-        alts(t).filter { it.label != COPY }.forEach(::add)
+        val main = alts(t).firstOrNull { it.label == MAIN }?.desc
+        add(Version(t.sourceId, t.container, main ?: if (t.lang == 0) "original" else "en"))
+        alts(t).filter { it.label != COPY && it.label != MAIN }.forEach(::add)
     }.distinctBy { it.streamId }   // a provider that lists the film in several categories under one id
 
     /**
@@ -224,7 +251,7 @@ class Catalog(
     suspend fun episodeCopies(ep: EpisodeEntity): List<EpisodeCopy> = withContext(Dispatchers.IO) {
         val t = dao.title(ep.titleKey) ?: return@withContext emptyList()
         val src = prefs.source()
-        val listings = (listOf(t.sourceId) + alts(t).map { it.streamId }).distinct()
+        val listings = (listOf(t.sourceId) + alts(t).filter { it.label != MAIN }.map { it.streamId }).distinct()
         listings.mapNotNull { id ->
             val root = runCatching { client.obj(src, "get_series_info", "series_id" to id.toString()) }.getOrNull() ?: return@mapNotNull null
             copyIn(root, id, ep.season, ep.number)

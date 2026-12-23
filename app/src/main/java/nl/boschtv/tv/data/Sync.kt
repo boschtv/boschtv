@@ -26,7 +26,12 @@ import nl.boschtv.tv.core.CategoryInfo
 import nl.boschtv.tv.core.Flags
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.JsonObj
-import nl.boschtv.tv.core.Lang
+import nl.boschtv.tv.core.ChannelGroup
+import nl.boschtv.tv.core.ChannelKind
+import nl.boschtv.tv.core.ChannelKinds
+import nl.boschtv.tv.core.Country
+import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.core.Mark
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.ChannelEntity
@@ -46,7 +51,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 3L
+const val CATALOG_FORMAT = 4L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -64,24 +69,39 @@ private class Candidate(
     /** Its category or its own name says which language it is for (a "MULTI" listing says nothing). */
     var labelled: Boolean = true,
     /** The language exactly: Flemish and Dutch both count as [lang] 0, but are not the same listing. */
-    var exact: Lang = Lang.HOME,
+    var exact: Language = Language.DUTCH,
+    /** The provider's own subtitles or sound on this copy, in [exact]. */
+    var mark: Mark? = null,
 ) {
-    val alts = LinkedHashMap<String, String>()   // label -> "id;ext;label"
-    /** A series' other listings, with what they are; turned into [alts] once every listing has been seen. */
+    /** The title's other listings, with what they are; turned into its versions once every listing has been seen. */
     val copies = ArrayList<Listing>()
-    // Lowest wins, in this order: the viewer's language before English; a listing made for that language
+    // Lowest wins, in this order: the viewer's languages as they put them; a listing made for that language
     // before one that names none ("MULTI" carries every dub at once, is several times heavier and its
     // subtitles are a guess), whatever its quality; then undubbed before dubbed; then plain before 4K/HEVC.
     val score get() = listingScore(lang, labelled, dubbed, quality)
-    val altLabel get() = when { dubbed -> "dub"; else -> quality }
 }
 
-/** Which of a title's listings is shown and played; lowest wins. [lang]: 0 home language, 1 English. */
+/** Which of a title's listings is shown and played; lowest wins. [lang]: the step in the viewer's languages. */
 internal fun listingScore(lang: Int, labelled: Boolean, dubbed: Boolean, quality: String?): Int =
     lang * 100 + (if (labelled) 0 else 50) + (if (dubbed) 10 else 0) + (if (quality != null) 4 else 0)
 
-/** What a listing of a series is to the one that plays: [lang] is the exact language, [quality] null for plain. */
-internal data class Listing(val id: Long, val lang: Lang, val labelled: Boolean, val quality: String?)
+/**
+ * One listing of a title: [language] exactly, [quality] null for plain, [mark] the provider's own subtitles
+ * or sound in that language, [dubbed] a copy that calls itself dubbed in Dutch, [lang] the step in the
+ * viewer's languages, [container] a film's file type.
+ */
+internal data class Listing(
+    val id: Long, val language: Language, val labelled: Boolean, val quality: String?,
+    val mark: Mark? = null, val lang: Int = 0, val dubbed: Boolean = false, val container: String? = null,
+) {
+    /** What it is watched in, for the version list: "en", "dub:fa" (Persian sound), "sub:fa" (Persian subtitles in the picture). */
+    val token: String get() = when (mark) { Mark.DUB -> "dub:${language.token}"; Mark.SUB -> "sub:${language.token}"; null -> language.token }
+    fun alike(o: Listing) = language == o.language && mark == o.mark
+}
+
+/** The line that says what the main listing itself is, when its place in the viewer's order does not. */
+private fun mainLine(main: Listing): List<String> =
+    if (main.mark != null || (main.lang > 0 && main.language != Language.ENGLISH)) listOf("${main.id};;$MAIN;${main.token}") else emptyList()
 
 /**
  * The alts lines of a series: a listing in exactly the same language that is sharper ("4K", "Dolby Vision")
@@ -92,42 +112,64 @@ internal data class Listing(val id: Long, val lang: Lang, val labelled: Boolean,
 internal fun seriesAlts(main: Listing, others: List<Listing>, max: Int): List<String> {
     val sharper = SHARPER
     val choices = if (!main.labelled) emptyList() else others
-        .filter { it.labelled && it.lang == main.lang && it.quality in sharper && it.quality != main.quality }
+        .filter { it.labelled && it.alike(main) && it.quality in sharper && it.quality != main.quality }
         .sortedBy { if (it.quality == "Dolby Vision") 0 else 1 }
         .distinctBy { it.quality }
         .filter { it.id != main.id }
     val rest = others.filter { it !in choices && it.id != main.id }.distinctBy { it.id }
-    return choices.map { "${it.id};;${it.quality}" } + rest.take((max - choices.size).coerceAtLeast(0)).map { "${it.id};;$COPY;${copyDesc(it, main)}" }
+    return mainLine(main) + choices.map { "${it.id};;${it.quality}" } + rest.take((max - choices.size).coerceAtLeast(0)).map { "${it.id};;$COPY;${copyDesc(it, main)}" }
 }
 
 /**
- * A film's alts lines, with ";same" after a sharper version ("4K", "Dolby Vision") that comes from a listing
- * made for exactly the language of the one that plays: the same subtitles, so it may play first.
- * A "MULTI" listing or another language is never marked: its subtitles may not be there.
+ * A film's alts lines: the first copy in each other language the viewer follows ("en"), dubbed or with the
+ * provider's subtitles ("dub:fa", "sub:fa"), or in another quality ("4K") is a version to choose; every
+ * other file stays available in the player's version list as a [COPY] that says what it is, at most [max].
+ *
+ * A sharper version gets ";same" when it comes from a listing made for exactly the language of the one that
+ * plays: the same subtitles, so it may play first. A "MULTI" listing or another language never does.
  */
-internal fun filmAlts(lines: List<String>, main: Listing, others: List<Listing>): List<String> = lines.map { line ->
-    val p = line.split(';')
-    val id = p.getOrNull(0)?.toLongOrNull()
-    val l = others.firstOrNull { it.id == id }
-    if (p.getOrNull(2) in SHARPER && p.size <= 3 && l != null && main.labelled && l.labelled && l.lang == main.lang && l.quality == p[2])
-        listOf(p[0], p.getOrElse(1) { "" }, p[2], SAME).joinToString(";") else line
+internal fun filmAlts(main: Listing, others: List<Listing>, max: Int): List<String> {
+    val lines = LinkedHashMap<String, String>()
+    var copies = 0
+    for (c in others.filter { it.id != main.id }.distinctBy { it.id }) {
+        val label = when {
+            c.lang > main.lang || (c.mark != null && c.mark != main.mark) -> c.token
+            // Beside a copy with the provider's own sound or subtitles: the film as it was made.
+            c.mark == null && main.mark != null -> "original"
+            c.dubbed -> "dub"
+            else -> null
+        }
+        val file = "${c.id};${c.container.orEmpty()}"
+        // A film in another language is a choice in its plain form; its other qualities are copies of it.
+        val choice = if (label == null) c.quality else label.takeIf { it == "dub" || (c.quality == null && !c.dubbed) }
+        if (choice != null && choice !in lines) {
+            val same = choice in SHARPER && main.labelled && c.labelled && c.alike(main)
+            lines[choice] = "$file;$choice" + if (same) ";$SAME" else ""
+        } else if (copies < max) {
+            copies++
+            lines["$COPY:${c.id}"] = "$file;$COPY;" + listOfNotNull(label, c.quality.takeIf { label != "dub" }).joinToString(" ")
+        }
+    }
+    return mainLine(main) + lines.values
 }
 
 /** The qualities sharper than a plain listing, best first. */
 internal val SHARPER = listOf("Dolby Vision", "4K")
 
-/** What a copy is next to the listing that plays: its language when another ("en", "multi", "other"), its quality. */
+/** What a copy is next to the listing that plays: its language when another ("en", "dub:fa", "multi"), its quality. */
 internal fun copyDesc(l: Listing, main: Listing): String = listOfNotNull(
     when {
         !l.labelled -> if (main.labelled) "multi" else null
-        l.lang == main.lang && main.labelled -> null
-        l.lang == Lang.EN -> "en"
-        else -> "other"
+        l.alike(main) && main.labelled -> null
+        else -> l.token
     },
     l.quality,
 ).joinToString(" ")
 
-private fun Candidate.listing() = Listing(sourceId, exact, labelled, quality)
+/** What a country chosen for its sport only keeps. */
+private val SPORT_KINDS = setOf(ChannelKind.SPORT, ChannelKind.EVENTS)
+
+private fun Candidate.listing() = Listing(sourceId, exact, labelled, quality, mark, lang, dubbed && mark == null, container.takeIf { kind == KIND_MOVIE })
 
 class SyncManager(
     private val db: AppDatabase,
@@ -155,8 +197,9 @@ class SyncManager(
      * low priority and is mostly a download, so starting it over later would only cost more. [shown]:
      * the viewer asked for it, so its progress shows on every screen.
      */
-    suspend fun sync(src: Source, shown: Boolean = false): Result<Unit> = withContext(background) {
-        if (mutex.isLocked) return@withContext Result.success(Unit)
+    suspend fun sync(src: Source, shown: Boolean = false, queue: Boolean = false): Result<Unit> = withContext(background) {
+        // [queue]: the running update reads the choices as they were, so new ones need their own after it.
+        if (mutex.isLocked && !queue) return@withContext Result.success(Unit)
         mutex.withLock {
             this@SyncManager.shown = shown
             val result = runCatching { run(src) }
@@ -225,25 +268,25 @@ class SyncManager(
         val seriesCats = client.categories(src, "get_series_categories")
         val liveCats = client.categories(src, "get_live_categories")
         // How does this provider write its catalog? Decided once, before anything is classified.
-        val profile = ProviderProfile.of((vodCats + seriesCats + liveCats).map { it.name })
-        val liveInfo = liveCats.associate { it.id to Categories.classify(it.name, true, content, profile) }
-        val vodInfo = vodCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
-        val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, false, content, profile) }
+        val profile = ProviderProfile.of((vodCats + seriesCats).map { it.name }, liveCats.map { it.name })
+        val liveInfo = liveCats.associate { it.id to Categories.live(it.name) }
+        val vodInfo = vodCats.associate { it.id to Categories.classify(it.name, content, profile) }
+        val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, content, profile) }
 
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, known) ?: keepStored(KIND_MOVIE, stored.keys, seen)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known) ?: keepStored(KIND_MOVIE, stored.keys, seen)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, known) ?: keepStored(KIND_SERIES, stored.keys, seen)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known) ?: keepStored(KIND_SERIES, stored.keys, seen)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen)
 
         step(0.86f, Texts.get(R.string.step_channels))
-        val (channelCount, channelsChanged) = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content)
+        val live = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, profile)
 
         step(0.97f, Texts.get(R.string.step_finish))
         // Gone from the provider: no longer shown. Only now, with both lists completely in.
@@ -252,32 +295,31 @@ class SyncManager(
         db.withTransaction {
             gone.chunked(500).forEach { db.catalog().deleteTitles(it); db.catalog().deleteEpisodesOf(it) }
             db.catalog().refreshGenres()
-            if (channelsChanged) db.channels().pruneChannels(gen)
+            if (live.changed) db.channels().pruneChannels(gen)
             db.channels().pruneProgrammes(System.currentTimeMillis() - 6 * 3600_000L, System.currentTimeMillis() - 8 * 86_400_000L)
         }
         prefs.markSynced()
-        prefs.saveSyncReport(report(profile, vodInfo.values + seriesInfo.values, liveInfo.values, movies + series, channelCount))
-        return changed > 0 || gone.isNotEmpty() || channelsChanged
+        prefs.saveSyncReport(report(profile, vodInfo.values + seriesInfo.values, live, liveInfo.size, movies + series))
+        return changed > 0 || gone.isNotEmpty() || live.changed
     }
 
     /** "1,204 of 1,402 categories used · 92% with a genre · …" for Settings. */
-    private fun report(profile: ProviderProfile, vod: Collection<CategoryInfo>, live: Collection<CategoryInfo>, titles: Collection<Candidate>, channels: Int): String {
-        val all = vod + live
-        val used = all.count { it.lang != null }
+    private fun report(profile: ProviderProfile, vod: Collection<CategoryInfo>, live: LiveResult, groups: Int, titles: Collection<Candidate>): String {
+        val used = vod.count { it.lang != null } + live.groups
         val withGenre = if (titles.isEmpty()) 0 else titles.count { it.genres != 0L } * 100 / titles.size
         val services = vod.count { it.lang != null && it.services != 0L }
         val nf = java.text.NumberFormat.getIntegerInstance()
         return buildList {
-            add(Texts.get(R.string.report_categories, nf.format(used), nf.format(all.size)))
+            add(Texts.get(R.string.report_categories, nf.format(used), nf.format(vod.size + groups)))
             add(Texts.get(if (profile.labelsLanguages) R.string.report_langs else R.string.report_no_langs))
             add(Texts.get(R.string.report_titles, nf.format(titles.size), withGenre))
-            add(Texts.get(R.string.report_channels, nf.format(channels)))
+            add(Texts.get(R.string.report_channels, nf.format(live.channels)))
             if (services == 0) add(Texts.get(R.string.report_no_services))
         }.joinToString(" · ")
     }
 
     /** The provider's titles of one kind that the viewer wants to see; null when it gave none at all. */
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, known: Map<String, String>): Collection<Candidate>? {
+    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: Map<String, String>): Collection<Candidate>? {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
@@ -286,20 +328,22 @@ class SyncManager(
         val given = client.forEach(src, action) { o ->
             val catId = o.str("category_id") ?: return@forEach
             val cat = cats[catId] ?: return@forEach
-            var catLang = cat.lang ?: return@forEach
-            val tag = Tags.of(o.str("name").orEmpty())
+            val raw = o.str("name") ?: return@forEach
+            val tag = Tags.of(raw)
+            // "Hercai ˢᵘᵇ" among the Turkish series: watched in Persian. Only where the group carries no label itself.
+            val mark = if (cat.open && profile.base != null) Mark.of(raw) else null
+            val use = when {
+                mark != null && cat.mark == null -> Categories.use(Tags.language(tag) ?: cat.language, mark, content, profile)
+                cat.lang == null -> null
+                // The category says nothing about language: the title's own label decides ("NL: Dune", "DE Dune").
+                !cat.labelled && Tags.language(tag) != null -> Categories.use(Tags.language(tag), null, content, profile)
+                else -> Categories.Use(cat.lang, cat.language, cat.mark)
+            } ?: return@forEach
             // "MULTI Landman" names no language of its own, even inside a Dutch category.
-            var labelled = cat.labelled && tag != Tags.MULTI
-            // The category says nothing about language: the title's own label decides ("NL: Dune", "DE Dune").
-            if (!cat.labelled) Tags.language(tag)?.let { l ->
-                val rel = content.relate(l)
-                if (!content.wants(rel, live = false)) return@forEach
-                catLang = rel
-                labelled = true
-            }
+            val labelled = use.language != null && tag != Tags.MULTI
             if (o.bool("is_adult")) return@forEach
             val id = (if (kind == KIND_MOVIE) o.long("stream_id") else o.long("series_id")) ?: return@forEach
-            val clean = Titles.clean(o.str("name") ?: return@forEach)
+            val clean = Titles.clean(raw, cat.ranked)
             val released = (o.str("releaseDate") ?: o.str("release_date") ?: o.str("year"))?.take(4)?.toIntOrNull()
             val year = clean.year ?: released
             // A long-running series is listed per season ("Goede Tijden, Slechte Tijden (2026)"): the year it
@@ -317,7 +361,7 @@ class SyncManager(
             if (cat.flags and Flags.TOP != 0) {
                 val n = (topCounters[catId] ?: 0) + 1
                 topCounters[catId] = n
-                topRank = n + if (catLang == Lang.EN) 1000 else 0
+                topRank = n + 1000 * use.lang
             }
             val cand = Candidate(
                 key = key, kind = kind, sourceId = id,
@@ -327,13 +371,14 @@ class SyncManager(
                 container = o.str("container_extension"),
                 addedTs = o.long("added") ?: o.long("last_modified") ?: 0L,
                 rating = (o.double("rating") ?: 0.0).takeIf { it in 0.1..9.4 } ?: 0.0,   // 9.5+ on this kind of line is a placeholder, not a score
-                lang = if (catLang == Lang.EN) 1 else 0,
+                lang = use.lang,
                 genres = cat.genres or Genre.mask(o.str("genre")),
                 services = cat.services, flags = cat.flags and Flags.TOP.inv(), topRank = topRank,
-                dubbed = clean.dubbed && kind == KIND_MOVIE,
+                dubbed = (clean.dubbed && kind == KIND_MOVIE) || use.mark == Mark.DUB,
                 quality = clean.quality ?: catQuality.getOrPut(catId) { Titles.clean(cat.label).quality },
                 plot = o.str("plot")?.take(700), backdrop = o.firstString("backdrop_path"),
-                labelled = labelled, exact = catLang,
+                labelled = labelled, mark = use.mark,
+                exact = use.language?.takeIf { !content.own(it) } ?: content.home,
             )
             val existing = out[key]
             if (existing == null) out[key] = cand else merge(existing, cand)
@@ -341,44 +386,17 @@ class SyncManager(
         return out.values.takeIf { given > 0 && cats.isNotEmpty() }
     }
 
-    private val ENGLISH = "en"
     private val MAX_COPIES = 4
 
     /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
     private fun merge(a: Candidate, b: Candidate) {
-        val primaryLang = minOf(a.lang, b.lang)
-        fun alt(c: Candidate) {
-            // A film's other listings too, so a sharper one can be marked as the same language ([filmAlts]).
-            if (c.kind == KIND_MOVIE && a.copies.size < 3 * MAX_COPIES) a.copies += c.listing()
-            if (c.kind != KIND_MOVIE) {
-                // Another listing of the same series has its own files, often on another server: the player
-                // falls back on those when an episode of the preferred listing arrives too slowly, and a
-                // sharper one in the same language can be chosen. Which is which is settled in [store].
-                if (a.copies.size < 3 * MAX_COPIES) a.copies += c.listing()   // a snapshot: [a] itself is overwritten below
-                return
-            }
-            // Every other file of the film stays available in the player's version list, as a [COPY] that says
-            // what it is (another language, a quality, or the same film on another server).
-            fun copy(desc: String) {
-                if (a.alts.keys.count { it.startsWith(COPY) } < MAX_COPIES)
-                    a.alts.getOrPut("$COPY:${c.sourceId}") { "${c.sourceId};${c.container.orEmpty()};$COPY;$desc" }
-            }
-            if (c.lang > primaryLang) {
-                // The provider's Dutch copy can be dubbed with no other audio track (children's films),
-                // so the English copy stays available as a version; its other copies are in the list.
-                val en = "$ENGLISH " + (c.altLabel?.takeIf { it != "dub" }.orEmpty())
-                if (!c.dubbed && c.quality == null && ENGLISH !in a.alts) a.alts[ENGLISH] = "${c.sourceId};${c.container.orEmpty()};$ENGLISH"
-                else copy(en.trim())
-                return
-            }
-            val label = c.altLabel
-            if (label != null && label !in a.alts) a.alts[label] = "${c.sourceId};${c.container.orEmpty()};$label"
-            else copy(label.orEmpty())
-        }
+        // Every other listing stays: a film's as versions to choose, a series' as files to fall back on when an
+        // episode of the preferred one arrives too slowly. Which is which is settled in [store].
+        fun alt(c: Candidate) { if (a.copies.size < 3 * MAX_COPIES) a.copies += c.listing() }   // a snapshot: [a] itself is overwritten below
         if (b.score < a.score) {
             alt(a)
             a.sourceId = b.sourceId; a.container = b.container; a.name = b.name
-            a.lang = b.lang; a.dubbed = b.dubbed; a.quality = b.quality; a.labelled = b.labelled; a.exact = b.exact
+            a.lang = b.lang; a.dubbed = b.dubbed; a.quality = b.quality; a.labelled = b.labelled; a.exact = b.exact; a.mark = b.mark
             a.poster = b.poster ?: a.poster
         } else {
             alt(b)
@@ -406,7 +424,7 @@ class SyncManager(
                 year = c.year, poster = c.poster, container = c.container, addedTs = c.addedTs, rating = c.rating,
                 lang = c.lang, pGenres = c.genres, services = c.services,
                 flags = c.flags or (if (c.topRank > 0) Flags.TOP else 0), topRank = c.topRank,
-                alts = (if (c.kind == KIND_MOVIE) filmAlts(c.alts.values.toList(), c.listing(), c.copies)
+                alts = (if (c.kind == KIND_MOVIE) filmAlts(c.listing(), c.copies, MAX_COPIES)
                     else seriesAlts(c.listing(), c.copies, MAX_COPIES))
                     .takeIf { it.isNotEmpty() }?.joinToString("\n"),
                 pPlot = c.plot, pBackdrop = c.backdrop, gen = gen,
@@ -459,39 +477,41 @@ class SyncManager(
         }
     }
 
-    /** @return the number of channels kept, and whether anything about them changed. */
-    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, CategoryInfo>, gen: Long, content: ContentPrefs): Pair<Int, Boolean> {
-        val byGroup = LinkedHashMap<String, MutableList<JsonObj>>()
+    /** What the channel update came to: the channels kept, from how many of the provider's groups, and whether anything changed. */
+    private class LiveResult(val channels: Int, val groups: Int, val changed: Boolean)
+
+    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, ChannelGroup>, gen: Long, content: ContentPrefs, profile: ProviderProfile): LiveResult {
+        // By country, as the viewer ordered them, and by the provider's group.
+        val byGroup = HashMap<Pair<Country, String>, MutableList<JsonObj>>()
+        val counts = HashMap<Country, Int>()
         val given = client.forEach(src, "get_live_streams") { o ->
             val catId = o.str("category_id") ?: return@forEach
-            val info = cats[catId] ?: return@forEach
-            if (info.lang == null) return@forEach
-            if (Titles.isDivider(o.str("name").orEmpty())) return@forEach
-            // Unlabelled group: the channel's own label decides ("DE: ZDF" goes, "NL: NPO 1" stays).
-            if (!info.labelled) Tags.language(Tags.of(o.str("name").orEmpty()))?.let { l ->
-                if (!content.wants(content.relate(l), live = true)) return@forEach
-            }
-            byGroup.getOrPut(catId) { ArrayList() } += o
+            val group = cats[catId] ?: return@forEach
+            val raw = o.str("name").orEmpty()
+            if (group.adult || Titles.isDivider(raw)) return@forEach
+            val country = Categories.countryOf(group, raw, content, profile)
+            counts[country] = (counts[country] ?: 0) + 1
+            val wanted = content.tv(country) ?: return@forEach
+            if (wanted.sportOnly && ChannelKinds.of(Titles.channel(raw), listOf(group.label), emptyList()) !in SPORT_KINDS) return@forEach
+            byGroup.getOrPut(country to catId) { ArrayList() } += o
         }
         // No channels at all, or no groups: as with the titles (keepStored), the stored ones stay.
-        if (given == 0 || cats.isEmpty()) db.channels().all().size.let { if (it > 0) return it to false }
-        // Home-language groups first, then the regional ones (Flemish), then English; provider order inside each.
-        val groupIds = order.filter { byGroup.containsKey(it) }
-            .sortedBy { when (cats[it]?.lang) { Lang.HOME -> 0; Lang.REGIONAL -> 1; else -> 2 } }
+        if (given == 0 || cats.isEmpty()) db.channels().all().size.let { if (it > 0) return LiveResult(it, db.channels().groups().size, false) }
+        // What there is to choose from in Settings, the provider's own countries first.
+        if (given > 0) prefs.saveCountryCounts(counts)
         val channels = ArrayList<ChannelEntity>()
-        val groups = ArrayList<ChannelGroupEntity>()
+        val groups = LinkedHashMap<String, ChannelGroupEntity>()
         var sort = 0
-        groupIds.forEachIndexed { gi, gid ->
-            val info = cats.getValue(gid)
-            val prefix = when (info.lang) { Lang.REGIONAL -> Texts.get(R.string.group_regional).trimEnd() + " "; Lang.EN -> Texts.get(R.string.group_english).trimEnd() + " "; else -> "" }
-            groups += ChannelGroupEntity(gid, prefix + info.label, gi)
-            byGroup.getValue(gid).forEachIndexed { i, o ->
+        for ((country) in content.tv) for (gid in order) {
+            val list = byGroup[country to gid] ?: continue
+            groups.getOrPut(gid) { ChannelGroupEntity(gid, cats.getValue(gid).label, groups.size) }
+            list.forEachIndexed { i, o ->
                 val id = o.long("stream_id") ?: return@forEachIndexed
                 val name = Titles.channel(o.str("name").orEmpty())
                 channels += ChannelEntity(
                     id = id, name = name, search = Titles.fold(name), logo = o.str("stream_icon"), groupId = gid,
                     epgId = o.str("epg_channel_id"), num = i + 1, sort = sort++, archive = o.bool("tv_archive"), gen = gen,
-                    family = nl.boschtv.tv.core.ChannelCopies.family(info.lang?.ordinal ?: 0, name),
+                    family = nl.boschtv.tv.core.ChannelCopies.family(content.prefix(country), name),
                     archiveDays = if (o.bool("tv_archive")) (o.long("tv_archive_duration")?.toInt() ?: 0).coerceIn(0, 30) else 0,
                 )
             }
@@ -500,15 +520,15 @@ class SyncManager(
         val one = nl.boschtv.tv.core.ChannelCopies.numberOne(channels.map { it.family to it.epgId })
         if (one.isNotEmpty()) channels.replaceAll { it.copy(family = one[it.family] ?: it.family) }
         // The same channels in the same groups and order as stored: nothing is written.
-        val same = db.channels().groups() == groups &&
+        val same = db.channels().groups() == groups.values.toList() &&
             db.channels().all().map { it.copy(gen = 0) } == channels.map { it.copy(gen = 0) }
-        if (same) return channels.size to false
+        if (same) return LiveResult(channels.size, groups.size, false)
         db.withTransaction {
             db.channels().clearGroups()
-            db.channels().insertGroups(groups)
+            db.channels().insertGroups(groups.values.toList())
             channels.chunked(500).forEach { db.channels().insertChannels(it) }
         }
-        return channels.size to true
+        return LiveResult(channels.size, groups.size, true)
     }
 }
 
