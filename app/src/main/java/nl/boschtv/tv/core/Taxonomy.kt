@@ -258,10 +258,16 @@ data class CategoryInfo(
     val open: Boolean = false,
     /** A list in order, where titles have their place in front ("12. The Matrix"). */
     val ranked: Boolean = false,
+    /** The language of its copies as the provider sorts them, whoever is watching: what Settings counts. */
+    val spoken: Language? = null,
 )
 
 /** What a provider's group of channels means for us; [country] is null when only its channels can tell. */
-data class ChannelGroup(val country: Country?, val label: String, val adult: Boolean)
+data class ChannelGroup(
+    val country: Country?, val label: String, val adult: Boolean,
+    /** Radio stations of no country in particular: a TV has nothing to show for them, so they are left out. */
+    val radio: Boolean = false,
+)
 
 /**
  * How a provider writes its catalog, measured once per sync before anything is classified. Providers
@@ -295,6 +301,7 @@ data class ProviderProfile(
 object Categories {
     /** Never shown, whatever the language. */
     private val adult = Regex("""\b(adults?|xxx|18\+|porn\w*)\b""", RegexOption.IGNORE_CASE)
+    private val radio = Regex("""\bradio\b""", RegexOption.IGNORE_CASE)
     private val titleCase = Regex("""\b([A-Z])([A-Z]+)\b""")
     private val ranked = Regex("""\b(imdb|top ?\d{2,3}|must watch|franchise)\b""", RegexOption.IGNORE_CASE)
 
@@ -324,6 +331,7 @@ object Categories {
             mark = use?.mark,
             open = open,
             ranked = ranked.containsMatchIn(body),
+            spoken = (if (open && Mark.of(name) != null && profile.base != null) profile.base else tagged ?: named).takeIf { !adult },
         )
     }
 
@@ -348,7 +356,8 @@ object Categories {
     /** A group of TV channels. */
     fun live(name: String): ChannelGroup {
         val body = Tags.strip(name)
-        return ChannelGroup(Country.ofCategory(name), pretty(body), adult.containsMatchIn(body))
+        val country = Country.ofCategory(name)
+        return ChannelGroup(country, pretty(body), adult.containsMatchIn(body), radio = country == null && radio.containsMatchIn(body))
     }
 
     /** Where one channel comes from: its group says it, else its own label, else its brand. */

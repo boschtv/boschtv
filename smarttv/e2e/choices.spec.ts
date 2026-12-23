@@ -24,7 +24,7 @@ const goTo = async (page: Page, text: RegExp, key = 'ArrowRight') => {
   throw new Error('not reached: ' + String(text))
 }
 
-test('a language is added, put first and stays after a reload; a country can be sport only', async ({ page }) => {
+test('a language is added, moved with the arrows and stays after a reload; a country can be sport only', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto('/#bench/settings')
@@ -42,11 +42,26 @@ test('a language is added, put first and stays after a reload; a country can be 
   await page.getByText('Persian (Farsi)', { exact: true }).click()
   await expect(focused(page)).toHaveText(/2.*Persian \(Farsi\)/)
   await page.screenshot({ path: SHOTS + 'added.png' })
-  await press(page, 'ArrowDown')
-  await goTo(page, /^Put first$/, 'ArrowLeft')
-  await press(page, 'Enter')
+  // It is picked up: an arrow on the side it can go to, and left moves it there. At the end it stays.
+  const arrow = (to: string) => focused(page).locator(`[data-arrow="${to}"]`)
+  await expect(arrow('back')).toHaveCount(1)
+  await expect(arrow('forward')).toHaveCount(0)
+  await press(page, 'ArrowLeft', 2)
   await expect(focused(page)).toHaveText(/1.*Persian \(Farsi\)/)
+  await expect(arrow('back')).toHaveCount(0)
+  await page.screenshot({ path: SHOTS + 'moved.png' })
   expect((await pills(page, 'languages')).join('|')).toMatch(/1 Persian \(Farsi\)\|2 English/)
+  // With the mouse: a click on the arrow.
+  await wakePointer(page)
+  await arrow('forward').click()
+  await expect(focused(page)).toHaveText(/2.*Persian \(Farsi\)/)
+  await arrow('back').click()
+  await expect(focused(page)).toHaveText(/1.*Persian \(Farsi\)/)
+  // OK sets it down: now right goes to the next one again.
+  await press(page, 'Enter')
+  await expect(arrow('forward')).toHaveCount(0)
+  await press(page, 'ArrowRight')
+  await expect(focused(page)).toHaveText(/2.*English/)
 
   await wakePointer(page)
   await page.locator('[data-testid="countries"]').getByText(/Add/).click()

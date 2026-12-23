@@ -568,9 +568,8 @@
     <string name="countries_hint">Live tv heeft een rij per land, in deze volgorde. Alleen sport: enkel de sportzenders.</string>
     <string name="sport_only">Alleen sport</string>
     <string name="add_choice">Toevoegen</string>
-    <string name="put_first">Vooraan zetten</string>
-    <string name="move_forward">Naar voren</string>
     <string name="remove_choice">Verwijderen</string>
+    <string name="other_languages">Meer talen</string>
     <string name="more_countries">Meer landen</string>
     <string name="version_audio">%1$s gesproken</string>
     <string name="version_dubbed_in">%1$s (nagesynchroniseerd)</string>

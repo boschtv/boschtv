@@ -5,26 +5,30 @@ import { Language } from '../core/Language'
 import { ContentPrefs, TvCountry } from '../core/Taxonomy'
 import { sortedByDescending, sortedWith, take } from '../kit/collections'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
-import { useLaunched } from '../kit/hooks'
+import { useConst, useLatest, useLaunched } from '../kit/hooks'
+import { Key, type KeyEvent } from '../kit/keys'
 import { Pill } from './Components'
 import { Sym } from './Sym'
 import { Texts, countryTitle, languageTitle, t } from './Texts'
 import css from './Choices.module.css'
 
-/** What the viewer watches films and series in, in order: Settings and the first login. */
-export function LanguageChoices(p: { content: ContentPrefs; onChange: (c: ContentPrefs) => void }): JSX.Element {
-  const { content, onChange } = p
-  const choices = useMemo(
-    () => sortedWith(Language.choices.filter((it) => content.languages.indexOf(it) < 0), (a, b) => byName(languageTitle(a), languageTitle(b))),
-    [content.languages, Texts.language],
-  )
+/**
+ * What the viewer watches films and series in, in order: Settings and the first login. [counts]: how many of
+ * them the provider has in each language, when known.
+ */
+export function LanguageChoices(p: { content: ContentPrefs; counts: Map<Language, number>; onChange: (c: ContentPrefs) => void }): JSX.Element {
+  const { content, counts, onChange } = p
+  const rest = useMemo(() => providersFirst(Language.choices, counts, content.languages, languageTitle), [counts, content.languages, Texts.language])
   return (
     <OrderedChoices
       testid="languages"
       chosen={content.languages}
-      choices={choices}
+      choices={rest}
+      shownFirst={firstOf(rest, counts)}
+      more={t('other_languages')}
       id={(it) => it.name}
       name={languageTitle}
+      choiceName={(it) => withCount(languageTitle(it), counts.get(it))}
       onChange={(languages) => onChange(content.copy({ languages }))}
     />
   )
@@ -35,26 +39,18 @@ export function CountryChoices(p: { content: ContentPrefs; counts: Map<Country, 
   const { content, counts, onChange } = p
   const chosen = content.tv.map((it) => it.country)
   const chosenKey = content.storedTv
-  const rest = useMemo(() => {
-    const titles = new Map(Country.entries.map((it) => [it, countryTitle(it)] as [Country, string]))
-    const own = sortedByDescending(Array.from(counts.keys()), (it) => counts.get(it) as number)
-    const others = sortedWith(Country.entries.filter((it) => !counts.has(it)), (a, b) => byName(titles.get(a) as string, titles.get(b) as string))
-    return own.concat(others).filter((it) => chosen.indexOf(it) < 0)
-  }, [counts, chosenKey, Texts.language])
+  const rest = useMemo(() => providersFirst(Country.entries, counts, chosen, countryTitle), [counts, chosenKey, Texts.language])
   const sportOnly = t('sport_only')
   return (
     <OrderedChoices
       testid="countries"
       chosen={content.tv}
       choices={rest.map((it) => new TvCountry(it, false))}
-      // What the provider has comes first; the other countries only when asked for.
-      shownFirst={counts.size > 1 ? Array.from(counts.keys()).filter((it) => chosen.indexOf(it) < 0).length : rest.length}
+      shownFirst={firstOf(rest, counts)}
+      more={t('more_countries')}
       id={(it) => it.country.code}
       name={(it) => countryTitle(it.country) + (it.sportOnly ? ' \u00b7 ' + sportOnly : '')}
-      choiceName={(it) => {
-        const n = counts.get(it.country)
-        return countryTitle(it.country) + (n === undefined ? '' : ' \u00b7 ' + n)
-      }}
+      choiceName={(it) => withCount(countryTitle(it.country), counts.get(it.country))}
       onChange={(tv) => onChange(content.copy({ tv }))}
       actions={(it, change) => (
         <>
@@ -66,14 +62,30 @@ export function CountryChoices(p: { content: ContentPrefs; counts: Map<Country, 
   )
 }
 
+/** What is not chosen yet: what the provider has first, most of it in front, then the others by name. */
+function providersFirst<T>(all: readonly T[], counts: Map<T, number>, chosen: readonly T[], name: (it: T) => string): T[] {
+  const own = sortedByDescending(Array.from(counts.keys()), (it) => counts.get(it) as number)
+  const others = all.filter((it) => !counts.has(it)).map((it) => ({ it, title: name(it) }))
+  return own.concat(sortedWith(others, (a, b) => byName(a.title, b.title)).map((o) => o.it)).filter((it) => chosen.indexOf(it) < 0)
+}
+
+/** How many of them to show before "More": what the provider has, or all when that says nothing. */
+function firstOf<T>(rest: readonly T[], counts: Map<T, number>): number {
+  const own = rest.filter((it) => counts.has(it)).length
+  return own > 0 && counts.size > 1 ? own : rest.length
+}
+
+const withCount = (title: string, n: number | undefined): string => title + (n === undefined ? '' : ' \u00b7 ' + n)
+
 /** Java's `Collator` in the app's language: "Österreich" with the O, not after Z. */
 function byName(a: string, b: string): number {
   return a.localeCompare(b, Texts.language)
 }
 
 /**
- * A short list in the viewer's own order, as buttons: "1 Persian", "2 English", "Add". Choosing one opens
- * what can be done with it underneath (put it first, remove it, and [actions]); the last one always stays.
+ * A short list in the viewer's own order, as buttons: "1 Persian", "2 English", "Add". Choosing one picks it
+ * up: left and right then move it ("‹ 1 Persian ›") until it is chosen again. Underneath is what else can be
+ * done with it (remove it, and [actions]); the last one always stays.
  */
 function OrderedChoices<T>(p: {
   testid: string
@@ -83,13 +95,12 @@ function OrderedChoices<T>(p: {
   id: (it: T) => string
   name: (it: T) => string
   onChange: (list: T[]) => void
-  shownFirst?: number
-  choiceName?: (it: T) => string
+  shownFirst: number
+  more: string
+  choiceName: (it: T) => string
   actions?: (it: T, change: (it: T) => void) => ReactNode
 }): JSX.Element {
-  const { chosen, choices, id, name, onChange } = p
-  const shownFirst = p.shownFirst ?? choices.length
-  const choiceName = p.choiceName ?? name
+  const { chosen, choices, id, name, onChange, shownFirst, choiceName } = p
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [all, setAll] = useState(false)
@@ -110,10 +121,19 @@ function OrderedChoices<T>(p: {
   const i = chosen.findIndex((it) => id(it) === open)
   const picked = i >= 0 ? (chosen[i] as T) : null
   const without = chosen.filter((_, n) => n !== i)
-  const move = (it: T, to: number): void => {
-    onChange([...without.slice(0, to), it, ...without.slice(to)])
-    go(id(it))
+  const move = (to: number): void => {
+    if (picked === null || to < 0 || to >= chosen.length) return
+    onChange([...without.slice(0, to), picked, ...without.slice(to)])
+    go(id(picked))
   }
+  // Left and right on the one that is picked up; at either end it stays where it is, and so does the remote.
+  const step = useLatest((by: number): boolean => {
+    if (picked === null || chosen.length < 2) return false
+    move(i + by)
+    return true
+  })
+  const onPreviewKey = useConst(() => (e: KeyEvent) =>
+    e.action === 'down' && (e.key === Key.DPAD_LEFT || e.key === Key.DPAD_RIGHT) && step.current(e.key === Key.DPAD_LEFT ? -1 : 1))
   return (
     <div className={css.choices} data-testid={p.testid}>
       <FocusGroup className={css.flow}>
@@ -127,9 +147,11 @@ function OrderedChoices<T>(p: {
                 setAdding(false)
                 setOpen(open === k ? null : k)
               }}
-              focus={at === k ? { requester: target } : undefined}
+              focus={{ requester: at === k ? target : undefined, onPreviewKey: open === k ? onPreviewKey : undefined }}
               selected
               primary={open === k}
+              back={open === k && n > 0 ? () => move(n - 1) : null}
+              forward={open === k && n < chosen.length - 1 ? () => move(n + 1) : null}
             />
           )
         })}
@@ -148,8 +170,6 @@ function OrderedChoices<T>(p: {
       {picked !== null ? (
         <FocusGroup className={css.flow}>
           {p.actions?.(picked, (next) => onChange(chosen.map((old) => (id(old) === id(picked) ? next : old))))}
-          {i > 0 ? <Pill text={t('put_first')} onClick={() => move(picked, 0)} selected /> : null}
-          {i > 1 ? <Pill text={t('move_forward')} onClick={() => move(picked, i - 1)} selected /> : null}
           {chosen.length > 1 ? (
             <Pill
               text={t('remove_choice')}
@@ -178,7 +198,7 @@ function OrderedChoices<T>(p: {
               selected
             />
           ))}
-          {!all && shownFirst < choices.length ? <Pill text={t('more_countries')} onClick={() => setAll(true)} selected icon={Sym.ExpandMore} /> : null}
+          {!all && shownFirst < choices.length ? <Pill text={p.more} onClick={() => setAll(true)} selected icon={Sym.ExpandMore} /> : null}
         </FocusGroup>
       ) : null}
     </div>

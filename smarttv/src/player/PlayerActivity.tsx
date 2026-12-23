@@ -15,7 +15,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { App, type AppContainer } from '../App'
 import { ContentIds } from '../data/db/UserDatabase'
 import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Entities'
-import { backdrop, otherSounds, type Version } from '../data/Catalog'
+import { backdrop, dubbedIn, otherSounds, soundOf, type Version } from '../data/Catalog'
 import { DownloadResult, SubtitleWanted, type SavedSubtitles } from '../data/OnlineSubtitles'
 import type { Segments } from '../data/SkipTimes'
 import { resumeMs } from '../data/Library'
@@ -552,8 +552,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const player = this.player
     if (tracks.audio.length > 0 && this.audioPreferredFor !== this.fileGen) {
       this.audioPreferredFor = this.fileGen
+      // A dubbed version plays its dub, also when the file has the English sound too (Kotlin's startDub).
+      const dub = dubbedIn(this.playingSound())
       const english = codes('en')
-      const pick = tracks.audio.find((it) => it.supported && it.language !== null && english.indexOf(it.language.toLowerCase()) >= 0)
+      const sounds = tracks.audio.filter((it) => it.supported)
+      const at = dub === null ? null : TrackList.dub(sounds.map((it) => new TrackInfo(it.language, it.label)), codes(dub))
+      const pick =
+        dub === null ? sounds.find((it) => it.language !== null && english.indexOf(it.language.toLowerCase()) >= 0) : at === null ? undefined : sounds[at]
       if (pick && !pick.selected && tracks.audio.length > 1) player.selectTrack('audio', pick.id)
     }
     if (tracks.text.length > 0 && this.textPreferredFor !== this.fileGen && !this.ui.onlineOn.value) {
@@ -703,7 +708,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.askFiles(ti, all)
     const names = versionNames(all, ti.kind !== KIND_MOVIE)
     // The playing one as the player sees it; the others as the provider says.
-    const playing = ti.kind === KIND_MOVIE ? this.streamId : (this.copy?.listing ?? ti.sourceId)
+    const playing = this.playingListing(ti)
     const vf = this.player.videoFormat.value
     const seen = vf !== null && vf.width > 0 ? vf : null
     const lines = names.map((n, i) => {
@@ -1268,6 +1273,19 @@ export class PlayerActivity extends Activity<PlayerIntent> {
 
   /* ---------- playing ---------- */
 
+  private playingListing(ti: TitleEntity): number {
+    return ti.kind === KIND_MOVIE ? this.streamId : (this.copy?.listing ?? ti.sourceId)
+  }
+
+  /** What is heard in the version that plays, as far as the provider says ("original", "dub:fa"). */
+  private playingSound(): string | null {
+    const ti = this.title
+    if (ti === null) return null
+    const all = this.c.catalog.allVersions(ti)
+    const id = this.playingListing(ti)
+    return soundOf(all, all.findIndex((it) => it.streamId === id))
+  }
+
   private start(url: string, positionMs: number): void {
     const ui = this.ui
     this.retries = 0
@@ -1476,6 +1494,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private readTracks(tracks: Tracks): void {
     const ui = this.ui
     const player = this.player
+    // The only sound of a file that does not name it: what the version is ("Original", "Persian (dubbed)").
+    const heard = this.playingSound()
+    const sound = heard !== null && (heard === 'original' || heard.startsWith('dub')) ? versionLabel(heard) : null
     const options = (type: 'audio' | 'text'): TrackOption[] => {
       interface Found {
         info: TrackInfo
@@ -1503,7 +1524,12 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       const infos = found.map((it) => it.info)
       const folded = TrackList.folded(infos, this.languages)
       const order = TrackList.order(infos, this.languages)
-      const labels = TrackList.distinct(order.map((i) => found[i]!.label))
+      const labels = TrackList.distinct(
+        order.map((i) => {
+          const f = found[i]!
+          return type === 'audio' && found.length === 1 && sound !== null && f.info.language === null && f.info.name === null ? sound : f.label
+        }),
+      )
       return order.map((i, n) => new TrackOption(labels[n]!, found[i]!.selected, folded.has(i), null, found[i]!.select))
     }
     ui.audio.value = options('audio')
@@ -2231,6 +2257,11 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
   const hasVersions = versions.length > 1
   if (hasVersions) section('version', versions, true, () => {}, true, true)
   section('subtitles', text, allText, () => setAllText(true), !hasVersions, !hasVersions)
+  // A file without subtitles of its own: what else there is still stands under "Subtitles".
+  const onlyElsewhere = text.length === 0 && (useRegular !== null || searchOnline !== null)
+  if (onlyElsewhere)
+    items.push(hasVersions ? <div key="h/subtitles" className={css.sectionGap}><PanelSection text={t('subtitles')} /></div> : <PanelHeader key="h/subtitles" title={t('subtitles')} />)
+  const elsewhereFirst = onlyElsewhere && !hasVersions ? { requester: first } : undefined
   // Downloaded subtitles: their timing (left/right), and the way back to the file that has subtitles of its own.
   if (shiftSubs !== null && onlineOn) items.push(<TimingRow key="timing" offsetMs={subOffset} shift={shiftSubs} />)
   if (useRegular !== null)
@@ -2243,12 +2274,13 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
           useRegular.select()
           close()
         }}
+        focus={elsewhereFirst}
       />,
     )
   // Subtitles another version has (it switches), then what OpenSubtitles offers (one download each).
   section('in_other_versions', otherSubs, true, () => {}, false, false)
   if (searchOnline !== null) {
-    if (results === null) items.push(<ChoiceRow key="search" text={t('search_online')} selected={false} onClick={searchOnline} opens />)
+    if (results === null) items.push(<ChoiceRow key="search" text={t('search_online')} selected={false} onClick={searchOnline} focus={useRegular === null ? elsewhereFirst : undefined} opens />)
     else {
       items.push(
         <div key="os" className={css.sectionGap}>
@@ -2276,7 +2308,7 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
   }
   // One audio track is no choice: not listed (the panel may be open for the version alone). The sound of
   // other versions stands with it: a dub is often a file of its own.
-  const audioFirst = !hasVersions && text.length === 0
+  const audioFirst = !hasVersions && text.length === 0 && !onlyElsewhere
   section('audio', sounds.length > 1 ? sounds : [], allAudio, () => setAllAudio(true), audioFirst, audioFirst)
   return (
     <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-tracks">

@@ -87,6 +87,8 @@ const K = {
   TV_COUNTRIES: 'tv_countries',
   /** How many channels this provider has per country: "IR=243,NL=203". */
   COUNTRY_COUNTS: 'country_counts',
+  /** How many films and series this provider has per language: "PERSIAN=14200,ENGLISH=80". */
+  LANGUAGE_COUNTS: 'language_counts',
   SERVER_ZONE: 'server_zone',
   PREVIEWS: 'previews',
   PREVIEW_SOUND: 'preview_sound',
@@ -101,7 +103,7 @@ const K = {
 /** Everything learned about one provider: forgotten when another subscription takes over. */
 const LEARNED: string[] = [
   K.EXPIRES, K.MAX_CONN, K.TRIAL, K.PROBLEM, K.SERVER_ZONE, K.LIVE_EXT, K.LAST_SYNC, K.SYNCED_BY, K.CATALOG_FORMAT, K.SYNC_UNFINISHED,
-  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.COUNTRY_COUNTS, K.LAST_CHANNEL, K.LAST_GROUP,
+  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.COUNTRY_COUNTS, K.LANGUAGE_COUNTS, K.LAST_CHANNEL, K.LAST_GROUP,
 ]
 
 /** The settings as they are at one moment (DataStore's `Preferences`). It never changes: an edit makes a new one. */
@@ -206,19 +208,23 @@ function derived<T>(source: StateFlow<Preferences>, fn: (p: Preferences) => T, s
   }
 }
 
-/** "IR=243,NL=203", as [Prefs.saveCountryCounts] writes it. */
-function readCounts(text: string): Map<Country, number> {
-  const out = new Map<Country, number>()
+/** "IR=243,NL=203", as [counted] writes it. */
+function readCounts<T>(text: string, of: (code: string) => T | null): Map<T, number> {
+  const out = new Map<T, number>()
   for (const part of text.split(',')) {
     const p = part.split('=')
-    const country = p.length === 2 ? Country.stored(p[0] as string) : null
+    const it = p.length === 2 ? of(p[0] as string) : null
     const n = toIntOrNull(p[1] ?? null)
-    if (country !== null && n !== null) out.set(country, n)
+    if (it !== null && n !== null) out.set(it, n)
   }
   return out
 }
 
-const sameCounts = (a: Map<Country, number>, b: Map<Country, number>) => a.size === b.size && Array.from(a.entries()).every(([c, n]) => b.get(c) === n)
+function counted<T>(counts: Map<T, number>, code: (it: T) => string): string {
+  return sortedByDescending(Array.from(counts.entries()), (it) => it[1]).map(([it, n]) => `${code(it)}=${n}`).join(',')
+}
+
+const sameCounts = <T,>(a: Map<T, number>, b: Map<T, number>) => a.size === b.size && Array.from(a.entries()).every(([c, n]) => b.get(c) === n)
 const sameSource = (a: Source, b: Source) => a.equals(b)
 const sameSubs = (a: Subscription[], b: Subscription[]) => Subscriptions.encode(a) === Subscriptions.encode(b)
 
@@ -241,6 +247,8 @@ export class Prefs {
   readonly content: StateFlow<ContentPrefs>
   /** How many channels the provider has per country, most first; empty before the first catalog update. */
   readonly countryCounts: StateFlow<Map<Country, number>>
+  /** How many films and series the provider has per language, most first; empty before the first catalog update. */
+  readonly languageCounts: StateFlow<Map<Language, number>>
   readonly lastSync: StateFlow<number>
   readonly account: StateFlow<AccountState>
   /** One-line summary of how well the last sync understood the provider's catalog. */
@@ -271,7 +279,8 @@ export class Prefs {
           .with(p.str(K.LANGUAGES) ?? null, p.str(K.TV_COUNTRIES) ?? null),
       (a, b) => a.equals(b),
     )
-    this.countryCounts = derived(d, (p) => readCounts(p.str(K.COUNTRY_COUNTS) ?? ''), sameCounts)
+    this.countryCounts = derived(d, (p) => readCounts(p.str(K.COUNTRY_COUNTS) ?? '', (it) => Country.stored(it)), sameCounts)
+    this.languageCounts = derived(d, (p) => readCounts(p.str(K.LANGUAGE_COUNTS) ?? '', (it) => Language.named(it)), sameCounts)
     this.lastSync = derived(d, (p) => p.long(K.LAST_SYNC) ?? 0)
     this.account = derived(
       d,
@@ -501,8 +510,11 @@ export class Prefs {
   }
 
   async saveCountryCounts(counts: Map<Country, number>): Promise<void> {
-    const byCount = sortedByDescending(Array.from(counts.entries()), (it) => it[1])
-    await this.edit((p) => p.setStr(K.COUNTRY_COUNTS, byCount.map(([country, n]) => `${country.code}=${n}`).join(',')))
+    await this.edit((p) => p.setStr(K.COUNTRY_COUNTS, counted(counts, (it) => it.code)))
+  }
+
+  async saveLanguageCounts(counts: Map<Language, number>): Promise<void> {
+    await this.edit((p) => p.setStr(K.LANGUAGE_COUNTS, counted(counts, (it) => it.name)))
   }
 
   async lastTrends(): Promise<number> {

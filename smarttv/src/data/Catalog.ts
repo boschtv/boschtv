@@ -244,6 +244,20 @@ export function otherSounds(all: readonly Version[], playing: number): number[] 
   return distinctBy(others, (i) => sounds[i] as string)
 }
 
+/** What is heard in the [playing] version; a sharper file in exactly the language of the title's own one sounds like that. */
+export function soundOf(all: readonly Version[], playing: number): string | null {
+  const v = all[playing]
+  if (v === undefined) return null
+  return v.sound ?? (SHARPER.indexOf(v.label) >= 0 && v.desc === SAME ? (all[0] as Version).sound : null)
+}
+
+/** The language a dubbed version is spoken in ("fa"), or null when [sound] is no dub. A plain "dub" is a Dutch one. */
+export function dubbedIn(sound: string | null): string | null {
+  if (sound === null || !sound.startsWith('dub')) return null
+  const colon = sound.indexOf(':')
+  return colon < 0 ? Language.DUTCH.iso : (Language.ofToken(sound.slice(colon + 1))?.iso ?? null)
+}
+
 /**
  * Label of a series' other listings among a title's versions; these are never offered as a choice. A series'
  * listing labelled with a quality ("4K") is: the same language, sharper, chosen with its own button.

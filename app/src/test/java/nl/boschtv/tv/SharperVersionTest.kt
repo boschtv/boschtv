@@ -3,7 +3,11 @@ package nl.boschtv.tv
 import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.Mark
 import nl.boschtv.tv.data.COPY
+import nl.boschtv.tv.data.SAME
 import nl.boschtv.tv.data.Version
+import nl.boschtv.tv.data.dubbedIn
+import nl.boschtv.tv.data.soundOf
+import nl.boschtv.tv.data.yearApart
 import nl.boschtv.tv.data.otherSounds
 import nl.boschtv.tv.core.SubtitleCheck
 import nl.boschtv.tv.core.TrackInfo
@@ -50,6 +54,30 @@ class SharperVersionTest {
         assertEquals("original", Version(4, null, "original").sound)
         assertEquals(null, Version(5, null, "4K").sound)
         assertEquals(emptyList<Int>(), otherSounds(listOf(Version(1, null, "original"), Version(2, null, "en"), Version(3, null, "4K")), 0))
+    }
+
+    /** What is heard in the version that plays, and the language a dub is in. */
+    @Test fun soundOfTheVersionThatPlays() {
+        val all = listOf(Version(1, null, "dub:fa"), Version(2, null, "4K", SAME), Version(3, null, "4K"), Version(4, null, "original"))
+        assertEquals(listOf("dub:fa", "dub:fa", null, "original", null), listOf(0, 1, 2, 3, 9).map { soundOf(all, it) })
+        assertEquals(listOf("fa", "nl", null, null), listOf("dub:fa", "dub", "original", null).map { dubbedIn(it) })
+    }
+
+    /** A subtitled and a dubbed copy that disagree by one year are one film; anything less sure stays as it is. */
+    @Test fun aSubtitledAndADubbedCopyAYearApartAreOneFilm() {
+        val sub = setOf<Mark?>(Mark.SUB); val dub = setOf<Mark?>(Mark.DUB)
+        fun pairs(vararg of: Pair<String, Set<Mark?>>) = yearApart(linkedMapOf(*of))
+        assertEquals(listOf("m:n:v for vendetta:2005" to "m:n:v for vendetta:2006"), pairs("m:n:v for vendetta:2006" to dub, "m:n:v for vendetta:2005" to sub))
+        val none = emptyList<Pair<String, String>>()
+        // Two subtitled ones, or one that says nothing: maybe a film and its remake.
+        assertEquals(none, pairs("m:n:a:2005" to sub, "m:n:a:2006" to sub))
+        assertEquals(none, pairs("m:n:a:2005" to setOf(null), "m:n:a:2006" to dub))
+        assertEquals(none, pairs("m:n:a:2005" to sub + dub, "m:n:a:2006" to dub))
+        // Further apart, three of one name, without a year, or known by number.
+        assertEquals(none, pairs("m:n:a:2005" to sub, "m:n:a:2007" to dub))
+        assertEquals(none, pairs("m:n:a:2005" to sub, "m:n:a:2006" to dub, "m:n:a:2007" to dub))
+        assertEquals(none, pairs("m:n:a:0" to sub, "m:n:a:1" to dub))
+        assertEquals(none, pairs("m:t1" to sub, "m:t2" to dub))
     }
 
     private fun t(lang: String?, name: String? = null, forced: Boolean = false) = TrackInfo(lang, name, forced)

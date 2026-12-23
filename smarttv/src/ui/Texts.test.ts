@@ -136,6 +136,8 @@ describe('names', () => {
     ], false)
     expect(names).toEqual(['4K', 'Copy 2', 'Copy 3', `${strings.en.s.version_english} \u00b7 4K`, `${strings.en.s.version_english} \u00b7 4K 2`])
     expect(versionNames([{ label: 'x' }], true)).toEqual([strings.en.s.version_regular])
+    // What the copy is says more than "Regular".
+    expect(versionNames([{ label: 'sub:fa' }, { label: 'dub:fa' }], true)).toEqual([versionLabel('sub:fa'), versionLabel('dub:fa')])
   })
 })
 

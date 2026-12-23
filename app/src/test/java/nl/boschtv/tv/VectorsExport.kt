@@ -56,8 +56,8 @@ class VectorsExport {
     private fun plain(v: Any): Any? = when (v) {
         is CleanTitle -> mapOf("name" to v.name, "year" to v.year, "dubbed" to v.dubbed, "quality" to v.quality, "mark" to v.mark)
         is CategoryInfo -> mapOf("lang" to v.lang, "genres" to v.genres, "services" to v.services, "flags" to v.flags, "label" to v.label, "labelled" to v.labelled,
-            "language" to v.language, "mark" to v.mark, "open" to v.open, "ranked" to v.ranked)
-        is ChannelGroup -> mapOf("country" to v.country, "label" to v.label, "adult" to v.adult)
+            "language" to v.language, "mark" to v.mark, "open" to v.open, "ranked" to v.ranked, "spoken" to v.spoken)
+        is ChannelGroup -> mapOf("country" to v.country, "label" to v.label, "adult" to v.adult, "radio" to v.radio)
         is ChannelLabel -> mapOf("country" to v.country, "rest" to v.rest)
         is Categories.Use -> mapOf("lang" to v.lang, "language" to v.language, "mark" to v.mark)
         is ProviderProfile -> mapOf("labelsLanguages" to v.labelsLanguages, "labelsCountries" to v.labelsCountries, "base" to v.base)

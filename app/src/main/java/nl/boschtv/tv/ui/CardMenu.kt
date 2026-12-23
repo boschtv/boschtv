@@ -32,9 +32,10 @@ object CardMenu {
 
 @Composable
 fun CardMenuHost(nav: Nav) {
+    // Outlives the menu: what is still to be done when it closes (the remote back on the tile) goes on.
+    val scope = rememberCoroutineScope()
     val s = CardMenu.shown.collectAsState().value ?: return
     val c = rememberContainer()
-    val scope = rememberCoroutineScope()
     val card = s.card
     var inList by remember(card.key) { mutableStateOf<Boolean?>(null) }
     var liked by remember(card.key) { mutableStateOf<Boolean?>(null) }
@@ -54,7 +55,8 @@ fun CardMenuHost(nav: Nav) {
         add(Line(Texts.get(R.string.like), Sym.ThumbUp, liked == true) { scope.launch { liked = if (liked == true) null else true; c.library.rate(card.key, liked) } })
         add(Line(Texts.get(R.string.dislike), Sym.ThumbDown, liked == false) { scope.launch { liked = if (liked == false) null else false; c.library.rate(card.key, liked) } })
         if (inContinue) add(Line(Texts.get(R.string.remove_from_continue), Sym.Delete) {
-            close(false); scope.launch { c.library.removeFromContinue(card.key) }
+            // The remote goes back to the tile first; Home moves it on when the tile is gone.
+            close(); c.scope.launch { c.library.removeFromContinue(card.key) }
         })
     }
     val first = remember { FocusRequester() }

@@ -70,6 +70,21 @@ export const TrackList = {
     return out
   },
 
+  /**
+   * The sound a dubbed file starts with: the track in the dub's own language ([spoken], all its spellings),
+   * else the first one the file gives no language (the dub is often the unmarked one, next to an "English"
+   * that is marked). Null: nothing to go by, the file's own default plays.
+   */
+  dub(tracks: readonly TrackInfo[], spoken: readonly string[]): number | null {
+    const own = tracks.findIndex((it) => TrackList.wanted(it, spoken))
+    if (own >= 0) return own
+    const unmarked = tracks.findIndex((it) => {
+      const c = code(it.language)
+      return c === null || c === 'und'
+    })
+    return unmarked >= 0 ? unmarked : null
+  },
+
   /** Labels that would read the same get a number: "English", "English 2". */
   distinct(labels: readonly string[]): string[] {
     const seen = new Map<string, number>()

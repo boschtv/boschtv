@@ -351,12 +351,20 @@ export class CategoryInfo {
     readonly open: boolean = false,
     /** A list in order, where titles have their place in front ("12. The Matrix"). */
     readonly ranked: boolean = false,
+    /** The language of its copies as the provider sorts them, whoever is watching: what Settings counts. */
+    readonly spoken: Language | null = null,
   ) {}
 }
 
 /** What a provider's group of channels means for us; [country] is null when only its channels can tell. */
 export class ChannelGroup {
-  constructor(readonly country: Country | null, readonly label: string, readonly adult: boolean) {}
+  constructor(
+    readonly country: Country | null,
+    readonly label: string,
+    readonly adult: boolean,
+    /** Radio stations of no country in particular: a TV has nothing to show for them, so they are left out. */
+    readonly radio: boolean = false,
+  ) {}
 }
 
 /** At least 30% of the groups say it. */
@@ -408,6 +416,7 @@ export class Use {
 }
 
 /** Never shown, whatever the language. "18+" ends in a sign, so it needs a word character after it. */
+const radioWord = new Regex(`${BS}radio${BE}`, true)
 const adultWords = new Regex(`(?i)${BS}(?:(?:adults?|xxx|porn\\w*)${BE}|18\\+(?=\\w))`)
 const rankedWords = new Regex(`${BS}(imdb|top ?\\d{2,3}|must watch|franchise)${BE}`, true)
 const titleCase = new Regex(`${BS}([A-Z])([A-Z]+)${BE}`)
@@ -443,6 +452,7 @@ export const Categories = {
       use ? use.mark : null,
       open,
       rankedWords.containsMatchIn(body),
+      adult ? null : open && Mark.of(name) !== null && profile.base !== null ? profile.base : tagged ?? named,
     )
   },
 
@@ -466,7 +476,8 @@ export const Categories = {
   /** A group of TV channels. */
   live(name: string): ChannelGroup {
     const body = Tags.strip(name)
-    return new ChannelGroup(Country.ofCategory(name), pretty(body), adultWords.containsMatchIn(body))
+    const country = Country.ofCategory(name)
+    return new ChannelGroup(country, pretty(body), adultWords.containsMatchIn(body), country === null && radioWord.containsMatchIn(body))
   },
 
   /** Where one channel comes from: its group says it, else its own label, else its brand. */

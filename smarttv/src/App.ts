@@ -312,6 +312,8 @@ export class AppContainer {
 
   /** Other languages or countries were chosen: one catalog update once the viewer is done choosing, not one per press. */
   contentChanged(): void {
+    // Closed before the update has begun: the next start does it.
+    this.scope.launch(async () => void (await this.prefs.markSyncStarted()))
     this.contentJob?.cancel()
     this.contentJob = this.scope.launch(async (s) => {
       await s.delay(4000)

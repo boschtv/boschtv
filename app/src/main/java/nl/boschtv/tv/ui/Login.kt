@@ -172,7 +172,7 @@ private fun LanguageStep(onDone: () -> Unit) {
         Text(stringResource(R.string.your_language_title), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
         fun save(new: nl.boschtv.tv.core.ContentPrefs) { scope.launch { c.prefs.saveContent(new) } }
         Text(stringResource(R.string.languages_title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 4.dp))
-        LanguageChoices(content, ::save)
+        LanguageChoices(content, emptyMap(), ::save)
         Text(stringResource(R.string.languages_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
         Text(stringResource(R.string.your_language_example), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft, modifier = Modifier.widthIn(max = 760.dp))
         Text(stringResource(R.string.countries_title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 8.dp))

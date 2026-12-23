@@ -228,10 +228,11 @@ function ContentSection(p: { setContent: (c: ContentPrefs) => void }): JSX.Eleme
   const content = useFlow(c.prefs.content)
   const { setContent } = p
   const counts = useFlow(c.prefs.countryCounts)
+  const languageCounts = useFlow(c.prefs.languageCounts)
   return (
     <>
       <Heading text={t('languages_title')} />
-      <LanguageChoices content={content} onChange={setContent} />
+      <LanguageChoices content={content} counts={languageCounts} onChange={setContent} />
       <span className={'text-bodyMedium lines ' + css.muted}>{t('languages_hint')}</span>
       <Heading text={t('countries_title')} />
       <CountryChoices content={content} counts={counts} onChange={setContent} />

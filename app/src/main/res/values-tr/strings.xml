@@ -568,9 +568,8 @@
     <string name="countries_hint">Canlı TV\'de her ülkenin bir satırı var, bu sırayla. Yalnızca spor: sadece spor kanalları.</string>
     <string name="sport_only">Yalnızca spor</string>
     <string name="add_choice">Ekle</string>
-    <string name="put_first">Başa al</string>
-    <string name="move_forward">Öne al</string>
     <string name="remove_choice">Kaldır</string>
+    <string name="other_languages">Diğer diller</string>
     <string name="more_countries">Daha fazla ülke</string>
     <string name="version_audio">Ses: %1$s</string>
     <string name="version_dubbed_in">%1$s (dublaj)</string>

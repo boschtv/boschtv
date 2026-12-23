@@ -288,6 +288,12 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         dao.hide(HiddenEntity(pid(), titleKey, System.currentTimeMillis())); changed()
     }
 
+    /** The titles taken out of "Continue watching" and not watched since. */
+    suspend fun takenOutOfContinue(): Set<String> = withContext(Dispatchers.IO) {
+        val hidden = dao.hidden(pid()).associate { it.titleKey to it.at }
+        hidden.keys - hidden.keys.flatMap { shownInContinue(dao.progressOf(pid(), it), hidden) }.map { it.titleKey }.toSet()
+    }
+
     /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
     private suspend fun shown(rows: List<ProgressEntity>): List<ProgressEntity> =
         freshInContinue(shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at }), System.currentTimeMillis())

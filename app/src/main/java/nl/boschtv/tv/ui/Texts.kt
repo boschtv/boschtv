@@ -111,7 +111,7 @@ fun Sort.title(): String = Texts.get(when (this) {
 
 /**
  * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
- * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
+ * that normally plays ("Regular" for a series, unless it is a dub or has its subtitles in the picture), copies say what they are ("English audio · 4K",
  * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
  */
 fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<String> {
@@ -119,7 +119,7 @@ fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<S
     val seen = HashMap<String, Int>()
     return all.mapIndexed { i, v ->
         val name = when {
-            i == 0 -> if (series) Texts.get(R.string.version_regular) else versionLabel(v.label)
+            i == 0 -> if (series && !v.label.startsWith("dub:") && !v.label.startsWith("sub:")) Texts.get(R.string.version_regular) else versionLabel(v.label)
             v.label != nl.boschtv.tv.data.COPY -> versionLabel(v.label)
             else -> v.desc.orEmpty().split(' ').filter { it.isNotBlank() }.joinToString(" · ", transform = ::versionLabel).ifBlank { Texts.get(R.string.version_copy, ++copies) }
         }

@@ -1,14 +1,15 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Language } from '../core/Language'
+import { ContentPrefs } from '../core/Taxonomy'
 import { Mark } from '../core/Text'
 import { Texts } from '../ui/Texts'
 import { Http } from '../kit/http'
 import { AppDatabase } from './db/AppDatabase'
 import { TitleCore, fingerprint } from './db/Entities'
 import { MemoryStorage, Prefs } from './Prefs'
-import { COPY, SAME, Version, otherSounds } from './Catalog'
-import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts } from './Sync'
+import { COPY, SAME, Version, dubbedIn, otherSounds, soundOf } from './Catalog'
+import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts, yearApart } from './Sync'
 import { Source, XtreamClient } from './xtream/Xtream'
 
 beforeAll(() => {
@@ -57,6 +58,28 @@ describe('SharperVersionTest', () => {
     expect(new Version(4, null, 'original').sound).toBe('original')
     expect(new Version(5, null, '4K').sound).toBeNull()
     expect(otherSounds([new Version(1, null, 'original'), new Version(2, null, 'en'), new Version(3, null, '4K')], 0)).toEqual([])
+  })
+
+  /** What is heard in the version that plays, and the language a dub is in. */
+  it('soundOfTheVersionThatPlays', () => {
+    const all = [new Version(1, null, 'dub:fa'), new Version(2, null, '4K', SAME), new Version(3, null, '4K'), new Version(4, null, 'original')]
+    expect([0, 1, 2, 3, 9].map((i) => soundOf(all, i))).toEqual(['dub:fa', 'dub:fa', null, 'original', null])
+    expect(['dub:fa', 'dub', 'original', null].map(dubbedIn)).toEqual(['fa', 'nl', null, null])
+  })
+
+  /** A subtitled and a dubbed copy that disagree by one year are one film; anything less sure stays as it is. */
+  it('aSubtitledAndADubbedCopyAYearApartAreOneFilm', () => {
+    const pairs = (...of: [string, ...(Mark | null)[]][]) => yearApart(new Map(of.map(([key, ...marks]) => [key, new Set(marks)] as const)))
+    expect(pairs(['m:n:v for vendetta:2006', Mark.DUB], ['m:n:v for vendetta:2005', Mark.SUB])).toEqual([['m:n:v for vendetta:2005', 'm:n:v for vendetta:2006']])
+    // Two subtitled ones, or one that says nothing: maybe a film and its remake.
+    expect(pairs(['m:n:a:2005', Mark.SUB], ['m:n:a:2006', Mark.SUB])).toEqual([])
+    expect(pairs(['m:n:a:2005', null], ['m:n:a:2006', Mark.DUB])).toEqual([])
+    expect(pairs(['m:n:a:2005', Mark.SUB, Mark.DUB], ['m:n:a:2006', Mark.DUB])).toEqual([])
+    // Further apart, three of one name, without a year, or known by number.
+    expect(pairs(['m:n:a:2005', Mark.SUB], ['m:n:a:2007', Mark.DUB])).toEqual([])
+    expect(pairs(['m:n:a:2005', Mark.SUB], ['m:n:a:2006', Mark.DUB], ['m:n:a:2007', Mark.DUB])).toEqual([])
+    expect(pairs(['m:n:a:0', Mark.SUB], ['m:n:a:1', Mark.DUB])).toEqual([])
+    expect(pairs(['m:t1', Mark.SUB], ['m:t2', Mark.DUB])).toEqual([])
   })
 })
 
@@ -248,6 +271,26 @@ describe('SyncManager', () => {
     expect((await db.channels().groups()).map((g) => g.name)).toEqual(['Zenders'])
     expect(await prefs.catalogFormat()).toBe(CATALOG_FORMAT)
     expect(await prefs.lastSyncNow()).toBeGreaterThan(0)
+  })
+
+  it('counts what the provider has per language, and shows a film whose copies disagree by a year once', async () => {
+    const { db, sync, prefs } = await setup()
+    await prefs.saveContent(new ContentPrefs([Language.PERSIAN, Language.ENGLISH], prefs.content.value.tv))
+    const none = { tmdb: '' }
+    provider({
+      vodCats: ['Irani New Movies', 'Irani Classic Movies', '2026 Movies (Sub)', '2026 Movies (Dub)', 'Turkish Movies'].map((category_name, i) => ({ category_id: String(i + 1), category_name })),
+      vod: [
+        film(1, 'V for Vendetta (2005)', '3', none), film(2, 'V for Vendetta (2006)', '4', none),
+        film(3, 'Klute (1971)', '3', none), film(4, 'Kara (2020)', '5', none), film(5, 'Kept (2020)', '4', { ...none, is_adult: '1' }),
+      ],
+    })
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    const vendetta = (await db.catalog().title('m:n:v for vendetta:2005'))!
+    expect(vendetta.alts).toMatch(/dub:fa|sub:fa/)
+    expect(await db.catalog().title('m:n:v for vendetta:2006')).toBeNull()
+    expect(await db.catalog().titleCount()).toBe(2)
+    // Turkish is counted too, though this viewer does not follow it: Settings offers what there is.
+    expect(Array.from(prefs.languageCounts.value).map(([l, n]) => l.name + n).sort()).toEqual(['PERSIAN3', 'TURKISH1'])
   })
 
   it('merges one film seen in several categories: the home language plays, English stays as a version', async () => {

@@ -126,8 +126,9 @@ fun SettingsScreen(focus: FocusRequester) {
                 }
                 Section.CONTENT -> {
                     val counts by c.prefs.countryCounts.collectAsState(emptyMap())
+                    val languageCounts by c.prefs.languageCounts.collectAsState(emptyMap())
                     Heading(stringResource(R.string.languages_title))
-                    LanguageChoices(content, ::setContent)
+                    LanguageChoices(content, languageCounts, ::setContent)
                     Text(stringResource(R.string.languages_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                     Heading(stringResource(R.string.countries_title))
                     CountryChoices(content, counts, ::setContent)

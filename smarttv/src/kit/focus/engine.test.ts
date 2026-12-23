@@ -1290,3 +1290,30 @@ describe('tiles a list only keeps ready (laidOut)', () => {
     expect(engine.active).toBeNull()
   })
 })
+
+describe('a node that only listens to keys (through)', () => {
+  /** The menu bar above a page that fills the whole screen, as Live TV does. */
+  function page(through: boolean) {
+    const bar = tile(group(engine.root, r(96, 40, 600, 96)), r(300, 40, 120, 96))
+    const keys = group(engine.root, r(0, 0, 1920, 1080))
+    keys.through = through
+    const rows = group(keys, r(0, 500, 1920, 580))
+    const first = tile(rows, r(96, 560, 300, 200))
+    engine.requestFocus(bar)
+    return { bar, first }
+  }
+
+  it('as a group it starts above the bar, so Down does not find it', () => {
+    const p = page(false)
+    expect(engine.moveFocus('down')).toBe(false)
+    expect(engine.active).toBe(p.bar)
+  })
+
+  it('looked through, Down lands on its first tile and Up goes back', () => {
+    const p = page(true)
+    expect(engine.moveFocus('down')).toBe(true)
+    expect(engine.active).toBe(p.first)
+    expect(engine.moveFocus('up')).toBe(true)
+    expect(engine.active).toBe(p.bar)
+  })
+})

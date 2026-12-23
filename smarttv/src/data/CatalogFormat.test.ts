@@ -26,7 +26,7 @@ describe('CatalogFormatTest', () => {
 const k = (v: unknown): string => (v === null || v === undefined ? 'null' : String(v))
 
 const infoText = (c: CategoryInfo): string =>
-  `CategoryInfo(lang=${k(c.lang)}, genres=${c.genres}, services=${c.services}, flags=${c.flags}, label=${c.label}, labelled=${c.labelled}, language=${k(c.language)}, mark=${k(c.mark)}, open=${c.open}, ranked=${c.ranked})`
+  `CategoryInfo(lang=${k(c.lang)}, genres=${c.genres}, services=${c.services}, flags=${c.flags}, label=${c.label}, labelled=${c.labelled}, language=${k(c.language)}, mark=${k(c.mark)}, open=${c.open}, ranked=${c.ranked}, spoken=${k(c.spoken)})`
 
 const cleanText = (name: string): string => {
   const c = Titles.clean(name)
@@ -93,7 +93,7 @@ function fingerprint(): string {
 }
 
 const FORMAT = 4
-const FINGERPRINT = '99dec7dad6dd9bb2'
+const FINGERPRINT = '9b3adc051dc5598'
 const SAMPLES: string[] = [
   "(NL) Kids",
   "4K",

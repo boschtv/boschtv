@@ -9,6 +9,7 @@
  */
 import { useRef, useState } from 'react'
 import type { Country } from '../core/Country'
+import type { Language } from '../core/Language'
 import type { ContentPrefs } from '../core/Taxonomy'
 import { Source } from '../data/xtream/Xtream'
 import { SyncRunning } from '../data/Sync'
@@ -182,8 +183,9 @@ function ProgressBar(p: { progress: number }): JSX.Element {
   )
 }
 
-/** Before the first catalog: how many channels the provider has per country is not known yet. */
+/** Before the first catalog: how much the provider has per country and language is not known yet. */
 const NO_COUNTS: Map<Country, number> = new Map()
+const NO_LANGUAGE_COUNTS: Map<Language, number> = new Map()
 
 /**
  * After the first login: the languages of films and series, and the countries of the TV channels. The first
@@ -213,7 +215,7 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         </div>
         <span className={'text-headlineMedium ' + css.text}>{t('your_language_title')}</span>
         <span className={'text-titleLarge ' + css.text + ' ' + css.languages}>{t('languages_title')}</span>
-        <LanguageChoices content={content} onChange={save} />
+        <LanguageChoices content={content} counts={NO_LANGUAGE_COUNTS} onChange={save} />
         <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('languages_hint')}</span>
         <span className={'text-bodyMedium lines ' + css.accentSoft + ' ' + css.max760}>{t('your_language_example')}</span>
         <span className={'text-titleLarge ' + css.text + ' ' + css.countries}>{t('countries_title')}</span>

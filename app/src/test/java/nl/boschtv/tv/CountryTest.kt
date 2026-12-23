@@ -30,9 +30,17 @@ class CountryTest {
         assertEquals(Country.NETHERLANDS, group("┃NL┃ SPORT"))
         assertEquals(Country.BELGIUM, group("┃BE┃ VLAAMS"))
         assertEquals(Country.NETHERLANDS, group("┃NL┃ ENGLISH PREMIER LEAGUE"))
+        // A competition says where the matches are, not who shows them; without a label in front it is all there is.
+        assertEquals(Country.NETHERLANDS, group("NL┃ KIJK SAUDI PRO LEAGUE"))
+        assertEquals(Country.NETHERLANDS, group("┃NL┃ SPANISH LA LIGA"))
+        assertEquals(group("SAUDI ARABIA"), group("SAUDI PRO LEAGUE"))
         assertEquals(Country.TURKEY, group("┃NL┃ TURKS NU TE ZIEN"))
         assertNull(group("4K Channels"))
     }
+
+    /** Radio stations without a country are no TV channels; a country's own radio group stays. */
+    @Test fun radioWithoutACountryIsLeftOut() =
+        assertEquals(listOf(true, true, false, false), listOf("RADIO", "Radio Stations", "IR | Radio", "Radiology Channel").map { Categories.live(it).radio })
 
     @Test fun readsTheLabelInFrontOfAChannel() {
         assertEquals(ChannelLabel(Country.IRAN, "GEM TV"), ChannelLabel.of("IR: GEM TV"))

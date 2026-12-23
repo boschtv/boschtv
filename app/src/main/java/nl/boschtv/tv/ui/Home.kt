@@ -56,6 +56,7 @@ import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.HomeRow
+import nl.boschtv.tv.data.withoutTaken
 import nl.boschtv.tv.data.TitleQuery
 import nl.boschtv.tv.data.inProgress
 import nl.boschtv.tv.data.kindLabel
@@ -176,6 +177,14 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
         val name = "s${c.subscription}-p${c.profiles.id()}-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
         if (rows == null) c.homeCache.load(name)?.takeIf { it.isNotEmpty() }?.let { rows = it }
+        // Taken out of "Continue watching" a moment ago: gone at once, not only when every row is made again.
+        rows?.let { have ->
+            val left = withoutTaken(have, c.library.takenOutOfContinue())
+            if (left !== have) {
+                rows = left
+                if (active && lastId[0] != null && !holds(left, lastId[0])) { delay(60); runCatching { first.requestFocus() } }
+            }
+        }
         val fromCache = !fresh && rows != null
         val built = c.recommender.home(kind, service?.bit ?: 0L, kids)
         val was = lastId[0]

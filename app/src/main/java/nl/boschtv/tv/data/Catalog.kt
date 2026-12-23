@@ -167,6 +167,19 @@ fun otherSounds(all: List<Version>, playing: Int): List<Int> {
     return all.indices.filter { it != playing && all[it].sound != null && all[it].sound != here }.distinctBy { all[it].sound }
 }
 
+/** What is heard in the [playing] version; a sharper file in exactly the language of the title's own one sounds like that. */
+fun soundOf(all: List<Version>, playing: Int): String? {
+    val v = all.getOrNull(playing) ?: return null
+    return v.sound ?: if (v.label in SHARPER && v.desc == SAME) all[0].sound else null
+}
+
+/** The language a dubbed version is spoken in ("fa"), or null when [sound] is no dub. A plain "dub" is a Dutch one. */
+fun dubbedIn(sound: String?): String? = when {
+    sound == null || !sound.startsWith("dub") -> null
+    ':' in sound -> Language.ofToken(sound.substringAfter(':'))?.iso
+    else -> Language.DUTCH.iso
+}
+
 /**
  * Label of a series' other listings among a title's versions; these are never offered as a choice. A series'
  * listing labelled with a quality ("4K") is: the same language, sharper, chosen with its own button.

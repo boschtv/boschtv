@@ -39,6 +39,15 @@ object TrackList {
         return tracks.indices.filterNot { wanted(tracks[it], preferred) }.toSet()
     }
 
+    /**
+     * The sound a dubbed file starts with: the track in the dub's own language ([spoken], all its spellings),
+     * else the first one the file gives no language (the dub is often the unmarked one, next to an "English"
+     * that is marked). Null: nothing to go by, the file's own default plays.
+     */
+    fun dub(tracks: List<TrackInfo>, spoken: List<String>): Int? =
+        tracks.indices.firstOrNull { wanted(tracks[it], spoken) }
+            ?: tracks.indices.firstOrNull { code(tracks[it].language).let { c -> c == null || c == "und" } }
+
     /** Labels that would read the same get a number: "English", "English 2". */
     fun distinct(labels: List<String>): List<String> {
         val seen = HashMap<String, Int>()

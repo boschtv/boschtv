@@ -81,6 +81,22 @@ private class Candidate(
     val score get() = listingScore(lang, labelled, dubbed, quality)
 }
 
+/**
+ * Films that are listed twice because the provider's subtitled and dubbed copies disagree by one year ("V for
+ * Vendetta" 2005 and 2006). [marks]: per key ("m:n:v for vendetta:2005") what its copies are. Only two of
+ * one name, a year apart, the one all subtitled and the other all dubbed: that is one film in two ways, while
+ * two subtitled ones may well be a film and its remake. Gives the earlier key and the later one.
+ */
+internal fun yearApart(marks: Map<String, Set<Mark?>>): List<Pair<String, String>> {
+    val byName = HashMap<String, MutableList<String>>()
+    for (key in marks.keys) if (key.startsWith("m:n:")) byName.getOrPut(key.substringBeforeLast(':')) { ArrayList(2) } += key
+    fun year(key: String) = key.substringAfterLast(':').toIntOrNull() ?: 0
+    return byName.mapNotNull { (_, keys) ->
+        val (a, b) = keys.takeIf { it.size == 2 }?.sortedBy(::year) ?: return@mapNotNull null
+        (a to b).takeIf { year(a) > 0 && year(b) == year(a) + 1 && setOf(marks[a], marks[b]) == setOf(setOf(Mark.SUB), setOf(Mark.DUB)) }
+    }
+}
+
 /** Which of a title's listings is shown and played; lowest wins. [lang]: the step in the viewer's languages. */
 internal fun listingScore(lang: Int, labelled: Boolean, dubbed: Boolean, quality: String?): Int =
     lang * 100 + (if (labelled) 0 else 50) + (if (dubbed) 10 else 0) + (if (quality != null) 4 else 0)
@@ -273,14 +289,17 @@ class SyncManager(
         val vodInfo = vodCats.associate { it.id to Categories.classify(it.name, content, profile) }
         val seriesInfo = seriesCats.associate { it.id to Categories.classify(it.name, content, profile) }
 
+        // What there is to choose from in Settings, the provider's own languages first.
+        val languages = HashMap<Language, Int>()
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known) ?: keepStored(KIND_MOVIE, stored.keys, seen)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages) ?: keepStored(KIND_MOVIE, stored.keys, seen)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known) ?: keepStored(KIND_SERIES, stored.keys, seen)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages) ?: keepStored(KIND_SERIES, stored.keys, seen)
+        if (languages.isNotEmpty()) prefs.saveLanguageCounts(languages)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen)
@@ -318,8 +337,14 @@ class SyncManager(
         }.joinToString(" · ")
     }
 
-    /** The provider's titles of one kind that the viewer wants to see; null when it gave none at all. */
-    private fun collect(src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: Map<String, String>): Collection<Candidate>? {
+    /**
+     * The provider's titles of one kind that the viewer wants to see; null when it gave none at all. [languages]
+     * counts all of them by language, also those the viewer does not follow.
+     */
+    private fun collect(
+        src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: Map<String, String>,
+        languages: MutableMap<Language, Int>,
+    ): Collection<Candidate>? {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
@@ -332,6 +357,8 @@ class SyncManager(
             val tag = Tags.of(raw)
             // "Hercai ˢᵘᵇ" among the Turkish series: watched in Persian. Only where the group carries no label itself.
             val mark = if (cat.open && profile.base != null) Mark.of(raw) else null
+            if (o.bool("is_adult")) return@forEach
+            (if (mark != null) profile.base else Tags.language(tag) ?: cat.spoken)?.takeIf { it.selectable }?.let { languages[it] = (languages[it] ?: 0) + 1 }
             val use = when {
                 mark != null && cat.mark == null -> Categories.use(Tags.language(tag) ?: cat.language, mark, content, profile)
                 cat.lang == null -> null
@@ -341,7 +368,6 @@ class SyncManager(
             } ?: return@forEach
             // "MULTI Landman" names no language of its own, even inside a Dutch category.
             val labelled = use.language != null && tag != Tags.MULTI
-            if (o.bool("is_adult")) return@forEach
             val id = (if (kind == KIND_MOVIE) o.long("stream_id") else o.long("series_id")) ?: return@forEach
             val clean = Titles.clean(raw, cat.ranked)
             val released = (o.str("releaseDate") ?: o.str("release_date") ?: o.str("year"))?.take(4)?.toIntOrNull()
@@ -382,6 +408,9 @@ class SyncManager(
             )
             val existing = out[key]
             if (existing == null) out[key] = cand else merge(existing, cand)
+        }
+        if (kind == KIND_MOVIE && profile.base != null) {
+            for ((first, second) in yearApart(out.mapValues { (_, c) -> c.copies.mapTo(hashSetOf(c.mark)) { it.mark } })) merge(out.getValue(first), out.remove(second)!!)
         }
         return out.values.takeIf { given > 0 && cats.isNotEmpty() }
     }
@@ -488,7 +517,7 @@ class SyncManager(
             val catId = o.str("category_id") ?: return@forEach
             val group = cats[catId] ?: return@forEach
             val raw = o.str("name").orEmpty()
-            if (group.adult || Titles.isDivider(raw)) return@forEach
+            if (group.adult || group.radio || Titles.isDivider(raw)) return@forEach
             val country = Categories.countryOf(group, raw, content, profile)
             counts[country] = (counts[country] ?: 0) + 1
             val wanted = content.tv(country) ?: return@forEach

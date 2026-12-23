@@ -257,7 +257,7 @@ const COPY = 'copy'
 
 /**
  * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
- * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
+ * that normally plays ("Regular" for a series, unless it is a dub or has its subtitles in the picture), copies say what they are ("English audio · 4K",
  * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
  */
 export function versionNames(all: readonly { label: string; desc?: string | null }[], series: boolean): string[] {
@@ -265,7 +265,7 @@ export function versionNames(all: readonly { label: string; desc?: string | null
   const seen = new Map<string, number>()
   return all.map((v, i) => {
     let name: string
-    if (i === 0) name = series ? t('version_regular') : versionLabel(v.label)
+    if (i === 0) name = series && !v.label.startsWith('dub:') && !v.label.startsWith('sub:') ? t('version_regular') : versionLabel(v.label)
     else if (v.label !== COPY) name = versionLabel(v.label)
     else {
       const named = (v.desc ?? '').split(' ').filter((tok) => tok.trim() !== '').map(versionLabel).join(' \u00b7 ')

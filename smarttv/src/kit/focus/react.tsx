@@ -188,6 +188,8 @@ export interface FocusGroupProps extends DivProps {
   gate?: boolean
   /** An Android window of its own (an activity): see [FocusNode.window]. [nodeRef] gets its place in the focus tree. */
   window?: boolean
+  /** Only listens to keys; for the arrows it is not there: see [FocusNode.through]. */
+  through?: boolean
   nodeRef?: (node: FocusNode | null) => void
   data?: Record<string, string | undefined>
   children?: ReactNode
@@ -199,11 +201,12 @@ export interface FocusGroupProps extends DivProps {
  * as a whole. Every scrolling list is one too (a LazyRow or LazyColumn is a focus group in Compose).
  */
 export function FocusGroup(props: FocusGroupProps): JSX.Element {
-  const { focus, gate, window, nodeRef, children, elementRef, data, ...rest } = props
+  const { focus, gate, window, through, nodeRef, children, elementRef, data, ...rest } = props
   const merged: FocusProps | undefined =
     gate === undefined ? focus : { ...focus, enter: (d) => (gate ? focus?.enter?.(d) : Cancel) }
   const node = useFocusNode(true, merged)
   node.window = window === true
+  node.through = through === true
   const nodeRefLatest = useRef(nodeRef)
   nodeRefLatest.current = nodeRef
   useLayoutEffect(() => {

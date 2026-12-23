@@ -58,6 +58,32 @@ export interface SyncResult {
   readonly error: unknown | null
 }
 
+/**
+ * Films that are listed twice because the provider's subtitled and dubbed copies disagree by one year ("V for
+ * Vendetta" 2005 and 2006). [marks]: per key ("m:n:v for vendetta:2005") what its copies are. Only two of
+ * one name, a year apart, the one all subtitled and the other all dubbed: that is one film in two ways, while
+ * two subtitled ones may well be a film and its remake. Gives the earlier key and the later one.
+ */
+export function yearApart(marks: ReadonlyMap<string, ReadonlySet<Mark | null>>): [string, string][] {
+  const byName = new Map<string, string[]>()
+  marks.forEach((_of, key) => {
+    if (key.indexOf('m:n:') !== 0) return
+    const name = key.slice(0, key.lastIndexOf(':'))
+    const keys = byName.get(name)
+    if (keys) keys.push(key)
+    else byName.set(name, [key])
+  })
+  const year = (key: string): number => toIntOrNull(key.slice(key.lastIndexOf(':') + 1)) ?? 0
+  const all = (key: string, mark: Mark): boolean => (marks.get(key) as ReadonlySet<Mark | null>).size === 1 && (marks.get(key) as ReadonlySet<Mark | null>).has(mark)
+  const out: [string, string][] = []
+  byName.forEach((keys) => {
+    if (keys.length !== 2) return
+    const [a, b] = sortedBy(keys, year) as [string, string]
+    if (year(a) > 0 && year(b) === year(a) + 1 && ((all(a, Mark.SUB) && all(b, Mark.DUB)) || (all(a, Mark.DUB) && all(b, Mark.SUB)))) out.push([a, b])
+  })
+  return out
+}
+
 /** A film/series while it is being merged across provider categories. */
 class Candidate {
   /** The title's other listings, with what they are; turned into its versions once every listing has been seen. */
@@ -385,14 +411,17 @@ export class SyncManager {
     const seriesInfo = new Map<string, CategoryInfo>()
     seriesCats.forEach((c) => seriesInfo.set(c.id, Categories.classify(c.name, content, profile)))
 
+    // What there is to choose from in Settings, the provider's own languages first.
+    const languages = new Map<Language, number>()
     this.step(0.12, t('step_movies'))
-    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known)) ?? this.keepStored(KIND_MOVIE, stored, seen)
+    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages)) ?? this.keepStored(KIND_MOVIE, stored, seen)
     await this.complete(movies, KIND_MOVIE)
     this.step(0.5, t('step_save_movies'))
     changed += await this.store(movies, gen, stored, seen)
 
     this.step(0.55, t('step_series'))
-    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known)) ?? this.keepStored(KIND_SERIES, stored, seen)
+    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages)) ?? this.keepStored(KIND_SERIES, stored, seen)
+    if (languages.size > 0) await this.prefs.saveLanguageCounts(languages)
     await this.complete(series, KIND_SERIES)
     this.step(0.82, t('step_save_series'))
     changed += await this.store(series, gen, stored, seen)
@@ -446,9 +475,13 @@ export class SyncManager {
     return out.join(' · ')
   }
 
-  /** The provider's titles of one kind that the viewer wants to see; null when it gave none at all. */
+  /**
+   * The provider's titles of one kind that the viewer wants to see; null when it gave none at all. [languages]
+   * counts all of them by language, also those the viewer does not follow.
+   */
   private async collect(
     src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: ReadonlyMap<string, string>,
+    languages: Map<Language, number>,
   ): Promise<Candidate[] | null> {
     const out = new Map<string, Candidate>()
     const topCounters = new Map<string, number>()
@@ -466,6 +499,9 @@ export class SyncManager {
       const said = Tags.language(tag)
       // "Hercai ˢᵘᵇ" among the Turkish series: watched in Persian. Only where the group carries no label itself.
       const mark = cat.open && profile.base !== null ? Mark.of(raw) : null
+      if (o.bool('is_adult')) return
+      const spoken = mark !== null ? profile.base : said ?? cat.spoken
+      if (spoken !== null && spoken.selectable) languages.set(spoken, (languages.get(spoken) ?? 0) + 1)
       let use: Use | null
       if (mark !== null && cat.mark === null) use = Categories.use(said ?? cat.language, mark, content, profile)
       else if (cat.lang === null) use = null
@@ -475,7 +511,6 @@ export class SyncManager {
       if (use === null) return
       // "MULTI Landman" names no language of its own, even inside a Dutch category.
       const labelled = use.language !== null && tag !== Tags.MULTI
-      if (o.bool('is_adult')) return
       const id = kind === KIND_MOVIE ? o.long('stream_id') : o.long('series_id')
       if (id === null) return
       const clean = Titles.clean(raw, cat.ranked)
@@ -527,6 +562,14 @@ export class SyncManager {
       if (!existing) out.set(key, cand)
       else this.merge(existing, cand)
     })
+    if (kind === KIND_MOVIE && profile.base !== null) {
+      const marks = new Map<string, Set<Mark | null>>()
+      out.forEach((c, key) => marks.set(key, new Set([c.mark, ...c.copies.map((it) => it.mark)])))
+      for (const [first, second] of yearApart(marks)) {
+        this.merge(out.get(first) as Candidate, out.get(second) as Candidate)
+        out.delete(second)
+      }
+    }
     return given > 0 && cats.size > 0 ? Array.from(out.values()) : null
   }
 
@@ -667,7 +710,7 @@ export class SyncManager {
       const group = cats.get(catId)
       if (!group) return
       const raw = o.str('name') ?? ''
-      if (group.adult || Titles.isDivider(raw)) return
+      if (group.adult || group.radio || Titles.isDivider(raw)) return
       const country = Categories.countryOf(group, raw, content, profile)
       counts.set(country, (counts.get(country) ?? 0) + 1)
       const wanted = content.tvOf(country)

@@ -467,3 +467,74 @@ test('rows built again draw their new cards; a row that comes back slid along la
   await page.waitForTimeout(800)
   expect(await focusedKey(page)).toBe(keys[2])
 })
+
+test('Live TV from the bar: Down lands on the first tile, and so does the wheel', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-HOME')
+  for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'tab-LIVE'; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(150)
+  }
+  expect(await focusedTestId(page)).toBe('tab-LIVE')
+  await page.keyboard.press('Enter')
+  const live = page.locator('[data-testid="live-home"]')
+  await expect(live.locator('[data-row]').first()).toBeVisible({ timeout: 60_000 })
+  await page.waitForTimeout(1000)
+  const inLive = () => focused(page).evaluate((el) => el.closest('[data-testid="live-home"]') !== null)
+  const row = () => focused(page).evaluate((el) => el.closest('[data-row]')?.getAttribute('data-row') ?? null)
+  if (await inLive()) await page.keyboard.press('ArrowUp')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-LIVE')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(inLive).toBe(true)
+  const first = await row()
+  expect(first).toBe(await live.locator('[data-row]').first().getAttribute('data-row'))
+
+  await page.mouse.move(900, 800)
+  await page.mouse.move(960, 840, { steps: 5 })
+  await page.waitForTimeout(300)
+  const before = await row()
+  await page.mouse.wheel(0, 120)
+  await expect.poll(row).not.toBe(before)
+  expect(await inLive()).toBe(true)
+  // The match scoreboard is asked from the browser too, which a desktop browser blocks (CORS).
+  expect(errors.filter((e) => e.indexOf('CORS policy') < 0)).toEqual([])
+})
+
+test('Remove from Continue watching: the title is gone at once, and still gone after a restart', async ({ page }) => {
+  test.setTimeout(90_000)
+  // A film half watched (Home.bench.tsx), then the app itself.
+  await page.goto('/#bench/home-series')
+  const tiles = page.locator('[data-row="continue"] [data-key]')
+  await expect(tiles.first()).toBeVisible({ timeout: 30_000 })
+  await page.goto('about:blank')
+  await openMain(page)
+  await expect(tiles.first()).toBeVisible({ timeout: 30_000 })
+  const count = await tiles.count()
+  const key = await tiles.first().getAttribute('data-key')
+  for (let i = 0; i < 6 && (await focusedKey(page)) !== key; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(250)
+  }
+  expect(await focusedKey(page)).toBe(key)
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await expect(page.getByTestId('card-menu-0')).toHaveAttribute('data-focused', '')
+  for (let i = 0; i < 12 && !/Remove from Continue watching/.test(await focused(page).innerText()); i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(120)
+  }
+  await expect(focused(page)).toContainText('Remove from Continue watching')
+  await page.keyboard.press('Enter')
+  await expect(tiles).toHaveCount(count - 1, { timeout: 3000 })
+  await expect(focused(page)).toHaveCount(1)
+
+  // What was done is written down 3 s later (Store.ts), or when the app is left, which a page torn away is not.
+  await page.waitForTimeout(4000)
+  await page.goto('about:blank')
+  await openMain(page)
+  await page.waitForTimeout(2000)
+  await expect(tiles).toHaveCount(count - 1)
+})

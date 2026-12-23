@@ -101,6 +101,8 @@ function createWindow() {
       nodeIntegration: false,
       // A film keeps playing at full speed in a window behind others.
       backgroundThrottling: false,
+      // The sound tracks inside a file, to choose from: Chromium has them, but only gives them when asked.
+      enableBlinkFeatures: 'AudioVideoTracks',
     },
   })
   // The app has one page: links that would leave it open in the browser instead.

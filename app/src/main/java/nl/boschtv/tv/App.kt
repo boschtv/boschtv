@@ -181,6 +181,8 @@ class AppContainer(private val app: Application) {
 
     /** Other languages or countries were chosen: one catalog update once the viewer is done choosing, not one per press. */
     fun contentChanged() {
+        // Closed before the update has begun: the next start does it.
+        scope.launch { prefs.markSyncStarted() }
         contentJob?.cancel()
         contentJob = scope.launch {
             delay(4000)

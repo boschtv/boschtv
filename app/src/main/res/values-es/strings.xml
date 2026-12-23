@@ -568,9 +568,8 @@
     <string name="countries_hint">La TV en directo tiene una fila por país, en este orden. Solo deporte: únicamente los canales de deporte.</string>
     <string name="sport_only">Solo deporte</string>
     <string name="add_choice">Añadir</string>
-    <string name="put_first">Poner primero</string>
-    <string name="move_forward">Adelantar</string>
     <string name="remove_choice">Quitar</string>
+    <string name="other_languages">Más idiomas</string>
     <string name="more_countries">Más países</string>
     <string name="version_audio">Audio: %1$s</string>
     <string name="version_dubbed_in">%1$s (doblado)</string>

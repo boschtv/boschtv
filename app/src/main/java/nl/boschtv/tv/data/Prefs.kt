@@ -71,6 +71,8 @@ class Prefs(private val context: Context) {
         val TV_COUNTRIES = stringPreferencesKey("tv_countries")
         /** How many channels this provider has per country: "IR=243,NL=203". */
         val COUNTRY_COUNTS = stringPreferencesKey("country_counts")
+        /** How many films and series this provider has per language: "PERSIAN=14200,ENGLISH=80". */
+        val LANGUAGE_COUNTS = stringPreferencesKey("language_counts")
         val SERVER_ZONE = stringPreferencesKey("server_zone")
         val PREVIEWS = booleanPreferencesKey("previews")
         val PREVIEW_SOUND = booleanPreferencesKey("preview_sound")
@@ -81,7 +83,7 @@ class Prefs(private val context: Context) {
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
         /** Everything learned about one provider: forgotten when another subscription takes over. */
-        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, LAST_FREE_GUIDE, SYNC_REPORT, COUNTRY_COUNTS, LAST_CHANNEL, LAST_GROUP)
+        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, LAST_FREE_GUIDE, SYNC_REPORT, COUNTRY_COUNTS, LANGUAGE_COUNTS, LAST_CHANNEL, LAST_GROUP)
     }
 
     /** The profile that is watching; null before one was ever chosen. */
@@ -141,15 +143,20 @@ class Prefs(private val context: Context) {
     }
 
     /** How many channels the provider has per country, most first; empty before the first catalog update. */
-    val countryCounts: Flow<Map<Country, Int>> = context.store.data.map { p ->
-        p[K.COUNTRY_COUNTS].orEmpty().split(',').mapNotNull { part ->
-            val (code, n) = part.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
-            (Country.stored(code) ?: return@mapNotNull null) to (n.toIntOrNull() ?: return@mapNotNull null)
-        }.toMap()
-    }.distinctUntilChanged()
-    suspend fun saveCountryCounts(counts: Map<Country, Int>) = context.store.edit {
-        it[K.COUNTRY_COUNTS] = counts.entries.sortedByDescending { c -> c.value }.joinToString(",") { (c, n) -> "${c.code}=$n" }
-    }
+    val countryCounts: Flow<Map<Country, Int>> = context.store.data.map { counts(it[K.COUNTRY_COUNTS], Country::stored) }.distinctUntilChanged()
+    suspend fun saveCountryCounts(counts: Map<Country, Int>) = context.store.edit { it[K.COUNTRY_COUNTS] = counted(counts) { c -> c.code } }
+
+    /** How many films and series the provider has per language, most first; empty before the first catalog update. */
+    val languageCounts: Flow<Map<Language, Int>> = context.store.data.map { counts(it[K.LANGUAGE_COUNTS], Language::named) }.distinctUntilChanged()
+    suspend fun saveLanguageCounts(counts: Map<Language, Int>) = context.store.edit { it[K.LANGUAGE_COUNTS] = counted(counts) { l -> l.name } }
+
+    /** "IR=243,NL=203", as [counted] writes it. */
+    private fun <T> counts(text: String?, of: (String) -> T?): Map<T, Int> = text.orEmpty().split(',').mapNotNull { part ->
+        val (code, n) = part.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+        (of(code) ?: return@mapNotNull null) to (n.toIntOrNull() ?: return@mapNotNull null)
+    }.toMap()
+    private fun <T> counted(counts: Map<T, Int>, code: (T) -> String): String =
+        counts.entries.sortedByDescending { it.value }.joinToString(",") { (it, n) -> "${code(it)}=$n" }
 
     val lastSync: Flow<Long> = context.store.data.map { it[K.LAST_SYNC] ?: 0L }.distinctUntilChanged()
 

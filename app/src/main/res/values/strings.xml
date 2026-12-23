@@ -569,9 +569,8 @@
     <string name="countries_hint">Live TV has a row for each country, in this order. Sport only: just its sport channels.</string>
     <string name="sport_only">Sport only</string>
     <string name="add_choice">Add</string>
-    <string name="put_first">Put first</string>
-    <string name="move_forward">Move forward</string>
     <string name="remove_choice">Remove</string>
+    <string name="other_languages">More languages</string>
     <string name="more_countries">More countries</string>
     <string name="version_audio">%1$s audio</string>
     <string name="version_dubbed_in">%1$s (dubbed)</string>

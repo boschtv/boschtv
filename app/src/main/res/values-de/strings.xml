@@ -568,9 +568,8 @@
     <string name="countries_hint">Live-TV hat eine Reihe pro Land, in dieser Reihenfolge. Nur Sport: nur die Sportsender.</string>
     <string name="sport_only">Nur Sport</string>
     <string name="add_choice">Hinzufügen</string>
-    <string name="put_first">An den Anfang</string>
-    <string name="move_forward">Nach vorne</string>
     <string name="remove_choice">Entfernen</string>
+    <string name="other_languages">Weitere Sprachen</string>
     <string name="more_countries">Weitere Länder</string>
     <string name="version_audio">Ton: %1$s</string>
     <string name="version_dubbed_in">%1$s (synchronisiert)</string>

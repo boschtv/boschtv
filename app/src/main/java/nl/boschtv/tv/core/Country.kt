@@ -154,9 +154,14 @@ enum class Country(
         fun stored(code: String): Country? = byKey[code]
 
         /** The country named first in a text, and the longer name when two start there ("Latin America"). */
-        fun ofWords(text: String): Country? = entries
+        fun ofWords(text: String): Country? = naming(text)?.first
+
+        private fun naming(text: String): Pair<Country, IntRange>? = entries
             .mapNotNull { c -> c.words.find(text)?.let { c to it.range } }
-            .minWithOrNull(compareBy({ it.second.first }, { -it.second.last }))?.first
+            .minWithOrNull(compareBy({ it.second.first }, { -it.second.last }))
+
+        /** What follows a country that only names a competition: "Saudi PRO LEAGUE", "Spanish LA LIGA". */
+        private val competition = Regex("""^[^A-Za-z0-9]*(?:[A-Za-z0-9]+[^A-Za-z0-9]+){0,2}?(?:league|liga|ligue|lig|cup|championship|premiership|bundesliga|eredivisie|serie [ab])(?![A-Za-z0-9])""", RegexOption.IGNORE_CASE)
 
         /** The country a language comes from first. */
         fun of(l: Language): Country? = entries.firstOrNull { it.language == l } ?: entries.firstOrNull { l in it.others }
@@ -174,14 +179,17 @@ enum class Country(
         /**
          * The country of a group of channels, or null when its name does not say. Its label counts first,
          * but a country named behind it wins when they do not speak the same: "┃NL┃ TURKS NU TE ZIEN" and
-         * "UK India" are Turkish and Indian channels, "┃NL┃ ENGLISH PREMIER LEAGUE" stays Dutch.
+         * "UK India" are Turkish and Indian channels, "┃NL┃ ENGLISH PREMIER LEAGUE" and
+         * "NL┃ KIJK SAUDI PRO LEAGUE" stay Dutch.
          */
         fun ofCategory(name: String): Country? {
             val label = ChannelLabel.of(Tags.strip(name))
             val home = ofTag(Tags.of(name)) ?: label.country
-            val named = ofWords(if (label.country != null) label.rest else Tags.strip(name))
+            val text = if (label.country != null) label.rest else Tags.strip(name)
+            val (named, at) = naming(text) ?: return home
             if (home == null) return named
-            return if (named == null || named == INTERNATIONAL || named.language == Language.ENGLISH || home.speaks(named.language)) home else named
+            if (named == INTERNATIONAL || named.language == Language.ENGLISH || home.speaks(named.language)) return home
+            return if (competition.containsMatchIn(text.substring(at.last + 1))) home else named
         }
 
         /** The country only its channels' names give away: "beIN Sports 1", "MBC Drama". */

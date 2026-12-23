@@ -767,7 +767,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
 
   // No background of its own: the app's one is underneath (each full-screen layer is a cost on a TV).
   return (
-    <FocusGroup className={css.screen} focus={keys} data={{ 'data-testid': 'live-home' }}>
+    <FocusGroup className={css.screen} focus={keys} through data={{ 'data-testid': 'live-home' }}>
       <LocalMatches.Provider value={sport}>
         <LocalRepeats.Provider value={repeats}>
           <LiveHero focused={focused} fallback={rows?.[0]?.items[0] ?? null} playing={playing} compact={deep} bind={bind} />

@@ -198,6 +198,11 @@ export class Country extends KEnum<CountryName> {
 
   /** The country named first in a text, and the longer name when two start there ("Latin America"). */
   static ofWords(text: string): Country | null {
+    return Country.naming(text)?.country ?? null
+  }
+
+  /** The same, with where its name ends in the text. */
+  private static naming(text: string): { country: Country; last: number } | null {
     let best: Country | null = null
     let start = 0
     let last = 0
@@ -210,7 +215,7 @@ export class Country extends KEnum<CountryName> {
         last = m.last
       }
     }
-    return best
+    return best === null ? null : { country: best, last }
   }
 
   /** The country a language comes from first. */
@@ -235,15 +240,20 @@ export class Country extends KEnum<CountryName> {
   /**
    * The country of a group of channels, or null when its name does not say. Its label counts first,
    * but a country named behind it wins when they do not speak the same: "┃NL┃ TURKS NU TE ZIEN" and
-   * "UK India" are Turkish and Indian channels, "┃NL┃ ENGLISH PREMIER LEAGUE" stays Dutch.
+   * "UK India" are Turkish and Indian channels, "┃NL┃ ENGLISH PREMIER LEAGUE" and
+   * "NL┃ KIJK SAUDI PRO LEAGUE" stay Dutch.
    */
   static ofCategory(name: string): Country | null {
     const stripped = Tags.strip(name)
     const label = ChannelLabel.of(stripped)
     const home = Country.ofTag(Tags.of(name)) ?? label.country
-    const named = Country.ofWords(label.country !== null ? label.rest : stripped)
+    const text = label.country !== null ? label.rest : stripped
+    const found = Country.naming(text)
+    if (found === null) return home
+    const named = found.country
     if (home === null) return named
-    return named === null || named === Country.INTERNATIONAL || named.language === Language.ENGLISH || home.speaks(named.language) ? home : named
+    if (named === Country.INTERNATIONAL || named.language === Language.ENGLISH || home.speaks(named.language)) return home
+    return competition.containsMatchIn(text.slice(found.last + 1)) ? home : named
   }
 
   /** The country only its channels' names give away: "beIN Sports 1", "MBC Drama". */
@@ -251,6 +261,9 @@ export class Country extends KEnum<CountryName> {
     return arabBrands.containsMatchIn(name) ? Country.ARAB_WORLD : null
   }
 }
+
+/** What follows a country that only names a competition: "Saudi PRO LEAGUE", "Spanish LA LIGA". */
+const competition = new Regex('^[^A-Za-z0-9]*(?:[A-Za-z0-9]+[^A-Za-z0-9]+){0,2}?(?:league|liga|ligue|lig|cup|championship|premiership|bundesliga|eredivisie|serie [ab])(?![A-Za-z0-9])', true)
 
 /** The first look at a name whose category says nothing: channels only the Arab world has. */
 const arabBrands = new Regex(`${BS}(?:bein|osn|mbc|rotana|alwan|shahid|wayyak|thmanyah|starzplay|al ?jazeera)${BE}`, true)

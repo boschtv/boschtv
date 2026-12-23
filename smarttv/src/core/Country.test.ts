@@ -22,8 +22,17 @@ describe('CountryTest', () => {
     expect(group('┃NL┃ SPORT')).toBe(Country.NETHERLANDS)
     expect(group('┃BE┃ VLAAMS')).toBe(Country.BELGIUM)
     expect(group('┃NL┃ ENGLISH PREMIER LEAGUE')).toBe(Country.NETHERLANDS)
+    // A competition says where the matches are, not who shows them; without a label in front it is all there is.
+    expect(group('NL┃ KIJK SAUDI PRO LEAGUE')).toBe(Country.NETHERLANDS)
+    expect(group('┃NL┃ SPANISH LA LIGA')).toBe(Country.NETHERLANDS)
+    expect(group('SAUDI PRO LEAGUE')).toBe(Country.ofCategory('SAUDI ARABIA'))
     expect(group('┃NL┃ TURKS NU TE ZIEN')).toBe(Country.TURKEY)
     expect(group('4K Channels')).toBeNull()
+  })
+
+  /** Radio stations without a country are no TV channels; a country's own radio group stays. */
+  it('radioWithoutACountryIsLeftOut', () => {
+    expect(['RADIO', 'Radio Stations', 'IR | Radio', 'Radiology Channel'].map((n) => Categories.live(n).radio)).toEqual([true, true, false, false])
   })
 
   it('readsTheLabelInFrontOfAChannel', () => {
