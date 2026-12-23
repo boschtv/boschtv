@@ -1,3 +1,4 @@
+import { FileInfo } from '../core/FileInfo'
 import { Country } from '../core/Country'
 import { Language } from '../core/Language'
 import { describe, expect, it } from 'vitest'
@@ -135,7 +136,16 @@ describe('names', () => {
       { label: 'en' }, { label: '4K', desc: 'same' }, { label: 'copy', desc: '' }, { label: 'copy', desc: '' }, { label: 'copy', desc: 'en Dolby Vision' },
       { label: 'copy', desc: 'en Dolby Vision' }, { label: 'copy', desc: 'multi' },
     ]
-    expect(versionNames(all, [0, 1, 2, 3, 4, 5])).toEqual(['Regular', '4K', 'Copy 2', 'Copy 3', 'Dolby Vision', 'Dolby Vision 2'])
+    expect(versionNames(all, [0, 1, 2, 3, 4, 5])).toEqual(['Regular', '4K', 'Other copy', 'Other copy 2', 'Dolby Vision', 'Dolby Vision 2'])
+    // Nothing the provider says tells them apart: their files do.
+    const files = [new FileInfo(1920, 800, 'H.264', null, 4500), null, new FileInfo(1280, 720, 'H.264', null, 1300), new FileInfo(1280, 720, 'H.264', null, 0)]
+    const file = (i: number) => files[i] ?? null
+    expect(versionNames(all, [0, 1, 2], file)).toEqual(['1080p', '4K', '720p'])
+    expect(versionNames(all, [0, 2, 3], file)).toEqual(['1080p', '720p \u00b7 1.3 Mbps', '720p'])
+    expect(versionNames(all, [2, 3], () => files[3]!)).toEqual(['720p', '720p 2'])
+    expect(versionNames(all, [0, 2], (i) => (i === 0 ? null : file(i)))).toEqual(['Regular', '720p'])
+    // Alone there is nothing to tell apart.
+    expect(versionNames(all, [0, 1], file)).toEqual(['Regular', '4K'])
     // Beside one with several languages, the others say theirs.
     expect(versionNames(all, [0, 4, 6])).toEqual(['Regular', 'English \u00b7 Dolby Vision', 'Several languages'])
     // The sound stands under Audio already: a dub is not named again. Subtitles in the picture only when they differ.

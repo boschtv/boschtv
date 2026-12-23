@@ -157,10 +157,14 @@ data class Version(val streamId: Long, val container: String?, val label: String
     }
 }
 
-/** What is heard in the [playing] version; a sharper file in exactly the language of the title's own one sounds like that. */
+/**
+ * What is heard in the [playing] version. A sharper file in exactly the language of the title's own one sounds like
+ * that, and so does a copy that is the same one elsewhere (see [Version.desc]).
+ */
 fun soundOf(all: List<Version>, playing: Int): String? {
     val v = all.getOrNull(playing) ?: return null
-    return v.sound ?: if (v.label in SHARPER && v.desc == SAME) all[0].sound else null
+    val same = if (v.label == COPY) v.desc.isNullOrEmpty() || v.desc in SHARPER else v.label in SHARPER && v.desc == SAME
+    return v.sound ?: if (same) all[0].sound else null
 }
 
 /** The language a dubbed version is spoken in ("fa"), or null when [sound] is no dub. A plain "dub" is a Dutch one. */

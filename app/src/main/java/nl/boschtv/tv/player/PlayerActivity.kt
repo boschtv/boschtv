@@ -514,6 +514,10 @@ class PlayerActivity : ComponentActivity() {
      * a series ([fileFor]: the episode it was asked for). Asked from the provider once the list is shown.
      */
     private val files = HashMap<Long, nl.boschtv.tv.core.FileInfo>()
+    /** The versions that played, as the player saw them: right, where the provider's word may be missing or off. */
+    private val played = HashMap<Long, nl.boschtv.tv.core.FileInfo>()
+    /** The version in the player: a newly chosen one only counts once its own file is started. */
+    private var inFile: Long? = null
     private var fileFor: String? = null
     private var filesJob: kotlinx.coroutines.Job? = null
 
@@ -521,7 +525,7 @@ class PlayerActivity : ComponentActivity() {
     private fun askFiles(t: TitleEntity, all: List<nl.boschtv.tv.data.Version>) {
         val forWhat = if (t.kind == KIND_MOVIE) t.key else episode?.id ?: return
         if (forWhat == fileFor) return
-        fileFor = forWhat; files.clear(); filesJob?.cancel()
+        fileFor = forWhat; files.clear(); played.clear(); filesJob?.cancel()
         filesJob = lifecycleScope.launch {
             if (t.kind == KIND_MOVIE) all.forEach { v -> c.catalog.movieFile(v.streamId)?.let { files[v.streamId] = it } }
             else {
@@ -563,15 +567,14 @@ class PlayerActivity : ComponentActivity() {
         picture = pic
         // Copies without subtitles in the picture may have some of their own.
         val clean = pic.without.filter { it in split.versions }
-        val names = pic.alike.zip(nl.boschtv.tv.ui.versionNames(all, pic.alike)).toMap() + clean.zip(nl.boschtv.tv.ui.versionNames(all, clean))
-        // The playing one as the player sees it; the others as the provider says.
+        // The ones that played as the player saw them; the others as the provider says.
         val playing = playingListing(t)
-        val seen = player.videoFormat?.takeIf { it.width > 0 }
-        val lines = all.mapIndexed { i, v ->
-            val id = v.streamId
-            val f = if (id == playing && seen != null) nl.boschtv.tv.core.FileInfo.of(seen, files[id]?.kbps ?: 0) else files[id]
-            fileLine(names[i].orEmpty(), f)
-        }
+        if (own && inFile == playing) player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSelected(it) }.map { g.getTrackFormat(it) } }
+            .firstOrNull { it.width > 0 }?.let { played[playing] = nl.boschtv.tv.core.FileInfo.of(it, 0) }
+        val file = { i: Int -> all[i].streamId.let { id -> played[id]?.copy(kbps = files[id]?.kbps ?: 0) ?: files[id] } }
+        val names = pic.alike.zip(nl.boschtv.tv.ui.versionNames(all, pic.alike, file)).toMap() + clean.zip(nl.boschtv.tv.ui.versionNames(all, clean, file))
+        val lines = all.indices.map { i -> fileLine(names[i].orEmpty(), file(i)) }
         choices = if (t.kind == KIND_MOVIE) all.mapIndexed { i, v ->
             TrackOption(names[i].orEmpty(), v.streamId == streamId, detail = lines[i], select = {
                 if (!moving) move = null
@@ -1186,7 +1189,7 @@ class PlayerActivity : ComponentActivity() {
     private fun start(url: String, positionMs: Long) {
         retries = 0; ui.error = null; settled = false
         gapChecked = false; fileGen++; dropOnline(); ui.onlineResults = null
-        inPlayer = episode
+        inPlayer = episode; inFile = title?.let(::playingListing)
         // Films play in their original sound (Playback), a dubbed version in its own language; the sound chosen in the panel first.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages(*((wantAudio ?: keptSound())?.let { codes(it) } ?: emptyArray()), *codes(nl.boschtv.tv.data.dubbedIn(playingSound()) ?: "en")).build()
@@ -1345,7 +1348,7 @@ class PlayerActivity : ComponentActivity() {
         fun isDub(info: nl.boschtv.tv.core.TrackInfo, only: Boolean) =
             dub != null && (only || (nl.boschtv.tv.core.SubtitleCheck.norm(info.language) ?: dub.takeIf { info.name == null }) == dub)
         val said = nl.boschtv.tv.data.spokenIn(heard)
-        fun unnamed(info: nl.boschtv.tv.core.TrackInfo, only: Boolean) = (heard == "original" || said != null) && only && info.language == null && info.name == null
+        fun unnamed(info: nl.boschtv.tv.core.TrackInfo, only: Boolean) = only && info.language == null && info.name == null
         // "English (original)": the sound it was made with, not someone talking about it or describing it.
         fun isOriginal(info: nl.boschtv.tv.core.TrackInfo) = original != null && nl.boschtv.tv.core.SubtitleCheck.norm(info.language) == original &&
             !info.hearingImpaired && !nl.boschtv.tv.core.TrackList.spokenOver(info.name)
