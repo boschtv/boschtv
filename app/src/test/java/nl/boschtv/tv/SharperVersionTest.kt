@@ -7,6 +7,7 @@ import nl.boschtv.tv.data.SAME
 import nl.boschtv.tv.data.Version
 import nl.boschtv.tv.data.dubbedIn
 import nl.boschtv.tv.data.soundOf
+import nl.boschtv.tv.data.versionParts
 import nl.boschtv.tv.data.yearApart
 import nl.boschtv.tv.core.SubtitleCheck
 import nl.boschtv.tv.core.TrackInfo
@@ -29,6 +30,17 @@ class SharperVersionTest {
     @Test fun aMultiOrOtherLanguage4kIsNotMarked() {
         val out = filmAlts(main, listOf(Listing(2, Language.DUTCH, false, "4K"), Listing(5, Language.FLEMISH, true, "Dolby Vision")), 4)
         assertEquals(listOf("2;;4K", "5;;Dolby Vision"), out)
+    }
+
+    /** "MULTI" is what the provider says a file is: those copies say so, a plain one is never a guess. */
+    @Test fun multiCopiesAreNamedAsTheProviderDoes() {
+        val multi = Listing(2, Language.DUTCH, false, null, multi = true)
+        assertEquals(listOf("2;;copy;multi", "3;;4K;multi", "4;;copy;multi HEVC", "5;;copy;"),
+            filmAlts(main, listOf(multi, multi.copy(id = 3, quality = "4K"), multi.copy(id = 4, quality = "HEVC"), Listing(5, Language.DUTCH, false, null)), 4))
+        // Beside a MULTI that plays there is nothing special about another one.
+        assertEquals(listOf("3;;4K"), filmAlts(multi, listOf(multi.copy(id = 3, quality = "4K")), 4))
+        val all = listOf(Version(1, null, "original"), Version(3, null, "4K", "multi"), Version(2, null, COPY, "multi"), Version(4, null, COPY, "multi HEVC"))
+        assertEquals(listOf("multi" to "4K", "multi" to "", "multi" to "HEVC"), listOf(1, 2, 3).map { versionParts(all, it) })
     }
 
     @Test fun nothingIsMarkedWhenThePlayingListingNamesNoLanguage() {

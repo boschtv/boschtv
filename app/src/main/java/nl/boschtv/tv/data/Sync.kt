@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 4L
+const val CATALOG_FORMAT = 5L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -72,6 +72,8 @@ private class Candidate(
     var exact: Language = Language.DUTCH,
     /** The provider's own subtitles or sound on this copy, in [exact]. */
     var mark: Mark? = null,
+    /** The provider says it carries several languages ("MULTI Landman", or a group of that name). */
+    var multi: Boolean = false,
 ) {
     /** The title's other listings, with what they are; turned into its versions once every listing has been seen. */
     val copies = ArrayList<Listing>()
@@ -104,11 +106,11 @@ internal fun listingScore(lang: Int, labelled: Boolean, dubbed: Boolean, quality
 /**
  * One listing of a title: [language] exactly, [quality] null for plain, [mark] the provider's own subtitles
  * or sound in that language, [dubbed] a copy that calls itself dubbed in Dutch, [lang] the step in the
- * viewer's languages, [container] a film's file type.
+ * viewer's languages, [container] a film's file type, [multi] a copy the provider marks "MULTI".
  */
 internal data class Listing(
     val id: Long, val language: Language, val labelled: Boolean, val quality: String?,
-    val mark: Mark? = null, val lang: Int = 0, val dubbed: Boolean = false, val container: String? = null,
+    val mark: Mark? = null, val lang: Int = 0, val dubbed: Boolean = false, val container: String? = null, val multi: Boolean = false,
 ) {
     /** What it is watched in, for the version list: "en", "dub:fa" (Persian sound), "sub:fa" (Persian subtitles in the picture). */
     val token: String get() = when (mark) { Mark.DUB -> "dub:${language.token}"; Mark.SUB -> "sub:${language.token}"; null -> language.token }
@@ -155,15 +157,17 @@ internal fun filmAlts(main: Listing, others: List<Listing>, max: Int): List<Stri
             c.dubbed -> "dub"
             else -> null
         }
+        // Several languages in one file, as the provider says itself: named like that, next to one that is not.
+        val multi = label == null && c.multi && !main.multi
         val file = "${c.id};${c.container.orEmpty()}"
         // A film in another language is a choice in its plain form; its other qualities are copies of it.
-        val choice = if (label == null) c.quality else label.takeIf { it == "dub" || (c.quality == null && !c.dubbed) }
+        val choice = if (label == null) c.quality?.takeIf { !multi || it in SHARPER } else label.takeIf { it == "dub" || (c.quality == null && !c.dubbed) }
         if (choice != null && choice !in lines) {
             val same = choice in SHARPER && main.labelled && c.labelled && c.alike(main)
-            lines[choice] = "$file;$choice" + if (same) ";$SAME" else ""
+            lines[choice] = "$file;$choice" + if (same) ";$SAME" else if (multi) ";multi" else ""
         } else if (copies < max) {
             copies++
-            lines["$COPY:${c.id}"] = "$file;$COPY;" + listOfNotNull(label, c.quality.takeIf { label != "dub" }).joinToString(" ")
+            lines["$COPY:${c.id}"] = "$file;$COPY;" + listOfNotNull(if (multi) "multi" else label, c.quality.takeIf { label != "dub" }).joinToString(" ")
         }
     }
     return mainLine(main) + lines.values
@@ -175,17 +179,22 @@ internal val SHARPER = listOf("Dolby Vision", "4K")
 /** What a copy is next to the listing that plays: its language when another ("en", "dub:fa", "multi"), its quality. */
 internal fun copyDesc(l: Listing, main: Listing): String = listOfNotNull(
     when {
-        !l.labelled -> if (main.labelled) "multi" else null
+        l.multi -> if (main.multi) null else "multi"
+        // The provider does not say what it is, and nor do we.
+        !l.labelled -> if (main.labelled) "other" else null
         l.alike(main) && main.labelled -> null
         else -> l.token
     },
     l.quality,
 ).joinToString(" ")
 
+/** How much of a list of unknown length is in after [n] titles, as far as progress goes: never quite all of it. */
+internal fun listPart(n: Int): Float = n / (n + 20_000f)
+
 /** What a country chosen for its sport only keeps. */
 private val SPORT_KINDS = setOf(ChannelKind.SPORT, ChannelKind.EVENTS)
 
-private fun Candidate.listing() = Listing(sourceId, exact, labelled, quality, mark, lang, dubbed && mark == null, container.takeIf { kind == KIND_MOVIE })
+private fun Candidate.listing() = Listing(sourceId, exact, labelled, quality, mark, lang, dubbed && mark == null, container.takeIf { kind == KIND_MOVIE }, multi)
 
 class SyncManager(
     private val db: AppDatabase,
@@ -202,6 +211,7 @@ class SyncManager(
     /**
      * The catalog update parses lists of tens of megabytes. On its own low-priority thread it only
      * uses processor time the screen does not need, so the app never stutters or freezes while it runs.
+     * Low priority is several times slower on a TV, so not while the viewer waits for it ([pace]).
      */
     private val background = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
         Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "catalog-sync")
@@ -256,10 +266,39 @@ class SyncManager(
     }
 
     @Volatile private var shown = false
-    private fun step(p: Float, msg: String) { state.value = SyncState.Running(p, msg, shown) }
+    private fun step(p: Float, msg: String) { pace(); state.value = SyncState.Running(p, msg, shown) }
+
+    /** The viewer is waiting for this update: they asked for it, or there is no catalog yet. */
+    private var urgent = false
+    private var priority = android.os.Process.THREAD_PRIORITY_BACKGROUND
+
+    /** Full speed for an update somebody waits for, but never at the cost of what plays. On the update's own thread. */
+    private fun pace() {
+        val want = if (urgent && !Watching.active) android.os.Process.THREAD_PRIORITY_DEFAULT else android.os.Process.THREAD_PRIORITY_BACKGROUND
+        if (want == priority) return
+        priority = want
+        android.os.Process.setThreadPriority(want)
+    }
+
+    private var toldAt = 0L
+
+    /** How far a step is that runs [from] one point [to] another, a few times a second. */
+    private fun within(from: Float, to: Float, part: Float, msg: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - toldAt < 300) return
+        toldAt = now
+        step(from + (to - from) * part, msg)
+    }
+
+    /** "Fetching movies… 24,000": how many a list has is only known at its end, so it slows down towards the next step. */
+    private fun fetched(from: Float, to: Float, msg: Int): (Int) -> Unit {
+        val nf = java.text.NumberFormat.getIntegerInstance()
+        return { n -> if (n % 100 == 0) within(from, to, listPart(n), "${Texts.get(msg)} ${nf.format(n)}") }
+    }
 
     /** @return whether anything in the catalog changed. */
     private suspend fun run(src: Source): Boolean {
+        urgent = shown || db.catalog().titleCount() == 0
         step(0.02f, Texts.get(R.string.step_connect))
         val account = client.account(src)
         prefs.saveAccount(account)
@@ -292,20 +331,20 @@ class SyncManager(
         // What there is to choose from in Settings, the provider's own languages first.
         val languages = HashMap<Language, Int>()
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages) ?: keepStored(KIND_MOVIE, stored.keys, seen)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages, fetched(0.12f, 0.5f, R.string.step_movies)) ?: keepStored(KIND_MOVIE, stored.keys, seen)
         complete(movies, KIND_MOVIE)
         step(0.5f, Texts.get(R.string.step_save_movies))
-        changed += store(movies, gen, stored, seen)
+        changed += store(movies, gen, stored, seen) { within(0.5f, 0.55f, it, Texts.get(R.string.step_save_movies)) }
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages) ?: keepStored(KIND_SERIES, stored.keys, seen)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages, fetched(0.55f, 0.82f, R.string.step_series)) ?: keepStored(KIND_SERIES, stored.keys, seen)
         if (languages.isNotEmpty()) prefs.saveLanguageCounts(languages)
         complete(series, KIND_SERIES)
         step(0.82f, Texts.get(R.string.step_save_series))
-        changed += store(series, gen, stored, seen)
+        changed += store(series, gen, stored, seen) { within(0.82f, 0.86f, it, Texts.get(R.string.step_save_series)) }
 
         step(0.86f, Texts.get(R.string.step_channels))
-        val live = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, profile)
+        val live = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, profile, fetched(0.86f, 0.97f, R.string.step_channels))
 
         step(0.97f, Texts.get(R.string.step_finish))
         // Gone from the provider: no longer shown. Only now, with both lists completely in.
@@ -343,14 +382,16 @@ class SyncManager(
      */
     private fun collect(
         src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: Map<String, String>,
-        languages: MutableMap<Language, Int>,
+        languages: MutableMap<Language, Int>, onItem: (Int) -> Unit,
     ): Collection<Candidate>? {
         val out = LinkedHashMap<String, Candidate>(8192)
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
         // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
         val catQuality = HashMap<String, String?>()
+        var read = 0
         val given = client.forEach(src, action) { o ->
+            onItem(++read)
             val catId = o.str("category_id") ?: return@forEach
             val cat = cats[catId] ?: return@forEach
             val raw = o.str("name") ?: return@forEach
@@ -368,6 +409,7 @@ class SyncManager(
             } ?: return@forEach
             // "MULTI Landman" names no language of its own, even inside a Dutch category.
             val labelled = use.language != null && tag != Tags.MULTI
+            val multi = tag == Tags.MULTI || (tag == null && cat.multi)
             val id = (if (kind == KIND_MOVIE) o.long("stream_id") else o.long("series_id")) ?: return@forEach
             val clean = Titles.clean(raw, cat.ranked)
             val released = (o.str("releaseDate") ?: o.str("release_date") ?: o.str("year"))?.take(4)?.toIntOrNull()
@@ -403,7 +445,7 @@ class SyncManager(
                 dubbed = (clean.dubbed && kind == KIND_MOVIE) || use.mark == Mark.DUB,
                 quality = clean.quality ?: catQuality.getOrPut(catId) { Titles.clean(cat.label).quality },
                 plot = o.str("plot")?.take(700), backdrop = o.firstString("backdrop_path"),
-                labelled = labelled, mark = use.mark,
+                labelled = labelled, mark = use.mark, multi = multi,
                 exact = use.language?.takeIf { !content.own(it) } ?: content.home,
             )
             val existing = out[key]
@@ -425,7 +467,7 @@ class SyncManager(
         if (b.score < a.score) {
             alt(a)
             a.sourceId = b.sourceId; a.container = b.container; a.name = b.name
-            a.lang = b.lang; a.dubbed = b.dubbed; a.quality = b.quality; a.labelled = b.labelled; a.exact = b.exact; a.mark = b.mark
+            a.lang = b.lang; a.dubbed = b.dubbed; a.quality = b.quality; a.labelled = b.labelled; a.exact = b.exact; a.mark = b.mark; a.multi = b.multi
             a.poster = b.poster ?: a.poster
         } else {
             alt(b)
@@ -443,11 +485,13 @@ class SyncManager(
 
     /**
      * Writes the titles that are new or changed since [stored] and adds every key to [seen].
-     * @return how many were written.
+     * [onPart]: how much of it is done, 0 to 1. @return how many were written.
      */
-    private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>): Int {
+    private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>, onPart: (Float) -> Unit): Int {
         var written = 0
+        var done = 0
         items.asSequence().map { c ->
+            done++
             TitleCore(
                 key = c.key, kind = c.kind, sourceId = c.sourceId, name = c.name, search = Titles.fold(c.name),
                 year = c.year, poster = c.poster, container = c.container, addedTs = c.addedTs, rating = c.rating,
@@ -463,10 +507,12 @@ class SyncManager(
             db.withTransaction {
                 // A title that now points at another entry of the provider (another language version, a
                 // re-upload): its stored episode list belongs to the old entry and must not be used again.
-                val moved = db.catalog().movedTitles(chunk.map { it.key }, chunk.map { "${it.key}|${it.sourceId}" })
-                db.catalog().upsertTitles(keepProviderArt(chunk))
+                // A first catalog has nothing older to compare with.
+                val moved = if (stored.isEmpty()) emptyList() else db.catalog().movedTitles(chunk.map { it.key }, chunk.map { "${it.key}|${it.sourceId}" })
+                db.catalog().upsertTitles(if (stored.isEmpty()) chunk else keepProviderArt(chunk))
                 if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
             }
+            onPart(done.toFloat() / items.size)
         }
         return written
     }
@@ -509,11 +555,13 @@ class SyncManager(
     /** What the channel update came to: the channels kept, from how many of the provider's groups, and whether anything changed. */
     private class LiveResult(val channels: Int, val groups: Int, val changed: Boolean)
 
-    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, ChannelGroup>, gen: Long, content: ContentPrefs, profile: ProviderProfile): LiveResult {
+    private suspend fun syncChannels(src: Source, order: List<String>, cats: Map<String, ChannelGroup>, gen: Long, content: ContentPrefs, profile: ProviderProfile, onItem: (Int) -> Unit): LiveResult {
         // By country, as the viewer ordered them, and by the provider's group.
         val byGroup = HashMap<Pair<Country, String>, MutableList<JsonObj>>()
         val counts = HashMap<Country, Int>()
+        var read = 0
         val given = client.forEach(src, "get_live_streams") { o ->
+            onItem(++read)
             val catId = o.str("category_id") ?: return@forEach
             val group = cats[catId] ?: return@forEach
             val raw = o.str("name").orEmpty()

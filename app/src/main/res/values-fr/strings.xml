@@ -552,6 +552,7 @@
     <string name="os_username">Nom d\'utilisateur OpenSubtitles (pas votre e-mail)</string>
     <string name="os_no_email">Utilisez votre nom d\'utilisateur OpenSubtitles, pas votre adresse e-mail : dans les applis, OpenSubtitles n\'accepte que le nom d\'utilisateur. Il figure en haut de votre profil sur opensubtitles.com.</string>
     <string name="subs_in_version">%1$s · %2$s</string>
+    <string name="subs_list">Sous-titres : %1$s</string>
     <string name="in_other_versions">Dans d\'autres versions</string>
     <string name="search_online">Rechercher en ligne…</string>
     <string name="opensubtitles">OpenSubtitles</string>

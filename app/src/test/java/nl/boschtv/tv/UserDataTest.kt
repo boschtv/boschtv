@@ -42,11 +42,13 @@ class UserDataTest {
     @Test fun sharperSeriesListingInTheSameLanguageIsAChoice() {
         val nl = Listing(1, Language.DUTCH, true, null)
         val nl4k = Listing(2, Language.DUTCH, true, "4K")
-        val multi4k = Listing(3, Language.DUTCH, false, "4K")
+        val multi4k = Listing(3, Language.DUTCH, false, "4K", multi = true)
         val en4k = Listing(4, Language.ENGLISH, true, "4K", lang = 1)
         val be4k = Listing(5, Language.FLEMISH, true, "4K")
         val nlHevc = Listing(6, Language.DUTCH, true, "HEVC")
         assertEquals(listOf("2;;4K", "3;;copy;multi 4K", "4;;copy;en 4K", "5;;copy;vl 4K"), seriesAlts(nl, listOf(nl4k, multi4k, en4k, be4k), 4))
+        // Only what the provider calls MULTI is; a listing it says nothing about is just another one.
+        assertEquals(listOf("3;;copy;other 4K"), seriesAlts(nl, listOf(multi4k.copy(multi = false)), 4))
         assertEquals(listOf("6;;copy;HEVC"), seriesAlts(nl, listOf(nlHevc), 4))   // HEVC is lighter, not sharper
         assertEquals(listOf("2;;4K", "7;;Dolby Vision").sorted(), seriesAlts(nl, listOf(nl4k, Listing(7, Language.DUTCH, true, "Dolby Vision")), 4).sorted())
         // Playing a MULTI listing (no Dutch one): no choice can be said to be the same language.

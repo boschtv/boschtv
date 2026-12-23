@@ -111,41 +111,54 @@ fun Sort.title(): String = Texts.get(when (this) {
 
 /**
  * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
- * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
- * sets them apart ("4K", "Several languages"); a language only when the list has more than one. Subtitles in the
- * picture are a choice under Subtitles (pictureSubs) and only named here when the list differs in them. Several
- * with nothing to tell them apart are called after their file ([file]): "1080p", "720p", with the bitrate when that
- * is the same too; "Other copy" when nothing is known of it. Never two alike.
+ * same sound (AudioSplit), so the names leave the sound out. Each is called after what it is: the quality the
+ * provider gives it, else the size of its picture ([file]), after "Several languages" or a language when the list
+ * has more than one, and before the subtitles in its picture when the list differs in them (they are a choice under
+ * Subtitles, pictureSubs). Those still alike get what sets them apart: HDR, codec, then bitrate, and a number only
+ * when nothing does. "Loading…" while the provider is asked about a file with nothing to call it by ([asking]);
+ * "Regular" and "Other copy" when it turns out to have nothing to say.
  */
-fun versionNames(all: List<nl.boschtv.tv.data.Version>, shown: List<Int>, file: (Int) -> nl.boschtv.tv.core.FileInfo? = { null }): List<String> {
+fun versionNames(
+    all: List<nl.boschtv.tv.data.Version>, shown: List<Int>,
+    file: (Int) -> nl.boschtv.tv.core.FileInfo? = { null }, asking: (Int) -> Boolean = { false },
+): List<String> {
     val made = shown.map { nl.boschtv.tv.data.versionParts(all, it) }
     val several = made.map { it.first }.filter { it != "original" && !it.startsWith("sub:") }.distinct().size > 1
     val subs = made.map { it.first }.distinct().size > 1
-    val names = made.mapIndexed { n, (what, quality) ->
+    val files = shown.map(file)
+    val waiting = HashSet<Int>()
+    var regular = false
+    val names = made.mapIndexedTo(ArrayList()) { n, (what, quality) ->
         val spoken = Language.ofToken(what)
         val kind = when {
-            subs && what.startsWith("sub:") || what == "multi" || what == "other" -> versionLabel(what)
+            what == "multi" -> versionLabel(what)
             spoken != null && several && shown[n] != 0 -> spoken.short()
-            else -> ""
+            else -> null
         }
-        listOf(kind, quality).filter { it.isNotEmpty() }.joinToString(" · ")
-    }
-    val plain = names.count { it.isEmpty() }
-    var regular = false
-    val called = names.mapIndexed { n, name ->
-        name.ifEmpty {
-            (if (plain > 1) file(shown[n])?.resolution else null)
-                ?: if (regular) Texts.get(R.string.version_copy) else { regular = true; Texts.get(R.string.version_regular) }
+        // "HEVC" says how it is packed, not how sharp it is.
+        val sharp = if (quality.isEmpty() || quality == "HEVC") files[n]?.resolution else null
+        val parts = listOfNotNull(kind, sharp, quality.ifEmpty { files[n]?.codec?.takeIf { sharp == null } })
+        val inside = if (subs && what.startsWith("sub:")) versionLabel(what) else null
+        when {
+            parts.isNotEmpty() || inside != null -> (parts + listOfNotNull(inside)).joinToString(" · ")
+            asking(shown[n]) -> { waiting += n; Texts.get(R.string.loading) }
+            regular -> Texts.get(R.string.version_copy)
+            else -> { regular = true; Texts.get(R.string.version_regular) }
         }
     }
-    val seen = HashMap<String, Int>()
-    return called.mapIndexed { n, it ->
-        val rate = if (names[n].isEmpty() && called.count { o -> o == it } > 1) file(shown[n])?.rate else null
-        val name = if (rate == null) it else "$it · $rate"
-        val times = (seen[name] ?: 0) + 1
-        seen[name] = times
-        if (times > 1) "$name $times" else name
+    fun alike() = names.indices.filter { it !in waiting }.groupBy { names[it] }.values.filter { it.size > 1 }
+    for (part in listOf<(nl.boschtv.tv.core.FileInfo) -> String?>({ it.hdr }, { it.codec }, { it.rate })) {
+        for (group in alike()) {
+            val said = group.map { n -> files[n]?.let(part) }
+            if (said.distinct().size > 1) group.forEachIndexed { at, n -> said[at]?.takeIf { it !in names[n] }?.let { names[n] = "${names[n]} · $it" } }
+        }
     }
+    for (group in alike()) {
+        val open = group.filter { asking(shown[it]) }   // what sets it apart may still come
+        open.forEach { names[it] = "${names[it]} · ${Texts.get(R.string.loading)}" }
+        (group - open.toSet()).drop(1).forEachIndexed { at, n -> names[n] = "${names[n]} ${at + 2}" }
+    }
+    return names
 }
 
 /** Version buttons on a film: stored as short tokens ("en", "dub:fa", "4K"), shown in the TV's language. */

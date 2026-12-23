@@ -260,6 +260,8 @@ data class CategoryInfo(
     val ranked: Boolean = false,
     /** The language of its copies as the provider sorts them, whoever is watching: what Settings counts. */
     val spoken: Language? = null,
+    /** A group of copies with several languages in them ("MULTI┃ NETFLIX"). */
+    val multi: Boolean = false,
 )
 
 /** What a provider's group of channels means for us; [country] is null when only its channels can tell. */
@@ -332,6 +334,7 @@ object Categories {
             open = open,
             ranked = ranked.containsMatchIn(body),
             spoken = (if (open && Mark.of(name) != null && profile.base != null) profile.base else tagged ?: named).takeIf { !adult },
+            multi = Tags.of(name) == Tags.MULTI,
         )
     }
 
