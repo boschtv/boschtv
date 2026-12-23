@@ -11,9 +11,13 @@ object TrackList {
     private val SDH = Regex("""\b(sdh|cc|hearing|hard of hearing|doven|slechthorend\w*|malentendants?|sordos|hörgeschädigte)\b""", RegexOption.IGNORE_CASE)
     private val FORCED = Regex("""\b(forced|foreign|gedwongen|forcé|forzados?)\b""", RegexOption.IGNORE_CASE)
 
+    private val SPOKEN_OVER = Regex("""\b(commentary|commentaar|kommentar|commentaire|comentarios?|audio description|descriptive|described|audiodescri\w*|narrat\w*)\b""", RegexOption.IGNORE_CASE)
+
     /** Files often only say it in the track's name: "English [SDH]", "Dutch (Forced)". */
     fun hearingImpaired(name: String?) = name != null && SDH.containsMatchIn(name)
     fun forced(name: String?) = name != null && FORCED.containsMatchIn(name)
+    /** A sound track with someone talking about the film, or describing it. */
+    fun spokenOver(name: String?) = name != null && SPOKEN_OVER.containsMatchIn(name)
 
     private fun code(language: String?) = language?.substringBefore('-')?.lowercase()
 

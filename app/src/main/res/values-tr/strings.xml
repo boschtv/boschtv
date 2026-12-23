@@ -78,6 +78,7 @@
     <string name="version_english">İngilizce ses</string>
     <string name="version_dubbed">Dublajlı</string>
     <string name="version_original">Orijinal</string>
+    <string name="version_original_in">%1$s (orijinal)</string>
     <string name="version_other">Diğer sürüm</string>
     <string name="version_multi">Birden çok dil</string>
     <string name="version_copy">Kopya %1$d</string>

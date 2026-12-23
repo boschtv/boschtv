@@ -17,7 +17,7 @@ class AudioSplitTest {
     private val original = Version(4, null, "original")
 
     private fun split(all: List<Version>, playing: Int, track: String?, tracks: List<String>, wanted: List<String>,
-        heard: (Int) -> Set<String> = { emptySet() }, uhd: Boolean = true) = splitByAudio(all, playing, track, tracks, heard, wanted) { uhd }
+        heard: (Int) -> Set<String> = { emptySet() }, uhd: Boolean = true, made: String? = null) = splitByAudio(all, playing, track, tracks, heard, wanted, made) { uhd }
 
     @Test fun aDubIsAnotherSoundAndItsCopiesAreItsVersions() {
         val all = listOf(sub, dub, dub4k, original)
@@ -44,6 +44,20 @@ class AudioSplitTest {
         val heard = listOf(setOf("eng"), setOf("eng"), linkedSetOf("eng", "nld", "fra"))
         // "Dutch" with English sound: the same sound as the English one, and Dutch is in the one with several.
         assertEquals(AudioSplit(listOf(0, 1, 2), listOf(OtherSound(2, "nld"))), split(all, 0, "eng", listOf("eng"), listOf("nld", "eng"), { heard[it] }))
+    }
+
+    @Test fun itsOwnSoundAndTheLanguageItWasMadeInAreOneLine() {
+        val all = listOf(sub, Version(5, null, "en"), dub)
+        val mine = listOf("fas", "eng")
+        // Not known what it was made in: the subtitled copy and the English one stay apart.
+        assertEquals(AudioSplit(listOf(0), listOf(OtherSound(1, "eng"), OtherSound(2, "fas"))), split(all, 0, null, emptyList(), mine))
+        // An English film: one sound in two versions, whichever of them plays.
+        val both = AudioSplit(listOf(0, 1), listOf(OtherSound(2, "fas")))
+        assertEquals(both, split(all, 0, null, emptyList(), mine, made = "eng"))
+        assertEquals(both, split(all, 1, "eng", listOf("eng"), mine, made = "eng"))
+        assertEquals(AudioSplit(listOf(2), listOf(OtherSound(0, "eng"))), split(all, 2, "fas", listOf("fas"), mine, made = "eng"))
+        // A Korean one: English is a sound of its own.
+        assertEquals(listOf(OtherSound(1, "eng"), OtherSound(2, "fas")), split(all, 0, null, emptyList(), mine, made = "kor").others)
     }
 
     @Test fun nothingPlaysYet() {

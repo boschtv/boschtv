@@ -78,6 +78,7 @@
     <string name="version_english">Englischer Ton</string>
     <string name="version_dubbed">Synchronisiert</string>
     <string name="version_original">Original</string>
+    <string name="version_original_in">%1$s (Original)</string>
     <string name="version_other">Andere Fassung</string>
     <string name="version_multi">Mehrere Sprachen</string>
     <string name="version_copy">Kopie %1$d</string>

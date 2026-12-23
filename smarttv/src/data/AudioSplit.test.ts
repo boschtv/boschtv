@@ -37,6 +37,20 @@ describe('AudioSplitTest', () => {
     expect(splitByAudio(all, 0, 'eng', ['eng'], heard, ['nld', 'eng'], all4k)).toEqual({ versions: [0, 1, 2], others: [{ at: 2, lang: 'nld' }] })
   })
 
+  it('itsOwnSoundAndTheLanguageItWasMadeInAreOneLine', () => {
+    const all = [sub, new Version(5, null, 'en'), dub]
+    const mine = ['fas', 'eng']
+    // Not known what it was made in: the subtitled copy and the English one stay apart.
+    expect(splitByAudio(all, 0, null, [], none, mine, all4k)).toEqual({ versions: [0], others: [{ at: 1, lang: 'eng' }, { at: 2, lang: 'fas' }] })
+    // An English film: one sound in two versions, whichever of them plays.
+    const both = { versions: [0, 1], others: [{ at: 2, lang: 'fas' }] }
+    expect(splitByAudio(all, 0, null, [], none, mine, all4k, 'eng')).toEqual(both)
+    expect(splitByAudio(all, 1, 'eng', ['eng'], none, mine, all4k, 'eng')).toEqual(both)
+    expect(splitByAudio(all, 2, 'fas', ['fas'], none, mine, all4k, 'eng')).toEqual({ versions: [2], others: [{ at: 0, lang: 'eng' }] })
+    // A Korean one: English is a sound of its own.
+    expect(splitByAudio(all, 0, null, [], none, mine, all4k, 'kor').others).toEqual([{ at: 1, lang: 'eng' }, { at: 2, lang: 'fas' }])
+  })
+
   it('nothingPlaysYet', () => {
     expect(splitByAudio([sub, dub], -1, null, [], none, [], all4k)).toEqual({ versions: [0, 1], others: [] })
   })

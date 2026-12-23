@@ -34,7 +34,9 @@ function sharpness(v: Version, shows: (quality: string) => boolean): number {
  *
  * [track]: the language of the track that plays, [tracks]: of all tracks in the playing file, [heard]: what a
  * version turned out to have when it played before (empty: unknown, then the provider's word counts),
- * [wanted]: the viewer's languages. All languages as SubtitleCheck.norm writes them.
+ * [wanted]: the viewer's languages, [original]: what the film or series was made in (null: not known), so that a
+ * copy in its own sound and one the provider calls "English" are the same line. All languages as
+ * SubtitleCheck.norm writes them.
  */
 export function splitByAudio(
   all: readonly Version[],
@@ -44,18 +46,20 @@ export function splitByAudio(
   heard: (i: number) => ReadonlySet<string>,
   wanted: readonly string[],
   shows: (quality: string) => boolean,
+  original: string | null = null,
 ): AudioSplit {
   const now = all[playing]
   if (now === undefined) return { versions: all.map((_, i) => i), others: [] }
   // A copy the provider says nothing about sounds like the title's own one.
   const sound = (i: number): string => (all[i] as Version).sound ?? (all[0] as Version).sound ?? 'original'
   const mine = sound(playing)
-  const here = track ?? spokenIn(mine)
+  const spoken = (i: number): string | null => spokenIn(sound(i)) ?? original
+  const here = track ?? spoken(playing)
   const same = (i: number): boolean => {
     if (i === playing) return true
     const h = heard(i)
     if (h.size > 0 && here !== null) return h.has(here)
-    return sound(i) === mine || (here !== null && spokenIn(sound(i)) === here)
+    return sound(i) === mine || (here !== null && spoken(i) === here)
   }
   const versions = all.map((_, i) => i).filter(same)
 
@@ -64,7 +68,7 @@ export function splitByAudio(
   all.forEach((_, i) => {
     if (versions.indexOf(i) >= 0) return
     const h = heard(i)
-    const said = spokenIn(sound(i))
+    const said = spoken(i)
     let lang = said
     if (h.size > 0 && (said === null || !h.has(said))) {
       const fresh = Array.from(h).filter((it) => !have.has(it))

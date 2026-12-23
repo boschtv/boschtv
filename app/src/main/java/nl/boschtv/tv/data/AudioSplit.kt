@@ -29,7 +29,9 @@ private fun sharpness(v: Version, shows: (String) -> Boolean): Int {
  *
  * [track]: the language of the track that plays, [tracks]: of all tracks in the playing file, [heard]: what a
  * version turned out to have when it played before (empty: unknown, then the provider's word counts),
- * [wanted]: the viewer's languages. All languages as SubtitleCheck.norm writes them.
+ * [wanted]: the viewer's languages, [original]: what the film or series was made in (null: not known), so that a
+ * copy in its own sound and one the provider calls "English" are the same line. All languages as
+ * SubtitleCheck.norm writes them.
  */
 fun splitByAudio(
     all: List<Version>,
@@ -38,18 +40,20 @@ fun splitByAudio(
     tracks: List<String>,
     heard: (Int) -> Set<String>,
     wanted: List<String>,
+    original: String? = null,
     shows: (String) -> Boolean,
 ): AudioSplit {
     if (playing !in all.indices) return AudioSplit(all.indices.toList(), emptyList())
     // A copy the provider says nothing about sounds like the title's own one.
     fun sound(i: Int) = all[i].sound ?: all[0].sound ?: "original"
     val mine = sound(playing)
-    val here = track ?: spokenIn(mine)
+    fun spoken(i: Int) = spokenIn(sound(i)) ?: original
+    val here = track ?: spoken(playing)
     val versions = all.indices.filter { i ->
         if (i == playing) return@filter true
         val h = heard(i)
         if (h.isNotEmpty() && here != null) here in h
-        else sound(i) == mine || (here != null && spokenIn(sound(i)) == here)
+        else sound(i) == mine || (here != null && spoken(i) == here)
     }
 
     val have = (tracks + listOfNotNull(here)).toSet()
@@ -57,7 +61,7 @@ fun splitByAudio(
     for (i in all.indices) {
         if (i in versions) continue
         val h = heard(i)
-        val said = spokenIn(sound(i))
+        val said = spoken(i)
         var lang = said
         if (h.isNotEmpty() && (said == null || said !in h)) {
             val fresh = h.filter { it !in have }

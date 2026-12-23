@@ -402,6 +402,34 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         people
     }
 
+    private val originals = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * The language a film or series was made in ("en"), or null when TMDB is off, can't be reached or does not
+     * know the title. A title without a TMDB number is looked up by its name and year. Asked by the player, for
+     * a title with several sounds or copies, and kept while the app runs.
+     */
+    suspend fun originalLanguage(key: String, name: String, year: Int?): String? = withContext(Dispatchers.IO) {
+        originals[key]?.let { return@withContext it.ifEmpty { null } }
+        if (!enabled) return@withContext null
+        val film = key.startsWith("m:")
+        val type = if (film) "movie" else "tv"
+        val m = tmdbKey.find(key)
+        val r = runCatching {
+            if (m != null) item("$type/${m.groupValues[2]}")
+            else {
+                val q = java.net.URLEncoder.encode(name, "UTF-8")
+                results("search/$type?query=$q" + (year?.let { "&${if (film) "year" else "first_air_date_year"}=$it" } ?: ""))
+                    .firstOrNull { o -> Titles.sameTitle(name, listOf(o.str("title") ?: o.str("name"), o.str("original_title") ?: o.str("original_name"))) }
+            }
+        }
+        if (r.isFailure && r.exceptionOrNull()?.message != "TMDB 404") return@withContext null // asked again next time
+        // "xx": without words; "cn": TMDB's own code for Cantonese.
+        val lang = when (val l = r.getOrNull()?.str("original_language").orEmpty()) { "xx" -> ""; "cn" -> "zh"; else -> l }
+        originals[key] = lang
+        lang.ifEmpty { null }
+    }
+
     /** Everything TMDB lists someone as acting in, as catalog keys, best known first: the catalog decides what of it exists here. */
     suspend fun personTitles(person: Long): List<String> = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext emptyList()

@@ -142,6 +142,8 @@ describe('names', () => {
     const persian = [{ label: 'sub:fa' }, { label: 'dub:fa' }, { label: 'copy', desc: 'dub:fa 4K' }, { label: 'original' }, { label: '4K', desc: 'same' }, { label: '4K' }]
     expect(versionNames(persian, [1, 2])).toEqual(['Regular', '4K'])
     expect(versionNames(persian, [0, 3, 4, 5])).toEqual([versionLabel('sub:fa'), 'Regular', `${versionLabel('sub:fa')} \u00b7 4K`, '4K'])
+    // An English film: the copy with subtitles in the picture beside the plain English one.
+    expect(versionNames([{ label: 'sub:fa' }, { label: 'en' }], [0, 1])).toEqual(['Persian subtitles in the picture', 'Regular'])
   })
 })
 

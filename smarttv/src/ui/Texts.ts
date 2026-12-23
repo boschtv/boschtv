@@ -261,7 +261,7 @@ const SAME = 'same'
  * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
  * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
  * sets them apart ("4K", "Persian subtitles in the picture", "Several languages"); a language only when the
- * list has more than one. The same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * list has more than one (a copy with subtitles in the picture says that instead). The same file elsewhere is "Copy 2", "Copy 3"; never two alike.
  */
 export function versionNames(all: readonly { label: string; desc?: string | null }[], shown: readonly number[]): string[] {
   // What it is ("en", "sub:fa", "multi", "dub:fa") and its quality ("4K", "Dolby Vision").
@@ -277,7 +277,7 @@ export function versionNames(all: readonly { label: string; desc?: string | null
     // Said to be the same as the title's own file: what that one is, it is too.
     return [what === '' && (all[i]!.label === COPY || all[i]!.desc === SAME) ? own : what, quality] as const
   })
-  const several = new Set(made.map((it) => it[0])).size > 1
+  const several = new Set(made.map((it) => it[0]).filter((it) => it !== 'original' && !it.startsWith('sub:'))).size > 1
   let copies = 1
   let regular = false
   const seen = new Map<string, number>()

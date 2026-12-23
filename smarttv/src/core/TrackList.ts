@@ -13,6 +13,7 @@ export class TrackInfo {
 
 const SDH = new Regex(`${BS}(sdh|cc|hearing|hard of hearing|doven|slechthorend\\w*|malentendants?|sordos|hörgeschädigte)${BE}`, true)
 const FORCED = new Regex(`${BS}(forced|foreign|gedwongen|forcé|forzados?)${BE}`, true)
+const SPOKEN_OVER = new Regex(`${BS}(commentary|commentaar|kommentar|commentaire|comentarios?|audio description|descriptive|described|audiodescri\\w*|narrat\\w*)${BE}`, true)
 
 function code(language: string | null): string | null {
   return language === null ? null : (language.split('-')[0] as string).toLowerCase()
@@ -30,6 +31,11 @@ export const TrackList = {
 
   forced(name: string | null): boolean {
     return name !== null && FORCED.containsMatchIn(name)
+  },
+
+  /** A sound track with someone talking about the film, or describing it. */
+  spokenOver(name: string | null): boolean {
+    return name !== null && SPOKEN_OVER.containsMatchIn(name)
   },
 
   /** Whether a track is in one of the viewer's languages ([preferred], most wanted first). */

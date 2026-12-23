@@ -83,6 +83,9 @@ import nl.boschtv.tv.data.resumeMs
 import nl.boschtv.tv.ui.BoschTheme
 import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.ChoiceRow
+import nl.boschtv.tv.ui.Pill
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.FlowRow
 import nl.boschtv.tv.ui.PanelHeader
 import nl.boschtv.tv.ui.IconAction
 import nl.boschtv.tv.ui.MainButton
@@ -91,6 +94,9 @@ import java.util.Locale
 /** [folded]: not in the viewer's languages, so it sits behind "More languages" until asked for. */
 /** [detail]: a second, smaller line, what the file is ("1080p · HEVC · 3.1 Mbps"). */
 data class TrackOption(val label: String, val selected: Boolean, val folded: Boolean = false, val detail: String? = null, val select: () -> Unit)
+
+/** What OpenSubtitles has in one language: a tab of the panel. [language]: "Persian", as the viewer reads it. */
+data class OnlineTab(val language: String, val files: List<TrackOption>)
 
 /** Observable state of the film/series player. */
 class VodUi {
@@ -163,8 +169,10 @@ class VodUi {
     var otherAudio by mutableStateOf<List<TrackOption>>(emptyList())
     /** "Search online…" in the subtitle panel; null when OpenSubtitles is off or this is not a film or episode. */
     var searchOnline by mutableStateOf<(() -> Unit)?>(null)
-    /** What OpenSubtitles offers, once asked; empty while it is being asked. */
-    var onlineResults by mutableStateOf<List<TrackOption>?>(null)
+    /** What OpenSubtitles offers in each language asked for, once asked; empty while it is being asked. */
+    var onlineResults by mutableStateOf<List<OnlineTab>?>(null)
+    /** Which language of [onlineResults] is shown. */
+    var onlineTab by mutableStateOf(0)
     var onlineSearching by mutableStateOf(false)
 
     /** The "Skip intro" / "Skip recap" button while one is playing: its text and where it jumps to. */
@@ -211,6 +219,8 @@ const val STALL_WINDOW_MS = 120_000L
 /** One press left or right on "Subtitle timing", and how far it goes at most. */
 /** How long a starting stream gets to name its subtitle tracks before the player decides they are missing. */
 const val SETTLE_MS = 4_000L
+/** In how many of the viewer's languages OpenSubtitles is searched, besides English. */
+const val ONLINE_LANGUAGES = 3
 /** How many of OpenSubtitles' files the panel lists per language. */
 const val ONLINE_SHOWN = 12
 const val TIMING_STEP_MS = 100L
@@ -502,13 +512,14 @@ class PlayerActivity : ComponentActivity() {
         val all = c.catalog.allVersions(t)
         if (all.size < 2) { choices = emptyList(); ui.versions = emptyList(); ui.otherSubs = emptyList(); ui.otherAudio = emptyList(); return }
         askFiles(t, all)
+        askOriginal(t)
         val (track, tracks) = heardNow(player.currentTracks)
         // A series: the listing chosen for it, which counts at once; a film: its file.
         val now = if (t.kind == KIND_MOVIE) all.indexOfFirst { it.streamId == streamId } else if (chosen == null) 0 else all.indexOfFirst { it.streamId == chosen }
         val own = all.getOrNull(now)?.streamId == playingListing(t) && player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
         val wanted = languages.mapNotNull { nl.boschtv.tv.core.SubtitleCheck.norm(it) }
         val split = nl.boschtv.tv.data.splitByAudio(all, now, if (own) track else wantAudio, if (own) tracks else emptyList(),
-            { i -> Playback.seenText(this, "a:" + versionKey(t, all, i)) }, wanted) { Playback.Screen.shows(this, it) }
+            { i -> Playback.seenText(this, "a:" + versionKey(t, all, i)) }, wanted, original) { Playback.Screen.shows(this, it) }
         val names = split.versions.zip(nl.boschtv.tv.ui.versionNames(all, split.versions)).toMap()
         // The playing one as the player sees it; the others as the provider says.
         val playing = playingListing(t)
@@ -552,12 +563,31 @@ class PlayerActivity : ComponentActivity() {
         otherVersionSubs(names, all)
     }
 
-    /** A line under Audio: "Persian (dubbed)" for a dub, else the language ([lang]), else "Original". */
+    /** What the film or series was made in ("eng", as SubtitleCheck.norm writes it); null: not known (yet). */
+    private var original: String? = null
+    private var originalFor: String? = null
+
+    /** Asks TMDB for [original], once, for a title with a choice of sound or version; the lists are redrawn when it is known. */
+    private fun askOriginal(t: TitleEntity) {
+        if (originalFor == t.key) return
+        originalFor = t.key
+        original = null
+        lifecycleScope.launch {
+            original = nl.boschtv.tv.core.SubtitleCheck.norm(c.trends.originalLanguage(t.key, t.name, t.year)) ?: return@launch
+            if (released) return@launch
+            showVersions(); readTracks(player.currentTracks)
+        }
+    }
+
+    /**
+     * A line under Audio: "Persian (dubbed)" for a dub, "English (original)" for the sound it was made with,
+     * else the language ([lang]), else "Original".
+     */
     private fun soundLabel(sound: String?, lang: String?): String = when {
         sound != null && sound.startsWith("dub") && (lang == null || nl.boschtv.tv.core.SubtitleCheck.norm(nl.boschtv.tv.data.dubbedIn(sound)) == lang) ->
             nl.boschtv.tv.ui.versionLabel(if (sound == "dub") "dub:nl" else sound)
-        lang == null -> Texts.get(R.string.version_original)
-        else -> languageName(lang).replaceFirstChar(Char::uppercase)
+        lang == null && original == null -> Texts.get(R.string.version_original)
+        else -> languageName(lang ?: original!!).replaceFirstChar(Char::uppercase).let { if (lang == null || lang == original) Texts.get(R.string.version_original_in, it) else it }
     }
 
     /** [tracksKey] of the version at [i], as when it plays. */
@@ -914,30 +944,31 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Fills the panel's list with what OpenSubtitles has for this film or episode, in the viewer's language and English. */
+    /** Fills the panel's list with what OpenSubtitles has for this film or episode: a tab for each of the viewer's first languages and English. */
     private fun searchOnline() {
-        val home = languages.first()
-        val langs = listOf(home, "en").distinctBy { nl.boschtv.tv.core.SubtitleCheck.norm(it) }
+        val langs = (languages.take(ONLINE_LANGUAGES) + "en").distinctBy { nl.boschtv.tv.core.SubtitleCheck.norm(it) }
         val gen = fileGen
         ui.onlineResults = emptyList(); ui.onlineSearching = true
         lifecycleScope.launch {
             val fps = player.videoFormat?.frameRate?.takeIf { it > 0 }?.toDouble()
             val quality = if ((player.videoFormat?.height ?: 0) >= 1700) "4K" else null
-            val rows = langs.flatMap { lang ->
-                val w = wanted(lang) ?: return@flatMap emptyList()
-                nl.boschtv.tv.core.SubtitlePick.ranked(c.onlineSubs.search(w), fps, quality).take(ONLINE_SHOWN).map { cand ->
+            val tabs = langs.mapNotNull { lang ->
+                val w = wanted(lang) ?: return@mapNotNull null
+                val name = languageName(lang).replaceFirstChar(Char::uppercase)
+                OnlineTab(name, nl.boschtv.tv.core.SubtitlePick.ranked(c.onlineSubs.search(w), fps, quality).take(ONLINE_SHOWN).map { cand ->
                     val detail = listOfNotNull(
-                        languageName(lang).replaceFirstChar(Char::uppercase),
+                        name.takeIf { langs.size == 1 },
                         Texts.get(R.string.sub_downloads, cand.downloads),
                         Texts.get(if (nl.boschtv.tv.core.SubtitlePick.fpsFits(cand.fps, fps)) R.string.sub_fits else R.string.sub_other_speed),
                         Texts.get(R.string.sub_trusted).takeIf { cand.trusted },
                         Texts.get(R.string.sub_hearing).takeIf { cand.hearingImpaired },
                     ).joinToString(" · ")
                     TrackOption(cand.release.ifBlank { Texts.get(R.string.track_online, languageName(lang)) }, false, detail = detail) { pickOnline(w, cand) }
-                }
+                })
             }
             if (gen != fileGen || released) return@launch
-            ui.onlineResults = rows; ui.onlineSearching = false
+            ui.onlineTab = tabs.indexOfFirst { it.files.isNotEmpty() }.coerceAtLeast(0)
+            ui.onlineResults = tabs; ui.onlineSearching = false
         }
     }
 
@@ -1155,9 +1186,13 @@ class PlayerActivity : ComponentActivity() {
         val dub = nl.boschtv.tv.core.SubtitleCheck.norm(nl.boschtv.tv.data.dubbedIn(heard))
         fun isDub(info: nl.boschtv.tv.core.TrackInfo, only: Boolean) =
             dub != null && (only || (nl.boschtv.tv.core.SubtitleCheck.norm(info.language) ?: dub.takeIf { info.name == null }) == dub)
-        fun unnamed(info: nl.boschtv.tv.core.TrackInfo, only: Boolean) = heard == "original" && only && info.language == null && info.name == null
+        val said = nl.boschtv.tv.data.spokenIn(heard)
+        fun unnamed(info: nl.boschtv.tv.core.TrackInfo, only: Boolean) = (heard == "original" || said != null) && only && info.language == null && info.name == null
+        // "English (original)": the sound it was made with, not someone talking about it or describing it.
+        fun isOriginal(info: nl.boschtv.tv.core.TrackInfo) = original != null && nl.boschtv.tv.core.SubtitleCheck.norm(info.language) == original &&
+            !info.hearingImpaired && !nl.boschtv.tv.core.TrackList.spokenOver(info.name)
         fun options(type: Int): List<TrackOption> {
-            class Found(val info: nl.boschtv.tv.core.TrackInfo, val label: String, val selected: Boolean, val select: () -> Unit)
+            class Found(val info: nl.boschtv.tv.core.TrackInfo, val label: String, val kind: String?, val selected: Boolean, val select: () -> Unit)
             val found = tracks.groups.filter { it.type == type }.flatMap { g ->
                 (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
                     val f = g.getTrackFormat(i)
@@ -1173,7 +1208,7 @@ class PlayerActivity : ComponentActivity() {
                         info.hearingImpaired -> Texts.get(R.string.track_sdh)
                         else -> f.label?.takeIf { lang != null && !it.equals(lang, ignoreCase = true) && it.length <= 28 }
                     }
-                    Found(info, listOfNotNull(lang ?: f.label ?: Texts.get(R.string.track_n, i + 1), kind).joinToString(" · "), g.isTrackSelected(i)) {
+                    Found(info, listOfNotNull(lang ?: f.label ?: Texts.get(R.string.track_n, i + 1), kind).joinToString(" · "), kind, g.isTrackSelected(i)) {
                         if (type == C.TRACK_TYPE_AUDIO) wantAudio = nl.boschtv.tv.core.SubtitleCheck.norm(f.language)
                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(type, false)
@@ -1189,13 +1224,15 @@ class PlayerActivity : ComponentActivity() {
                 when {
                     type != C.TRACK_TYPE_AUDIO -> f.label
                     isDub(f.info, found.size == 1) -> soundLabel(heard, dub)
-                    unnamed(f.info, found.size == 1) -> Texts.get(R.string.version_original)
+                    unnamed(f.info, found.size == 1) -> soundLabel(heard, said)
+                    isOriginal(f.info) -> listOfNotNull(soundLabel(null, original), f.kind).joinToString(" · ")
                     else -> f.label
                 }
             })
             return order.mapIndexed { n, i -> TrackOption(labels[n], found[i].selected, folded = i in folded, select = found[i].select) }
         }
         ui.audio = options(C.TRACK_TYPE_AUDIO)
+        if (ui.audio.size > 1) title?.let(::askOriginal)
         ui.searchOnline = if (c.onlineSubs.enabled && title != null) ({ searchOnline() }) else null
         val online = ui.online
         // The file's own tracks: choosing one puts the downloaded subtitles away.
@@ -1502,8 +1539,15 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
     // The languages you did not ask for stay folded away until you open them.
     var allText by remember { mutableStateOf(false) }
     var allAudio by remember { mutableStateOf(false) }
+    // "Search online" goes away when it is pressed: the remote goes along to what comes in its place, unless it has moved on.
+    val found = remember { FocusRequester() }
+    var follow by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.onlineResults, ui.onlineSearching) { if (follow && ui.onlineResults != null) { delay(80); runCatching { found.requestFocus() } } }
     LazyColumn(
-        modifier.floatingPanel(360.dp).padding(horizontal = 14.dp, vertical = 18.dp),
+        modifier.onPreviewKeyEvent { e ->
+            if (e.type == KeyEventType.KeyDown && e.key != Key.DirectionCenter && e.key != Key.Enter) follow = false
+            false
+        }.floatingPanel(360.dp).padding(horizontal = 14.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         fun section(title: Int, all: List<TrackOption>, open: Boolean, onOpen: () -> Unit, top: Boolean, focusFirst: Boolean) {
@@ -1538,13 +1582,31 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
         section(R.string.in_other_versions, ui.otherSubs, true, {}, top = false, focusFirst = false)
         ui.searchOnline?.let { search ->
             val results = ui.onlineResults
-            if (results == null) item { ChoiceRow(stringResource(R.string.search_online), false, search, if (ui.useRegular == null) elsewhereFirst else Modifier, opens = true) }
+            if (results == null) item { ChoiceRow(stringResource(R.string.search_online), false, { follow = true; search() }, if (ui.useRegular == null) elsewhereFirst else Modifier, opens = true) }
             else {
                 item { nl.boschtv.tv.ui.PanelSection(stringResource(R.string.opensubtitles), Modifier.padding(top = 6.dp)) }
                 when {
-                    ui.onlineSearching -> item { ChoiceRow(stringResource(R.string.searching_online), false, {}) }
-                    results.isEmpty() -> item { ChoiceRow(stringResource(R.string.online_none_found), false, {}) }
-                    else -> items(results.size) { i -> val o = results[i]; ChoiceRow(o.label, false, { o.select(); ui.tracksOpen = false }, detail = o.detail) }
+                    ui.onlineSearching -> item { ChoiceRow(stringResource(R.string.searching_online), false, {}, Modifier.focusRequester(found)) }
+                    results.all { it.files.isEmpty() } -> item { ChoiceRow(stringResource(R.string.online_none_found), false, {}, Modifier.focusRequester(found)) }
+                    else -> {
+                        val tabs = results.size > 1
+                        // A tab per language, with how many there are.
+                        if (tabs) item(key = "os/tabs") {
+                            FlowRow(Modifier.padding(vertical = 4.dp).focusProperties { enter = { found } }.focusGroup(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                results.forEachIndexed { i, tab ->
+                                    Pill("${tab.language}  ${tab.files.size}", { ui.onlineTab = i }, if (i == ui.onlineTab) Modifier.focusRequester(found) else Modifier,
+                                        selected = i == ui.onlineTab, height = 28.dp)
+                                }
+                            }
+                        }
+                        val files = results.getOrNull(ui.onlineTab)?.files.orEmpty()
+                        if (files.isEmpty()) item { ChoiceRow(stringResource(R.string.online_none_found), false, {}) }
+                        items(files.size) { i ->
+                            val o = files[i]
+                            ChoiceRow(o.label, false, { o.select(); ui.tracksOpen = false }, if (!tabs && i == 0) Modifier.focusRequester(found) else Modifier, detail = o.detail)
+                        }
+                    }
                 }
             }
         }

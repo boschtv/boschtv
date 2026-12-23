@@ -191,7 +191,7 @@ test.describe('the film player', () => {
     const errors: string[] = []
     watch(page, errors)
     const requests = await traceFetches(page)
-    await open(page, 'vod?restart=1&dub=1')
+    await open(page, 'vod?restart=1&dub=1&made=en')
     const panel = page.locator('[data-testid="vod-tracks"]')
     const openPanel = async (label: string) => {
       await page.keyboard.press('ArrowDown')
@@ -208,6 +208,7 @@ test.describe('the film player', () => {
     // One copy with the original sound: no choice of version, the dub under Audio.
     await openPanel('Subtitles and audio')
     await expect(panel).toContainText('Audio')
+    await expect(panel).toContainText('English (original)')
     await expect(panel).toContainText('Persian (dubbed)')
     await expect(panel).not.toContainText(/version/i)
     await page.screenshot({ path: SHOTS + '10-audio.png' })
@@ -234,7 +235,7 @@ test.describe('the film player', () => {
     test.setTimeout(90_000)
     const errors: string[] = []
     watch(page, errors)
-    await open(page, 'vod?restart=1')
+    await open(page, 'vod?restart=1&online=1')
     await expect.poll(() => videoTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5)
     await page.keyboard.press('ArrowDown')
     await page.waitForTimeout(250)
@@ -247,6 +248,17 @@ test.describe('the film player', () => {
     await expect.poll(() => focusedText(page)).toContain('Search online')
     await page.waitForTimeout(400)
     await page.screenshot({ path: SHOTS + '9-search-online.png' })
+    // The answer comes in a tab per language, and the remote is on the open one.
+    await page.keyboard.press('Enter')
+    const tabs = page.locator('[data-testid="vod-online-tabs"]')
+    await expect(tabs).toBeVisible()
+    await expect.poll(() => focusedText(page)).toMatch(/^English\s+3$/)
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: SHOTS + '12-online-tabs.png' })
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => focusedText(page)).toContain('Sintel.2010')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => focusedText(page)).toMatch(/^English\s+3$/)
     expect(errors).toEqual([])
   })
 

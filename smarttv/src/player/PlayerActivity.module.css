@@ -457,6 +457,18 @@
   margin-top: 3dp;
 }
 
+/* The languages above what OpenSubtitles has: FlowRow, 6.dp apart. */
+.onlineTabs {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4dp 0;
+  margin: -3dp;
+}
+
+.onlineTabs > * {
+  margin: 3dp;
+}
+
 /* PanelSection(…, Modifier.padding(top = 6.dp)) */
 .sectionGap {
   padding-top: 6dp;
