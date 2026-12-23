@@ -25,7 +25,7 @@ import nl.boschtv.tv.core.TvCountry
 @Composable
 fun LanguageChoices(content: ContentPrefs, onChange: (ContentPrefs) -> Unit) = OrderedChoices(
     chosen = content.languages,
-    choices = Language.choices.filter { it !in content.languages },
+    choices = remember(content.languages) { (Language.choices - content.languages.toSet()).sortedWith(byName { it.title() }) },
     key = { it.name }, name = { it.title() },
     onChange = { onChange(content.copy(languages = it)) },
 )
@@ -35,8 +35,7 @@ fun LanguageChoices(content: ContentPrefs, onChange: (ContentPrefs) -> Unit) = O
 fun CountryChoices(content: ContentPrefs, counts: Map<Country, Int>, onChange: (ContentPrefs) -> Unit) {
     val chosen = content.tv.map { it.country }
     val rest = remember(counts, chosen) {
-        val byName = java.text.Collator.getInstance()
-        (counts.keys.sortedByDescending { counts[it] } + (Country.entries - counts.keys).sortedWith { a, b -> byName.compare(a.title(), b.title()) }) - chosen.toSet()
+        (counts.keys.sortedByDescending { counts[it] } + (Country.entries - counts.keys).sortedWith(byName { it.title() })) - chosen.toSet()
     }
     val sportOnly = stringResource(R.string.sport_only)
     OrderedChoices(
@@ -53,6 +52,12 @@ fun CountryChoices(content: ContentPrefs, counts: Map<Country, Int>, onChange: (
             Pill(sportOnly, { change(tv.copy(sportOnly = true)) }, selected = true, primary = tv.sportOnly)
         },
     )
+}
+
+/** By name in the TV's language: "Österreich" with the O, not after Z. */
+private fun <T> byName(name: (T) -> String): Comparator<T> {
+    val order = java.text.Collator.getInstance()
+    return Comparator { a, b -> order.compare(name(a), name(b)) }
 }
 
 /**

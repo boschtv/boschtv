@@ -116,6 +116,7 @@ describe('names', () => {
     expect(genreTitle('SCIFI')).toBe(strings.en.s.genre_SCIFI)
     expect(languageTitle(Language.DUTCH)).toBe(strings.en.s.lang_DUTCH)
     expect(languageTitle(Language.KOREAN)).toBe('Korean')
+    expect(languageTitle(Language.NORWEGIAN)).toBe('Norwegian')
     expect(countryTitle(Country.IRAN)).toBe('Iran')
     expect(countryTitle(Country.KURDISTAN)).toBe(strings.en.s.country_KURDISTAN)
     // What another version is watched in, as the version list and the Audio menu say it.

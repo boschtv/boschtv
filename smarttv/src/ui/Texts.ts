@@ -196,7 +196,8 @@ const LANGUAGE_KEYS = {
 export function languageTitle(language: Language): string {
   const key = (LANGUAGE_KEYS as Record<string, StringKey>)[language.name]
   if (key) return t(key)
-  const own = language.selectable ? displayName('language', language.iso) : null
+  // "no", or it is called "Norwegian Bokmål".
+  const own = language.selectable ? displayName('language', language === Language.NORWEGIAN ? 'no' : language.iso) : null
   return own === null ? language.label : own.charAt(0).toUpperCase() + own.slice(1)
 }
 

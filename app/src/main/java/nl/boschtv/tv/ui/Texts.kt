@@ -81,7 +81,7 @@ fun Language.title(): String = when (this) {
     Language.PERSIAN -> R.string.lang_PERSIAN
     Language.BALKAN -> R.string.lang_BALKAN
     else -> null
-}?.let { Texts.get(it) } ?: java.util.Locale.forLanguageTag(iso).takeIf { selectable }
+}?.let { Texts.get(it) } ?: java.util.Locale.forLanguageTag(if (this == Language.NORWEGIAN) "no" else iso).takeIf { selectable }   // not "Norwegian Bokmål"
     ?.let { l -> l.getDisplayLanguage(java.util.Locale.getDefault()).takeIf { it.isNotBlank() && it != iso } }?.replaceFirstChar(Char::uppercase) ?: label
 
 /** "Persian": the language without what stands behind it between brackets. */

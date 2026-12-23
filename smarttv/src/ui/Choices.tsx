@@ -14,11 +14,15 @@ import css from './Choices.module.css'
 /** What the viewer watches films and series in, in order: Settings and the first login. */
 export function LanguageChoices(p: { content: ContentPrefs; onChange: (c: ContentPrefs) => void }): JSX.Element {
   const { content, onChange } = p
+  const choices = useMemo(
+    () => sortedWith(Language.choices.filter((it) => content.languages.indexOf(it) < 0), (a, b) => byName(languageTitle(a), languageTitle(b))),
+    [content.languages, Texts.language],
+  )
   return (
     <OrderedChoices
       testid="languages"
       chosen={content.languages}
-      choices={Language.choices.filter((it) => content.languages.indexOf(it) < 0)}
+      choices={choices}
       id={(it) => it.name}
       name={languageTitle}
       onChange={(languages) => onChange(content.copy({ languages }))}
