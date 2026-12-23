@@ -2,13 +2,11 @@ package nl.boschtv.tv
 
 import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.Mark
-import nl.boschtv.tv.data.COPY
 import nl.boschtv.tv.data.SAME
 import nl.boschtv.tv.data.Version
 import nl.boschtv.tv.data.dubbedIn
 import nl.boschtv.tv.data.soundOf
 import nl.boschtv.tv.data.yearApart
-import nl.boschtv.tv.data.otherSounds
 import nl.boschtv.tv.core.SubtitleCheck
 import nl.boschtv.tv.core.TrackInfo
 import nl.boschtv.tv.data.Listing
@@ -44,16 +42,6 @@ class SharperVersionTest {
         assertEquals(listOf("1;;main;sub:fa", "3;;original"), filmAlts(sub, listOf(Listing(3, Language.PERSIAN, true, null)), 4))
         // Without a mark on either there is nothing to say: the lists stay as they were.
         assertEquals(listOf("9;;copy;"), filmAlts(main, listOf(main.copy(id = 9)), 4))
-    }
-
-    /** What the player offers under Audio: every other sound once, and nothing when no version is dubbed. */
-    @Test fun soundOfOtherVersions() {
-        val sub = Version(1, null, "sub:fa"); val dub = Version(2, null, "dub:fa"); val dub4k = Version(3, null, COPY, "dub:fa 4K")
-        assertEquals(listOf(1), otherSounds(listOf(sub, dub, dub4k), 0))
-        assertEquals(listOf(0), otherSounds(listOf(sub, dub, dub4k), 1))
-        assertEquals("original", Version(4, null, "original").sound)
-        assertEquals(null, Version(5, null, "4K").sound)
-        assertEquals(emptyList<Int>(), otherSounds(listOf(Version(1, null, "original"), Version(2, null, "en"), Version(3, null, "4K")), 0))
     }
 
     /** What is heard in the version that plays, and the language a dub is in. */

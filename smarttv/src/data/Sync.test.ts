@@ -8,7 +8,7 @@ import { Http } from '../kit/http'
 import { AppDatabase } from './db/AppDatabase'
 import { TitleCore, fingerprint } from './db/Entities'
 import { MemoryStorage, Prefs } from './Prefs'
-import { COPY, SAME, Version, dubbedIn, otherSounds, soundOf } from './Catalog'
+import { COPY, SAME, Version, dubbedIn, soundOf } from './Catalog'
 import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts, yearApart } from './Sync'
 import { Source, XtreamClient } from './xtream/Xtream'
 
@@ -46,18 +46,6 @@ describe('SharperVersionTest', () => {
     expect(filmAlts(sub, [new Listing(3, Language.PERSIAN, true, null)], 4)).toEqual(['1;;main;sub:fa', '3;;original'])
     // Without a mark on either there is nothing to say: the lists stay as they were.
     expect(filmAlts(main, [new Listing(9, Language.DUTCH, true, null)], 4)).toEqual(['9;;copy;'])
-  })
-
-  /** What the player offers under Audio: every other sound once, and nothing when no version is dubbed. */
-  it('soundOfOtherVersions', () => {
-    const sub = new Version(1, null, 'sub:fa')
-    const dub = new Version(2, null, 'dub:fa')
-    const dub4k = new Version(3, null, COPY, 'dub:fa 4K')
-    expect(otherSounds([sub, dub, dub4k], 0)).toEqual([1])
-    expect(otherSounds([sub, dub, dub4k], 1)).toEqual([0])
-    expect(new Version(4, null, 'original').sound).toBe('original')
-    expect(new Version(5, null, '4K').sound).toBeNull()
-    expect(otherSounds([new Version(1, null, 'original'), new Version(2, null, 'en'), new Version(3, null, '4K')], 0)).toEqual([])
   })
 
   /** What is heard in the version that plays, and the language a dub is in. */

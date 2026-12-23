@@ -366,6 +366,42 @@ describe('versions', () => {
     expect(Playback.Quality.of(series.key)).toBe(2001)
   })
 
+  it('another sound is one line under Audio, and the versions are the copies with the sound that is heard', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'dub:fa'), new Version(1002, 'mkv', 'copy', 'dub:fa 4K')]
+    const a = await open({ key: film.key })
+    read(engine)
+    // The subtitled film plays: one copy of that sound, and the dub beside it.
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value).toHaveLength(1)
+    engine.currentPosition = 123_000
+    a.ui.otherAudio.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    // No 4K on this screen: the regular copy of the dub, where the film was.
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    // Marked English in the file, as many dubs are: it is the dub all the same.
+    read(engine)
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Regular', true], ['4K', false]])
+    // Back: the sound the first file turned out to have.
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English'])
+  })
+
+  it('the sound chosen in the panel stays when another copy is taken', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'nl'), new Version(1001, 'mkv', '4K', 'same')]
+    const a = await open({ key: film.key })
+    const both = (): Track[] => [track('audio', 'a0', { language: 'en', selected: true }), track('audio', 'a1', { language: 'nl' })]
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack')).toEqual([])
+    a.ui.audio.value.find((it) => it.label === 'Dutch')!.select()
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack audio a1'])
+    a.ui.versions.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1', 'selectTrack audio a1'])
+  })
+
   it('the file the player reads describes itself, leaving out what its name says', () => {
     const f = fileInfoOf({ width: 3840, height: 2160, frameRate: 24, codec: 'hvc1.2.4.L150', bitrate: 0 }, 18_000)
     expect(f.describe()).toBe('4K · HEVC · 18.0 Mbps')

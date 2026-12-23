@@ -95,6 +95,15 @@ export const benches: Benches = {
       c.catalog.allVersions = (t: TitleEntity) =>
         t.key === key && otherTitle !== null ? [new Version(t.sourceId, t.container, ''), new Version(otherTitle.sourceId, otherTitle.container, '4K')] : allVersions(t)
     }
+    // The film with Persian subtitles in the picture, and its dub in two files.
+    if (params.get('dub') === '1') {
+      const other = await c.catalog.title((await find(c, 0, 'Tears of Steel')).key)
+      const allVersions = c.catalog.allVersions.bind(c.catalog)
+      c.catalog.allVersions = (t: TitleEntity) =>
+        t.key === key && other !== null
+          ? [new Version(t.sourceId, t.container, 'sub:fa'), new Version(other.sourceId, other.container, 'dub:fa'), new Version(-1, 'mp4', 'copy', 'dub:fa 4K')]
+          : allVersions(t)
+    }
     if (params.get('subs') === '1') {
       const player = Playback.player.bind(Playback)
       Playback.player = (live: boolean) => withFileSubtitles(player(live))

@@ -254,26 +254,43 @@ export function sortTitle(sort: SortName): string {
 
 /** The label of a version that is just another file of the same title: the same as `COPY` in data/Catalog. */
 const COPY = 'copy'
+/** A sharper file in exactly the language of the title's own one: the same as `SAME` in data/Catalog. */
+const SAME = 'same'
 
 /**
- * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
- * that normally plays ("Regular" for a series, unless it is a dub or has its subtitles in the picture), copies say what they are ("English audio · 4K",
- * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
+ * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
+ * sets them apart ("4K", "Persian subtitles in the picture", "Several languages"); a language only when the
+ * list has more than one. The same file elsewhere is "Copy 2", "Copy 3"; never two alike.
  */
-export function versionNames(all: readonly { label: string; desc?: string | null }[], series: boolean): string[] {
+export function versionNames(all: readonly { label: string; desc?: string | null }[], shown: readonly number[]): string[] {
+  // What it is ("en", "sub:fa", "multi", "dub:fa") and its quality ("4K", "Dolby Vision").
+  const parts = (v: { label: string; desc?: string | null }): [string, string] => {
+    const said = (v.label === COPY ? (v.desc ?? '') : v.label).trim()
+    const first = said.split(' ')[0] as string
+    const what = first === 'original' || first === 'other' || first === 'multi' || first.startsWith('dub') || first.startsWith('sub:') || Language.ofToken(first) !== null
+    return what ? [first, said.slice(first.length).trim()] : ['', said]
+  }
+  const own = all.length > 0 ? parts(all[0]!)[0] : ''
+  const made = shown.map((i) => {
+    const [what, quality] = parts(all[i]!)
+    // Said to be the same as the title's own file: what that one is, it is too.
+    return [what === '' && (all[i]!.label === COPY || all[i]!.desc === SAME) ? own : what, quality] as const
+  })
+  const several = new Set(made.map((it) => it[0])).size > 1
   let copies = 1
+  let regular = false
   const seen = new Map<string, number>()
-  return all.map((v, i) => {
-    let name: string
-    if (i === 0) name = series && !v.label.startsWith('dub:') && !v.label.startsWith('sub:') ? t('version_regular') : versionLabel(v.label)
-    else if (v.label !== COPY) name = versionLabel(v.label)
-    else {
-      const named = (v.desc ?? '').split(' ').filter((tok) => tok.trim() !== '').map(versionLabel).join(' \u00b7 ')
-      name = named.trim() !== '' ? named : t('version_copy', ++copies)
-    }
-    const n = (seen.get(name) ?? 0) + 1
-    seen.set(name, n)
-    return n > 1 ? `${name} ${n}` : name
+  return made.map(([what, quality], n) => {
+    const spoken = Language.ofToken(what)
+    const kind =
+      what.startsWith('sub:') || what === 'multi' || what === 'other' ? versionLabel(what) : spoken !== null && several && shown[n] !== 0 ? languageShort(spoken) : ''
+    let name = [kind, quality].filter((it) => it !== '').join(' \u00b7 ')
+    if (name === '') name = regular ? t('version_copy', ++copies) : t('version_regular')
+    regular = regular || name === t('version_regular')
+    const times = (seen.get(name) ?? 0) + 1
+    seen.set(name, times)
+    return times > 1 ? `${name} ${times}` : name
   })
 }
 

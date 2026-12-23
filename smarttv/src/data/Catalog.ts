@@ -232,18 +232,6 @@ export class Version {
   }
 }
 
-/**
- * The versions with another sound than the [playing] one, one for each: what the player offers under Audio.
- * Only when a dub is among them; two listings by language alone ("Dutch", "English") mostly have the same sound.
- */
-export function otherSounds(all: readonly Version[], playing: number): number[] {
-  const sounds = all.map((it) => it.sound)
-  if (!sounds.some((it) => it !== null && it.startsWith('dub'))) return []
-  const here = playing >= 0 && playing < sounds.length ? (sounds[playing] as string | null) : null
-  const others = sounds.map((_, i) => i).filter((i) => i !== playing && sounds[i] !== null && sounds[i] !== here)
-  return distinctBy(others, (i) => sounds[i] as string)
-}
-
 /** What is heard in the [playing] version; a sharper file in exactly the language of the title's own one sounds like that. */
 export function soundOf(all: readonly Version[], playing: number): string | null {
   const v = all[playing]

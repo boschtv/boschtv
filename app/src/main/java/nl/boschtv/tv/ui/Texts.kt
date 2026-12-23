@@ -110,22 +110,43 @@ fun Sort.title(): String = Texts.get(when (this) {
 })
 
 /**
- * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
- * that normally plays ("Regular" for a series, unless it is a dub or has its subtitles in the picture), copies say what they are ("English audio · 4K",
- * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
+ * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
+ * sets them apart ("4K", "Persian subtitles in the picture", "Several languages"); a language only when the
+ * list has more than one. The same file elsewhere is "Copy 2", "Copy 3"; never two alike.
  */
-fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<String> {
+fun versionNames(all: List<nl.boschtv.tv.data.Version>, shown: List<Int>): List<String> {
+    // What it is ("en", "sub:fa", "multi", "dub:fa") and its quality ("4K", "Dolby Vision").
+    fun parts(v: nl.boschtv.tv.data.Version): Pair<String, String> {
+        val said = (if (v.label == nl.boschtv.tv.data.COPY) v.desc.orEmpty() else v.label).trim()
+        val first = said.substringBefore(' ')
+        val what = first == "original" || first == "other" || first == "multi" || first.startsWith("dub") || first.startsWith("sub:") || Language.ofToken(first) != null
+        return if (what) first to said.drop(first.length).trim() else "" to said
+    }
+    val own = all.firstOrNull()?.let { parts(it).first }.orEmpty()
+    val made = shown.map { i ->
+        val (what, quality) = parts(all[i])
+        // Said to be the same as the title's own file: what that one is, it is too.
+        (if (what.isEmpty() && (all[i].label == nl.boschtv.tv.data.COPY || all[i].desc == nl.boschtv.tv.data.SAME)) own else what) to quality
+    }
+    val several = made.distinctBy { it.first }.size > 1
+    val plain = Texts.get(R.string.version_regular)
     var copies = 1
+    var regular = false
     val seen = HashMap<String, Int>()
-    return all.mapIndexed { i, v ->
-        val name = when {
-            i == 0 -> if (series && !v.label.startsWith("dub:") && !v.label.startsWith("sub:")) Texts.get(R.string.version_regular) else versionLabel(v.label)
-            v.label != nl.boschtv.tv.data.COPY -> versionLabel(v.label)
-            else -> v.desc.orEmpty().split(' ').filter { it.isNotBlank() }.joinToString(" · ", transform = ::versionLabel).ifBlank { Texts.get(R.string.version_copy, ++copies) }
+    return made.mapIndexed { n, (what, quality) ->
+        val spoken = Language.ofToken(what)
+        val kind = when {
+            what.startsWith("sub:") || what == "multi" || what == "other" -> versionLabel(what)
+            spoken != null && several && shown[n] != 0 -> spoken.short()
+            else -> ""
         }
-        val n = (seen[name] ?: 0) + 1
-        seen[name] = n
-        if (n > 1) "$name $n" else name
+        val name = listOf(kind, quality).filter { it.isNotEmpty() }.joinToString(" · ")
+            .ifEmpty { if (regular) Texts.get(R.string.version_copy, ++copies) else plain }
+        regular = regular || name == plain
+        val times = (seen[name] ?: 0) + 1
+        seen[name] = times
+        if (times > 1) "$name $times" else name
     }
 }
 

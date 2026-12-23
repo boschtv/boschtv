@@ -157,16 +157,6 @@ data class Version(val streamId: Long, val container: String?, val label: String
     }
 }
 
-/**
- * The versions with another sound than the [playing] one, one for each: what the player offers under Audio.
- * Only when a dub is among them; two listings by language alone ("Dutch", "English") mostly have the same sound.
- */
-fun otherSounds(all: List<Version>, playing: Int): List<Int> {
-    val here = all.getOrNull(playing)?.sound
-    if (all.none { it.sound?.startsWith("dub") == true }) return emptyList()
-    return all.indices.filter { it != playing && all[it].sound != null && all[it].sound != here }.distinctBy { all[it].sound }
-}
-
 /** What is heard in the [playing] version; a sharper file in exactly the language of the title's own one sounds like that. */
 fun soundOf(all: List<Version>, playing: Int): String? {
     val v = all.getOrNull(playing) ?: return null
