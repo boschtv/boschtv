@@ -25,7 +25,7 @@ import { t, Texts } from '../ui/Texts'
 import { track, type Track } from './engine/Engine'
 import { FakeEngine } from './engine/FakeEngine'
 import { Playback } from './Playback'
-import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
+import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, SETTLE_MS, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
 
 const HOST = 'http://p'
 const source = new Source(HOST, 'u', 'pw')
@@ -400,20 +400,91 @@ describe('versions', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
     expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
-    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Persian subtitles in the picture', true], ['Regular', false]])
+    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Regular', true]])
+    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', false], ['Persian \u00b7 part of the picture', true]])
     // A file that does not say what is spoken: the same line.
     read(engine, [], [track('audio', 'a0', { selected: true })])
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
-    a.ui.versions.value[1]!.select()
+    a.ui.text.value[0]!.select()
     await vi.advanceTimersByTimeAsync(1)
     expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
     read(engine, [], [track('audio', 'a0', { selected: true })])
+    // It does not name its sound: the provider's word, after a second look.
+    await vi.advanceTimersByTimeAsync(SETTLE_MS + 1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', true], ['Persian \u00b7 part of the picture', false]])
     a.ui.otherAudio.value[0]!.select()
     await vi.advanceTimersByTimeAsync(1)
     read(engine, [], [track('audio', 'a0', { selected: true })])
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
     expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English (original)'])
+  })
+
+  /** The film as many are listed: Persian subtitles in the picture, and a dub. */
+  async function subtitled(): Promise<PlayerActivity> {
+    fake.made = 'en'
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'dub:fa')]
+    const a = await open({ key: film.key })
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true })])
+    await vi.advanceTimersByTimeAsync(1)
+    engine.currentPosition = 123_000
+    return a
+  }
+  const lines = (a: PlayerActivity): unknown[] => a.ui.text.value.map((it) => [it.label, it.selected])
+  const persian = 'Persian \u00b7 part of the picture'
+
+  it('subtitles in the picture go off by playing the dub in its original sound', async () => {
+    const a = await subtitled()
+    expect(lines(a)).toEqual([['Off', false], [persian, true]])
+    a.ui.text.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    read(engine, [], [track('audio', 'a0', { language: 'fa', selected: true }), track('audio', 'a1', { language: 'en' })])
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1'])
+    read(engine, [], [track('audio', 'a0', { language: 'fa' }), track('audio', 'a1', { language: 'en', selected: true })])
+    expect(lines(a)).toEqual([['Off', true], [persian, false]])
+    // And on again, in the sound that is heard.
+    engine.currentPosition = 200_000
+    a.ui.text.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000, 'mp4'))
+    expect(engine.mediaItem?.startPositionMs).toBe(200_000)
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true })])
+    expect(lines(a)).toEqual([['Off', false], [persian, true]])
+    // The dub is still a line under Audio.
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+  })
+
+  it('a dub without the original sound: back to the picture with subtitles, and never tried again', async () => {
+    const a = await subtitled()
+    a.ui.text.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    engine.currentPosition = 0
+    read(engine, [], [track('audio', 'a0', { language: 'fa', selected: true })])
+    await vi.advanceTimersByTimeAsync(SETTLE_MS + 1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000, 'mp4'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    expect(a.ui.notice.value).toBe(t('subs_in_picture_only', 'Persian'))
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true })])
+    expect(lines(a)).toEqual([[persian, true]])
+    expect(a.ui.text.value[0]!.detail).toBe(t('subs_in_picture_stay'))
+  })
+
+  it('the sound chosen in a dub is there the next time, unless its own button is pressed', async () => {
+    fake.made = 'en'
+    fake.versions = [new Version(1000, 'mp4', 'dub:fa')]
+    const both = (): Track[] => [track('audio', 'a0', { language: 'fa', selected: true }), track('audio', 'a1', { language: 'en' })]
+    const a = await open({ key: film.key })
+    read(engine, [], both())
+    a.ui.audio.value.find((it) => it.label.indexOf('English') === 0)!.select()
+    await open({ key: film.key })
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1'])
+    await open({ key: film.key, stream: 1000 })
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual([])
   })
 
   it('several sounds in one file: the one it was made with says so, commentary does not', async () => {
