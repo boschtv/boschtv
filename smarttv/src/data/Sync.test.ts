@@ -138,6 +138,8 @@ interface Fake {
   live?: unknown[]
   /** Action that answers with a server error. */
   failOn?: string
+  /** The answer to this action stops halfway. */
+  cutOff?: string
   /** Bytes per piece of the answer (default: all at once). */
   piece?: number
 }
@@ -170,7 +172,9 @@ function provider(f: Fake) {
       case 'get_live_streams': body = cur.live ?? []; break
       default: body = {}
     }
-    const bytes = new TextEncoder().encode(typeof body === 'string' ? body : JSON.stringify(body))
+    const text = typeof body === 'string' ? body : JSON.stringify(body)
+    // Between two titles, where a reader that only looks for whole ones notices nothing.
+    const bytes = new TextEncoder().encode(cur.cutOff === action ? text.slice(0, text.indexOf('},{') + 2) : text)
     const size = cur.piece ?? bytes.length
     const stream = new ReadableStream<Uint8Array>({
       start(c) {
@@ -311,6 +315,27 @@ describe('SyncManager', () => {
     expect(result.isFailure).toBe(true)
     expect((sync.state.value as InstanceType<typeof SyncState.Failed>).message).toBe('The provider sent an incomplete list; trying again later.')
     expect((await db.catalog().title('m:t1001'))!.poster).toBe('http://img/1.jpg')
+  })
+
+  it('an empty list, or no categories, is not a provider without films: what is stored stays, the rest is updated', async () => {
+    const { db, sync } = await setup()
+    const p = provider({ vod: [film(1, 'NL┃ A (2000)', '1'), film(2, 'NL┃ B (2001)', '1')], series: [show(7, 'Landman (2024)')] })
+    await sync.sync(src)
+    expect(await db.catalog().titleCount()).toBe(3)
+    p.fake.vod = []
+    p.fake.series = [show(7, 'Landman (2024)'), show(8, 'Dark (2017)')]
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    expect(await db.catalog().title('m:t1001')).toBeTruthy()
+    expect(await db.catalog().titleCount()).toBe(4)
+  })
+
+  it('a list that stops halfway fails the update and keeps the catalog', async () => {
+    const { db, sync } = await setup()
+    const p = provider({ vod: [film(1, 'NL┃ A (2000)', '1'), film(2, 'NL┃ B (2001)', '1')] })
+    await sync.sync(src)
+    p.fake.cutOff = 'get_vod_streams'
+    expect((await sync.sync(src)).isFailure).toBe(true)
+    expect(await db.catalog().titleCount()).toBe(2)
   })
 
   it('keeps a poster an earlier list gave when a later list leaves it out', async () => {

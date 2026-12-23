@@ -170,25 +170,29 @@ export class Library {
     const dur = p.durationMs > 0 ? p.durationMs : before !== null && before.durationMs > 0 ? before.durationMs : coerceAtLeast(knownMs, 0)
     // Under a minute in: not worth a "Continue watching" tile yet.
     if (p.positionMs < 60_000 && before === null) return
-    const finished = dur > 0 && (p.positionMs >= dur * 0.93 || (dur - p.positionMs < 120_000 && dur > 600_000))
-    // Watching something again that was already seen keeps it seen: the checkmark stays, it does not
-    // come back in "Continue watching", and where the series goes on next is still decided by it.
-    if (keepsSeen(before === null ? null : before.finished, finished)) return
-    await this.dao.saveProgress({ ...p, durationMs: dur, finished, updatedAt: Date.now() })
-    if (finished && episode !== null) await this.queueNext(p.profileId, episode)
+    const end = atEnd(p.positionMs, dur)
+    // Watching something again that was already seen keeps its checkmark, and from here on also the place in it.
+    // Only a look into it changes nothing.
+    const seen = before?.finished === true
+    const rewatch = before !== null && rewatching(before)
+    if (seen && !rewatch && !end && glimpsed(p.positionMs, dur)) return
+    await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: Date.now() })
+    if (end && episode !== null) await this.queueNext(p.profileId, episode, rewatch)
     this.changed()
   }
 
   /**
    * Finishing an episode puts the next one in "Continue watching": from the start, or where it was left
-   * when it was already begun. One seen before stays seen.
+   * when it was already begun. One seen before stays seen, and comes up only for who is watching it all
+   * again ([rewatch]).
    */
-  private async queueNext(profile: number, finished: EpisodeEntity): Promise<void> {
+  private async queueNext(profile: number, finished: EpisodeEntity, rewatch = false): Promise<void> {
     const next = await this.nextEpisode(finished.titleKey, finished.id)
     if (next === null) return
     const before = await this.dao.progress(profile, ContentIds.of(next))
-    if (before?.finished === true) return
-    await this.dao.saveProgress({ ...(before ?? this.episodeRow(profile, next, 0, next.durationSecs * 1000)), updatedAt: Date.now() })
+    if (before?.finished === true && !rewatch) return
+    const row = before !== null && before.finished && !rewatching(before) ? { ...before, positionMs: 0 } : before
+    await this.dao.saveProgress({ ...(row ?? this.episodeRow(profile, next, 0, next.durationSecs * 1000)), updatedAt: Date.now() })
   }
 
   /**
@@ -313,7 +317,7 @@ export class Library {
 
   private async current(limit: number): Promise<ProgressEntity[]> {
     const profile = await this.pid()
-    const open = (await this.dao.recentProgress(profile, 300)).filter((p) => !p.finished)
+    const open = (await this.dao.recentProgress(profile, 300)).filter((p) => !p.finished || rewatching(p))
     const rows: ProgressEntity[] = []
     for (const p of distinctBy(open, (x) => x.titleKey)) {
       const at = inProgress(await this.dao.progressOf(profile, p.titleKey))
@@ -672,24 +676,41 @@ export function furthestSeen(rows: readonly ProgressEntity[]): ProgressEntity | 
   return maxByOrNull(rows.filter((p) => p.finished), rowAt)
 }
 
-/** Opened, but left before a quarter of it was seen (ten minutes, when its length is not known). */
-function glimpsed(p: ProgressEntity): boolean {
-  return p.positionMs > 0 && p.positionMs < (p.durationMs > 0 ? Math.trunc(p.durationMs / 4) : 600_000)
+/** Far enough to count as seen: the credits. */
+function atEnd(positionMs: number, durationMs: number): boolean {
+  return durationMs > 0 && (positionMs >= durationMs * 0.93 || (durationMs - positionMs < 120_000 && durationMs > 600_000))
+}
+
+/** Opened, but left within five minutes (or a quarter, of something short). */
+function glimpsed(positionMs: number, durationMs: number): boolean {
+  return positionMs > 0 && positionMs < (durationMs > 0 ? Math.min(Math.trunc(durationMs / 4), 300_000) : 300_000)
+}
+
+/** Seen before, and being watched again: it keeps its checkmark, and its place is somewhere before the end. */
+export function rewatching(p: ProgressEntity): boolean {
+  return p.finished && p.durationMs > 0 && !atEnd(p.positionMs, p.durationMs)
+}
+
+/** Where playing it goes on; what was seen to the end starts over. */
+export function resumeMs(p: ProgressEntity): number {
+  return p.finished && !rewatching(p) ? 0 : p.positionMs
 }
 
 /**
  * What the viewer is in the middle of, from all the [rows] of one title; null when that is nothing.
  *
- * A series goes on after the furthest episode seen. An episode from before that point counts only when it was
- * watched since, and for more than a look: opening an old episode for a moment does not move the viewer back
- * there. Watching on from there does, as then the episode before it was seen since as well.
+ * A series goes on after the furthest episode seen. An episode from before that point (or that one itself, being
+ * watched again) counts only when it was watched since, and for more than a look: opening an old episode for a
+ * moment does not move the viewer back there. Watching on from there does, as then the episode before it was seen
+ * since as well.
  */
 export function inProgress(rows: readonly ProgressEntity[]): ProgressEntity | null {
   const far = furthestSeen(rows)
   const ahead = (p: ProgressEntity) => far === null || rowAt(p) > rowAt(far)
-  const open = rows.filter((p) => !p.finished && (far === null || ahead(p) || p.updatedAt > far.updatedAt))
+  const open = rows.filter((p) =>
+    p.finished ? rewatching(p) && far !== null && p.updatedAt >= far.updatedAt : far === null || ahead(p) || p.updatedAt > far.updatedAt)
   const meant = (p: ProgressEntity): boolean => {
-    if (!glimpsed(p)) return true
+    if (p.finished || !glimpsed(p.positionMs, p.durationMs)) return true
     const previous = maxByOrNull(rows.filter((it) => rowAt(it) < rowAt(p)), rowAt)
     return previous !== null && previous.finished && far !== null && previous.updatedAt >= far.updatedAt
   }
@@ -698,11 +719,6 @@ export function inProgress(rows: readonly ProgressEntity[]): ProgressEntity | nu
   // Several still to begin (checkmarks taken off by hand): the first of them.
   if (latest.positionMs > 0 || !ahead(latest)) return latest
   return minByOrNull(open.filter((p) => p.positionMs === 0 && ahead(p)), rowAt) ?? latest
-}
-
-/** A rewatch that has not reached the end again leaves an episode or film marked as seen. */
-export function keepsSeen(wasFinished: boolean | null, nowFinished: boolean): boolean {
-  return wasFinished === true && !nowFinished
 }
 
 /** Untouched for three months: no longer something you are in the middle of. */

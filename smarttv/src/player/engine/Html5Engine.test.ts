@@ -144,6 +144,61 @@ describe('Html5Engine', () => {
     expect(engine.playbackState.value).toBe('buffering')
   })
 
+  it('goes on where it was after a stop, not where the film was first opened (Media3 keeps its position)', () => {
+    const { s, fire, engine } = make()
+    engine.setMediaItem({ uri: 'http://h/1.mp4', live: false, startPositionMs: 60_000 })
+    const opened = () => {
+      s.currentTime = 0
+      s.readyState = 4
+      s.duration = 5400
+      fire('loadedmetadata')
+      fire('canplay')
+    }
+    engine.prepare()
+    opened()
+    s.currentTime = 2700
+    engine.stop()
+    // The place is still known (it is what the player saves), and nothing else is.
+    expect(engine.currentPosition).toBe(2_700_000)
+    expect(engine.playbackState.value).toBe('idle')
+    s.readyState = 0
+    engine.prepare()
+    expect(engine.currentPosition).toBe(2_700_000)
+    opened()
+    expect(s.currentTime).toBe(2700)
+    // Another film starts at its own place.
+    engine.setMediaItem({ uri: 'http://h/2.mp4', live: false })
+    expect(engine.currentPosition).toBe(0)
+  })
+
+  it('goes on where it was after a lost connection, and says so while it loads again', async () => {
+    vi.useFakeTimers()
+    try {
+      const { s, fire, engine } = make()
+      engine.setMediaItem({ uri: 'http://h/1.mp4', live: false, startPositionMs: 1_200_000 })
+      engine.prepare()
+      s.readyState = 4
+      s.duration = 5400
+      fire('loadedmetadata')
+      fire('canplay')
+      s.currentTime = 2400
+      s.error = { code: 2, message: 'network' } as MediaError
+      fire('error')
+      await vi.advanceTimersByTimeAsync(1)
+      s.readyState = 0
+      s.currentTime = 0
+      s.error = null
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(engine.playbackState.value).toBe('buffering')
+      expect(engine.currentPosition).toBe(2_400_000)
+      s.readyState = 1
+      fire('loadedmetadata')
+      expect(s.currentTime).toBe(2400)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('turns an element error into a kind, asks the address for its HTTP status, and retries it as Media3 does', async () => {
     vi.useFakeTimers()
     try {

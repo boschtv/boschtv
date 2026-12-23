@@ -3,6 +3,7 @@ package nl.boschtv.tv
 import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.furthestSeen
 import nl.boschtv.tv.data.inProgress
+import nl.boschtv.tv.data.resumeMs
 import nl.boschtv.tv.player.NextGuard
 import nl.boschtv.tv.player.seenToCredits
 import org.junit.Assert.assertEquals
@@ -36,6 +37,18 @@ class InProgressTest {
         assertEquals(1 to 4, at(seen(2, 10, 100), seen(1, 3, 200), row(1, 4, 0.05, 210)))
     }
 
+    @Test fun watchingASeenEpisodeAgainShowsThatOne() {
+        fun again(number: Int, part: Double, at: Long) = row(1, number, part, at, true)
+        // Two skipped by accident and marked as seen, the fourth waiting: back in the second, that is the one.
+        assertEquals(1 to 2, at(seen(1, 1, 10), again(2, 0.3, 50), seen(1, 3, 30), row(1, 4, 0.0, 31)))
+        // It was seen to the end again, and the third comes up from its start.
+        assertEquals(1 to 3, at(seen(1, 1, 10), seen(1, 2, 60), again(3, 0.0, 61), row(1, 4, 0.0, 31)))
+        // Left there before the later ones were seen: passed by.
+        assertEquals(1 to 4, at(again(2, 0.3, 20), seen(1, 3, 30), row(1, 4, 0.0, 31)))
+        assertEquals(length / 2, again(2, 0.5, 1).resumeMs)
+        assertEquals(0, seen(1, 2, 1).resumeMs)
+    }
+
     @Test fun anOrdinarySeriesContinuesWhereItWasLeft() {
         assertEquals(1 to 1, at(row(1, 1, 0.05, 10)))
         assertEquals(1 to 3, at(seen(1, 1, 10), seen(1, 2, 20), row(1, 3, 0.05, 30)))
@@ -53,7 +66,9 @@ class InProgressTest {
     @Test fun aFilmIsItsOnlyRow() {
         val film = ProgressEntity(1, "m:f", "f", null, null, null, null, 5, "mkv", 100_000, 6_000_000, false, 5)
         assertEquals(film, inProgress(listOf(film)))
-        assertNull(inProgress(listOf(film.copy(finished = true))))
+        assertNull(inProgress(listOf(film.copy(finished = true, positionMs = 5_900_000))))
+        // Being watched again.
+        assertEquals(100_000L, inProgress(listOf(film.copy(finished = true)))?.positionMs)
     }
 
     @Test fun manyPressesAreOneEpisode() {

@@ -230,10 +230,11 @@ export class TranscodingEngine extends MseEngine {
   }
 
   prepare(): void {
-    // A new stream: nothing of the last one carries over (unload, which super.prepare calls first, keys on probed).
+    // A new stream: nothing of the last one carries over (unload, which super.prepare calls first, keys on probed)
+    // but the place in the film.
+    this.startMs = this.mediaItem?.live ? 0 : this.currentPosition
     this.probed = null
     this.deciding = false
-    this.startMs = this.mediaItem?.startPositionMs ?? 0
     this.appended = 0
     this.liveSound = false
     super.prepare()

@@ -88,6 +88,12 @@ function createHandler(getToken, allowLocal) {
           out.location = prefix + '?url=' + encodeURIComponent(urlLib.resolve(query.url, answer.headers.location))
         }
         res.writeHead(answer.statusCode || 502, out)
+        // The provider hung up halfway: so does the relay, or the page would wait for the rest until its timeout.
+        var cut = function () {
+          res.destroy()
+        }
+        answer.on('aborted', cut)
+        answer.on('error', cut)
         answer.pipe(res)
       }
     )

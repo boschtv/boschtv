@@ -291,6 +291,7 @@ export class AvplayEngine implements Engine {
   setMediaItem(item: MediaItem): void {
     if (this.opened) this.stop()
     this.item = item
+    this.lastTime = item.live ? 0 : (item.startPositionMs ?? 0)
   }
 
   prepare(): void {
@@ -307,8 +308,10 @@ export class AvplayEngine implements Engine {
     this.teardown()
     const gen = ++this.gen
     if (fresh) this.f.reset()
+    // Where it was when it was opened before (stopped, or the connection lost), else the item's own start.
+    if (item.live) this.lastTime = 0
+    this.f.position.value = this.lastTime
     this.f.playbackState.value = 'buffering'
-    this.lastTime = item.startPositionMs ?? 0
     this.frameArmed = true
     const av = this.av
     try {
@@ -326,8 +329,7 @@ export class AvplayEngine implements Engine {
         this.call(() => av.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4))
         this.call(() => av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4))
         // The start position is a seek while IDLE (4.2); 0 and the very start cannot be sought (FAQ).
-        const start = item.startPositionMs ?? 0
-        if (start >= 1000) av.seekTo(start)
+        if (this.lastTime >= 1000) av.seekTo(this.lastTime)
       }
     } catch (e) {
       this.fail(avError(nameOf(e), messageOf(e)))
@@ -415,7 +417,7 @@ export class AvplayEngine implements Engine {
   /** 5.4: one seek at a time, the newest target wins, a seek that never answers is given up on. */
   seekTo(positionMs: number): void {
     if (!this.opened) {
-      if (this.item) this.item = { ...this.item, startPositionMs: positionMs }
+      this.lastTime = positionMs
       return
     }
     let ms = Math.max(1000, Math.floor(positionMs))
@@ -473,6 +475,7 @@ export class AvplayEngine implements Engine {
 
   stop(): void {
     this.cancelRetry()
+    if (this.opened) this.lastTime = this.currentPosition
     this.teardown()
     this.gen++
     this.f.reset()
@@ -532,7 +535,7 @@ export class AvplayEngine implements Engine {
   }
 
   get currentPosition(): number {
-    if (!this.opened) return 0
+    if (!this.opened) return this.item?.live ? 0 : this.lastTime
     if (this.seekBusy) return this.lastTime
     try {
       return this.av.getCurrentTime()

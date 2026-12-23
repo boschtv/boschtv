@@ -100,7 +100,13 @@ export class Html5Engine implements Engine {
   private host: HTMLElement | null = null
   private mode: PictureMode = 'fit'
   private wantPlay = false
-  private pendingStart = 0
+  /**
+   * Where the item is while the element cannot say: before its file is open, after [stop], and while a lost
+   * connection is opened again. [currentPosition] gives it meanwhile and [load] starts there.
+   */
+  protected pendingStart = 0
+  /** A library starts at [pendingStart] itself: no seek after the metadata. */
+  private startHandled = false
   private firstFrameArmed = false
   private frameHandle = 0
   private readonly meter = new FrameRateMeter()
@@ -191,11 +197,13 @@ export class Html5Engine implements Engine {
   setMediaItem(item: MediaItem): void {
     if (this.prepared) this.stop()
     this.item = item
+    this.pendingStart = item.live ? 0 : (item.startPositionMs ?? 0)
   }
 
   prepare(): void {
     const item = this.item
     if (!item) return
+    this.keepPlace()
     if (this.prepared) this.unload()
     this.generation++
     this.prepared = true
@@ -204,11 +212,17 @@ export class Html5Engine implements Engine {
     this.unhold()
     this.rebuffering = false
     this.f.reset()
+    this.f.position.value = this.pendingStart
     this.f.playbackState.value = 'buffering'
-    this.pendingStart = item.startPositionMs ?? 0
+    this.startHandled = false
     this.firstFrameArmed = true
     this.meter.reset()
     this.load(item, this.generation)
+  }
+
+  /** The element is about to let go of the stream: where it is becomes where to go on. Live has no such place. */
+  private keepPlace(): void {
+    if (this.prepared) this.pendingStart = this.item?.live ? 0 : this.currentPosition
   }
 
   /** Points the element at [item]. MseEngine hands HLS and MPEG-TS to a library instead. */
@@ -220,7 +234,7 @@ export class Html5Engine implements Engine {
 
   /** The library took the start position itself: no seek after the metadata. */
   protected setStartHandled(): void {
-    this.pendingStart = 0
+    this.startHandled = true
   }
 
   /** Lets go of the stream (closes the connection). */
@@ -282,6 +296,7 @@ export class Html5Engine implements Engine {
       this.pendingStart = positionMs
       return
     }
+    this.pendingStart = 0
     this.f.seeking.value = true
     this.firstFrameArmed = true
     this.meter.reset()
@@ -293,6 +308,7 @@ export class Html5Engine implements Engine {
 
   stop(): void {
     this.generation++
+    this.keepPlace()
     if (this.prepared) this.unload()
     this.prepared = false
     this.cancelRetry()
@@ -301,6 +317,7 @@ export class Html5Engine implements Engine {
     this.stopFrames()
     this.setTextTrack(null)
     this.f.reset()
+    this.f.position.value = this.pendingStart
   }
 
   release(): void {
@@ -327,9 +344,10 @@ export class Html5Engine implements Engine {
   /* ---------- reading ---------- */
 
   get currentPosition(): number {
-    if (!this.prepared) return 0
-    if (this.video.readyState < 1) return this.pendingStart
-    return Math.round(this.video.currentTime * 1000)
+    const v = this.video
+    // Open, but a library still has to move it to its start ([startHandled]): not at 0.
+    if (!this.prepared || v.readyState < 1 || (this.pendingStart > 0 && v.currentTime === 0)) return this.pendingStart
+    return Math.round(v.currentTime * 1000)
   }
 
   get duration(): number {
@@ -515,7 +533,7 @@ export class Html5Engine implements Engine {
     const active = () => this.prepared
     this.on(v, 'loadedmetadata', () => {
       if (!active()) return
-      if (this.pendingStart > 0 && !this.item?.live) {
+      if (this.pendingStart > 0 && !this.startHandled && !this.item?.live) {
         const at = this.pendingStart
         this.pendingStart = 0
         v.currentTime = at / 1000
@@ -669,7 +687,9 @@ export class Html5Engine implements Engine {
     const gen = ++this.generation
     this.stopPlayhead()
     this.unhold()
+    this.keepPlace()
     this.unload()
+    this.startHandled = false
     this.f.isPlaying.value = false
     this.f.playbackState.value = 'buffering'
     this.cancelRetry()

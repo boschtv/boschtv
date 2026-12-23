@@ -28,6 +28,12 @@ beforeEach(async () => {
       res.writeHead(302, { location: '/data' })
       return res.end()
     }
+    if (req.url === '/cut') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.write('[{"a":1},')
+      setTimeout(() => res.destroy(), 20)
+      return
+    }
     if (req.url === '/data' && req.headers.range) {
       res.writeHead(206, { 'content-range': 'bytes 0-3/10', 'content-type': 'video/mp4' })
       return res.end('0123')
@@ -106,6 +112,12 @@ describe('webOS relay', () => {
     const r = await fetch(viaRelay(target('/redirect')))
     expect(r.status).toBe(200)
     expect(await r.json()).toEqual({ ok: true })
+  })
+
+  it('hangs up when the provider hangs up halfway', async () => {
+    const r = await fetch(viaRelay(target('/cut')))
+    expect(r.status).toBe(200)
+    await expect(r.text()).rejects.toThrow()
   })
 
   it('answers 502 with its own mark when the provider is not there', async () => {

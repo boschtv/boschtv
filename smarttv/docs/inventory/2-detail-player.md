@@ -228,7 +228,7 @@
 | Nothing is saved if you are under 1 minute in and had no history for that title | Library.kt: save | storage |
 | An item counts as watched at 93% of its length, or with under 2 minutes left when it is longer than 10 minutes | Library.kt: save | same |
 | When an episode ends, it is saved at its full length (finished) | PlayerActivity.kt: save(ended) | same |
-| Watching something already seen keeps it seen: the checkmark stays and it does not return to Continue watching | Library.kt: keepsSeen | storage |
+| Watching something already seen keeps its checkmark; after five minutes its place is kept and it is in Continue watching | Library.kt: rewatching | storage |
 | A saved length of 0 never replaces a known length (so the Continue bar and time left stay) | Library.kt: save | storage |
 | Series Play button: the unfinished episode (at its saved position), else the episode after the last finished one | Library.kt: resumePoint | same |
 | A film saves the stream id and container watched, so it resumes on the same version | Library.kt: saveMovie | storage |

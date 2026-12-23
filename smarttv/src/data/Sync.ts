@@ -275,6 +275,18 @@ export class SyncManager {
     if (now > before + 25) throw new Error(t('incomplete_list'))
   }
 
+  /**
+   * The provider gave no titles of this [kind] at all, or no categories to put them in. Providers do that when a
+   * line is busy, so what is stored counts as [seen] and stays; the rest of the update goes on.
+   */
+  private keepStored(kind: number, stored: ReadonlyMap<string, number>, seen: Set<string>): Candidate[] {
+    const prefix = kind === KIND_MOVIE ? 'm:' : 's:'
+    stored.forEach((_h, key) => {
+      if (key.indexOf(prefix) === 0) seen.add(key)
+    })
+    return []
+  }
+
   private step(p: number, msg: string): void {
     this.state.value = new SyncState.Running(p, msg, this.shown)
   }
@@ -321,13 +333,13 @@ export class SyncManager {
     seriesCats.forEach((c) => seriesInfo.set(c.id, Categories.classify(c.name, false, content, profile)))
 
     this.step(0.12, t('step_movies'))
-    const movies = await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, known)
+    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, known)) ?? this.keepStored(KIND_MOVIE, stored, seen)
     await this.complete(movies, KIND_MOVIE)
     this.step(0.5, t('step_save_movies'))
     changed += await this.store(movies, gen, stored, seen)
 
     this.step(0.55, t('step_series'))
-    const series = await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, known)
+    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, known)) ?? this.keepStored(KIND_SERIES, stored, seen)
     await this.complete(series, KIND_SERIES)
     this.step(0.82, t('step_save_series'))
     changed += await this.store(series, gen, stored, seen)
@@ -382,15 +394,16 @@ export class SyncManager {
     return out.join(' · ')
   }
 
+  /** The provider's titles of one kind that the viewer wants to see; null when it gave none at all. */
   private async collect(
     src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, known: ReadonlyMap<string, string>,
-  ): Promise<Candidate[]> {
+  ): Promise<Candidate[] | null> {
     const out = new Map<string, Candidate>()
     const topCounters = new Map<string, number>()
     const prefix = kind === KIND_MOVIE ? 'm' : 's'
     // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
     const catQuality = new Map<string, string | null>()
-    await this.client.forEach(src, action, (o) => {
+    const given = await this.client.forEach(src, action, (o) => {
       const catId = o.str('category_id')
       if (catId === null) return
       const cat = cats.get(catId)
@@ -464,7 +477,7 @@ export class SyncManager {
       if (!existing) out.set(key, cand)
       else this.merge(existing, cand)
     })
-    return Array.from(out.values())
+    return given > 0 && cats.size > 0 ? Array.from(out.values()) : null
   }
 
   /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
@@ -625,7 +638,7 @@ export class SyncManager {
     src: Source, order: readonly string[], cats: ReadonlyMap<string, CategoryInfo>, gen: number, content: ContentPrefs,
   ): Promise<[number, boolean]> {
     const byGroup = new Map<string, JsonObj[]>()
-    await this.client.forEach(src, 'get_live_streams', (o) => {
+    const given = await this.client.forEach(src, 'get_live_streams', (o) => {
       const catId = o.str('category_id')
       if (catId === null) return
       const info = cats.get(catId)
@@ -641,6 +654,11 @@ export class SyncManager {
       if (list) list.push(o)
       else byGroup.set(catId, [o])
     })
+    // No channels at all, or no groups: as with the titles (keepStored), the stored ones stay.
+    if (given === 0 || cats.size === 0) {
+      const kept = (await this.db.channels().all()).length
+      if (kept > 0) return [kept, false]
+    }
     // Home-language groups first, then the regional ones (Flemish), then English; provider order inside each.
     const groupIds = sortedBy(
       order.filter((it) => byGroup.has(it)),
