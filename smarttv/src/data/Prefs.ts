@@ -13,9 +13,11 @@
  */
 import { BuildConfig } from '../BuildConfig'
 import { ContentPrefs } from '../core/Taxonomy'
+import { Country } from '../core/Country'
 import { Language } from '../core/Language'
+import { sortedByDescending } from '../kit/collections'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
-import { isBlank, toLongOrNull } from '../kit/strings'
+import { isBlank, toIntOrNull, toLongOrNull } from '../kit/strings'
 import { Source } from './xtream/Xtream'
 import { Subscription, Subscriptions } from './xtream/Subscriptions'
 
@@ -77,7 +79,14 @@ const K = {
   TRIAL: 'trial',
   PROBLEM: 'problem',
   SYNC_REPORT: 'sync_report',
+  /** The one language chosen before there was a list; kept as it was, see [ContentPrefs.legacyHome]. */
   HOME_LANGUAGE: 'home_language',
+  /** The languages of films and series in order: "DUTCH,FLEMISH,ENGLISH". */
+  LANGUAGES: 'languages',
+  /** The countries of the TV channels in order: "NL,BE,UK:sport". */
+  TV_COUNTRIES: 'tv_countries',
+  /** How many channels this provider has per country: "IR=243,NL=203". */
+  COUNTRY_COUNTS: 'country_counts',
   SERVER_ZONE: 'server_zone',
   PREVIEWS: 'previews',
   PREVIEW_SOUND: 'preview_sound',
@@ -92,7 +101,7 @@ const K = {
 /** Everything learned about one provider: forgotten when another subscription takes over. */
 const LEARNED: string[] = [
   K.EXPIRES, K.MAX_CONN, K.TRIAL, K.PROBLEM, K.SERVER_ZONE, K.LIVE_EXT, K.LAST_SYNC, K.SYNCED_BY, K.CATALOG_FORMAT, K.SYNC_UNFINISHED,
-  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.LAST_CHANNEL, K.LAST_GROUP,
+  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.COUNTRY_COUNTS, K.LAST_CHANNEL, K.LAST_GROUP,
 ]
 
 /** The settings as they are at one moment (DataStore's `Preferences`). It never changes: an edit makes a new one. */
@@ -197,6 +206,19 @@ function derived<T>(source: StateFlow<Preferences>, fn: (p: Preferences) => T, s
   }
 }
 
+/** "IR=243,NL=203", as [Prefs.saveCountryCounts] writes it. */
+function readCounts(text: string): Map<Country, number> {
+  const out = new Map<Country, number>()
+  for (const part of text.split(',')) {
+    const p = part.split('=')
+    const country = p.length === 2 ? Country.stored(p[0] as string) : null
+    const n = toIntOrNull(p[1] ?? null)
+    if (country !== null && n !== null) out.set(country, n)
+  }
+  return out
+}
+
+const sameCounts = (a: Map<Country, number>, b: Map<Country, number>) => a.size === b.size && Array.from(a.entries()).every(([c, n]) => b.get(c) === n)
 const sameSource = (a: Source, b: Source) => a.equals(b)
 const sameSubs = (a: Subscription[], b: Subscription[]) => Subscriptions.encode(a) === Subscriptions.encode(b)
 
@@ -217,6 +239,8 @@ export class Prefs {
   readonly subscriptions: StateFlow<Subscription[]>
   readonly activeSubscription: StateFlow<number>
   readonly content: StateFlow<ContentPrefs>
+  /** How many channels the provider has per country, most first; empty before the first catalog update. */
+  readonly countryCounts: StateFlow<Map<Country, number>>
   readonly lastSync: StateFlow<number>
   readonly account: StateFlow<AccountState>
   /** One-line summary of how well the last sync understood the provider's catalog. */
@@ -242,9 +266,12 @@ export class Prefs {
     this.activeSubscription = derived(d, (p) => (p.long(K.ACTIVE_SUB) ?? 0) | 0)
     this.content = derived(
       d,
-      (p) => new ContentPrefs(p.bool(K.ENGLISH) ?? true, p.bool(K.BELGIAN) ?? true, p.bool(K.ENGLISH_LIVE) ?? false, Language.named(p.str(K.HOME_LANGUAGE) ?? null)),
-      (a, b) => a.english === b.english && a.belgian === b.belgian && a.englishLive === b.englishLive && a.home === b.home,
+      (p) =>
+        ContentPrefs.legacy(Language.named(p.str(K.HOME_LANGUAGE) ?? null), p.bool(K.BELGIAN) ?? true, p.bool(K.ENGLISH) ?? true, p.bool(K.ENGLISH_LIVE) ?? false)
+          .with(p.str(K.LANGUAGES) ?? null, p.str(K.TV_COUNTRIES) ?? null),
+      (a, b) => a.equals(b),
     )
+    this.countryCounts = derived(d, (p) => readCounts(p.str(K.COUNTRY_COUNTS) ?? ''), sameCounts)
     this.lastSync = derived(d, (p) => p.long(K.LAST_SYNC) ?? 0)
     this.account = derived(
       d,
@@ -418,16 +445,25 @@ export class Prefs {
 
   /** First login on this TV, before its language is asked: the TV's own language is the one chosen to start with. */
   async startFromDeviceLanguage(): Promise<void> {
-    await this.edit((p) => {
-      if (p.str(K.HOME_LANGUAGE) === undefined && isEmpty(p.str(K.HOST))) p.setStr(K.HOME_LANGUAGE, Language.ofDevice().name)
-    })
+    await this.edit((p) => this.startNew(p))
+  }
+
+  private startNew(p: MutablePreferences): void {
+    if (p.str(K.HOME_LANGUAGE) !== undefined || p.str(K.LANGUAGES) !== undefined || !isEmpty(p.str(K.HOST))) return
+    this.write(p, ContentPrefs.start(Language.ofDevice(), Country.ofDevice()))
+    p.setStr(K.HOME_LANGUAGE, Language.ofDevice().name)
+  }
+
+  private write(p: MutablePreferences, c: ContentPrefs): void {
+    p.setStr(K.LANGUAGES, c.storedLanguages)
+    p.setStr(K.TV_COUNTRIES, c.storedTv)
   }
 
   async saveSource(s: Source): Promise<void> {
     await this.edit((p) => {
       // First login on this TV: start from the TV's own language (changeable in Settings).
       // Installs from before this setting existed have no value and stay Dutch.
-      if (p.str(K.HOME_LANGUAGE) === undefined && isEmpty(p.str(K.HOST))) p.setStr(K.HOME_LANGUAGE, Language.ofDevice().name)
+      this.startNew(p)
       // The first login, or logging in again after logging out: it takes the catalog that is open now.
       const id = (p.long(K.ACTIVE_SUB) ?? 0) | 0
       p.setStr(K.SUBS, Subscriptions.encode([...this.saved(p).filter((sub) => sub.id !== id), new Subscription(id, s)]))
@@ -461,12 +497,12 @@ export class Prefs {
   }
 
   async saveContent(c: ContentPrefs): Promise<void> {
-    await this.edit((p) => {
-      p.setBool(K.ENGLISH, c.english)
-      p.setBool(K.BELGIAN, c.belgian)
-      p.setBool(K.ENGLISH_LIVE, c.englishLive)
-      p.setStr(K.HOME_LANGUAGE, c.home.name)
-    })
+    await this.edit((p) => this.write(p, c))
+  }
+
+  async saveCountryCounts(counts: Map<Country, number>): Promise<void> {
+    const byCount = sortedByDescending(Array.from(counts.entries()), (it) => it[1])
+    await this.edit((p) => p.setStr(K.COUNTRY_COUNTS, byCount.map(([country, n]) => `${country.code}=${n}`).join(',')))
   }
 
   async lastTrends(): Promise<number> {

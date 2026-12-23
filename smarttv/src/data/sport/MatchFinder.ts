@@ -1,5 +1,6 @@
+import { Country } from '../../core/Country'
 import { BE, BS, Regex, trim } from '../../core/Kt'
-import { distinctBy, sortedBy } from '../../kit/collections'
+import { distinct, distinctBy, sortedBy } from '../../kit/collections'
 import { substringBefore } from '../../kit/strings'
 import { F1Session, SessionKind, Sport, SportEvent, Team } from './Model'
 import { Names } from './Names'
@@ -109,15 +110,16 @@ function onTime(e: SportEvent, item: GuideItem): boolean {
   return (item.start >= e.start - 30 * MIN && item.start <= e.start + 20 * MIN) || (item.start <= e.start && item.stop > e.start)
 }
 
-/** The viewer's own language first, then a regional form of it (Flemish for Dutch), then English, then the rest. */
-function order(lang: string | null, viewer: string): number {
-  if (lang === null) return 4
+/** The viewer's own language first, then a regional form of it (Flemish for Dutch), then their next ones ([then]), English and the rest. */
+function order(lang: string | null, viewer: string, then: readonly string[]): number {
+  const next = distinct([...then, 'en'])
+  if (lang === null) return next.length + 3
   const l = lang.toLowerCase()
   const v = viewer.toLowerCase()
   if (l === v) return 0
   if (substringBefore(l, '-') === substringBefore(v, '-')) return 1
-  if (substringBefore(l, '-') === 'en') return 2
-  return 3
+  const at = next.indexOf(substringBefore(l, '-'))
+  return 2 + (at < 0 ? next.length : at)
 }
 
 function matchesProgramme(e: SportEvent, p: Programme): boolean {
@@ -190,7 +192,7 @@ function maxStart(events: SportEvent[]): number {
  */
 export const MatchFinder = {
   /** The channels showing each event, by event id, in the order to offer them. Events nobody shows are left out. */
-  find(events: SportEvent[], guide: GuideItem[], language: string = 'nl'): Map<string, EventVersion[]> {
+  find(events: SportEvent[], guide: GuideItem[], language: string = 'nl', then: readonly string[] = ['en']): Map<string, EventVersion[]> {
     const out = new Map<string, EventVersion[]>()
     if (events.length === 0) return out
     const from = minStart(events) - 30 * MIN
@@ -199,7 +201,7 @@ export const MatchFinder = {
     events.forEach((e) => {
       const found = sortedBy(
         distinctBy(near.filter((it) => matchesProgramme(e, it)).map((it) => version(it.item)), (it) => it.channelKey),
-        (it) => order(it.language, language),
+        (it) => order(it.language, language, then),
       )
       out.set(e.id, found)
     })
@@ -217,7 +219,7 @@ export const MatchFinder = {
    * no programme names, the league's programmes on at kick-off that no named match took: the channels it may
    * be on. Not sure, so they are marked [EventVersion.guess] and offered together.
    */
-  round(events: SportEvent[], guide: GuideItem[], found: Map<string, EventVersion[]>, language: string = 'nl'): Map<string, EventVersion[]> {
+  round(events: SportEvent[], guide: GuideItem[], found: Map<string, EventVersion[]>, language: string = 'nl', then: readonly string[] = ['en']): Map<string, EventVersion[]> {
     const out = new Map<string, EventVersion[]>()
     const open = events.filter((it) => it.sport !== Sport.F1 && !found.has(it.id) && it.home !== null && it.away !== null)
     if (open.length === 0) return out
@@ -235,7 +237,7 @@ export const MatchFinder = {
           ).map((it) => version(it.item, true)),
           (it) => it.channelKey,
         ),
-        (it) => order(it.language, language),
+        (it) => order(it.language, language, then),
       )
       // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
       const switching = programmes.filter((p) => onTime(e, p.item) && switchWords.some((w) => p.has(w)) && !taken.has(p.item.channelKey))
@@ -299,7 +301,7 @@ export const MatchFinder = {
       case 'ES': case 'MX': case 'AR': return 'es'
       case 'IT': return 'it'
       case 'PT': case 'BR': return 'pt'
-      default: return c.toLowerCase()
+      default: return Country.ofCode(c)?.language?.iso ?? c.toLowerCase()
     }
   },
 }

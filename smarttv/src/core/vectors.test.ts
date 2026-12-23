@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { ChannelCopies } from './ChannelCopies'
 import { ChannelKinds } from './ChannelKind'
 import { ChannelReach } from './ChannelReach'
+import { ChannelLabel, Country } from './Country'
 import { Copies, EpisodeCopy } from './Copies'
 import { FileInfo } from './FileInfo'
 import { FrameRateMeter, FrameRates } from './FrameRate'
@@ -16,8 +17,8 @@ import { SportTitles } from './SportTitles'
 import { SubCandidate, SubtitlePick } from './SubtitlePick'
 import { SubtitleCheck } from './SubtitleCheck'
 import { SubtitleCues } from './SubtitleCues'
-import { Categories, ContentPrefs, Flags, Genre, Mix, ProviderProfile, Service } from './Taxonomy'
-import { Lang, Tags, Titles } from './Text'
+import { Categories, ContentPrefs, Flags, Genre, Mix, ProviderProfile, Service, TvCountry } from './Taxonomy'
+import { Mark, Tags, Titles } from './Text'
 import { TrackInfo, TrackList } from './TrackList'
 import { XmlTv, XmlTvProgramme } from './XmlTv'
 
@@ -28,6 +29,7 @@ function plain(x: unknown): unknown {
   if (x === undefined || x === null) return null
   if (typeof x === 'number') return Number.isNaN(x) ? 'NaN' : x === Infinity ? 'Infinity' : x === -Infinity ? '-Infinity' : x
   if (x instanceof KEnum) return x.name
+  if (x instanceof ContentPrefs) return { languages: plain(x.languages), tv: x.tv.map((t) => t.country.name + (t.sportOnly ? ':sport' : '')), legacyHome: x.legacyHome.name }
   if (x instanceof Set) return Array.from(x).map(plain).sort((a, b) => (String(a) < String(b) ? -1 : 1))
   if (x instanceof Map) {
     const out: Record<string, unknown> = {}
@@ -44,8 +46,12 @@ function plain(x: unknown): unknown {
 }
 
 const lang = (name: string): Language => Language.entries.find((l) => l.name === name) as Language
-const prefs = (p: any): ContentPrefs => new ContentPrefs(p.english, p.belgian, p.englishLive, lang(p.home))
-const langOf = (name: string): Lang => Lang.entries.find((l) => l.name === name) as Lang
+const langOrNull = (name: string | null): Language | null => (name === null ? null : lang(name))
+const country = (name: string): Country => Country.entries.find((c) => c.name === name) as Country
+const markOf = (name: string | null): Mark | null => Mark.entries.find((m) => m.name === name) ?? null
+const tv = (t: string): TvCountry => new TvCountry(country(t.split(':')[0] as string), t.endsWith(':sport'))
+const prefs = (p: any): ContentPrefs => new ContentPrefs(p.languages.map(lang), p.tv.map(tv), lang(p.legacyHome))
+const profile = (p: any): ProviderProfile => new ProviderProfile(p.labelsLanguages, p.labelsCountries, langOrNull(p.base))
 const copy = (c: any): EpisodeCopy => new EpisodeCopy(c.listing, c.id, c.container, c.kbps)
 const track = (t: any): TrackInfo => new TrackInfo(t.language, t.name, t.forced, t.hearingImpaired)
 const cand = (c: any): SubCandidate => new SubCandidate(c.fileId, c.language, c.release, c.fps, c.downloads, c.trusted, c.hearingImpaired, c.machine, c.foreignOnly)
@@ -56,7 +62,9 @@ const fns: Record<string, (a: any[]) => unknown> = {
   'Tags.of': (a) => Tags.of(a[0]),
   'Tags.strip': (a) => Tags.strip(a[0]),
   'Tags.language': (a) => Tags.language(a[0]),
-  'Titles.clean': (a) => Titles.clean(a[0]),
+  'Titles.clean': (a) => Titles.clean(a[0], a[1] ?? false),
+  'Mark.of': (a) => Mark.of(a[0]),
+  'Mark.strip': (a) => Mark.strip(a[0]),
   'Titles.channel': (a) => Titles.channel(a[0]),
   'Titles.fold': (a) => Titles.fold(a[0]),
   'Titles.isDivider': (a) => Titles.isDivider(a[0]),
@@ -68,10 +76,12 @@ const fns: Record<string, (a: any[]) => unknown> = {
   'Language.ofCode': (a) => Language.ofCode(a[0]),
   'Language.ofWords': (a) => Language.ofWords(a[0]),
   'Language.named': (a) => Language.named(a[0]),
+  'Language.chosen': (a) => Language.chosen(a[0]),
+  'Language.ofToken': (a) => Language.ofToken(a[0]),
   'Language.ofDevice': (a) => Language.ofDevice({ language: a[0], country: a[1] }),
   'Language.choices': () => Language.choices.map((l) => l.name),
   'Language.allCodes': () => Array.from(Language.allCodes),
-  'Language.entries': () => Language.entries.map((l) => ({ name: l.name, label: l.label, codes: Array.from(l.codes), selectable: l.selectable, locale: l.locale, region: l.region })),
+  'Language.entries': () => Language.entries.map((l) => ({ name: l.name, label: l.label, codes: Array.from(l.codes), selectable: l.selectable, locale: l.locale, region: l.region, iso: l.iso, token: l.token, spoken: l.spoken })),
   // Taxonomy
   'Genre.mask': (a) => Genre.mask(a[0]),
   'Genre.of': (a) => Genre.of(a[0]).map((g) => g.name),
@@ -81,10 +91,30 @@ const fns: Record<string, (a: any[]) => unknown> = {
   'Mix.of': (a) => Mix.of(a[0]),
   'Flags.of': (a) => Flags.of(a[0]),
   'Categories.flagsOf': (a) => Categories.flagsOf(a[0]),
-  'Categories.classify': (a) => Categories.classify(a[0], a[1], prefs(a[2]), new ProviderProfile(a[3])),
-  'ContentPrefs.relate': (a) => prefs(a[0]).relate(lang(a[1])),
-  'ContentPrefs.wants': (a) => prefs(a[0]).wants(langOf(a[1]), a[2]),
-  'ProviderProfile.of': (a) => ProviderProfile.of(a[0]).labelsLanguages,
+  'Categories.classify': (a) => Categories.classify(a[0], prefs(a[1]), profile(a[2])),
+  'Categories.use': (a) => Categories.use(langOrNull(a[0]), markOf(a[1]), prefs(a[2]), profile(a[3])),
+  'ContentPrefs.rank': (a) => prefs(a[0]).rank(lang(a[1])),
+  'ContentPrefs.own': (a) => prefs(a[0]).own(lang(a[1])),
+  'ProviderProfile.of': (a) => ProviderProfile.of(a[0], a[1]),
+  // Country
+  'Country.ofWords': (a) => Country.ofWords(a[0]),
+  'Country.ofCategory': (a) => Country.ofCategory(a[0]),
+  'Country.ofBrand': (a) => Country.ofBrand(a[0]),
+  'Country.ofTag': (a) => Country.ofTag(a[0]),
+  'Country.ofCode': (a) => Country.ofCode(a[0]),
+  'Country.of': (a) => Country.of(lang(a[0])),
+  'Country.ofDevice': (a) => Country.ofDevice({ language: a[0], country: a[1] }),
+  'Country.entries': () => Country.entries.map((c) => ({ name: c.name, iso: c.iso, label: c.label, codes: c.codes, language: c.language, others: c.others, guide: c.guide, code: c.code })),
+  'ChannelLabel.of': (a) => ChannelLabel.of(a[0]),
+  'Categories.live': (a) => Categories.live(a[0]),
+  'Categories.countryOf': (a) => Categories.countryOf(a[0] === null ? null : Categories.live(a[0]), a[1], prefs(a[2]), profile(a[3])),
+  'ContentPrefs.stored': (a) => [prefs(a[0]).storedLanguages, prefs(a[0]).storedTv],
+  'ContentPrefs.prefix': (a) => prefs(a[0]).prefix(country(a[1])),
+  'ContentPrefs.moved': (a) => prefs(a[0]).moved(a[1], country(a[2])),
+  'ContentPrefs.countryOf': (a) => prefs(a[0]).countryOf(a[1]),
+  'ContentPrefs.with': (a) => prefs(a[0]).with(a[1], a[2]),
+  'ContentPrefs.start': (a) => ContentPrefs.start(lang(a[0]), a[1] === null ? Country.UK : country(a[1])),
+  'ContentPrefs.legacy': (a) => ContentPrefs.legacy(lang(a[0]), a[1], a[2], a[3]),
   enums: () => ({
     genres: Genre.entries.map((g) => ({ name: g.name, label: g.label, bit: g.bit, ordinal: g.ordinal })),
     services: Service.entries.map((s) => ({ name: s.name, label: s.label, bit: s.bit, color: s.color })),
@@ -111,7 +141,7 @@ const fns: Record<string, (a: any[]) => unknown> = {
   'ChannelKinds.of': (a) => ChannelKinds.of(a[0], a[1], a[2]),
   'ChannelKinds.isMain': (a) => ChannelKinds.isMain(a[0]),
   'ChannelKinds.dutchNumber': (a) => ChannelKinds.dutchNumber(a[0]),
-  'ChannelReach.rank': (a) => ChannelReach.rank(lang(a[0]), a[1]),
+  'ChannelReach.rank': (a) => ChannelReach.rank(country(a[0]), a[1]),
   // Copies, FileInfo, FrameRate
   'Copies.lighter': (a) => { const r = Copies.lighter(a[0].map(copy), copy(a[1]), new Set<string>(a[2])); return r && { listing: r.listing, id: r.id, container: r.container, kbps: r.kbps } },
   'FileInfo.of': (a) => { const f = FileInfo.of(a[0] === null ? null : new JsonObj(a[0])); return f && { width: f.width, height: f.height, codec: f.codec, hdr: f.hdr, kbps: f.kbps, resolution: f.resolution, describe: f.describe() } },

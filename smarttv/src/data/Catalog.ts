@@ -1,6 +1,7 @@
 import { t } from '../ui/Texts'
 import { EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
+import { Language } from '../core/Language'
 import { Genre, Service } from '../core/Taxonomy'
 import { Titles } from '../core/Text'
 import { JsonObj, asObj } from '../core/Json'
@@ -219,6 +220,28 @@ export class Version {
     readonly label: string,
     readonly desc: string | null = null,
   ) {}
+
+  /**
+   * What is heard in it, as far as the provider says: "dub:fa", "tr" or "en"; "original" for the film's own
+   * sound, which a copy with subtitles in the picture has too; null for a copy it says nothing about.
+   */
+  get sound(): string | null {
+    const it = this.label === COPY ? ((this.desc ?? '').split(' ')[0] as string) : this.label
+    if (it === 'original' || it.startsWith('sub:')) return 'original'
+    return it.startsWith('dub') || Language.ofToken(it) !== null ? it : null
+  }
+}
+
+/**
+ * The versions with another sound than the [playing] one, one for each: what the player offers under Audio.
+ * Only when a dub is among them; two listings by language alone ("Dutch", "English") mostly have the same sound.
+ */
+export function otherSounds(all: readonly Version[], playing: number): number[] {
+  const sounds = all.map((it) => it.sound)
+  if (!sounds.some((it) => it !== null && it.startsWith('dub'))) return []
+  const here = playing >= 0 && playing < sounds.length ? (sounds[playing] as string | null) : null
+  const others = sounds.map((_, i) => i).filter((i) => i !== playing && sounds[i] !== null && sounds[i] !== here)
+  return distinctBy(others, (i) => sounds[i] as string)
 }
 
 /**
@@ -226,6 +249,9 @@ export class Version {
  * listing labelled with a quality ("4K") is: the same language, sharper, chosen with its own button.
  */
 export const COPY = 'copy'
+
+/** Label of the line that says what a title's own file is watched in ("dub:fa"), when it is not simply the viewer's language. */
+export const MAIN = 'main'
 
 /** Marks a film's sharper version from a listing in exactly its language: the same subtitles (see filmAlts in Sync). */
 export const SAME = 'same'
@@ -306,8 +332,10 @@ export class Catalog {
   }
 
   versions(t: TitleEntity): Version[] {
-    const list = [new Version(t.sourceId, t.container, t.lang === 0 ? 'original' : 'en')]
-    this.alts(t).filter((it) => it.label !== COPY).forEach((it) => list.push(it))
+    const alts = this.alts(t)
+    const main = alts.filter((it) => it.label === MAIN)[0]?.desc ?? null
+    const list = [new Version(t.sourceId, t.container, main ?? (t.lang === 0 ? 'original' : 'en'))]
+    alts.filter((it) => it.label !== COPY && it.label !== MAIN).forEach((it) => list.push(it))
     // a provider that lists the film in several categories under one id
     return distinctBy(list, (it) => it.streamId)
   }
@@ -352,7 +380,7 @@ export class Catalog {
     const t = await this.dao.title(ep.titleKey)
     if (!t) return []
     const src = await this.prefs.sourceNow()
-    const listings = distinctBy([t.sourceId].concat(this.alts(t).map((it) => it.streamId)), (it) => it)
+    const listings = distinctBy([t.sourceId].concat(this.alts(t).filter((it) => it.label !== MAIN).map((it) => it.streamId)), (it) => it)
     const out: EpisodeCopy[] = []
     for (const id of listings) {
       const root = await orNull(() => this.client.obj(src, 'get_series_info', [['series_id', String(id)]]))

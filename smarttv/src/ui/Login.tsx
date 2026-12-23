@@ -8,7 +8,8 @@
  * has no network address.
  */
 import { useRef, useState } from 'react'
-import { Language } from '../core/Language'
+import type { Country } from '../core/Country'
+import type { ContentPrefs } from '../core/Taxonomy'
 import { Source } from '../data/xtream/Xtream'
 import { SyncRunning } from '../data/Sync'
 import { useBackHandler } from '../kit/focus/back'
@@ -16,13 +17,15 @@ import { focusEngine, type FocusProps } from '../kit/focus/engine'
 import { Focusable, useFocusRequester } from '../kit/focus/react'
 import { useFlow, useLatest, useLaunched, useScope } from '../kit/hooks'
 import { orNull } from '../kit/scope'
+import { VerticalScroll } from '../kit/scroll'
 import { px } from '../kit/stage'
 import { QrCode, useSetupServer } from '../setup/PhoneSetupView'
 import { IptvForm } from '../setup/SetupServer'
+import { CountryChoices, LanguageChoices } from './Choices'
 import { Pill, useContainer } from './Components'
 import { isImeCancel, isImeDone, useKeyboardHidden } from './components/Ime'
 import { DrawableIcon } from './Sym'
-import { languageTitle, t } from './Texts'
+import { t } from './Texts'
 import css from './Login.module.css'
 
 /** Compose's `KeyboardType`: what the on-screen keyboard offers. */
@@ -179,46 +182,47 @@ function ProgressBar(p: { progress: number }): JSX.Element {
   )
 }
 
+/** Before the first catalog: how many channels the provider has per country is not known yet. */
+const NO_COUNTS: Map<Country, number> = new Map()
+
 /**
- * After the first login: the viewer's language. It is the language of the subtitles and of the provider's
- * listings, not of the sound, which stays as the film was made; said plainly, because someone who watches
- * English films with Dutch subtitles would otherwise answer "English". The TV's own language is chosen first.
+ * After the first login: the languages of films and series, and the countries of the TV channels. The first
+ * language is that of the subtitles, not of the sound, which stays as the film was made; said plainly,
+ * because someone who watches English films with Dutch subtitles would otherwise put "English" first. The
+ * TV's own language and country are there to start with.
  */
 function LanguageStep(p: { onDone: () => void }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const content = useFlow(c.prefs.content)
   const go = useFocusRequester()
+  const save = (next: ContentPrefs): void => {
+    scope.launch(async () => void (await c.prefs.saveContent(next)))
+  }
   useLaunched(async (s) => {
     await c.prefs.startFromDeviceLanguage()
     await s.delay(200)
     go.requestFocus()
   }, [])
   return (
-    <div className={css.language}>
-      <div className={css.logoRow}>
-        <DrawableIcon name="ic_logo" size={52} />
-        <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
+    <VerticalScroll className={css.language} margin={8}>
+      <div className={css.languageStack}>
+        <div className={css.logoRow}>
+          <DrawableIcon name="ic_logo" size={52} />
+          <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
+        </div>
+        <span className={'text-headlineMedium ' + css.text}>{t('your_language_title')}</span>
+        <span className={'text-titleLarge ' + css.text + ' ' + css.languages}>{t('languages_title')}</span>
+        <LanguageChoices content={content} onChange={save} />
+        <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('languages_hint')}</span>
+        <span className={'text-bodyMedium lines ' + css.accentSoft + ' ' + css.max760}>{t('your_language_example')}</span>
+        <span className={'text-titleLarge ' + css.text + ' ' + css.countries}>{t('countries_title')}</span>
+        <CountryChoices content={content} counts={NO_COUNTS} onChange={save} />
+        <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('countries_hint')}</span>
+        <Pill text={t('language_continue')} onClick={p.onDone} className={css.continueButton} focus={{ requester: go }} primary height={40} />
+        <span className={'text-bodyMedium lines ' + css.muted}>{t('language_later')}</span>
       </div>
-      <span className={'text-headlineMedium ' + css.text}>{t('your_language_title')}</span>
-      <span className={'text-bodyLarge lines ' + css.soft + ' ' + css.max760}>{t('your_language_hint')}</span>
-      <span className={'text-bodyLarge lines ' + css.accentSoft + ' ' + css.max760}>{t('your_language_example')}</span>
-      <div className={css.choices}>
-        {Language.choices.map((l) => (
-          <Pill
-            key={l.name}
-            text={languageTitle(l)}
-            onClick={() => {
-              if (l !== content.home) scope.launch(async () => void (await c.prefs.saveContent(content.copy({ home: l }))))
-            }}
-            selected
-            primary={l === content.home}
-          />
-        ))}
-      </div>
-      <Pill text={t('language_continue')} onClick={p.onDone} className={css.continueButton} focus={{ requester: go }} primary height={40} />
-      <span className={'text-bodyMedium lines ' + css.muted}>{t('language_later')}</span>
-    </div>
+    </VerticalScroll>
   )
 }
 

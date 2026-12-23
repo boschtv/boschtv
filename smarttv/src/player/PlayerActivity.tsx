@@ -15,7 +15,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { App, type AppContainer } from '../App'
 import { ContentIds } from '../data/db/UserDatabase'
 import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Entities'
-import { backdrop, type Version } from '../data/Catalog'
+import { backdrop, otherSounds, type Version } from '../data/Catalog'
 import { DownloadResult, SubtitleWanted, type SavedSubtitles } from '../data/OnlineSubtitles'
 import type { Segments } from '../data/SkipTimes'
 import { resumeMs } from '../data/Library'
@@ -45,7 +45,7 @@ import { AlertToast, ReminderCard, ReplayCard, alertKey, reminderKey } from '../
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
 import { TitleOrLogo } from '../ui/HeroArt'
 import { SymIcon } from '../ui/Sym'
-import { t, Texts, versionNames, type StringKey } from '../ui/Texts'
+import { t, Texts, versionLabel, versionNames, type StringKey } from '../ui/Texts'
 import { TIME_UNSET, language as trackLanguage, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
 import { VideoSurface } from './engine/VideoSurface'
 import { NextGuard, seenToCredits } from './EpisodeRules'
@@ -159,6 +159,8 @@ export class VodUi {
     return this.tracksOpen.value || this.speedOpen.value
   }
   readonly audio = new MutableStateFlow<TrackOption[]>([])
+  /** Sound that only another version has ("Persian (dubbed)"): choosing it switches to that version. */
+  readonly otherAudio = new MutableStateFlow<TrackOption[]>([])
   readonly text = new MutableStateFlow<TrackOption[]>([])
   /** The title's versions (a series' sharper listing, "4K"; a film's other files): switched to on the spot. */
   readonly versions = new MutableStateFlow<TrackOption[]>([])
@@ -384,7 +386,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     })
     this.lifecycleScope.launch(async (s) => {
       const content = await s.guard(this.c.prefs.contentNow())
-      this.languages = distinct([content.home.locale.split('-')[0] as string, defaultLocale().language, 'en'])
+      this.languages = distinct([...content.steps.map((it) => it.iso), defaultLocale().language, 'en'])
       // The file's subtitles in the viewer's own language (Dutch is only the starting point of the player).
       if (!this.released) {
         this.textPreferredFor = -1
@@ -695,6 +697,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (all.length < 2) {
       ui.versions.value = []
       ui.otherSubs.value = []
+      ui.otherAudio.value = []
       return
     }
     this.askFiles(ti, all)
@@ -740,6 +743,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
               }
             })
           })
+    ui.otherAudio.value = otherSounds(all, ui.versions.value.findIndex((it) => it.selected)).map(
+      (i) => new TrackOption(versionLabel(all[i]!.sound!), false, false, null, () => ui.versions.value[i]?.select()),
+    )
     this.otherVersionSubs(names, all)
   }
 
@@ -2186,6 +2192,8 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
   const versions = useFlow(ui.versions)
   const text = useFlow(ui.text)
   const audio = useFlow(ui.audio)
+  const otherAudio = useFlow(ui.otherAudio)
+  const sounds = audio.concat(otherAudio)
   const shiftSubs = useFlow(ui.shiftSubs)
   const onlineOn = useFlow(ui.onlineOn)
   const subOffset = useFlow(ui.subOffset)
@@ -2266,9 +2274,10 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
         )
     }
   }
-  // One audio track is no choice: not listed (the panel may be open for the version alone).
+  // One audio track is no choice: not listed (the panel may be open for the version alone). The sound of
+  // other versions stands with it: a dub is often a file of its own.
   const audioFirst = !hasVersions && text.length === 0
-  section('audio', audio.length > 1 ? audio : [], allAudio, () => setAllAudio(true), audioFirst, audioFirst)
+  section('audio', sounds.length > 1 ? sounds : [], allAudio, () => setAllAudio(true), audioFirst, audioFirst)
   return (
     <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-tracks">
       <VerticalScroll className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }} margin={18}>

@@ -302,6 +302,7 @@ type Property = { bmp: string; astral: string }
 const PROPERTIES: Record<string, Property> = {
   L: { bmp: LBmp, astral: LAstral },
   N: { bmp: NBmp, astral: NAstral },
+  Nd: { bmp: NdBmp, astral: NdAstral },
   Ll: { bmp: LlBmp, astral: LlAstral },
   Mn: { bmp: MnBmp, astral: MnAstral },
   M: { bmp: MBmp, astral: MAstral },
@@ -380,7 +381,8 @@ function translateClass(body: string, negated: boolean): string {
   }
   inner = kept
   if (astral.length === 0) return (negated ? '[^' : '[') + inner + ']'
-  if (negated) throw new Error('a negated class with astral members is not supported')
+  // A pair is one character: either not among the members, or left whole.
+  if (negated) return '(?:[^' + inner + '\\uD800-\\uDFFF]|(?!' + astral.join('|') + ')[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])'
   return '(?:[' + inner + ']|' + astral.join('|') + ')'
 }
 
