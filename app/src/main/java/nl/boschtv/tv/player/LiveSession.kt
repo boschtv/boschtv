@@ -610,9 +610,11 @@ class LiveSession(private val c: AppContainer) {
                         forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
                         hearingImpaired = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0 || nl.boschtv.tv.core.TrackList.hearingImpaired(f.label))
                     val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
-                    val name = lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)
+                    val name = (lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)).let {
+                        if (type == C.TRACK_TYPE_TEXT && info.hearingImpaired && !nl.boschtv.tv.core.TrackList.hearingImpaired(it)) "$it (CC)" else it
+                    }
                     // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
-                    val detail = if (type == C.TRACK_TYPE_AUDIO) audioName(f) else if (info.hearingImpaired) Texts.get(R.string.track_sdh) else null
+                    val detail = if (type == C.TRACK_TYPE_AUDIO) audioName(f) else null
                     Found(info, name, detail, g.isTrackSelected(i)) {
                         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(type, false)

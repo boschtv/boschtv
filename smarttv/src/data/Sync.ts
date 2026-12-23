@@ -11,6 +11,7 @@ import { MutableStateFlow } from '../kit/flow'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { isBlank, toIntOrNull } from '../kit/strings'
 import { Cancelled, TimeSlicer } from '../kit/scope'
+import { Watching } from './Watching'
 import type { AppDatabase } from './db/AppDatabase'
 import {
   ChannelEntity, KIND_MOVIE, KIND_SERIES, TitleCore, fingerprint,
@@ -26,7 +27,7 @@ import { COPY, MAIN, SAME } from './Catalog'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 4
+export const CATALOG_FORMAT = 5
 
 export class SyncIdle {
   readonly kind = 'idle'
@@ -114,6 +115,8 @@ class Candidate {
     public exact: Language = Language.DUTCH,
     /** The provider's own subtitles or sound on this copy, in [exact]. */
     public mark: Mark | null = null,
+    /** The provider says it carries several languages ("MULTI"). */
+    public multi: boolean = false,
   ) {}
 
   // Lowest wins, in this order: the viewer's languages as they put them; a listing made for that language
@@ -126,7 +129,7 @@ class Candidate {
   listing(): Listing {
     return new Listing(
       this.sourceId, this.exact, this.labelled, this.quality, this.mark, this.lang, this.dubbed && this.mark === null,
-      this.kind === KIND_MOVIE ? this.container : null,
+      this.kind === KIND_MOVIE ? this.container : null, this.multi,
     )
   }
 }
@@ -139,7 +142,7 @@ export function listingScore(lang: number, labelled: boolean, dubbed: boolean, q
 /**
  * One listing of a title: [language] exactly, [quality] null for plain, [mark] the provider's own subtitles
  * or sound in that language, [dubbed] a copy that calls itself dubbed in Dutch, [lang] the step in the
- * viewer's languages, [container] a film's file type.
+ * viewer's languages, [container] a film's file type, [multi] a copy the provider marks "MULTI".
  */
 export class Listing {
   constructor(
@@ -151,6 +154,7 @@ export class Listing {
     readonly lang: number = 0,
     readonly dubbed: boolean = false,
     readonly container: string | null = null,
+    readonly multi: boolean = false,
   ) {}
 
   /** What it is watched in, for the version list: "en", "dub:fa" (Persian sound), "sub:fa" (Persian subtitles in the picture). */
@@ -166,14 +170,15 @@ export class Listing {
   equals(o: Listing): boolean {
     return (
       this.id === o.id && this.language === o.language && this.labelled === o.labelled && this.quality === o.quality &&
-      this.mark === o.mark && this.lang === o.lang && this.dubbed === o.dubbed && this.container === o.container
+      this.mark === o.mark && this.lang === o.lang && this.dubbed === o.dubbed && this.container === o.container && this.multi === o.multi
     )
   }
 }
 
-/** The line that says what the main listing itself is, when its place in the viewer's order does not. */
+/** The line that says what the main listing itself is, when its place in the viewer's order does not: "fa", "sub:fa", "multi". */
 function mainLine(main: Listing): string[] {
-  return main.mark !== null || (main.lang > 0 && main.language !== Language.ENGLISH) ? [`${main.id};;${MAIN};${main.token}`] : []
+  const what = main.mark !== null || (main.lang > 0 && main.language !== Language.ENGLISH) ? main.token : main.multi ? 'multi' : null
+  return what !== null ? [`${main.id};;${MAIN};${what}`] : []
 }
 
 /** The qualities sharper than a plain listing, best first. */
@@ -218,15 +223,17 @@ export function filmAlts(main: Listing, others: readonly Listing[], max: number)
     // Beside a copy with the provider's own sound or subtitles: the film as it was made.
     else if (c.mark === null && main.mark !== null) label = 'original'
     else if (c.dubbed) label = 'dub'
+    // Several languages in one file, as the provider says itself: named like that.
+    const multi = label === null && c.multi
     const file = `${c.id};${c.container ?? ''}`
     // A film in another language is a choice in its plain form; its other qualities are copies of it.
-    const choice = label === null ? c.quality : label === 'dub' || (c.quality === null && !c.dubbed) ? label : null
+    const choice = label === null ? (!multi || (c.quality !== null && SHARPER.indexOf(c.quality) >= 0) ? c.quality : null) : label === 'dub' || (c.quality === null && !c.dubbed) ? label : null
     if (choice !== null && !lines.has(choice)) {
       const same = SHARPER.indexOf(choice) >= 0 && main.labelled && c.labelled && c.alike(main)
-      lines.set(choice, `${file};${choice}` + (same ? `;${SAME}` : ''))
+      lines.set(choice, `${file};${choice}` + (same ? `;${SAME}` : multi ? ';multi' : ''))
     } else if (copies < max) {
       copies++
-      lines.set(`${COPY}:${c.id}`, `${file};${COPY};` + [label, label !== 'dub' ? c.quality : null].filter((x) => x !== null).join(' '))
+      lines.set(`${COPY}:${c.id}`, `${file};${COPY};` + [multi ? 'multi' : label, label !== 'dub' ? c.quality : null].filter((x) => x !== null).join(' '))
     }
   }
   return mainLine(main).concat(Array.from(lines.values()))
@@ -235,10 +242,17 @@ export function filmAlts(main: Listing, others: readonly Listing[], max: number)
 /** What a copy is next to the listing that plays: its language when another ("en", "dub:fa", "multi"), its quality. */
 export function copyDesc(l: Listing, main: Listing): string {
   let what: string | null
-  if (!l.labelled) what = main.labelled ? 'multi' : null
+  if (l.multi) what = 'multi'
+  // The provider does not say what it is, and nor do we.
+  else if (!l.labelled) what = main.labelled ? 'other' : null
   else if (l.alike(main) && main.labelled) what = null
   else what = l.token
   return [what, l.quality].filter((x) => x !== null).join(' ')
+}
+
+/** How much of a list of unknown length is in after [n] titles, as far as progress goes: never quite all of it. */
+export function listPart(n: number): number {
+  return n / (n + 20_000)
 }
 
 /** What a country chosen for its sport only keeps. */
@@ -290,7 +304,11 @@ export class SyncManager {
   private readonly waiting: Array<() => void> = []
   private shown = false
   // Kotlin runs the update on its own low-priority thread (`background`); there are no threads here, so every
-  // long loop gives the screen a turn with a TimeSlicer instead.
+  // long loop gives the screen a turn with a TimeSlicer instead. Those turns take time of their own, so there are
+  // fewer while the viewer waits for the update ([budget]).
+  /** The viewer is waiting for this update: they asked for it, or there is no catalog yet. */
+  private urgent = false
+  private toldAt = 0
 
   constructor(
     private readonly db: AppDatabase,
@@ -370,8 +388,27 @@ export class SyncManager {
     this.state.value = new SyncState.Running(p, msg, this.shown)
   }
 
+  /** Milliseconds of work between two turns of the screen; never at the cost of what plays. */
+  private readonly budget = (): number => (this.urgent && !Watching.active ? 40 : 12)
+
+  /** How far a step is that runs [from] one point [to] another, a few times a second. */
+  private within(from: number, to: number, part: number, msg: () => string): void {
+    const now = Date.now()
+    if (now - this.toldAt < 300) return
+    this.toldAt = now
+    this.step(from + (to - from) * part, msg())
+  }
+
+  /** "Fetching movies… 24,000": how many a list has is only known at its end, so it slows down towards the next step. */
+  private fetched(from: number, to: number, msg: 'step_movies' | 'step_series' | 'step_channels'): (n: number) => void {
+    return (n) => {
+      if (n % 100 === 0) this.within(from, to, listPart(n), () => `${t(msg)} ${formatInt(n)}`)
+    }
+  }
+
   /** @return whether anything in the catalog changed. */
   private async run(src: Source): Promise<boolean> {
+    this.urgent = this.shown || (await this.db.catalog().titleCount()) === 0
     this.step(0.02, t('step_connect'))
     const account = await this.client.account(src)
     await this.prefs.saveAccount(account)
@@ -379,7 +416,7 @@ export class SyncManager {
     const content = await this.prefs.contentNow()
     const gen = Date.now()
     await this.prefs.markSyncStarted()
-    const slice = new TimeSlicer()
+    const slice = new TimeSlicer(this.budget)
     // What is stored now, by fingerprint: unchanged titles are not written again.
     const stored = new Map<string, number>()
     const hashes = await this.db.catalog().hashes()
@@ -414,20 +451,20 @@ export class SyncManager {
     // What there is to choose from in Settings, the provider's own languages first.
     const languages = new Map<Language, number>()
     this.step(0.12, t('step_movies'))
-    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages)) ?? this.keepStored(KIND_MOVIE, stored, seen)
+    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages, this.fetched(0.12, 0.5, 'step_movies'))) ?? this.keepStored(KIND_MOVIE, stored, seen)
     await this.complete(movies, KIND_MOVIE)
     this.step(0.5, t('step_save_movies'))
-    changed += await this.store(movies, gen, stored, seen)
+    changed += await this.store(movies, gen, stored, seen, (part) => this.within(0.5, 0.55, part, () => t('step_save_movies')))
 
     this.step(0.55, t('step_series'))
-    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages)) ?? this.keepStored(KIND_SERIES, stored, seen)
+    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages, this.fetched(0.55, 0.82, 'step_series'))) ?? this.keepStored(KIND_SERIES, stored, seen)
     if (languages.size > 0) await this.prefs.saveLanguageCounts(languages)
     await this.complete(series, KIND_SERIES)
     this.step(0.82, t('step_save_series'))
-    changed += await this.store(series, gen, stored, seen)
+    changed += await this.store(series, gen, stored, seen, (part) => this.within(0.82, 0.86, part, () => t('step_save_series')))
 
     this.step(0.86, t('step_channels'))
-    const live = await this.syncChannels(src, liveCats.map((it) => it.id), liveInfo, gen, content, profile)
+    const live = await this.syncChannels(src, liveCats.map((it) => it.id), liveInfo, gen, content, profile, this.fetched(0.86, 0.97, 'step_channels'))
 
     this.step(0.97, t('step_finish'))
     // Gone from the provider: no longer shown. Only now, with both lists completely in.
@@ -481,14 +518,16 @@ export class SyncManager {
    */
   private async collect(
     src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: ReadonlyMap<string, string>,
-    languages: Map<Language, number>,
+    languages: Map<Language, number>, onItem: (n: number) => void,
   ): Promise<Candidate[] | null> {
     const out = new Map<string, Candidate>()
     const topCounters = new Map<string, number>()
     const prefix = kind === KIND_MOVIE ? 'm' : 's'
     // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
     const catQuality = new Map<string, string | null>()
-    const given = await this.client.forEach(src, action, (o) => {
+    let read = 0
+    const given = await this.client.forEach(src, action, [], (o) => {
+      onItem(++read)
       const catId = o.str('category_id')
       if (catId === null) return
       const cat = cats.get(catId)
@@ -511,6 +550,7 @@ export class SyncManager {
       if (use === null) return
       // "MULTI Landman" names no language of its own, even inside a Dutch category.
       const labelled = use.language !== null && tag !== Tags.MULTI
+      const multi = tag === Tags.MULTI || (tag === null && cat.multi)
       const id = kind === KIND_MOVIE ? o.long('stream_id') : o.long('series_id')
       if (id === null) return
       const clean = Titles.clean(raw, cat.ranked)
@@ -556,12 +596,12 @@ export class SyncManager {
         (clean.dubbed && kind === KIND_MOVIE) || use.mark === Mark.DUB,
         quality,
         plot === null ? null : plot.slice(0, 700), o.firstString('backdrop_path'),
-        labelled, use.language !== null && !content.own(use.language) ? use.language : content.home, use.mark,
+        labelled, use.language !== null && !content.own(use.language) ? use.language : content.home, use.mark, multi,
       )
       const existing = out.get(key)
       if (!existing) out.set(key, cand)
       else this.merge(existing, cand)
-    })
+    }, undefined, new TimeSlicer(this.budget))
     if (kind === KIND_MOVIE && profile.base !== null) {
       const marks = new Map<string, Set<Mark | null>>()
       out.forEach((c, key) => marks.set(key, new Set([c.mark, ...c.copies.map((it) => it.mark)])))
@@ -591,6 +631,7 @@ export class SyncManager {
       a.labelled = b.labelled
       a.exact = b.exact
       a.mark = b.mark
+      a.multi = b.multi
       a.poster = b.poster ?? a.poster
     } else {
       alt(b)
@@ -607,21 +648,24 @@ export class SyncManager {
   }
 
   /**
-   * Writes the titles that are new or changed since [stored] and adds every key to [seen].
+   * Writes the titles that are new or changed since [stored] and adds every key to [seen]. [onPart]: how much
+   * of it is done, 0 to 1.
    * @return how many were written.
    */
-  private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>): Promise<number> {
+  private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>, onPart: (part: number) => void): Promise<number> {
     let written = 0
     let chunk: TitleCore[] = []
-    const slice = new TimeSlicer()
+    const slice = new TimeSlicer(this.budget)
     const write = async (): Promise<void> => {
       const part = chunk
       chunk = []
       written += part.length
       // A title that now points at another entry of the provider (another language version, a
       // re-upload): its stored episode list belongs to the old entry and must not be used again.
-      const moved = await this.db.catalog().movedTitles(part.map((it) => it.key), part.map((it) => `${it.key}|${it.sourceId}`))
-      await this.db.catalog().upsertTitles(await this.keepProviderArt(part))
+      // A first catalog has nothing older to compare with.
+      const first = stored.size === 0
+      const moved = first ? [] : await this.db.catalog().movedTitles(part.map((it) => it.key), part.map((it) => `${it.key}|${it.sourceId}`))
+      await this.db.catalog().upsertTitles(first ? part : await this.keepProviderArt(part))
       if (moved.length > 0) {
         await this.db.catalog().deleteEpisodesOf(moved)
         await this.db.catalog().expireDetail(moved)
@@ -644,7 +688,10 @@ export class SyncManager {
       seen.add(core.key)
       if (stored.get(core.key) === core.coreHash) continue
       chunk.push(core)
-      if (chunk.length === 400) await write()
+      if (chunk.length === 400) {
+        await write()
+        onPart((i + 1) / items.length)
+      }
     }
     if (chunk.length > 0) await write()
     return written
@@ -700,11 +747,14 @@ export class SyncManager {
 
   private async syncChannels(
     src: Source, order: readonly string[], cats: ReadonlyMap<string, ChannelGroup>, gen: number, content: ContentPrefs, profile: ProviderProfile,
+    onItem: (n: number) => void,
   ): Promise<LiveResult> {
     // By country, as the viewer ordered them, and by the provider's group.
     const byGroup = new Map<Country, Map<string, JsonObj[]>>()
     const counts = new Map<Country, number>()
-    const given = await this.client.forEach(src, 'get_live_streams', (o) => {
+    let read = 0
+    const given = await this.client.forEach(src, 'get_live_streams', [], (o) => {
+      onItem(++read)
       const catId = o.str('category_id')
       if (catId === null) return
       const group = cats.get(catId)
@@ -721,7 +771,7 @@ export class SyncManager {
       const list = groupsOf.get(catId)
       if (list) list.push(o)
       else groupsOf.set(catId, [o])
-    })
+    }, undefined, new TimeSlicer(this.budget))
     // No channels at all, or no groups: as with the titles (keepStored), the stored ones stay.
     if (given === 0 || cats.size === 0) {
       const kept = (await this.db.channels().all()).length
@@ -733,7 +783,7 @@ export class SyncManager {
     const groups: ChannelGroupEntity[] = []
     const named = new Set<string>()
     let sort = 0
-    const slice = new TimeSlicer()
+    const slice = new TimeSlicer(this.budget)
     for (const { country } of content.tv) for (const gid of order) {
       const list = byGroup.get(country)?.get(gid)
       if (!list) continue

@@ -181,11 +181,11 @@ export class Mutex {
 export class TimeSlicer {
   private started = Date.now()
 
-  /** [budget]: milliseconds of work before the screen gets a turn. */
-  constructor(private readonly budget: number = 12) {}
+  /** [budget]: milliseconds of work before the screen gets a turn; a function when that changes along the way. */
+  constructor(private readonly budget: number | (() => number) = 12) {}
 
   due(): boolean {
-    return Date.now() - this.started >= this.budget
+    return Date.now() - this.started >= (typeof this.budget === 'number' ? this.budget : this.budget())
   }
 
   /** Waits until the browser has handled keys and drawn, then starts a new slice. */

@@ -348,9 +348,9 @@ describe('LiveSession', () => {
     expect(audio.map((it) => it.detail)).toEqual(['AAC Stereo', 'Dolby Digital 5.1'])
     expect(audio[1]?.selected).toBe(true)
     const text = session.state.text.value
-    expect(text.map((it) => it.label)).toEqual([t('off'), 'English'])
+    expect(text.map((it) => it.label)).toEqual([t('off'), 'English (CC)'])
     expect(text[0]?.selected).toBe(true)
-    expect(text[1]?.detail).toBe(t('track_sdh'))
+    expect(text[1]?.detail).toBeNull()
     session.toggleSubtitles()
     expect(engine.callsOf('selectTrack')).toEqual(['selectTrack text t-en'])
     session.nextAudio()

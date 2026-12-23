@@ -135,6 +135,8 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
         if (c.trends.lookUpOne(key)) title = c.catalog.title(key) ?: title
         episodes = c.catalog.episodes(key)
         loading = false
+        // What each of a film's versions is, so the player's list has their names at once. Not next to a stream.
+        title?.takeIf { it.kind == KIND_MOVIE }?.let { t -> launch { c.catalog.askFiles(t, go = { !nl.boschtv.tv.data.Watching.active }) } }
         series = runCatching { c.recommender.filmSeries(key) }.getOrNull()
         title?.let { similar = c.recommender.similar(it.toCard()) }
         trailer = runCatching { c.trends.trailer(key) }.getOrNull()

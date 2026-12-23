@@ -224,7 +224,7 @@ test.describe('the film player', () => {
     // The dub plays: its two copies are the versions.
     await openPanel('Subtitles, audio and version')
     await expect(panel).toContainText(/version/i)
-    await expect(panel).toContainText('Regular')
+    await expect(panel).toContainText('720p')
     await expect(panel).toContainText('4K')
     await expect.poll(() => focusedText(page)).toContain('Persian (dubbed)')
     await page.screenshot({ path: SHOTS + '11-version-of-the-dub.png' })
@@ -278,7 +278,7 @@ test.describe('the film player', () => {
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => focusedLabel(page)).toBe('Subtitles and audio')
     await page.keyboard.press('Enter')
-    await expect(page.locator('[data-testid="vod-tracks"]')).toContainText('Subtitles')
+    await expect(page.locator('[data-testid="vod-tracks"]')).toContainText(/audio.*original.*subtitles/i)
     await expect.poll(() => focusedText(page)).toContain('Search online')
     await page.waitForTimeout(400)
     await page.screenshot({ path: SHOTS + '9-search-online.png' })

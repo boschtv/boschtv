@@ -133,7 +133,7 @@ fun LoginScreen(add: Boolean = false) {
             Pill(if (busy) stringResource(R.string.busy) else stringResource(R.string.log_in), { login(Source.of(host, user, pass)) }, Modifier.padding(top = 8.dp).focusRequester(first), primary = true, height = 40.dp)
             val running = sync as? SyncState.Running
             if (busy && running != null) {
-                Text("${running.message}  ${(running.progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft)
+                Text("${running.message} (${(running.progress * 100).toInt()}%)", style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft)
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Ink.Line)) {
                     Box(Modifier.fillMaxWidth(running.progress.coerceIn(0.02f, 1f)).height(6.dp).background(Ink.Accent))
                 }
@@ -225,7 +225,7 @@ internal fun qrBitmap(text: String): Bitmap {
 fun CatalogProgress(running: SyncState.Running) {
     Column(Modifier.fillMaxSize().background(Ink.Bg).padding(horizontal = 240.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         Text(stringResource(R.string.building_catalog), style = MaterialTheme.typography.headlineLarge, color = Ink.Text)
-        Text("${running.message}  ${(running.progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft)
+        Text("${running.message} (${(running.progress * 100).toInt()}%)", style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft)
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Ink.Line)) {
             Box(Modifier.fillMaxWidth(running.progress.coerceIn(0.02f, 1f)).height(6.dp).background(Ink.Accent))
         }

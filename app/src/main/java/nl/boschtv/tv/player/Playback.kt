@@ -190,14 +190,16 @@ object Playback {
 
     /**
      * [software]: a clip over the show, a second picture, which some boxes can only decode in software.
+     * [sizes]: told how large each file is that it opens.
      * [sound]: lets the screen have the sound decoded in the app, for playing at another speed (see [SoundRoute]).
      */
-    fun player(ctx: Context, live: Boolean, software: Boolean = emulator, sound: SoundRoute? = null): ExoPlayer {
+    fun player(ctx: Context, live: Boolean, software: Boolean = emulator, sound: SoundRoute? = null, sizes: FileSizes? = null): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(12_000)
             .setReadTimeoutMs(20_000)
+            .setTransferListener(sizes)
         val extractors = DefaultExtractorsFactory()
             .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS)
             .setConstantBitrateSeekingEnabled(true)

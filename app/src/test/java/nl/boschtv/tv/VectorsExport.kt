@@ -55,7 +55,7 @@ class VectorsExport {
     /** The data classes of core/, as plain maps. */
     private fun plain(v: Any): Any? = when (v) {
         is CleanTitle -> mapOf("name" to v.name, "year" to v.year, "dubbed" to v.dubbed, "quality" to v.quality, "mark" to v.mark)
-        is CategoryInfo -> mapOf("lang" to v.lang, "genres" to v.genres, "services" to v.services, "flags" to v.flags, "label" to v.label, "labelled" to v.labelled,
+        is CategoryInfo -> mapOf("lang" to v.lang, "genres" to v.genres, "services" to v.services, "flags" to v.flags, "label" to v.label, "labelled" to v.labelled, "multi" to v.multi,
             "language" to v.language, "mark" to v.mark, "open" to v.open, "ranked" to v.ranked, "spoken" to v.spoken)
         is ChannelGroup -> mapOf("country" to v.country, "label" to v.label, "adult" to v.adult, "radio" to v.radio)
         is ChannelLabel -> mapOf("country" to v.country, "rest" to v.rest)
@@ -559,6 +559,12 @@ class VectorsExport {
         }
         for (n in listOf("English [SDH]", "English (CC)", "Dutch (Forced)", "Dutch", "HARD OF HEARING", "Doven", "Slechthorenden", "Forcé", "FORCÉ", "forcés", "forzados", "Foreign", "Hörgeschädigte", "Hörgeschädigten", "Deaf-cc", "cc", "occ", "Forced-Dutch", "forced_nl", null, "", "x forced", "forcéd", "Forcée"))
             { add("TrackList", "TrackList.hearingImpaired", listOf(n), TrackList.hearingImpaired(n)); add("TrackList", "TrackList.forced", listOf(n), TrackList.forced(n)) }
+        val own = listOf(listOf("Dutch", "Nederlands", "nl", "nld", "dut"), listOf("Persian", "فارسی", "fa", "per", "fas"), emptyList())
+        for (n in listOf(null, "", " ", "Nederlands", "DUTCH", "Dutch (Full)", "Dutch Commentary (Full)", "Nederlands (Belgium)", "Songs & Signs", "2", "Dutch 2", "nld - Subtitles", "www.example.com", "Dutch by subs.example.org",
+            "Director's commentary with the whole cast and crew", "فارسی", "فارسی رسمی", "[Dutch] [Signs", "Dutch SRT", "Untertitel", "Averylongsinglewordthatneverstopsatall", "Dutch: Netflix", "Surround 5.1", "Dutch.", "—", "ＤＵＴＣＨ"))
+            for (o in own) add("TrackList", "TrackList.extra", listOf(n, o), TrackList.extra(n, o))
+        for (n in listOf("[door slams]", "- [MAN] Hello", "(SIGHS) No.", "♪♪", "<i>[music playing]</i>", "{\\an8}[wind]", "Hello", "", "♪ Happy birthday to you ♪", "He said (quietly) no", "(", "[1]", "[♪]", "[موسیقی]", "♫ ♪", "–(laughs)", "Hi\n[door slams]"))
+            add("TrackList", "TrackList.soundLine", listOf(n), TrackList.soundLine(n))
         for (l in listOf(listOf("English", "English", "Dutch", "English"), emptyList(), listOf("a", "a 2", "a", "a"), listOf("", "")))
             add("TrackList", "TrackList.distinct", listOf(l), TrackList.distinct(l))
 

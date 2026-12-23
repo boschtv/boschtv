@@ -173,6 +173,8 @@ const fns: Record<string, (a: any[]) => unknown> = {
   'TrackList.hearingImpaired': (a) => TrackList.hearingImpaired(a[0]),
   'TrackList.forced': (a) => TrackList.forced(a[0]),
   'TrackList.distinct': (a) => TrackList.distinct(a[0]),
+  'TrackList.extra': (a) => TrackList.extra(a[0], a[1]),
+  'TrackList.soundLine': (a) => TrackList.soundLine(a[0]),
   'SubtitleCues.parseSrt': (a) => SubtitleCues.parseSrt(a[0]).cues,
   'SubtitleCues.at': (a) => SubtitleCues.parseSrt(a[0]).at(a[1], a[2], a[3]),
   'SubtitleCues.scale': (a) => SubtitleCues.scale(a[0], a[1]),

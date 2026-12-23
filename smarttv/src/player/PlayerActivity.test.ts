@@ -5,10 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { EpisodeCopy } from '../core/Copies'
+import { FileInfo } from '../core/FileInfo'
 import { SubCandidate } from '../core/SubtitlePick'
 import { SubtitleCues } from '../core/SubtitleCues'
 import { Version } from '../data/Catalog'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
+import { FileInfos } from '../data/FileInfos'
 import { DownloadResult, SavedSubtitles } from '../data/OnlineSubtitles'
 import { MemoryStorage } from '../data/Prefs'
 import { Segments } from '../data/SkipTimes'
@@ -22,7 +24,7 @@ import { Key, type KeyEvent } from '../kit/keys'
 import { Scope } from '../kit/scope'
 import { platform } from '../platform'
 import { t, Texts } from '../ui/Texts'
-import { track, type Track } from './engine/Engine'
+import { track, type Cue, type Track } from './engine/Engine'
 import { FakeEngine } from './engine/FakeEngine'
 import { Playback } from './Playback'
 import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, SETTLE_MS, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
@@ -75,6 +77,9 @@ interface Fake {
   copies: EpisodeCopy[]
   /** How long the provider takes to answer with [copies]. */
   copiesWaitMs: number
+  files: FileInfos
+  /** What the provider says of a film's files when asked, 100 ms each. */
+  fileAnswers: Map<number, FileInfo | null>
   segments: Segments | null
   online: { enabled: boolean; candidates: SubCandidate[]; downloads: string[] }
   sleepCheck: boolean
@@ -95,6 +100,8 @@ function container(): void {
     episodes: [ep(1), ep(2), ep(3)],
     copies: [],
     copiesWaitMs: 0,
+    files: new FileInfos(),
+    fileAnswers: new Map(),
     segments: null,
     online: { enabled: false, candidates: [], downloads: [] },
     sleepCheck: true,
@@ -109,7 +116,17 @@ function container(): void {
       episodes: async () => fake.episodes,
       detail: async () => series,
       episode: async (id: string) => fake.episodes.find((e) => e.id === id) ?? null,
-      movieFile: async () => null,
+      files: fake.files,
+      filesMissing: () => fake.fileAnswers.size > 0,
+      askFiles: async (_t: TitleEntity, go: () => boolean, onEach: () => void) => {
+        for (const [id, f] of Array.from(fake.fileAnswers)) {
+          await new Promise((r) => setTimeout(r, 100))
+          if (!go()) return
+          fake.fileAnswers.delete(id)
+          fake.files.change(FileInfos.film(id), (it) => it.told(f))
+          onEach()
+        }
+      },
       episodeCopies: async () => {
         if (fake.copiesWaitMs > 0) await new Promise((r) => setTimeout(r, fake.copiesWaitMs))
         return fake.copies
@@ -440,6 +457,23 @@ describe('versions', () => {
     silent()
     size(1920, 800)
     expect(names()).toEqual([['1080p', true], ['720p', false]])
+  })
+
+  it('says it is loading while the provider is asked, shows each answer, and the next time knows them at once', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', 'copy', ''), new Version(1002, 'mkv', 'copy', 'multi')]
+    fake.fileAnswers = new Map([[1000, new FileInfo(1920, 1080, 'H.264', null, 0)], [1001, new FileInfo(1920, 1080, 'HEVC', null, 0)], [1002, new FileInfo(3840, 2160, 'HEVC', null, 0)]])
+    const a = await open({ key: film.key })
+    const names = () => a.ui.versions.value.map((it) => it.label)
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(names()).toEqual([t('loading'), t('loading'), 'Several languages'])
+    await vi.advanceTimersByTimeAsync(101)
+    expect(names()).toEqual(['1080p', t('loading'), 'Several languages'])
+    await vi.advanceTimersByTimeAsync(201)
+    expect(names()).toEqual(['1080p · H.264', '1080p · HEVC', 'Several languages · 4K'])
+    // What the player sees is right, whatever the provider said.
+    engine.flows.videoFormat.value = { width: 1280, height: 720, frameRate: 0, codec: null, bitrate: 0 }
+    expect(names()[0]).toBe('720p')
+    expect(fake.files.get(FileInfos.film(1000)).played).toBe(true)
   })
 
   /** The film as many are listed: Persian subtitles in the picture, and a dub. */
@@ -848,11 +882,38 @@ describe('sound and subtitles', () => {
     ])
     expect(engine.callsOf('selectTrack')).toEqual(['selectTrack text t3'])
     const text = a.ui.text.value
-    expect(text.map((o) => o.label)).toEqual(['Off', 'Dutch', 'Dutch · ' + t('track_forced'), 'English · ' + t('track_sdh'), 'German', 'French', 'Spanish', 'Italian'])
+    expect(text.map((o) => o.label)).toEqual(['Off', 'Dutch', 'Dutch · ' + t('track_forced'), 'English (CC)', 'German', 'French', 'Spanish', 'Italian'])
     expect(text.map((o) => o.selected)).toEqual([false, true, false, false, false, false, false, false])
     expect(text.map((o) => o.folded)).toEqual([false, false, false, false, true, true, true, true])
     text[0]!.select()
     expect(a.ui.text.value[0]!.selected).toBe(true)
+  })
+
+  it('names subtitles for the hard of hearing (CC): when the file says so, or once their lines have been seen', async () => {
+    const a = await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    const names = () => a.ui.text.value.map((o) => o.label)
+    const tracks = [sub('t0', 'en', { selected: true }), sub('t1', 'en'), sub('t2', 'nl', { label: 'Nederlands' }), sub('t3', 'de', { hearingImpaired: true }), sub('t4', 'fr', { label: 'French commentary by the whole cast' })]
+    read(engine, tracks)
+    expect(names().filter((it) => it.startsWith('English'))).toEqual(['English', 'English 2'])
+    expect(names()).toContain('Dutch')
+    expect(names()).toContain('German (CC)')
+    expect(names().find((it) => it.startsWith('French'))).toContain('ommentary')
+    engine.selectTrack('text', 't0')
+    const show = (...text: string[]) => (engine.flows.cues.value = text.map((it) => ({ text: it }) as Cue))
+    show('Hello', '[door slams]')
+    show('[door slams]')
+    show('(SIGHS) No.')
+    expect(names()).toContain('English 2')
+    // Not under the viewer's eyes: the panel is open.
+    a.ui.tracksOpen.value = true
+    show('[MAN] Hello')
+    expect(names()).toContain('English 2')
+    a.ui.tracksOpen.value = false
+    show('Yes')
+    expect(names()).toContain('English 2')
+    show('[MAN] Bye')
+    expect(names().filter((it) => it.startsWith('English'))).toEqual(expect.arrayContaining(['English', 'English (CC)']))
   })
 
   it('prefers English sound when the file has it', async () => {

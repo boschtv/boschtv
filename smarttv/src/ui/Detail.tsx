@@ -12,6 +12,7 @@ import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
 import { KIND_MOVIE } from '../data/db/Entities'
 import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
 import { newEpisodes, newSeason } from '../data/NewEpisodes'
+import { Watching } from '../data/Watching'
 import { distinct, groupBy, minOfOrNull, sorted } from '../kit/collections'
 import { useLifecycleEventEffect } from '../kit/activity'
 import { focusEngine, type FocusNode, type FocusProps, type FocusRequester } from '../kit/focus/engine'
@@ -149,6 +150,9 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
     }
     setEpisodes(await s.guard(c.catalog.episodes(key)))
     setLoading(false)
+    // What each of a film's versions is, so the player's list has their names at once. Not next to a stream.
+    const film = tt
+    if (film?.kind === KIND_MOVIE) s.launch(() => c.catalog.askFiles(film, () => !Watching.active))
     setSeries(await s.guard(orNull(() => c.recommender.filmSeries(key))))
     if (tt) setSimilar(await s.guard(c.recommender.similar(toCard(tt))))
     setTrailer(await s.guard(orNull(() => c.trends.trailer(key))))
