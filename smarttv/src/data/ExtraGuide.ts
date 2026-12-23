@@ -17,17 +17,17 @@
  *    fetches outside the page's rules (webOS and Tizen app packages may; a desktop browser goes through
  *    the development proxy).
  */
-import { ContentPrefs } from '../core/Taxonomy'
-import { Language } from '../core/Language'
-import { Lang } from '../core/Text'
+import type { Country } from '../core/Country'
+import type { ContentPrefs } from '../core/Taxonomy'
 import { Gunzip } from 'fflate'
+import { mapNotNull } from '../kit/collections'
 import { HttpError, type Http } from '../kit/http'
 import { orNull } from '../kit/scope'
 import type { KeyValue } from './KeyValue'
 
-/** One country's file and the language group of our channel list it is for. */
-export class Country {
-  constructor(readonly code: string, readonly lang: Lang) {}
+/** One country's file: which of our channels it is for. */
+export class Guide {
+  constructor(readonly code: string, readonly country: Country) {}
 
   get url(): string {
     return `${ExtraGuide.BASE}/epg_ripper_${this.code}.xml.gz`
@@ -114,34 +114,12 @@ async function* nativeGunzip(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
 export class ExtraGuide {
   constructor(private readonly http: Http, private readonly store: KeyValue) {}
 
-  /** The files for this viewer: the home country, Flanders for a Dutch viewer with Flemish channels, the UK with English ones. */
-  files(content: ContentPrefs): Country[] {
-    const out: Country[] = []
-    const home = this.homeFile(content.home)
-    if (home !== null) out.push(new Country(home, Lang.HOME))
-    if (content.home === Language.DUTCH && content.belgian) out.push(new Country('BE2', Lang.REGIONAL))
-    if (content.home === Language.FLEMISH) out.push(new Country('NL1', Lang.REGIONAL))
-    if (content.englishLive && content.home !== Language.ENGLISH) out.push(new Country('UK1', Lang.EN))
-    return out
+  /** The files for this viewer: one for each country they chose channels of, where there is one. */
+  files(content: ContentPrefs): Guide[] {
+    return mapNotNull(content.tv, (it) => (it.country.guide === null ? null : new Guide(it.country.guide, it.country)))
   }
 
-  private homeFile(home: Language): string | null {
-    switch (home) {
-      case Language.DUTCH: return 'NL1'
-      case Language.FLEMISH: return 'BE2'
-      case Language.ENGLISH: return 'UK1'
-      case Language.GERMAN: return 'DE1'
-      case Language.FRENCH: return 'FR1'
-      case Language.SPANISH: return 'ES1'
-      case Language.ITALIAN: return 'IT1'
-      case Language.PORTUGUESE: return 'PT1'
-      case Language.POLISH: return 'PL1'
-      case Language.TURKISH: return 'TR1'
-      default: return null
-    }
-  }
-
-  private keyOf(f: Country): string {
+  private keyOf(f: Guide): string {
     return 'extraguide.' + f.code
   }
 
@@ -149,7 +127,7 @@ export class ExtraGuide {
    * The file, downloaded again only when the copy kept here is older than a few hours and the server
    * has a newer one. Null when there is none to be had.
    */
-  async fetch(f: Country): Promise<GuideFile | null> {
+  async fetch(f: Guide): Promise<GuideFile | null> {
     const kept = await orNull(() => this.store.get<GuideFile>(this.keyOf(f)))
     if (kept && Date.now() - kept.checkedAt < 6 * 3600_000) return kept
     try {

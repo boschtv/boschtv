@@ -8,12 +8,12 @@
  */
 import { ChannelCopies } from '../core/ChannelCopies'
 import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
-import { Language } from '../core/Language'
-import { Lang } from '../core/Text'
+import type { Country } from '../core/Country'
+import { ContentPrefs } from '../core/Taxonomy'
 import { compareBy, sortedBy, sortedByDescending, sortedWith, maxByOrNull } from '../kit/collections'
 import { Mutex, orDefault } from '../kit/scope'
-import { ifBlank, substringBefore, toIntOrNull } from '../kit/strings'
-import { Texts } from '../ui/Texts'
+import { ifBlank, substringAfter, substringBefore } from '../kit/strings'
+import { Texts, countryTitle } from '../ui/Texts'
 import type { StringKey } from '../ui/Texts'
 import type { AppDatabase } from './db/AppDatabase'
 import type { ChannelEntity } from './db/Entities'
@@ -56,8 +56,8 @@ export class LiveChannel {
 }
 
 /**
- * A category of the channel list: the app's own ("Sport", "Kids", "Belgian channels"), never the provider's
- * lists, which are packages and qualities ("Nederland Ultra", "Basis TV+"). Every channel is in one.
+ * A group of the channel list: a country the viewer chose, or a topic across them ("Sport", "Kids"); never the
+ * provider's lists, which are packages and qualities ("Nederland Ultra", "Basis TV+").
  */
 export class LiveGroup {
   constructor(readonly id: string, readonly name: string, readonly channels: LiveChannel[]) {}
@@ -68,13 +68,13 @@ export class ChannelVersion {
   constructor(readonly copy: ChannelEntity, readonly label: string, readonly tier: number) {}
 }
 
-/** The channel list's categories, in the order shown. */
+/** What a channel mostly shows, in the order shown and numbered. Without a [label]: shown under its country. */
 export class Category {
   static readonly entries: Category[] = []
-  private constructor(readonly name: string, readonly ordinal: number, private readonly labelKey: StringKey) {
+  private constructor(readonly name: string, readonly ordinal: number, readonly label: StringKey | null) {
     Category.entries.push(this)
   }
-  static readonly GENERAL = new Category('GENERAL', 0, 'cat_general')
+  static readonly GENERAL = new Category('GENERAL', 0, null)
   static readonly SPORT = new Category('SPORT', 1, 'cat_sport')
   static readonly FILMS = new Category('FILMS', 2, 'cat_films')
   static readonly SERIES = new Category('SERIES', 3, 'cat_series')
@@ -82,29 +82,17 @@ export class Category {
   static readonly DOCS = new Category('DOCS', 5, 'cat_docs')
   static readonly NEWS = new Category('NEWS', 6, 'cat_news')
   static readonly MUSIC = new Category('MUSIC', 7, 'cat_music')
-  static readonly REGIONAL = new Category('REGIONAL', 8, 'cat_belgium')
-  static readonly ENGLISH = new Category('ENGLISH', 9, 'cat_english')
-  static readonly OTHER = new Category('OTHER', 10, 'cat_other')
-  static readonly EVENTS = new Category('EVENTS', 11, 'cat_events')
+  /** Channels of everything from the viewer's other countries. */
+  static readonly ABROAD = new Category('ABROAD', 8, null)
+  static readonly EVENTS = new Category('EVENTS', 9, 'cat_events')
 
   get id(): string {
     return 'k/' + this.name
   }
 
-  label(home: Language): string {
-    return this === Category.REGIONAL && home === Language.FLEMISH ? Texts.get('cat_netherlands') : Texts.get(this.labelKey)
-  }
-
-  /** A channel of everything in another language goes under that language; a sport channel is sport in any. */
-  static of(kind: ChannelKind, lang: Lang): Category {
+  static of(kind: ChannelKind, first: boolean): Category {
     switch (kind) {
-      case ChannelKind.GENERAL:
-        switch (lang) {
-          case Lang.HOME: return Category.GENERAL
-          case Lang.REGIONAL: return Category.REGIONAL
-          case Lang.EN: return Category.ENGLISH
-          default: return Category.OTHER
-        }
+      case ChannelKind.GENERAL: return first ? Category.GENERAL : Category.ABROAD
       case ChannelKind.SPORT: return Category.SPORT
       case ChannelKind.FILMS: return Category.FILMS
       case ChannelKind.SERIES: return Category.SERIES
@@ -126,13 +114,44 @@ function defaultDisplay(): number {
   return Math.max(screen.width, screen.height) * ratio
 }
 
+/** The group of the viewer's first country, whichever that is, and what the others' start with ("k/c/IR"). */
+export const FIRST_COUNTRY = 'k/GENERAL'
+export const COUNTRY = 'k/c/'
+
+/** Channels by family; one saved when all English channels were counted as one country is still found ("2/cnn"). */
+export class Families {
+  private byKey: Map<string, LiveChannel[]> | null = null
+
+  constructor(private readonly exact: Map<string, LiveChannel>, private readonly content: ContentPrefs) {}
+
+  get(family: string): LiveChannel | undefined {
+    const found = this.exact.get(family)
+    if (found !== undefined) return found
+    if (this.byKey === null) {
+      const byKey = new Map<string, LiveChannel[]>()
+      this.exact.forEach((ch) => {
+        const key = substringAfter(ch.family, '/')
+        const list = byKey.get(key)
+        if (list) list.push(ch)
+        else byKey.set(key, [ch])
+      })
+      this.byKey = byKey
+    }
+    return (this.byKey.get(substringAfter(family, '/')) ?? []).find((ch) => {
+      const country = this.content.countryOf(ch.family)
+      return country !== null && this.content.moved(substringBefore(family, '/'), country)
+    })
+  }
+}
+
 /** Kotlin's nested `LiveChannels.Snapshot`: a nested class has no type name in TypeScript, so it is a top-level `Snapshot`. */
 export class Snapshot {
-  readonly byFamily: Map<string, LiveChannel>
+  readonly byFamily: Families
   private readonly byId = new Map<number, LiveChannel>()
 
-  constructor(readonly all: LiveChannel[], readonly groups: LiveGroup[]) {
-    this.byFamily = new Map(all.map((it) => [it.family, it] as [string, LiveChannel]))
+  /** [main]: the ordinary channels (of everything, or of series) in number order. [content]: whose countries these are. */
+  constructor(readonly all: LiveChannel[], readonly groups: LiveGroup[], readonly main: LiveChannel[] = [], content: ContentPrefs = new ContentPrefs()) {
+    this.byFamily = new Families(new Map(all.map((it) => [it.family, it] as [string, LiveChannel])), content)
     all.forEach((ch) => ch.copies.forEach((it) => this.byId.set(it.id, ch)))
   }
 
@@ -215,39 +234,49 @@ export class LiveChannels {
       }
       all.push(new LiveChannel(family, name, logo, copies, ++n, []))
     })
-    const home = await orDefault(Language.DUTCH, async () => (await this.prefs.contentNow()).home)
-    const categoryOf = new Map(all.map((it) => [it.family, Category.of(kinds.get(it.family) as ChannelKind, this.langOf(it.family))] as [string, Category]))
+    const content = await orDefault(new ContentPrefs(), () => this.prefs.contentNow())
+    const countryOf = new Map(all.map((it) => [it.family, content.countryOf(it.family) ?? content.country] as [string, Country]))
+    const place = new Map(content.tv.map((it, i) => [it.country, i] as [Country, number]))
     const byCategory = new Map<Category, LiveChannel[]>()
     Category.entries.forEach((it) => byCategory.set(it, []))
-    for (const ch of all) (byCategory.get(categoryOf.get(ch.family) as Category) as LiveChannel[]).push(ch)
-    // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your own
-    // language first: the number keys find the same channel whatever order the provider lists them in.
+    for (const ch of all) {
+      const country = countryOf.get(ch.family) as Country
+      const own = kinds.get(ch.family) as ChannelKind
+      const kind = own === ChannelKind.GENERAL && content.tvOf(country)?.sportOnly === true ? ChannelKind.SPORT : own
+      ;(byCategory.get(Category.of(kind, country === content.country)) as LiveChannel[]).push(ch)
+    }
+    // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your first
+    // country first: the number keys find the same channel whatever order the provider lists them in.
     const ordered: LiveChannel[] = []
     byCategory.forEach((list, cat) => {
       sortedWith(list, compareBy<LiveChannel>(
         (it) => (cat === Category.GENERAL ? (ChannelKinds.dutchNumber(it.name) ?? INT_MAX) : INT_MAX),
-        (it) => this.langOf(it.family).ordinal,
+        (it) => place.get(countryOf.get(it.family) as Country) ?? content.tv.length,
       )).forEach((it) => ordered.push(it))
     })
-    const numbered = new Map<string, LiveChannel>()
-    ordered.forEach((ch, i) => numbered.set(ch.family, ch.copy({ number: i + 1 })))
+    const byNumber = new Map<string, LiveChannel>()
+    ordered.forEach((ch, i) => byNumber.set(ch.family, ch.copy({ number: i + 1 })))
+    const numbered = (list: LiveChannel[]): LiveChannel[] => sortedBy(list.map((it) => byNumber.get(it.family) as LiveChannel), (it) => it.number)
+    const of = (cat: Category): LiveChannel[] => byCategory.get(cat) as LiveChannel[]
+    const general = numbered(of(Category.GENERAL).concat(of(Category.ABROAD)))
+    const ordinary = new Set(general.map((it) => it.family))
+    // A row per country with everything it has, its ordinary channels first; then the topics, across countries.
     const groups: LiveGroup[] = []
+    for (const { country, sportOnly } of content.tv) {
+      if (sportOnly) continue
+      const own = sortedBy(numbered(all.filter((it) => countryOf.get(it.family) === country)), (it) => (ordinary.has(it.family) ? 0 : 1))
+      if (own.length > 0) groups.push(new LiveGroup(country === content.country ? FIRST_COUNTRY : COUNTRY + country.code, countryTitle(country), own))
+    }
     byCategory.forEach((list, cat) => {
-      if (list.length === 0) return
-      groups.push(new LiveGroup(cat.id, cat.label(home), sortedBy(list.map((it) => numbered.get(it.family) as LiveChannel), (it) => it.number)))
+      if (cat.label !== null && list.length > 0) groups.push(new LiveGroup(cat.id, Texts.get(cat.label), numbered(list)))
     })
-    return new Snapshot(ordered.map((it) => numbered.get(it.family) as LiveChannel), groups)
-  }
-
-  private langOf(family: string): Lang {
-    const i = toIntOrNull(substringBefore(family, '/'))
-    const found: Lang | undefined = i === null ? undefined : Lang.entries[i]
-    return found ?? Lang.OTHER
+    const main = sortedBy(general.concat(numbered(of(Category.SERIES))), (it) => it.number)
+    return new Snapshot(ordered.map((it) => byNumber.get(it.family) as LiveChannel), groups, main, content)
   }
 
   /** What the catalog says, or for one from before families were kept, worked out from the name. */
   private familyOf(ch: ChannelEntity): string {
-    return ifBlank(ch.family, () => ChannelCopies.family(0, ch.name))
+    return ifBlank(ch.family, () => ChannelCopies.family('0', ch.name))
   }
 
   /**

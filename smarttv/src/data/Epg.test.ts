@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto'
 import { gzipSync } from 'node:zlib'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ContentPrefs } from '../core/Taxonomy'
+import { ContentPrefs, TvCountry } from '../core/Taxonomy'
 import { Language } from '../core/Language'
-import { Lang } from '../core/Text'
+import { Country } from '../core/Country'
 import { JsonObj } from '../core/Json'
 import { HttpError, type Http } from '../kit/http'
 import { Texts } from '../ui/Texts'
@@ -168,7 +168,7 @@ describe('Epg.fillExtra (the free guide)', () => {
     const { db, epg } = await setup([
       ch(1, 'NPO 1 HD', { family: '0/npo1' }), ch(2, 'NPO 1 4K', { family: '0/npo1' }), ch(3, 'ESPN 1', { family: '0/espn1' }),
     ], fakeClient(''), guideOver(gz))
-    expect(await epg.fillExtra(new ContentPrefs(true, false, false, Language.DUTCH))).toBe(3)
+    expect(await epg.fillExtra(new ContentPrefs([Language.DUTCH, Language.ENGLISH], [new TvCountry(Country.NETHERLANDS)]))).toBe(3)
     const p1 = await db.channels().programmes(1, 0, 10)
     expect(p1.map((p) => [p.title, p.source, p.image, p.genres !== 0])).toEqual([['Free NPO', 1, 'https://x/p.jpg', true]])
     expect((await db.channels().programmes(2, 0, 10)).length).toBe(1)
@@ -176,7 +176,7 @@ describe('Epg.fillExtra (the free guide)', () => {
   })
 
   it('does nothing without a free guide, and survives a file that cannot be had or read', async () => {
-    const content = new ContentPrefs(true, false, false, Language.DUTCH)
+    const content = new ContentPrefs([Language.DUTCH, Language.ENGLISH], [new TvCountry(Country.NETHERLANDS)])
     const { epg: none } = await setup([ch(1, 'A')], fakeClient(''), null)
     expect(await none.fillExtra(content)).toBe(0)
     const { epg: down } = await setup([ch(1, 'A')], fakeClient(''), guideOver(null))
@@ -189,11 +189,11 @@ describe('Epg.fillExtra (the free guide)', () => {
 describe('ExtraGuide', () => {
   it('names the files for the viewer', () => {
     const g = new ExtraGuide({} as Http, new MemoryKeyValue())
-    const codes = (c: ContentPrefs) => g.files(c).map((f) => [f.code, f.lang])
-    expect(codes(new ContentPrefs(true, true, false, Language.DUTCH))).toEqual([['NL1', Lang.HOME], ['BE2', Lang.REGIONAL]])
-    expect(codes(new ContentPrefs(true, false, true, Language.FLEMISH))).toEqual([['BE2', Lang.HOME], ['NL1', Lang.REGIONAL], ['UK1', Lang.EN]])
-    expect(codes(new ContentPrefs(true, true, true, Language.ENGLISH))).toEqual([['UK1', Lang.HOME]])
-    expect(codes(new ContentPrefs(true, true, false, Language.ARABIC))).toEqual([])
+    const codes = (...tv: TvCountry[]) => g.files(new ContentPrefs([Language.DUTCH], tv)).map((f) => [f.code, f.country])
+    const tv = (c: Country, sport = false) => new TvCountry(c, sport)
+    expect(codes(tv(Country.NETHERLANDS), tv(Country.BELGIUM))).toEqual([['NL1', Country.NETHERLANDS], ['BE2', Country.BELGIUM]])
+    expect(codes(tv(Country.BELGIUM), tv(Country.NETHERLANDS), tv(Country.UK, true))).toEqual([['BE2', Country.BELGIUM], ['NL1', Country.NETHERLANDS], ['UK1', Country.UK]])
+    expect(codes(tv(Country.ARAB_WORLD))).toEqual([])
     expect(g.files(new ContentPrefs())[0]!.url).toBe('https://epgshare01.online/epgshare01/epg_ripper_NL1.xml.gz')
   })
 

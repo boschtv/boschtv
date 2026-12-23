@@ -17,7 +17,7 @@ describe('ChannelCopiesTest', () => {
   })
 
   it('aChannelWithAndWithoutItsOneIsOneChannel', () => {
-    const f = (n: string): string => ChannelCopies.family(0, n)
+    const f = (n: string): string => ChannelCopies.family('0', n)
     const one = ChannelCopies.numberOne([[f('ESPN FHD'), 'espn.nl'], [f('ESPN 1 HD'), 'espn.nl'], [f('NPO 1'), 'npo1.nl'], [f('NPO'), 'npo.nl']])
     expect(one).toEqual(new Map([[f('ESPN'), f('ESPN 1')]]))
   })

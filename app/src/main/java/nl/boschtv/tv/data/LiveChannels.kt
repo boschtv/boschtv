@@ -9,9 +9,9 @@ import nl.boschtv.tv.R
 import nl.boschtv.tv.core.ChannelCopies
 import nl.boschtv.tv.core.ChannelKind
 import nl.boschtv.tv.core.ChannelKinds
-import nl.boschtv.tv.core.Lang
-import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.core.ContentPrefs
 import nl.boschtv.tv.ui.Texts
+import nl.boschtv.tv.ui.title
 import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ChannelSettingEntity
@@ -37,8 +37,8 @@ data class LiveChannel(
 }
 
 /**
- * A category of the channel list: the app's own ("Sport", "Kids", "Belgian channels"), never the provider's
- * lists, which are packages and qualities ("Nederland Ultra", "Basis TV+"). Every channel is in one.
+ * A group of the channel list: a country the viewer chose, or a topic across them ("Sport", "Kids"); never the
+ * provider's lists, which are packages and qualities ("Nederland Ultra", "Basis TV+").
  */
 data class LiveGroup(val id: String, val name: String, val channels: List<LiveChannel>)
 
@@ -51,11 +51,20 @@ data class ChannelVersion(val copy: ChannelEntity, val label: String, val tier: 
  * but not on every key press.
  */
 class LiveChannels(private val context: Context, private val db: AppDatabase, private val user: UserDatabase, private val prefs: Prefs) {
-    class Snapshot(val all: List<LiveChannel>, val groups: List<LiveGroup>) {
-        val byFamily: Map<String, LiveChannel> = all.associateBy { it.family }
+    /** [main]: the ordinary channels (of everything, or of series) in number order. [content]: whose countries these are. */
+    class Snapshot(val all: List<LiveChannel>, val groups: List<LiveGroup>, val main: List<LiveChannel> = emptyList(), private val content: ContentPrefs = ContentPrefs()) {
+        val byFamily: Families = Families(all.associateBy { it.family }, content)
         private val byId: Map<Long, LiveChannel> = buildMap { all.forEach { ch -> ch.copies.forEach { put(it.id, ch) } } }
         fun of(channelId: Long): LiveChannel? = byId[channelId]
         fun group(id: String) = groups.firstOrNull { it.id == id }
+    }
+
+    /** Channels by family; one saved when all English channels were counted as one country is still found ("2/cnn"). */
+    class Families(private val exact: Map<String, LiveChannel>, private val content: ContentPrefs) {
+        private val byKey by lazy { exact.values.groupBy { it.family.substringAfter('/') } }
+        operator fun get(family: String): LiveChannel? = exact[family] ?: byKey[family.substringAfter('/')]?.firstOrNull { ch ->
+            content.countryOf(ch.family)?.let { content.moved(family.substringBefore('/'), it) } == true
+        }
     }
 
     private val lock = Mutex()
@@ -97,47 +106,61 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
                 groups = emptyList(),
             )
         }
-        val home = runCatching { prefs.content().home }.getOrDefault(Language.DUTCH)
-        val categoryOf = all.associate { it.family to Category.of(kinds.getValue(it.family), langOf(it.family)) }
+        val content = runCatching { prefs.content() }.getOrDefault(ContentPrefs())
+        val countryOf = all.associate { it.family to (content.countryOf(it.family) ?: content.country) }
+        val place = content.tv.withIndex().associate { (i, tv) -> tv.country to i }
+        fun placeOf(ch: LiveChannel) = place[countryOf.getValue(ch.family)] ?: content.tv.size
         val byCategory = LinkedHashMap<Category, MutableList<LiveChannel>>()
         Category.entries.forEach { byCategory[it] = ArrayList() }
-        for (ch in all) byCategory.getValue(categoryOf.getValue(ch.family)) += ch
-        // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your own
-        // language first: the number keys find the same channel whatever order the provider lists them in.
+        for (ch in all) {
+            val country = countryOf.getValue(ch.family)
+            val kind = kinds.getValue(ch.family).let { if (it == ChannelKind.GENERAL && content.tv(country)?.sportOnly == true) ChannelKind.SPORT else it }
+            byCategory.getValue(Category.of(kind, first = country == content.country)) += ch
+        }
+        // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your first
+        // country first: the number keys find the same channel whatever order the provider lists them in.
         val ordered = byCategory.entries.flatMap { (cat, list) ->
-            list.sortedWith(compareBy<LiveChannel>({ if (cat == Category.GENERAL) ChannelKinds.dutchNumber(it.name) ?: Int.MAX_VALUE else Int.MAX_VALUE }, { langOf(it.family).ordinal }))
+            list.sortedWith(compareBy<LiveChannel>({ if (cat == Category.GENERAL) ChannelKinds.dutchNumber(it.name) ?: Int.MAX_VALUE else Int.MAX_VALUE }, ::placeOf))
         }
         val numbered = ordered.mapIndexed { i, ch -> ch.copy(number = i + 1) }.associateBy { it.family }
-        val groups = byCategory.filter { it.value.isNotEmpty() }.map { (cat, list) ->
-            LiveGroup(cat.id, cat.label(home), list.map { numbered.getValue(it.family) }.sortedBy { it.number })
+        fun numbered(list: List<LiveChannel>) = list.map { numbered.getValue(it.family) }.sortedBy { it.number }
+        val general = numbered(byCategory.getValue(Category.GENERAL) + byCategory.getValue(Category.ABROAD))
+        val ordinary = general.mapTo(HashSet()) { it.family }
+        // A row per country with everything it has, its ordinary channels first; then the topics, across countries.
+        val countries = content.tv.filter { !it.sportOnly }.mapNotNull { (country) ->
+            val own = numbered(all.filter { countryOf.getValue(it.family) == country }).sortedBy { it.family !in ordinary }
+            if (own.isEmpty()) null else LiveGroup(if (country == content.country) FIRST_COUNTRY else COUNTRY + country.code, country.title(), own)
         }
-        return Snapshot(ordered.map { numbered.getValue(it.family) }, groups)
+        val topics = byCategory.filter { it.key.label != null && it.value.isNotEmpty() }.map { (cat, list) -> LiveGroup(cat.id, Texts.get(cat.label!!), numbered(list)) }
+        return Snapshot(ordered.map { numbered.getValue(it.family) }, countries + topics, (general + numbered(byCategory.getValue(Category.SERIES))).sortedBy { it.number }, content)
     }
 
-    private fun langOf(family: String) = family.substringBefore('/').toIntOrNull()?.let { Lang.entries.getOrNull(it) } ?: Lang.OTHER
-
-    /** The channel list's categories, in the order shown. */
-    enum class Category(val label: Int) {
-        GENERAL(R.string.cat_general), SPORT(R.string.cat_sport), FILMS(R.string.cat_films), SERIES(R.string.cat_series),
+    /** What a channel mostly shows, in the order shown and numbered. Without a [label]: shown under its country. */
+    enum class Category(val label: Int?) {
+        GENERAL(null), SPORT(R.string.cat_sport), FILMS(R.string.cat_films), SERIES(R.string.cat_series),
         KIDS(R.string.cat_kids), DOCS(R.string.cat_docs), NEWS(R.string.cat_news), MUSIC(R.string.cat_music),
-        REGIONAL(R.string.cat_belgium), ENGLISH(R.string.cat_english), OTHER(R.string.cat_other), EVENTS(R.string.cat_events);
+        /** Channels of everything from the viewer's other countries. */
+        ABROAD(null), EVENTS(R.string.cat_events);
 
         val id get() = "k/$name"
-        fun label(home: Language): String =
-            if (this == REGIONAL && home == Language.FLEMISH) Texts.get(R.string.cat_netherlands) else Texts.get(label)
 
         companion object {
-            /** A channel of everything in another language goes under that language; a sport channel is sport in any. */
-            fun of(kind: ChannelKind, lang: Lang): Category = when (kind) {
-                ChannelKind.GENERAL -> when (lang) { Lang.HOME -> GENERAL; Lang.REGIONAL -> REGIONAL; Lang.EN -> ENGLISH; Lang.OTHER -> OTHER }
+            fun of(kind: ChannelKind, first: Boolean): Category = when (kind) {
+                ChannelKind.GENERAL -> if (first) GENERAL else ABROAD
                 ChannelKind.SPORT -> SPORT; ChannelKind.FILMS -> FILMS; ChannelKind.SERIES -> SERIES; ChannelKind.KIDS -> KIDS
                 ChannelKind.DOCS -> DOCS; ChannelKind.NEWS -> NEWS; ChannelKind.MUSIC -> MUSIC; ChannelKind.EVENTS -> EVENTS
             }
         }
     }
 
+    companion object {
+        /** The group of the viewer's first country, whichever that is, and what the others' start with ("k/c/IR"). */
+        const val FIRST_COUNTRY = "k/GENERAL"
+        const val COUNTRY = "k/c/"
+    }
+
     /** What the catalog says, or for one from before families were kept, worked out from the name. */
-    private fun familyOf(ch: ChannelEntity) = ch.family.ifBlank { ChannelCopies.family(0, ch.name) }
+    private fun familyOf(ch: ChannelEntity) = ch.family.ifBlank { ChannelCopies.family("0", ch.name) }
 
     /**
      * The best copy for this screen: on a 4K TV the "8K" one, which is in practice a 4K picture at a much

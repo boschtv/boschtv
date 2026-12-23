@@ -15,7 +15,7 @@ export JAVA_HOME PATH="$JAVA_HOME/bin:$PATH"
 read -r -p "Server (e.g. http://example.com:8080): " SERVER
 read -r -p "Username: " USERNAME
 read -r -s -p "Password: " PASSWORD; echo
-read -r -p "Home language [DUTCH, FLEMISH, ENGLISH, GERMAN, FRENCH, SPANISH, ITALIAN, PORTUGUESE, POLISH, TURKISH, ARABIC] (DUTCH): " LANGUAGE
+read -r -p "First language, by its name in Language.kt, e.g. DUTCH, ENGLISH, PERSIAN (DUTCH): " LANGUAGE
 
 if ! ./gradlew :app:testDebugUnitTest --tests 'nl.boschtv.tv.ProviderReport' -q \
     -Pxtream.server="$SERVER" -Pxtream.user="$USERNAME" -Pxtream.pass="$PASSWORD" -Pxtream.language="${LANGUAGE:-DUTCH}" >/dev/null 2>&1; then

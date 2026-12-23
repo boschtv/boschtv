@@ -187,16 +187,35 @@ export function Pill(p: {
   height?: number
   focus?: FocusProps
   className?: string
+  /** An arrow in front of or behind the text: where left or right would take it, and what a click on it does. */
+  back?: (() => void) | null
+  forward?: (() => void) | null
 }): JSX.Element {
   const h = p.height ?? 32
+  const arrow = (to: () => void, name: string, turn: number): JSX.Element => (
+    <span
+      className={css.pillArrow}
+      data-arrow={name}
+      onClick={(e) => {
+        e.stopPropagation()
+        to()
+      }}
+    >
+      <SymIcon sym="ExpandMore" size={18} style={{ transform: `rotate(${turn}deg)` }} />
+    </span>
+  )
   const cls = [css.pill, p.primary ? css.primary : p.selected ? css.selected : '', p.className ?? ''].filter(Boolean).join(' ')
   const box = useTextBox([p.text, p.primary, p.selected, p.className])
   return (
     <Focusable className={cls} style={{ height: h * DP + 'px' }} focus={p.focus} onClick={p.onClick}>
-      <div className={css.pillRow} style={{ paddingLeft: (p.text ? 14 : 8) * DP + 'px', paddingRight: (p.text ? 14 : 8) * DP + 'px' }}>
+      <div className={css.pillRow} style={{ paddingLeft: (p.back ? 6 : p.text ? 14 : 8) * DP + 'px', paddingRight: (p.forward ? 6 : p.text ? 14 : 8) * DP + 'px' }}>
+        {p.back ? arrow(p.back, 'back', 90) : null}
+        {p.back ? <span style={{ width: 4 * DP + 'px' }} /> : null}
         {p.icon ? <IconPair sym={p.icon} size={18} /> : null}
         {p.icon && p.text ? <span style={{ width: 8 * DP + 'px' }} /> : null}
         {p.text ? <span ref={box} className={'text-labelLarge ' + css.oneLine}>{p.text}</span> : null}
+        {p.forward ? <span style={{ width: 4 * DP + 'px' }} /> : null}
+        {p.forward ? arrow(p.forward, 'forward', -90) : null}
       </div>
     </Focusable>
   )

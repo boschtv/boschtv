@@ -352,6 +352,16 @@ export class Library {
     this.changed()
   }
 
+  /** The titles taken out of "Continue watching" and not watched since. */
+  async takenOutOfContinue(): Promise<Set<string>> {
+    const profile = await this.pid()
+    const hidden = new Map<string, number>()
+    for (const h of await this.dao.hidden(profile)) hidden.set(h.titleKey, h.at)
+    const out = new Set(hidden.keys())
+    for (const key of Array.from(hidden.keys())) for (const p of shownInContinue(await this.dao.progressOf(profile, key), hidden)) out.delete(p.titleKey)
+    return out
+  }
+
   /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
   private async shown(rows: ProgressEntity[]): Promise<ProgressEntity[]> {
     const hidden = new Map<string, number>()

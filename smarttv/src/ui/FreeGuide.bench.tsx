@@ -9,8 +9,8 @@
  */
 import { useEffect, useState } from 'react'
 import type { AppContainer } from '../App'
-import { Lang } from '../core/Text'
-import { Country, ExtraGuide, gunzipText, libraryGunzip, setGunzip } from '../data/ExtraGuide'
+import { Country } from '../core/Country'
+import { ExtraGuide, Guide, gunzipText, libraryGunzip, setGunzip } from '../data/ExtraGuide'
 import { MemoryKeyValue } from '../data/KeyValue'
 import type { Benches } from '../workbench'
 import { fontSize } from '../kit/text'
@@ -27,7 +27,7 @@ interface Found {
 async function load(c: AppContainer, code: string, library: boolean): Promise<Found | null> {
   const t0 = Date.now()
   // A store of its own, empty: the file is asked for anew every time.
-  const file = await new ExtraGuide(c.http, new MemoryKeyValue()).fetch(new Country(code, Lang.HOME))
+  const file = await new ExtraGuide(c.http, new MemoryKeyValue()).fetch(new Guide(code, Country.NETHERLANDS))
   if (file === null) return null
   const t1 = Date.now()
   let chars = 0

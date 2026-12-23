@@ -11,9 +11,13 @@ object TrackList {
     private val SDH = Regex("""\b(sdh|cc|hearing|hard of hearing|doven|slechthorend\w*|malentendants?|sordos|hörgeschädigte)\b""", RegexOption.IGNORE_CASE)
     private val FORCED = Regex("""\b(forced|foreign|gedwongen|forcé|forzados?)\b""", RegexOption.IGNORE_CASE)
 
+    private val SPOKEN_OVER = Regex("""\b(commentary|commentaar|kommentar|commentaire|comentarios?|audio description|descriptive|described|audiodescri\w*|narrat\w*)\b""", RegexOption.IGNORE_CASE)
+
     /** Files often only say it in the track's name: "English [SDH]", "Dutch (Forced)". */
     fun hearingImpaired(name: String?) = name != null && SDH.containsMatchIn(name)
     fun forced(name: String?) = name != null && FORCED.containsMatchIn(name)
+    /** A sound track with someone talking about the film, or describing it. */
+    fun spokenOver(name: String?) = name != null && SPOKEN_OVER.containsMatchIn(name)
 
     private fun code(language: String?) = language?.substringBefore('-')?.lowercase()
 
@@ -38,6 +42,15 @@ object TrackList {
         if (tracks.size <= 6 || tracks.none { wanted(it, preferred) }) return emptySet()
         return tracks.indices.filterNot { wanted(tracks[it], preferred) }.toSet()
     }
+
+    /**
+     * The sound a dubbed file starts with: the track in the dub's own language ([spoken], all its spellings),
+     * else the first one the file gives no language (the dub is often the unmarked one, next to an "English"
+     * that is marked). Null: nothing to go by, the file's own default plays.
+     */
+    fun dub(tracks: List<TrackInfo>, spoken: List<String>): Int? =
+        tracks.indices.firstOrNull { wanted(tracks[it], spoken) }
+            ?: tracks.indices.firstOrNull { code(tracks[it].language).let { c -> c == null || c == "und" } }
 
     /** Labels that would read the same get a number: "English", "English 2". */
     fun distinct(labels: List<String>): List<String> {

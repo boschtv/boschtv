@@ -23,7 +23,7 @@ class ChannelCopiesTest {
     }
 
     @Test fun aChannelWithAndWithoutItsOneIsOneChannel() {
-        val f = { n: String -> ChannelCopies.family(0, n) }
+        val f = { n: String -> ChannelCopies.family("0", n) }
         val one = ChannelCopies.numberOne(listOf(f("ESPN FHD") to "espn.nl", f("ESPN 1 HD") to "espn.nl", f("NPO 1") to "npo1.nl", f("NPO") to "npo.nl"))
         assertEquals(mapOf(f("ESPN") to f("ESPN 1")), one)
     }

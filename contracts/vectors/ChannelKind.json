@@ -13,16 +13,6 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["  ┃NL┃  Привет мир - 2025"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": [""],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": [""],
     "result": null
   },
@@ -33,22 +23,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["(EN) Guarding Stars | NL"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["(EN) Planet Earth III (2019-2021)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["(NL) Kids"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["(NL) Marvel's Agents of S.H.I.E.L.D. [NL]"],
     "result": null
   },
   {
@@ -58,12 +33,52 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["1917 ┃NL"],
+    "args": ["12. The Matrix (1999)"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["1984"],
+    "args": ["12.12: The Day"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["1356 تلافی"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["2.0"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["2000~2009 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["2026 Movies (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["2026 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["3-Iron"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["4K 2025 Movies (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["4K Channels"],
     "result": null
   },
   {
@@ -78,7 +93,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["7"],
+    "args": ["7- Se7en (1995)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["8-Bit Christmas"],
     "result": null
   },
   {
@@ -103,7 +123,27 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Aflevering 12"],
+    "args": ["Af | DSTV: Novela"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Afg: Tolo"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Afghanstan"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Africa DSTV"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["African Canal+"],
     "result": null
   },
   {
@@ -123,12 +163,22 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Animation (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Anime (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Antena 3"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Avengers: Endgame Encore"],
+    "args": ["Arabic Sports"],
     "result": null
   },
   {
@@ -163,17 +213,17 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["BeIN Sports"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Bilim Kurgu"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["CA EN┃ CBC"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["CA FR┃ Frozen II [NL]"],
     "result": null
   },
   {
@@ -189,6 +239,26 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["CNN"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["CSI: Miami"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["CZ & Slovak"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Ca | Fr: TVA"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Canada | French"],
     "result": null
   },
   {
@@ -213,6 +283,11 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Classic Cartoons (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Comedy Central"],
     "result": null
   },
@@ -228,7 +303,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Crème brûlée FHD"],
+    "args": ["Cops: Reloaded"],
     "result": null
   },
   {
@@ -239,11 +314,6 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["DAZN 1"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["DE E.T. (2019-2021)"],
     "result": null
   },
   {
@@ -318,7 +388,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Dreamers and Losers"],
+    "args": ["Dune (Dub) (2021)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Dune [Sub]"],
     "result": null
   },
   {
@@ -328,7 +403,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["E03"],
+    "args": ["Dz| Canal Algérie"],
     "result": null
   },
   {
@@ -339,16 +414,6 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["EN: In Theaters"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["EN: Landman 🔥"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["EN: Trending Now"],
     "result": null
   },
   {
@@ -398,27 +463,22 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Episode 1"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["Episode 3: The Crumbs"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["Episodio 3"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["Euronews"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["Eurosport 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Ex-Yu | Hr: HRT 1"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Ex-Yu"],
     "result": null
   },
   {
@@ -438,21 +498,6 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["FR - Landman ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["FR - Señor de los Anillos NL Gesproken"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["FR - Война и мир [2020]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["FR: Films"],
     "result": null
   },
@@ -463,17 +508,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["FR┃ Landman UHD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["FR┃HORROR | HORREUR"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["Fast & Furious"],
     "result": null
   },
   {
@@ -498,12 +533,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Frozen 2"],
+    "args": ["German Cinema"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["German Cinema"],
+    "args": ["Germany Sky"],
     "result": null
   },
   {
@@ -513,7 +548,37 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["HBO Live"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Haber Türk"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Half Man (2026) ˢᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Half Man (2026) ᵈᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Hello, Dolly! (1969) - سلام, دالی!"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Hercai (2019~2021) ˢᵘᵇ - هرجایی"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Hindi Movies (Dub)"],
     "result": null
   },
   {
@@ -528,12 +593,67 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["IMDB Top 250 (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["IMDB Top 250 (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["IN | Sport: Star"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["IN-PB: PTC"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["IR: GEM TV"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["ISTANBUL HD"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["IT Chapter Two"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Iran | GEM"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Iran"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Irani Classic Movies"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Irani Dahe 90 Movies"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Irani IRIB Series"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Irani New Movies"],
     "result": null
   },
   {
@@ -553,7 +673,37 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Khareji Series (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Khareji Series (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Kids (English)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Kids International"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Kids | VIP: Nick"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Kids"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Klute (1971) - کلوت"],
     "result": null
   },
   {
@@ -563,7 +713,17 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Korean Series"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Krimi"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Kurdish HD"],
     "result": null
   },
   {
@@ -578,6 +738,11 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Latin"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Love Earth"],
     "result": null
   },
@@ -588,7 +753,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Léa x265"],
+    "args": ["MBC HD"],
     "result": null
   },
   {
@@ -608,16 +773,6 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI Crème brûlée FHD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI IT [NL]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["MULTI Landman"],
     "result": null
   },
@@ -628,32 +783,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI NL Sinterklaasjournaal FHD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["MULTI The Lord of the Rings: The Rings of Power"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI Übermensch​"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI ığ (2019-)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI ığ S02E10"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["MULTI Łódź (B)"],
     "result": null
   },
   {
@@ -668,17 +798,27 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Mostanad"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Movie Franchise (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Movies 2024"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Movies [EN]"],
+    "args": ["Movies | NL"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Movies | NL"],
+    "args": ["Must Watch"],
     "result": null
   },
   {
@@ -703,17 +843,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL Up S02E10"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["NL | HD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL | News"],
     "result": null
   },
   {
@@ -738,22 +868,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL: Movies"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["NL: NPO 1 HD"],
     "result": 1
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["NL┃ DE HOPI SNELLE SHOW! (2026)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL┃ De Luizenmoeder (B)"],
     "result": null
   },
   {
@@ -788,22 +908,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL┃ [NL] Frozen II [EN]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["NL┃ [NL] Landman"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL┃ [NL] 愛と誠 (2019-2021)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL┃ [NL] 🎬 Cinema Club 🎬 (B)"],
     "result": null
   },
   {
@@ -814,11 +919,6 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["NL┃ ┃NL┃ Cooper & Fry (2025)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["NL┃ 마이 유스 HD"],
     "result": null
   },
   {
@@ -998,12 +1098,17 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["PAKISTAN┃ URDU TV SHOWS"],
+    "args": ["Nl: NPO 1"],
+    "result": 1
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["OSN"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Part of the Family"],
+    "args": ["PAKISTAN┃ URDU TV SHOWS"],
     "result": null
   },
   {
@@ -1024,6 +1129,11 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["Plan"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Popular Movies"],
     "result": null
   },
   {
@@ -1078,6 +1188,11 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["RUS: Rossiya"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Radio 538"],
     "result": null
   },
@@ -1123,6 +1238,11 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["Sky | Cinema"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["Slam!"],
     "result": null
   },
@@ -1133,12 +1253,17 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["Spiderman: No Way Home"],
+    "args": ["Sport | Ar: beIN 1"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["Sports"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Spt-VIP | UK: Sky"],
     "result": null
   },
   {
@@ -1178,12 +1303,32 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["TV Shows & Youtube"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["TV-Series"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["Telecinco"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Theatre"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Turkish Movies"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Turkish Series"],
     "result": null
   },
   {
@@ -1198,7 +1343,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["UK Landman (2019-2021)"],
+    "args": ["UK India"],
     "result": null
   },
   {
@@ -1208,12 +1353,22 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["US: 2012 (2024)"],
+    "args": ["USA Sport"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["US: Straße (4K)"],
+    "args": ["USA | Sport: ESPN"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["United Arab Emirates"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["VIP Sports"],
     "result": null
   },
   {
@@ -1249,6 +1404,21 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["Watch 3"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Wayyak: One"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["XO, Kitty (2023~2025) ˢᵘᵇ"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["Yeman"],
     "result": null
   },
   {
@@ -1298,22 +1468,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["[EN] Trending Now"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["[MULTI] Landman"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["[MULTI] Us [NL]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["[NL] Fußball Bundesliga NL Gesproken"],
     "result": null
   },
   {
@@ -1328,11 +1483,6 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["[NL] Léon (2019-2021)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["[NL] NL┃ Landman"],
     "result": null
   },
@@ -1343,27 +1493,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["[NL] Zażółć gęślą jaźń (NL GESPROKEN)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["[NL] ┃NL┃ Landman"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["[NL] ┃NL┃ Ñandú [2020]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["\t┃NL┃ Marvel's Agents of S.H.I.E.L.D.​"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["\t┃NL┃ Öfke - S01E02"],
+    "args": ["beIN Sports 1"],
     "result": null
   },
   {
@@ -1373,37 +1508,17 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["| EN | Breaking Bad 🔥"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["| EN | Übermensch (2019-)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["| EN | Москва слезам не верит ┃NL"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["|NL| Films"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["|NL| Mission: Impossible - Dead Reckoning [2020]"],
+    "args": ["~1939 Classic Movies (Dub)"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["Çocuk TV"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["Épisode 2"],
     "result": null
   },
   {
@@ -1433,12 +1548,27 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
+    "args": ["معین"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃ NL ┃ Übermensch Dolby Vision"],
+    "args": ["پی 22 1393"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["کفشهای جیرجیرک دار 1381"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["کلاه قرمزی 1397~1388"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
     "result": null
   },
   {
@@ -1453,17 +1583,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃DE┃ Frozen II (2019-)"],
+    "args": ["┃CA┃ FRENCH"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["┃DE┃ KINO"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃DE┃ WEIHNACHTSFILME"],
     "result": null
   },
   {
@@ -1483,17 +1608,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃EN┃ CINEMATIC UNIVERSE"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["┃EN┃ DRAMA"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃EN┃ Kerstfilm Special S02E10"],
     "result": null
   },
   {
@@ -1513,22 +1628,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃FR┃ NOËL"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["┃HINDI┃ MOVIES"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃MULTI┃ Işık (2019-)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃MULTI┃ Landman - 2025"],
     "result": null
   },
   {
@@ -1549,6 +1649,11 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["┃NL┃ DRAMA ┃ ROMANTIEK"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
+    "args": ["┃NL┃ ENGLISH PREMIER LEAGUE"],
     "result": null
   },
   {
@@ -1588,62 +1693,7 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ NETFLIX KIDS"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ NETFLIX"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ Pauw & De Wit [REC]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ RTL 4 HD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ Rumble (NL GESPROKEN)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ SINTERKLAAS"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ SKY CINEMA"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ Se7en [REC]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ Show - S01E03"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ TOP 100"],
     "result": null
   },
   {
@@ -1653,62 +1703,12 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ The Altruists (2026) - S01E01 - Aflevering 1"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ The Gorge 4K - 2025"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃PPV┃ UFC PPV"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃RU┃ Show 😀 Time (2024)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃TR┃ Crème brûlée ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃TR┃ DIZI"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃TR┃ Dune Deel 2 - S01E02"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃UK┃ SKY CINEMA"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃USA┃ HBO"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["☰☰ ┃NL┃ Léa (B)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
     "args": ["☰☰☰ NL JEUGD PAKKET ☰☰☰"],
     "result": null
   },
   {
     "fn": "ChannelKinds.dutchNumber",
-    "args": ["☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰"],
+    "args": ["✦●✦ Nl: Sport ✦●✦"],
     "result": null
   },
   {
@@ -5763,16 +5763,6 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["  ┃NL┃  Привет мир - 2025"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": [""],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": [""],
     "result": null
   },
@@ -5783,23 +5773,8 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["(EN) Guarding Stars | NL"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["(EN) Planet Earth III (2019-2021)"],
-    "result": "DOCS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["(NL) Kids"],
     "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["(NL) Marvel's Agents of S.H.I.E.L.D. [NL]"],
-    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -5808,12 +5783,52 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["1917 ┃NL"],
+    "args": ["12. The Matrix (1999)"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["1984"],
+    "args": ["12.12: The Day"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["1356 تلافی"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["2.0"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["2000~2009 Movies (Sub)"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["2026 Movies (Dub)"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["2026 Movies (Sub)"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["3-Iron"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["4K 2025 Movies (Sub)"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["4K Channels"],
     "result": null
   },
   {
@@ -5828,7 +5843,12 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["7"],
+    "args": ["7- Se7en (1995)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["8-Bit Christmas"],
     "result": null
   },
   {
@@ -5853,7 +5873,27 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Aflevering 12"],
+    "args": ["Af | DSTV: Novela"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Afg: Tolo"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Afghanstan"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Africa DSTV"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["African Canal+"],
     "result": null
   },
   {
@@ -5873,13 +5913,23 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["Animation (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Anime (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Antena 3"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Avengers: Endgame Encore"],
-    "result": null
+    "args": ["Arabic Sports"],
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -5913,17 +5963,17 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["BeIN Sports"],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Bilim Kurgu"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["CA EN┃ CBC"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["CA FR┃ Frozen II [NL]"],
     "result": null
   },
   {
@@ -5940,6 +5990,26 @@
     "fn": "ChannelKinds.fromName",
     "args": ["CNN"],
     "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["CSI: Miami"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["CZ & Slovak"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Ca | Fr: TVA"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Canada | French"],
+    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -5963,6 +6033,11 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["Classic Cartoons (Dub)"],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Comedy Central"],
     "result": "SERIES"
   },
@@ -5978,7 +6053,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Crème brûlée FHD"],
+    "args": ["Cops: Reloaded"],
     "result": null
   },
   {
@@ -5990,11 +6065,6 @@
     "fn": "ChannelKinds.fromName",
     "args": ["DAZN 1"],
     "result": "SPORT"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["DE E.T. (2019-2021)"],
-    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6068,7 +6138,12 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Dreamers and Losers"],
+    "args": ["Dune (Dub) (2021)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Dune [Sub]"],
     "result": null
   },
   {
@@ -6078,7 +6153,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["E03"],
+    "args": ["Dz| Canal Algérie"],
     "result": null
   },
   {
@@ -6089,16 +6164,6 @@
   {
     "fn": "ChannelKinds.fromName",
     "args": ["EN: In Theaters"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["EN: Landman 🔥"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["EN: Trending Now"],
     "result": null
   },
   {
@@ -6148,21 +6213,6 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Episode 1"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["Episode 3: The Crumbs"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["Episodio 3"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["Euronews"],
     "result": "NEWS"
   },
@@ -6170,6 +6220,16 @@
     "fn": "ChannelKinds.fromName",
     "args": ["Eurosport 1 HD"],
     "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Ex-Yu | Hr: HRT 1"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Ex-Yu"],
+    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6188,21 +6248,6 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["FR - Landman ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["FR - Señor de los Anillos NL Gesproken"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["FR - Война и мир [2020]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["FR: Films"],
     "result": "FILMS"
   },
@@ -6213,17 +6258,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["FR┃ Landman UHD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["FR┃HORROR | HORREUR"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["Fast & Furious"],
     "result": null
   },
   {
@@ -6248,13 +6283,13 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Frozen 2"],
-    "result": null
+    "args": ["German Cinema"],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["German Cinema"],
-    "result": "FILMS"
+    "args": ["Germany Sky"],
+    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6263,8 +6298,38 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["HBO Live"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Haber Türk"],
     "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Half Man (2026) ˢᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Half Man (2026) ᵈᵘᵇ - نیمه مرد"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Hello, Dolly! (1969) - سلام, دالی!"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Hercai (2019~2021) ˢᵘᵇ - هرجایی"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Hindi Movies (Dub)"],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6278,6 +6343,31 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["IMDB Top 250 (Dub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["IMDB Top 250 (Sub)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["IN | Sport: Star"],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["IN-PB: PTC"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["IR: GEM TV"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["ISTANBUL HD"],
     "result": null
   },
@@ -6285,6 +6375,36 @@
     "fn": "ChannelKinds.fromName",
     "args": ["IT Chapter Two"],
     "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Iran | GEM"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Iran"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Irani Classic Movies"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Irani Dahe 90 Movies"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Irani IRIB Series"],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Irani New Movies"],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6303,8 +6423,38 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["Khareji Series (Dub)"],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Khareji Series (Sub)"],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Kids (English)"],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Kids International"],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Kids | VIP: Nick"],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Kids"],
     "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Klute (1971) - کلوت"],
+    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6313,7 +6463,17 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["Korean Series"],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Krimi"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Kurdish HD"],
     "result": null
   },
   {
@@ -6328,6 +6488,11 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["Latin"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Love Earth"],
     "result": null
   },
@@ -6338,7 +6503,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Léa x265"],
+    "args": ["MBC HD"],
     "result": null
   },
   {
@@ -6358,16 +6523,6 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["MULTI Crème brûlée FHD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["MULTI IT [NL]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["MULTI Landman"],
     "result": null
   },
@@ -6378,32 +6533,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["MULTI NL Sinterklaasjournaal FHD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["MULTI The Lord of the Rings: The Rings of Power"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["MULTI Übermensch​"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["MULTI ığ (2019-)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["MULTI ığ S02E10"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["MULTI Łódź (B)"],
     "result": null
   },
   {
@@ -6418,18 +6548,28 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Movies 2024"],
+    "args": ["Mostanad"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Movie Franchise (Sub)"],
     "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Movies [EN]"],
+    "args": ["Movies 2024"],
     "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["Movies | NL"],
     "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Must Watch"],
+    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6453,18 +6593,8 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["NL Up S02E10"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["NL | HD"],
     "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["NL | News"],
-    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6488,22 +6618,12 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["NL: Movies"],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["NL: NPO 1 HD"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["NL┃ DE HOPI SNELLE SHOW! (2026)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["NL┃ De Luizenmoeder (B)"],
     "result": null
   },
   {
@@ -6538,23 +6658,8 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["NL┃ [NL] Frozen II [EN]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["NL┃ [NL] Landman"],
     "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["NL┃ [NL] 愛と誠 (2019-2021)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["NL┃ [NL] 🎬 Cinema Club 🎬 (B)"],
-    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6564,11 +6669,6 @@
   {
     "fn": "ChannelKinds.fromName",
     "args": ["NL┃ ┃NL┃ Cooper & Fry (2025)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["NL┃ 마이 유스 HD"],
     "result": null
   },
   {
@@ -6748,12 +6848,17 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["PAKISTAN┃ URDU TV SHOWS"],
+    "args": ["Nl: NPO 1"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Part of the Family"],
+    "args": ["OSN"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["PAKISTAN┃ URDU TV SHOWS"],
     "result": null
   },
   {
@@ -6775,6 +6880,11 @@
     "fn": "ChannelKinds.fromName",
     "args": ["Plan"],
     "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Popular Movies"],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6828,6 +6938,11 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["RUS: Rossiya"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Radio 538"],
     "result": "MUSIC"
   },
@@ -6873,6 +6988,11 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["Sky | Cinema"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["Slam!"],
     "result": "MUSIC"
   },
@@ -6883,13 +7003,18 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["Spiderman: No Way Home"],
-    "result": null
+    "args": ["Sport | Ar: beIN 1"],
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["Sports"],
     "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Spt-VIP | UK: Sky"],
+    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6928,6 +7053,11 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["TV Shows & Youtube"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["TV-Series"],
     "result": "SERIES"
   },
@@ -6935,6 +7065,21 @@
     "fn": "ChannelKinds.fromName",
     "args": ["Telecinco"],
     "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Theatre"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Turkish Movies"],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Turkish Series"],
+    "result": "SERIES"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6948,7 +7093,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["UK Landman (2019-2021)"],
+    "args": ["UK India"],
     "result": null
   },
   {
@@ -6958,13 +7103,23 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["US: 2012 (2024)"],
+    "args": ["USA Sport"],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["USA | Sport: ESPN"],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["United Arab Emirates"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["US: Straße (4K)"],
-    "result": null
+    "args": ["VIP Sports"],
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -6999,6 +7154,21 @@
   {
     "fn": "ChannelKinds.fromName",
     "args": ["Watch 3"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Wayyak: One"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["XO, Kitty (2023~2025) ˢᵘᵇ"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["Yeman"],
     "result": null
   },
   {
@@ -7048,22 +7218,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["[EN] Trending Now"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["[MULTI] Landman"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["[MULTI] Us [NL]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["[NL] Fußball Bundesliga NL Gesproken"],
     "result": null
   },
   {
@@ -7078,11 +7233,6 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["[NL] Léon (2019-2021)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["[NL] NL┃ Landman"],
     "result": null
   },
@@ -7093,47 +7243,17 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["[NL] Zażółć gęślą jaźń (NL GESPROKEN)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["[NL] ┃NL┃ Landman"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["[NL] ┃NL┃ Ñandú [2020]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["\t┃NL┃ Marvel's Agents of S.H.I.E.L.D.​"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["\t┃NL┃ Öfke - S01E02"],
-    "result": null
+    "args": ["beIN Sports 1"],
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["npo 1 uhd"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["| EN | Breaking Bad 🔥"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["| EN | Übermensch (2019-)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["| EN | Москва слезам не верит ┃NL"],
     "result": null
   },
   {
@@ -7143,17 +7263,12 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["|NL| Mission: Impossible - Dead Reckoning [2020]"],
-    "result": null
+    "args": ["~1939 Classic Movies (Dub)"],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["Çocuk TV"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["Épisode 2"],
     "result": null
   },
   {
@@ -7183,12 +7298,27 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
+    "args": ["معین"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["┃ NL ┃ Übermensch Dolby Vision"],
+    "args": ["پی 22 1393"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["کفشهای جیرجیرک دار 1381"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["کلاه قرمزی 1397~1388"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
     "result": null
   },
   {
@@ -7203,18 +7333,13 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["┃DE┃ Frozen II (2019-)"],
+    "args": ["┃CA┃ FRENCH"],
     "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
     "args": ["┃DE┃ KINO"],
     "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃DE┃ WEIHNACHTSFILME"],
-    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -7233,17 +7358,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["┃EN┃ CINEMATIC UNIVERSE"],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["┃EN┃ DRAMA"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃EN┃ Kerstfilm Special S02E10"],
     "result": null
   },
   {
@@ -7263,23 +7378,8 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["┃FR┃ NOËL"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["┃HINDI┃ MOVIES"],
     "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃MULTI┃ Işık (2019-)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃MULTI┃ Landman - 2025"],
-    "result": null
   },
   {
     "fn": "ChannelKinds.fromName",
@@ -7299,6 +7399,11 @@
   {
     "fn": "ChannelKinds.fromName",
     "args": ["┃NL┃ DRAMA ┃ ROMANTIEK"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
+    "args": ["┃NL┃ ENGLISH PREMIER LEAGUE"],
     "result": null
   },
   {
@@ -7338,62 +7443,7 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ NETFLIX KIDS"],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ NETFLIX"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ Pauw & De Wit [REC]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ RTL 4 HD"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ Rumble (NL GESPROKEN)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ SINTERKLAAS"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ SKY CINEMA"],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ Se7en [REC]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ Show - S01E03"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ TOP 100"],
     "result": null
   },
   {
@@ -7403,63 +7453,13 @@
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ The Altruists (2026) - S01E01 - Aflevering 1"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ The Gorge 4K - 2025"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃PPV┃ UFC PPV"],
-    "result": "EVENTS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃RU┃ Show 😀 Time (2024)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃TR┃ Crème brûlée ʳᵉᶜ"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃TR┃ DIZI"],
-    "result": "SERIES"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃TR┃ Dune Deel 2 - S01E02"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃UK┃ SKY CINEMA"],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃USA┃ HBO"],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["☰☰ ┃NL┃ Léa (B)"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
     "args": ["☰☰☰ NL JEUGD PAKKET ☰☰☰"],
     "result": "KIDS"
   },
   {
     "fn": "ChannelKinds.fromName",
-    "args": ["☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰"],
-    "result": "KIDS"
+    "args": ["✦●✦ Nl: Sport ✦●✦"],
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.isMain",
@@ -7475,16 +7475,6 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["  ┃NL┃  Привет мир - 2025"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": [""],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": [""],
     "result": false
   },
@@ -7495,22 +7485,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["(EN) Guarding Stars | NL"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["(EN) Planet Earth III (2019-2021)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["(NL) Kids"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["(NL) Marvel's Agents of S.H.I.E.L.D. [NL]"],
     "result": false
   },
   {
@@ -7520,12 +7495,52 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["1917 ┃NL"],
+    "args": ["12. The Matrix (1999)"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["1984"],
+    "args": ["12.12: The Day"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["1356 تلافی"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["2.0"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["2000~2009 Movies (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["2026 Movies (Dub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["2026 Movies (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["3-Iron"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["4K 2025 Movies (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["4K Channels"],
     "result": false
   },
   {
@@ -7540,7 +7555,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["7"],
+    "args": ["7- Se7en (1995)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["8-Bit Christmas"],
     "result": false
   },
   {
@@ -7565,7 +7585,27 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Aflevering 12"],
+    "args": ["Af | DSTV: Novela"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Afg: Tolo"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Afghanstan"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Africa DSTV"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["African Canal+"],
     "result": false
   },
   {
@@ -7585,12 +7625,22 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Animation (Dub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Anime (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Antena 3"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Avengers: Endgame Encore"],
+    "args": ["Arabic Sports"],
     "result": false
   },
   {
@@ -7625,17 +7675,17 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["BeIN Sports"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Bilim Kurgu"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["CA EN┃ CBC"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["CA FR┃ Frozen II [NL]"],
     "result": false
   },
   {
@@ -7651,6 +7701,26 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["CNN"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["CSI: Miami"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["CZ & Slovak"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Ca | Fr: TVA"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Canada | French"],
     "result": false
   },
   {
@@ -7675,6 +7745,11 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Classic Cartoons (Dub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Comedy Central"],
     "result": false
   },
@@ -7690,7 +7765,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Crème brûlée FHD"],
+    "args": ["Cops: Reloaded"],
     "result": false
   },
   {
@@ -7701,11 +7776,6 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["DAZN 1"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["DE E.T. (2019-2021)"],
     "result": false
   },
   {
@@ -7780,7 +7850,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Dreamers and Losers"],
+    "args": ["Dune (Dub) (2021)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Dune [Sub]"],
     "result": false
   },
   {
@@ -7790,7 +7865,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["E03"],
+    "args": ["Dz| Canal Algérie"],
     "result": false
   },
   {
@@ -7801,16 +7876,6 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["EN: In Theaters"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["EN: Landman 🔥"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["EN: Trending Now"],
     "result": false
   },
   {
@@ -7860,27 +7925,22 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Episode 1"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["Episode 3: The Crumbs"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["Episodio 3"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["Euronews"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["Eurosport 1 HD"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Ex-Yu | Hr: HRT 1"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Ex-Yu"],
     "result": false
   },
   {
@@ -7900,21 +7960,6 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["FR - Landman ʳᵉᶜ"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["FR - Señor de los Anillos NL Gesproken"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["FR - Война и мир [2020]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["FR: Films"],
     "result": false
   },
@@ -7925,17 +7970,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["FR┃ Landman UHD"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["FR┃HORROR | HORREUR"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["Fast & Furious"],
     "result": false
   },
   {
@@ -7960,12 +7995,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Frozen 2"],
+    "args": ["German Cinema"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["German Cinema"],
+    "args": ["Germany Sky"],
     "result": false
   },
   {
@@ -7975,7 +8010,37 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["HBO Live"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Haber Türk"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Half Man (2026) ˢᵘᵇ - نیمه مرد"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Half Man (2026) ᵈᵘᵇ - نیمه مرد"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Hello, Dolly! (1969) - سلام, دالی!"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Hercai (2019~2021) ˢᵘᵇ - هرجایی"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Hindi Movies (Dub)"],
     "result": false
   },
   {
@@ -7990,12 +8055,67 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["IMDB Top 250 (Dub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["IMDB Top 250 (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["IN | Sport: Star"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["IN-PB: PTC"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["IR: GEM TV"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["ISTANBUL HD"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["IT Chapter Two"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Iran | GEM"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Iran"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Irani Classic Movies"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Irani Dahe 90 Movies"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Irani IRIB Series"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Irani New Movies"],
     "result": false
   },
   {
@@ -8015,7 +8135,37 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Khareji Series (Dub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Khareji Series (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Kids (English)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Kids International"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Kids | VIP: Nick"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Kids"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Klute (1971) - کلوت"],
     "result": false
   },
   {
@@ -8025,7 +8175,17 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Korean Series"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Krimi"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Kurdish HD"],
     "result": false
   },
   {
@@ -8040,6 +8200,11 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Latin"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Love Earth"],
     "result": false
   },
@@ -8050,7 +8215,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Léa x265"],
+    "args": ["MBC HD"],
     "result": false
   },
   {
@@ -8070,16 +8235,6 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["MULTI Crème brûlée FHD"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["MULTI IT [NL]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["MULTI Landman"],
     "result": false
   },
@@ -8090,32 +8245,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["MULTI NL Sinterklaasjournaal FHD"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["MULTI The Lord of the Rings: The Rings of Power"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["MULTI Übermensch​"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["MULTI ığ (2019-)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["MULTI ığ S02E10"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["MULTI Łódź (B)"],
     "result": false
   },
   {
@@ -8130,17 +8260,27 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Mostanad"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Movie Franchise (Sub)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Movies 2024"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Movies [EN]"],
+    "args": ["Movies | NL"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Movies | NL"],
+    "args": ["Must Watch"],
     "result": false
   },
   {
@@ -8165,17 +8305,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["NL Up S02E10"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["NL | HD"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["NL | News"],
     "result": false
   },
   {
@@ -8200,22 +8330,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["NL: Movies"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["NL: NPO 1 HD"],
     "result": true
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["NL┃ DE HOPI SNELLE SHOW! (2026)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["NL┃ De Luizenmoeder (B)"],
     "result": false
   },
   {
@@ -8250,22 +8370,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["NL┃ [NL] Frozen II [EN]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["NL┃ [NL] Landman"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["NL┃ [NL] 愛と誠 (2019-2021)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["NL┃ [NL] 🎬 Cinema Club 🎬 (B)"],
     "result": false
   },
   {
@@ -8276,11 +8381,6 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["NL┃ ┃NL┃ Cooper & Fry (2025)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["NL┃ 마이 유스 HD"],
     "result": false
   },
   {
@@ -8460,12 +8560,17 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["PAKISTAN┃ URDU TV SHOWS"],
+    "args": ["Nl: NPO 1"],
+    "result": true
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["OSN"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Part of the Family"],
+    "args": ["PAKISTAN┃ URDU TV SHOWS"],
     "result": false
   },
   {
@@ -8486,6 +8591,11 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["Plan"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Popular Movies"],
     "result": false
   },
   {
@@ -8540,6 +8650,11 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["RUS: Rossiya"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Radio 538"],
     "result": false
   },
@@ -8585,6 +8700,11 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["Sky | Cinema"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["Slam!"],
     "result": false
   },
@@ -8595,12 +8715,17 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["Spiderman: No Way Home"],
+    "args": ["Sport | Ar: beIN 1"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["Sports"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Spt-VIP | UK: Sky"],
     "result": false
   },
   {
@@ -8640,12 +8765,32 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["TV Shows & Youtube"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["TV-Series"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["Telecinco"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Theatre"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Turkish Movies"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Turkish Series"],
     "result": false
   },
   {
@@ -8660,7 +8805,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["UK Landman (2019-2021)"],
+    "args": ["UK India"],
     "result": false
   },
   {
@@ -8670,12 +8815,22 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["US: 2012 (2024)"],
+    "args": ["USA Sport"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["US: Straße (4K)"],
+    "args": ["USA | Sport: ESPN"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["United Arab Emirates"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["VIP Sports"],
     "result": false
   },
   {
@@ -8711,6 +8866,21 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["Watch 3"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Wayyak: One"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["XO, Kitty (2023~2025) ˢᵘᵇ"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["Yeman"],
     "result": false
   },
   {
@@ -8760,22 +8930,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["[EN] Trending Now"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["[MULTI] Landman"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["[MULTI] Us [NL]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["[NL] Fußball Bundesliga NL Gesproken"],
     "result": false
   },
   {
@@ -8790,11 +8945,6 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["[NL] Léon (2019-2021)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["[NL] NL┃ Landman"],
     "result": false
   },
@@ -8805,27 +8955,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["[NL] Zażółć gęślą jaźń (NL GESPROKEN)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["[NL] ┃NL┃ Landman"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["[NL] ┃NL┃ Ñandú [2020]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["\t┃NL┃ Marvel's Agents of S.H.I.E.L.D.​"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["\t┃NL┃ Öfke - S01E02"],
+    "args": ["beIN Sports 1"],
     "result": false
   },
   {
@@ -8835,37 +8970,17 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["| EN | Breaking Bad 🔥"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["| EN | Übermensch (2019-)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["| EN | Москва слезам не верит ┃NL"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["|NL| Films"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["|NL| Mission: Impossible - Dead Reckoning [2020]"],
+    "args": ["~1939 Classic Movies (Dub)"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["Çocuk TV"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["Épisode 2"],
     "result": false
   },
   {
@@ -8895,12 +9010,27 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
+    "args": ["معین"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["┃ NL ┃ Übermensch Dolby Vision"],
+    "args": ["پی 22 1393"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["کفشهای جیرجیرک دار 1381"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["کلاه قرمزی 1397~1388"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
     "result": false
   },
   {
@@ -8915,17 +9045,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["┃DE┃ Frozen II (2019-)"],
+    "args": ["┃CA┃ FRENCH"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
     "args": ["┃DE┃ KINO"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃DE┃ WEIHNACHTSFILME"],
     "result": false
   },
   {
@@ -8945,17 +9070,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["┃EN┃ CINEMATIC UNIVERSE"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["┃EN┃ DRAMA"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃EN┃ Kerstfilm Special S02E10"],
     "result": false
   },
   {
@@ -8975,22 +9090,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["┃FR┃ NOËL"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["┃HINDI┃ MOVIES"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃MULTI┃ Işık (2019-)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃MULTI┃ Landman - 2025"],
     "result": false
   },
   {
@@ -9011,6 +9111,11 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["┃NL┃ DRAMA ┃ ROMANTIEK"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
+    "args": ["┃NL┃ ENGLISH PREMIER LEAGUE"],
     "result": false
   },
   {
@@ -9050,62 +9155,7 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ NETFLIX KIDS"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ NETFLIX"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ Pauw & De Wit [REC]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ RTL 4 HD"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ Rumble (NL GESPROKEN)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ SINTERKLAAS"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ SKY CINEMA"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ Se7en [REC]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ Show - S01E03"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ TOP 100"],
     "result": false
   },
   {
@@ -9115,62 +9165,12 @@
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ The Altruists (2026) - S01E01 - Aflevering 1"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ The Gorge 4K - 2025"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃PPV┃ UFC PPV"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃RU┃ Show 😀 Time (2024)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃TR┃ Crème brûlée ʳᵉᶜ"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃TR┃ DIZI"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃TR┃ Dune Deel 2 - S01E02"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃UK┃ SKY CINEMA"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃USA┃ HBO"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["☰☰ ┃NL┃ Léa (B)"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
     "args": ["☰☰☰ NL JEUGD PAKKET ☰☰☰"],
     "result": false
   },
   {
     "fn": "ChannelKinds.isMain",
-    "args": ["☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰"],
+    "args": ["✦●✦ Nl: Sport ✦●✦"],
     "result": false
   },
   {
@@ -9194,47 +9194,11 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "  ┃NL┃  Привет мир - 2025",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "  ┃NL┃  Привет мир - 2025",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "",
       ["Nederland", "Jeugd"],
       []
     ],
     "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -9266,42 +9230,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "(EN) Guarding Stars | NL",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "(EN) Guarding Stars | NL",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "(EN) Planet Earth III (2019-2021)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "DOCS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "(EN) Planet Earth III (2019-2021)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "DOCS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "(NL) Kids",
       ["Nederland", "Jeugd"],
       []
@@ -9316,24 +9244,6 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "(NL) Marvel's Agents of S.H.I.E.L.D. [NL]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "(NL) Marvel's Agents of S.H.I.E.L.D. [NL]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -9356,7 +9266,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "1917 ┃NL",
+      "12. The Matrix (1999)",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -9365,7 +9275,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "1917 ┃NL",
+      "12. The Matrix (1999)",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -9374,7 +9284,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "1984",
+      "12.12: The Day",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -9383,7 +9293,151 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "1984",
+      "12.12: The Day",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "1356 تلافی",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "1356 تلافی",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2.0",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2.0",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2000~2009 Movies (Sub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2000~2009 Movies (Sub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2026 Movies (Dub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2026 Movies (Dub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2026 Movies (Sub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "2026 Movies (Sub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "3-Iron",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "3-Iron",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "4K 2025 Movies (Sub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "4K 2025 Movies (Sub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "4K Channels",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "4K Channels",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -9428,7 +9482,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "7",
+      "7- Se7en (1995)",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -9437,7 +9491,25 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "7",
+      "7- Se7en (1995)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "8-Bit Christmas",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "8-Bit Christmas",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -9518,7 +9590,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Aflevering 12",
+      "Af | DSTV: Novela",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -9527,7 +9599,79 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Aflevering 12",
+      "Af | DSTV: Novela",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Afg: Tolo",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Afg: Tolo",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Afghanstan",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Afghanstan",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Africa DSTV",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Africa DSTV",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "African Canal+",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "African Canal+",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -9590,6 +9734,42 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "Animation (Dub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Animation (Dub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Anime (Sub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Anime (Sub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Antena 3",
       ["Nederland", "Jeugd"],
       []
@@ -9608,20 +9788,20 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Avengers: Endgame Encore",
+      "Arabic Sports",
       ["Nederland", "Jeugd"],
       []
     ],
-    "result": "KIDS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Avengers: Endgame Encore",
+      "Arabic Sports",
       [],
       [4, 4, 4, 4, 1]
     ],
-    "result": "NEWS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
@@ -9734,6 +9914,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "BeIN Sports",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "BeIN Sports",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Bilim Kurgu",
       ["Nederland", "Jeugd"],
       []
@@ -9762,24 +9960,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "CA EN┃ CBC",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "CA FR┃ Frozen II [NL]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "CA FR┃ Frozen II [NL]",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -9834,6 +10014,78 @@
     "fn": "ChannelKinds.of",
     "args": [
       "CNN",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "CSI: Miami",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "CSI: Miami",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "CZ & Slovak",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "CZ & Slovak",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Ca | Fr: TVA",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Ca | Fr: TVA",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Canada | French",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Canada | French",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -9914,6 +10166,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "Classic Cartoons (Dub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Classic Cartoons (Dub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Comedy Central",
       ["Nederland", "Jeugd"],
       []
@@ -9968,7 +10238,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Crème brûlée FHD",
+      "Cops: Reloaded",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -9977,7 +10247,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Crème brûlée FHD",
+      "Cops: Reloaded",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -10018,24 +10288,6 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "SPORT"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "DE E.T. (2019-2021)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "DE E.T. (2019-2021)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -10292,7 +10544,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Dreamers and Losers",
+      "Dune (Dub) (2021)",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -10301,7 +10553,25 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Dreamers and Losers",
+      "Dune (Dub) (2021)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Dune [Sub]",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Dune [Sub]",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -10328,7 +10598,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "E03",
+      "Dz| Canal Algérie",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -10337,7 +10607,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "E03",
+      "Dz| Canal Algérie",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -10374,42 +10644,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "EN: In Theaters",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "EN: Landman 🔥",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "EN: Landman 🔥",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "EN: Trending Now",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "EN: Trending Now",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -10580,60 +10814,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Episode 1",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Episode 1",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Episode 3: The Crumbs",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Episode 3: The Crumbs",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Episodio 3",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Episodio 3",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "Euronews",
       ["Nederland", "Jeugd"],
       []
@@ -10666,6 +10846,42 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Ex-Yu | Hr: HRT 1",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Ex-Yu | Hr: HRT 1",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Ex-Yu",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Ex-Yu",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -10724,60 +10940,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "FR - Landman ʳᵉᶜ",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "FR - Landman ʳᵉᶜ",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "FR - Señor de los Anillos NL Gesproken",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "FR - Señor de los Anillos NL Gesproken",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "FR - Война и мир [2020]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "FR - Война и мир [2020]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "FR: Films",
       ["Nederland", "Jeugd"],
       []
@@ -10814,24 +10976,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "FR┃ Landman UHD",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "FR┃ Landman UHD",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "FR┃HORROR | HORREUR",
       ["Nederland", "Jeugd"],
       []
@@ -10842,24 +10986,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "FR┃HORROR | HORREUR",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Fast & Furious",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Fast & Furious",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -10940,7 +11066,25 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Frozen 2",
+      "German Cinema",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "German Cinema",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Germany Sky",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -10949,29 +11093,11 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Frozen 2",
+      "Germany Sky",
       [],
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "German Cinema",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "German Cinema",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -10994,6 +11120,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "HBO Live",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "HBO Live",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Haber Türk",
       ["Nederland", "Jeugd"],
       []
@@ -11008,6 +11152,96 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Half Man (2026) ˢᵘᵇ - نیمه مرد",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Half Man (2026) ˢᵘᵇ - نیمه مرد",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Half Man (2026) ᵈᵘᵇ - نیمه مرد",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Half Man (2026) ᵈᵘᵇ - نیمه مرد",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Hello, Dolly! (1969) - سلام, دالی!",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Hello, Dolly! (1969) - سلام, دالی!",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Hercai (2019~2021) ˢᵘᵇ - هرجایی",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Hercai (2019~2021) ˢᵘᵇ - هرجایی",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Hindi Movies (Dub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Hindi Movies (Dub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -11048,6 +11282,96 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "IMDB Top 250 (Dub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IMDB Top 250 (Dub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IMDB Top 250 (Sub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IMDB Top 250 (Sub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IN | Sport: Star",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IN | Sport: Star",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IN-PB: PTC",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IN-PB: PTC",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IR: GEM TV",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "IR: GEM TV",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "ISTANBUL HD",
       ["Nederland", "Jeugd"],
       []
@@ -11080,6 +11404,114 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Iran | GEM",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Iran | GEM",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Iran",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Iran",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani Classic Movies",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani Classic Movies",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani Dahe 90 Movies",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani Dahe 90 Movies",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani IRIB Series",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani IRIB Series",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani New Movies",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Irani New Movies",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -11138,6 +11570,96 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "Khareji Series (Dub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Khareji Series (Dub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Khareji Series (Sub)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Khareji Series (Sub)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kids (English)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kids (English)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kids International",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kids International",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kids | VIP: Nick",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kids | VIP: Nick",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Kids",
       ["Nederland", "Jeugd"],
       []
@@ -11152,6 +11674,24 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Klute (1971) - کلوت",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Klute (1971) - کلوت",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -11174,6 +11714,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "Korean Series",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Korean Series",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Krimi",
       ["Nederland", "Jeugd"],
       []
@@ -11184,6 +11742,24 @@
     "fn": "ChannelKinds.of",
     "args": [
       "Krimi",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kurdish HD",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Kurdish HD",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11228,6 +11804,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "Latin",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Latin",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Love Earth",
       ["Nederland", "Jeugd"],
       []
@@ -11264,7 +11858,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Léa x265",
+      "MBC HD",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -11273,7 +11867,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Léa x265",
+      "MBC HD",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11336,42 +11930,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "MULTI Crème brûlée FHD",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI Crème brûlée FHD",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI IT [NL]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI IT [NL]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "MULTI Landman",
       ["Nederland", "Jeugd"],
       []
@@ -11408,24 +11966,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "MULTI NL Sinterklaasjournaal FHD",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI NL Sinterklaasjournaal FHD",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "MULTI The Lord of the Rings: The Rings of Power",
       ["Nederland", "Jeugd"],
       []
@@ -11436,78 +11976,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "MULTI The Lord of the Rings: The Rings of Power",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI Übermensch​",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI Übermensch​",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI ığ (2019-)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI ığ (2019-)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI ığ S02E10",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI ığ S02E10",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI Łódź (B)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "MULTI Łódź (B)",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11552,7 +12020,25 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Movies 2024",
+      "Mostanad",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Mostanad",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Movie Franchise (Sub)",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -11561,7 +12047,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Movies 2024",
+      "Movie Franchise (Sub)",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11570,7 +12056,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Movies [EN]",
+      "Movies 2024",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -11579,7 +12065,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Movies [EN]",
+      "Movies 2024",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11602,6 +12088,24 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Must Watch",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Must Watch",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -11678,24 +12182,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "NL Up S02E10",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL Up S02E10",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "NL | HD",
       ["Nederland", "Jeugd"],
       []
@@ -11706,24 +12192,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "NL | HD",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL | News",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL | News",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11804,24 +12272,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "NL: Movies",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL: Movies",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "NL: NPO 1 HD",
       ["Nederland", "Jeugd"],
       []
@@ -11850,24 +12300,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "NL┃ DE HOPI SNELLE SHOW! (2026)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ De Luizenmoeder (B)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ De Luizenmoeder (B)",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -11984,24 +12416,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "NL┃ [NL] Frozen II [EN]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ [NL] Frozen II [EN]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "NL┃ [NL] Landman",
       ["Nederland", "Jeugd"],
       []
@@ -12016,42 +12430,6 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ [NL] 愛と誠 (2019-2021)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ [NL] 愛と誠 (2019-2021)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ [NL] 🎬 Cinema Club 🎬 (B)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ [NL] 🎬 Cinema Club 🎬 (B)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -12084,24 +12462,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "NL┃ ┃NL┃ Cooper & Fry (2025)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ 마이 유스 HD",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "NL┃ 마이 유스 HD",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -12740,7 +13100,25 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "PAKISTAN┃ URDU TV SHOWS",
+      "Nl: NPO 1",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "GENERAL"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Nl: NPO 1",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "GENERAL"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "OSN",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -12749,7 +13127,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "PAKISTAN┃ URDU TV SHOWS",
+      "OSN",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -12758,7 +13136,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Part of the Family",
+      "PAKISTAN┃ URDU TV SHOWS",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -12767,7 +13145,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Part of the Family",
+      "PAKISTAN┃ URDU TV SHOWS",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -12844,6 +13222,24 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Popular Movies",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Popular Movies",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -13028,6 +13424,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "RUS: Rossiya",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "RUS: Rossiya",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Radio 538",
       ["Nederland", "Jeugd"],
       []
@@ -13190,6 +13604,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "Sky | Cinema",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Sky | Cinema",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "Slam!",
       ["Nederland", "Jeugd"],
       []
@@ -13226,7 +13658,43 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Spiderman: No Way Home",
+      "Sport | Ar: beIN 1",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Sport | Ar: beIN 1",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Sports",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Sports",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Spt-VIP | UK: Sky",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -13235,29 +13703,11 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "Spiderman: No Way Home",
+      "Spt-VIP | UK: Sky",
       [],
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Sports",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "SPORT"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Sports",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
@@ -13388,6 +13838,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "TV Shows & Youtube",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "TV Shows & Youtube",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "TV-Series",
       ["Nederland", "Jeugd"],
       []
@@ -13420,6 +13888,60 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Theatre",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Theatre",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Turkish Movies",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Turkish Movies",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "FILMS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Turkish Series",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SERIES"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Turkish Series",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SERIES"
   },
   {
     "fn": "ChannelKinds.of",
@@ -13460,7 +13982,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "UK Landman (2019-2021)",
+      "UK India",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -13469,7 +13991,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "UK Landman (2019-2021)",
+      "UK India",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -13496,25 +14018,43 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "US: 2012 (2024)",
+      "USA Sport",
       ["Nederland", "Jeugd"],
       []
     ],
-    "result": "KIDS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "US: 2012 (2024)",
+      "USA Sport",
       [],
       [4, 4, 4, 4, 1]
     ],
-    "result": "NEWS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "US: Straße (4K)",
+      "USA | Sport: ESPN",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "USA | Sport: ESPN",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "United Arab Emirates",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -13523,7 +14063,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "US: Straße (4K)",
+      "United Arab Emirates",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -16232,6 +16772,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "VIP Sports",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "VIP Sports",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "SPORT"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "VRT 1 HD",
       ["Nederland", "Jeugd"],
       []
@@ -16350,6 +16908,60 @@
     "fn": "ChannelKinds.of",
     "args": [
       "Watch 3",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Wayyak: One",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Wayyak: One",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "XO, Kitty (2023~2025) ˢᵘᵇ",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "XO, Kitty (2023~2025) ˢᵘᵇ",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Yeman",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "Yeman",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -16520,24 +17132,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "[EN] Trending Now",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[EN] Trending Now",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "[MULTI] Landman",
       ["Nederland", "Jeugd"],
       []
@@ -16548,42 +17142,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "[MULTI] Landman",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[MULTI] Us [NL]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[MULTI] Us [NL]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[NL] Fußball Bundesliga NL Gesproken",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[NL] Fußball Bundesliga NL Gesproken",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -16628,24 +17186,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "[NL] Léon (2019-2021)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[NL] Léon (2019-2021)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "[NL] NL┃ Landman",
       ["Nederland", "Jeugd"],
       []
@@ -16682,24 +17222,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "[NL] Zażółć gęślą jaźń (NL GESPROKEN)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "[NL] Zażółć gęślą jaźń (NL GESPROKEN)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "[NL] ┃NL┃ Landman",
       ["Nederland", "Jeugd"],
       []
@@ -16718,56 +17240,20 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "[NL] ┃NL┃ Ñandú [2020]",
+      "beIN Sports 1",
       ["Nederland", "Jeugd"],
       []
     ],
-    "result": "KIDS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "[NL] ┃NL┃ Ñandú [2020]",
+      "beIN Sports 1",
       [],
       [4, 4, 4, 4, 1]
     ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "\t┃NL┃ Marvel's Agents of S.H.I.E.L.D.​",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "\t┃NL┃ Marvel's Agents of S.H.I.E.L.D.​",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "\t┃NL┃ Öfke - S01E02",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "\t┃NL┃ Öfke - S01E02",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
@@ -16790,60 +17276,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "| EN | Breaking Bad 🔥",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "| EN | Breaking Bad 🔥",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "| EN | Übermensch (2019-)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "| EN | Übermensch (2019-)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "| EN | Москва слезам не верит ┃NL",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "| EN | Москва слезам не верит ┃NL",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "|NL| Films",
       ["Nederland", "Jeugd"],
       []
@@ -16862,20 +17294,20 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "|NL| Mission: Impossible - Dead Reckoning [2020]",
+      "~1939 Classic Movies (Dub)",
       ["Nederland", "Jeugd"],
       []
     ],
-    "result": "KIDS"
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "|NL| Mission: Impossible - Dead Reckoning [2020]",
+      "~1939 Classic Movies (Dub)",
       [],
       [4, 4, 4, 4, 1]
     ],
-    "result": "NEWS"
+    "result": "FILMS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -16890,24 +17322,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "Çocuk TV",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Épisode 2",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "Épisode 2",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17006,7 +17420,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "ᴅᴏᴄᴜ ʜᴅ",
+      "معین",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -17015,7 +17429,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "ᴅᴏᴄᴜ ʜᴅ",
+      "معین",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17024,7 +17438,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃ NL ┃ Übermensch Dolby Vision",
+      "پی 22 1393",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -17033,7 +17447,61 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃ NL ┃ Übermensch Dolby Vision",
+      "پی 22 1393",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "کفشهای جیرجیرک دار 1381",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "کفشهای جیرجیرک دار 1381",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "کلاه قرمزی 1397~1388",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "کلاه قرمزی 1397~1388",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "ᴅᴏᴄᴜ ʜᴅ",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "ᴅᴏᴄᴜ ʜᴅ",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17078,7 +17546,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃DE┃ Frozen II (2019-)",
+      "┃CA┃ FRENCH",
       ["Nederland", "Jeugd"],
       []
     ],
@@ -17087,7 +17555,7 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃DE┃ Frozen II (2019-)",
+      "┃CA┃ FRENCH",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17110,24 +17578,6 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃DE┃ WEIHNACHTSFILME",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃DE┃ WEIHNACHTSFILME",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -17186,24 +17636,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃EN┃ CINEMATIC UNIVERSE",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃EN┃ CINEMATIC UNIVERSE",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "┃EN┃ DRAMA",
       ["Nederland", "Jeugd"],
       []
@@ -17214,24 +17646,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "┃EN┃ DRAMA",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃EN┃ Kerstfilm Special S02E10",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃EN┃ Kerstfilm Special S02E10",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17294,24 +17708,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃FR┃ NOËL",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃FR┃ NOËL",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "┃HINDI┃ MOVIES",
       ["Nederland", "Jeugd"],
       []
@@ -17326,42 +17722,6 @@
       [4, 4, 4, 4, 1]
     ],
     "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃MULTI┃ Işık (2019-)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃MULTI┃ Işık (2019-)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃MULTI┃ Landman - 2025",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃MULTI┃ Landman - 2025",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
   },
   {
     "fn": "ChannelKinds.of",
@@ -17430,6 +17790,24 @@
     "fn": "ChannelKinds.of",
     "args": [
       "┃NL┃ DRAMA ┃ ROMANTIEK",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "┃NL┃ ENGLISH PREMIER LEAGUE",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "┃NL┃ ENGLISH PREMIER LEAGUE",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17582,42 +17960,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃NL┃ NETFLIX KIDS",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NETFLIX KIDS",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NETFLIX",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NETFLIX",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ",
       ["Nederland", "Jeugd"],
       []
@@ -17628,168 +17970,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Pauw & De Wit [REC]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Pauw & De Wit [REC]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ RTL 4 HD",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ RTL 4 HD",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Rumble (NL GESPROKEN)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Rumble (NL GESPROKEN)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ SINTERKLAAS",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ SINTERKLAAS",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ SKY CINEMA",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ SKY CINEMA",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Se7en [REC]",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Se7en [REC]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Show - S01E03",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ Show - S01E03",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ TOP 100",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ TOP 100",
       [],
       [4, 4, 4, 4, 1]
     ],
@@ -17816,186 +17996,6 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "┃NL┃ The Altruists (2026) - S01E01 - Aflevering 1",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ The Altruists (2026) - S01E01 - Aflevering 1",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ The Gorge 4K - 2025",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ The Gorge 4K - 2025",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃PPV┃ UFC PPV",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "EVENTS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃PPV┃ UFC PPV",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "EVENTS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃RU┃ Show 😀 Time (2024)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃RU┃ Show 😀 Time (2024)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃TR┃ Crème brûlée ʳᵉᶜ",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃TR┃ Crème brûlée ʳᵉᶜ",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃TR┃ DIZI",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "SERIES"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃TR┃ DIZI",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "SERIES"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃TR┃ Dune Deel 2 - S01E02",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃TR┃ Dune Deel 2 - S01E02",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃UK┃ SKY CINEMA",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃UK┃ SKY CINEMA",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃USA┃ HBO",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃USA┃ HBO",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "FILMS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "☰☰ ┃NL┃ Léa (B)",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "☰☰ ┃NL┃ Léa (B)",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
       "☰☰☰ NL JEUGD PAKKET ☰☰☰",
       ["Nederland", "Jeugd"],
       []
@@ -18014,19 +18014,19 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰",
+      "✦●✦ Nl: Sport ✦●✦",
       ["Nederland", "Jeugd"],
       []
     ],
-    "result": "KIDS"
+    "result": "SPORT"
   },
   {
     "fn": "ChannelKinds.of",
     "args": [
-      "☰☰☰☰ ┃NL┃ JEUGD PAKKET HD ☰☰☰☰",
+      "✦●✦ Nl: Sport ✦●✦",
       [],
       [4, 4, 4, 4, 1]
     ],
-    "result": "KIDS"
+    "result": "SPORT"
   }
 ]

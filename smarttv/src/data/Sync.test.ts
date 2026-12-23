@@ -1,13 +1,15 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { Lang } from '../core/Text'
+import { Language } from '../core/Language'
+import { ContentPrefs } from '../core/Taxonomy'
+import { Mark } from '../core/Text'
 import { Texts } from '../ui/Texts'
 import { Http } from '../kit/http'
 import { AppDatabase } from './db/AppDatabase'
 import { TitleCore, fingerprint } from './db/Entities'
 import { MemoryStorage, Prefs } from './Prefs'
-import { COPY, SAME } from './Catalog'
-import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts } from './Sync'
+import { COPY, SAME, Version, dubbedIn, soundOf } from './Catalog'
+import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts, yearApart } from './Sync'
 import { Source, XtreamClient } from './xtream/Xtream'
 
 beforeAll(() => {
@@ -16,34 +18,56 @@ beforeAll(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('SharperVersionTest', () => {
-  const main = new Listing(1, Lang.HOME, true, null)
+  const main = new Listing(1, Language.DUTCH, true, null)
 
   it('aFilmIn4kFromAListingForTheSameLanguageIsMarked', () => {
-    const out = filmAlts(
-      ['2;mkv;4K', '3;mp4;en', '4;mkv;Dolby Vision'],
-      main,
-      [new Listing(2, Lang.HOME, true, '4K'), new Listing(3, Lang.EN, true, null), new Listing(4, Lang.EN, true, 'Dolby Vision')],
-    )
-    expect(out).toEqual(['2;mkv;4K;same', '3;mp4;en', '4;mkv;Dolby Vision'])
+    const out = filmAlts(main, [
+      new Listing(2, Language.DUTCH, true, '4K', null, 0, false, 'mkv'),
+      new Listing(3, Language.ENGLISH, true, null, null, 1, false, 'mp4'),
+      new Listing(4, Language.ENGLISH, true, 'Dolby Vision', null, 1, false, 'mkv'),
+    ], 4)
+    expect(out).toEqual(['2;mkv;4K;same', '3;mp4;en', '4;mkv;copy;en Dolby Vision'])
   })
 
   it('aMultiOrOtherLanguage4kIsNotMarked', () => {
-    const out = filmAlts(
-      ['2;mkv;4K', '5;mkv;Dolby Vision'],
-      main,
-      [new Listing(2, Lang.HOME, false, '4K'), new Listing(5, Lang.REGIONAL, true, 'Dolby Vision')],
-    )
-    expect(out).toEqual(['2;mkv;4K', '5;mkv;Dolby Vision'])
+    const out = filmAlts(main, [new Listing(2, Language.DUTCH, false, '4K'), new Listing(5, Language.FLEMISH, true, 'Dolby Vision')], 4)
+    expect(out).toEqual(['2;;4K', '5;;Dolby Vision'])
   })
 
   it('nothingIsMarkedWhenThePlayingListingNamesNoLanguage', () => {
-    const out = filmAlts(['2;mkv;4K'], new Listing(1, Lang.HOME, false, null), [new Listing(2, Lang.HOME, true, '4K')])
-    expect(out).toEqual(['2;mkv;4K'])
+    expect(filmAlts(new Listing(1, Language.DUTCH, false, null), [new Listing(2, Language.DUTCH, true, '4K')], 4)).toEqual(['2;;4K'])
   })
 
-  it('copiesAreLeftAlone', () => {
-    const out = filmAlts(['2;;copy;en 4K'], main, [new Listing(2, Lang.HOME, true, '4K')])
-    expect(out).toEqual(['2;;copy;en 4K'])
+  /** "2026 Movies (Sub)" and "(Dub)" of one film: both can be chosen, and each says what it is. */
+  it('dubbedAndSubtitledCopiesAreVersions', () => {
+    const sub = new Listing(1, Language.PERSIAN, true, null, Mark.SUB)
+    const dub = new Listing(2, Language.PERSIAN, true, null, Mark.DUB)
+    expect(filmAlts(sub, [dub, new Listing(2, Language.PERSIAN, true, '4K', Mark.DUB)], 4).slice(0, 2)).toEqual(['1;;main;sub:fa', '2;;dub:fa'])
+    expect(filmAlts(sub, [new Listing(3, Language.PERSIAN, true, null)], 4)).toEqual(['1;;main;sub:fa', '3;;original'])
+    // Without a mark on either there is nothing to say: the lists stay as they were.
+    expect(filmAlts(main, [new Listing(9, Language.DUTCH, true, null)], 4)).toEqual(['9;;copy;'])
+  })
+
+  /** What is heard in the version that plays, and the language a dub is in. */
+  it('soundOfTheVersionThatPlays', () => {
+    const all = [new Version(1, null, 'dub:fa'), new Version(2, null, '4K', SAME), new Version(3, null, '4K'), new Version(4, null, 'original')]
+    expect([0, 1, 2, 3, 9].map((i) => soundOf(all, i))).toEqual(['dub:fa', 'dub:fa', null, 'original', null])
+    expect(['dub:fa', 'dub', 'original', null].map(dubbedIn)).toEqual(['fa', 'nl', null, null])
+  })
+
+  /** A subtitled and a dubbed copy that disagree by one year are one film; anything less sure stays as it is. */
+  it('aSubtitledAndADubbedCopyAYearApartAreOneFilm', () => {
+    const pairs = (...of: [string, ...(Mark | null)[]][]) => yearApart(new Map(of.map(([key, ...marks]) => [key, new Set(marks)] as const)))
+    expect(pairs(['m:n:v for vendetta:2006', Mark.DUB], ['m:n:v for vendetta:2005', Mark.SUB])).toEqual([['m:n:v for vendetta:2005', 'm:n:v for vendetta:2006']])
+    // Two subtitled ones, or one that says nothing: maybe a film and its remake.
+    expect(pairs(['m:n:a:2005', Mark.SUB], ['m:n:a:2006', Mark.SUB])).toEqual([])
+    expect(pairs(['m:n:a:2005', null], ['m:n:a:2006', Mark.DUB])).toEqual([])
+    expect(pairs(['m:n:a:2005', Mark.SUB, Mark.DUB], ['m:n:a:2006', Mark.DUB])).toEqual([])
+    // Further apart, three of one name, without a year, or known by number.
+    expect(pairs(['m:n:a:2005', Mark.SUB], ['m:n:a:2007', Mark.DUB])).toEqual([])
+    expect(pairs(['m:n:a:2005', Mark.SUB], ['m:n:a:2006', Mark.DUB], ['m:n:a:2007', Mark.DUB])).toEqual([])
+    expect(pairs(['m:n:a:0', Mark.SUB], ['m:n:a:1', Mark.DUB])).toEqual([])
+    expect(pairs(['m:t1', Mark.SUB], ['m:t2', Mark.DUB])).toEqual([])
   })
 })
 
@@ -63,35 +87,35 @@ describe('UserDataTest (listings)', () => {
 
   /** A sharper listing is a choice only in exactly the same language; everything else is a copy that says what it is. */
   it('sharperSeriesListingInTheSameLanguageIsAChoice', () => {
-    const nl = new Listing(1, Lang.HOME, true, null)
-    const nl4k = new Listing(2, Lang.HOME, true, '4K')
-    const multi4k = new Listing(3, Lang.HOME, false, '4K')
-    const en4k = new Listing(4, Lang.EN, true, '4K')
-    const be4k = new Listing(5, Lang.REGIONAL, true, '4K')
-    const nlHevc = new Listing(6, Lang.HOME, true, 'HEVC')
-    expect(seriesAlts(nl, [nl4k, multi4k, en4k, be4k], 4)).toEqual(['2;;4K', '3;;copy;multi 4K', '4;;copy;en 4K', '5;;copy;other 4K'])
+    const nl = new Listing(1, Language.DUTCH, true, null)
+    const nl4k = new Listing(2, Language.DUTCH, true, '4K')
+    const multi4k = new Listing(3, Language.DUTCH, false, '4K')
+    const en4k = new Listing(4, Language.ENGLISH, true, '4K', null, 1)
+    const be4k = new Listing(5, Language.FLEMISH, true, '4K')
+    const nlHevc = new Listing(6, Language.DUTCH, true, 'HEVC')
+    expect(seriesAlts(nl, [nl4k, multi4k, en4k, be4k], 4)).toEqual(['2;;4K', '3;;copy;multi 4K', '4;;copy;en 4K', '5;;copy;vl 4K'])
     expect(seriesAlts(nl, [nlHevc], 4)).toEqual(['6;;copy;HEVC']) // HEVC is lighter, not sharper
-    expect(seriesAlts(nl, [nl4k, new Listing(7, Lang.HOME, true, 'Dolby Vision')], 4).slice().sort()).toEqual(['2;;4K', '7;;Dolby Vision'].sort())
+    expect(seriesAlts(nl, [nl4k, new Listing(7, Language.DUTCH, true, 'Dolby Vision')], 4).slice().sort()).toEqual(['2;;4K', '7;;Dolby Vision'].sort())
     // Playing a MULTI listing (no Dutch one): no choice can be said to be the same language.
-    expect(seriesAlts(new Listing(9, Lang.HOME, false, null), [new Listing(2, Lang.HOME, false, '4K')], 4)).toEqual(['2;;copy;4K'])
+    expect(seriesAlts(new Listing(9, Language.DUTCH, false, null), [new Listing(2, Language.DUTCH, false, '4K')], 4)).toEqual(['2;;copy;4K'])
     // The one that plays is already 4K: nothing to step up to.
     expect(seriesAlts(nl4k, [nl], 4)).toEqual(['1;;copy;'])
     // A choice always fits, the copies fill up what is left.
-    const many = Array.from({ length: 11 }, (_v, i) => new Listing(10 + i, Lang.EN, true, null))
+    const many = Array.from({ length: 11 }, (_v, i) => new Listing(10 + i, Language.ENGLISH, true, null, null, 1))
     expect(seriesAlts(nl, [nl4k, ...many], 4)).toHaveLength(4)
   })
 })
 
 // Not in the Kotlin tests: how a series' other listings turn into choices and copies.
 describe('seriesAlts', () => {
-  const main = new Listing(1, Lang.HOME, true, null)
+  const main = new Listing(1, Language.DUTCH, true, null)
 
   it('offers a sharper listing in the same language as a choice, Dolby Vision first, and the rest as copies', () => {
     const out = seriesAlts(
       main,
       [
-        new Listing(2, Lang.HOME, true, '4K'), new Listing(3, Lang.HOME, true, 'Dolby Vision'), new Listing(4, Lang.EN, true, null),
-        new Listing(5, Lang.HOME, false, '4K'), new Listing(1, Lang.HOME, true, null),
+        new Listing(2, Language.DUTCH, true, '4K'), new Listing(3, Language.DUTCH, true, 'Dolby Vision'), new Listing(4, Language.ENGLISH, true, null, null, 1),
+        new Listing(5, Language.DUTCH, false, '4K'), new Listing(1, Language.DUTCH, true, null),
       ],
       4,
     )
@@ -99,21 +123,21 @@ describe('seriesAlts', () => {
   })
 
   it('never offers a choice when the playing listing names no language', () => {
-    const out = seriesAlts(new Listing(1, Lang.HOME, false, null), [new Listing(2, Lang.HOME, true, '4K')], 4)
-    expect(out).toEqual([`2;;${COPY};other 4K`])
+    const out = seriesAlts(new Listing(1, Language.DUTCH, false, null), [new Listing(2, Language.DUTCH, true, '4K')], 4)
+    expect(out).toEqual([`2;;${COPY};nl 4K`])
   })
 
   it('keeps at most [max] lines, choices first', () => {
-    const others = [2, 3, 4, 5, 6].map((id) => new Listing(id, Lang.EN, true, null))
+    const others = [2, 3, 4, 5, 6].map((id) => new Listing(id, Language.ENGLISH, true, null, null, 1))
     expect(seriesAlts(main, others, 3)).toHaveLength(3)
-    expect(seriesAlts(main, [new Listing(2, Lang.HOME, true, '4K'), ...others], 1)).toEqual(['2;;4K'])
+    expect(seriesAlts(main, [new Listing(2, Language.DUTCH, true, '4K'), ...others], 1)).toEqual(['2;;4K'])
   })
 
   it('names a copy by what it is next to the one that plays', () => {
-    expect(copyDesc(new Listing(2, Lang.HOME, true, null), main)).toBe('')
-    expect(copyDesc(new Listing(2, Lang.REGIONAL, true, null), main)).toBe('other')
-    expect(copyDesc(new Listing(2, Lang.EN, true, '4K'), main)).toBe('en 4K')
-    expect(copyDesc(new Listing(2, Lang.HOME, false, null), new Listing(1, Lang.HOME, false, null))).toBe('')
+    expect(copyDesc(new Listing(2, Language.DUTCH, true, null), main)).toBe('')
+    expect(copyDesc(new Listing(2, Language.FLEMISH, true, null), main)).toBe('vl')
+    expect(copyDesc(new Listing(2, Language.ENGLISH, true, '4K', null, 1), main)).toBe('en 4K')
+    expect(copyDesc(new Listing(2, Language.DUTCH, false, null), new Listing(1, Language.DUTCH, false, null))).toBe('')
   })
 
   it('scores a listing: language, then labelled, then dub, then quality (lowest plays)', () => {
@@ -235,6 +259,40 @@ describe('SyncManager', () => {
     expect((await db.channels().groups()).map((g) => g.name)).toEqual(['Zenders'])
     expect(await prefs.catalogFormat()).toBe(CATALOG_FORMAT)
     expect(await prefs.lastSyncNow()).toBeGreaterThan(0)
+  })
+
+  it('counts what the provider has per language, and shows a film whose copies disagree by a year once', async () => {
+    const { db, sync, prefs } = await setup()
+    await prefs.saveContent(new ContentPrefs([Language.PERSIAN, Language.ENGLISH], prefs.content.value.tv))
+    const none = { tmdb: '' }
+    provider({
+      vodCats: ['Irani New Movies', 'Irani Classic Movies', '2026 Movies (Sub)', '2026 Movies (Dub)', 'Turkish Movies'].map((category_name, i) => ({ category_id: String(i + 1), category_name })),
+      vod: [
+        film(1, 'V for Vendetta (2005)', '3', none), film(2, 'V for Vendetta (2006)', '4', none),
+        film(3, 'Klute (1971)', '3', none), film(4, 'Kara (2020)', '5', none), film(5, 'Kept (2020)', '4', { ...none, is_adult: '1' }),
+      ],
+    })
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    const vendetta = (await db.catalog().title('m:n:v for vendetta:2005'))!
+    expect(vendetta.alts).toMatch(/dub:fa|sub:fa/)
+    expect(await db.catalog().title('m:n:v for vendetta:2006')).toBeNull()
+    expect(await db.catalog().titleCount()).toBe(2)
+    // Turkish is counted too, though this viewer does not follow it: Settings offers what there is.
+    expect(Array.from(prefs.languageCounts.value).map(([l, n]) => l.name + n).sort()).toEqual(['PERSIAN3', 'TURKISH1'])
+  })
+
+  it('leaves out copies with subtitles in the picture in a language the viewer does not follow', async () => {
+    const { db, sync, prefs } = await setup()
+    await prefs.saveContent(new ContentPrefs([Language.DUTCH, Language.ENGLISH], prefs.content.value.tv))
+    const none = { tmdb: '' }
+    provider({
+      vodCats: ['Irani New Movies', 'Irani Classic Movies', '2026 Movies (Sub)', '2026 Movies (Dub)', 'Popular Movies'].map((category_name, i) => ({ category_id: String(i + 1), category_name })),
+      vod: [film(1, 'Klute (1971)', '3', none), film(2, 'Kara (2020)', '3', none), film(3, 'Kara (2020)', '5', none), film(4, 'Hamilton (2020) ˢᵘᵇ', '5', none)],
+    })
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    expect(await db.catalog().titleCount()).toBe(1)
+    const kara = (await db.catalog().title('m:n:kara:2020'))!
+    expect([kara.sourceId, kara.alts]).toEqual([3, null])
   })
 
   it('merges one film seen in several categories: the home language plays, English stays as a version', async () => {

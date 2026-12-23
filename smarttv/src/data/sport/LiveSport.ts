@@ -1,7 +1,7 @@
 import { GuideGenre } from '../../core/GuideGenre'
 import { Language } from '../../core/Language'
 import { maskOr } from '../../core/Kt'
-import { Lang } from '../../core/Text'
+import type { ContentPrefs } from '../../core/Taxonomy'
 import { distinctBy, mapNotNull, sortedByDescending } from '../../kit/collections'
 import { Mutex, orNull, reportError } from '../../kit/scope'
 import { isBlank, substringBefore, toIntOrNull, toLongOrNull } from '../../kit/strings'
@@ -16,20 +16,10 @@ import { SportRanking } from './SportRanking'
 
 const HOUR = 3_600_000
 
-/** The country a channel is from, by the language group its family starts with ("0/npo1"). */
-function country(family: string, home: Language): string | null {
-  const n = toIntOrNull(substringBefore(family, '/'))
-  const lang = n === null ? null : (Lang.entries[n] ?? null)
-  if (lang === Lang.HOME) return Array.from(home.codes)[0] ?? null
-  if (lang === Lang.REGIONAL) return home === Language.DUTCH ? 'BE' : home === Language.FLEMISH ? 'NL' : null
-  if (lang === Lang.EN) return 'UK'
-  return null
-}
-
 /** The guide item of a programme: its channel is the family ("0/npo1"), or the channel's id when it has none. */
-function guideItem(a: Airing, home: Language): GuideItem {
+function guideItem(a: Airing, content: ContentPrefs): GuideItem {
   return new GuideItem(
-    a.family.length === 0 ? String(a.channelId) : a.family, a.channelName, country(a.family, home), a.start, a.stop, a.title,
+    a.family.length === 0 ? String(a.channelId) : a.family, a.channelName, content.countryOf(a.family)?.code ?? null, a.start, a.stop, a.title,
     a.subtitle, a.description, a.categories === null ? null : a.categories.split('|').join(' '),
   )
 }
@@ -101,7 +91,7 @@ export class LiveSport {
     if (played.length === 0) return []
     const content = await this.prefs.contentNow()
     const snap = await this.live.snapshot()
-    const guide = (await this.db.channels().airings(now - 3 * HOUR, now + 12 * HOUR, 0, this.without(), 60_000)).map((a) => guideItem(a, content.home))
+    const guide = (await this.db.channels().airings(now - 3 * HOUR, now + 12 * HOUR, 0, this.without(), 60_000)).map((a) => guideItem(a, content))
     return mapNotNull(MatchFinder.repeats(played, guide), ([item, e]) => {
       const ch = snap.byFamily.get(item.channelKey) ?? this.channelById(snap, item.channelKey)
       return ch === null ? null : new LiveSport.Repeat(e, ch, item.start, item.stop)
@@ -165,12 +155,13 @@ export class LiveSport {
     const from = first - 60 * 60_000
     const to = last + 60 * 60_000
     // Every programme in that window, not only those marked as sport: a provider's guide often has no categories.
-    const guide = (await this.db.channels().airings(from, to, 0, this.without(), 60_000)).map((a) => guideItem(a, content.home))
-    const viewer = content.home === Language.FLEMISH ? 'nl-BE' : substringBefore(content.home.locale, '-')
-    const named = MatchFinder.find(events, guide, viewer)
+    const guide = (await this.db.channels().airings(from, to, 0, this.without(), 60_000)).map((a) => guideItem(a, content))
+    const viewer = content.home === Language.FLEMISH ? 'nl-BE' : content.home.iso
+    const then = content.steps.slice(1).map((it) => it.iso)
+    const named = MatchFinder.find(events, guide, viewer, then)
     // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
     const versions = new Map(named)
-    MatchFinder.round(events, guide, named, viewer).forEach((v, id) => versions.set(id, v))
+    MatchFinder.round(events, guide, named, viewer, then).forEach((v, id) => versions.set(id, v))
     return mapNotNull(events, (e) => {
       const list = distinctBy(
         mapNotNull(versions.get(e.id) ?? [], (v) => {

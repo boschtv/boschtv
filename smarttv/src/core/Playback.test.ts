@@ -158,4 +158,16 @@ describe('PlaybackTest', () => {
     expect(TrackList.forced('Dutch')).toBe(false)
     expect(TrackList.distinct(['English', 'English', 'Dutch', 'English'])).toEqual(['English', 'English 2', 'Dutch', 'English 3'])
   })
+
+  it('aDubbedFileStartsInItsOwnLanguage', () => {
+    const fa = ['fa', 'per', 'fas']
+    const t = (...langs: (string | null)[]) => langs.map((l) => new TrackInfo(l, null))
+    expect(TrackList.dub(t('eng', 'per'), fa)).toBe(1)
+    // The dub is often the one without a language, next to an "English" that is marked.
+    expect(TrackList.dub(t('eng', 'und'), fa)).toBe(1)
+    expect(TrackList.dub(t('eng', null), fa)).toBe(1)
+    // Nothing to go by: the file's own default plays.
+    expect(TrackList.dub(t('eng', 'ger'), fa)).toBeNull()
+    expect(TrackList.dub([], fa)).toBeNull()
+  })
 })

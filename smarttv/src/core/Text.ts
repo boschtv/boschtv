@@ -1,24 +1,7 @@
+import { ChannelLabel } from './Country'
 import { BE, BS, KEnum, Regex, isBlank, isLetter, isLetterOrDigit, isWhitespace, ifBlank, removeRange, toIntOrNull, trim, trimChars, trimStart } from './Kt'
 import { Language } from './Language'
 import { substringAfterLast } from '../kit/strings'
-
-export type LangName = 'HOME' | 'REGIONAL' | 'EN' | 'OTHER'
-
-/**
- * A language relative to the viewer: their [HOME] language, a [REGIONAL] variant they may add (Flemish
- * for a Dutch viewer), [EN] as fallback, or [OTHER] (filtered out).
- */
-export class Lang extends KEnum<LangName> {
-  static readonly entries: Lang[] = []
-  private constructor(name: LangName) {
-    super(name, Lang.entries.length)
-    Lang.entries.push(this)
-  }
-  static readonly HOME = new Lang('HOME')
-  static readonly REGIONAL = new Lang('REGIONAL')
-  static readonly EN = new Lang('EN')
-  static readonly OTHER = new Lang('OTHER')
-}
 
 /**
  * Language / country labels in provider names. Providers write them in many ways:
@@ -50,7 +33,7 @@ const notCountries = new Set(['PPV', 'UCL', 'VIP', 'VOD', 'UHD', '4K', '8K', 'HD
  * "NO Time to Die"): only read as a label with a separator ("IT: …", "┃IT┃ …"), never bare.
  * Longer codes are words too ("HOLLAND", "DUTCH", "HINDI"), so the bare form only takes two or three letters.
  */
-const notBare = new Set(['IT', 'US', 'IS', 'NO', 'IN', 'ID', 'MY', 'AL', 'BE', 'CA', 'BA', 'SI', 'AT', 'AF', 'KU', 'PH', 'AR', 'ME'])
+const notBare = new Set(['IT', 'US', 'IS', 'NO', 'IN', 'ID', 'MY', 'AL', 'BE', 'CA', 'BA', 'SI', 'AT', 'AF', 'KU', 'PH', 'AR', 'ME', 'SO', 'FA', 'AZ', 'IL', 'VE'])
 
 /**
  * A code and a space, read as a label only when that cannot be part of the title. The rest of the
@@ -139,34 +122,93 @@ function allLetters(s: string): boolean {
   return true
 }
 
+export type MarkName = 'SUB' | 'DUB'
+
+const dubMark = new Regex('(?i)[(\\[]\\s*dub(?:bed)?\\s*[)\\]]|ᵈᵘᵇ')
+const subMark = new Regex('(?i)[(\\[]\\s*sub(?:s|bed|titled)?\\s*[)\\]]|ˢᵘᵇ')
+
+/**
+ * What a provider says it did to a copy: put subtitles in the picture ("(Sub)", "ˢᵘᵇ") or replaced its
+ * sound ("(Dub)", "ᵈᵘᵇ"). In which language it does not say: that of its own catalog (ProviderProfile.base).
+ */
+export class Mark extends KEnum<MarkName> {
+  static readonly entries: Mark[] = []
+  private constructor(name: MarkName) {
+    super(name, Mark.entries.length)
+    Mark.entries.push(this)
+  }
+  static readonly SUB = new Mark('SUB')
+  static readonly DUB = new Mark('DUB')
+
+  static of(name: string): Mark | null {
+    return dubMark.containsMatchIn(name) ? Mark.DUB : subMark.containsMatchIn(name) ? Mark.SUB : null
+  }
+
+  static strip(name: string): string {
+    return subMark.replace(dubMark.replace(name, ' '), ' ')
+  }
+}
+
 export class CleanTitle {
-  constructor(readonly name: string, readonly year: number | null, readonly dubbed: boolean, readonly quality: string | null) {}
+  constructor(
+    readonly name: string,
+    readonly year: number | null,
+    readonly dubbed: boolean,
+    readonly quality: string | null,
+    readonly mark: Mark | null = null,
+  ) {}
 }
 
 const dub = new Regex('(?i)nl[ -]?gesproken|nl[ -]audio|vlaams gesproken')
 const uhd = new Regex(`(?i)${BS}(4k|uhd|2160p)${BE}`)
 const dolby = new Regex(`(?i)${BS}dolby(\\s+vision)?${BE}`)
 const hevc = new Regex(`(?i)${BS}(hevc|x265|h265)${BE}`)
-const yearParen = new Regex('[(\\[]\\s*((?:19|20)\\d{2})(?:\\s*-\\s*(?:(?:19|20)\\d{2})?)?\\s*[)\\]]')
+const yearParen = new Regex('[(\\[]\\s*((?:19|20)\\d{2})(?:\\s*[-–~]\\s*(?:(?:19|20)\\d{2})?)?\\s*[)\\]]')
 const yearTail = new Regex('\\s[-–]\\s*((?:19|20)\\d{2})\\s*$')
 const square = new Regex('\\[[^\\]]*]')
 const capsParen = new Regex('\\((?=[^)]*[A-Z])[A-Z0-9+ \\-]{2,16}\\)')
 const dubParen = new Regex('(?i)\\([^)]*gesproken[^)]*\\)')
-const junk = new Regex('[\\p{So}\\p{Sk}\\p{Lm}\\p{Cf}]')
+// Not the mark that keeps two Persian letters apart inside a word.
+const junk = new Regex('(?!\\u200C)[\\p{So}\\p{Sk}\\p{Lm}\\p{Cf}]')
+const ARABIC = '\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF'
+const arabic = new Regex(`[${ARABIC}]`)
+const latin = new Regex('[A-Za-z]')
+// "Klute - کلوت": the same title once more, in the provider's own script.
+const otherScript = new Regex(`\\s[-–]\\s*[^A-Za-z–-]*[${ARABIC}][^A-Za-z]*$`)
+// "1356 تلافی", "پی 22 1393", "کلاه قرمزی 1397~1388": the year by the Persian calendar, 621 years behind.
+const persianYears = new Regex('^(1[34]\\d{2})(?:\\s*[~-]\\s*(1[34]\\d{2}))?\\s+(?=\\S)|\\s+[(]?(1[34]\\d{2})(?:\\s*[~-]\\s*(1[34]\\d{2}))?[)]?$')
+// "1. The Shawshank Redemption", "12.Angry Men": its place in the list, never "2.0" or "12.12: The Day".
+const rank = new Regex('^\\d{1,3}\\.(?:\\s+|(?=\\p{L}))(?=\\S)')
 const spaces = new Regex('\\s{2,}')
 const episodeCode = new Regex(`(?i)^.*?${BS}S\\d{1,3}\\s?E\\d{1,4}${BE}\\s*[-–:]?\\s*`)
 const marks = new Regex('\\p{Mn}+')
 const nonAlnum = new Regex('[^a-z0-9]+')
-const placeholderEpisode = new Regex('^(?:episode|episodio|episodi|aflevering|afl|folge|capitulo|chapter|part|deel|ep|e)?\\s*\\d+$')
+const anyScript = new Regex('[^\\p{L}\\p{Nd}]+')
+const placeholderEpisode = new Regex('^(?:episode|episodio|episodi|aflevering|afl|folge|capitulo|chapter|part|deel|ep|e|قسمت|الحلقة|حلقة|bolum|серия|серія|епизод|эпизод|επεισοδιο)?\\s*\\d+$')
 
 const littleWords = new Set(['a', 'an', 'the', 'and', 'of', 'de', 'het', 'een', 'en', 'der', 'die', 'das', 'und', 'la', 'le', 'les', 'el', 'los', 'et', 'y'])
 const numbers = new Map<string, string>()
 ;['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].forEach((w, i) => numbers.set(w, String(i + 1)))
 ;['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'].forEach((w, i) => numbers.set(w, String(i + 1)))
 
+/** Whether a text has a letter a-z (after lower-casing). */
+const latinLower = /[a-z]/
+
+function anyLetter(s: string): boolean {
+  for (let i = 0; i < s.length; i++) if (isLetter(s.charAt(i))) return true
+  return false
+}
+
+function westernDigits(s: string): string {
+  return s.replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) & 15))
+}
+
 export const Titles = {
-  clean(raw: string): CleanTitle {
-    let s = Tags.strip(raw)
+  /** [ranked]: the title comes from a list in order ("IMDB Top 250"), where a number in front is its place. */
+  clean(raw: string, ranked: boolean = false): CleanTitle {
+    const mark = Mark.of(raw)
+    let s = Tags.strip(mark === null ? raw : Mark.strip(raw))
+    if (ranked) s = rank.replace(s, '')
     const dubbed = dub.containsMatchIn(s)
     const quality = dolby.containsMatchIn(s) ? 'Dolby Vision' : uhd.containsMatchIn(s) ? '4K' : hevc.containsMatchIn(s) ? 'HEVC' : null
     const years = yearParen.findAll(s)
@@ -188,13 +230,26 @@ export const Titles = {
       }
     }
     s = trim(trimChars(s, ' -–:|'))
+    if (arabic.containsMatchIn(s)) {
+      const again = otherScript.find(s)
+      if (again !== null && latin.containsMatchIn(s.substring(0, again.start))) s = trim(removeRange(s, again.start, again.last))
+      if (arabic.containsMatchIn(s)) {
+        const digits = westernDigits(s)
+        const m = persianYears.find(digits)
+        if (m !== null) {
+          s = trim(removeRange(digits, m.start, m.last))
+          // A series that ran for years counts from its first, whichever way round they are written.
+          if (year === null) year = Math.min(...m.groupValues.slice(1).filter((g) => g !== '').map(Number)) + 621
+        }
+      }
+    }
     // Nothing left ("NL┃ [REC]"): the name without its label, rather than nothing at all.
     const name = ifBlank(s, () => ifBlank(Tags.strip(raw), () => ifBlank(trim(substringAfterLast(raw, '┃')), () => trim(raw))))
-    return new CleanTitle(name, year, dubbed, quality)
+    return new CleanTitle(name, year, dubbed, quality, mark)
   },
 
   channel(raw: string): string {
-    return ifBlank(trim(spaces.replace(junk.replace(square.replace(Tags.strip(raw), ' '), ' '), ' ')), () => trim(raw))
+    return ifBlank(trim(spaces.replace(junk.replace(square.replace(Tags.strip(ChannelLabel.of(raw).rest), ' '), ' '), ' ')), () => trim(raw))
   },
 
   /** "┃NL┃ Show (2026) - S01E02 - The title" -> "The title"; [fallback] when there is none. */
@@ -214,7 +269,15 @@ export const Titles = {
   /** Lower-case, accent-free, alphanumeric form used for search and de-duplication. */
   fold(s: string): string {
     const n = marks.replace(s.toLowerCase().normalize('NFD'), '')
-    return trim(nonAlnum.replace(n, ' '))
+    const plain = trim(nonAlnum.replace(n, ' '))
+    // "پی 22": a name in another script keeps its own letters, or only its number would be left.
+    if (latinLower.test(plain) || !anyLetter(n)) return plain
+    return trim(anyScript.replace(Titles.plainScript(n), ' '))
+  },
+
+  /** One spelling where Arabic and Persian keyboards differ: "ي" and "ی", "ك" and "ک", "۳" and "3". */
+  plainScript(s: string): string {
+    return westernDigits(s).replace(/[\u064A\u0649]/g, '\u06CC').replace(/\u0643/g, '\u06A9')
   },
 
   /**

@@ -186,6 +186,82 @@ test.describe('the film player', () => {
     expect(errors).toEqual([])
   })
 
+  test('Audio lists what you can hear, Version the copies of it, and both follow the choice', async ({ page }) => {
+    test.setTimeout(90_000)
+    const errors: string[] = []
+    watch(page, errors)
+    const requests = await traceFetches(page)
+    await open(page, 'vod?restart=1&dub=1&made=en')
+    const panel = page.locator('[data-testid="vod-tracks"]')
+    const openPanel = async (label: string) => {
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(250)
+      if ((await focusedLabel(page)) !== 'Start over') await page.keyboard.press('ArrowDown')
+      await expect.poll(() => focusedLabel(page)).toBe('Start over')
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => focusedLabel(page)).toBe(label)
+      await page.keyboard.press('Enter')
+      await expect(panel).toBeVisible()
+      await page.waitForTimeout(400)
+    }
+    await expect.poll(() => videoTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5)
+    // One copy with the original sound: no choice of version, the dub under Audio.
+    await openPanel('Subtitles and audio')
+    await expect(panel).toContainText('Audio')
+    await expect(panel).toContainText('English (original)')
+    await expect(panel).toContainText('Persian (dubbed)')
+    await expect(panel).not.toContainText(/version/i)
+    await page.screenshot({ path: SHOTS + '10-audio.png' })
+    const before = requests.length
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => focusedText(page)).toContain('Persian (dubbed)')
+    await page.keyboard.press('Enter')
+    await expect(panel).toHaveCount(0)
+    await expect.poll(() => requests.slice(before).some((u) => u.indexOf('movie%2F') >= 0), { timeout: 15_000 }).toBe(true)
+    const start = await videoTime(page)
+    await expect.poll(() => videoTime(page), { timeout: 30_000 }).not.toBe(start)
+    await page.waitForTimeout(5_000)
+    // The dub plays: its two copies are the versions.
+    await openPanel('Subtitles, audio and version')
+    await expect(panel).toContainText(/version/i)
+    await expect(panel).toContainText('Regular')
+    await expect(panel).toContainText('4K')
+    await expect.poll(() => focusedText(page)).toContain('Persian (dubbed)')
+    await page.screenshot({ path: SHOTS + '11-version-of-the-dub.png' })
+    expect(errors).toEqual([])
+  })
+
+  test('a film with nothing to choose itself still offers subtitles online', async ({ page }) => {
+    test.setTimeout(90_000)
+    const errors: string[] = []
+    watch(page, errors)
+    await open(page, 'vod?restart=1&online=1')
+    await expect.poll(() => videoTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5)
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(250)
+    if ((await focusedLabel(page)) !== 'Start over') await page.keyboard.press('ArrowDown')
+    await expect.poll(() => focusedLabel(page)).toBe('Start over')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => focusedLabel(page)).toBe('Subtitles and audio')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-testid="vod-tracks"]')).toContainText('Subtitles')
+    await expect.poll(() => focusedText(page)).toContain('Search online')
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: SHOTS + '9-search-online.png' })
+    // The answer comes in a tab per language, and the remote is on the open one.
+    await page.keyboard.press('Enter')
+    const tabs = page.locator('[data-testid="vod-online-tabs"]')
+    await expect(tabs).toBeVisible()
+    await expect.poll(() => focusedText(page)).toMatch(/^English\s+3$/)
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: SHOTS + '12-online-tabs.png' })
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => focusedText(page)).toContain('Sintel.2010')
+    await page.keyboard.press('ArrowUp')
+    await expect.poll(() => focusedText(page)).toMatch(/^English\s+3$/)
+    expect(errors).toEqual([])
+  })
+
   test('the series player: skip intro offered over the picture, OK skips it', async ({ page }) => {
     test.setTimeout(90_000)
     const errors: string[] = []

@@ -57,6 +57,13 @@ data class HomeRow(
     val more: TitleQuery? = null,
 )
 
+/** The rows without the titles just taken out of "Continue watching"; the very same list when none of them is in it. */
+fun withoutTaken(rows: List<HomeRow>, taken: Set<String>): List<HomeRow> {
+    if (rows.none { r -> r.id == "continue" && r.cards.any { it.key in taken } }) return rows
+    return rows.map { r -> if (r.id == "continue") r.copy(cards = r.cards.filter { it.key !in taken }) else r }
+        .filter { it.id != "continue" || it.cards.isNotEmpty() }
+}
+
 private data class Season(val id: String, @androidx.annotation.StringRes val title: Int, val from: MonthDay, val to: MonthDay, val query: TitleQuery, val kidsOnly: Boolean = false)
 
 /**
