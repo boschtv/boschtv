@@ -574,7 +574,10 @@
     <string name="more_countries">Plus de pays</string>
     <string name="version_audio">Audio : %1$s</string>
     <string name="version_dubbed_in">%1$s (doublé)</string>
-    <string name="version_subs_in">%1$s : sous-titres dans l\'image</string>
+    <string name="version_subs_in">%1$s : sous-titres</string>
+    <string name="subs_in_picture">%1$s · dans l\'image</string>
+    <string name="subs_in_picture_stay">Impossible à désactiver avec ce son</string>
+    <string name="subs_in_picture_only">%1$s reste dans l\'image : aucune version sans sous-titres dans cette langue</string>
     <string name="lang_PERSIAN">Persan (farsi)</string>
     <string name="lang_BALKAN">Serbe, croate, bosnien</string>
     <string name="country_LATIN_AMERICA">Amérique latine</string>
