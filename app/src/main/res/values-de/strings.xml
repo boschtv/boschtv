@@ -81,7 +81,7 @@
     <string name="version_original_in">%1$s (Original)</string>
     <string name="version_other">Andere Fassung</string>
     <string name="version_multi">Mehrere Sprachen</string>
-    <string name="version_copy">Kopie %1$d</string>
+    <string name="version_copy">Andere Kopie</string>
     <string name="settings_changed">Geändert. Der Katalog wird neu aufgebaut.</string>
     <string name="subscription">Abo</string>
     <string name="server">Server</string>
@@ -373,7 +373,7 @@
     <string name="no_subtitles">Keine Untertitel zum Einschalten: viele Sender zeigen sie im Bild selbst</string>
     <string name="today">Heute</string>
     <string name="ok_options">OK  erinnern, merken oder folgen</string>
-    <string name="sound">Ton</string>
+    <string name="sound">Audio</string>
     <string name="picture_size">Bildformat</string>
     <string name="remove_favorite">Aus Favoriten entfernen</string>
     <string name="add_favorite">Zu Favoriten hinzufügen</string>
@@ -575,8 +575,8 @@
     <string name="version_audio">Ton: %1$s</string>
     <string name="version_dubbed_in">%1$s (synchronisiert)</string>
     <string name="version_subs_in">%1$s: Untertitel</string>
-    <string name="subs_in_picture">%1$s · Teil des Bildes</string>
-    <string name="subs_in_picture_stay">Bei diesem Ton nicht abschaltbar</string>
+    <string name="subs_in_picture">%1$s (eingebrannt)</string>
+    <string name="subs_in_picture_stay">Bei dieser Audiospur nicht abschaltbar</string>
     <string name="subs_in_picture_only">%1$s bleibt im Bild: in dieser Sprache gibt es keine Version ohne Untertitel</string>
     <string name="lang_PERSIAN">Persisch (Farsi)</string>
     <string name="lang_BALKAN">Serbisch, Kroatisch, Bosnisch</string>

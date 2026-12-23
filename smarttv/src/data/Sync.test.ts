@@ -52,6 +52,10 @@ describe('SharperVersionTest', () => {
   it('soundOfTheVersionThatPlays', () => {
     const all = [new Version(1, null, 'dub:fa'), new Version(2, null, '4K', SAME), new Version(3, null, '4K'), new Version(4, null, 'original')]
     expect([0, 1, 2, 3, 9].map((i) => soundOf(all, i))).toEqual(['dub:fa', 'dub:fa', null, 'original', null])
+    // A copy the provider says nothing about, or only its quality, is the title's own one elsewhere.
+    const copies = [new Version(1, null, 'sub:fa'), new Version(2, null, COPY, ''), new Version(3, null, COPY, '4K'), new Version(4, null, COPY, 'dub:fa'), new Version(5, null, COPY, 'multi')]
+    expect([1, 2, 3].map((i) => soundOf(copies, i))).toEqual([copies[0]!.sound, copies[0]!.sound, 'dub:fa'])
+    expect(soundOf(copies, 4)).toBe(copies[4]!.sound)
     expect(['dub:fa', 'dub', 'original', null].map(dubbedIn)).toEqual(['fa', 'nl', null, null])
   })
 

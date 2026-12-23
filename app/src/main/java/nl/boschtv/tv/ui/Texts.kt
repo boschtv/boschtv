@@ -113,27 +113,35 @@ fun Sort.title(): String = Texts.get(when (this) {
  * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
  * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
  * sets them apart ("4K", "Several languages"); a language only when the list has more than one. Subtitles in the
- * picture are a choice under Subtitles (pictureSubs) and only named here when the list differs in them. The same
- * file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * picture are a choice under Subtitles (pictureSubs) and only named here when the list differs in them. Several
+ * with nothing to tell them apart are called after their file ([file]): "1080p", "720p", with the bitrate when that
+ * is the same too; "Other copy" when nothing is known of it. Never two alike.
  */
-fun versionNames(all: List<nl.boschtv.tv.data.Version>, shown: List<Int>): List<String> {
+fun versionNames(all: List<nl.boschtv.tv.data.Version>, shown: List<Int>, file: (Int) -> nl.boschtv.tv.core.FileInfo? = { null }): List<String> {
     val made = shown.map { nl.boschtv.tv.data.versionParts(all, it) }
     val several = made.map { it.first }.filter { it != "original" && !it.startsWith("sub:") }.distinct().size > 1
     val subs = made.map { it.first }.distinct().size > 1
-    val plain = Texts.get(R.string.version_regular)
-    var copies = 1
-    var regular = false
-    val seen = HashMap<String, Int>()
-    return made.mapIndexed { n, (what, quality) ->
+    val names = made.mapIndexed { n, (what, quality) ->
         val spoken = Language.ofToken(what)
         val kind = when {
             subs && what.startsWith("sub:") || what == "multi" || what == "other" -> versionLabel(what)
             spoken != null && several && shown[n] != 0 -> spoken.short()
             else -> ""
         }
-        val name = listOf(kind, quality).filter { it.isNotEmpty() }.joinToString(" · ")
-            .ifEmpty { if (regular) Texts.get(R.string.version_copy, ++copies) else plain }
-        regular = regular || name == plain
+        listOf(kind, quality).filter { it.isNotEmpty() }.joinToString(" · ")
+    }
+    val plain = names.count { it.isEmpty() }
+    var regular = false
+    val called = names.mapIndexed { n, name ->
+        name.ifEmpty {
+            (if (plain > 1) file(shown[n])?.resolution else null)
+                ?: if (regular) Texts.get(R.string.version_copy) else { regular = true; Texts.get(R.string.version_regular) }
+        }
+    }
+    val seen = HashMap<String, Int>()
+    return called.mapIndexed { n, it ->
+        val rate = if (names[n].isEmpty() && called.count { o -> o == it } > 1) file(shown[n])?.rate else null
+        val name = if (rate == null) it else "$it · $rate"
         val times = (seen[name] ?: 0) + 1
         seen[name] = times
         if (times > 1) "$name $times" else name

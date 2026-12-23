@@ -1,4 +1,5 @@
 import type { Country } from '../core/Country'
+import type { FileInfo } from '../core/FileInfo'
 import { Language } from '../core/Language'
 import { versionParts } from '../data/AudioSplit'
 import { strings, LANGS } from '../gen/strings'
@@ -257,23 +258,34 @@ export function sortTitle(sort: SortName): string {
  * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
  * same sound (AudioSplit), so the names leave the sound out. The title's own one is "Regular", the others say what
  * sets them apart ("4K", "Several languages"); a language only when the list has more than one. Subtitles in the
- * picture are a choice under Subtitles (pictureSubs) and only named here when the list differs in them. The same
- * file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * picture are a choice under Subtitles (pictureSubs) and only named here when the list differs in them. Several
+ * with nothing to tell them apart are called after their file ([file]): "1080p", "720p", with the bitrate when that
+ * is the same too; "Other copy" when nothing is known of it. Never two alike.
  */
-export function versionNames(all: readonly { label: string; desc?: string | null }[], shown: readonly number[]): string[] {
+export function versionNames(all: readonly { label: string; desc?: string | null }[], shown: readonly number[], file: (i: number) => FileInfo | null = () => null): string[] {
   const made = shown.map((i) => versionParts(all, i))
   const several = new Set(made.map((it) => it[0]).filter((it) => it !== 'original' && !it.startsWith('sub:'))).size > 1
   const subs = new Set(made.map((it) => it[0])).size > 1
-  let copies = 1
-  let regular = false
-  const seen = new Map<string, number>()
-  return made.map(([what, quality], n) => {
+  const names = made.map(([what, quality], n) => {
     const spoken = Language.ofToken(what)
     const kind =
       (subs && what.startsWith('sub:')) || what === 'multi' || what === 'other' ? versionLabel(what) : spoken !== null && several && shown[n] !== 0 ? languageShort(spoken) : ''
-    let name = [kind, quality].filter((it) => it !== '').join(' \u00b7 ')
-    if (name === '') name = regular ? t('version_copy', ++copies) : t('version_regular')
-    regular = regular || name === t('version_regular')
+    return [kind, quality].filter((it) => it !== '').join(' \u00b7 ')
+  })
+  const plain = names.filter((it) => it === '').length
+  let regular = false
+  const called = names.map((name, n) => {
+    if (name !== '') return name
+    const size = plain > 1 ? (file(shown[n]!)?.resolution ?? null) : null
+    if (size !== null) return size
+    if (regular) return t('version_copy')
+    regular = true
+    return t('version_regular')
+  })
+  const seen = new Map<string, number>()
+  return called.map((it, n) => {
+    const rate = names[n] === '' && called.filter((o) => o === it).length > 1 ? (file(shown[n]!)?.rate ?? null) : null
+    const name = rate === null ? it : `${it} \u00b7 ${rate}`
     const times = (seen.get(name) ?? 0) + 1
     seen.set(name, times)
     return times > 1 ? `${name} ${times}` : name

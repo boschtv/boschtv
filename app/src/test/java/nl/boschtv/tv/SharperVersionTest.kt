@@ -2,6 +2,7 @@ package nl.boschtv.tv
 
 import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.Mark
+import nl.boschtv.tv.data.COPY
 import nl.boschtv.tv.data.SAME
 import nl.boschtv.tv.data.Version
 import nl.boschtv.tv.data.dubbedIn
@@ -48,6 +49,10 @@ class SharperVersionTest {
     @Test fun soundOfTheVersionThatPlays() {
         val all = listOf(Version(1, null, "dub:fa"), Version(2, null, "4K", SAME), Version(3, null, "4K"), Version(4, null, "original"))
         assertEquals(listOf("dub:fa", "dub:fa", null, "original", null), listOf(0, 1, 2, 3, 9).map { soundOf(all, it) })
+        // A copy the provider says nothing about, or only its quality, is the title's own one elsewhere.
+        val copies = listOf(Version(1, null, "sub:fa"), Version(2, null, COPY, ""), Version(3, null, COPY, "4K"), Version(4, null, COPY, "dub:fa"), Version(5, null, COPY, "multi"))
+        assertEquals(listOf(copies[0].sound, copies[0].sound, "dub:fa"), listOf(1, 2, 3).map { soundOf(copies, it) })
+        assertEquals(copies[4].sound, soundOf(copies, 4))
         assertEquals(listOf("fa", "nl", null, null), listOf("dub:fa", "dub", "original", null).map { dubbedIn(it) })
     }
 
