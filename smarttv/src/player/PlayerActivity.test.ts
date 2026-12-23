@@ -148,7 +148,7 @@ function container(): void {
       get sleepCheck() {
         return new MutableStateFlow(fake.sleepCheck)
       },
-      contentNow: async () => new ContentPrefs(true, true, false, Language.DUTCH),
+      contentNow: async () => new ContentPrefs([Language.DUTCH, Language.FLEMISH, Language.ENGLISH]),
       source: new MutableStateFlow(source),
     },
   } as never

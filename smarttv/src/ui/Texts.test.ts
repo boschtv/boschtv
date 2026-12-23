@@ -1,7 +1,9 @@
+import { Country } from '../core/Country'
+import { Language } from '../core/Language'
 import { describe, expect, it } from 'vitest'
 import { LANGS, strings } from '../gen/strings'
 import type { Lang, PluralKey } from '../gen/strings'
-import { Texts, format, genreTitle, languageTitle, plural, pluralQuantity, resolveLanguage, sortTitle, t, versionLabel, versionNames } from './Texts'
+import { Texts, format, genreTitle, countryTitle, languageTitle, plural, pluralQuantity, resolveLanguage, sortTitle, t, versionLabel, versionNames } from './Texts'
 // The converter's text rules, tested here because they decide what the strings say.
 // @ts-ignore: a plain JavaScript module
 import { androidText } from '../../scripts/gen/strings.mjs'
@@ -112,8 +114,13 @@ describe('names', () => {
   it('genre, language, sort and version names follow the language', () => {
     Texts.init('en')
     expect(genreTitle('SCIFI')).toBe(strings.en.s.genre_SCIFI)
-    expect(languageTitle({ name: 'DUTCH', label: 'Dutch' })).toBe(strings.en.s.lang_DUTCH)
-    expect(languageTitle({ name: 'KOREAN', label: 'Korean' })).toBe('Korean')
+    expect(languageTitle(Language.DUTCH)).toBe(strings.en.s.lang_DUTCH)
+    expect(languageTitle(Language.KOREAN)).toBe('Korean')
+    expect(countryTitle(Country.IRAN)).toBe('Iran')
+    expect(countryTitle(Country.KURDISTAN)).toBe(strings.en.s.country_KURDISTAN)
+    // What another version is watched in, as the version list and the Audio menu say it.
+    expect(versionLabel('dub:fa')).toBe('Persian (dubbed)')
+    expect(versionLabel('multi')).toBe(strings.en.s.version_multi)
     expect(sortTitle('AZ')).toBe(strings.en.s.sort_az)
     expect(versionLabel('4K')).toBe('4K')
     expect(versionLabel('dub')).toBe(strings.en.s.version_dubbed)

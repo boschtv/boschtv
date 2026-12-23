@@ -4,7 +4,7 @@ import { ChannelCopies } from './ChannelCopies'
 import { ChannelKind, ChannelKinds } from './ChannelKind'
 import { ChannelReach } from './ChannelReach'
 import { GuideGenre } from './GuideGenre'
-import { Language } from './Language'
+import { Country } from './Country'
 
 const kind = (name: string, groups: string[] = [], guide: number[] = []): ChannelKind => ChannelKinds.of(name, groups, guide)
 
@@ -59,13 +59,13 @@ describe('ChannelKindTest', () => {
 })
 
 describe('ChannelReachTest', () => {
-  const rank = (lang: Language, name: string): number | null => ChannelReach.rank(lang, ChannelCopies.key(name))
+  const rank = (country: Country, name: string): number | null => ChannelReach.rank(country, ChannelCopies.key(name))
 
   it('theMostWatchedComeFirstWhateverTheProviderCallsThem', () => {
-    expect(rank(Language.DUTCH, 'NPO 1 FHD')).toBe(0)
-    expect(rank(Language.DUTCH, 'RTL 4 HD') as number).toBeLessThan(rank(Language.DUTCH, 'SBS 6 4K') as number)
-    expect(rank(Language.DUTCH, 'Ziggo Sport 8K') as number).toBeLessThan(rank(Language.DUTCH, 'Ziggo Sport 2') as number)
-    expect(rank(Language.FLEMISH, 'Eén HD')).toBe(0)
-    expect(rank(Language.DUTCH, 'Bar Fight TV')).toBeNull()
+    expect(rank(Country.NETHERLANDS, 'NPO 1 FHD')).toBe(0)
+    expect(rank(Country.NETHERLANDS, 'RTL 4 HD') as number).toBeLessThan(rank(Country.NETHERLANDS, 'SBS 6 4K') as number)
+    expect(rank(Country.NETHERLANDS, 'Ziggo Sport 8K') as number).toBeLessThan(rank(Country.NETHERLANDS, 'Ziggo Sport 2') as number)
+    expect(rank(Country.BELGIUM, 'Eén HD')).toBe(0)
+    expect(rank(Country.NETHERLANDS, 'Bar Fight TV')).toBeNull()
   })
 })
