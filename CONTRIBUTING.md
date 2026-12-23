@@ -105,6 +105,7 @@ they read a given provider.
    content let in.
 3. **Fix the rule** in `core/`:
    - a language code or word → `Language.kt`
+   - a country code or word for channels → `Country.kt`
    - a label format (`NL » Movies`) → `Tags` in `Text.kt`
    - a genre word (`Komödie`) → `Genre` in `Taxonomy.kt`
    - a streaming service → `Service` in `Taxonomy.kt`
@@ -117,15 +118,16 @@ they read a given provider.
 How languages are decided, so you know what to change:
 
 - **Each sync first measures the provider.** If at least 30% of its categories carry a language,
-  unlabelled categories count as the home language (films, series) or are left out (live TV). If it
-  hardly labels anything, everything is kept.
+  unlabelled films and series count as the viewer's first language, and a channel nothing is known of
+  goes under International. If it hardly labels anything, everything is kept.
 - **A category's label wins**, unless its name mentions another language: `┃NL┃ TURKS` is Turkish.
 - **When a category has no label, each title's own label decides** (`NL: Dune`, `DE: Dune`, and bare
   as `NL Dune` / `DE Dune` when the rest of the name has small letters, so `DE KAMPIOENEN` stays a title).
 - **`MULTI` is a label without a language**: stripped from the name, and such a listing only plays when
-  the title has no listing in the home language, whatever the quality of either.
-- **What stays:** the viewer's home language, English (switchable) and, for Dutch viewers, Flemish
-  (switchable). The rest is left out.
+  the title has no listing in the same language, whatever the quality of either.
+- **What stays:** films and series in the viewer's languages, the first in their list played first, and
+  the channels of the viewer's countries (all of them, or only sport). The rest is left out.
+- **"(Dub)" and "(Sub)"** are in the provider's own language, the one most of its categories name.
 
 ## 6. Adding a language or streaming service
 
@@ -137,6 +139,9 @@ How languages are decided, so you know what to change:
 - the TMDB locale (`de-DE`).
 
 Add a line to `followsHomeLanguage` in `CoreTest.kt`.
+
+**Country (TV channels):** add an entry to `Country` in `core/Country.kt` with its code, name, the codes
+providers use, words for it and its language. The Smart TV app has the same lists in `smarttv/src/core`.
 
 **Streaming service:** add an entry to `Service` in `core/Taxonomy.kt` (label, pattern, brand colour).
 

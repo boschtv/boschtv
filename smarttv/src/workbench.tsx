@@ -93,6 +93,8 @@ async function benchContainer(params: URLSearchParams): Promise<AppContainer> {
   // The login screen's own order: read the catalog first, and keep the login only when that worked.
   const src = saved.isConfigured ? saved : new Source(params.get('server') ?? DEMO_SERVER, params.get('user') ?? 'demo', params.get('pass') ?? 'demo')
   if (!saved.isConfigured || (await c.catalog.isEmpty())) {
+    // As the login's language step: the choices are there before the catalog is read with them.
+    await c.prefs.startFromDeviceLanguage()
     const result = await c.sync.sync(src)
     if (!result.isSuccess) throw new Error('The catalog of ' + src.host + ' could not be read: ' + String(result.error ?? ''))
     if (!saved.isConfigured) await c.prefs.saveSource(src)

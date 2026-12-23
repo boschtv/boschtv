@@ -88,15 +88,15 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 | Feature | Where | Port |
 | --- | --- | --- |
 | Copies of one film or series across categories are one tile; the key is the TMDB number ("m:t123", "s:t123") or else kind + folded name + year ("m:n:landman:2025") | Sync.kt: collect, Candidate | same |
-| Which copy is shown and played first is the lowest score: language (home 0, English 100), +50 for a listing that names no language (MULTI), +10 dubbed, +4 for 4K/Dolby/HEVC; so the viewer's language beats English whatever the quality, a language-labelled listing beats MULTI, undubbed beats dubbed, plain beats 4K | Sync.kt: listingScore | same |
-| Flemish and Dutch both count as the home language (0) but stay distinct exact languages | Sync.kt: Candidate.exact | same |
+| Which copy is shown and played first is the lowest score: place of its language in the viewer's list x 100 (first 0, second 100, ...), +50 for a listing that names no language (MULTI), +10 dubbed, +4 for 4K/Dolby/HEVC; so an earlier language beats a later one whatever the quality, a language-labelled listing beats MULTI, undubbed (or subtitled) beats dubbed, plain beats 4K | Sync.kt: listingScore | same |
+| Flemish and Dutch are one step in the viewer's list but stay distinct exact languages | Language.kt: spoken; Sync.kt: Listing | same |
 | Merged copies keep the best poster (the winner's, else any), plot and backdrop, the highest rating and the newest added time, and the union of genres, services and flags | Sync.kt: merge | same |
-| A film's other language copy (English next to Dutch) stays as an "en" version only when it is not dubbed and has no quality marker; otherwise it is a "copy" with a description like "en 4K" | Sync.kt: merge (alt) | same |
+| A film's copy in another of the viewer's languages stays as a version named by its language ("en", "fa") only when it is not dubbed and has no quality marker; a provider's own "(Dub)"/"(Sub)" copies are named "dub:fa"/"sub:fa"; otherwise it is a "copy" with a description like "en 4K" | Sync.kt: filmAlts | same |
 | A film's other quality copies are kept under their quality label (4K, Dolby Vision, HEVC) or "dub", one per label; extra copies with an already-used label are "copy" entries | Sync.kt: merge (alt) | same |
 | At most 4 "copy" entries per film; at most 12 other listings are collected per title | Sync.kt: MAX_COPIES, merge | same |
 | A film's sharper version (4K or Dolby Vision) from a listing made for exactly the language of the one that plays is marked "same": same subtitles, so it may play first; a MULTI listing or another language is never marked | Sync.kt: filmAlts | same |
 | A series' sharper listing (Dolby Vision first, then 4K) in exactly the same language is offered as a choice; the main listing must be language-labelled | Sync.kt: seriesAlts | same |
-| A series' other listings become "copy" entries described as "en", "multi", "other", with a quality appended ("en 4K"), or nothing when it is the same language elsewhere | Sync.kt: seriesAlts, copyDesc | same |
+| A series' other listings become "copy" entries described by their language ("en", "dub:fa"), "multi" or "other", with a quality appended ("en 4K"), or nothing when it is the same language elsewhere | Sync.kt: seriesAlts, copyDesc | same |
 | A title's version list is: the title's own file (labelled "original" for home language or "en"), then the choice versions; copies are listed after those in the player's full version list; a stream id seen twice is listed once | Catalog.kt: versions, allVersions | same |
 | "Sharper" versions of a film are only 4K/Dolby Vision files marked "same"; for a series the sharper listing choices | Catalog.kt: sharper | same |
 | One request per listing fetches the same episode in a series' other listings (for fallback and the version list) | Catalog.kt: episodeCopies | player: needs the same provider calls |
@@ -105,26 +105,28 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 ### Language rules (what is shown for which content language)
 | Feature | Where | Port |
 | --- | --- | --- |
-| The viewer picks a home language in Settings: Dutch, Flemish, English, German, French, Spanish, Italian, Portuguese, Polish, Turkish or Arabic; a new install starts on the TV's own language (Dutch on a Belgian TV is Flemish; anything unknown is English) | core/Language.kt: selectable, ofDevice | platform: TV locale (navigator.language) |
-| Language labels are recognised by code (NL, NED, DE, GER, FR, ES, IT, PL, TR, AR, BE, VL, UK, US...) and by words in names ("German Movies", "Nederlandse films", "Turkse series", "Bollywood") | core/Language.kt | same |
-| Many more languages are recognised only to be filtered out (Greek, Albanian, Romanian, Russian/Ukrainian, Nordic, Balkan, Central European, South Asian, Persian, East Asian, African); an unknown code of up to 3 letters between bars counts as another language | core/Language.kt; core/Text.kt: Tags.language | same |
-| For the viewer a language is: home, regional (Flemish for a Dutch viewer), English, or other; Flemish is home for a Flemish viewer and Dutch is home for them too | core/Taxonomy.kt: ContentPrefs.relate | same |
-| Three switches decide what else is kept: English for films and series (default on), Flemish titles/channels for Dutch viewers (default on), English live TV (default off); other languages are always dropped | core/Taxonomy.kt: ContentPrefs.wants; data/Prefs.kt | same |
+| The viewer keeps two ordered lists: languages for films and series, and countries for TV (each "All channels" or "Sport only"). A new install starts with the TV's own language and English, and the TV's own country and British sport (Dutch on a Belgian TV is Flemish; anything unknown is English) | core/Taxonomy.kt: ContentPrefs, start; core/Language.kt, core/Country.kt: ofDevice | platform: TV locale (navigator.language) |
+| The settings from before the lists carry over: the home language, then Flemish for a Dutch viewer who had it on, then English unless switched off; the countries of that language, and the UK for sport only (all English-speaking countries when English TV was on) | core/Taxonomy.kt: ContentPrefs.legacy | same |
+| Language labels are recognised by code (NL, NED, DE, GER, FR, ES, IT, PL, TR, AR, BE, VL, UK, US, IR, FA...) and by words in names ("German Movies", "Nederlandse films", "Turkse series", "Irani New Movies") | core/Language.kt | same |
+| About fifty languages can be chosen; a few names are too broad to be one language (Nordic, Asian, African) and are only recognised to keep them out; an unknown code of up to 3 letters between bars counts as another language | core/Language.kt: choices; core/Text.kt: Tags.language | same |
+| A language's rank is its place in the viewer's list, 0 for the first; Dutch always suits a Flemish viewer, Flemish suits a Dutch one only when it is in the list | core/Taxonomy.kt: ContentPrefs.rank | same |
+| What is in no list is left out | core/Taxonomy.kt: ContentPrefs.rank, tv | same |
 | A category with a language the viewer does not want is dropped entirely, with all its titles | core/Taxonomy.kt: Categories.classify | same |
 | A foreign language named in words inside a home-labelled category wins ("┃NL┃ TURKS NU TE ZIEN", "┃NL┃ BOLLYWOOD" are dropped) | core/Taxonomy.kt: Categories.classify | same |
 | A provider is judged once per sync: if at least 30 percent of its category names carry a language, it is a "labelling" provider and unlabelled categories are treated strictly; otherwise everything unlabelled is kept as home content | core/Taxonomy.kt: ProviderProfile.of | same |
-| For a labelling provider an unlabelled film/series category counts as home language; an unlabelled live group is dropped unless English live is on (then English) | core/Taxonomy.kt: Categories.classify | same |
+| An unlabelled film/series category counts as the viewer's first language | core/Taxonomy.kt: Categories.classify | same |
+| The provider's own language (the one most of its categories name) is what its "(Sub)" and "(Dub)" categories and titles are in: both play in it for who chose it; for others a dub is dropped and a subtitled title counts as unlabelled in their first language | core/Taxonomy.kt: ProviderProfile.base, Categories.use | same |
 | An unlabelled category's titles are decided one by one by their own label ("NL: Dune" kept, "DE Dune" dropped if German is not wanted) | Sync.kt: collect | same |
 | A MULTI-labelled title inside a Dutch category counts as not language-labelled (it carries every dub; its subtitles are a guess) | Sync.kt: collect | same |
-| Each title stores one language flag: 0 for home (or Flemish for a Dutch viewer), 1 for English only | Sync.kt: collect (lang) | same |
-| Home-language titles are listed before English ones in every row and grid (dutchFirst) except year order, AZ and Top order | Catalog.kt: TitleQuery.select | same |
+| Each title stores the rank of the language it plays in: 0 for the first in the list, 1 for the next | Sync.kt: collect (lang) | same |
+| Titles are listed by the rank of their language in every row and grid (dutchFirst) except year order, AZ and Top order | Catalog.kt: TitleQuery.select | same |
 | A title with a Dutch copy but also an English copy keeps the English copy as a version, since the Dutch one may be dubbed without another audio track | Sync.kt: merge | same |
-| Channel groups are ordered home language first, then regional ("Belgium · "), then English ("English · "), in provider order inside each | Sync.kt: syncChannels | same |
-| Belgian and English channel groups get a prefix on the group name ("Belgium · ", "English · ") | Sync.kt: syncChannels | same |
-| Channels in an unlabelled group are filtered by their own label ("DE: ZDF" dropped, "NL: NPO 1" kept) | Sync.kt: syncChannels | same |
+| A channel's country: its group's name ("Iran \| GEM", "┃NL┃ SPORT"), else its own label ("IR: GEM TV"), else the viewer's first country when the provider does not sort by country, else the Arab world for an Arab brand (beIN, MBC...), else International | core/Taxonomy.kt: Categories.countryOf; core/Country.kt | same |
+| Channels are kept for the viewer's countries only, in the order of the list; of a "Sport only" country just the sport channels. How many channels each country has is stored, so Settings can list the provider's countries first | Sync.kt: syncChannels; Prefs.kt: countryCounts | same |
+| Channels in an unlabelled group go by their own label ("DE: ZDF" is Germany's, "NL: NPO 1" the Netherlands') | core/Country.kt: ChannelLabel | same |
 | A channel keeps its position number inside its group (1,2,3 in provider order) and a catch-up flag; days of catch-up are limited to 0 to 30 | Sync.kt: syncChannels | same |
 | Channel copies of one station (HD, 4K, "ESPN" and "ESPN 1" sharing a guide id) belong to one family and show once | Sync.kt: syncChannels; core/ChannelCopies | same |
-| Descriptions are asked from TMDB in the home language's locale (nl-NL, nl-BE, en-US, de-DE, fr-FR, es-ES, it-IT, pt-PT, pl-PL, tr-TR, ar-AE); the region of that locale is the watch region | core/Language.kt: locale, region | same |
+| Descriptions are asked from TMDB in the locale of the viewer's first language (nl-NL, nl-BE, en-US, fa-IR...); the region of that locale is the watch region | core/Language.kt: locale, region | same |
 
 ### Genres, services and flags
 | Feature | Where | Port |
