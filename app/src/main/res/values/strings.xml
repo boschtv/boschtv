@@ -577,7 +577,7 @@
     <string name="version_dubbed_in">%1$s (dubbed)</string>
     <string name="version_subs_in">%1$s subtitles</string>
     <string name="subs_in_picture">%1$s · part of the picture</string>
-    <string name="subs_in_picture_stay">Cannot be turned off: there is no version without them</string>
+    <string name="subs_in_picture_stay">Cannot be turned off with this sound</string>
     <string name="subs_in_picture_only">%1$s subtitles stay on: there is no version without them in this language</string>
     <string name="lang_PERSIAN">Persian (Farsi)</string>
     <string name="lang_BALKAN">Serbian, Croatian, Bosnian</string>

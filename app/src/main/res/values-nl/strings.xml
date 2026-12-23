@@ -576,7 +576,7 @@
     <string name="version_dubbed_in">%1$s (nagesynchroniseerd)</string>
     <string name="version_subs_in">%1$s ondertiteld</string>
     <string name="subs_in_picture">%1$s · in het beeld</string>
-    <string name="subs_in_picture_stay">Kan niet uit: er is geen versie zonder</string>
+    <string name="subs_in_picture_stay">Kan niet uit bij dit geluid</string>
     <string name="subs_in_picture_only">%1$s blijft in beeld: er is in deze taal geen versie zonder ondertiteling</string>
     <string name="lang_PERSIAN">Perzisch (Farsi)</string>
     <string name="lang_BALKAN">Servisch, Kroatisch, Bosnisch</string>
