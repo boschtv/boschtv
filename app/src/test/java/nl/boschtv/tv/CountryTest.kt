@@ -74,10 +74,11 @@ class CountryTest {
         assertEquals(0, dub.lang); assertEquals(Language.PERSIAN, dub.language); assertEquals(Mark.DUB, dub.mark)
         assertEquals(Mark.SUB, Categories.classify("2026 Movies (Sub)", persian, profile).mark)
         assertNull(Categories.classify("Turkish Movies", persian, profile).lang)
-        // Of no use to someone who does not understand Persian; with subtitles the film is still in English.
+        // Of no use to someone who does not understand Persian: the subtitles cannot be switched off either.
         val dutch = ContentPrefs()
         assertNull(Categories.classify("2026 Movies (Dub)", dutch, profile).lang)
-        assertEquals(0, Categories.classify("2026 Movies (Sub)", dutch, profile).lang)
+        assertNull(Categories.classify("2026 Movies (Sub)", dutch, profile).lang)
+        assertEquals(0, Categories.classify("Popular Movies", dutch, profile).lang)
         assertNull(Categories.classify("Irani New Movies", dutch, profile).lang)
     }
 

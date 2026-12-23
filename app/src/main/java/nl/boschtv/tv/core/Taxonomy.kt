@@ -346,8 +346,9 @@ object Categories {
         val base = profile.base
         if (mark != null && base != null) prefs.rank(base)?.let { return Use(it, base, mark) }
         return when {
-            // Dubbed into a language the viewer does not follow: that is all there is to hear.
-            mark == Mark.DUB && base != null -> null
+            // Dubbed into a language the viewer does not follow: that is all there is to hear. Its subtitles are in
+            // the picture for good: only when the film itself is in a language they do follow.
+            mark != null && base != null && (mark == Mark.DUB || made == null) -> null
             made == null -> Use(0, null, null)
             else -> prefs.rank(made)?.let { Use(it, made, null) }
         }

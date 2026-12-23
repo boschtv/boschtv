@@ -465,8 +465,9 @@ export const Categories = {
     if (mark !== null && base !== null) {
       const r = prefs.rank(base)
       if (r !== null) return new Use(r, base, mark)
-      // Dubbed into a language the viewer does not follow: that is all there is to hear.
-      if (mark === Mark.DUB) return null
+      // Dubbed into a language the viewer does not follow: that is all there is to hear. Its subtitles are in
+      // the picture for good: only when the film itself is in a language they do follow.
+      if (mark === Mark.DUB || made === null) return null
     }
     if (made === null) return new Use(0, null, null)
     const r = prefs.rank(made)

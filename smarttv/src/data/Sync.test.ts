@@ -293,6 +293,20 @@ describe('SyncManager', () => {
     expect(Array.from(prefs.languageCounts.value).map(([l, n]) => l.name + n).sort()).toEqual(['PERSIAN3', 'TURKISH1'])
   })
 
+  it('leaves out copies with subtitles in the picture in a language the viewer does not follow', async () => {
+    const { db, sync, prefs } = await setup()
+    await prefs.saveContent(new ContentPrefs([Language.DUTCH, Language.ENGLISH], prefs.content.value.tv))
+    const none = { tmdb: '' }
+    provider({
+      vodCats: ['Irani New Movies', 'Irani Classic Movies', '2026 Movies (Sub)', '2026 Movies (Dub)', 'Popular Movies'].map((category_name, i) => ({ category_id: String(i + 1), category_name })),
+      vod: [film(1, 'Klute (1971)', '3', none), film(2, 'Kara (2020)', '3', none), film(3, 'Kara (2020)', '5', none), film(4, 'Hamilton (2020) ˢᵘᵇ', '5', none)],
+    })
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    expect(await db.catalog().titleCount()).toBe(1)
+    const kara = (await db.catalog().title('m:n:kara:2020'))!
+    expect([kara.sourceId, kara.alts]).toEqual([3, null])
+  })
+
   it('merges one film seen in several categories: the home language plays, English stays as a version', async () => {
     const { db, sync } = await setup()
     provider({

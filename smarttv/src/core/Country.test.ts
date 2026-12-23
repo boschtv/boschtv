@@ -70,10 +70,11 @@ describe('CountryTest', () => {
     expect([dub.lang, dub.language, dub.mark]).toEqual([0, Language.PERSIAN, Mark.DUB])
     expect(Categories.classify('2026 Movies (Sub)', persian, profile).mark).toBe(Mark.SUB)
     expect(Categories.classify('Turkish Movies', persian, profile).lang).toBeNull()
-    // Of no use to someone who does not understand Persian; with subtitles the film is still in English.
+    // Of no use to someone who does not understand Persian: the subtitles cannot be switched off either.
     const dutch = new ContentPrefs()
     expect(Categories.classify('2026 Movies (Dub)', dutch, profile).lang).toBeNull()
-    expect(Categories.classify('2026 Movies (Sub)', dutch, profile).lang).toBe(0)
+    expect(Categories.classify('2026 Movies (Sub)', dutch, profile).lang).toBeNull()
+    expect(Categories.classify('Popular Movies', dutch, profile).lang).toBe(0)
     expect(Categories.classify('Irani New Movies', dutch, profile).lang).toBeNull()
   })
 

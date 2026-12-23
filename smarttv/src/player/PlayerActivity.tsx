@@ -1996,6 +1996,7 @@ const Controls = memo(function Controls(q: {
   const text = useFlow(ui.text)
   const audio = useFlow(ui.audio)
   const versions = useFlow(ui.versions)
+  const searchOnline = useFlow(ui.searchOnline)
   const speed = useFlow(ui.speed)
   const speeds = p.player.capabilities.speeds
   return (
@@ -2032,7 +2033,8 @@ const Controls = memo(function Controls(q: {
             {next !== null && <NextButton ui={ui} onNext={p.onNext} focus={q.nextFocus} />}
             {/* A series: straight to its episode list (the page under the player). */}
             {episodes && <IconAction icon="List" label={t('episodes')} onClick={p.onClose} plain />}
-            {(text.length > 0 || audio.length > 1 || versions.length > 1) && (
+            {/* Also for a film that has nothing to choose itself: subtitles can be searched online. */}
+            {(text.length > 0 || audio.length > 1 || versions.length > 1 || searchOnline !== null) && (
               <IconAction
                 icon="Subtitles"
                 label={t(versions.length > 1 ? 'subs_audio_version' : 'subs_audio')}

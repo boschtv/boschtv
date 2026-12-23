@@ -186,6 +186,26 @@ test.describe('the film player', () => {
     expect(errors).toEqual([])
   })
 
+  test('a film with nothing to choose itself still offers subtitles online', async ({ page }) => {
+    test.setTimeout(90_000)
+    const errors: string[] = []
+    watch(page, errors)
+    await open(page, 'vod?restart=1')
+    await expect.poll(() => videoTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5)
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(250)
+    if ((await focusedLabel(page)) !== 'Start over') await page.keyboard.press('ArrowDown')
+    await expect.poll(() => focusedLabel(page)).toBe('Start over')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => focusedLabel(page)).toBe('Subtitles and audio')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-testid="vod-tracks"]')).toContainText('Subtitles')
+    await expect.poll(() => focusedText(page)).toContain('Search online')
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: SHOTS + '9-search-online.png' })
+    expect(errors).toEqual([])
+  })
+
   test('the series player: skip intro offered over the picture, OK skips it', async ({ page }) => {
     test.setTimeout(90_000)
     const errors: string[] = []

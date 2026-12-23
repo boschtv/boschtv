@@ -1338,7 +1338,8 @@ private fun VodScreen(
                         }
                         // A series: straight to its episode list (the page under the player).
                         if (ui.episodes) IconAction(Sym.List, stringResource(R.string.episodes), onClose, plain = true)
-                        if (ui.text.isNotEmpty() || ui.audio.size > 1 || ui.versions.size > 1) IconAction(Sym.Subtitles,
+                        // Also for a film that has nothing to choose itself: subtitles can be searched online.
+                        if (ui.text.isNotEmpty() || ui.audio.size > 1 || ui.versions.size > 1 || ui.searchOnline != null) IconAction(Sym.Subtitles,
                             stringResource(if (ui.versions.size > 1) R.string.subs_audio_version else R.string.subs_audio), { ui.tracksOpen = true }, plain = true)
                         // The speed itself is the button: "1×", "1.5×".
                         IconAction(Sym.PlayArrow, stringResource(R.string.speed), { ui.speedOpen = true }, plain = true, glyph = Playback.speedLabel(ui.speed))
