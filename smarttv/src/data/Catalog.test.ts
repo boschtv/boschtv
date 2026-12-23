@@ -151,6 +151,8 @@ describe('versions', () => {
     expect(bare().versions(t)).toEqual([new Version(10, 'mkv', 'original'), new Version(11, 'mp4', 'en'), new Version(12, null, '4K', SAME)])
     expect(bare().allVersions(t).map((v) => v.streamId)).toEqual([10, 11, 12, 13])
     expect(bare().versions(entity({ lang: 1 }))[0]?.label).toBe('en')
+    // Several languages in it: said beside its sound, not instead of it.
+    expect(bare().versions(entity({ alts: '10;;main;multi' }))[0]).toMatchObject({ label: 'original', desc: 'multi', sound: 'original' })
   })
 
   it('offers a film only the sharper versions marked same, best first', () => {

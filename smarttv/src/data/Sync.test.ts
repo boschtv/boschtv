@@ -41,8 +41,12 @@ describe('SharperVersionTest', () => {
     expect(filmAlts(main, [multi(2), multi(3, '4K'), multi(4, 'HEVC'), new Listing(5, Language.DUTCH, false, null)], 4)).toEqual([
       '2;;copy;multi', '3;;4K;multi', '4;;copy;multi HEVC', '5;;copy;',
     ])
-    // Beside a MULTI that plays there is nothing special about another one.
-    expect(filmAlts(multi(2), [multi(3, '4K')], 4)).toEqual(['3;;4K'])
+    // The one that plays says so too: with Dutch first it comes before an English listing.
+    expect(filmAlts(multi(2), [multi(3, '4K'), new Listing(4, Language.ENGLISH, true, null, null, 1), new Listing(5, Language.DUTCH, false, null)], 4)).toEqual([
+      '2;;main;multi', '3;;4K;multi', '4;;en', '5;;copy;',
+    ])
+    const playing = [new Version(2, null, 'original', 'multi'), new Version(6, null, '4K')]
+    expect([0, 1].map((i) => versionParts(playing, i))).toEqual([['multi', ''], ['', '4K']])
     const all = [new Version(1, null, 'original'), new Version(3, null, '4K', 'multi'), new Version(2, null, COPY, 'multi'), new Version(4, null, COPY, 'multi HEVC')]
     expect([1, 2, 3].map((i) => versionParts(all, i))).toEqual([['multi', '4K'], ['multi', ''], ['multi', 'HEVC']])
   })
@@ -116,7 +120,7 @@ describe('UserDataTest (listings)', () => {
     expect(seriesAlts(nl, [nlHevc], 4)).toEqual(['6;;copy;HEVC']) // HEVC is lighter, not sharper
     expect(seriesAlts(nl, [nl4k, new Listing(7, Language.DUTCH, true, 'Dolby Vision')], 4).slice().sort()).toEqual(['2;;4K', '7;;Dolby Vision'].sort())
     // Playing a MULTI listing (no Dutch one): no choice can be said to be the same language.
-    expect(seriesAlts(new Listing(9, Language.DUTCH, false, null), [new Listing(2, Language.DUTCH, false, '4K')], 4)).toEqual(['2;;copy;4K'])
+    expect(seriesAlts(new Listing(9, Language.DUTCH, false, null, null, 0, false, null, true), [new Listing(2, Language.DUTCH, false, '4K')], 4)).toEqual(['9;;main;multi', '2;;copy;4K'])
     // The one that plays is already 4K: nothing to step up to.
     expect(seriesAlts(nl4k, [nl], 4)).toEqual(['1;;copy;'])
     // A choice always fits, the copies fill up what is left.

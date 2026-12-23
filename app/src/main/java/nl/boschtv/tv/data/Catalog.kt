@@ -235,7 +235,9 @@ class Catalog(
 
     fun versions(t: TitleEntity): List<Version> = buildList {
         val main = alts(t).firstOrNull { it.label == MAIN }?.desc
-        add(Version(t.sourceId, t.container, main ?: if (t.lang == 0) "original" else "en"))
+        val sound = if (t.lang == 0) "original" else "en"
+        // Several languages in it says nothing about what is heard first.
+        add(if (main == "multi") Version(t.sourceId, t.container, sound, main) else Version(t.sourceId, t.container, main ?: sound))
         alts(t).filter { it.label != COPY && it.label != MAIN }.forEach(::add)
     }.distinctBy { it.streamId }   // a provider that lists the film in several categories under one id
 

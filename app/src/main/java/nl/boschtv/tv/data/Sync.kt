@@ -117,9 +117,12 @@ internal data class Listing(
     fun alike(o: Listing) = language == o.language && mark == o.mark
 }
 
-/** The line that says what the main listing itself is, when its place in the viewer's order does not. */
-private fun mainLine(main: Listing): List<String> =
-    if (main.mark != null || (main.lang > 0 && main.language != Language.ENGLISH)) listOf("${main.id};;$MAIN;${main.token}") else emptyList()
+/** The line that says what the main listing itself is, when its place in the viewer's order does not: "fa", "sub:fa", "multi". */
+private fun mainLine(main: Listing): List<String> = when {
+    main.mark != null || (main.lang > 0 && main.language != Language.ENGLISH) -> main.token
+    main.multi -> "multi"
+    else -> null
+}?.let { listOf("${main.id};;$MAIN;$it") } ?: emptyList()
 
 /**
  * The alts lines of a series: a listing in exactly the same language that is sharper ("4K", "Dolby Vision")
@@ -157,8 +160,8 @@ internal fun filmAlts(main: Listing, others: List<Listing>, max: Int): List<Stri
             c.dubbed -> "dub"
             else -> null
         }
-        // Several languages in one file, as the provider says itself: named like that, next to one that is not.
-        val multi = label == null && c.multi && !main.multi
+        // Several languages in one file, as the provider says itself: named like that.
+        val multi = label == null && c.multi
         val file = "${c.id};${c.container.orEmpty()}"
         // A film in another language is a choice in its plain form; its other qualities are copies of it.
         val choice = if (label == null) c.quality?.takeIf { !multi || it in SHARPER } else label.takeIf { it == "dub" || (c.quality == null && !c.dubbed) }
@@ -179,7 +182,7 @@ internal val SHARPER = listOf("Dolby Vision", "4K")
 /** What a copy is next to the listing that plays: its language when another ("en", "dub:fa", "multi"), its quality. */
 internal fun copyDesc(l: Listing, main: Listing): String = listOfNotNull(
     when {
-        l.multi -> if (main.multi) null else "multi"
+        l.multi -> "multi"
         // The provider does not say what it is, and nor do we.
         !l.labelled -> if (main.labelled) "other" else null
         l.alike(main) && main.labelled -> null

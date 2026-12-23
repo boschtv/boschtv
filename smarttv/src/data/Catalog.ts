@@ -343,7 +343,9 @@ export class Catalog {
   versions(t: TitleEntity): Version[] {
     const alts = this.alts(t)
     const main = alts.filter((it) => it.label === MAIN)[0]?.desc ?? null
-    const list = [new Version(t.sourceId, t.container, main ?? (t.lang === 0 ? 'original' : 'en'))]
+    const sound = t.lang === 0 ? 'original' : 'en'
+    // Several languages in it says nothing about what is heard first.
+    const list = [main === 'multi' ? new Version(t.sourceId, t.container, sound, main) : new Version(t.sourceId, t.container, main ?? sound)]
     alts.filter((it) => it.label !== COPY && it.label !== MAIN).forEach((it) => list.push(it))
     // a provider that lists the film in several categories under one id
     return distinctBy(list, (it) => it.streamId)

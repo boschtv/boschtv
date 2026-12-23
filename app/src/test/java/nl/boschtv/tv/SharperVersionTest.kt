@@ -37,8 +37,11 @@ class SharperVersionTest {
         val multi = Listing(2, Language.DUTCH, false, null, multi = true)
         assertEquals(listOf("2;;copy;multi", "3;;4K;multi", "4;;copy;multi HEVC", "5;;copy;"),
             filmAlts(main, listOf(multi, multi.copy(id = 3, quality = "4K"), multi.copy(id = 4, quality = "HEVC"), Listing(5, Language.DUTCH, false, null)), 4))
-        // Beside a MULTI that plays there is nothing special about another one.
-        assertEquals(listOf("3;;4K"), filmAlts(multi, listOf(multi.copy(id = 3, quality = "4K")), 4))
+        // The one that plays says so too: with Dutch first it comes before an English listing.
+        assertEquals(listOf("2;;main;multi", "3;;4K;multi", "4;;en", "5;;copy;"),
+            filmAlts(multi, listOf(multi.copy(id = 3, quality = "4K"), Listing(4, Language.ENGLISH, true, null, lang = 1), Listing(5, Language.DUTCH, false, null)), 4))
+        val playing = listOf(Version(2, null, "original", "multi"), Version(6, null, "4K"))
+        assertEquals(listOf("multi" to "", "" to "4K"), listOf(0, 1).map { versionParts(playing, it) })
         val all = listOf(Version(1, null, "original"), Version(3, null, "4K", "multi"), Version(2, null, COPY, "multi"), Version(4, null, COPY, "multi HEVC"))
         assertEquals(listOf("multi" to "4K", "multi" to "", "multi" to "HEVC"), listOf(1, 2, 3).map { versionParts(all, it) })
     }

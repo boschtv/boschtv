@@ -175,9 +175,10 @@ export class Listing {
   }
 }
 
-/** The line that says what the main listing itself is, when its place in the viewer's order does not. */
+/** The line that says what the main listing itself is, when its place in the viewer's order does not: "fa", "sub:fa", "multi". */
 function mainLine(main: Listing): string[] {
-  return main.mark !== null || (main.lang > 0 && main.language !== Language.ENGLISH) ? [`${main.id};;${MAIN};${main.token}`] : []
+  const what = main.mark !== null || (main.lang > 0 && main.language !== Language.ENGLISH) ? main.token : main.multi ? 'multi' : null
+  return what !== null ? [`${main.id};;${MAIN};${what}`] : []
 }
 
 /** The qualities sharper than a plain listing, best first. */
@@ -222,8 +223,8 @@ export function filmAlts(main: Listing, others: readonly Listing[], max: number)
     // Beside a copy with the provider's own sound or subtitles: the film as it was made.
     else if (c.mark === null && main.mark !== null) label = 'original'
     else if (c.dubbed) label = 'dub'
-    // Several languages in one file, as the provider says itself: named like that, next to one that is not.
-    const multi = label === null && c.multi && !main.multi
+    // Several languages in one file, as the provider says itself: named like that.
+    const multi = label === null && c.multi
     const file = `${c.id};${c.container ?? ''}`
     // A film in another language is a choice in its plain form; its other qualities are copies of it.
     const choice = label === null ? (!multi || (c.quality !== null && SHARPER.indexOf(c.quality) >= 0) ? c.quality : null) : label === 'dub' || (c.quality === null && !c.dubbed) ? label : null
@@ -241,7 +242,7 @@ export function filmAlts(main: Listing, others: readonly Listing[], max: number)
 /** What a copy is next to the listing that plays: its language when another ("en", "dub:fa", "multi"), its quality. */
 export function copyDesc(l: Listing, main: Listing): string {
   let what: string | null
-  if (l.multi) what = main.multi ? null : 'multi'
+  if (l.multi) what = 'multi'
   // The provider does not say what it is, and nor do we.
   else if (!l.labelled) what = main.labelled ? 'other' : null
   else if (l.alike(main) && main.labelled) what = null

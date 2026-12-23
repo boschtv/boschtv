@@ -150,6 +150,9 @@ describe('names', () => {
     // Several languages, twice.
     const multi = [{ label: 'nl' }, { label: 'copy', desc: 'multi' }, { label: '4K', desc: 'multi' }]
     expect(versionNames(multi, [0, 1, 2], (i) => (i === 1 ? hevc : null))).toEqual(['Regular', 'Several languages \u00b7 1080p', 'Several languages \u00b7 4K'])
+    // Also the title's own copy, and it counts as one when another is English.
+    const first = [{ label: 'original', desc: 'multi' }, { label: 'en' }, { label: '4K', desc: 'multi' }]
+    expect(versionNames(first, [0, 1, 2], (i) => (i < 2 ? hevc : null))).toEqual(['Several languages \u00b7 1080p', 'English \u00b7 1080p', 'Several languages \u00b7 4K'])
     // The provider is still being asked: no name that changes a moment later.
     expect(versionNames(all, [0, 1, 2], (i) => (i === 0 ? files[0]! : null), (i) => i > 0)).toEqual(['1080p', '4K', t('loading')])
     // What the file is, is said, also when there is nothing to tell apart.

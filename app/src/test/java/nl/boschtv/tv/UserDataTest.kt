@@ -52,7 +52,7 @@ class UserDataTest {
         assertEquals(listOf("6;;copy;HEVC"), seriesAlts(nl, listOf(nlHevc), 4))   // HEVC is lighter, not sharper
         assertEquals(listOf("2;;4K", "7;;Dolby Vision").sorted(), seriesAlts(nl, listOf(nl4k, Listing(7, Language.DUTCH, true, "Dolby Vision")), 4).sorted())
         // Playing a MULTI listing (no Dutch one): no choice can be said to be the same language.
-        assertEquals(listOf("2;;copy;4K"), seriesAlts(multi4k.copy(id = 9, quality = null), listOf(nl4k.copy(labelled = false)), 4))
+        assertEquals(listOf("9;;main;multi", "2;;copy;4K"), seriesAlts(multi4k.copy(id = 9, quality = null), listOf(nl4k.copy(labelled = false)), 4))
         // The one that plays is already 4K: nothing to step up to.
         assertEquals(listOf("1;;copy;"), seriesAlts(nl4k, listOf(nl), 4))
         // A choice always fits, the copies fill up what is left.
