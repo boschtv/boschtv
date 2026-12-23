@@ -81,7 +81,7 @@
     <string name="version_original_in">%1$s (original)</string>
     <string name="version_other">Autre version</string>
     <string name="version_multi">Plusieurs langues</string>
-    <string name="version_copy">Copie %1$d</string>
+    <string name="version_copy">Autre copie</string>
     <string name="settings_changed">Modifié. Le catalogue est en cours de reconstruction.</string>
     <string name="subscription">Abonnement</string>
     <string name="server">Serveur</string>
@@ -373,7 +373,7 @@
     <string name="no_subtitles">Pas de sous-titres à activer : beaucoup de chaînes les incrustent dans l\'image</string>
     <string name="today">Aujourd\'hui</string>
     <string name="ok_options">OK  rappel, enregistrer ou suivre</string>
-    <string name="sound">Son</string>
+    <string name="sound">Audio</string>
     <string name="picture_size">Format d\'image</string>
     <string name="remove_favorite">Retirer des favoris</string>
     <string name="add_favorite">Ajouter aux favoris</string>
@@ -425,7 +425,7 @@
     <string name="cat_news">Infos</string>
     <string name="cat_music">Musique</string>
     <string name="cat_events">Événements</string>
-    <string name="sound_original">Son original</string>
+    <string name="sound_original">Audio d\'origine</string>
     <string name="films_comedy">Comédies</string>
     <string name="films_action">Films d\'action</string>
     <string name="films_drama">Drames</string>
@@ -575,8 +575,8 @@
     <string name="version_audio">Audio : %1$s</string>
     <string name="version_dubbed_in">%1$s (doublé)</string>
     <string name="version_subs_in">%1$s : sous-titres</string>
-    <string name="subs_in_picture">%1$s · dans l\'image</string>
-    <string name="subs_in_picture_stay">Impossible à désactiver avec ce son</string>
+    <string name="subs_in_picture">%1$s (incrustés)</string>
+    <string name="subs_in_picture_stay">Impossible à désactiver avec cet audio</string>
     <string name="subs_in_picture_only">%1$s reste dans l\'image : aucune version sans sous-titres dans cette langue</string>
     <string name="lang_PERSIAN">Persan (farsi)</string>
     <string name="lang_BALKAN">Serbe, croate, bosnien</string>

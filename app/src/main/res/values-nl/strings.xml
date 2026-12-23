@@ -81,7 +81,7 @@
     <string name="version_original_in">%1$s (origineel)</string>
     <string name="version_other">Andere versie</string>
     <string name="version_multi">Meerdere talen</string>
-    <string name="version_copy">Kopie %1$d</string>
+    <string name="version_copy">Andere kopie</string>
     <string name="settings_changed">Aangepast. De catalogus wordt opnieuw opgebouwd.</string>
     <string name="subscription">Abonnement</string>
     <string name="server">Server</string>
@@ -373,7 +373,7 @@
     <string name="no_subtitles">Geen ondertiteling om aan te zetten: veel zenders tonen die in het beeld zelf</string>
     <string name="today">Vandaag</string>
     <string name="ok_options">OK  herinneren, bewaren of volgen</string>
-    <string name="sound">Geluid</string>
+    <string name="sound">Audio</string>
     <string name="picture_size">Beeldformaat</string>
     <string name="remove_favorite">Verwijderen uit favorieten</string>
     <string name="add_favorite">Toevoegen aan favorieten</string>
@@ -425,7 +425,7 @@
     <string name="cat_news">Nieuws</string>
     <string name="cat_music">Muziek</string>
     <string name="cat_events">Evenementen</string>
-    <string name="sound_original">Origineel geluid</string>
+    <string name="sound_original">Originele audio</string>
     <string name="films_comedy">Komedies</string>
     <string name="films_action">Actiefilms</string>
     <string name="films_drama">Drama</string>
@@ -564,7 +564,7 @@
     <string name="sub_hearing">voor doven en slechthorenden</string>
     <string name="online_failed">Downloaden mislukt. Probeer een andere.</string>
     <string name="languages_title">Films en series</string>
-    <string name="languages_hint">Je eerste taal komt eerst, ook voor ondertiteling. De volgende vullen aan wat er niet in is. Het geluid blijft zoals het gemaakt is.</string>
+    <string name="languages_hint">Je eerste taal komt eerst, ook voor ondertiteling. De volgende vullen aan wat er niet in is. De audio blijft origineel.</string>
     <string name="countries_title">Tv-zenders</string>
     <string name="countries_hint">Live tv heeft een rij per land, in deze volgorde. Alleen sport: enkel de sportzenders.</string>
     <string name="sport_only">Alleen sport</string>
@@ -575,8 +575,8 @@
     <string name="version_audio">%1$s gesproken</string>
     <string name="version_dubbed_in">%1$s (nagesynchroniseerd)</string>
     <string name="version_subs_in">%1$s ondertiteld</string>
-    <string name="subs_in_picture">%1$s · in het beeld</string>
-    <string name="subs_in_picture_stay">Kan niet uit bij dit geluid</string>
+    <string name="subs_in_picture">%1$s (ingebrand)</string>
+    <string name="subs_in_picture_stay">Kan niet uit bij deze audio</string>
     <string name="subs_in_picture_only">%1$s blijft in beeld: er is in deze taal geen versie zonder ondertiteling</string>
     <string name="lang_PERSIAN">Perzisch (Farsi)</string>
     <string name="lang_BALKAN">Servisch, Kroatisch, Bosnisch</string>

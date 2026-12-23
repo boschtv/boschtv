@@ -81,7 +81,7 @@
     <string name="version_original_in">%1$s (original)</string>
     <string name="version_other">Otra versión</string>
     <string name="version_multi">Varios idiomas</string>
-    <string name="version_copy">Copia %1$d</string>
+    <string name="version_copy">Otra copia</string>
     <string name="settings_changed">Cambiado. Se está reconstruyendo el catálogo.</string>
     <string name="subscription">Suscripción</string>
     <string name="server">Servidor</string>
@@ -373,7 +373,7 @@
     <string name="no_subtitles">No hay subtítulos que activar: muchos canales los muestran en la propia imagen</string>
     <string name="today">Hoy</string>
     <string name="ok_options">OK  recordar, guardar o seguir</string>
-    <string name="sound">Sonido</string>
+    <string name="sound">Audio</string>
     <string name="picture_size">Tamaño de imagen</string>
     <string name="remove_favorite">Quitar de favoritos</string>
     <string name="add_favorite">Añadir a favoritos</string>
@@ -425,7 +425,7 @@
     <string name="cat_news">Noticias</string>
     <string name="cat_music">Música</string>
     <string name="cat_events">Eventos</string>
-    <string name="sound_original">Sonido original</string>
+    <string name="sound_original">Audio original</string>
     <string name="films_comedy">Comedias</string>
     <string name="films_action">Acción</string>
     <string name="films_drama">Drama</string>
@@ -575,7 +575,7 @@
     <string name="version_audio">Audio: %1$s</string>
     <string name="version_dubbed_in">%1$s (doblado)</string>
     <string name="version_subs_in">%1$s: subtítulos</string>
-    <string name="subs_in_picture">%1$s · en la imagen</string>
+    <string name="subs_in_picture">%1$s (incrustados)</string>
     <string name="subs_in_picture_stay">No se pueden quitar con este audio</string>
     <string name="subs_in_picture_only">%1$s sigue en la imagen: no hay versión sin subtítulos en este idioma</string>
     <string name="lang_PERSIAN">Persa (farsi)</string>

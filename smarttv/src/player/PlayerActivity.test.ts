@@ -401,7 +401,7 @@ describe('versions', () => {
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
     expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
     expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Regular', true]])
-    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', false], ['Persian \u00b7 part of the picture', true]])
+    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', false], ['Persian (burned in)', true]])
     // A file that does not say what is spoken: the same line.
     read(engine, [], [track('audio', 'a0', { selected: true })])
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
@@ -413,12 +413,33 @@ describe('versions', () => {
     await vi.advanceTimersByTimeAsync(SETTLE_MS + 1)
     expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
-    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', true], ['Persian \u00b7 part of the picture', false]])
+    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', true], ['Persian (burned in)', false]])
     a.ui.otherAudio.value[0]!.select()
     await vi.advanceTimersByTimeAsync(1)
     read(engine, [], [track('audio', 'a0', { selected: true })])
     expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
     expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English (original)'])
+  })
+
+  it('a copy the provider says nothing about sounds like the film, and the copies go by their size', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'copy', ''), new Version(1002, 'mkv', 'dub:fa')]
+    const a = await open({ key: film.key, stream: 1001 })
+    const size = (width: number, height: number) => (engine.flows.videoFormat.value = { width, height, frameRate: 0, codec: null, bitrate: 0 })
+    const silent = () => read(engine, [], [track('audio', 'a0', { selected: true })])
+    const names = () => a.ui.versions.value.map((it) => [it.label, it.selected])
+    silent()
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Original'])
+    expect(names()).toEqual([['Regular', false], ['Other copy', true]])
+    // The size is known a moment after the tracks.
+    size(1280, 720)
+    expect(names()).toEqual([['Regular', false], ['720p', true]])
+    a.ui.versions.value[0]!.select()
+    // Chosen, not read yet: the size of the file before is not its own.
+    expect(names()).toEqual([['Regular', true], ['720p', false]])
+    await vi.advanceTimersByTimeAsync(1)
+    silent()
+    size(1920, 800)
+    expect(names()).toEqual([['1080p', true], ['720p', false]])
   })
 
   /** The film as many are listed: Persian subtitles in the picture, and a dub. */
@@ -432,7 +453,7 @@ describe('versions', () => {
     return a
   }
   const lines = (a: PlayerActivity): unknown[] => a.ui.text.value.map((it) => [it.label, it.selected])
-  const persian = 'Persian \u00b7 part of the picture'
+  const persian = 'Persian (burned in)'
 
   it('subtitles in the picture go off by playing the dub in its original sound', async () => {
     const a = await subtitled()

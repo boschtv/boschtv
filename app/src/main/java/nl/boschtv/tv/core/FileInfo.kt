@@ -16,10 +16,12 @@ data class FileInfo(val width: Int, val height: Int, val codec: String?, val hdr
         else -> null
     }
 
+    /** "4.5 Mbps", or null when unknown. */
+    val rate: String? get() = kbps.takeIf { it in 100..200_000 }?.let { "%.1f Mbps".format(java.util.Locale.ROOT, it / 1000.0) }
+
     /** "1080p · HEVC · HDR · 4.5 Mbps", leaving out what is unknown. */
     fun describe(): String = listOfNotNull(
-        resolution, codec, hdr,
-        kbps.takeIf { it in 100..200_000 }?.let { "%.1f Mbps".format(java.util.Locale.ROOT, it / 1000.0) },
+        resolution, codec, hdr, rate,
     ).joinToString(" · ")
 
     companion object {

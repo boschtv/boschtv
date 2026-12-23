@@ -250,7 +250,7 @@ test.describe('the film player', () => {
     }
     await expect.poll(() => videoTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5)
     await openPanel()
-    await expect(panel).toContainText('Persian \u00b7 part of the picture')
+    await expect(panel).toContainText('Persian (burned in)')
     await page.screenshot({ path: SHOTS + '12-subtitles-in-the-picture.png' })
     for (let i = 0; i < 6 && (await focusedText(page)) !== 'Off'; i++) await page.keyboard.press('ArrowDown')
     await expect.poll(() => focusedText(page)).toBe('Off')
@@ -260,7 +260,7 @@ test.describe('the film player', () => {
     await page.waitForTimeout(3_000)
     await openPanel()
     await expect(panel).toContainText('English (original)')
-    await expect(panel).toContainText('Cannot be turned off')
+    await expect(panel).toContainText("Can't be turned off with this audio")
     await page.screenshot({ path: SHOTS + '13-no-version-without.png' })
     expect(errors).toEqual([])
   })

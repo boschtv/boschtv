@@ -406,6 +406,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       // Some engines know the picture's size only after they listed the tracks: a file counts as read from then.
       player.videoFormat.subscribe((f) => {
         if (f !== null && player.tracks.value.video.length === 0) this.onTracksChanged(player.tracks.value)
+        // The versions are named by their size.
+        else if (f !== null && f.width > 0 && this.inFile !== null && this.played.get(this.inFile)?.resolution !== fileInfoOf(f, 0).resolution) this.showVersions()
       }),
       player.renderedFirstFrame.collect(() => {
         this.awaitingFrame = false
@@ -703,6 +705,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    * a series ([fileFor]: the episode it was asked for). Asked from the provider once the list is shown.
    */
   private readonly files = new Map<number, FileInfo>()
+  /** The versions that played, as the player saw them: right, where the provider's word may be missing or off. */
+  private readonly played = new Map<number, FileInfo>()
+  /** The version in the player: a newly chosen one only counts once its own file is started. */
+  private inFile: number | null = null
   private fileFor: string | null = null
   private filesJob: Scope | null = null
 
@@ -712,6 +718,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (forWhat === null || forWhat === this.fileFor) return
     this.fileFor = forWhat
     this.files.clear()
+    this.played.clear()
     this.filesJob?.cancel()
     const c = this.c
     this.filesJob = this.lifecycleScope.launch(async (s) => {
@@ -805,19 +812,20 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const spoken = (own ? track : this.wantAudio) ?? (at < 0 ? null : spokenIn(soundOf(all, at))) ?? this.original
     const picture = pictureSubs(all, at, split.versions, spoken, seenSounds, texts, shows)
     this.picture = picture
-    const names = new Map(versionNames(all, picture.alike).map((n, i) => [picture.alike[i]!, n] as const))
-    // Copies without subtitles in the picture may have some of their own.
-    const clean = picture.without.filter((i) => split.versions.indexOf(i) >= 0)
-    versionNames(all, clean).forEach((n, i) => names.set(clean[i]!, n))
-    // The playing one as the player sees it; the others as the provider says.
+    // The ones that played as the player saw them; the others as the provider says.
     const playing = this.playingListing(ti)
     const vf = this.player.videoFormat.value
-    const seen = vf !== null && vf.width > 0 ? vf : null
-    const lines = all.map((v, i) => {
-      const id = v.streamId
-      const f = id === playing && seen !== null ? fileInfoOf(seen, this.files.get(id)?.kbps ?? 0) : this.files.get(id)
-      return this.fileLine(names.get(i) ?? '', f)
-    })
+    if (own && this.inFile === playing && vf !== null && vf.width > 0) this.played.set(playing, fileInfoOf(vf, 0))
+    const file = (i: number): FileInfo | null => {
+      const said = this.files.get(all[i]!.streamId) ?? null
+      const seen = this.played.get(all[i]!.streamId)
+      return seen === undefined ? said : new FileInfo(seen.width, seen.height, seen.codec, seen.hdr, said?.kbps ?? 0)
+    }
+    const names = new Map(versionNames(all, picture.alike, file).map((n, i) => [picture.alike[i]!, n] as const))
+    // Copies without subtitles in the picture may have some of their own.
+    const clean = picture.without.filter((i) => split.versions.indexOf(i) >= 0)
+    versionNames(all, clean, file).forEach((n, i) => names.set(clean[i]!, n))
+    const lines = all.map((_, i) => this.fileLine(names.get(i) ?? '', file(i)))
     this.choices =
       ti.kind === KIND_MOVIE
         ? all.map(
@@ -1549,6 +1557,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.dropOnline()
     ui.onlineResults.value = null
     this.inPlayer = this.episode
+    this.inFile = this.title === null ? null : this.playingListing(this.title)
     const player = this.player
     player.setMediaItem({ ...Playback.item(url, ui.title.value, ui.subtitle.value), startPositionMs: Math.max(positionMs, 0) })
     player.prepare()
@@ -1752,7 +1761,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const dub = SubtitleCheck.norm(dubbedIn(heard))
     const isDub = (info: TrackInfo, only: boolean): boolean => dub !== null && (only || (SubtitleCheck.norm(info.language) ?? (info.name === null ? dub : null)) === dub)
     const said = spokenIn(heard)
-    const unnamed = (info: TrackInfo, only: boolean): boolean => (heard === 'original' || said !== null) && only && info.language === null && info.name === null
+    const unnamed = (info: TrackInfo, only: boolean): boolean => only && info.language === null && info.name === null
     // "English (original)": the sound it was made with, not someone talking about it or describing it.
     const original = this.original
     const isOriginal = (info: TrackInfo): boolean => original !== null && SubtitleCheck.norm(info.language) === original && !info.hearingImpaired && !TrackList.spokenOver(info.name)

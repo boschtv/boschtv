@@ -232,11 +232,15 @@ export class Version {
   }
 }
 
-/** What is heard in the [playing] version; a sharper file in exactly the language of the title's own one sounds like that. */
+/**
+ * What is heard in the [playing] version. A sharper file in exactly the language of the title's own one sounds like
+ * that, and so does a copy that is the same one elsewhere (see [Version.desc]).
+ */
 export function soundOf(all: readonly Version[], playing: number): string | null {
   const v = all[playing]
   if (v === undefined) return null
-  return v.sound ?? (SHARPER.indexOf(v.label) >= 0 && v.desc === SAME ? (all[0] as Version).sound : null)
+  const same = v.label === COPY ? (v.desc ?? '') === '' || SHARPER.indexOf(v.desc ?? '') >= 0 : SHARPER.indexOf(v.label) >= 0 && v.desc === SAME
+  return v.sound ?? (same ? (all[0] as Version).sound : null)
 }
 
 /** The language a dubbed version is spoken in ("fa"), or null when [sound] is no dub. A plain "dub" is a Dutch one. */

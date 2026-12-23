@@ -82,7 +82,7 @@
     <string name="version_original_in">%1$s (original)</string>
     <string name="version_other">Other version</string>
     <string name="version_multi">Several languages</string>
-    <string name="version_copy">Copy %1$d</string>
+    <string name="version_copy">Other copy</string>
     <string name="settings_changed">Changed. The catalog is being rebuilt.</string>
     <string name="subscription">Subscription</string>
     <string name="server">Server</string>
@@ -374,7 +374,7 @@
     <string name="no_subtitles">No subtitles to switch on: many channels show them in the picture itself</string>
     <string name="today">Today</string>
     <string name="ok_options">OK  remind, save or follow</string>
-    <string name="sound">Sound</string>
+    <string name="sound">Audio</string>
     <string name="picture_size">Picture size</string>
     <string name="remove_favorite">Remove from favorites</string>
     <string name="add_favorite">Add to favorites</string>
@@ -426,7 +426,7 @@
     <string name="cat_news">News</string>
     <string name="cat_music">Music</string>
     <string name="cat_events">Events</string>
-    <string name="sound_original">Original sound</string>
+    <string name="sound_original">Original audio</string>
     <string name="films_comedy">Comedy films</string>
     <string name="films_action">Action films</string>
     <string name="films_drama">Drama</string>
@@ -565,7 +565,7 @@
     <string name="sub_hearing">for the hard of hearing</string>
     <string name="online_failed">Downloading failed. Try another one.</string>
     <string name="languages_title">Movies and series</string>
-    <string name="languages_hint">Your first language comes first, for subtitles too. The next ones add what does not exist in it. The sound stays as it was made.</string>
+    <string name="languages_hint">Your first language comes first, for subtitles too. The next ones add what does not exist in it. The audio stays original.</string>
     <string name="countries_title">TV channels</string>
     <string name="countries_hint">Live TV has a row for each country, in this order. Sport only: just its sport channels.</string>
     <string name="sport_only">Sport only</string>
@@ -576,8 +576,8 @@
     <string name="version_audio">%1$s audio</string>
     <string name="version_dubbed_in">%1$s (dubbed)</string>
     <string name="version_subs_in">%1$s subtitles</string>
-    <string name="subs_in_picture">%1$s · part of the picture</string>
-    <string name="subs_in_picture_stay">Cannot be turned off with this sound</string>
+    <string name="subs_in_picture">%1$s (burned in)</string>
+    <string name="subs_in_picture_stay">Can\'t be turned off with this audio</string>
     <string name="subs_in_picture_only">%1$s subtitles stay on: there is no version without them in this language</string>
     <string name="lang_PERSIAN">Persian (Farsi)</string>
     <string name="lang_BALKAN">Serbian, Croatian, Bosnian</string>
