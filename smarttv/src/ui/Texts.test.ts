@@ -138,12 +138,13 @@ describe('names', () => {
     expect(versionNames(all, [0, 1, 2, 3, 4, 5])).toEqual(['Regular', '4K', 'Copy 2', 'Copy 3', 'Dolby Vision', 'Dolby Vision 2'])
     // Beside one with several languages, the others say theirs.
     expect(versionNames(all, [0, 4, 6])).toEqual(['Regular', 'English \u00b7 Dolby Vision', 'Several languages'])
-    // The sound stands under Audio already: a dub is not named again, subtitles in the picture are.
+    // The sound stands under Audio already: a dub is not named again. Subtitles in the picture only when they differ.
     const persian = [{ label: 'sub:fa' }, { label: 'dub:fa' }, { label: 'copy', desc: 'dub:fa 4K' }, { label: 'original' }, { label: '4K', desc: 'same' }, { label: '4K' }]
     expect(versionNames(persian, [1, 2])).toEqual(['Regular', '4K'])
     expect(versionNames(persian, [0, 3, 4, 5])).toEqual([versionLabel('sub:fa'), 'Regular', `${versionLabel('sub:fa')} \u00b7 4K`, '4K'])
     // An English film: the copy with subtitles in the picture beside the plain English one.
-    expect(versionNames([{ label: 'sub:fa' }, { label: 'en' }], [0, 1])).toEqual(['Persian subtitles in the picture', 'Regular'])
+    expect(versionNames([{ label: 'sub:fa' }, { label: 'en' }], [0, 1])).toEqual(['Persian subtitles', 'Regular'])
+    expect(versionNames(persian, [0, 4])).toEqual(['Regular', '4K'])
   })
 })
 

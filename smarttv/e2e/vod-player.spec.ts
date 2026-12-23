@@ -231,6 +231,40 @@ test.describe('the film player', () => {
     expect(errors).toEqual([])
   })
 
+  test('subtitles in the picture stand under Subtitles, and Off says so when there is no version without them', async ({ page }) => {
+    test.setTimeout(120_000)
+    const errors: string[] = []
+    watch(page, errors)
+    await open(page, 'vod?restart=1&dub=1&made=en')
+    const panel = page.locator('[data-testid="vod-tracks"]')
+    const openPanel = async () => {
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(250)
+      if ((await focusedLabel(page)) !== 'Start over') await page.keyboard.press('ArrowDown')
+      await expect.poll(() => focusedLabel(page)).toBe('Start over')
+      await page.keyboard.press('ArrowRight')
+      await expect.poll(() => focusedLabel(page)).toContain('Subtitles')
+      await page.keyboard.press('Enter')
+      await expect(panel).toBeVisible()
+      await page.waitForTimeout(400)
+    }
+    await expect.poll(() => videoTime(page), { timeout: 30_000 }).toBeGreaterThan(0.5)
+    await openPanel()
+    await expect(panel).toContainText('Persian \u00b7 part of the picture')
+    await page.screenshot({ path: SHOTS + '12-subtitles-in-the-picture.png' })
+    for (let i = 0; i < 6 && (await focusedText(page)) !== 'Off'; i++) await page.keyboard.press('ArrowDown')
+    await expect.poll(() => focusedText(page)).toBe('Off')
+    await page.keyboard.press('Enter')
+    // Neither dub has the original sound: back to where it was, and the line says it stays.
+    await expect(page.locator('[data-testid="vod-player"]')).toContainText('Persian subtitles stay on', { timeout: 40_000 })
+    await page.waitForTimeout(3_000)
+    await openPanel()
+    await expect(panel).toContainText('English (original)')
+    await expect(panel).toContainText('Cannot be turned off')
+    await page.screenshot({ path: SHOTS + '13-no-version-without.png' })
+    expect(errors).toEqual([])
+  })
+
   test('a film with nothing to choose itself still offers subtitles online', async ({ page }) => {
     test.setTimeout(90_000)
     const errors: string[] = []

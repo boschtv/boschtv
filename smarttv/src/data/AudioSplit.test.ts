@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitByAudio, spokenIn } from './AudioSplit'
+import { pictureSubs, splitByAudio, spokenIn } from './AudioSplit'
 import { COPY, SAME, Version } from './Catalog'
 
 const none = (): Set<string> => new Set()
@@ -49,6 +49,36 @@ describe('AudioSplitTest', () => {
     expect(splitByAudio(all, 2, 'fas', ['fas'], none, mine, all4k, 'eng')).toEqual({ versions: [2], others: [{ at: 0, lang: 'eng' }] })
     // A Korean one: English is a sound of its own.
     expect(splitByAudio(all, 0, null, [], none, mine, all4k, 'kor').others).toEqual([{ at: 1, lang: 'eng' }, { at: 2, lang: 'fas' }])
+  })
+
+  it('aDubWithTheOriginalSoundBesideItIsStillWhereTheDubIsHeard', () => {
+    const heard = (i: number): Set<string> => new Set(i === 1 ? ['fas', 'eng'] : i === 0 ? ['eng'] : [])
+    // Also for a viewer who does not follow Persian: the line does not go once the file has played.
+    expect(splitByAudio([sub, dub], 0, 'eng', ['eng'], heard, ['nld', 'eng'], all4k, 'eng')).toEqual({ versions: [0, 1], others: [{ at: 1, lang: 'fas' }] })
+  })
+
+  it('subtitlesInThePictureAreAChoiceOfTheirOwn', () => {
+    const plain = new Version(5, null, 'en')
+    const sub4k = new Version(6, null, COPY, 'sub:fa 4K')
+    const all = [sub, dub, dub4k, plain, sub4k]
+    // Off: the plain English file first, then a dub that may have the original sound beside it.
+    expect(pictureSubs(all, 0, [0, 3, 4], 'eng', none, none, all4k)).toEqual({ here: 'fa', alike: [0, 4], without: [3, 2, 1], others: [] })
+    // The plain one plays: the subtitled picture is offered, in its sharpest copy.
+    expect(pictureSubs(all, 3, [0, 3, 4], 'eng', none, none, all4k)).toEqual({ here: null, alike: [3], without: [], others: [{ at: 4, lang: 'fa' }] })
+    expect(pictureSubs(all, 3, [0, 3, 4], 'eng', none, none, () => false).others).toEqual([{ at: 0, lang: 'fa' }])
+    // Dubs that played and have no English: no way without them. The same while the sound is not known.
+    const dubs = (i: number): Set<string> => new Set(i === 1 || i === 2 ? ['fas'] : [])
+    expect(pictureSubs(all, 0, [0, 4], 'eng', dubs, none, all4k).without).toEqual([])
+    expect(pictureSubs(all, 0, [0, 4], null, none, none, all4k).without).toEqual([])
+    // A dub that turned out to have it is a version with this sound, without them.
+    expect(pictureSubs([sub, dub], 0, [0, 1], 'eng', (i) => new Set(i === 1 ? ['fas', 'eng'] : ['eng']), none, all4k).without).toEqual([1])
+  })
+
+  it('aTrackIsNotInThePictureAndACopyIsWhatItsOriginalIs', () => {
+    const all = [sub, new Version(7, null, COPY, ''), new Version(8, null, '4K', SAME), new Version(9, null, 'other')]
+    expect(pictureSubs(all, 1, [0, 1, 2, 3], 'eng', none, none, all4k)).toEqual({ here: 'fa', alike: [0, 1, 2, 3], without: [], others: [] })
+    // The file has Persian as a track after all: that is the one to switch off.
+    expect(pictureSubs(all, 0, [0], 'eng', none, () => new Set(['fas']), all4k).here).toBeNull()
   })
 
   it('nothingPlaysYet', () => {

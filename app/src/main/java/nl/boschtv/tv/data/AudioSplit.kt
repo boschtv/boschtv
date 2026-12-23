@@ -78,5 +78,68 @@ fun splitByAudio(
         val at = all.indices.firstOrNull { it != playing && lang in heard(it) } ?: continue
         others += OtherSound(at, lang)
     }
+    // A dub that turned out to have this sound as well is still where the dub is heard.
+    for (i in all.indices.sortedBy { sharpness(all[it], shows) }) {
+        val lang = all[i].sound?.takeIf { it.startsWith("dub") }?.let(::spokenIn) ?: continue
+        if (i == playing || lang in have || lang !in heard(i) || others.any { it.lang == lang }) continue
+        others += OtherSound(i, lang)
+    }
     return AudioSplit(versions, others)
+}
+
+/**
+ * What the version at [i] is ("en", "sub:fa", "multi", "dub:fa"; empty: the provider says nothing) and its
+ * quality ("4K", "Dolby Vision"). A copy said to be the same as the title's own file is what that one is.
+ */
+fun versionParts(all: List<Version>, i: Int): Pair<String, String> {
+    fun parts(v: Version): Pair<String, String> {
+        val said = (if (v.label == COPY) v.desc.orEmpty() else v.label).trim()
+        val first = said.substringBefore(' ')
+        val what = first == "original" || first == "other" || first == "multi" || first.startsWith("dub") || first.startsWith("sub:") || Language.ofToken(first) != null
+        return if (what) first to said.drop(first.length).trim() else "" to said
+    }
+    val v = all[i]
+    val (what, quality) = parts(v)
+    return (if (what.isEmpty() && (v.label == COPY || v.desc == SAME)) parts(all[0]).first else what) to quality
+}
+
+/** Subtitles in the picture of the version at [at], in [lang] ("fa"). */
+data class SubsAt(val at: Int, val lang: String)
+
+/**
+ * Subtitles that are part of a version's picture, as the viewer sees them: a choice under Subtitles.
+ * [here]: the language of those in the playing version, or null: none. [alike]: the versions with this sound that
+ * are alike in this, what is left to choose under Version. [without]: versions to play for the picture without
+ * them, the surest first; empty when there is none. [others]: versions with this sound that do have them, one for
+ * each language.
+ */
+data class PictureSubs(val here: String?, val alike: List<Int>, val without: List<Int>, val others: List<SubsAt>)
+
+/**
+ * [versions]: those with the sound that is heard ([splitByAudio]), [spoken]: its language, [heard]: the sounds a
+ * version turned out to have, [texts]: its subtitle tracks (a language that is a track is not in the picture).
+ * A dub that never played may have the original sound beside it, as many do: tried last, and only playing it
+ * tells.
+ */
+fun pictureSubs(
+    all: List<Version>,
+    playing: Int,
+    versions: List<Int>,
+    spoken: String?,
+    heard: (Int) -> Set<String>,
+    texts: (Int) -> Set<String>,
+    shows: (String) -> Boolean,
+): PictureSubs {
+    if (playing !in all.indices) return PictureSubs(null, versions, emptyList(), emptyList())
+    fun what(i: Int) = versionParts(all, i).first
+    // The provider does not say.
+    fun unsaid(i: Int) = what(i).let { it.isEmpty() || it == "other" }
+    fun inside(i: Int): String? = what(i).takeIf { it.startsWith("sub:") }?.let { Language.ofToken(it.drop(4))?.iso }
+        ?.takeIf { (SubtitleCheck.norm(it) ?: it) !in texts(i) }
+    fun best(of: List<Int>) = of.sortedBy { sharpness(all[it], shows) }
+    val here = inside(playing)
+    val clean = best(versions.filter { it != playing && !unsaid(it) && inside(it) == null })
+    val maybe = if (spoken == null) emptyList() else best(all.indices.filter { it !in versions && all[it].sound?.startsWith("dub") == true && heard(it).isEmpty() })
+    val others = best(versions).mapNotNull { i -> inside(i)?.takeIf { it != here }?.let { SubsAt(i, it) } }.distinctBy { it.lang }
+    return PictureSubs(here, versions.filter { it == playing || unsaid(it) || inside(it) == here }, if (here == null) emptyList() else clean + maybe, others)
 }

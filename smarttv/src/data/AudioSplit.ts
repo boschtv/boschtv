@@ -1,7 +1,8 @@
 import { SubtitleCheck } from '../core/SubtitleCheck'
 import { Language } from '../core/Language'
 import { SHARPER } from './Sync'
-import { COPY, dubbedIn, type Version } from './Catalog'
+import { sortedBy } from '../kit/collections'
+import { COPY, dubbedIn, SAME, type Version } from './Catalog'
 
 /** Sound the playing file does not have: the version to switch to, and its language (null: "Original"). */
 export interface OtherSound {
@@ -92,5 +93,81 @@ export function splitByAudio(
     const at = all.findIndex((_, i) => i !== playing && heard(i).has(lang))
     if (at >= 0) others.push({ at, lang })
   })
+  // A dub that turned out to have this sound as well is still where the dub is heard.
+  sortedBy(all.map((_, i) => i), (i) => sharpness(all[i] as Version, shows)).forEach((i) => {
+    const said = (all[i] as Version).sound
+    const lang = said !== null && said.startsWith('dub') ? spokenIn(said) : null
+    if (i === playing || lang === null || have.has(lang) || !heard(i).has(lang) || others.some((it) => it.lang === lang)) return
+    others.push({ at: i, lang })
+  })
   return { versions, others }
+}
+
+/**
+ * What the version at [i] is ("en", "sub:fa", "multi", "dub:fa"; empty: the provider says nothing) and its
+ * quality ("4K", "Dolby Vision"). A copy said to be the same as the title's own file is what that one is.
+ */
+export function versionParts(all: readonly { label: string; desc?: string | null }[], i: number): [string, string] {
+  const parts = (v: { label: string; desc?: string | null }): [string, string] => {
+    const said = (v.label === COPY ? (v.desc ?? '') : v.label).trim()
+    const first = said.split(' ')[0] as string
+    const what = first === 'original' || first === 'other' || first === 'multi' || first.startsWith('dub') || first.startsWith('sub:') || Language.ofToken(first) !== null
+    return what ? [first, said.slice(first.length).trim()] : ['', said]
+  }
+  const v = all[i]!
+  const [what, quality] = parts(v)
+  return [what === '' && (v.label === COPY || v.desc === SAME) ? parts(all[0]!)[0] : what, quality]
+}
+
+/** Subtitles that are part of a version's picture, as the viewer sees them: a choice under Subtitles. */
+export interface PictureSubs {
+  /** The language of those in the playing version ("fa"), or null: none. */
+  readonly here: string | null
+  /** The versions with this sound that are alike in this: what is left to choose under Version. */
+  readonly alike: readonly number[]
+  /** Versions to play for the picture without them, the surest first; empty when there is none. */
+  readonly without: readonly number[]
+  /** Versions with this sound that do have them, one for each language. */
+  readonly others: readonly { readonly at: number; readonly lang: string }[]
+}
+
+/**
+ * [versions]: those with the sound that is heard ([splitByAudio]), [spoken]: its language, [heard]: the sounds a
+ * version turned out to have, [texts]: its subtitle tracks (a language that is a track is not in the picture).
+ * A dub that never played may have the original sound beside it, as many do: tried last, and only playing it
+ * tells.
+ */
+export function pictureSubs(
+  all: readonly Version[],
+  playing: number,
+  versions: readonly number[],
+  spoken: string | null,
+  heard: (i: number) => ReadonlySet<string>,
+  texts: (i: number) => ReadonlySet<string>,
+  shows: (quality: string) => boolean,
+): PictureSubs {
+  // Undefined: the provider does not say.
+  const inside = (i: number): string | null | undefined => {
+    const what = versionParts(all, i)[0]
+    if (what === '' || what === 'other') return undefined
+    const lang = what.startsWith('sub:') ? (Language.ofToken(what.slice(4))?.iso ?? null) : null
+    return lang !== null && texts(i).has(SubtitleCheck.norm(lang) ?? lang) ? null : lang
+  }
+  if (all[playing] === undefined) return { here: null, alike: versions, without: [], others: [] }
+  const here = inside(playing) ?? null
+  const best = (of: readonly number[]): number[] => sortedBy(of, (i) => sharpness(all[i] as Version, shows))
+  const clean = best(versions.filter((i) => i !== playing && inside(i) === null))
+  const maybe = spoken === null ? [] : best(all.map((_, i) => i).filter((i) => versions.indexOf(i) < 0 && (all[i] as Version).sound?.startsWith('dub') === true && heard(i).size === 0))
+  const others: { at: number; lang: string }[] = []
+  best(versions).forEach((at) => {
+    const lang = inside(at)
+    if (lang === null || lang === undefined || lang === here || others.some((it) => it.lang === lang)) return
+    others.push({ at, lang })
+  })
+  return {
+    here,
+    alike: versions.filter((i) => i === playing || inside(i) === undefined || inside(i) === here),
+    without: here === null ? [] : clean.concat(maybe),
+    others,
+  }
 }

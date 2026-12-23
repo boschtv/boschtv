@@ -574,7 +574,10 @@
     <string name="more_countries">Daha fazla ülke</string>
     <string name="version_audio">Ses: %1$s</string>
     <string name="version_dubbed_in">%1$s (dublaj)</string>
-    <string name="version_subs_in">%1$s: görüntüde altyazı</string>
+    <string name="version_subs_in">%1$s altyazılı</string>
+    <string name="subs_in_picture">%1$s · görüntünün parçası</string>
+    <string name="subs_in_picture_stay">Kapatılamaz: altyazısız sürüm yok</string>
+    <string name="subs_in_picture_only">%1$s görüntüde kalıyor: bu dilde altyazısız sürüm yok</string>
     <string name="lang_PERSIAN">Farsça</string>
     <string name="lang_BALKAN">Sırpça, Hırvatça, Boşnakça</string>
     <string name="country_LATIN_AMERICA">Latin Amerika</string>
