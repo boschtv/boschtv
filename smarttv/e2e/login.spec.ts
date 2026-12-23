@@ -175,7 +175,7 @@ test('with a computer keyboard: a click starts typing, Tab and Shift+Tab move be
 
 test('empty fields: the hint to fill in all three', async ({ page }) => {
   await page.goto('/#bench/login?login=no')
-  await page.waitForTimeout(500)
+  await expect.poll(() => focusedText(page)).toMatch(/Log in/)
   await press(page, 'Enter')
   await expect(page.getByText('Enter server, username and password.')).toBeVisible()
 })
