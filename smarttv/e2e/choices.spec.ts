@@ -68,7 +68,11 @@ test('a language is added, moved with the arrows and stays after a reload; a cou
   await page.waitForTimeout(200)
   await page.screenshot({ path: SHOTS + 'countries.png' })
   const more = page.getByText('More countries', { exact: true })
-  if (await more.count()) await more.click()
+  if (await more.count()) {
+    await more.click()
+    // "More countries" is gone: the remote goes on with the first new one.
+    await expect(page.locator('[data-testid="countries"] [data-focused]')).toHaveCount(1)
+  }
   await page.locator('[data-testid="countries"]').getByText(/^Iran( |$)/).click()
   await expect(focused(page)).toHaveText(/3.*Iran/)
   await page.locator('[data-testid="countries"]').getByText('Sport only', { exact: true }).click()

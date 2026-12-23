@@ -90,10 +90,16 @@ private fun <T> OrderedChoices(
     var open by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
-    // The button that was pressed may be gone afterwards; the remote then goes on from the one it was about.
+    // The button that was pressed may be gone afterwards; the remote then goes on from the one it was about,
+    // which is only there once the choice has been saved.
     val target = remember { FocusRequester() }
     var refocus by remember { mutableStateOf(0) }
-    LaunchedEffect(refocus) { if (refocus > 0) { kotlinx.coroutines.delay(60); runCatching { target.requestFocus() } } }
+    LaunchedEffect(refocus) {
+        if (refocus > 0) for (n in 1..16) {
+            kotlinx.coroutines.delay(60)
+            if (runCatching { target.requestFocus(androidx.compose.ui.focus.FocusDirection.Enter) }.getOrDefault(false)) break
+        }
+    }
     var at by remember { mutableStateOf<String?>(null) }
     fun go(to: String) { at = to; refocus++ }
     val spaced = Arrangement.spacedBy(6.dp)
@@ -132,8 +138,8 @@ private fun <T> OrderedChoices(
             for (it in if (all) choices else choices.take(shownFirst)) Pill(choiceName(it), {
                 adding = false; open = key(it)
                 onChange(chosen + it); go(key(it))
-            }, selected = true)
-            if (!all && shownFirst < choices.size) Pill(more, { all = true }, selected = true, icon = Sym.ExpandMore)
+            }, if (at == key(it)) Modifier.focusRequester(target) else Modifier, selected = true)
+            if (!all && shownFirst < choices.size) Pill(more, { all = true; go(key(choices[shownFirst])) }, selected = true, icon = Sym.ExpandMore)
         }
     }
 }

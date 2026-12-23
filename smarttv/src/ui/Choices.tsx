@@ -104,14 +104,17 @@ function OrderedChoices<T>(p: {
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [all, setAll] = useState(false)
-  // The button that was pressed may be gone afterwards; the remote then goes on from the one it was about.
+  // The button that was pressed may be gone afterwards; the remote then goes on from the one it was about,
+  // which is only there once the choice has been saved.
   const target = useFocusRequester()
   const [at, setAt] = useState<string | null>(null)
   const [refocus, setRefocus] = useState(0)
   useLaunched(async (s) => {
     if (refocus === 0) return
-    await s.delay(60)
-    target.requestFocus()
+    for (let n = 1; n <= 16; n++) {
+      await s.delay(60)
+      if (target.requestFocus()) break
+    }
   }, [refocus])
   const go = (to: string): void => {
     setAt(to)
@@ -195,10 +198,21 @@ function OrderedChoices<T>(p: {
                 onChange([...chosen, it])
                 go(id(it))
               }}
+              focus={at === id(it) ? { requester: target } : undefined}
               selected
             />
           ))}
-          {!all && shownFirst < choices.length ? <Pill text={p.more} onClick={() => setAll(true)} selected icon={Sym.ExpandMore} /> : null}
+          {!all && shownFirst < choices.length ? (
+            <Pill
+              text={p.more}
+              onClick={() => {
+                setAll(true)
+                go(id(choices[shownFirst] as T))
+              }}
+              selected
+              icon={Sym.ExpandMore}
+            />
+          ) : null}
         </FocusGroup>
       ) : null}
     </div>

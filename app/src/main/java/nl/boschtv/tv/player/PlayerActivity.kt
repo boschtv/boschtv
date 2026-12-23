@@ -1542,7 +1542,12 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
     // "Search online" goes away when it is pressed: the remote goes along to what comes in its place, unless it has moved on.
     val found = remember { FocusRequester() }
     var follow by remember { mutableStateOf(false) }
-    LaunchedEffect(ui.onlineResults, ui.onlineSearching) { if (follow && ui.onlineResults != null) { delay(80); runCatching { found.requestFocus() } } }
+    LaunchedEffect(ui.onlineResults, ui.onlineSearching) {
+        if (follow && ui.onlineResults != null) for (n in 1..16) {
+            delay(80)
+            if (!follow || runCatching { found.requestFocus(androidx.compose.ui.focus.FocusDirection.Enter) }.getOrDefault(false)) break
+        }
+    }
     LazyColumn(
         modifier.onPreviewKeyEvent { e ->
             if (e.type == KeyEventType.KeyDown && e.key != Key.DirectionCenter && e.key != Key.Enter) follow = false
