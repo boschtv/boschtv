@@ -113,6 +113,10 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
         CameraSet(main, set.extras, riders?.drivers.orEmpty(), feeds)
     }
 
+    /** The broadcast [ch] is a camera of, also when it was not opened from there (search, an address). Null for any other channel. */
+    suspend fun broadcastOf(ch: LiveChannel): LiveChannel? =
+        if (Cameras.read(ch.name).let { it == null || it.kind == CameraKind.MAIN }) null else cameras(ch)?.broadcast?.takeIf { it.family != ch.family }
+
     private suspend fun build(): Snapshot {
         val dao = db.channels()
         val groupNames = dao.groups().associate { it.id to it.name }

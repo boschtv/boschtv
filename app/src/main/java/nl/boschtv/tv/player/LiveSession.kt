@@ -223,6 +223,8 @@ class LiveSession(private val c: AppContainer) {
         if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
         tuneJob?.cancel()
         tuneJob = scope.launch {
+            val main = broadcast ?: c.live.broadcastOf(ch)
+            state.broadcast = main
             if (!immediate) delay(280)
             attempt = 0
             val versions = c.live.versions(ch)
@@ -230,7 +232,7 @@ class LiveSession(private val c: AppContainer) {
             state.version = version ?: versions.firstOrNull { it.copy.id !in tried } ?: versions.firstOrNull()
             state.size = c.live.setting(ch.family)?.aspect?.let { PictureSize.entries.getOrNull(it) } ?: PictureSize.ORIGINAL
             open(ch)
-            if (broadcast == null) {
+            if (main == null) {
                 c.prefs.saveLastFamily(ch.family, state.zapGroup)
                 state.version?.let { c.prefs.saveLastChannel(it.copy.id, state.zapGroup) }
             }

@@ -262,6 +262,14 @@ export class LiveChannels {
     return new CameraSet(main, set.extras, riders?.drivers ?? [], sortedBy(feeds.slice(0, FEEDS), (it) => it.number))
   }
 
+  /** The broadcast [ch] is a camera of, also when it was not opened from there (search, an address). Null for any other channel. */
+  async broadcastOf(ch: LiveChannel): Promise<LiveChannel | null> {
+    const camera = Cameras.read(ch.name)
+    if (camera === null || camera.kind === CameraKind.MAIN) return null
+    const main = (await this.cameras(ch))?.broadcast ?? null
+    return main !== null && main.family !== ch.family ? main : null
+  }
+
   private async build(): Promise<Snapshot> {
     const dao = this.db.channels()
     const groupNames = new Map((await dao.groups()).map((it) => [it.id, it.name] as [string, string]))

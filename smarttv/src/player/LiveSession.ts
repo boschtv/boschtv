@@ -366,6 +366,8 @@ export class LiveSession {
     }
     this.tuneJob?.cancel()
     this.tuneJob = this.launch(async (s) => {
+      const main = broadcast ?? (await s.guard(c.live.broadcastOf(ch)))
+      state.broadcast.value = main
       if (!immediate) await s.delay(280)
       this.attempt = 0
       const versions = await s.guard(c.live.versions(ch))
@@ -374,7 +376,7 @@ export class LiveSession {
       const aspect = (await s.guard(c.live.setting(ch.family)))?.aspect
       state.size.value = (aspect !== undefined && aspect !== null ? PictureSize.entries[aspect] : undefined) ?? PictureSize.ORIGINAL
       this.open(ch)
-      if (broadcast === null) {
+      if (main === null) {
         await s.guard(c.prefs.saveLastFamily(ch.family, state.zapGroup.value))
         const v = state.version.value
         if (v !== null) await s.guard(c.prefs.saveLastChannel(v.copy.id, state.zapGroup.value))

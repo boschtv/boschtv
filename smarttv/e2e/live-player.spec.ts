@@ -401,6 +401,19 @@ test('the standings of a race, from the bar', async ({ page }) => {
   expect(real(errors)).toEqual([])
 })
 
+test('a camera opened on its own (from search) belongs to its race too', async ({ page }) => {
+  const errors = watch(page)
+  await raceOn(page)
+  await open(page, 'channel=2104')
+  await playing(page)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('banner-name')).toHaveText('Hadjar')
+  // Back: its broadcast, not out of the player.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('banner-name')).toHaveText('F1 TV PRO')
+  expect(real(errors)).toEqual([])
+})
+
 test('an ordinary channel has no cameras', async ({ page }) => {
   await open(page, 'channel=2001')
   await playing(page)
