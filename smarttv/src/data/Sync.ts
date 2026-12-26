@@ -27,7 +27,7 @@ import { COPY, MAIN, SAME } from './Catalog'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 5
+export const CATALOG_FORMAT = 6
 
 export class SyncIdle {
   readonly kind = 'idle'
@@ -359,16 +359,17 @@ export class SyncManager {
   /**
    * A provider sometimes answers with a stripped list (no posters, no TMDB ids), seen when the line was
    * busy elsewhere. Storing that would blank the artwork and duplicate titles, so the update is dropped
-   * and the catalog we have stays. Judged against the catalog already stored, not a fixed limit: a
-   * provider that always lacks many posters keeps working; only a sudden jump is refused.
+   * and the catalog we have stays. Judged by the titles that are stored already, not a fixed limit: a
+   * provider that always lacks many posters keeps working; only posters that suddenly go missing are
+   * refused. Titles that are new say nothing: a language just chosen may come with few posters.
    */
-  private async complete(items: readonly Candidate[], kind: number): Promise<void> {
-    if (items.length < 500) return
-    const before = await this.db.catalog().missingPosterPercent(kind)
-    if (before === null) return // first sync: nothing to compare with
-    let blank = 0
-    for (const it of items) if (it.poster === null || isBlank(it.poster)) blank++
-    const now = Math.floor((blank * 100) / items.length)
+  private async complete(items: readonly Candidate[], kind: number, stored: ReadonlyMap<string, number>): Promise<void> {
+    const known = items.filter((it) => stored.has(it.key))
+    if (known.length < 500) return // the first update, or too few to tell
+    const lacked = new Set(await this.db.catalog().withoutPoster(kind))
+    const percent = (blank: (it: Candidate) => boolean): number => Math.floor((known.filter(blank).length * 100) / known.length)
+    const before = percent((it) => lacked.has(it.key))
+    const now = percent((it) => it.poster === null || isBlank(it.poster))
     if (now > before + 25) throw new Error(t('incomplete_list'))
   }
 
@@ -452,14 +453,14 @@ export class SyncManager {
     const languages = new Map<Language, number>()
     this.step(0.12, t('step_movies'))
     const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages, this.fetched(0.12, 0.5, 'step_movies'))) ?? this.keepStored(KIND_MOVIE, stored, seen)
-    await this.complete(movies, KIND_MOVIE)
+    await this.complete(movies, KIND_MOVIE, stored)
     this.step(0.5, t('step_save_movies'))
     changed += await this.store(movies, gen, stored, seen, (part) => this.within(0.5, 0.55, part, () => t('step_save_movies')))
 
     this.step(0.55, t('step_series'))
     const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages, this.fetched(0.55, 0.82, 'step_series'))) ?? this.keepStored(KIND_SERIES, stored, seen)
     if (languages.size > 0) await this.prefs.saveLanguageCounts(languages)
-    await this.complete(series, KIND_SERIES)
+    await this.complete(series, KIND_SERIES, stored)
     this.step(0.82, t('step_save_series'))
     changed += await this.store(series, gen, stored, seen, (part) => this.within(0.82, 0.86, part, () => t('step_save_series')))
 

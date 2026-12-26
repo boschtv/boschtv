@@ -1373,6 +1373,11 @@
   },
   {
     "fn": "ChannelKinds.dutchNumber",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.dutchNumber",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -1684,11 +1689,6 @@
   {
     "fn": "ChannelKinds.dutchNumber",
     "args": ["┃NL┃ My Youth [마이 유스]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.dutchNumber",
-    "args": ["┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺"],
     "result": null
   },
   {
@@ -7123,6 +7123,11 @@
   },
   {
     "fn": "ChannelKinds.fromName",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": null
+  },
+  {
+    "fn": "ChannelKinds.fromName",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -7434,11 +7439,6 @@
   {
     "fn": "ChannelKinds.fromName",
     "args": ["┃NL┃ My Youth [마이 유스]"],
-    "result": null
-  },
-  {
-    "fn": "ChannelKinds.fromName",
-    "args": ["┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺"],
     "result": null
   },
   {
@@ -8835,6 +8835,11 @@
   },
   {
     "fn": "ChannelKinds.isMain",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": false
+  },
+  {
+    "fn": "ChannelKinds.isMain",
     "args": ["VRT 1 HD"],
     "result": false
   },
@@ -9146,11 +9151,6 @@
   {
     "fn": "ChannelKinds.isMain",
     "args": ["┃NL┃ My Youth [마이 유스]"],
-    "result": false
-  },
-  {
-    "fn": "ChannelKinds.isMain",
-    "args": ["┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺"],
     "result": false
   },
   {
@@ -16790,6 +16790,24 @@
   {
     "fn": "ChannelKinds.of",
     "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      ["Nederland", "Jeugd"],
+      []
+    ],
+    "result": "KIDS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      [],
+      [4, 4, 4, 4, 1]
+    ],
+    "result": "NEWS"
+  },
+  {
+    "fn": "ChannelKinds.of",
+    "args": [
       "VRT 1 HD",
       ["Nederland", "Jeugd"],
       []
@@ -17934,24 +17952,6 @@
     "fn": "ChannelKinds.of",
     "args": [
       "┃NL┃ My Youth [마이 유스]",
-      [],
-      [4, 4, 4, 4, 1]
-    ],
-    "result": "NEWS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺",
-      ["Nederland", "Jeugd"],
-      []
-    ],
-    "result": "KIDS"
-  },
-  {
-    "fn": "ChannelKinds.of",
-    "args": [
-      "┃NL┃ NEDERLAND HD | TERUGKIJKEN ⏺",
       [],
       [4, 4, 4, 4, 1]
     ],

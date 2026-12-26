@@ -3813,6 +3813,11 @@
   },
   {
     "fn": "Mark.of",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": null
+  },
+  {
+    "fn": "Mark.of",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -9647,6 +9652,11 @@
     "fn": "Mark.strip",
     "args": ["VOETBAL"],
     "result": "VOETBAL"
+  },
+  {
+    "fn": "Mark.strip",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "VO|STFR┃ Sirāt (2025)"
   },
   {
     "fn": "Mark.strip",
@@ -15557,6 +15567,11 @@
   },
   {
     "fn": "Tags.language",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": null
+  },
+  {
+    "fn": "Tags.language",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -21434,6 +21449,11 @@
   },
   {
     "fn": "Tags.of",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "VO|STFR"
+  },
+  {
+    "fn": "Tags.of",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -27271,6 +27291,11 @@
   },
   {
     "fn": "Tags.strip",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "Sirāt (2025)"
+  },
+  {
+    "fn": "Tags.strip",
     "args": ["VRT 1 HD"],
     "result": "VRT 1 HD"
   },
@@ -33105,6 +33130,11 @@
     "fn": "Titles.channel",
     "args": ["VOETBAL"],
     "result": "VOETBAL"
+  },
+  {
+    "fn": "Titles.channel",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "Sirāt (2025)"
   },
   {
     "fn": "Titles.channel",
@@ -43528,6 +43558,17 @@
   },
   {
     "fn": "Titles.clean",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": {
+      "dubbed": false,
+      "mark": null,
+      "name": "Sirāt",
+      "quality": null,
+      "year": 2025
+    }
+  },
+  {
+    "fn": "Titles.clean",
     "args": ["VRT 1 HD"],
     "result": {
       "dubbed": false,
@@ -51796,6 +51837,11 @@
   },
   {
     "fn": "Titles.episode",
+    "args": ["VO|STFR┃ Sirāt (2025)", 7],
+    "result": "Sirāt"
+  },
+  {
+    "fn": "Titles.episode",
     "args": ["VRT 1 HD", 7],
     "result": "VRT 1 HD"
   },
@@ -57638,6 +57684,11 @@
   },
   {
     "fn": "Titles.fold",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "vo stfr sirat 2025"
+  },
+  {
+    "fn": "Titles.fold",
     "args": ["VRT 1 HD"],
     "result": "vrt 1 hd"
   },
@@ -63475,6 +63526,11 @@
   },
   {
     "fn": "Titles.isDivider",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": false
+  },
+  {
+    "fn": "Titles.isDivider",
     "args": ["VRT 1 HD"],
     "result": false
   },
@@ -69308,6 +69364,11 @@
   {
     "fn": "Titles.isPlaceholderEpisodeName",
     "args": ["VOETBAL"],
+    "result": false
+  },
+  {
+    "fn": "Titles.isPlaceholderEpisodeName",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
     "result": false
   },
   {
@@ -75953,6 +76014,11 @@
   {
     "fn": "Titles.tmdbId",
     "args": ["VOETBAL"],
+    "result": null
+  },
+  {
+    "fn": "Titles.tmdbId",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
     "result": null
   },
   {
