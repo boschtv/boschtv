@@ -232,10 +232,10 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     val country = c.prefs.content().country
     val home = c.prefs.content().prefix(country) + "/"
     val events = LiveRowsCache.sport.filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel }
-    val reach = snap.all.filter { it.family.startsWith(home) && it.family in onNow }
+    val reach = snap.listed.filter { it.family.startsWith(home) && it.family in onNow }
         .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(country, ch.family.substringAfter('/'))?.let { ch to it } }
         .sortedBy { it.second }.map { it.first }
-    val fill = if (reach.size >= 8) emptyList() else snap.all.filter { it.family.startsWith(home) && it.family in onNow }.take(12)
+    val fill = if (reach.size >= 8) emptyList() else snap.listed.filter { it.family.startsWith(home) && it.family in onNow }.take(12)
     val popular = (events + reach + fill).distinctBy { it.family }.take(16)
     if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
 
@@ -775,7 +775,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
         }
     } else {
         Text(e.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top -> Text(top.take(3).joinToString("   ") { "${it.position}. ${it.shortName}" }, style = MaterialTheme.typography.titleMedium, color = Ink.Soft) }
+        e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top ->
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                for (d in top) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DriverPhoto(nl.boschtv.tv.data.sport.RaceBoard.photo(d.name), Modifier.size(44.dp).clip(CircleShape).background(Ink.SurfaceHi))
+                    Text("${d.position}. ${d.shortName}", style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1)
+                }
+            }
+        }
     }
     listOfNotNull(
         when (e.state) { EventState.LIVE -> null; EventState.PRE -> dayTime(e.start); EventState.DONE -> Texts.get(R.string.match_done) },

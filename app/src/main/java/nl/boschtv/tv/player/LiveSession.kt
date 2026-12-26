@@ -196,7 +196,7 @@ class LiveSession(private val c: AppContainer) {
         val group = state.zapGroup.takeIf { state.zapList.isNotEmpty() } ?: lastGroup ?: GROUP_ALL
         val list = channelsOf(group)
         if (list.any { it.family == ch.family }) { state.zapGroup = group; state.zapList = list }
-        else { state.zapGroup = GROUP_ALL; state.zapList = snap.all }
+        else { state.zapGroup = GROUP_ALL; state.zapList = snap.listed }
         if (ch.family == state.current?.family && made?.playbackState != Player.STATE_IDLE && wanted?.let { ch.has(it.main.id) } != false) return
         tune(ch, immediate = true)
     }
@@ -205,8 +205,8 @@ class LiveSession(private val c: AppContainer) {
         val snap = c.live.snapshot()
         return when (group) {
             GROUP_FAVORITES -> snap.all.filter { it.family in state.favorites }
-            GROUP_ALL -> snap.all
-            else -> snap.group(group)?.channels ?: snap.all
+            GROUP_ALL -> snap.listed
+            else -> snap.group(group)?.channels ?: snap.listed
         }
     }
 

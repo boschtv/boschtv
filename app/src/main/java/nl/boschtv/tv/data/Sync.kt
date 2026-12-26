@@ -575,7 +575,7 @@ class SyncManager(
             val country = Categories.countryOf(group, raw, content, profile)
             counts[country] = (counts[country] ?: 0) + 1
             val wanted = content.tv(country) ?: return@forEach
-            if (wanted.sportOnly && ChannelKinds.of(Titles.channel(raw), listOf(group.label), emptyList()) !in SPORT_KINDS) return@forEach
+            if (wanted.sportOnly && ChannelKinds.of(nl.boschtv.tv.core.Cameras.channelName(raw), listOf(group.label), emptyList()) !in SPORT_KINDS) return@forEach
             byGroup.getOrPut(country to catId) { ArrayList() } += o
         }
         // No channels at all, or no groups: as with the titles (keepStored), the stored ones stay.
@@ -590,7 +590,7 @@ class SyncManager(
             groups.getOrPut(gid) { ChannelGroupEntity(gid, cats.getValue(gid).label, groups.size) }
             list.forEachIndexed { i, o ->
                 val id = o.long("stream_id") ?: return@forEachIndexed
-                val name = Titles.channel(o.str("name").orEmpty())
+                val name = nl.boschtv.tv.core.Cameras.channelName(o.str("name").orEmpty())
                 channels += ChannelEntity(
                     id = id, name = name, search = Titles.fold(name), logo = o.str("stream_icon"), groupId = gid,
                     epgId = o.str("epg_channel_id"), num = i + 1, sort = sort++, archive = o.bool("tv_archive"), gen = gen,

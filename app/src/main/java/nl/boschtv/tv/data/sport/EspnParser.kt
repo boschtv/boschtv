@@ -60,18 +60,19 @@ object EspnParser {
             val state = state(c.obj("status")?.obj("type") ?: c.obj("status")) ?: return@mapNotNull null
             val start = time(c.str("date")) ?: return@mapNotNull null
             val status = c.obj("status")?.obj("type") ?: c.obj("status")
-            val top = if (state == EventState.PRE) emptyList() else c.list("competitors").mapNotNull { it.asObj() }
+            val order = if (state == EventState.PRE) emptyList() else c.list("competitors").mapNotNull { it.asObj() }
                 .mapNotNull { d ->
                     val a = d.obj("athlete") ?: return@mapNotNull null
                     Driver(d.int("order") ?: return@mapNotNull null, a.str("displayName") ?: return@mapNotNull null,
                         a.str("shortName") ?: a.str("displayName")!!, a.obj("flag")?.str("alt"))
-                }.sortedBy { it.position }.take(3)
+                }.sortedBy { it.position }
             SportEvent(
                 id = c.str("id") ?: return@mapNotNull null,
                 sport = Sport.F1, league = Leagues.f1.code, leagueName = Leagues.f1.name,
                 start = start, end = start + length(kind), state = state,
                 clock = if (state == EventState.PRE) "" else status?.str("shortDetail").orEmpty(),
-                f1 = F1Session(gp, kind, number, sessionName(kind, number), circuit?.str("fullName"), top),
+                f1 = F1Session(gp, kind, number, sessionName(kind, number), circuit?.str("fullName"), order,
+                    lap = c.obj("status")?.int("period")?.takeIf { state == EventState.LIVE && it > 0 && (kind == SessionKind.RACE || kind == SessionKind.SPRINT) }),
             )
         }
     }

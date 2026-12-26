@@ -20,15 +20,22 @@ enum class SessionKind { PRACTICE, QUALIFYING, SPRINT_QUALIFYING, SPRINT, RACE }
 /** A driver's place in a session: [position] 1 is the fastest or the winner. */
 data class Driver(val position: Int, val name: String, val shortName: String, val country: String?)
 
-/** One session of a Grand Prix weekend. [number] tells the practice sessions apart (1 to 3), 0 otherwise. */
+/**
+ * One session of a Grand Prix weekend. [number] tells the practice sessions apart (1 to 3), 0 otherwise.
+ * [order] is everyone from first to last, empty before the start; [lap] the one being driven, in a race.
+ */
 data class F1Session(
     val grandPrix: String,
     val kind: SessionKind,
     val number: Int,
     val name: String,
     val circuit: String?,
-    val top: List<Driver>,
-)
+    val order: List<Driver>,
+    val lap: Int? = null,
+) {
+    /** The podium, as far as there is one. */
+    val top: List<Driver> get() = order.take(3)
+}
 
 /**
  * A match or an F1 session. [league] is ESPN's code ("ned.1", "uefa.champions", "f1"). [end] is an

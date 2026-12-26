@@ -28,20 +28,32 @@ enum class RaceTeam(val title: String, val colour: Long, internal vararg val spe
     RACING_BULLS("Racing Bulls", 0xFF6692FF, "racing bulls", "racig bulls", "alpha tauri", "alphatauri"),
     AUDI("Audi", 0xFFD0563F, "sauber audi", "kick sauber audi", "audi"),
     SAUBER("Sauber", 0xFF52E252, "kick sauber", "stake sauber", "sauber"),
-    CADILLAC("Cadillac", 0xFFD4C08A, "cadillac"),
+    CADILLAC("Cadillac", 0xFFD4C08A, "cadillac");
+
+    companion object {
+        /** The team a table calls [name] ("Red Bull", "Haas F1 Team"). */
+        fun of(name: String): RaceTeam? = Titles.fold(name).let { n -> entries.firstOrNull { t -> t.spellings.any { " $n ".contains(" $it ") } } }
+    }
 }
 
 /** One camera, read from the name of its channel. A driver has a [code] ("VER"), a [driver] and a [team]. */
 data class RaceCamera(val kind: CameraKind, val code: String = "", val driver: String = "", val team: RaceTeam? = null)
+
+/** What you hear on a broadcast of the race: a [LANGUAGE], the [INTERNATIONAL] one, only the cars, or a commentator by [NAME]. */
+enum class VoiceKind { LANGUAGE, INTERNATIONAL, NONE, NAME }
+
+/** The commentary of a broadcast, with what it [said]: a language's code ("nl") or a name ("Olav Mol"). */
+data class Voice(val kind: VoiceKind, val said: String = "")
 
 /** A channel and the camera it carries. */
 data class CameraOn<T>(val camera: RaceCamera, val channel: T)
 
 /**
  * The cameras of one provider group. [drivers] come team by team, in the order the provider first names the
- * teams.
+ * teams. [feeds] are the broadcasts to choose from, the same race with other commentary; [broadcast] is the one
+ * the cameras belong to.
  */
-data class CameraSet<T>(val broadcast: T?, val extras: List<CameraOn<T>>, val drivers: List<CameraOn<T>>) {
+data class CameraSet<T>(val broadcast: T?, val extras: List<CameraOn<T>>, val drivers: List<CameraOn<T>>, val feeds: List<T> = listOfNotNull(broadcast)) {
     val teams: List<List<CameraOn<T>>> get() = drivers.groupBy { it.camera.team }.values.toList()
     /** The order to step through them: the broadcast, the extra pictures, the drivers. */
     val all: List<T> get() = listOfNotNull(broadcast) + extras.map { it.channel } + drivers.map { it.channel }
@@ -65,8 +77,16 @@ object Cameras {
     // Three letters before a name are the driver's code ("OSC PIASTRI"), except where they are a first name.
     private val firstNames = setOf("max", "leo", "jos", "jan", "tom", "ben", "sam", "dan", "jon", "jak", "kim")
 
+    private val brackets = Regex("""[\[(]([^\])]*)[\])]""")
+    private val international = setOf("int", "intl", "international", "world")
+    private val languages = mapOf("nl" to "nl", "de" to "de", "fr" to "fr", "es" to "es", "pt" to "pt", "it" to "it", "pl" to "pl", "tr" to "tr",
+        "ar" to "ar", "en" to "en", "eng" to "en", "uk" to "en")
+
     /** The fewest drivers in a group that make it a set of cameras: one name that happens to end in "Williams" is none. */
     private const val DRIVERS = 3
+
+    /** Whether a group of channels called [name] is about Formula 1. */
+    fun isRace(name: String): Boolean = Titles.fold(name).let { race.containsMatchIn(it) && !other.containsMatchIn(it) }
 
     /** The camera a channel called [name] carries; null for one that has nothing to do with a race. */
     fun read(name: String): RaceCamera? {
@@ -80,6 +100,33 @@ object Cameras {
             onboards.containsMatchIn(n) -> RaceCamera(CameraKind.ONBOARDS)
             race.containsMatchIn(n) -> RaceCamera(CameraKind.MAIN)
             else -> null
+        }
+    }
+
+    /**
+     * What the catalog calls a channel. Elsewhere what stands in brackets says nothing about the channel itself,
+     * but Formula 1's own broadcast is listed once per commentary, told apart there only: "F1 TV PRO HD [OLAV
+     * MOL]", "F1 TV PRO (DE)". Kept, each is a channel of its own.
+     */
+    fun channelName(raw: String): String {
+        val name = Titles.channel(raw)
+        if (!brackets.containsMatchIn(raw) || !service.containsMatchIn(Titles.fold(name)) || read(name)?.kind != CameraKind.MAIN) return name
+        // "[4K]", "[B]": a copy of the same broadcast.
+        val said = brackets.findAll(raw).map { it.groupValues[1].trim() }.firstOrNull { Titles.fold(it).isNotEmpty() && ChannelCopies.key("f1 [$it]") != ChannelCopies.key("f1") }
+        return if (said == null || Titles.fold(name).endsWith(" " + Titles.fold(said))) name else "$name · $said"
+    }
+
+    /** The commentary of Formula 1's own broadcast, from its channel's [name]; null when it doesn't say, and for any other channel. */
+    fun voice(name: String): Voice? {
+        val n = Titles.fold(ChannelCopies.base(name))
+        if (!service.containsMatchIn(n)) return null
+        val words = service.replace(n, "").split(' ').filter { it.isNotEmpty() && it != "live" }
+        return when {
+            words.isEmpty() || !letters.matches(words.joinToString(" ")) -> null
+            "fx" in words -> Voice(VoiceKind.NONE)
+            words.all { it in international } -> Voice(VoiceKind.INTERNATIONAL)
+            words.size == 1 && words[0] in languages -> Voice(VoiceKind.LANGUAGE, languages.getValue(words[0]))
+            else -> Voice(VoiceKind.NAME, words.joinToString(" ") { w -> w.replaceFirstChar { it.uppercaseChar() } })
         }
     }
 
@@ -110,9 +157,7 @@ object Cameras {
             .distinctBy { it.camera.kind }.sortedBy { it.camera.kind.ordinal }
         val enough = drivers.size >= DRIVERS
         if (!enough && extras.size < 2) return null
-        return CameraSet(
-            read.firstOrNull { it.camera.kind == CameraKind.MAIN }?.channel, extras,
-            if (enough) drivers.groupBy { it.camera.team }.values.flatten() else emptyList(),
-        )
+        val feeds = read.filter { it.camera.kind == CameraKind.MAIN }.map { it.channel }
+        return CameraSet(feeds.firstOrNull(), extras, if (enough) drivers.groupBy { it.camera.team }.values.flatten() else emptyList(), feeds)
     }
 }

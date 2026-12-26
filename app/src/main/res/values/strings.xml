@@ -473,9 +473,26 @@
     <string name="camera_data">Live timing</string>
     <string name="camera_onboards">Onboard mix</string>
     <string name="camera_drivers">Drivers</string>
-    <string name="cameras_note">Ride along with a driver or follow the track map</string>
+    <string name="cameras_note">Ride along with a driver, choose the commentary or follow the track map</string>
     <string name="live_keys_camera">▲▼ next camera · Back main broadcast · OK pause</string>
     <string name="camera_off">This camera has no picture now. It is on during the session.</string>
+    <string name="camera_feeds">Broadcast</string>
+    <string name="voice_international">International</string>
+    <string name="voice_none">Engine sound only</string>
+    <string name="race_lap">Lap %1$d</string>
+    <string name="race_done">Finished</string>
+    <string name="race_standings">Standings</string>
+    <string name="race_order">Running order</string>
+    <string name="race_result">Result</string>
+    <string name="championship">Championship</string>
+    <string name="championship_drivers">Drivers\' championship</string>
+    <string name="championship_teams">Teams\' championship</string>
+    <string name="race_weekend">The weekend</string>
+    <string name="points_short">%1$d pts</string>
+    <string name="race_fastest">Fastest lap</string>
+    <string name="race_climber">Most places gained</string>
+    <plurals name="n_wins"><item quantity="one">%d win</item><item quantity="other">%d wins</item></plurals>
+    <plurals name="n_laps_down"><item quantity="one">+%d lap</item><item quantity="other">+%d laps</item></plurals>
     <string name="match_moments">Watch again</string>
     <string name="replay_badge">REPLAY</string>
     <string name="clip_back_live">Back to live when it ends · Back: live now</string>

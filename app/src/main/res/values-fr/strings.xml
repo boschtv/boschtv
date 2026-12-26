@@ -472,9 +472,26 @@
     <string name="camera_data">Chronos en direct</string>
     <string name="camera_onboards">Mix embarqué</string>
     <string name="camera_drivers">Pilotes</string>
-    <string name="cameras_note">Montez à bord avec un pilote ou suivez la carte du circuit</string>
+    <string name="cameras_note">Montez à bord avec un pilote, choisissez les commentaires ou suivez la carte du circuit</string>
     <string name="live_keys_camera">▲▼ caméra suivante · Retour diffusion principale · OK pause</string>
     <string name="camera_off">Cette caméra n\'a pas d\'image pour l\'instant. Elle fonctionne pendant la séance.</string>
+    <string name="camera_feeds">Diffusion</string>
+    <string name="voice_international">International</string>
+    <string name="voice_none">Son des moteurs seul</string>
+    <string name="race_lap">Tour %1$d</string>
+    <string name="race_done">Terminé</string>
+    <string name="race_standings">Classement</string>
+    <string name="race_order">Ordre actuel</string>
+    <string name="race_result">Résultat</string>
+    <string name="championship">Championnat</string>
+    <string name="championship_drivers">Championnat des pilotes</string>
+    <string name="championship_teams">Championnat des équipes</string>
+    <string name="race_weekend">Le week-end</string>
+    <string name="points_short">%1$d pts</string>
+    <string name="race_fastest">Meilleur tour</string>
+    <string name="race_climber">Plus de places gagnées</string>
+    <plurals name="n_wins"><item quantity="one">%d victoire</item><item quantity="other">%d victoires</item><item quantity="many">%d victoires</item></plurals>
+    <plurals name="n_laps_down"><item quantity="one">+%d tour</item><item quantity="other">+%d tours</item><item quantity="many">+%d tours</item></plurals>
     <string name="match_moments">Revoir</string>
     <string name="replay_badge">REVOIR</string>
     <string name="clip_back_live">Puis retour au direct · Retour : direct maintenant</string>

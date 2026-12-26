@@ -127,9 +127,16 @@ const fns: Record<string, (a: any[]) => unknown> = {
     const c = Cameras.read(a[0])
     return c && { kind: c.kind.name, code: c.code, driver: c.driver, team: c.team ? c.team.name : null }
   },
+  'Cameras.channelName': (a) => Cameras.channelName(a[0]),
+  'Cameras.voice': (a) => {
+    const v = Cameras.voice(a[0])
+    return v && { kind: v.kind.name, said: v.said }
+  },
+  'Cameras.isRace': (a) => Cameras.isRace(a[0]),
+  'RaceTeam.of': (a) => RaceTeam.of(a[0])?.name ?? null,
   'Cameras.set(identity)': (a) => {
     const s = Cameras.set(a[0] as string[], (n) => n)
-    return s && { broadcast: s.broadcast, extras: s.extras.map((e) => e.channel), drivers: s.drivers.map((d) => d.channel), teams: s.teams.map((t) => t.map((d) => d.camera.code)) }
+    return s && { broadcast: s.broadcast, feeds: s.feeds, extras: s.extras.map((e) => e.channel), drivers: s.drivers.map((d) => d.channel), teams: s.teams.map((t) => t.map((d) => d.camera.code)) }
   },
   'RaceTeam.entries': () => RaceTeam.entries.map((t) => ({ name: t.name, title: t.title, colour: t.colour })),
   // ChannelCopies

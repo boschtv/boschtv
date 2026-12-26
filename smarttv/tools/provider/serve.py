@@ -63,7 +63,9 @@ RACE = ["F1 TV┃ F1 TV PRO HD", "F1 TV┃ DATA CHANNEL", "F1 TV┃ MAP TRACKER"
     ("ALO ALONSO", "ASTON MARTIN"), ("STR STROLL", "ASTON MARTIN"), ("GAS GASLY", "ALPINE"), ("COL COLAPINTO", "ALPINE"),
     ("ALB ALBON", "WILLIAMS"), ("SAI SAINZ", "WILLIAMS"), ("OCO OCON", "HAAS"), ("BEA BEARMAN", "HAAS"),
     ("LAW LAWSON", "RACING BULLS"), ("LIN LINDBLAD", "RACING BULLS"), ("HUL HULKENBERG", "AUDI"), ("BOR BORTOLETO", "AUDI"),
-    ("PER PEREZ", "CADILLAC"), ("BOT BOTTAS", "CADILLAC")]]
+    ("PER PEREZ", "CADILLAC"), ("BOT BOTTAS", "CADILLAC")]] + [
+    # The same broadcast with other commentary, said in brackets only.
+    "F1 TV┃ F1 TV PRO HD [JAN JANSEN]", "F1 TV┃ F1 TV PRO HD [DE]", "F1 TV┃ F1 TV PRO HD [FX]", "F1 TV┃ F1 TV PRO INTERNATIONAL"]
 LOOPS = [serve.channels.BY_ID[i] for i in (2003, 2006, 2001, 2005)]
 PLAYS = {}
 serve.channels.CATEGORIES[RACE_CAT] = "F1 TV"

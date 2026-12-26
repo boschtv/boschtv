@@ -472,9 +472,26 @@
     <string name="camera_data">Tiempos en directo</string>
     <string name="camera_onboards">Mezcla a bordo</string>
     <string name="camera_drivers">Pilotos</string>
-    <string name="cameras_note">Ve a bordo con un piloto o sigue el mapa del circuito</string>
+    <string name="cameras_note">Viaja con un piloto, elige los comentarios o sigue el mapa del circuito</string>
     <string name="live_keys_camera">▲▼ cámara siguiente · Atrás emisión principal · OK pausa</string>
     <string name="camera_off">Esta cámara no tiene imagen ahora. Funciona durante la sesión.</string>
+    <string name="camera_feeds">Emisión</string>
+    <string name="voice_international">Internacional</string>
+    <string name="voice_none">Solo sonido de motores</string>
+    <string name="race_lap">Vuelta %1$d</string>
+    <string name="race_done">Finalizada</string>
+    <string name="race_standings">Clasificación</string>
+    <string name="race_order">Orden actual</string>
+    <string name="race_result">Resultado</string>
+    <string name="championship">Mundial</string>
+    <string name="championship_drivers">Mundial de pilotos</string>
+    <string name="championship_teams">Mundial de equipos</string>
+    <string name="race_weekend">El fin de semana</string>
+    <string name="points_short">%1$d pts</string>
+    <string name="race_fastest">Vuelta rápida</string>
+    <string name="race_climber">Más puestos ganados</string>
+    <plurals name="n_wins"><item quantity="one">%d victoria</item><item quantity="other">%d victorias</item><item quantity="many">%d victorias</item></plurals>
+    <plurals name="n_laps_down"><item quantity="one">+%d vuelta</item><item quantity="other">+%d vueltas</item><item quantity="many">+%d vueltas</item></plurals>
     <string name="match_moments">Volver a ver</string>
     <string name="replay_badge">REPETICIÓN</string>
     <string name="clip_back_live">Luego vuelve al directo · Atrás: directo ya</string>
