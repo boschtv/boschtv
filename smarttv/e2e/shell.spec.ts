@@ -210,6 +210,11 @@ test('the scope picker opens from the logo and narrows Home; Back leaves the app
   await page.screenshot({ path: SHOTS + 'back-again.png' })
   await page.keyboard.press('Escape')
   await expect.poll(() => page.evaluate(() => window.__shellLeft === true)).toBe(true)
+  // An LG TV asks first. After "cancel" the app is still there, and the remote still moves.
+  const stayed = await focusedKey(page)
+  expect(stayed).not.toBe(null)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedKey(page)).not.toBe(stayed)
   expect(errors).toEqual([])
 })
 

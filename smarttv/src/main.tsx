@@ -55,7 +55,7 @@ async function main(): Promise<void> {
     </FocusRoot>,
   )
   // Back on the first screen leaves the app, as on Android.
-  activities.onEmpty = () => platform.exit()
+  activities.onLeave = () => platform.exit()
   // Another app or the TV's home screen in front: the screens stop, as Android's do.
   platform.onVisibility((visible) => activities.setVisible(visible))
   startActivity(MainActivity, {})

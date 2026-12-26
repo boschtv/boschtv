@@ -6,7 +6,7 @@ import type { Benches } from './workbench'
 
 declare global {
   interface Window {
-    /** Set when the last activity closed (Back on the first tab, twice): the app would leave here. */
+    /** Set by Back on the first tab, twice: the app would leave here. */
     __shellLeft?: boolean
   }
 }
@@ -14,7 +14,7 @@ declare global {
 export const benches: Benches = {
   /**
    * #bench/main: MainActivity itself, as the app starts it. The bench's own (empty) activity goes once
-   * MainActivity is in front, so Back on Home leaves through activities.onEmpty as in the app.
+   * MainActivity is in front, so Back on Home leaves through activities.onLeave as in the app.
    */
   main: (params, c) => {
     // ?update=lg|samsung|downloading|refused: the update window as an LG or Samsung TV shows it.
@@ -30,7 +30,7 @@ export const benches: Benches = {
     }
     setTimeout(() => {
       const bench = activities.top
-      activities.onEmpty = () => {
+      activities.onLeave = () => {
         window.__shellLeft = true
       }
       startActivity(MainActivity, {})
