@@ -166,6 +166,8 @@
     <string name="no_guide_channel">Bu kanal için yayın akışı yok.</string>
     <string name="watch_from_start">Baştan izle</string>
     <string name="guide_keys">OK izle  ·  OK basılı tut: favori</string>
+    <string name="guide_days_hint">Gün seçmek için OK basılı tut</string>
+    <string name="guide_days_keys">◀ ▶ gün · OK kanallara dön</string>
     <string name="tomorrow">Yarın </string>
     <string name="yesterday">Dün </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>

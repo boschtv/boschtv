@@ -167,6 +167,8 @@
     <string name="no_guide_channel">No guide for this channel.</string>
     <string name="watch_from_start">Watch from the start</string>
     <string name="guide_keys">OK watch  ·  hold OK: favorite</string>
+    <string name="guide_days_hint">Hold OK to choose a day</string>
+    <string name="guide_days_keys">◀ ▶ day · OK back to the channels</string>
     <string name="tomorrow">Tomorrow </string>
     <string name="yesterday">Yesterday </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>

@@ -166,6 +166,8 @@
     <string name="no_guide_channel">No hay guía para este canal.</string>
     <string name="watch_from_start">Ver desde el principio</string>
     <string name="guide_keys">OK ver  ·  mantén OK: favorito</string>
+    <string name="guide_days_hint">Mantén OK para elegir un día</string>
+    <string name="guide_days_keys">◀ ▶ día · OK volver a los canales</string>
     <string name="tomorrow">Mañana </string>
     <string name="yesterday">Ayer </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>

@@ -31,6 +31,9 @@ import css from './Timeline.module.css'
 export { HALF_HOUR, SPAN, floorHalfHour, hm, dayTime, dayLabel } from './TimelineClock'
 
 const DAY = 86_400_000
+/** The days on the strip, from today. */
+const FIRST_DAY = -2
+const LAST_DAY = 4
 
 /**
  * State of the timeline guide. The remote never moves between the programme blocks themselves:
@@ -45,6 +48,8 @@ export class TimelineUi {
   earliest = 0
   latest = 0
   readonly note = new MutableStateFlow<string | null>(null)
+  /** The remote is on the strip of days: Left and Right go a day back or on, OK, Up and Back to the channels again. */
+  readonly onDays = new MutableStateFlow(false)
   /** Each channel's guide, by family, from [earliest] on. */
   readonly programmes = new MutableStateFlow<ReadonlyMap<string, ProgrammeEntity[]>>(new Map())
 
@@ -55,6 +60,7 @@ export class TimelineUi {
     this.earliest = floorHalfHour(now - 2 * DAY) // what channels with catch-up still have
     this.latest = now + 4 * DAY
     this.note.value = null
+    this.onDays.value = false
     this.programmes.value = new Map()
   }
 
@@ -99,6 +105,26 @@ export class TimelineUi {
     const cursor = this.cursor.value
     const to = cursor + dir * DAY
     this.cursor.value = dir < 0 && cursor > now && to < now ? now : Math.min(Math.max(to, this.earliest), this.latest)
+    this.windowStart.value = Math.max(floorHalfHour(this.cursor.value - 15 * 60_000), this.earliest)
+    this.follow()
+  }
+
+  /** How many days from today the moment in view is: -1 is yesterday. */
+  dayShown(now: number = Date.now()): number {
+    const a = new Date(now)
+    const b = new Date(this.cursor.value)
+    // In UTC every day has 24 hours, also the one the clock changes.
+    return (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY
+  }
+
+  /** To the day [d] days from today, at the same time of day; today is now. No further than the strip goes. */
+  pickDay(d: number, now: number = Date.now()): void {
+    this.note.value = null
+    const to = Math.min(Math.max(d, FIRST_DAY), LAST_DAY)
+    const a = new Date(now)
+    const c = new Date(this.cursor.value)
+    const at = new Date(a.getFullYear(), a.getMonth(), a.getDate() + to, c.getHours(), c.getMinutes(), c.getSeconds(), c.getMilliseconds()).getTime()
+    this.cursor.value = to === 0 ? now : Math.min(Math.max(at, this.earliest), this.latest)
     this.windowStart.value = Math.max(floorHalfHour(this.cursor.value - 15 * 60_000), this.earliest)
     this.follow()
   }
@@ -228,6 +254,7 @@ export function Timeline(p: {
   const cursor = useFlow(g.cursor)
   const windowStart = useFlow(g.windowStart)
   const note = useFlow(g.note)
+  const onDays = useFlow(g.onDays)
   const programmes = useFlow(g.programmes)
   // The column slides to keep the selected row third; a long jump (the channel keys: six rows) is at once.
   const target = firstRow(row)
@@ -254,7 +281,7 @@ export function Timeline(p: {
     const c = channels[i] as LiveChannel
     rows.push(
       <div key={c.family} className={css.rowAt} style={{ top: px(i * (ROW_H + ROW_GAP)) }}>
-        <ChannelRow t={g} ch={c} selectedRow={i === row} playing={c.family === p.playing} list={programmes.get(c.family)} windowStart={windowStart} cursor={cursor} now={now} load={p.load} />
+        <ChannelRow t={g} ch={c} selectedRow={i === row} lit={!onDays} playing={c.family === p.playing} list={programmes.get(c.family)} windowStart={windowStart} cursor={cursor} now={now} load={p.load} />
       </div>,
     )
   }
@@ -350,17 +377,22 @@ function Selected(p: { sel: ProgrammeEntity; now: number }): JSX.Element {
 /** Short weekday names ("Fri") in the app's language. */
 const shortDays: { [lang: string]: Intl.DateTimeFormat } = {}
 
-/** Yesterday, today and the days ahead, the one in view lit: the skip keys go from one to the next. */
+/**
+ * Yesterday, today and the days ahead, the one in view lit, and beside it how to get here and away again: a
+ * remote has no key for it. White is where the remote is, so the day is only white while it is on the strip.
+ */
 function DayStrip(p: { t: TimelineUi; now: number }): JSX.Element {
-  const cursor = useFlow(p.t.cursor)
+  const g = p.t
+  useFlow(g.cursor)
+  const onDays = useFlow(g.onDays)
   const today = new Date(p.now)
-  const shown = new Date(cursor)
+  const shown = g.dayShown(p.now)
   const lang = Texts.language
   const format = shortDays[lang] || (shortDays[lang] = new Intl.DateTimeFormat(lang, { weekday: 'short' }))
   const days: JSX.Element[] = []
-  for (let d = -2; d <= 4; d++) {
+  for (let d = FIRST_DAY; d <= LAST_DAY; d++) {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d)
-    const on = day.getFullYear() === shown.getFullYear() && day.getMonth() === shown.getMonth() && day.getDate() === shown.getDate()
+    const on = d === shown
     let name: string
     if (d === 0) name = text('today')
     else if (d === 1) name = text('tomorrow').trim()
@@ -370,17 +402,18 @@ function DayStrip(p: { t: TimelineUi; now: number }): JSX.Element {
       name = w.charAt(0).toUpperCase() + w.slice(1) + ' ' + day.getDate()
     }
     days.push(
-      <span key={d} className={'text-labelLarge ' + css.day + (on ? ' ' + css.dayOn : '')} data-on={on ? 'true' : undefined}>
+      <span key={d} className={'text-labelLarge ' + css.day + (on ? ' ' + (onDays ? css.dayOn : css.dayShown) : '')} data-on={on ? 'true' : undefined} onClick={() => g.pickDay(d)}>
         {name}
       </span>,
     )
   }
   return (
-    <div className={css.strip} data-testid="day-strip">
-      <span className={'text-labelLarge ' + css.skip}>⏮</span>
-      {days}
-      <span className={'text-labelLarge ' + css.skip}>⏭</span>
-    </div>
+    <>
+      <div className={css.strip + (onDays ? ' ' + css.stripOn : '')} data-testid="day-strip" data-focused={onDays ? 'true' : undefined}>
+        {days}
+      </div>
+      <span className={'text-labelLarge ' + css.stripHint}>{text(onDays ? 'guide_days_keys' : 'guide_days_hint')}</span>
+    </>
   )
 }
 
@@ -388,6 +421,8 @@ function ChannelRow(p: {
   t: TimelineUi
   ch: LiveChannel
   selectedRow: boolean
+  /** The remote is in the grid, not on the strip of days: nothing here is white otherwise. */
+  lit: boolean
   playing: boolean
   list: ProgrammeEntity[] | undefined
   windowStart: number
@@ -407,7 +442,7 @@ function ChannelRow(p: {
   if (list === undefined) blocks = <div className={css.empty} />
   else if (!list.some((it) => it.stop > windowStart && it.start < end)) {
     blocks = (
-      <div className={css.empty + ' ' + css.noGuide + (selectedRow ? ' ' + css.sel : '')}>
+      <div className={css.empty + ' ' + css.noGuide + (selectedRow && p.lit ? ' ' + css.sel : '')}>
         <span className={'text-labelLarge'}>{text('no_guide')}</span>
       </div>
     )
@@ -420,7 +455,7 @@ function ChannelRow(p: {
       const x = PER_MIN * ((from - windowStart) / 60_000)
       const w = Math.max(PER_MIN * ((to - from) / 60_000) - 4, 3)
       const inner = selectedRow ? firstOrNull(seg.items, (it) => it.start <= p.cursor && it.stop > p.cursor) : null
-      const sel = inner !== null
+      const sel = inner !== null && p.lit
       const live = seg.start <= now && seg.stop > now
       // Past on a channel without catch-up: gone. With catch-up it can still be watched, so it stays readable.
       const gone = seg.stop <= now && !ch.archive

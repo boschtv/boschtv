@@ -166,6 +166,8 @@
     <string name="no_guide_channel">Geen gids voor deze zender.</string>
     <string name="watch_from_start">Kijk vanaf begin</string>
     <string name="guide_keys">OK kijken  ·  OK ingedrukt houden: favoriet</string>
+    <string name="guide_days_hint">Houd OK ingedrukt om een dag te kiezen</string>
+    <string name="guide_days_keys">◀ ▶ dag · OK terug naar de zenders</string>
     <string name="tomorrow">Morgen </string>
     <string name="yesterday">Gisteren </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>

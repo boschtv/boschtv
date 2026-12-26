@@ -346,6 +346,7 @@
 .stripBox {
   flex-shrink: 0;
   display: flex;
+  align-items: center;
   padding: 2dp 0 12dp 40dp;
   background: var(--ink-bg);
 }
@@ -363,9 +364,14 @@
   margin-left: 2dp;
 }
 
-.skip {
-  padding: 0 8dp;
+.stripOn {
+  background: var(--ink-surface-hi);
+}
+
+.stripHint {
+  margin-left: 14dp;
   color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 .day {
@@ -373,6 +379,11 @@
   border-radius: 999dp;
   color: var(--ink-soft);
   white-space: nowrap;
+}
+
+.dayShown {
+  background: var(--ink-line);
+  color: var(--ink-text);
 }
 
 .dayOn {

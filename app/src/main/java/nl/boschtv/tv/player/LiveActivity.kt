@@ -160,6 +160,8 @@ class LiveActivity : ComponentActivity() {
     /** OK is down: a short press opens the channel list, a long one the settings. */
     private var okDown = false
     private var okLong = false
+    /** OK went down in the guide: only then is its release for the guide (not that of the button that opened it). */
+    private var gridOk = false
     private val screenOn = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = keepOn()
         override fun onPlaybackStateChanged(playbackState: Int) = keepOn()
@@ -460,6 +462,18 @@ class LiveActivity : ComponentActivity() {
             }
             return true
         }
+        // In the guide too: a short OK is the programme, a long one goes to the strip of days.
+        if (ok && ui.panel == LivePanel.GUIDE && ui.actions == null && !okDown) {
+            val g = ui.grid
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) { gridOk = true; okLong = false }
+                    else if (gridOk && !okLong && event.repeatCount >= 2) { okLong = true; g.onDays = !g.onDays }
+                }
+                KeyEvent.ACTION_UP -> { if (gridOk && !okLong) { if (g.onDays) g.onDays = false else guideOk() }; gridOk = false }
+            }
+            return true
+        }
         // The OK that opened a panel is still held: its repeats and release are not for the panel.
         if (ok && okDown) { if (event.action == KeyEvent.ACTION_UP) okDown = false; return true }
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
@@ -487,16 +501,22 @@ class LiveActivity : ComponentActivity() {
         if (ui.panel == LivePanel.GUIDE) {
             val g = ui.grid
             val list = s.zapList
+            if (g.onDays) when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { g.pickDay(g.dayShown() - 1); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { g.pickDay(g.dayShown() + 1); return true }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BACK -> { g.onDays = false; return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> return true
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.onDays = false
+            }
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> g.move(list, 0, -1)
-                KeyEvent.KEYCODE_DPAD_DOWN -> g.move(list, 0, 1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> if (g.row < list.size - 1) g.move(list, 0, 1) else g.onDays = true
                 KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.move(list, 0, 6)
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP -> g.move(list, 0, -6)
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> g.move(list, -1, 0)
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> g.move(list, 1, 0)
                 KeyEvent.KEYCODE_MEDIA_NEXT -> g.day(list, 1)
                 KeyEvent.KEYCODE_MEDIA_PREVIOUS -> g.day(list, -1)
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> guideOk()
                 KeyEvent.KEYCODE_BACK -> close()
                 else -> return super.dispatchKeyEvent(event)
             }

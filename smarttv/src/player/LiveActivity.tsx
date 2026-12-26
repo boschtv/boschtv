@@ -259,6 +259,8 @@ export class LiveActivity extends Activity<LiveIntent> {
   /** OK is down: a short press opens the playback bar, a long one the settings. */
   private okDown = false
   private okLong = false
+  /** OK went down in the guide: only then is its release for the guide (not that of the button that opened it). */
+  private gridOk = false
   private okTimer: ReturnType<typeof setTimeout> | null = null
   /** The line's one stream is given up for a clip: it comes back when the clip closes. */
   private clipHeld = false
@@ -700,6 +702,29 @@ export class LiveActivity extends Activity<LiveIntent> {
       }
       return true
     }
+    // In the guide too: a short OK is the programme, a long one goes to the strip of days.
+    if (ok && panel === LivePanel.GUIDE && actions === null && !this.okDown) {
+      if (down) {
+        if (event.repeatCount === 0) {
+          this.gridOk = true
+          this.okLong = false
+          if (this.okTimer !== null) clearTimeout(this.okTimer)
+          this.okTimer = setTimeout(() => {
+            this.okTimer = null
+            this.gridHeld()
+          }, OK_LONG_MS)
+        } else if (event.repeatCount >= 2) this.gridHeld()
+      } else {
+        if (this.okTimer !== null) clearTimeout(this.okTimer)
+        this.okTimer = null
+        if (this.gridOk && !this.okLong) {
+          if (ui.grid.onDays.value) ui.grid.onDays.value = false
+          else this.guideOk()
+        }
+        this.gridOk = false
+      }
+      return true
+    }
     // The OK that opened a panel is still held: its repeats and release are not for the panel.
     if (ok && this.okDown) {
       if (!down) {
@@ -774,12 +799,34 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (panel === LivePanel.GUIDE) {
       const g = ui.grid
       const list = s.zapList.value
+      if (g.onDays.value) {
+        switch (code) {
+          case Key.DPAD_LEFT:
+          case Key.MEDIA_PREVIOUS:
+            g.pickDay(g.dayShown() - 1)
+            return true
+          case Key.DPAD_RIGHT:
+          case Key.MEDIA_NEXT:
+            g.pickDay(g.dayShown() + 1)
+            return true
+          case Key.DPAD_UP:
+          case Key.BACK:
+            g.onDays.value = false
+            return true
+          case Key.DPAD_DOWN:
+            return true
+          case Key.CHANNEL_UP:
+          case Key.CHANNEL_DOWN:
+            g.onDays.value = false
+        }
+      }
       switch (code) {
         case Key.DPAD_UP:
           g.move(list, 0, -1)
           break
         case Key.DPAD_DOWN:
-          g.move(list, 0, 1)
+          if (g.row.value < list.length - 1) g.move(list, 0, 1)
+          else g.onDays.value = true
           break
         case Key.CHANNEL_UP:
           g.move(list, 0, 6)
@@ -800,9 +847,6 @@ export class LiveActivity extends Activity<LiveIntent> {
           break
         case Key.MEDIA_PREVIOUS:
           g.day(list, -1)
-          break
-        case Key.DPAD_CENTER:
-          this.guideOk()
           break
         case Key.BACK:
           this.close()
@@ -950,6 +994,14 @@ export class LiveActivity extends Activity<LiveIntent> {
         return super.dispatchKeyEvent(event)
     }
     return true
+  }
+
+  /** OK held in the guide: to the strip of days, or back from it. */
+  private gridHeld(): void {
+    if (!this.gridOk || this.okLong) return
+    if (this.ui.panel.value !== LivePanel.GUIDE || this.ui.actions.value !== null) return
+    this.okLong = true
+    this.ui.grid.onDays.value = !this.ui.grid.onDays.value
   }
 
   /** OK held with nothing open: the settings. */
