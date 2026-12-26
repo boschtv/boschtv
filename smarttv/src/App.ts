@@ -42,6 +42,7 @@ import { Reminders } from './data/Reminders'
 import { SkipTimes } from './data/SkipTimes'
 import { SleepTimer } from './data/SleepTimer'
 import { Espn } from './data/sport/Espn'
+import { F1Api } from './data/sport/F1Api'
 import { LiveSport } from './data/sport/LiveSport'
 import { MatchAlerts } from './data/sport/MatchAlerts'
 import { CATALOG_FORMAT, SyncFailed, SyncManager } from './data/Sync'
@@ -138,7 +139,7 @@ export class AppContainer {
     this.live = new LiveChannels(db, user, prefs, () => (device.uhd ? 3840 : 1920))
     this.liveLibrary = new LiveLibrary(user, this.profiles)
     this.liveArt = new LiveArt(this.catalog, this.trends)
-    this.sport = new LiveSport(new Espn(http), db, this.live, prefs)
+    this.sport = new LiveSport(new Espn(http), new F1Api(http), db, this.live, prefs)
     this.alerts = new MatchAlerts(this.sport, prefs, this.scope)
     this.alerts.airingName = async (family, start) => {
       const airings = await db.channels().airings(start, start + 1, 0, 0, 4000)

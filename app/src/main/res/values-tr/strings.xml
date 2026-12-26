@@ -473,7 +473,7 @@
     <string name="camera_onboards">Araç içi karma</string>
     <string name="camera_drivers">Pilotlar</string>
     <string name="cameras_note">Bir pilotla birlikte sür, yorumu seç veya pist haritasını izle</string>
-    <string name="live_keys_camera">▲▼ sonraki kamera · Geri ana yayın · OK duraklat</string>
+    <string name="live_keys_camera">▲▼ sonraki kamera · Geri ana yayın</string>
     <string name="camera_off">Bu kamerada şu an görüntü yok. Seans sırasında açık olur.</string>
     <string name="camera_feeds">Yayın</string>
     <string name="voice_international">Uluslararası</string>

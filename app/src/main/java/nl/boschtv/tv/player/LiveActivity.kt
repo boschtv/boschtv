@@ -1056,7 +1056,7 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: 
                     if (s.replay == null && repeatAt != null && repeatAt == s.programmes.getOrNull(0)?.start) Tag(stringResource(R.string.repeat))
                 }
                 val now = s.programmes.getOrNull(0)
-                camera?.let { Text(listOfNotNull(nl.boschtv.tv.ui.spotLine(race, race?.spot(it.driver)), it.team?.title, s.broadcast?.name).joinToString("  ·  "), style = MaterialTheme.typography.titleLarge, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                camera?.let { Text(listOfNotNull(nl.boschtv.tv.ui.spotLine(race, race?.spot(it.driver)), it.team?.title).joinToString("  ·  "), style = MaterialTheme.typography.titleLarge, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 when {
                     s.replay != null -> Text(stringResource(R.string.from_start_banner, hm(s.replay!!.start), s.replay!!.title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     s.behind -> {

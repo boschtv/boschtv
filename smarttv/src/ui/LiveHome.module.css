@@ -499,3 +499,30 @@
   background: rgba(10, 10, 36, 0.85);
   padding: 8dp 24dp;
 }
+
+/* The first three of a race: 18 dp apart, each a round 44 dp photo with 8 dp to the name. */
+.podium,
+.podiumDriver {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.podiumDriver + .podiumDriver {
+  margin-left: 18dp;
+}
+
+.podiumPhoto {
+  flex-shrink: 0;
+  width: 44dp;
+  height: 44dp;
+  margin-right: 8dp;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ink-surface-hi);
+}
+
+.podiumPicture {
+  width: 44dp;
+  height: 44dp;
+}

@@ -14,6 +14,7 @@ import { on } from '../data/LiveLibrary'
 import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
 import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { RaceBoard } from '../data/sport/RaceBoard'
 import { EventState, Sport, type Goal, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
 import { afterStep } from '../kit/afterStep'
@@ -64,6 +65,7 @@ import { ProgrammePage } from './ProgrammePage'
 import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
+import { DriverPhoto } from './Cameras'
 import css from './LiveHome.module.css'
 
 /** One tile on the Live TV page: a channel, a programme, or a match with the channels that show it. */
@@ -296,7 +298,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
   const reach = sortedBy(
     mapNotNull(
-      snap.all.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
+      snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
       (ch) => {
         const r = ChannelReach.rank(country, substringAfter(ch.family, '/'))
         return r != null ? ([ch, r] as [LiveChannel, number]) : null
@@ -304,7 +306,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     ),
     (it) => it[1],
   ).map((it) => it[0])
-  const fill = reach.length >= 8 ? [] : take(snap.all.filter((it) => it.family.startsWith(home) && onNow.has(it.family)), 12)
+  const fill = reach.length >= 8 ? [] : take(snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)), 12)
   const popular = take(distinctBy(events.concat(reach, fill), (it) => it.family), 16)
   if (popular.length > 0) rows.push(new LiveRowData('popular', t('live_popular'), popular.map(tile)))
 
@@ -1171,7 +1173,16 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
         <>
           <Lines max={2} className={'text-displaySmall ' + css.text}>{e.title}</Lines>
           {e.f1 != null && e.f1.top.length > 0 ? (
-            <div className={'text-titleMedium lines ' + css.soft}>{take(e.f1.top, 3).map((it) => it.position + '. ' + it.shortName).join('   ')}</div>
+            <div className={css.podium}>
+              {e.f1.top.map((d) => (
+                <div key={d.position} className={css.podiumDriver}>
+                  <span className={css.podiumPhoto}>
+                    <DriverPhoto url={RaceBoard.photo(d.name)} className={css.podiumPicture} />
+                  </span>
+                  <span className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{d.position + '. ' + d.shortName}</span>
+                </div>
+              ))}
+            </div>
           ) : null}
         </>
       )}

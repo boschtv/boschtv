@@ -473,7 +473,7 @@
     <string name="camera_onboards">Onboard-mix</string>
     <string name="camera_drivers">Coureurs</string>
     <string name="cameras_note">Rijd mee met een coureur, kies het commentaar of volg de baankaart</string>
-    <string name="live_keys_camera">▲▼ volgende camera · Terug hoofduitzending · OK pauze</string>
+    <string name="live_keys_camera">▲▼ volgende camera · Terug hoofduitzending</string>
     <string name="camera_off">Deze camera heeft nu geen beeld. Hij is aan tijdens de sessie.</string>
     <string name="camera_feeds">Uitzending</string>
     <string name="voice_international">Internationaal</string>

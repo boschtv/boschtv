@@ -473,7 +473,7 @@
     <string name="camera_onboards">Onboard-Mix</string>
     <string name="camera_drivers">Fahrer</string>
     <string name="cameras_note">Mit einem Fahrer mitfahren, den Kommentar wählen oder der Streckenkarte folgen</string>
-    <string name="live_keys_camera">▲▼ nächste Kamera · Zurück Hauptübertragung · OK Pause</string>
+    <string name="live_keys_camera">▲▼ nächste Kamera · Zurück Hauptübertragung</string>
     <string name="camera_off">Diese Kamera hat gerade kein Bild. Sie läuft während der Session.</string>
     <string name="camera_feeds">Übertragung</string>
     <string name="voice_international">International</string>

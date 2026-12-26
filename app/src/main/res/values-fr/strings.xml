@@ -473,7 +473,7 @@
     <string name="camera_onboards">Mix embarqué</string>
     <string name="camera_drivers">Pilotes</string>
     <string name="cameras_note">Montez à bord avec un pilote, choisissez les commentaires ou suivez la carte du circuit</string>
-    <string name="live_keys_camera">▲▼ caméra suivante · Retour diffusion principale · OK pause</string>
+    <string name="live_keys_camera">▲▼ caméra suivante · Retour diffusion principale</string>
     <string name="camera_off">Cette caméra n\'a pas d\'image pour l\'instant. Elle fonctionne pendant la séance.</string>
     <string name="camera_feeds">Diffusion</string>
     <string name="voice_international">International</string>

@@ -1,7 +1,21 @@
-/* Cameras.kt: floatingPanel(388.dp), 14 dp at the sides, 16 dp on top; tiles 37 dp high, 5 dp apart. */
+/* Cameras.kt: floatingPanel(388.dp), 14 dp at the sides, 16 dp on top; tiles 37, 42 (a broadcast) and 60 dp (a driver) high, 5 dp apart. */
 .panel {
   width: 388dp;
   padding: 16dp 14dp 0 14dp;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+}
+
+.headText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.circuit {
+  margin: 0 12dp 10dp 0;
 }
 
 .scroll {
@@ -16,8 +30,16 @@
   padding-bottom: 16dp;
 }
 
+.feedsTitle {
+  padding-bottom: 1dp;
+}
+
 .lines > * + * {
   margin-top: 5dp;
+}
+
+.lines > * + .extras {
+  margin-top: 11dp;
 }
 
 .row {
@@ -32,6 +54,14 @@
 
 .tile + .tile {
   margin-left: 5dp;
+}
+
+/* The place of a tile that isn't there: as wide as one, so with its padding. */
+.empty {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: 5dp;
+  padding: 0 10dp;
 }
 
 .camera {
@@ -57,14 +87,14 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 44dp;
-  height: 28dp;
-  margin-right: 12dp;
+  width: 34dp;
+  height: 24dp;
+  margin-right: 9dp;
 }
 
 .logoImage {
-  width: 44dp;
-  height: 28dp;
+  width: 34dp;
+  height: 24dp;
 }
 
 .icon {
@@ -79,13 +109,130 @@
   background: var(--ink-muted);
 }
 
-.code {
+/* DriverCard: 60 dp high, everything in it placed over the team's colour and the photo. */
+.side {
+  display: flex;
+  flex-direction: column;
+}
+
+.side > * + * {
+  margin-top: 5dp;
+}
+
+.back {
+  padding-top: 20dp;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 60dp;
   flex-shrink: 0;
-  width: 43dp;
-  margin-left: 9dp;
-  font-size: 14sp;
-  font-weight: 700;
+  border-radius: 10dp;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2f5fc;
+}
+
+.card.on {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.card[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+}
+
+.glow {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 110dp;
+  height: 60dp;
+  opacity: 0.38;
+}
+
+.card[data-focused] .glow {
+  opacity: 0.55;
+}
+
+.photo {
+  position: absolute;
+  right: 4dp;
+  bottom: 0;
+  width: 70dp;
+  height: 57dp;
+}
+
+.edge {
+  position: relative;
+  flex-shrink: 0;
+  width: 3dp;
+  height: 60dp;
+}
+
+.place {
+  position: relative;
+  flex-shrink: 0;
+  width: 32dp;
+  text-align: center;
+  font-family: var(--roboto-700);
+  font-size: 15sp;
+  letter-spacing: 0.1sp;
+  opacity: 0.6;
+}
+
+.card[data-focused] .place {
+  opacity: 0.75;
+}
+
+.cardText {
+  position: relative;
+  display: block;
+}
+
+.codeRow {
+  display: flex;
+  align-items: center;
+}
+
+.code {
+  font-family: var(--roboto-700);
+  font-size: 15sp;
   letter-spacing: 0.4sp;
+  android-lines: 18sp;
+}
+
+.cardTick {
+  margin-left: 5dp;
+  color: #7fb0ff;
+}
+
+.card[data-focused] .cardTick {
+  color: #2979ff;
+}
+
+.driver,
+.points {
+  display: block;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+.driver {
+  width: 74dp;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10sp;
+  android-lines: 12sp;
+  opacity: 0.85;
+}
+
+.points {
+  font-size: 9sp;
+  android-lines: 12sp;
+  opacity: 0.6;
 }
 
 .words {

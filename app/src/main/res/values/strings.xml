@@ -474,7 +474,7 @@
     <string name="camera_onboards">Onboard mix</string>
     <string name="camera_drivers">Drivers</string>
     <string name="cameras_note">Ride along with a driver, choose the commentary or follow the track map</string>
-    <string name="live_keys_camera">▲▼ next camera · Back main broadcast · OK pause</string>
+    <string name="live_keys_camera">▲▼ next camera · Back main broadcast</string>
     <string name="camera_off">This camera has no picture now. It is on during the session.</string>
     <string name="camera_feeds">Broadcast</string>
     <string name="voice_international">International</string>

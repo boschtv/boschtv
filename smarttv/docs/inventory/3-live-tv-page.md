@@ -22,7 +22,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Match hero for a match that has not started shows the kick-off time instead of a score; one that is over shows "Full time"; "N channels" is added when it is on several channels | MatchHero, scoreLine | same |
 | A match whose channel is not certain says "Channel not sure" in the eyebrow and shows the explanation "Your TV guide only names the league, not this match. It may be on one of these channels, or only on a channel without a guide." | MatchHero: m.unsure | same |
 | The match hero ends with up to 4 channels this match is on, joined by "  ·  ", each with the commentary language in brackets, e.g. "NPO 1 (Nederlands)" | MatchHero | same |
-| A match that is not football (F1) shows its title (2 lines) and the top 3 of the race "1. VER   2. NOR   3. LEC" instead of crests | MatchHero | same |
+| A match that is not football (F1) shows its title (2 lines) and the top 3 of the race as a podium with their photos instead of crests | MatchHero | same |
 | A repeat of a match (a channel airing it again) shows a hero with a REPEAT tag, "LEAGUE · CHANNEL · day time – time", the two crests with "–" between (no score, so it is not given away), club names and "Played <day time>"; with a progress bar if airing now | LiveHero: RepeatHero | same |
 | The Live TV page has no background of its own; the app background shows | LiveTvScreen | same |
 | No channels in the catalog: the rows area shows "No channels found. Update the catalog in Settings." | LiveTvScreen: no_channels | same |
@@ -300,7 +300,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | A repeat is shown with its REPEAT tag and without the score; the tile says "Channel · Repeat" | RepeatHero, LiveTile | same |
 | A programme tile or channel tile "knows" its match: matched by channel, time overlap and the match's versions (also when it is a build-up) | matchOn | same |
 | Match statistics (possession, shots, on target, corners, fouls, yellow cards, goals with scorers, red cards, moments with clock times) come from ESPN's match summary; kept 1 minute while live, 30 minutes otherwise | Espn.summary | same |
-| League tables and F1 standings are fetched by the code but not shown anywhere in the app | Espn.table/f1Standings | same |
+| F1 standings are shown in the player (Standings); league tables are fetched by the code but not shown anywhere in the app | Espn.table/f1Standings | same |
 
 ### Match panel (MatchStats.kt)
 | Feature | Where | Port |

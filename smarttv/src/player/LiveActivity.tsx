@@ -25,6 +25,7 @@ import { CameraKind, Cameras, type CameraSet } from '../core/Cameras'
 import { Reminders } from '../data/Reminders'
 import { SleepTimer } from '../data/SleepTimer'
 import { LiveSport } from '../data/sport/LiveSport'
+import { RaceBoard } from '../data/sport/RaceBoard'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { EventState, MomentKind, Sport } from '../data/sport/Model'
 import { Activity } from '../kit/activity'
@@ -48,10 +49,11 @@ import { substringBefore } from '../kit/strings'
 import { platform } from '../platform'
 import { playerMouse } from './mouse'
 import { AlertBell, alertText, scoreLine } from '../ui/Alerts'
-import { CamerasPanel, TeamBar, cameraIcon, cameraTitle } from '../ui/Cameras'
+import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine, TeamBar } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
 import { MatchPanel, momentText } from '../ui/MatchStats'
+import { RacePanel } from '../ui/RacePanel'
 import { MomentsPanel } from '../ui/Moments'
 import { LiveSearchPanel } from '../ui/LiveSearch'
 import { NotificationsPanel } from '../ui/Notifications'
@@ -208,6 +210,8 @@ export class LiveScreenUi {
   readonly match = new MutableStateFlow<LiveSport.Match | null>(null)
   /** The cameras of the race on the channel being watched (drivers, track map): a button in the bar. */
   readonly cameras = new MutableStateFlow<CameraSet<LiveChannel> | null>(null)
+  /** Where that race and the championship stand. */
+  readonly race = new MutableStateFlow<RaceBoard | null>(null)
   /** What is on is a match shown again (its programme's start): said in the banner and the bar. */
   readonly repeatAt = new MutableStateFlow<number | null>(null)
 }
@@ -541,10 +545,10 @@ export class LiveActivity extends Activity<LiveIntent> {
     this.showBanner()
   }
 
-  /** Shows a camera of the race in place of the broadcast; [ch] can be the broadcast itself. */
+  /** Shows a camera of the race in place of the broadcast; [ch] can be a broadcast itself, the same one or another. */
   camera(ch: LiveChannel, immediate: boolean = true): void {
     const main = this.ui.cameras.value?.broadcast ?? null
-    this.session.tune(ch, immediate, null, main !== null && main.family !== ch.family ? main : null)
+    this.session.tune(ch, immediate, null, (this.ui.cameras.value?.feeds ?? []).some((it) => it.family === ch.family) ? null : main)
   }
 
   camerasSaid = false
@@ -991,6 +995,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const actions = useFlow(ui.actions)
   const match = useFlow(ui.match)
   const cameras = useFlow(ui.cameras)
+  const race = useFlow(ui.race)
   const moments = useFlow(ui.moments)
   const queue = useFlow(ui.queue)
   const repeatAt = useFlow(ui.repeatAt)
@@ -1001,8 +1006,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
     for (;;) {
       const m = family !== null ? await sc.guard(orNull(() => c.sport.onChannel(family))) : null
       const ch = s.current.value
-      const race = m !== null && m.event.sport === Sport.F1
-      ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, race, s.broadcast.value))) : null
+      const racing = m !== null && m.event.sport === Sport.F1 ? m : null
+      ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, racing !== null, s.broadcast.value, racing !== null ? racing.versions.map((it) => it.channel) : []))) : null
       if (ui.cameras.value === null && ui.panel.value === LivePanel.CAMERAS) a.close()
       // Said once, the first time there are any: OK opens them.
       if (ui.cameras.value !== null && !a.camerasSaid && s.broadcast.value === null && ui.panel.value === LivePanel.NONE && ui.note.value === null) {
@@ -1010,7 +1015,13 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         a.note(new LiveNote(t('cameras'), t('cameras_note'), () => a.open(LivePanel.CAMERAS)))
       }
       ui.match.value = m !== null && m.event.sport === Sport.SOCCER && m.event.state !== EventState.PRE ? m : null
-      if (ui.match.value === null && ui.panel.value === LivePanel.MATCH) a.close()
+      if (ui.cameras.value === null && racing === null) ui.race.value = null
+      else {
+        // The last answer stays when the scoreboard doesn't give one now.
+        const board = await sc.guard(c.sport.race())
+        if (board.weekend.length > 0 || board.standings !== null) ui.race.value = board
+      }
+      if (ui.match.value === null && ui.race.value === null && ui.panel.value === LivePanel.MATCH) a.close()
       const at = Date.now()
       ui.repeatAt.value = family !== null ? ((await sc.guard(orNull(() => c.sport.repeatOn(family, at, at + 1))))?.start ?? null) : null
       await sc.delay(60_000)
@@ -1135,7 +1146,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
 
       {/* At the bottom, as on (almost) every TV; the notes go at the top, as the subtitles are at the bottom. */}
       <AnimatedVisibility visible={banner && panel === LivePanel.NONE && !bar} className={css.bottom}>
-        {current !== null ? <Banner ch={current} s={s} repeatAt={repeatAt} /> : null}
+        {current !== null ? <Banner ch={current} s={s} repeatAt={repeatAt} race={race} /> : null}
       </AnimatedVisibility>
       <AnimatedVisibility visible={bar && panel === LivePanel.NONE} className={css.fill}>
         <PlaybackBar a={a} />
@@ -1160,6 +1171,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         {cameras !== null ? (
           <CamerasPanel
             set={cameras}
+            board={race}
             current={family}
             onPick={(ch) => a.camera(ch)}
             onDone={() => {
@@ -1236,6 +1248,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
                 : null
             }
           />
+        ) : race !== null ? (
+          <RacePanel first={race} drivers={cameras?.drivers ?? []} />
         ) : null}
       </AnimatedVisibility>
       {panel === LivePanel.NOTICES ? (
@@ -1323,6 +1337,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const behind = useFlow(s.behind)
   const match = useFlow(ui.match)
   const cameras = useFlow(ui.cameras)
+  const race = useFlow(ui.race)
   const broadcast = useFlow(s.broadcast)
   const moments = useFlow(ui.moments)
   const repeatAt = useFlow(ui.repeatAt)
@@ -1344,7 +1359,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const pos = pr !== null && span !== null ? Math.min(Math.max((at - pr.start) / span, 0), 1) : 1
   const live = pr !== null && span !== null ? Math.min(Math.max((now - pr.start) / span, 0), 1) : 1
   const camera = broadcast !== null ? Cameras.read(ch.name) : null
-  const sub = (camera !== null ? [camera.team?.title, pr?.title] : [pr?.episode, pr?.subtitle]).filter((it): it is string => !!it).join(' · ')
+  const sub = (camera !== null ? [camera.team?.title, race !== null ? spotLine(race, race.spot(camera.driver)) : null, pr?.title] : [pr?.episode, pr?.subtitle]).filter((it): it is string => !!it).join(' · ')
   const top = [camera !== null ? (broadcast?.name ?? null) : ch.name, pr !== null ? `${hm(pr.start)} – ${hm(pr.stop)}` : null].filter((it) => it !== null).join(' · ').toUpperCase()
   return (
     <div className={css.bar} data-testid="live-bar">
@@ -1421,6 +1436,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
           ) : null}
           {match !== null ? <AlertBell key_={MatchAlerts.key(match.event)} until={MatchAlerts.until(match.event)} event={match.event} plain /> : null}
           {match !== null ? <IconAction icon="Leaderboard" label={t('match_stats')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
+          {match === null && race !== null ? <IconAction icon="Leaderboard" label={t('race_standings')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
           {cameras !== null ? <IconAction icon="Videocam" label={t('cameras')} onClick={() => a.open(LivePanel.CAMERAS)} plain /> : null}
           {moments.length > 0 ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
           {pr !== null ? (
@@ -1674,8 +1690,8 @@ function InfoPanel(p: { s: LiveState; unknownKey: MutableStateFlow<string | null
 }
 
 /** Number, logo, name and what is on, at the bottom: shown for a few seconds after each switch. */
-function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null }): JSX.Element {
-  const { ch, s, repeatAt } = p
+function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; race: RaceBoard | null }): JSX.Element {
+  const { ch, s, repeatAt, race } = p
   const c = useContainer()
   const versions = useFlow(s.versions)
   const version = useFlow(s.version)
@@ -1689,6 +1705,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null }): 
   const broadcast = useFlow(s.broadcast)
   // A camera of a race, picked as one; zapped to, it is a channel as any other.
   const camera = broadcast !== null ? Cameras.read(ch.name) : null
+  const spot = camera !== null && race !== null ? race.spot(camera.driver) : null
   // A match on this channel: the score, from ESPN.
   const match = useProduce<LiveSport.Match | null>(null, () => orNull(() => c.sport.onChannel(ch.family)), [ch.family])
   const m = match !== null && match.event.sport === Sport.SOCCER && match.event.state !== EventState.PRE ? match : null
@@ -1717,6 +1734,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null }): 
         <div className={'text-displayLarge ' + css.accentSoft + ' ' + css.bannerItem}>{ch.number}</div>
       ) : camera.kind === CameraKind.DRIVER ? (
         <>
+          {spot !== null ? <DriverPhoto url={RaceBoard.photo(spot.name, 3)} className={css.bannerPhoto + ' ' + css.bannerItem} /> : null}
           <div className={css.bannerItem}>
             <TeamBar camera={camera} height={56} width={5} />
           </div>
@@ -1733,7 +1751,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null }): 
           {favorites.has(ch.family) ? <SymIcon sym="Star" filled size={20} className={css.nameItem + ' ' + css.accent} /> : null}
           {replay === null && repeatAt !== null && repeatAt === now?.start ? <Tag text={t('repeat')} className={css.nameItem} /> : null}
         </div>
-        {camera !== null ? <div className={'text-titleLarge ' + css.oneLine + ' ' + css.soft}>{[camera.team?.title, broadcast?.name].filter((it) => !!it).join('  ·  ')}</div> : null}
+        {camera !== null ? <div className={'text-titleLarge ' + css.oneLine + ' ' + css.soft}>{[spotLine(race, spot), camera.team?.title].filter((it) => !!it).join('  ·  ')}</div> : null}
         {line}
         {hint !== null ? <div className={'text-titleMedium ' + css.oneLine + ' ' + css.accentSoft}>{hint}</div> : null}
       </div>

@@ -147,14 +147,23 @@
 | --- | --- | --- |
 | A provider group with a Formula 1 broadcast and the drivers' own channels counts as one race: the broadcast, the track map, the live timing and a camera per driver, found by the names of the channels | core/Cameras.kt; LiveChannels.cameras | same; contracts/vectors/Cameras.json |
 | The playback bar gets a Cameras button (video camera) only when the channel on screen belongs to such a race | PlaybackBar | same |
-| The Cameras panel (right side, 388 dp) lists Main broadcast, then Track map and Live timing, then the drivers two by two per team: team colour, three-letter code, name and team; a tick marks the one on screen and gets the focus | CamerasPanel | same |
+| The Cameras panel (right side, 388 dp) has the race, session and lap with the outline of the circuit on top, then Broadcast (every broadcast of the race, by language or broadcaster), Track map and Live timing, then the drivers two by two in running order: team colour, place, three-letter code, name, points and photo; a tick marks the one on screen and gets the focus | CamerasPanel | same |
 | OK switches the camera and leaves the panel open, so you can go on to the next; it closes 5 s after the last key | CamerasPanel: STAY_MS | same |
 | Only one stream plays at a time: the camera takes the place of the broadcast | LiveSession.tune | player |
 | On a camera, Down and Up go to the next and previous camera; Channel up and down still zap, counted from the broadcast | LiveActivity.nextCamera; zap | same |
 | Back on a camera returns to the main broadcast | LiveActivity: KEYCODE_BACK | same |
-| The banner and the bar name the driver and the team in place of the channel number and the programme title | Banner; PlaybackBar | same |
+| The banner and the bar name the driver, with place, points and team, in place of the channel number and the programme title; the banner has the driver's photo | Banner; PlaybackBar | same |
 | A camera is not saved as the last channel; one that does not start says so and points back to the broadcast | LiveSession | same |
 | Once each time the player opens, a note says that the race on screen has cameras; OK opens them | LiveActivity: camerasSaid | same |
+| The cameras, track map and timing are left out of the channel lists and numbered after all other channels; search still finds them | LiveChannels | same |
+
+### The standings of a race (ui/RacePanel.kt, data/sport/RaceBoard.kt)
+| Feature | Where | Port |
+| --- | --- | --- |
+| The playback bar gets a Standings button when the channel on screen shows a Formula 1 race | PlaybackBar | same |
+| The panel (right side) has the session and lap, the circuit outline, a podium with photos, the rest of the order in two columns and both championships with a bar for the points | RacePanel | same |
+| Order and lap come from the free scoreboard about once a minute, results after the race from f1api.dev; without them the panel shows what there is | RaceBoard; F1Api | same |
+| Driver photos are fetched while running and are not in the app; without one the card stays without a photo | DriverPhoto | same |
 
 ### The info banner (LiveActivity.kt Banner)
 | Feature | Where | Port |

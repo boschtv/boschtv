@@ -319,7 +319,7 @@ export class LiveSession {
       state.zapList.value = list
     } else {
       state.zapGroup.value = GROUP_ALL
-      state.zapList.value = snap.all
+      state.zapList.value = snap.listed
     }
     if (
       ch.family === state.current.value?.family &&
@@ -335,9 +335,9 @@ export class LiveSession {
       case GROUP_FAVORITES:
         return snap.all.filter((it) => this.state.favorites.value.has(it.family))
       case GROUP_ALL:
-        return snap.all
+        return snap.listed
       default:
-        return snap.group(group)?.channels ?? snap.all
+        return snap.group(group)?.channels ?? snap.listed
     }
   }
 

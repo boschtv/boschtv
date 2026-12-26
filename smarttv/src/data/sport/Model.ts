@@ -65,7 +65,10 @@ export class Driver {
   ) {}
 }
 
-/** One session of a Grand Prix weekend. [number] tells the practice sessions apart (1 to 3), 0 otherwise. */
+/**
+ * One session of a Grand Prix weekend. [number] tells the practice sessions apart (1 to 3), 0 otherwise.
+ * [order] is everyone from first to last, empty before the start; [lap] the one being driven, in a race.
+ */
 export class F1Session {
   constructor(
     readonly grandPrix: string,
@@ -73,8 +76,14 @@ export class F1Session {
     readonly number: number,
     readonly name: string,
     readonly circuit: string | null,
-    readonly top: Driver[],
+    readonly order: Driver[],
+    readonly lap: number | null = null,
   ) {}
+
+  /** The podium, as far as there is one. */
+  get top(): Driver[] {
+    return this.order.slice(0, 3)
+  }
 }
 
 export type MomentKindName = 'GOAL' | 'YELLOW' | 'RED'

@@ -1,6 +1,6 @@
 import { JsonObj, asObj } from '../../core/Json'
 import { Regex, toDoubleOrNull } from '../../core/Kt'
-import { mapNotNull, sortedBy, take } from '../../kit/collections'
+import { mapNotNull, sortedBy } from '../../kit/collections'
 import { containsIgnoreCase } from '../../kit/strings'
 import {
   Driver, EventState, F1Session, F1Standings, Goal, League, Leagues, MatchStats, Moment, MomentKind, RedCard,
@@ -219,20 +219,22 @@ export const EspnParser = {
         if (st === null) return
         const start = time(c.str('date'))
         if (start === null) return
-        const top = st === EventState.PRE ? [] : take(sortedBy(mapNotNull(objs(c.list('competitors')), (d) => {
+        const order = st === EventState.PRE ? [] : sortedBy(mapNotNull(objs(c.list('competitors')), (d) => {
           const a = d.obj('athlete')
           if (a === null) return null
-          const order = d.int('order')
+          const position = d.int('order')
           const displayName = a.str('displayName')
-          if (order === null || displayName === null) return null
-          return new Driver(order, displayName, a.str('shortName') ?? displayName, a.obj('flag')?.str('alt') ?? null)
-        }), (it) => it.position), 3)
+          if (position === null || displayName === null) return null
+          return new Driver(position, displayName, a.str('shortName') ?? displayName, a.obj('flag')?.str('alt') ?? null)
+        }), (it) => it.position)
+        const period = c.obj('status')?.int('period') ?? null
+        const lap = st === EventState.LIVE && period !== null && period > 0 && (kind === SessionKind.RACE || kind === SessionKind.SPRINT) ? period : null
         const id = c.str('id')
         if (id === null) return
         out.push(new SportEvent(
           id, Sport.F1, Leagues.f1.code, Leagues.f1.name, start, start + length(kind), st,
           st === EventState.PRE ? '' : orEmpty(statusType?.str('shortDetail')), null, null,
-          new F1Session(gp, kind, number, sessionName(kind, number), circuit?.str('fullName') ?? null, top),
+          new F1Session(gp, kind, number, sessionName(kind, number), circuit?.str('fullName') ?? null, order, lap),
         ))
       })
     })

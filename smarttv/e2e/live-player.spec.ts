@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { raceOn } from './race'
 import { shots } from './shots'
 
 // The live player (src/player/LiveActivity.tsx) against the demo provider (tools/demo-provider on port
@@ -22,7 +23,7 @@ function watch(page: Page): string[] {
 }
 
 /** What may fail on this laptop: the sports feed (no CORS), pictures from outside, the 404 channel itself. */
-const real = (errors: string[]) => errors.filter((e) => !/espn|tmdb|image|favicon|logo|\.png|\.jpg|2007|Loader error|IOException/i.test(e))
+const real = (errors: string[]) => errors.filter((e) => !/espn|tmdb|image|favicon|logo|\.png|\.jpg|f1api|2007|Loader error|IOException/i.test(e))
 
 async function open(page: Page, query: string): Promise<void> {
   await page.goto(`/#bench/live?${query}`)
@@ -94,14 +95,15 @@ test('number keys tune 2003 and back to 2001', async ({ page }) => {
   await open(page, 'channel=2001')
   await playing(page)
   await expect(page.getByTestId('banner-name')).toHaveText(/Signal One/)
-  // The demo's channels by number: 1 is Fractal Sport (2003), 2 to 26 the race and its cameras, 33 Signal One (2001).
+  // The demo's channels by number: 1 is Fractal Sport (2003), 2 to 6 the race's broadcasts, 13 Signal One (2001).
+  // Its cameras are not channels of the list: they come after all others.
   await page.keyboard.press('1')
   await expect(page.getByTestId('live-digits')).toHaveText('1')
   await expect(page.getByTestId('live-digits')).toHaveCount(0, { timeout: 4_000 })
   await expect(page.getByTestId('banner-name')).toHaveText(/Fractal Sport/)
   await playing(page)
   await page.screenshot({ path: `${SHOTS}channel-1.png` })
-  await page.keyboard.press('3')
+  await page.keyboard.press('1')
   await page.keyboard.press('3')
   await expect(page.getByTestId('banner-name')).toHaveText(/Signal One/, { timeout: 5_000 })
   await playing(page)
@@ -303,42 +305,50 @@ test('opened from the Live TV page with a panel: the guide or the channel list i
 })
 
 // The stand-in provider's race (tools/provider/serve.py): 2101 the broadcast, 2102 the data channel, 2103
-// the track map, 2104 and up the drivers.
-test('the cameras of a race: a button, one press to a driver, Up and Down, Back to the broadcast', async ({ page }) => {
+// the track map, 2104 and up the drivers, 2126 and up the same broadcast with other commentary. Who drives
+// where comes from e2e/race.ts.
+test('the cameras of a race: in the order they drive, one press to a driver, Up and Down, Back to the broadcast', async ({ page }) => {
   const errors = watch(page)
+  await raceOn(page)
   await open(page, 'channel=2101')
   await playing(page)
   // Said once: OK opens them.
   await expect(page.getByTestId('live-note')).toBeVisible()
-  await page.screenshot({ path: `${SHOTS}cameras-note.png` })
   await page.keyboard.press('Enter')
   const panel = page.getByTestId('cameras-panel')
   await expect(panel).toBeVisible()
-  await expect(page.getByTestId('camera-main')).toHaveAttribute('data-focused', /.*/)
-  await expect(panel.locator('[data-testid^="camera-"]')).toHaveCount(25)
-  await page.waitForTimeout(500)
+  await expect(panel).toContainText('Abu Dhabi Grand Prix')
+  await expect(panel).toContainText('Lap 34')
+  await expect(panel.getByTestId('circuit')).toBeVisible()
+  // Five broadcasts, the track map and the times, 22 drivers.
+  await expect(panel.locator('[data-testid^="feed-"]')).toHaveCount(5)
+  await expect(panel.locator('[data-testid^="camera-"]')).toHaveCount(24)
+  await expect(panel.locator('[data-testid^="feed-"][data-focused]')).toHaveCount(1)
+  await page.waitForTimeout(1500)
   await page.screenshot({ path: `${SHOTS}cameras.png` })
-  // Down past the extras to the first driver: OK shows the camera, the panel stays.
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
+  // Down past the broadcasts and the extras to whoever leads: OK shows the camera, the panel stays.
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await expect(page.getByTestId('camera-VER')).toHaveAttribute('data-focused', /.*/)
   await page.keyboard.press('Enter')
   await playing(page)
   await expect(panel).toBeVisible()
   expect(await streams(page)).toBe(1)
+  // Next to them the second, one down the fourth.
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByTestId('camera-HAD')).toHaveAttribute('data-focused', /.*/)
+  await expect(page.getByTestId('camera-NOR')).toHaveAttribute('data-focused', /.*/)
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('camera-LEC')).toHaveAttribute('data-focused', /.*/)
+  await page.waitForTimeout(600)
   await page.screenshot({ path: `${SHOTS}cameras-driver.png` })
   // Nothing picked for a while: it leaves by itself.
   await expect(panel).toHaveCount(0, { timeout: 8000 })
-  // Down: the next driver. The banner has the driver, not a channel number.
+  // Down: another driver. The banner has the driver, not a channel number.
   await page.keyboard.press('ArrowDown')
   await expect(page.getByTestId('banner-name')).toHaveText('Hadjar')
-  await expect(page.getByTestId('live-banner')).toContainText('HAD')
+  await expect(page.getByTestId('live-banner')).toContainText('P5 · 188 pts')
   await page.waitForTimeout(1500)
   await playing(page)
   await page.screenshot({ path: `${SHOTS}cameras-banner.png` })
-  // The bar has the button; a second press on the camera that is on closes the panel.
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('live-bar')).toBeVisible()
   await expect(page.getByTestId('bar-title')).toHaveText('Hadjar')
@@ -350,6 +360,44 @@ test('the cameras of a race: a button, one press to a driver, Up and Down, Back 
   await expect(page.getByTestId('banner-name')).toHaveText(/F1 TV PRO/i)
   await playing(page)
   expect(await streams(page)).toBe(1)
+  expect(real(errors)).toEqual([])
+})
+
+test('the standings of a race, from the bar', async ({ page }) => {
+  const errors = watch(page)
+  await raceOn(page)
+  await open(page, 'channel=2101')
+  await playing(page)
+  await expect(page.getByTestId('live-note')).toBeVisible()
+  await expect(page.getByTestId('live-note')).toHaveCount(0, { timeout: 15_000 })
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('live-bar')).toBeVisible()
+  const focused = page.locator('[data-testid="live-bar"] [data-focused]')
+  await expect(focused).toHaveAttribute('aria-label', 'Pause')
+  // The bar asks for the focus a moment after it opens; a remote is never that quick.
+  await page.waitForTimeout(300)
+  // Below the time line: TV guide, Channels, Search, Standings.
+  await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(1000)
+  await expect(focused).toHaveAttribute('aria-label', 'Standings')
+  await page.screenshot({ path: `${SHOTS}race-bar.png` })
+  await page.keyboard.press('Enter')
+  const panel = page.getByTestId('race-panel')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByTestId('race-session')).toHaveText('RACE · LAP 34')
+  await expect(panel.getByTestId('race-podium')).toContainText('Verstappen')
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: `${SHOTS}race-panel.png` })
+  // Down reads on: the championships are below the order.
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(350)
+  }
+  await expect(panel).toContainText('McLaren')
+  await page.screenshot({ path: `${SHOTS}race-panel-down.png` })
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
   expect(real(errors)).toEqual([])
 })
 
