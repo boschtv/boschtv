@@ -946,6 +946,22 @@ describe('sound and subtitles', () => {
     expect(a.ui.subOffset.value).toBe(-60_000)
   })
 
+  it('waits for a TV that has yet to tell the subtitles inside the file: no download when they turn out to be there', async () => {
+    fake.online.enabled = true
+    fake.online.candidates = [new SubCandidate(1, 'nl', 'Big.Film.2008.1080p', 25, 900, true)]
+    const a = await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine)
+    engine.flows.tracks.value = { ...engine.flows.tracks.value, text: [], textPending: true }
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(fake.online.downloads).toEqual([])
+    engine.flows.tracks.value = { audio: engine.flows.tracks.value.audio, video: engine.flows.tracks.value.video, text: [sub('tv0', 'en'), sub('tv1', 'dut')] }
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(engine.callsOf('selectTrack text')).toEqual(['selectTrack text tv1'])
+    expect(fake.online.downloads).toEqual([])
+    expect(a.ui.onlineOn.value).toBe(false)
+  })
+
   it('searching online gives a tab per language, opened at the first with something in it', async () => {
     fake.online.enabled = true
     fake.online.candidates = [new SubCandidate(1, 'en', 'Big.Film.A', 25, 900, true), new SubCandidate(2, 'en', 'Big.Film.B', 25, 9, false)]
