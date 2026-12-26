@@ -23,6 +23,7 @@ import { Lines } from '../kit/Lines'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import type { LazyListState } from '../kit/lazy/LazyListState'
 import { orNull, type Scope } from '../kit/scope'
+import { Ahead, queuePicture } from '../kit/pictureQueue'
 import { Playback } from '../player/Playback'
 import type { Engine } from '../player/engine/Engine'
 import { VideoSurface } from '../player/engine/VideoSurface'
@@ -47,6 +48,12 @@ import {
 import { POSTER_H, WIDE_H } from './components/Cards'
 import { SavedRowLists, warmRow } from './components/Rows'
 import css from './Home.module.css'
+
+/** The rows whose pictures are fetched before they come on screen, from the row the remote is on, nearest first. */
+const ROWS_AHEAD = [1, -1, 2, 3, -2, 4, 5, 6, 7, 8, 9, 10]
+
+/** A large picture into the browser's cache, after the tiles' own pictures. */
+const later = (url: string) => queuePicture(url, Ahead.Far, (ended) => preload(url, ended))
 
 export class BrowseArgs {
   constructor(
@@ -320,7 +327,11 @@ export const HomeScreen = memo(function HomeScreen(p: {
     const l = rows
     if (l == null) return
     const i = l.findIndex((r) => r.id === lastRow)
-    for (let j = Math.max(i - 2, 0); j <= Math.min(i + 3, l.length - 1); j++) if (j !== i) warmRow(l[j], widen, rowAt.get(l[j].id) ?? 0)
+    // The rows next to it first. The ones after that only when nothing nearer waits, so there can be more of them.
+    for (const d of ROWS_AHEAD) {
+      const r = l[i + d]
+      if (r) warmRow(r, widen, rowAt.get(r.id) ?? 0, Math.abs(d) === 1 ? Ahead.Near : Ahead.Far)
+    }
   }, [rows, lastRow]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The page colour, for the rows to fade the tile left of their ring into (LocalPageTint): set straight
@@ -370,9 +381,9 @@ export const HomeScreen = memo(function HomeScreen(p: {
       await s.delay(120)
       for (const n of next) {
         const big = n.backdrop ?? n.poster
-        if (big != null) preload(big)
+        if (big != null) later(big)
         // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-        if (n.logo != null && n.logo.trim() !== '') preload(sized(n.logo, 'original')!)
+        if (n.logo != null && n.logo.trim() !== '') later(sized(n.logo, 'original')!)
       }
     })
   })
