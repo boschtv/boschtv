@@ -32,9 +32,10 @@ export function tvTextTracks(json: string): TvTextTrack[] | null {
   } catch (_ignored) {
     return null
   }
-  const program = info?.programInfo?.[0]
-  if (!program) return null
-  return (program.subtitleTrackInfo ?? []).map((t) => {
+  // Without the list the TV has said nothing about subtitles; only an empty one says there are none.
+  const list = info?.programInfo?.[0]?.subtitleTrackInfo
+  if (!Array.isArray(list)) return null
+  return list.map((t) => {
     const lang = t?.language
     return {
       language: typeof lang === 'string' && lang !== '(null)' ? lang : null,

@@ -567,7 +567,7 @@ export class Html5Engine implements Engine {
   protected refreshTracks(): void {
     if (!this.prepared) return
     const next = this.readTracks()
-    if (!sameTracks(this.f.tracks.value, next)) this.f.tracks.value = next.audio.length + next.video.length + next.text.length === 0 ? NO_TRACKS : next
+    if (!sameTracks(this.f.tracks.value, next)) this.f.tracks.value = next.audio.length + next.video.length + next.text.length === 0 && !next.textPending ? NO_TRACKS : next
   }
 
   selectTrack(type: TrackType, id: string | null): void {
