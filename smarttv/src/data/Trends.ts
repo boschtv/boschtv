@@ -14,6 +14,7 @@ import { type JsonObj, asObj } from '../core/Json'
 import { BE, BS, Regex, maskOr } from '../core/Kt'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
 import { Http, HttpError } from '../kit/http'
+import { remoteBusy } from '../kit/keys'
 import { Cancelled, delay, orDefault, orNull } from '../kit/scope'
 import { associate, chunked, distinct, firstOrNull, maxByOrNull, sortedBy, sortedByDescending } from '../kit/collections'
 import { isBlank, removeSuffix, substringBefore } from '../kit/strings'
@@ -343,6 +344,8 @@ export class Trends {
       let limited = false
       for (const part of chunked(keys, 6)) {
         await Watching.awaitIdle()
+        // One thread does everything here (Kotlin has its own for this): not while the remote is in use.
+        while (remoteBusy()) await delay(500)
         const got = await Promise.all(part.map((key) => this.fetch(key)))
         // Too many requests or no network: stop here, without marking anything.
         if (got.some((f) => f === null)) limited = true

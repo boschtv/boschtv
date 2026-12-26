@@ -17,6 +17,7 @@ import { distinct, groupBy, minOfOrNull, sorted } from '../kit/collections'
 import { useLifecycleEventEffect } from '../kit/activity'
 import { focusEngine, type FocusNode, type FocusProps, type FocusRequester } from '../kit/focus/engine'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { afterStep } from '../kit/afterStep'
 import { useConst, useFlow, useLaunched, useScope } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { Lines } from '../kit/Lines'
@@ -418,7 +419,8 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
   const listFocus: FocusProps = {
     onFocusChanged: (f) => {
       if (f.hasFocus) inRowsBefore.current = true
-      setInRows(f.hasFocus)
+      const inside = f.hasFocus
+      afterStep(inRowsBefore, () => setInRows(inside)) // the header folds up once the step is on screen
     },
     // Up from the top row goes back to the play button (which also expands the header again).
     onPreviewKey: (e: KeyEvent) => {

@@ -16,7 +16,8 @@
  * not choose. The focused element gets a `data-focused` attribute (and every group it is in
  * `data-has-focus`), so the look is plain CSS and a step of the remote re-renders nothing.
  */
-import { Key, type KeyEvent } from '../keys'
+import { finishStep } from '../afterStep'
+import { Key, remoteUsed, type KeyEvent } from '../keys'
 import { findBestCandidate, type Direction, type Rect } from './search'
 
 /** `FocusRequester.Cancel`: the remote stays where it is. */
@@ -489,6 +490,11 @@ export class FocusEngine {
    * stays awake.
    */
   handleKey(e: KeyEvent, byPointer = false): boolean {
+    if (e.action === 'down') {
+      remoteUsed()
+      // What the step before left for after its first frame: done before this one looks around.
+      finishStep()
+    }
     this.settle()
     if (e.action === 'down' && !byPointer) this.pointerRests()
     return this.interceptKey ? this.interceptKey(e) : this.dispatchKey(e)
