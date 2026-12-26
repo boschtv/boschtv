@@ -16,6 +16,7 @@ import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { EventState, Sport, type Goal, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
+import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
 import { compareBy, distinctBy, firstOrNull, mapNotNull, sortedBy, sortedWith, take, thenBy, thenByDescending } from '../kit/collections'
@@ -23,7 +24,7 @@ import { MutableStateFlow } from '../kit/flow'
 import { useBackHandler } from '../kit/focus/back'
 import { Cancel, FocusRequester, type FocusProps } from '../kit/focus/engine'
 import { FocusGroup, focusRestorerAroundList, useFocusRequester } from '../kit/focus/react'
-import { useConst, useFlow, useLatest, useLaunched, useProduce, useScope } from '../kit/hooks'
+import { useConst, useFlow, useFlowAfterStep, useLatest, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
 import { Lines } from '../kit/Lines'
@@ -355,7 +356,7 @@ const atLeast = (state: string, wanted: string) => STATES.indexOf(state) >= STAT
  * channels, programmes and matches below. Resting on a channel tunes the picture to it; OK goes full
  * screen, where Back comes back here with the same channel still playing.
  */
-export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep: (deep: boolean) => void }): JSX.Element {
+export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep: (deep: boolean) => void }): JSX.Element {
   const { active } = p
   const c = useContainer()
   const scope = useScope()
@@ -679,7 +680,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
     [digits],
   )
 
-  const firstVisible = useFlow(listState.firstVisible)
+  const firstVisible = useFlowAfterStep(listState.firstVisible)
   useBackHandler(active && firstVisible > 0, () => {
     scope.launch(async (sc) => {
       await listState.scrollToItem(0)
@@ -738,7 +739,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
     focused.value = item
     focusedRow.current = row.id
     focusedIndex.current = row.items.indexOf(item)
-    warmAhead.current()
+    afterStep(warmed, () => warmAhead.current())
     focusedTile(row, item)
   })
   const handlers = useConst(() => ({
@@ -841,7 +842,7 @@ export function LiveTvScreen(p: { focus: FocusRequester; active: boolean; onDeep
       </LocalMatches.Provider>
     </FocusGroup>
   )
-}
+})
 
 /** The search over the page, with its own Back (Kotlin: `BackHandler(actions == null) { searching = false }`). */
 function LiveSearch(p: { covered: boolean; onClose: () => void; onChannel: (ch: LiveChannel) => void; onAiring: (ch: LiveChannel, a: Airing) => void }): JSX.Element {
@@ -968,7 +969,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
   const buffering = useFlow(s.buffering)
   const started = useFlow(s.started)
   const programmes = useFlow(s.programmes)
-  const item = useFlow(p.focused) ?? p.fallback
+  const item = useFlowAfterStep(p.focused) ?? p.fallback
   const now = Date.now()
   // The picture plays when the item is what is playing (or nothing else is chosen yet); otherwise its image.
   const itemFamily =

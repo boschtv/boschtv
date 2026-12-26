@@ -9,6 +9,7 @@
  *       if (!s.active) return                      // isActive
  *     })
  */
+import { remoteBusy } from './keys'
 
 /** Thrown inside cancelled work (Kotlin's CancellationException). [Scope.launch] swallows it. */
 export class Cancelled extends Error {
@@ -166,6 +167,9 @@ export class Mutex {
   }
 }
 
+/** The longest turn of such work while someone presses buttons, milliseconds. */
+const REMOTE_BUDGET_MS = 8
+
 /**
  * For long work on the one thread a web app has (reading a provider's list of a hundred thousand
  * titles): lets the screen draw and the remote answer in between.
@@ -185,7 +189,9 @@ export class TimeSlicer {
   constructor(private readonly budget: number | (() => number) = 12) {}
 
   due(): boolean {
-    return Date.now() - this.started >= (typeof this.budget === 'number' ? this.budget : this.budget())
+    const budget = typeof this.budget === 'number' ? this.budget : this.budget()
+    // Someone is using the remote: shorter turns, so a button never waits long.
+    return Date.now() - this.started >= (remoteBusy() ? Math.min(budget, REMOTE_BUDGET_MS) : budget)
   }
 
   /** Waits until the browser has handled keys and drawn, then starts a new slice. */

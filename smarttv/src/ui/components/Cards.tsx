@@ -7,7 +7,7 @@
  */
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { MutableStateFlow } from '../../kit/flow'
-import { useLaunched, useFlow } from '../../kit/hooks'
+import { useFlowEntry, useLaunched } from '../../kit/hooks'
 import type { FocusProps, FocusRequester } from '../../kit/focus/engine'
 import { useFocusRequester } from '../../kit/focus/react'
 import { Lines } from '../../kit/Lines'
@@ -80,8 +80,8 @@ function PosterFound(p: PosterCardProps): JSX.Element {
   const prefetch = (useContainer() as AppContainer | undefined)?.prefetch
   const key = p.card.key
   useLaunched(() => prefetch?.needPosters([key]), [prefetch, key])
-  const found = useFlow(prefetch ? prefetch.posters : NO_POSTERS)
-  return <PosterTile {...p} poster={found.get(key) ?? null} />
+  const found = useFlowEntry(prefetch ? prefetch.posters : NO_POSTERS, key)
+  return <PosterTile {...p} poster={found ?? null} />
 }
 
 const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: string | null }): JSX.Element {
@@ -135,8 +135,7 @@ const NO_FILLED = new MutableStateFlow<ReadonlyMap<string, Card>>(new Map())
 /** The title as TMDB filled it in since its row was built (Kotlin's rememberFilled). */
 function useFilled(card: Card): Card {
   const prefetch = (useContainer() as AppContainer | undefined)?.prefetch
-  const filled = useFlow(prefetch ? prefetch.filled : NO_FILLED)
-  const f = filled.get(card.key)
+  const f = useFlowEntry(prefetch ? prefetch.filled : NO_FILLED, card.key)
   const c = f ? (f.poster == null || f.poster.trim() === '' ? f.copy({ poster: card.poster }) : f) : card
   // Not known yet: asked at TMDB once (Prefetch), and shown here when it comes in.
   const unknown = c.keyArt == null

@@ -11,6 +11,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../../kit/focus/engine'
 import { pressForPointer } from '../../kit/focus/react'
 import { Key } from '../../kit/keys'
+import { afterStep, dropStep } from '../../kit/afterStep'
 import { useConst, useLatest } from '../../kit/hooks'
 import { LazyRow, type ListInfo } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
@@ -360,7 +361,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
       const s = ctx.current.ring
       s.viewport = info.viewport / DP
       if (info.focused < 0) s.focused = false
-      fetchAhead(s, row, wide, widen, loops, listEl.current, prefetch)
+      afterStep(s, () => fetchAhead(s, row, wide, widen, loops, listEl.current, prefetch))
     },
     [ctx, row, wide, widen, loops, prefetch],
   )
@@ -372,10 +373,13 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // Kotlin's LaunchedEffect(ring.pos, ring.focused, filled): run again when TMDB filled a title in.
   useEffect(() => {
     if (!widen || !prefetch) return
-    return prefetch.filled.subscribe(() => fetchAhead(ring, row, wide, widen, loops, listEl.current, prefetch))
+    return prefetch.filled.subscribe(() => afterStep(ring, () => fetchAhead(ring, row, wide, widen, loops, listEl.current, prefetch)))
   }, [widen, prefetch, ring, row, wide, loops])
   // Kotlin's DisposableEffect(ring) { onDispose { WideWarm.release(ring) } }.
-  useEffect(() => (widen ? () => WideWarm.release(ring) : undefined), [widen, ring])
+  useEffect(() => () => {
+    dropStep(ring)
+    if (widen) WideWarm.release(ring)
+  }, [widen, ring])
   const listEl = useRef<HTMLDivElement | null>(null)
   const onFocusLeft = useCallback(() => {
     const s = ctx.current.ring
