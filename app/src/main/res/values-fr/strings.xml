@@ -465,6 +465,16 @@
     <string name="shows_tonight">Émissions ce soir</string>
     <string name="entertainment_on_tv">Talk-shows et divertissement</string>
     <string name="live_keys_match">OK pause et statistiques · OK maintenu réglages · ◀ chaînes · ▶ guide · ▲▼ zapper</string>
+    <string name="cameras">Caméras</string>
+    <string name="cameras_detail">Formule 1 · %1$d pilotes</string>
+    <string name="camera_broadcast">Diffusion principale</string>
+    <string name="camera_map">Carte du circuit</string>
+    <string name="camera_data">Chronos en direct</string>
+    <string name="camera_onboards">Mix embarqué</string>
+    <string name="camera_drivers">Pilotes</string>
+    <string name="cameras_note">Montez à bord avec un pilote ou suivez la carte du circuit</string>
+    <string name="live_keys_camera">▲▼ caméra suivante · Retour diffusion principale · OK pause</string>
+    <string name="camera_off">Cette caméra n\'a pas d\'image pour l\'instant. Elle fonctionne pendant la séance.</string>
     <string name="match_moments">Revoir</string>
     <string name="replay_badge">REVOIR</string>
     <string name="clip_back_live">Puis retour au direct · Retour : direct maintenant</string>

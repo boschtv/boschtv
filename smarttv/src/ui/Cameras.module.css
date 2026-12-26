@@ -1,0 +1,135 @@
+/* Cameras.kt: floatingPanel(388.dp), 14 dp at the sides, 16 dp on top; tiles 37 dp high, 5 dp apart. */
+.panel {
+  width: 388dp;
+  padding: 16dp 14dp 0 14dp;
+}
+
+.scroll {
+  max-height: 420dp;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.lines {
+  padding-bottom: 16dp;
+}
+
+.lines > * + * {
+  margin-top: 5dp;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+}
+
+.tile {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tile + .tile {
+  margin-left: 5dp;
+}
+
+.camera {
+  display: flex;
+  align-items: center;
+  padding: 0 10dp;
+  border-radius: 10dp;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2f5fc;
+}
+
+.camera.on {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.camera[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44dp;
+  height: 28dp;
+  margin-right: 12dp;
+}
+
+.logoImage {
+  width: 44dp;
+  height: 28dp;
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-right: 8dp;
+}
+
+.bar {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 2dp;
+  background: var(--ink-muted);
+}
+
+.code {
+  flex-shrink: 0;
+  width: 43dp;
+  margin-left: 9dp;
+  font-size: 14sp;
+  font-weight: 700;
+  letter-spacing: 0.4sp;
+}
+
+.words {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.name,
+.detail {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  font-size: 12sp;
+  font-weight: 500;
+  letter-spacing: 0.25sp;
+  android-lines: 15sp;
+}
+
+.nameOn {
+  font-weight: 600;
+}
+
+.detail {
+  font-size: 10sp;
+  letter-spacing: 0.25sp;
+  android-lines: 12sp;
+  opacity: 0.6;
+}
+
+.camera[data-focused] .detail {
+  opacity: 0.7;
+}
+
+.tick {
+  flex-shrink: 0;
+  margin-left: 6dp;
+  color: #7fb0ff;
+}
+
+.camera[data-focused] .tick {
+  color: #2979ff;
+}

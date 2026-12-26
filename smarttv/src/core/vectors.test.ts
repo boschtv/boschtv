@@ -2,6 +2,7 @@
 // app/src/test/java/nl/boschtv/tv/VectorsExport.kt). The TypeScript must give the same answer for each.
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { Cameras, RaceTeam } from './Cameras'
 import { ChannelCopies } from './ChannelCopies'
 import { ChannelKinds } from './ChannelKind'
 import { ChannelReach } from './ChannelReach'
@@ -121,6 +122,16 @@ const fns: Record<string, (a: any[]) => unknown> = {
     mixes: Mix.entries.map((m) => ({ name: m.name, bits: m.bits })),
     flags: [Flags.TOP, Flags.CINEMA, Flags.CHRISTMAS, Flags.SINTERKLAAS],
   }),
+  // Cameras
+  'Cameras.read': (a) => {
+    const c = Cameras.read(a[0])
+    return c && { kind: c.kind.name, code: c.code, driver: c.driver, team: c.team ? c.team.name : null }
+  },
+  'Cameras.set(identity)': (a) => {
+    const s = Cameras.set(a[0] as string[], (n) => n)
+    return s && { broadcast: s.broadcast, extras: s.extras.map((e) => e.channel), drivers: s.drivers.map((d) => d.channel), teams: s.teams.map((t) => t.map((d) => d.camera.code)) }
+  },
+  'RaceTeam.entries': () => RaceTeam.entries.map((t) => ({ name: t.name, title: t.title, colour: t.colour })),
   // ChannelCopies
   'ChannelCopies.key': (a) => ChannelCopies.key(a[0]),
   'ChannelCopies.base': (a) => ChannelCopies.base(a[0]),

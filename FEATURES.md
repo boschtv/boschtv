@@ -15,13 +15,13 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 <!-- progress:start -->
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Google TV | 312 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 294 | 6 | 12 | 98% |
-| Samsung Tizen | 0 | 291 | 9 | 12 | 97% |
-| VIDAA | 0 | 286 | 8 | 18 | 97% |
-| Desktop | 1 | 289 | 6 | 16 | 98% |
+| Google TV | 313 | 0 | 0 | 0 | 100% |
+| LG webOS | 0 | 295 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 292 | 9 | 12 | 97% |
+| VIDAA | 0 | 287 | 8 | 18 | 97% |
+| Desktop | 1 | 290 | 6 | 16 | 98% |
 
-312 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
+313 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
 <!-- progress:end -->
 
 ## Getting started
@@ -317,6 +317,7 @@ Full-screen live TV: starting a channel, recovering, zapping, the bar, the banne
 | Back with nothing open goes back to live then leaves, volume and power are left to the TV, and the screen stays awake only while playing | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#keys-full-screen-live-tv-with-nothing-open-liveactivitykt-dispatchkeyevent) |
 | The playback bar opens when paused, behind live or from the start, hides after six seconds, shows programme details and a progress bar, and left and right skip 30 seconds | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-playback-bar-liveactivitykt-playbackbar) |
 | A second row of buttons (TV guide, Channels, Search, Back to live, Start over, match stats, Moments, About) shows only the ones that apply | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-playback-bar-liveactivitykt-playbackbar) |
+| Formula 1 cameras: a Cameras button lists the main broadcast, track map, live timing and every driver by team, one press switches, Up and Down step through them and Back returns to the broadcast | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-cameras-of-a-race-uicameraskt-corecameraskt) Tested with a stand-in provider; the drivers' streams only run during a session. |
 | The channel list slides in from the left with lists (Favorites, categories, All channels), channels and the focused channel's programmes | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#channel-list-liveactivitykt-channellist) |
 | OK plays a channel and makes its list the zap list, holding OK toggles a favourite, and "Watch from the start" is offered with catch-up | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#channel-list-liveactivitykt-channellist) |
 | The settings panel lists Version, Sound, Subtitles, Picture size and Sleep timer with current values, and the Version page marks the best copy for your screen | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#settings-panel-and-other-panels-liveactivitykt) [more](smarttv/docs/inventory/3-live-tv-page.md#channel-rules-copies-kinds-categories-numbers-reach-livechannelskt-channelcopieskt-channelkindkt-channelreachkt) |

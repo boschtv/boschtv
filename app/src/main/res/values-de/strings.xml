@@ -465,6 +465,16 @@
     <string name="shows_tonight">Sendungen heute Abend</string>
     <string name="entertainment_on_tv">Talkshows &amp; Unterhaltung</string>
     <string name="live_keys_match">OK Pause &amp; Spielstatistik · OK halten Einstellungen · ◀ Sender · ▶ Guide · ▲▼ zappen</string>
+    <string name="cameras">Kameras</string>
+    <string name="cameras_detail">Formel 1 · %1$d Fahrer</string>
+    <string name="camera_broadcast">Hauptübertragung</string>
+    <string name="camera_map">Streckenkarte</string>
+    <string name="camera_data">Live-Zeiten</string>
+    <string name="camera_onboards">Onboard-Mix</string>
+    <string name="camera_drivers">Fahrer</string>
+    <string name="cameras_note">Fahr bei einem Fahrer mit oder folge der Streckenkarte</string>
+    <string name="live_keys_camera">▲▼ nächste Kamera · Zurück Hauptübertragung · OK Pause</string>
+    <string name="camera_off">Diese Kamera hat gerade kein Bild. Sie läuft während der Session.</string>
     <string name="match_moments">Nochmal ansehen</string>
     <string name="replay_badge">WIEDERHOLUNG</string>
     <string name="clip_back_live">Danach wieder live · Zurück: jetzt live</string>

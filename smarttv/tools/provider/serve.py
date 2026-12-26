@@ -18,6 +18,7 @@ film is still listed, and playing it answers 404.
 import re
 import subprocess
 import sys
+import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -52,6 +53,44 @@ serve.MOVIES.append({
     "duration_secs": DOLBY_SECONDS, "cast": "", "director": "", "trailer": None, "stream": None,
 })
 serve.MOVIE_CATS = serve.categories(serve.MOVIES)
+
+# A race with its cameras, named the way providers name them: the broadcast, the track map, the data channel
+# and the drivers. They play the ordinary channels' loops in turn (nothing extra is made), so a switch shows.
+RACE_CAT = "7"
+RACE = ["F1 TV┃ F1 TV PRO HD", "F1 TV┃ DATA CHANNEL", "F1 TV┃ MAP TRACKER"] + [f"F1 TV┃ {d} ┃ {t}" for d, t in [
+    ("VER VERSTAPPEN", "RED BULL RACING"), ("HAD HADJAR", "RED BULL RACING"), ("LEC LECLERC", "FERRARI"), ("HAM HAMILTON", "FERRARI"),
+    ("RUS RUSSELL", "MERCEDES"), ("ANT ANTONELLI", "MERCEDES"), ("NOR NORRIS", "MCLAREN"), ("PIA PIASTRI", "MCLAREN"),
+    ("ALO ALONSO", "ASTON MARTIN"), ("STR STROLL", "ASTON MARTIN"), ("GAS GASLY", "ALPINE"), ("COL COLAPINTO", "ALPINE"),
+    ("ALB ALBON", "WILLIAMS"), ("SAI SAINZ", "WILLIAMS"), ("OCO OCON", "HAAS"), ("BEA BEARMAN", "HAAS"),
+    ("LAW LAWSON", "RACING BULLS"), ("LIN LINDBLAD", "RACING BULLS"), ("HUL HULKENBERG", "AUDI"), ("BOR BORTOLETO", "AUDI"),
+    ("PER PEREZ", "CADILLAC"), ("BOT BOTTAS", "CADILLAC")]]
+LOOPS = [serve.channels.BY_ID[i] for i in (2003, 2006, 2001, 2005)]
+PLAYS = {}
+serve.channels.CATEGORIES[RACE_CAT] = "F1 TV"
+for n, name in enumerate(RACE):
+    loop = LOOPS[n % len(LOOPS)]
+    ch = dict(loop, id=2101 + n, label=name.split("┃")[1].strip()[:12], name=name, epg="", cat=RACE_CAT, archive=False)
+    PLAYS[ch["id"]] = loop["id"]
+    serve.channels.BY_ID[ch["id"]] = ch
+_streams = serve.channels.live_streams
+_segment, _loop = serve.media.segment_path, serve.media.loop_path
+serve.media.segment_path = lambda i, index: _segment(PLAYS.get(i, i), index)
+serve.media.loop_path = lambda i: _loop(PLAYS.get(i, i))
+
+
+def live_streams(base, category=None):
+    """The demo provider's channels and, after them, the race's; without a guide or a logo."""
+    out = _streams(base, category)
+    if category in (None, RACE_CAT):
+        first = len(serve.channels.CHANNELS) + 1
+        now = str(int(time.time()) - 30 * 86400)
+        out += [{"num": first + n, "name": name, "stream_type": "live", "stream_id": 2101 + n, "stream_icon": "", "epg_channel_id": "", "added": now,
+                 "category_id": RACE_CAT, "category_ids": [int(RACE_CAT)], "custom_sid": "", "tv_archive": 0, "direct_source": "", "tv_archive_duration": 0}
+                for n, name in enumerate(RACE)]
+    return out
+
+
+serve.channels.live_streams = live_streams
 
 
 def make_film():

@@ -94,14 +94,15 @@ test('number keys tune 2003 and back to 2001', async ({ page }) => {
   await open(page, 'channel=2001')
   await playing(page)
   await expect(page.getByTestId('banner-name')).toHaveText(/Signal One/)
-  // The demo's channels by number: 1 is Fractal Sport (2003), 8 Signal One (2001).
+  // The demo's channels by number: 1 is Fractal Sport (2003), 2 to 26 the race and its cameras, 33 Signal One (2001).
   await page.keyboard.press('1')
   await expect(page.getByTestId('live-digits')).toHaveText('1')
   await expect(page.getByTestId('live-digits')).toHaveCount(0, { timeout: 4_000 })
   await expect(page.getByTestId('banner-name')).toHaveText(/Fractal Sport/)
   await playing(page)
   await page.screenshot({ path: `${SHOTS}channel-1.png` })
-  await page.keyboard.press('8')
+  await page.keyboard.press('3')
+  await page.keyboard.press('3')
   await expect(page.getByTestId('banner-name')).toHaveText(/Signal One/, { timeout: 5_000 })
   await playing(page)
   expect(await streams(page)).toBeLessThanOrEqual(1)
@@ -299,4 +300,64 @@ test('opened from the Live TV page with a panel: the guide or the channel list i
   await expect(page.locator('[data-testid="live-channels"] [data-focused][data-current="true"]')).toHaveCount(1, { timeout: 3_000 })
   expect(await streams(page)).toBeLessThanOrEqual(1)
   expect(real(errors)).toEqual([])
+})
+
+// The stand-in provider's race (tools/provider/serve.py): 2101 the broadcast, 2102 the data channel, 2103
+// the track map, 2104 and up the drivers.
+test('the cameras of a race: a button, one press to a driver, Up and Down, Back to the broadcast', async ({ page }) => {
+  const errors = watch(page)
+  await open(page, 'channel=2101')
+  await playing(page)
+  // Said once: OK opens them.
+  await expect(page.getByTestId('live-note')).toBeVisible()
+  await page.screenshot({ path: `${SHOTS}cameras-note.png` })
+  await page.keyboard.press('Enter')
+  const panel = page.getByTestId('cameras-panel')
+  await expect(panel).toBeVisible()
+  await expect(page.getByTestId('camera-main')).toHaveAttribute('data-focused', /.*/)
+  await expect(panel.locator('[data-testid^="camera-"]')).toHaveCount(25)
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: `${SHOTS}cameras.png` })
+  // Down past the extras to the first driver: OK shows the camera, the panel stays.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('camera-VER')).toHaveAttribute('data-focused', /.*/)
+  await page.keyboard.press('Enter')
+  await playing(page)
+  await expect(panel).toBeVisible()
+  expect(await streams(page)).toBe(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('camera-HAD')).toHaveAttribute('data-focused', /.*/)
+  await page.screenshot({ path: `${SHOTS}cameras-driver.png` })
+  // Nothing picked for a while: it leaves by itself.
+  await expect(panel).toHaveCount(0, { timeout: 8000 })
+  // Down: the next driver. The banner has the driver, not a channel number.
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByTestId('banner-name')).toHaveText('Hadjar')
+  await expect(page.getByTestId('live-banner')).toContainText('HAD')
+  await page.waitForTimeout(1500)
+  await playing(page)
+  await page.screenshot({ path: `${SHOTS}cameras-banner.png` })
+  // The bar has the button; a second press on the camera that is on closes the panel.
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('live-bar')).toBeVisible()
+  await expect(page.getByTestId('bar-title')).toHaveText('Hadjar')
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: `${SHOTS}cameras-bar.png` })
+  await page.waitForTimeout(6500)
+  // Back: the broadcast, in one press.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('banner-name')).toHaveText(/F1 TV PRO/i)
+  await playing(page)
+  expect(await streams(page)).toBe(1)
+  expect(real(errors)).toEqual([])
+})
+
+test('an ordinary channel has no cameras', async ({ page }) => {
+  await open(page, 'channel=2001')
+  await playing(page)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('live-bar')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('live-bar').getByText('Cameras')).toHaveCount(0)
 })

@@ -123,6 +123,8 @@ export class LiveState {
   readonly favorites = new MutableStateFlow<ReadonlySet<string>>(new Set())
   /** The channel before this one: the "last channel" key goes back to it. */
   readonly previous = new MutableStateFlow<LiveChannel | null>(null)
+  /** While a camera of a race is on (a driver, the track map): the broadcast it was picked from, one press away. */
+  readonly broadcast = new MutableStateFlow<LiveChannel | null>(null)
   /** Changes whenever the picture starts again: a host can wait for the first frame. */
   readonly opened = new MutableStateFlow(0)
 }
@@ -339,14 +341,19 @@ export class LiveSession {
     }
   }
 
-  /** Switches to [ch] ([version]: a chosen copy, else the one to try first). Held up/down waits a beat before opening. */
-  tune(ch: LiveChannel, immediate: boolean = false, version: ChannelVersion | null = null): void {
+  /**
+   * Switches to [ch] ([version]: a chosen copy, else the one to try first). Held up/down waits a beat before
+   * opening. [broadcast]: [ch] is a camera of what is on that channel; it is not remembered as the last one
+   * watched, as there is no picture on it once the race is over.
+   */
+  tune(ch: LiveChannel, immediate: boolean = false, version: ChannelVersion | null = null, broadcast: LiveChannel | null = null): void {
     const c = this.c
     const state = this.state
     const cur = state.current.value
     if (cur !== null && cur.family !== ch.family) state.previous.value = cur
     state.replay.value = null
     this.toLive()
+    state.broadcast.value = broadcast
     state.current.value = ch
     state.problem.value = null
     state.buffering.value = true
@@ -367,9 +374,11 @@ export class LiveSession {
       const aspect = (await s.guard(c.live.setting(ch.family)))?.aspect
       state.size.value = (aspect !== undefined && aspect !== null ? PictureSize.entries[aspect] : undefined) ?? PictureSize.ORIGINAL
       this.open(ch)
-      await s.guard(c.prefs.saveLastFamily(ch.family, state.zapGroup.value))
-      const v = state.version.value
-      if (v !== null) await s.guard(c.prefs.saveLastChannel(v.copy.id, state.zapGroup.value))
+      if (broadcast === null) {
+        await s.guard(c.prefs.saveLastFamily(ch.family, state.zapGroup.value))
+        const v = state.version.value
+        if (v !== null) await s.guard(c.prefs.saveLastChannel(v.copy.id, state.zapGroup.value))
+      }
       state.programmes.value = await s.guard(this.schedule(ch, 2))
     })
   }
@@ -466,7 +475,7 @@ export class LiveSession {
         this.attempt = 0
         state.version.value = next
         state.hint.value = t('version_moved', next.label)
-      } else if (this.attempt > 6) state.problem.value = t('channel_down')
+      } else if (this.attempt > 6) state.problem.value = t(state.broadcast.value !== null ? 'camera_off' : 'channel_down')
     }
     const wait = Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
     this.launch(async (s) => {

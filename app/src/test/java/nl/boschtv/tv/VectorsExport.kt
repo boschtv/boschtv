@@ -407,6 +407,19 @@ class VectorsExport {
         for (l in orderSets) for (max in 1..5) for (pref in listOf(null, 2, 4))
             add("ChannelCopies", "ChannelCopies.order(identity)", listOf(l, max, pref), ChannelCopies.order(l, { it }, max, pref))
 
+        // ---- Cameras.kt
+        val cameraNames = listOf("F1 TV┃ F1 TV PRO HD [NL]", "F1 TV PRO LIVE HD", "UK┃ F1 TV PRO INTERNATIONAL", "UK┃ SKY SPORTS F1 FHD", "VIAPLAY FORMULE 1 HD", "VIAPLAY FORMULE 2 HD", "FORMEL 1 REPLAY",
+            "FORMULA 1 SEASON 2024", "F1 KIDS", "DATA CHANNEL", "DE┃ F1 TV PRO | DATA CHANNEL HD", "VIAPLAY TIMING HD", "MAP TRACKER", "DE┃ F1 TV PRO | TRACKER HD", "UK┃ DRIVER TRACKER", "VIAPLAY TRACK POSITIONING HD",
+            "VIAPLAY ONBOARD MIXED HD", "F1 TV┃ VER VERSTAPPEN ┃ RED BULL RACING", "F1 TV┃ LAW LAWSON ┃ RED BULL RACING", "F1 TV┃ ANT KIMI ANTONELLI ┃ MERCEDES", "UK┃ RUSS RUSSEL | MERCEDES", "F1 TV┃ OSC PIASTRI ┃ MCLAREN", "F1 TV┃ NOR NORRIS ┃ MCLAREN",
+            "F1 TV┃ BOR BORTOLETO┃ SAUBER / AUDI", "HUL HÜLKENBERG | KICK SAUBER", "F1 TV┃ OCO OCON ┃ HAASTEAM", "DE┃ F1 TV PRO | BEA BEARMAN | HAAS TEAM", "TSU TSUNODA | RACIG BULLS", "F1 TV┃ HAD HADJAR ┃ ALPHA TAURI", "F1 TV┃ MAX VERSTAPPEN ┃ RED BULL",
+            "DEV DE VRIES | ALPHA TAURI", "PER PEREZ | CADILLAC", "F1 TV┃ STR STROLL ┃ ASTON MARTIN", "F1 TV┃ GAS GASLY ┃ ALPINE", "F1 TV┃ ALB ALBON ┃ WILLIAMS", "ROBIN WILLIAMS", "RED BULL TV", "NPO 1 HD", "")
+        fun camera(r: RaceCamera) = mapOf("kind" to r.kind.name, "code" to r.code, "driver" to r.driver, "team" to r.team?.name)
+        for (n in cameraNames + channelNames) for (name in listOf(n, ChannelCopies.base(Titles.channel(n))).distinct()) add("Cameras", "Cameras.read", listOf(name), Cameras.read(name)?.let(::camera))
+        for (l in listOf(cameraNames, cameraNames.map { ChannelCopies.base(Titles.channel(it)) }, cameraNames.take(17), cameraNames.takeLast(4), cameraNames.drop(17).reversed(), listOf("SKY SPORTS F1", "DATA CHANNEL"), channelNames, emptyList()))
+            add("Cameras", "Cameras.set(identity)", listOf(l), Cameras.set(l) { it }?.let { s ->
+                mapOf("broadcast" to s.broadcast, "extras" to s.extras.map { it.channel }, "drivers" to s.drivers.map { it.channel }, "teams" to s.teams.map { t -> t.map { it.camera.code } }) })
+        add("Cameras", "RaceTeam.entries", listOf(), RaceTeam.entries.map { mapOf("name" to it.name, "title" to it.title, "colour" to it.colour) })
+
         // ---- ChannelKind.kt
         for (n in channelNames + allNames.take(200)) {
             add("ChannelKind", "ChannelKinds.fromName", listOf(n), ChannelKinds.fromName(n))

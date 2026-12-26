@@ -6,6 +6,7 @@
  * the screen in physical pixels (default: the page's screen size times its pixel ratio; a shell that knows
  * better, e.g. from `platform.device().uhd`, passes its own). `Dispatchers.Default` is just the body.
  */
+import { CameraKind, CameraSet, Cameras } from '../core/Cameras'
 import { ChannelCopies } from '../core/ChannelCopies'
 import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
 import type { Country } from '../core/Country'
@@ -162,6 +163,31 @@ export class Snapshot {
   group(id: string): LiveGroup | null {
     return this.groups.find((it) => it.id === id) ?? null
   }
+
+  private sets: Map<string, CameraSet<LiveChannel>> | null = null
+
+  /** The provider groups that hold the cameras of a race, in channel order. Read once, when a race is watched. */
+  get cameraSets(): Map<string, CameraSet<LiveChannel>> {
+    if (this.sets !== null) return this.sets
+    const byGroup = new Map<string, Array<[number, LiveChannel]>>()
+    for (const ch of this.all) {
+      const seen = new Set<string>()
+      for (const it of ch.copies) {
+        if (seen.has(it.groupId)) continue
+        seen.add(it.groupId)
+        const list = byGroup.get(it.groupId)
+        if (list) list.push([it.sort, ch])
+        else byGroup.set(it.groupId, [[it.sort, ch]])
+      }
+    }
+    const sets = new Map<string, CameraSet<LiveChannel>>()
+    byGroup.forEach((list, group) => {
+      const set = Cameras.set(sortedBy(list, (it) => it[0]).map((it) => it[1]), (it) => it.name)
+      if (set !== null) sets.set(group, set)
+    })
+    this.sets = sets
+    return sets
+  }
 }
 
 /**
@@ -193,6 +219,27 @@ export class LiveChannels {
       this.cached = built
       return built
     })
+  }
+
+  /**
+   * The cameras to choose from while [ch] is on: those of its own group first, with the drivers of another
+   * when its own has none. [race]: the sport data says a race is on this channel, whatever it is called.
+   * [broadcast]: the channel the cameras were opened from, while one of them is on. Null without cameras.
+   */
+  async cameras(ch: LiveChannel, race: boolean = false, broadcast: LiveChannel | null = null): Promise<CameraSet<LiveChannel> | null> {
+    const camera = Cameras.read(ch.name)
+    if (camera === null && !race) return null
+    const sets = (await this.snapshot()).cameraSets
+    let own: CameraSet<LiveChannel> | null = null
+    for (const it of ch.copies) if (own === null) own = sets.get(it.groupId) ?? null
+    // "Data channel", or a name that ends in "Williams", means nothing outside such a group.
+    if (own === null && !race && camera?.kind !== CameraKind.MAIN) return null
+    const all = Array.from(sets.values())
+    const riders = own !== null && own.drivers.length > 0 ? own : (all.find((it) => it.drivers.length > 0) ?? null)
+    const set = own ?? riders ?? all[0] ?? null
+    if (set === null) return null
+    const main = broadcast ?? (camera === null || camera.kind === CameraKind.MAIN ? ch : (set.broadcast ?? riders?.broadcast ?? null))
+    return new CameraSet(main, set.extras, riders?.drivers ?? [])
   }
 
   private async build(): Promise<Snapshot> {

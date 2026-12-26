@@ -1,0 +1,1835 @@
+[
+  {
+    "fn": "Cameras.read",
+    "args": ["  NPO   1   HD  "],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": [""],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": [""],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["#### SPORT ####"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["*** ***"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["*** 4K ***"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["=== MOVIES ==="],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ALB ALBON WILLIAMS"],
+    "result": {
+      "code": "ALB",
+      "driver": "Albon",
+      "kind": "DRIVER",
+      "team": "WILLIAMS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ANT KIMI ANTONELLI MERCEDES"],
+    "result": {
+      "code": "ANT",
+      "driver": "Kimi Antonelli",
+      "kind": "DRIVER",
+      "team": "MERCEDES"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ATV HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ATV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Al Jazeera English"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Animal Planet"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Antena 3"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BBC News"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BBC One HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BBC One"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BE | Eén"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BOR BORTOLETO SAUBER / AUDI"],
+    "result": {
+      "code": "BOR",
+      "driver": "Bortoleto",
+      "kind": "DRIVER",
+      "team": "AUDI"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BT Sport 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Bar Fight TV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["BeIN Sports 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["CNN Türk"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["CNN"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Canal+ Séries"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Canale 5"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Canvas FHD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Canvas"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Channel 7"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Comedy Central"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Cuatro HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Cuatro"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DATA CHANNEL"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "DATA",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DAZN 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DEV DE VRIES | ALPHA TAURI"],
+    "result": {
+      "code": "VRI",
+      "driver": "De Vries",
+      "kind": "DRIVER",
+      "team": "RACING_BULLS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DE┃ F1 TV PRO | BEA BEARMAN | HAAS TEAM"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DE┃ F1 TV PRO | DATA CHANNEL HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "DATA",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DE┃ F1 TV PRO | TRACKER HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["DRIVER TRACKER"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Das Erste"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Discovery Channel HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Discovery Channel"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Discovery"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Disney Channel"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Disney Movies"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN 2 8K+ UHD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN 2"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN 2"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN FHD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ESPN"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Euronews"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Eurosport 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Eurosport 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Eén HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Eén"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Eén"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 KIDS"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO INTERNATIONAL"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO LIVE HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO LIVE"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO | BEA BEARMAN | HAAS TEAM"],
+    "result": {
+      "code": "BEA",
+      "driver": "Bearman",
+      "kind": "DRIVER",
+      "team": "HAAS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO | DATA CHANNEL"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "DATA",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO | TRACKER"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV PRO"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ ALB ALBON ┃ WILLIAMS"],
+    "result": {
+      "code": "ALB",
+      "driver": "Albon",
+      "kind": "DRIVER",
+      "team": "WILLIAMS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ ANT KIMI ANTONELLI ┃ MERCEDES"],
+    "result": {
+      "code": "ANT",
+      "driver": "Kimi Antonelli",
+      "kind": "DRIVER",
+      "team": "MERCEDES"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ BOR BORTOLETO┃ SAUBER / AUDI"],
+    "result": {
+      "code": "BOR",
+      "driver": "Bortoleto",
+      "kind": "DRIVER",
+      "team": "AUDI"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ F1 TV PRO HD [NL]"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ GAS GASLY ┃ ALPINE"],
+    "result": {
+      "code": "GAS",
+      "driver": "Gasly",
+      "kind": "DRIVER",
+      "team": "ALPINE"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ HAD HADJAR ┃ ALPHA TAURI"],
+    "result": {
+      "code": "HAD",
+      "driver": "Hadjar",
+      "kind": "DRIVER",
+      "team": "RACING_BULLS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ LAW LAWSON ┃ RED BULL RACING"],
+    "result": {
+      "code": "LAW",
+      "driver": "Lawson",
+      "kind": "DRIVER",
+      "team": "RED_BULL"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ MAX VERSTAPPEN ┃ RED BULL"],
+    "result": {
+      "code": "VER",
+      "driver": "Max Verstappen",
+      "kind": "DRIVER",
+      "team": "RED_BULL"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ NOR NORRIS ┃ MCLAREN"],
+    "result": {
+      "code": "NOR",
+      "driver": "Norris",
+      "kind": "DRIVER",
+      "team": "MCLAREN"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ OCO OCON ┃ HAASTEAM"],
+    "result": {
+      "code": "OCO",
+      "driver": "Ocon",
+      "kind": "DRIVER",
+      "team": "HAAS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ OSC PIASTRI ┃ MCLAREN"],
+    "result": {
+      "code": "PIA",
+      "driver": "Piastri",
+      "kind": "DRIVER",
+      "team": "MCLAREN"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ STR STROLL ┃ ASTON MARTIN"],
+    "result": {
+      "code": "STR",
+      "driver": "Stroll",
+      "kind": "DRIVER",
+      "team": "ASTON_MARTIN"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["F1 TV┃ VER VERSTAPPEN ┃ RED BULL RACING"],
+    "result": {
+      "code": "VER",
+      "driver": "Verstappen",
+      "kind": "DRIVER",
+      "team": "RED_BULL"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["FORMEL 1 REPLAY"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["FORMULA 1 SEASON 2024"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Film1 Action"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Film1 Dolby Vision"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Film1 Premiere"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Film1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Fox"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["GAS GASLY ALPINE"],
+    "result": {
+      "code": "GAS",
+      "driver": "Gasly",
+      "kind": "DRIVER",
+      "team": "ALPINE"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["HAD HADJAR ALPHA TAURI"],
+    "result": {
+      "code": "HAD",
+      "driver": "Hadjar",
+      "kind": "DRIVER",
+      "team": "RACING_BULLS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["HBO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["HUL HÜLKENBERG | KICK SAUBER"],
+    "result": {
+      "code": "HUL",
+      "driver": "Hulkenberg",
+      "kind": "DRIVER",
+      "team": "SAUBER"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Haber Türk"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["History"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ISTANBUL HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ISTANBUL"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Kanal D"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ketnet"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["LAW LAWSON RED BULL RACING"],
+    "result": {
+      "code": "LAW",
+      "driver": "Lawson",
+      "kind": "DRIVER",
+      "team": "RED_BULL"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["La 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Love Earth"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Love Nature 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Love Nature"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["MAP TRACKER"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["MAX VERSTAPPEN RED BULL"],
+    "result": {
+      "code": "VER",
+      "driver": "Max Verstappen",
+      "kind": "DRIVER",
+      "team": "RED_BULL"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["MTV 80s"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["MTV Hits"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["MTV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NET 5"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NET5 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NET5"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NL 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NL JEUGD PAKKET"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NL | HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NL"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NL: NPO 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NL┃ NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NOR NORRIS MCLAREN"],
+    "result": {
+      "code": "NOR",
+      "driver": "Norris",
+      "kind": "DRIVER",
+      "team": "MCLAREN"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NOS Journaal"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 1080p"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 4K UHD HEVC 50fps"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 50 FPS"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 AVC"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 Backup"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 Bk"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 DV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 FHD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 Full HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD (B)"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD H.265"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD RAW"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD backup"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD ⏺ʳᵉᶜ"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HDR"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HEVC"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 SD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 [B]"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 | 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 ᴴᴰ"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 ꜰʜᴅ"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 2 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 2"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 3 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 3"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO1 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["NPO 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Nat Geo Wild"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["National Geographic"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Nick Jr"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Nickelodeon HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Nickelodeon"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["OCO OCON HAASTEAM"],
+    "result": {
+      "code": "OCO",
+      "driver": "Ocon",
+      "kind": "DRIVER",
+      "team": "HAAS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["OSC PIASTRI MCLAREN"],
+    "result": {
+      "code": "PIA",
+      "driver": "Piastri",
+      "kind": "DRIVER",
+      "team": "MCLAREN"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["PER PEREZ | CADILLAC"],
+    "result": {
+      "code": "PER",
+      "driver": "Perez",
+      "kind": "DRIVER",
+      "team": "CADILLAC"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Pebble"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Plan B HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Plan B"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Plan B"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Plan"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Q-music"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RED BULL TV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ROBIN WILLIAMS"],
+    "result": {
+      "code": "ROB",
+      "driver": "Robin",
+      "kind": "DRIVER",
+      "team": "WILLIAMS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4 +1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4 8K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4 HD [B]"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4 ᴴᴰ (B)"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 4"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 5 FHD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 5"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 7"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 8 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL 8"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RTL Z"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["RUSS RUSSEL | MERCEDES"],
+    "result": {
+      "code": "RUS",
+      "driver": "Russel",
+      "kind": "DRIVER",
+      "team": "MERCEDES"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Radio 538"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Rai 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["SBS 6 4K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["SBS 6"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["SBS 9"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["SBS6"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["SKY SPORTS F1"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["STR STROLL ASTON MARTIN"],
+    "result": {
+      "code": "STR",
+      "driver": "Stroll",
+      "kind": "DRIVER",
+      "team": "ASTON_MARTIN"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Show TV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Sky Sports Main Event"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Sky Sports News"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Slam!"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Some Channel"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["TF1 FHD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["TF1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["TLC"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["TRT 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["TSU TSUNODA | RACIG BULLS"],
+    "result": {
+      "code": "TSU",
+      "driver": "Tsunoda",
+      "kind": "DRIVER",
+      "team": "RACING_BULLS"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Telecinco"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["UK┃ DRIVER TRACKER"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["UK┃ F1 TV PRO INTERNATIONAL"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["UK┃ RUSS RUSSEL | MERCEDES"],
+    "result": {
+      "code": "RUS",
+      "driver": "Uk Russ Russel",
+      "kind": "DRIVER",
+      "team": "MERCEDES"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["UK┃ SKY SPORTS F1 FHD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VER VERSTAPPEN RED BULL RACING"],
+    "result": {
+      "code": "VER",
+      "driver": "Verstappen",
+      "kind": "DRIVER",
+      "team": "RED_BULL"
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY FORMULE 1 HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY FORMULE 1"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAIN",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY FORMULE 2 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY FORMULE 2"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY ONBOARD MIXED HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "ONBOARDS",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY ONBOARD MIXED"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "ONBOARDS",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY TIMING HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "DATA",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY TIMING"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "DATA",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY TRACK POSITIONING HD"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VIAPLAY TRACK POSITIONING"],
+    "result": {
+      "code": "",
+      "driver": "",
+      "kind": "MAP",
+      "team": null
+    }
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VRT 1 HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["VRT 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Veronica H.264"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Veronica h264"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Veronica"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Veronica"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Veronica"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Viaplay PPV 3"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Watch 3"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ZDF HD"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ZDF"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport 1 FHD (B) 60 FPS"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport 2 Full HD HEVC"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport 2"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport 2"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport 8K"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ziggo Sport"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["npo 1 uhd"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["npo 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Çocuk TV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Ünal TV"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["İşte Sinema"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["Спорт 1"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["قناة الجزيرة"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ᴅᴏᴄᴜ ʜᴅ"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["ᴅᴏᴄᴜ"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.read",
+    "args": ["☰☰☰ NL JEUGD PAKKET ☰☰☰"],
+    "result": null
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["", "NPO 1 HD", "RED BULL TV", "ROBIN WILLIAMS", "F1 TV┃ ALB ALBON ┃ WILLIAMS", "F1 TV┃ GAS GASLY ┃ ALPINE", "F1 TV┃ STR STROLL ┃ ASTON MARTIN", "PER PEREZ | CADILLAC", "DEV DE VRIES | ALPHA TAURI", "F1 TV┃ MAX VERSTAPPEN ┃ RED BULL", "F1 TV┃ HAD HADJAR ┃ ALPHA TAURI", "TSU TSUNODA | RACIG BULLS", "DE┃ F1 TV PRO | BEA BEARMAN | HAAS TEAM", "F1 TV┃ OCO OCON ┃ HAASTEAM", "HUL HÜLKENBERG | KICK SAUBER", "F1 TV┃ BOR BORTOLETO┃ SAUBER / AUDI", "F1 TV┃ NOR NORRIS ┃ MCLAREN", "F1 TV┃ OSC PIASTRI ┃ MCLAREN", "UK┃ RUSS RUSSEL | MERCEDES", "F1 TV┃ ANT KIMI ANTONELLI ┃ MERCEDES", "F1 TV┃ LAW LAWSON ┃ RED BULL RACING", "F1 TV┃ VER VERSTAPPEN ┃ RED BULL RACING"]
+    ],
+    "result": {
+      "broadcast": "DE┃ F1 TV PRO | BEA BEARMAN | HAAS TEAM",
+      "drivers": ["ROBIN WILLIAMS", "F1 TV┃ ALB ALBON ┃ WILLIAMS", "F1 TV┃ GAS GASLY ┃ ALPINE", "F1 TV┃ STR STROLL ┃ ASTON MARTIN", "PER PEREZ | CADILLAC", "DEV DE VRIES | ALPHA TAURI", "F1 TV┃ HAD HADJAR ┃ ALPHA TAURI", "TSU TSUNODA | RACIG BULLS", "F1 TV┃ MAX VERSTAPPEN ┃ RED BULL", "F1 TV┃ LAW LAWSON ┃ RED BULL RACING", "F1 TV┃ VER VERSTAPPEN ┃ RED BULL RACING", "F1 TV┃ OCO OCON ┃ HAASTEAM", "HUL HÜLKENBERG | KICK SAUBER", "F1 TV┃ BOR BORTOLETO┃ SAUBER / AUDI", "F1 TV┃ NOR NORRIS ┃ MCLAREN", "F1 TV┃ OSC PIASTRI ┃ MCLAREN", "UK┃ RUSS RUSSEL | MERCEDES", "F1 TV┃ ANT KIMI ANTONELLI ┃ MERCEDES"],
+      "extras": [],
+      "teams": [
+        ["ROB", "ALB"],
+        ["GAS"],
+        ["STR"],
+        ["PER"],
+        ["VRI", "HAD", "TSU"],
+        ["VER", "LAW", "VER"],
+        ["OCO"],
+        ["HUL"],
+        ["BOR"],
+        ["NOR", "PIA"],
+        ["RUS", "ANT"]
+      ]
+    }
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["F1 TV PRO", "F1 TV PRO LIVE", "F1 TV PRO INTERNATIONAL", "SKY SPORTS F1", "VIAPLAY FORMULE 1", "VIAPLAY FORMULE 2", "FORMEL 1 REPLAY", "FORMULA 1 SEASON 2024", "F1 KIDS", "DATA CHANNEL", "F1 TV PRO | DATA CHANNEL", "VIAPLAY TIMING", "MAP TRACKER", "F1 TV PRO | TRACKER", "DRIVER TRACKER", "VIAPLAY TRACK POSITIONING", "VIAPLAY ONBOARD MIXED", "VER VERSTAPPEN RED BULL RACING", "LAW LAWSON RED BULL RACING", "ANT KIMI ANTONELLI MERCEDES", "RUSS RUSSEL | MERCEDES", "OSC PIASTRI MCLAREN", "NOR NORRIS MCLAREN", "BOR BORTOLETO SAUBER / AUDI", "HUL HÜLKENBERG | KICK SAUBER", "OCO OCON HAASTEAM", "F1 TV PRO | BEA BEARMAN | HAAS TEAM", "TSU TSUNODA | RACIG BULLS", "HAD HADJAR ALPHA TAURI", "MAX VERSTAPPEN RED BULL", "DEV DE VRIES | ALPHA TAURI", "PER PEREZ | CADILLAC", "STR STROLL ASTON MARTIN", "GAS GASLY ALPINE", "ALB ALBON WILLIAMS", "ROBIN WILLIAMS", "RED BULL TV", "NPO 1", ""]
+    ],
+    "result": {
+      "broadcast": "F1 TV PRO",
+      "drivers": ["VER VERSTAPPEN RED BULL RACING", "LAW LAWSON RED BULL RACING", "MAX VERSTAPPEN RED BULL", "ANT KIMI ANTONELLI MERCEDES", "RUSS RUSSEL | MERCEDES", "OSC PIASTRI MCLAREN", "NOR NORRIS MCLAREN", "BOR BORTOLETO SAUBER / AUDI", "HUL HÜLKENBERG | KICK SAUBER", "OCO OCON HAASTEAM", "F1 TV PRO | BEA BEARMAN | HAAS TEAM", "TSU TSUNODA | RACIG BULLS", "HAD HADJAR ALPHA TAURI", "DEV DE VRIES | ALPHA TAURI", "PER PEREZ | CADILLAC", "STR STROLL ASTON MARTIN", "GAS GASLY ALPINE", "ALB ALBON WILLIAMS", "ROBIN WILLIAMS"],
+      "extras": ["MAP TRACKER", "DATA CHANNEL", "VIAPLAY ONBOARD MIXED"],
+      "teams": [
+        ["VER", "LAW", "VER"],
+        ["ANT", "RUS"],
+        ["PIA", "NOR"],
+        ["BOR"],
+        ["HUL"],
+        ["OCO", "BEA"],
+        ["TSU", "HAD", "VRI"],
+        ["PER"],
+        ["STR"],
+        ["GAS"],
+        ["ALB", "ROB"]
+      ]
+    }
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["F1 TV┃ F1 TV PRO HD [NL]", "F1 TV PRO LIVE HD", "UK┃ F1 TV PRO INTERNATIONAL", "UK┃ SKY SPORTS F1 FHD", "VIAPLAY FORMULE 1 HD", "VIAPLAY FORMULE 2 HD", "FORMEL 1 REPLAY", "FORMULA 1 SEASON 2024", "F1 KIDS", "DATA CHANNEL", "DE┃ F1 TV PRO | DATA CHANNEL HD", "VIAPLAY TIMING HD", "MAP TRACKER", "DE┃ F1 TV PRO | TRACKER HD", "UK┃ DRIVER TRACKER", "VIAPLAY TRACK POSITIONING HD", "VIAPLAY ONBOARD MIXED HD", "F1 TV┃ VER VERSTAPPEN ┃ RED BULL RACING", "F1 TV┃ LAW LAWSON ┃ RED BULL RACING", "F1 TV┃ ANT KIMI ANTONELLI ┃ MERCEDES", "UK┃ RUSS RUSSEL | MERCEDES", "F1 TV┃ OSC PIASTRI ┃ MCLAREN", "F1 TV┃ NOR NORRIS ┃ MCLAREN", "F1 TV┃ BOR BORTOLETO┃ SAUBER / AUDI", "HUL HÜLKENBERG | KICK SAUBER", "F1 TV┃ OCO OCON ┃ HAASTEAM", "DE┃ F1 TV PRO | BEA BEARMAN | HAAS TEAM", "TSU TSUNODA | RACIG BULLS", "F1 TV┃ HAD HADJAR ┃ ALPHA TAURI", "F1 TV┃ MAX VERSTAPPEN ┃ RED BULL", "DEV DE VRIES | ALPHA TAURI", "PER PEREZ | CADILLAC", "F1 TV┃ STR STROLL ┃ ASTON MARTIN", "F1 TV┃ GAS GASLY ┃ ALPINE", "F1 TV┃ ALB ALBON ┃ WILLIAMS", "ROBIN WILLIAMS", "RED BULL TV", "NPO 1 HD", ""]
+    ],
+    "result": {
+      "broadcast": "F1 TV┃ F1 TV PRO HD [NL]",
+      "drivers": ["F1 TV┃ VER VERSTAPPEN ┃ RED BULL RACING", "F1 TV┃ LAW LAWSON ┃ RED BULL RACING", "F1 TV┃ MAX VERSTAPPEN ┃ RED BULL", "F1 TV┃ ANT KIMI ANTONELLI ┃ MERCEDES", "UK┃ RUSS RUSSEL | MERCEDES", "F1 TV┃ OSC PIASTRI ┃ MCLAREN", "F1 TV┃ NOR NORRIS ┃ MCLAREN", "F1 TV┃ BOR BORTOLETO┃ SAUBER / AUDI", "HUL HÜLKENBERG | KICK SAUBER", "F1 TV┃ OCO OCON ┃ HAASTEAM", "TSU TSUNODA | RACIG BULLS", "F1 TV┃ HAD HADJAR ┃ ALPHA TAURI", "DEV DE VRIES | ALPHA TAURI", "PER PEREZ | CADILLAC", "F1 TV┃ STR STROLL ┃ ASTON MARTIN", "F1 TV┃ GAS GASLY ┃ ALPINE", "F1 TV┃ ALB ALBON ┃ WILLIAMS", "ROBIN WILLIAMS"],
+      "extras": ["MAP TRACKER", "DATA CHANNEL", "VIAPLAY ONBOARD MIXED HD"],
+      "teams": [
+        ["VER", "LAW", "VER"],
+        ["ANT", "RUS"],
+        ["PIA", "NOR"],
+        ["BOR"],
+        ["HUL"],
+        ["OCO"],
+        ["TSU", "HAD", "VRI"],
+        ["PER"],
+        ["STR"],
+        ["GAS"],
+        ["ALB", "ROB"]
+      ]
+    }
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["F1 TV┃ F1 TV PRO HD [NL]", "F1 TV PRO LIVE HD", "UK┃ F1 TV PRO INTERNATIONAL", "UK┃ SKY SPORTS F1 FHD", "VIAPLAY FORMULE 1 HD", "VIAPLAY FORMULE 2 HD", "FORMEL 1 REPLAY", "FORMULA 1 SEASON 2024", "F1 KIDS", "DATA CHANNEL", "DE┃ F1 TV PRO | DATA CHANNEL HD", "VIAPLAY TIMING HD", "MAP TRACKER", "DE┃ F1 TV PRO | TRACKER HD", "UK┃ DRIVER TRACKER", "VIAPLAY TRACK POSITIONING HD", "VIAPLAY ONBOARD MIXED HD"]
+    ],
+    "result": {
+      "broadcast": "F1 TV┃ F1 TV PRO HD [NL]",
+      "drivers": [],
+      "extras": ["MAP TRACKER", "DATA CHANNEL", "VIAPLAY ONBOARD MIXED HD"],
+      "teams": []
+    }
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["NPO 1", "NPO 1 HD", "NPO 1 FHD", "NPO1 4K", "NPO 1 SD", "NPO 1 HEVC", "NPO 1 HD (B)", "NPO 1 ᴴᴰ", "NPO 1 ꜰʜᴅ", "NPO 1 Full HD", "NPO 1 HD H.265", "NPO 1 50 FPS", "npo 1 uhd", "NPO 1 HD RAW", "NPO 1 HD backup", "NPO 1 1080p", "NPO 2 HD", "NPO 3 4K", "NPO 1 | 4K", "NL: NPO 1 HD", "BE | Eén", "Eén HD", "VRT 1 HD", "Canvas FHD", "RTL 4", "RTL 4 +1", "RTL 4 ᴴᴰ (B)", "RTL 4 HD [B]", "RTL 5 FHD", "RTL 7", "RTL 8 4K", "RTL Z", "SBS 6 4K", "SBS6", "SBS 9", "NET 5", "NET5 HD", "Veronica", "Ziggo Sport", "Ziggo Sport 2", "Ziggo Sport 8K", "Ziggo Sport 2 Full HD HEVC", "ESPN", "ESPN 1", "ESPN 2", "ESPN 2 8K+ UHD", "ESPN FHD", "ESPN 1 HD", "Eurosport 1 HD", "Sky Sports Main Event", "Sky Sports News", "BT Sport 1", "DAZN 1", "Viaplay PPV 3", "Nick Jr", "Nickelodeon HD", "Disney Channel", "Disney Movies", "Pebble", "Ketnet", "Discovery", "Discovery Channel HD", "National Geographic", "Nat Geo Wild", "History", "Animal Planet", "Love Earth", "Love Nature 4K", "Film1 Premiere", "Film1 Action", "HBO 1", "Comedy Central", "Fox", "TLC", "MTV", "MTV Hits", "MTV 80s", "Slam!", "Radio 538", "Q-music", "BBC One HD", "BBC News", "CNN", "Al Jazeera English", "Euronews", "Plan", "Plan B", "Plan B HD", "4K", "NL | HD", "NL 4K", "ZDF HD", "Das Erste", "TF1 FHD", "TRT 1", "Kanal D", "Show TV", "ATV HD", "BeIN Sports 1", "Haber Türk", "CNN Türk", "Спорт 1", "قناة الجزيرة", "Rai 1", "Canale 5", "La 1", "Antena 3", "Telecinco", "Cuatro HD", "NOS Journaal", "Bar Fight TV", "Watch 3", "Some Channel", "Channel 7", "  NPO   1   HD  ", "NPO 1 HD", "NPO 1 HD ⏺ʳᵉᶜ", "┃NL┃ NPO 1 HD  ⏺ʳᵉᶜ", "NL┃ NPO 1", "☰☰☰ NL JEUGD PAKKET ☰☰☰", "#### SPORT ####", "=== MOVIES ===", "*** 4K ***", "", "Ünal TV", "İşte Sinema", "ISTANBUL HD", "Çocuk TV", "ᴅᴏᴄᴜ ʜᴅ", "RTL 4 8K", "NPO 1 4K UHD HEVC 50fps", "Ziggo Sport 1 FHD (B) 60 FPS", "Canal+ Séries", "Film1 Dolby Vision", "NPO 1 [B]", "NPO 1 Backup", "NPO 1 Bk", "NPO 1 HDR", "NPO 1 DV", "Veronica H.264", "Veronica h264", "NPO 1 AVC"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["ROBIN WILLIAMS", "RED BULL TV", "NPO 1 HD", ""]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      ["SKY SPORTS F1", "DATA CHANNEL"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "Cameras.set(identity)",
+    "args": [
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "RaceTeam.entries",
+    "args": [],
+    "result": [
+      {
+        "colour": 4281758150,
+        "name": "RED_BULL",
+        "title": "Red Bull Racing"
+      },
+      {
+        "colour": 4293394477,
+        "name": "FERRARI",
+        "title": "Ferrari"
+      },
+      {
+        "colour": 4280808658,
+        "name": "MERCEDES",
+        "title": "Mercedes"
+      },
+      {
+        "colour": 4294934528,
+        "name": "MCLAREN",
+        "title": "McLaren"
+      },
+      {
+        "colour": 4280457585,
+        "name": "ASTON_MARTIN",
+        "title": "Aston Martin"
+      },
+      {
+        "colour": 4294936508,
+        "name": "ALPINE",
+        "title": "Alpine"
+      },
+      {
+        "colour": 4284794111,
+        "name": "WILLIAMS",
+        "title": "Williams"
+      },
+      {
+        "colour": 4290165437,
+        "name": "HAAS",
+        "title": "Haas"
+      },
+      {
+        "colour": 4284912383,
+        "name": "RACING_BULLS",
+        "title": "Racing Bulls"
+      },
+      {
+        "colour": 4291843647,
+        "name": "AUDI",
+        "title": "Audi"
+      },
+      {
+        "colour": 4283621970,
+        "name": "SAUBER",
+        "title": "Sauber"
+      },
+      {
+        "colour": 4292133002,
+        "name": "CADILLAC",
+        "title": "Cadillac"
+      }
+    ]
+  }
+]

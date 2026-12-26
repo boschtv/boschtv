@@ -465,6 +465,16 @@
     <string name="shows_tonight">Programma\'s vanavond</string>
     <string name="entertainment_on_tv">Talkshows &amp; amusement</string>
     <string name="live_keys_match">OK pauze &amp; wedstrijdcijfers · OK vasthouden instellingen · ◀ zenders · ▶ gids · ▲▼ zappen</string>
+    <string name="cameras">Camera\'s</string>
+    <string name="cameras_detail">Formule 1 · %1$d coureurs</string>
+    <string name="camera_broadcast">Hoofduitzending</string>
+    <string name="camera_map">Baankaart</string>
+    <string name="camera_data">Live tijden</string>
+    <string name="camera_onboards">Onboard-mix</string>
+    <string name="camera_drivers">Coureurs</string>
+    <string name="cameras_note">Rijd mee met een coureur of volg de baankaart</string>
+    <string name="live_keys_camera">▲▼ volgende camera · Terug hoofduitzending · OK pauze</string>
+    <string name="camera_off">Deze camera heeft nu geen beeld. Hij is aan tijdens de sessie.</string>
     <string name="match_moments">Terugkijken</string>
     <string name="replay_badge">HERHALING</string>
     <string name="clip_back_live">Daarna weer live · Terug: nu live</string>

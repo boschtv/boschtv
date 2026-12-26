@@ -142,6 +142,20 @@
 | The bar sits over a vertical dark gradient (top 0x99 black, clear from 25% to 60%, bottom 0xE6 black) | PlaybackBar | same |
 | The bar and banner fade in and out; panels slide in from the side with a fade | LiveActivity Screen AnimatedVisibility | same |
 
+### The cameras of a race (ui/Cameras.kt, core/Cameras.kt)
+| Feature | Where | Port |
+| --- | --- | --- |
+| A provider group with a Formula 1 broadcast and the drivers' own channels counts as one race: the broadcast, the track map, the live timing and a camera per driver, found by the names of the channels | core/Cameras.kt; LiveChannels.cameras | same; contracts/vectors/Cameras.json |
+| The playback bar gets a Cameras button (video camera) only when the channel on screen belongs to such a race | PlaybackBar | same |
+| The Cameras panel (right side, 388 dp) lists Main broadcast, then Track map and Live timing, then the drivers two by two per team: team colour, three-letter code, name and team; a tick marks the one on screen and gets the focus | CamerasPanel | same |
+| OK switches the camera and leaves the panel open, so you can go on to the next; it closes 5 s after the last key | CamerasPanel: STAY_MS | same |
+| Only one stream plays at a time: the camera takes the place of the broadcast | LiveSession.tune | player |
+| On a camera, Down and Up go to the next and previous camera; Channel up and down still zap, counted from the broadcast | LiveActivity.nextCamera; zap | same |
+| Back on a camera returns to the main broadcast | LiveActivity: KEYCODE_BACK | same |
+| The banner and the bar name the driver and the team in place of the channel number and the programme title | Banner; PlaybackBar | same |
+| A camera is not saved as the last channel; one that does not start says so and points back to the broadcast | LiveSession | same |
+| Once each time the player opens, a note says that the race on screen has cameras; OK opens them | LiveActivity: camerasSaid | same |
+
 ### The info banner (LiveActivity.kt Banner)
 | Feature | Where | Port |
 | --- | --- | --- |

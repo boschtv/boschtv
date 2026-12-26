@@ -465,6 +465,16 @@
     <string name="shows_tonight">Bu akşamki programlar</string>
     <string name="entertainment_on_tv">Talk şovlar ve eğlence</string>
     <string name="live_keys_match">OK duraklat ve istatistik · OK basılı ayarlar · ◀ kanallar · ▶ rehber · ▲▼ kanal değiştir</string>
+    <string name="cameras">Kameralar</string>
+    <string name="cameras_detail">Formula 1 · %1$d pilot</string>
+    <string name="camera_broadcast">Ana yayın</string>
+    <string name="camera_map">Pist haritası</string>
+    <string name="camera_data">Canlı zamanlar</string>
+    <string name="camera_onboards">Araç içi karma</string>
+    <string name="camera_drivers">Pilotlar</string>
+    <string name="cameras_note">Bir pilotla birlikte sür ya da pist haritasını izle</string>
+    <string name="live_keys_camera">▲▼ sonraki kamera · Geri ana yayın · OK duraklat</string>
+    <string name="camera_off">Bu kamerada şu an görüntü yok. Seans sırasında açık olur.</string>
     <string name="match_moments">Tekrar izle</string>
     <string name="replay_badge">TEKRAR</string>
     <string name="clip_back_live">Sonra canlıya döner · Geri: hemen canlı</string>

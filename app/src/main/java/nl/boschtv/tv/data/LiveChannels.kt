@@ -6,6 +6,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.R
+import nl.boschtv.tv.core.CameraKind
+import nl.boschtv.tv.core.CameraSet
+import nl.boschtv.tv.core.Cameras
 import nl.boschtv.tv.core.ChannelCopies
 import nl.boschtv.tv.core.ChannelKind
 import nl.boschtv.tv.core.ChannelKinds
@@ -57,6 +60,12 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
         private val byId: Map<Long, LiveChannel> = buildMap { all.forEach { ch -> ch.copies.forEach { put(it.id, ch) } } }
         fun of(channelId: Long): LiveChannel? = byId[channelId]
         fun group(id: String) = groups.firstOrNull { it.id == id }
+        /** The provider groups that hold the cameras of a race, in channel order. Read once, when a race is watched. */
+        val cameraSets: Map<String, CameraSet<LiveChannel>> by lazy {
+            val byGroup = LinkedHashMap<String, MutableList<Pair<Int, LiveChannel>>>()
+            all.forEach { ch -> ch.copies.distinctBy { it.groupId }.forEach { byGroup.getOrPut(it.groupId) { ArrayList() } += it.sort to ch } }
+            buildMap { byGroup.forEach { (group, list) -> Cameras.set(list.sortedBy { it.first }.map { it.second }) { it.name }?.let { put(group, it) } } }
+        }
     }
 
     /** Channels by family; one saved when all English channels were counted as one country is still found ("2/cnn"). */
@@ -76,6 +85,24 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
 
     suspend fun snapshot(): Snapshot = cached ?: lock.withLock {
         cached ?: withContext(Dispatchers.Default) { build() }.also { cached = it }
+    }
+
+    /**
+     * The cameras to choose from while [ch] is on: those of its own group first, with the drivers of another
+     * when its own has none. [race]: the sport data says a race is on this channel, whatever it is called.
+     * [broadcast]: the channel the cameras were opened from, while one of them is on. Null without cameras.
+     */
+    suspend fun cameras(ch: LiveChannel, race: Boolean = false, broadcast: LiveChannel? = null): CameraSet<LiveChannel>? = withContext(Dispatchers.Default) {
+        val camera = Cameras.read(ch.name)
+        if (camera == null && !race) return@withContext null
+        val sets = snapshot().cameraSets
+        val own = ch.copies.firstNotNullOfOrNull { sets[it.groupId] }
+        // "Data channel", or a name that ends in "Williams", means nothing outside such a group.
+        if (own == null && !race && camera?.kind != CameraKind.MAIN) return@withContext null
+        val riders = own?.takeIf { it.drivers.isNotEmpty() } ?: sets.values.firstOrNull { it.drivers.isNotEmpty() }
+        val set = own ?: riders ?: sets.values.firstOrNull() ?: return@withContext null
+        val main = broadcast ?: if (camera == null || camera.kind == CameraKind.MAIN) ch else set.broadcast ?: riders?.broadcast
+        CameraSet(main, set.extras, riders?.drivers.orEmpty())
     }
 
     private suspend fun build(): Snapshot {
