@@ -517,7 +517,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private onTracksChanged(tracks: Tracks): void {
     this.rememberTracks(tracks)
     const lang = this.pendingText
-    if (lang !== null && this.hasVideo(tracks)) {
+    if (lang !== null && this.hasVideo(tracks) && !tracks.textPending) {
       // Chosen from another version: that language, and nothing downloaded on top.
       this.pendingText = null
       this.gapChecked = true
@@ -1182,7 +1182,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    * [SubtitleCheck]) the regular one plays from the same moment, and stays the one for this film or series.
    */
   private checkSubtitles(tracks: Tracks): void {
-    if ((!this.checkSubs && !this.checkRegular) || !this.hasVideo(tracks)) return
+    if ((!this.checkSubs && !this.checkRegular) || !this.hasVideo(tracks) || tracks.textPending) return
     const fits = SubtitleCheck.fits(this.textInfos(tracks), this.languages[0]!)
     if (this.checkRegular) {
       this.checkRegular = false
@@ -1253,7 +1253,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    * no subtitle tracks at all is left alone: its subtitles are part of the picture.
    */
   private fillGap(tracks: Tracks): void {
-    if (this.gapChecked || !this.hasVideo(tracks)) return
+    if (this.gapChecked || !this.hasVideo(tracks) || tracks.textPending) return
     this.gapChecked = true
     if (this.checkSubs) return // a sharper file the player picked: [checkSubtitles] decides
     const ti = this.title
@@ -1449,7 +1449,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         .map((it) => SubtitleCheck.norm(it.language))
         .filter((it): it is string => it !== null),
     )
-    Playback.seenText(key, langs)
+    if (!tracks.textPending) Playback.seenText(key, langs)
     const heard = this.heardNow(tracks)[1]
     if (heard.length > 0) Playback.seenText('a:' + key, heard)
   }
