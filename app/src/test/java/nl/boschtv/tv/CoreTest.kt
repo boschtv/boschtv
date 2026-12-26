@@ -108,6 +108,7 @@ class CoreTest {
         assertEquals("NL", Tags.of("[NL] ┃NL┃ Landman"))
         assertEquals("Landman", Titles.clean("[NL] NL┃ Landman").name)
         assertEquals("UFC WWE", Titles.clean("NL┃ UFC ┃ WWE").name)
+        assertEquals("Sirāt", Titles.clean("VO|STFR┃ Sirāt (2025)").name)
         assertEquals(0, Categories.classify("[NL] SERIES", prefs).lang)
         assertNull(Categories.classify("[DE] SERIES", prefs).lang)
         assertEquals("NL", Tags.of("|NL| Films"))

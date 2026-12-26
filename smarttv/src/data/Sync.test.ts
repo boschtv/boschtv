@@ -398,6 +398,36 @@ describe('SyncManager', () => {
     expect((await db.catalog().title('m:t1001'))!.poster).toBe('http://img/1.jpg')
   })
 
+  it('refuses a stripped list that also lost its TMDB numbers, next to a language just chosen', async () => {
+    const { db, sync, prefs } = await setup()
+    const dutch = Array.from({ length: 600 }, (_v, i) => film(i + 1, `NL┃ Film ${i} (2000)`, '1'))
+    const vodCats = [{ category_id: '1', category_name: 'NL┃ Films' }, { category_id: '2', category_name: 'FR┃ FILMS' }]
+    const p = provider({ vodCats, vod: dutch })
+    await sync.sync(src)
+    await prefs.saveContent(new ContentPrefs([Language.DUTCH, Language.FRENCH], prefs.content.value.tv))
+    p.fake.vod = dutch.map((it) => ({ ...it, stream_icon: '', tmdb: '' })).concat(Array.from({ length: 1500 }, (_v, i) => film(i + 1001, `FR┃ Autre ${i} (2000)`, '2')))
+    expect((await sync.sync(src)).isFailure).toBe(true)
+    expect(await db.catalog().titleCount()).toBe(600)
+    expect((await db.catalog().title('m:t1001'))!.poster).toBe('http://img/1.jpg')
+  })
+
+  it('takes in a language just chosen, also when most of its films have no poster', async () => {
+    const { db, sync, prefs } = await setup()
+    provider({
+      vodCats: [{ category_id: '1', category_name: 'NL┃ Films' }, { category_id: '2', category_name: 'FR┃ V.O. SOUS-TITRES' }],
+      vod: Array.from({ length: 600 }, (_v, i) => film(i + 1, `NL┃ Film ${i} (2000)`, '1'))
+        .concat(Array.from({ length: 1500 }, (_v, i) => film(i + 1001, `FR┃ Autre ${i} (2000)`, '2', { stream_icon: '' })))
+        .concat([film(5000, 'VO|STFR┃ Sirāt (2025)', '2')]),
+    })
+    await sync.sync(src)
+    expect(await db.catalog().titleCount()).toBe(600)
+    await prefs.saveContent(new ContentPrefs([Language.DUTCH, Language.FRENCH], prefs.content.value.tv))
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    expect(await db.catalog().titleCount()).toBe(2101)
+    const film5000 = (await db.catalog().title('m:t6000'))!
+    expect([film5000.name, film5000.search]).toEqual(['Sirāt', 'sirat'])
+  })
+
   it('an empty list, or no categories, is not a provider without films: what is stored stays, the rest is updated', async () => {
     const { db, sync } = await setup()
     const p = provider({ vod: [film(1, 'NL┃ A (2000)', '1'), film(2, 'NL┃ B (2001)', '1')], series: [show(7, 'Landman (2024)')] })

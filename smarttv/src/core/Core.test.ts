@@ -107,6 +107,7 @@ describe('CoreTest', () => {
     expect(Tags.of('[NL] ┃NL┃ Landman')).toBe('NL')
     expect(Titles.clean('[NL] NL┃ Landman').name).toBe('Landman')
     expect(Titles.clean('NL┃ UFC ┃ WWE').name).toBe('UFC WWE')
+    expect(Titles.clean('VO|STFR┃ Sirāt (2025)').name).toBe('Sirāt')
     expect(Categories.classify('[NL] SERIES', prefs).lang).toBe(0)
     expect(Categories.classify('[DE] SERIES', prefs).lang).toBeNull()
     expect(Tags.of('|NL| Films')).toBe('NL')

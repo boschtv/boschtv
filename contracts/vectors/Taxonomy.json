@@ -127802,6 +127802,456 @@
   {
     "fn": "Categories.classify",
     "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      },
+      {
+        "base": "PERSIAN",
+        "labelsCountries": true,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      },
+      {
+        "base": null,
+        "labelsCountries": false,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      },
+      {
+        "base": null,
+        "labelsCountries": true,
+        "labelsLanguages": true
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      },
+      {
+        "base": "PERSIAN",
+        "labelsCountries": true,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      },
+      {
+        "base": null,
+        "labelsCountries": false,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      },
+      {
+        "base": null,
+        "labelsCountries": true,
+        "labelsLanguages": true
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      },
+      {
+        "base": "PERSIAN",
+        "labelsCountries": true,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      },
+      {
+        "base": null,
+        "labelsCountries": false,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      },
+      {
+        "base": null,
+        "labelsCountries": true,
+        "labelsLanguages": true
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      },
+      {
+        "base": "PERSIAN",
+        "labelsCountries": true,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      },
+      {
+        "base": null,
+        "labelsCountries": false,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      },
+      {
+        "base": null,
+        "labelsCountries": true,
+        "labelsLanguages": true
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      },
+      {
+        "base": "PERSIAN",
+        "labelsCountries": true,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      },
+      {
+        "base": null,
+        "labelsCountries": false,
+        "labelsLanguages": false
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
+      "VO|STFR┃ Sirāt (2025)",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      },
+      {
+        "base": null,
+        "labelsCountries": true,
+        "labelsLanguages": true
+      }
+    ],
+    "result": {
+      "flags": 0,
+      "genres": 0,
+      "label": "Sirāt (2025)",
+      "labelled": false,
+      "lang": 0,
+      "language": null,
+      "mark": null,
+      "multi": false,
+      "open": true,
+      "ranked": false,
+      "services": 0,
+      "spoken": null
+    }
+  },
+  {
+    "fn": "Categories.classify",
+    "args": [
       "VRT MAX",
       {
         "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
@@ -184263,6 +184713,11 @@
   },
   {
     "fn": "Categories.flagsOf",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": 0
+  },
+  {
+    "fn": "Categories.flagsOf",
     "args": ["VRT 1 HD"],
     "result": 0
   },
@@ -207936,6 +208391,11 @@
   {
     "fn": "Flags.of",
     "args": ["VOETBAL"],
+    "result": 0
+  },
+  {
+    "fn": "Flags.of",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
     "result": 0
   },
   {
@@ -213857,6 +214317,11 @@
   },
   {
     "fn": "Genre.mask",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": 0
+  },
+  {
+    "fn": "Genre.mask",
     "args": ["VRT 1 HD"],
     "result": 0
   },
@@ -216080,6 +216545,7 @@
         "NL┃ Landman [NL]",
         "NL┃ NPO 1",
         "NL┃ UFC ┃ WWE",
+        "VO|STFR┃ Sirāt (2025)",
         "NL┃ [NL] Landman",
         "NL┃ [REC]",
         "NL┃ ┃NL┃ Cooper & Fry (2025)",
@@ -216342,6 +216808,7 @@
         "NL┃ Landman [NL]",
         "NL┃ NPO 1",
         "NL┃ UFC ┃ WWE",
+        "VO|STFR┃ Sirāt (2025)",
         "NL┃ [NL] Landman",
         "NL┃ [REC]",
         "NL┃ ┃NL┃ Cooper & Fry (2025)",
@@ -221263,6 +221730,11 @@
   {
     "fn": "Service.mask",
     "args": ["VOETBAL"],
+    "result": 0
+  },
+  {
+    "fn": "Service.mask",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
     "result": 0
   },
   {

@@ -220,17 +220,10 @@ export class CatalogDao {
     this.update(key, () => ({ lPlot: plot, lPlotLocale: locale }))
   }
 
-  // SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(CASE WHEN poster IS NULL OR poster = '' THEN 1 ELSE 0 END) * 100 / COUNT(*) END FROM titles WHERE kind = :kind
-  /** Share of stored titles of [kind] without a poster, in percent; null when there are none yet. */
-  async missingPosterPercent(kind: number): Promise<number | null> {
-    let n = 0
-    let missing = 0
-    this.titlesTable.values().forEach((t) => {
-      if (t.kind !== kind) return
-      n++
-      if (t.poster === null || t.poster === '') missing++
-    })
-    return n === 0 ? null : Math.floor((missing * 100) / n)
+  // SELECT `key` FROM titles WHERE kind = :kind AND (poster IS NULL OR poster = '')
+  /** The stored titles of [kind] the provider gave no poster for. */
+  async withoutPoster(kind: number): Promise<string[]> {
+    return this.titlesTable.values().filter((t) => t.kind === kind && (t.poster === null || t.poster === '')).map((t) => t.key)
   }
 
   /*

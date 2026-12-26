@@ -107415,6 +107415,16 @@
   },
   {
     "fn": "Categories.live",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": {
+      "adult": false,
+      "country": null,
+      "label": "Sirāt (2025)",
+      "radio": false
+    }
+  },
+  {
+    "fn": "Categories.live",
     "args": ["VRT 1 HD"],
     "result": {
       "adult": false,
@@ -117559,6 +117569,14 @@
     "result": {
       "country": null,
       "rest": "VOETBAL"
+    }
+  },
+  {
+    "fn": "ChannelLabel.of",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": {
+      "country": null,
+      "rest": "VO|STFR┃ Sirāt (2025)"
     }
   },
   {
@@ -189459,6 +189477,11 @@
   },
   {
     "fn": "Country.ofCategory",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": null
+  },
+  {
+    "fn": "Country.ofCategory",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -195362,6 +195385,11 @@
   {
     "fn": "Country.ofCode",
     "args": ["VOETBAL"],
+    "result": null
+  },
+  {
+    "fn": "Country.ofCode",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
     "result": null
   },
   {
@@ -201398,6 +201426,11 @@
   },
   {
     "fn": "Country.ofTag",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": null
+  },
+  {
+    "fn": "Country.ofTag",
     "args": ["VRT 1 HD"],
     "result": null
   },
@@ -207271,6 +207304,11 @@
   {
     "fn": "Country.ofWords",
     "args": ["VOETBAL"],
+    "result": null
+  },
+  {
+    "fn": "Country.ofWords",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
     "result": null
   },
   {

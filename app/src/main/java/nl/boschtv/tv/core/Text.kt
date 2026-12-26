@@ -13,8 +13,9 @@ object Tags {
     private val bar = Regex("""^\s*[┃|]\s*([^┃|]{1,14}?)\s*[┃|]""")
     private val bracket = Regex("""^\s*[\[(]\s*([A-Za-z]{2,5})\s*[\])]""")
     // A code and then the heavy bar, with none in front: "NL┃ Landman", "CA FR┃ TVA". That bar is never
-    // part of a title, so whatever sits before it is meant as a label, just like "┃NL┃ Landman".
-    private val lead = Regex("""^\s*([^┃|\s\[(][^┃|]{0,13}?)\s*┃\s*""")
+    // part of a title, so whatever sits before it is meant as a label, just like "┃NL┃ Landman". One
+    // label has a bar of its own: "VO|STFR┃ Landman", French for the original sound with French subtitles.
+    private val lead = Regex("""^\s*([^┃|\s\[(][^┃|]{0,13}?|VO\|ST[A-Z]{0,4})\s*┃\s*""")
     // Looser forms: only accepted when the code is a known language, so "FBI: Most Wanted" stays a title.
     private val prefix = Regex("""^\s*([A-Z]{2,5})\s*(?:[|\-–•▎]\s|:\s*)""")
     private val suffix = Regex("""(?:\s[|┃\-–]\s*|\s[\[(])([A-Z]{2,5})[\])]?\s*$""")
