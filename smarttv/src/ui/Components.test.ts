@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { Key, type KeyEvent } from '../kit/keys'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Key, now, type KeyEvent } from '../kit/keys'
 import {
   EDGE,
   FOCUS_WIDE_W,
@@ -31,37 +31,69 @@ describe('the Kotlin numbers', () => {
 })
 
 describe('HoldPacer (MainActivity: held arrows)', () => {
-  it('never drops a first press, and lets a held left/right through once every 150 ms', () => {
-    const p = new HoldPacer()
-    expect(p.onPreviewKey(key(Key.DPAD_RIGHT, 'down', 0, 1000))).toBe(false)
-    expect(Holding.active).toBe(false)
-    // Repeats every 40 ms, starting 400 ms in: kept are those at least 150 ms after the last kept one.
-    const kept: number[] = []
-    for (let t = 1400, n = 1; t <= 2400; t += 40, n++) {
-      if (!p.onPreviewKey(key(Key.DPAD_RIGHT, 'down', n, t))) kept.push(t)
-    }
-    expect(Holding.active).toBe(true)
-    for (let i = 1; i < kept.length; i++) expect(kept[i] - kept[i - 1]).toBeGreaterThanOrEqual(150)
-    expect(kept.length).toBe(7)
-    p.onPreviewKey(key(Key.DPAD_RIGHT, 'up', 0, 2450))
-    expect(Holding.active).toBe(false)
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    Holding.active = false
   })
 
-  it('paces up/down at 220 ms', () => {
-    const p = new HoldPacer()
-    const kept: number[] = []
-    for (let t = 0, n = 1; t <= 1000; t += 50, n++) {
-      if (!p.onPreviewKey(key(Key.DPAD_DOWN, 'down', n, 10_000 + t))) kept.push(t)
+  /** Holds [k]: the press, then a repeat every [every] ms from 400 ms on. Says when the list steps after the press. */
+  function hold(k: Key, every: number, ms: number, release = true): number[] {
+    const steps: number[] = []
+    const start = now()
+    const send = (e: KeyEvent) => {
+      if (!p.onPreviewKey(e) && e.action === 'down' && e.repeatCount > 0) steps.push(Math.round(now() - start))
     }
-    for (let i = 1; i < kept.length; i++) expect(kept[i] - kept[i - 1]).toBeGreaterThanOrEqual(220)
-    expect(kept).toEqual([0, 250, 500, 750, 1000])
-    Holding.active = false
+    const p = new HoldPacer(send)
+    expect(p.onPreviewKey(key(k, 'down', 0, now()))).toBe(false)
+    expect(Holding.active).toBe(false)
+    vi.advanceTimersByTime(400)
+    for (let t = 400, n = 1; t <= ms; t += every, n++) {
+      send(key(k, 'down', n, now()))
+      expect(Holding.active).toBe(true)
+      vi.advanceTimersByTime(every)
+    }
+    if (release) {
+      send(key(k, 'up', 0, now()))
+      expect(Holding.active).toBe(false)
+    }
+    vi.advanceTimersByTime(2000)
+    return steps
+  }
+
+  const gaps = (steps: number[]) => steps.slice(1).map((t, i) => t - steps[i])
+
+  it.each([33, 50, 80, 100, 110, 125, 200])('steps sideways every 150 ms, also on a TV that repeats every %i ms', (every) => {
+    const steps = hold(Key.DPAD_RIGHT, every, 2000)
+    expect(steps[0]).toBe(400)
+    expect(steps.length).toBeGreaterThan(9)
+    expect(new Set(gaps(steps))).toEqual(new Set([150]))
+  })
+
+  it.each([50, 100, 125])('steps up and down every 220 ms, with a repeat every %i ms', (every) => {
+    expect(new Set(gaps(hold(Key.DPAD_DOWN, every, 2000)))).toEqual(new Set([220]))
+  })
+
+  it('stops at the release, and soon after the repeats stop without one', () => {
+    expect(Math.max(...hold(Key.DPAD_LEFT, 100, 1000))).toBeLessThanOrEqual(1100)
+    // The last repeat is at 1000.
+    expect(Math.max(...hold(Key.DPAD_LEFT, 100, 1000, false))).toBeLessThanOrEqual(1250)
+  })
+
+  it('another button ends it', () => {
+    const steps: KeyEvent[] = []
+    const p = new HoldPacer((e) => steps.push(e))
+    expect(p.onPreviewKey(key(Key.DPAD_RIGHT, 'down', 1, now()))).toBe(false)
+    expect(p.onPreviewKey(key(Key.DPAD_DOWN, 'down', 0, now()))).toBe(false)
+    vi.advanceTimersByTime(1000)
+    expect(steps).toEqual([])
   })
 
   it('leaves other keys alone', () => {
-    const p = new HoldPacer()
+    const p = new HoldPacer(() => {})
     expect(p.onPreviewKey(key(Key.DPAD_CENTER, 'down', 3, 5))).toBe(false)
-    Holding.active = false
   })
 })
 

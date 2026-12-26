@@ -17,10 +17,10 @@ import { SyncState } from './data/Sync'
 import { Watching } from './data/Watching'
 import { UpdaterAvailable, UpdaterDownloading, UpdaterInstalling, UpdaterRefused, type UpdaterState } from './system/Updater'
 import { KEnum } from './core/Kt'
-import { Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
+import { activities, Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
 import { AnimatedVisibility } from './kit/anim'
 import { useBackHandler } from './kit/focus/back'
-import { Cancel, type FocusProps, type FocusRequester } from './kit/focus/engine'
+import { Cancel, focusEngine, type FocusProps, type FocusRequester } from './kit/focus/engine'
 import { Focusable, FocusGroup, useFocusRequester } from './kit/focus/react'
 import { MutableStateFlow } from './kit/flow'
 import { useConst, useFlow, useLatest, useLaunched, useProduce } from './kit/hooks'
@@ -345,7 +345,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     [closing],
   )
   useBackHandler(!covered, () => {
-    if (closing) activity.finish()
+    if (closing) activities.back(activity)
     else setClosing(true)
   })
   useBackHandler(!covered && !notices && (updating || picker || layers.length > 0 || tab !== Tab.HOME || scope != null), () => {
@@ -384,9 +384,16 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
   const [barHidden, setBarHidden] = useState(false)
   useEffect(() => setBarHidden(false), [tab])
-  // A held arrow button repeats far faster than a list can show; steps beyond a steady pace are dropped, so
-  // the list moves tile by tile, quicker than pressing yourself, instead of racing past in a blur.
-  const pacer = useConst(() => new HoldPacer())
+  // A held arrow button moves the list tile by tile at a steady pace, quicker than pressing yourself, instead
+  // of racing past in a blur. Its steps are for this screen only, not for a player that opened over it.
+  const pacer = useConst(
+    () =>
+      new HoldPacer((e) => {
+        if (activities.top instanceof MainActivity) focusEngine.handleKey(e)
+        else pacer.stop()
+      }),
+  )
+  useEffect(() => () => pacer.stop(), [pacer])
   const keys = useLatest({ picker, notices, updating })
   const rootFocus = useMemo<FocusProps>(
     () => ({

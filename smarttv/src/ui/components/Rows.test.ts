@@ -35,6 +35,14 @@ function finish(url: string, ok = true): void {
 function finishAll(): void {
   Array.from(pending.keys()).forEach((u) => finish(u))
 }
+/** Everything that waits its turn (kit/pictureQueue) asked and answered. */
+async function drain(): Promise<void> {
+  await Promise.resolve()
+  while (pending.size > 0) {
+    finishAll()
+    await Promise.resolve()
+  }
+}
 
 const real = window.Image
 let n = 0
@@ -44,7 +52,8 @@ beforeEach(() => {
   ;(window as unknown as { Image: unknown }).Image = FakeImage
   n++
 })
-afterEach(() => {
+afterEach(async () => {
+  await drain()
   ;(window as unknown as { Image: unknown }).Image = real
 })
 
@@ -62,53 +71,65 @@ const at = (pos: number, focused = true) => {
 }
 
 describe('fetchAhead (FetchAhead)', () => {
-  it('asks for the posters 5 behind and 12 ahead of the ring, round the seam in a row that loops', () => {
+  it('asks for the posters 5 behind and 12 ahead of the ring, round the seam in a row that loops', async () => {
     const r = row(30)
     fetchAhead(at(2), r, false, false, true, null)
+    await drain()
     const want = [...[-5, -4, -3, -2, -1].map((s) => (2 + s + 30) % 30), ...Array.from({ length: AHEAD }, (_, k) => 3 + k)].map(posterOf)
     expect(BEHIND).toBe(5)
     expect(AHEAD).toBe(12)
     expect(asked).toEqual(want)
   })
 
-  it('asks for nothing past the ends of a row that does not loop, and nothing for the tile under the ring', () => {
+  it('asks for nothing past the ends of a row that does not loop, and nothing for the tile under the ring', async () => {
     fetchAhead(at(1), row(6), false, false, false, null)
+    await drain()
     expect(asked).toEqual([0, 2, 3, 4, 5].map(posterOf))
   })
 
-  it('asks for no posters while the remote is in another row', () => {
+  it('asks for no posters while the remote is in another row', async () => {
     fetchAhead(at(3, false), row(30), false, false, true, null)
+    await drain()
     expect(asked).toEqual([])
   })
 
-  it('asks for a picture once: not while it is on its way, not when it came in', () => {
+  it('asks for a picture once: not while it is on its way, not when it came in', async () => {
     const r = row(30)
     fetchAhead(at(2), r, false, false, true, null)
+    fetchAhead(at(2), r, false, false, true, null)
+    await drain()
     const first = asked.length
+    expect(first).toBe(BEHIND + AHEAD)
     fetchAhead(at(3), r, false, false, true, null)
+    await Promise.resolve()
     // One step on: the tile the ring left (it was under the ring, so not asked) and the new one 12 ahead.
     expect(asked.slice(first)).toEqual([posterOf(2), posterOf(15)])
     finishAll()
     expect(cachedPicture(posterOf(15))).toBe(true)
     fetchAhead(at(2), r, false, false, true, null)
+    await drain()
     expect(asked.length).toBe(first + 2)
   })
 
-  it('a wide row asks for the wide pictures, at w500', () => {
+  it('a wide row asks for the wide pictures, at w500', async () => {
     const r = new HomeRow('continue', 'C', [card(0, { wide: 'https://image.tmdb.org/t/p/w300/wide.jpg' }), card(1), card(2, { backdrop: null })], RowStyle.WIDE)
     fetchAhead(at(0), r, true, false, false, null)
+    await drain()
     expect(asked).toEqual([`https://image.tmdb.org/t/p/w500/b${n}-1.jpg`, `https://image.tmdb.org/t/p/w500/p${n}-2.jpg`])
   })
 
-  it('the wide look holds the wide pictures 5 behind to 8 ahead while the remote is in the row, 0 to 1 otherwise', () => {
+  it('the wide look holds the wide pictures 5 behind to 8 ahead while the remote is in the row, 0 to 1 otherwise', async () => {
     const r = row(30)
     const ring = at(10)
     fetchAhead(ring, r, false, true, true, null)
     const wide = (i: number) => `https://image.tmdb.org/t/p/w780/b${n}-${i}.jpg`
+    await drain()
     const wideAsked = asked.filter((u) => u.indexOf('/w780/') >= 0)
-    expect(wideAsked).toEqual(Array.from({ length: 14 }, (_, k) => wide(5 + k)))
+    // The tile the ring is on and the next one first, then the posters, then the other wide ones.
+    expect(asked.slice(0, 2)).toEqual([wide(10), wide(11)])
+    expect(wideAsked).toEqual([10, 11, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18].map(wide))
+    expect(asked.indexOf(wide(5))).toBe(2 + BEHIND + AHEAD)
     expect(WideWarm.wanted.get(ring)!.size).toBe(14)
-    finishAll()
     expect(WideWarm.held.get(ring)!.size).toBe(14)
     // Out of the row: only the tile it stands on and the next stay held.
     ring.focused = false
@@ -137,18 +158,21 @@ describe('fetchAhead and TMDB key art', () => {
 })
 
 describe('warmRow', () => {
-  it('a poster row about to come on screen: one before where it stands, it and seven after, and the wide picture of that tile', () => {
+  it('a poster row about to come on screen: one before where it stands, it and seven after, and the wide picture of that tile', async () => {
     warmRow(row(30), true, 4)
+    await drain()
     expect(asked).toEqual([...[3, 4, 5, 6, 7, 8, 9, 10, 11].map(posterOf), `https://image.tmdb.org/t/p/w780/b${n}-4.jpg`])
   })
 
-  it('a row not been to starts at its first tile, the one before is its last; a short row asks each once', () => {
+  it('a row not been to starts at its first tile, the one before is its last; a short row asks each once', async () => {
     warmRow(row(5), false)
+    await drain()
     expect(asked).toEqual([4, 0, 1, 2, 3].map(posterOf))
   })
 
-  it('a wide row: one before and five from where it stands, at w500, no wide look', () => {
+  it('a wide row: one before and five from where it stands, at w500, no wide look', async () => {
     warmRow(row(20, RowStyle.WIDE), true, 0)
+    await drain()
     expect(asked).toEqual([19, 0, 1, 2, 3, 4].map((i) => `https://image.tmdb.org/t/p/w500/b${n}-${i}.jpg`))
   })
 
@@ -159,29 +183,34 @@ describe('warmRow', () => {
 })
 
 describe('Warm and GuideImages.warm', () => {
-  it('Warm.picture skips nothing and blanks, and tells a failure', () => {
+  it('Warm.picture skips nothing and blanks, and tells a failure', async () => {
     let failed = 0
     Warm.picture(null)
     Warm.picture('  ')
     Warm.picture(`https://x/${n}.jpg`, () => failed++)
     Warm.picture(`https://x/${n}.jpg`, () => failed++)
+    await Promise.resolve()
     expect(asked).toEqual([`https://x/${n}.jpg`])
     finish(`https://x/${n}.jpg`, false)
     expect(failed).toBe(1)
     // A failed one is not in memory: asked again next time.
     Warm.picture(`https://x/${n}.jpg`)
+    await Promise.resolve()
     expect(asked.length).toBe(2)
   })
 
-  it('a guide tile asks for the wide version first, and the picture itself only when that is not there; never that wide one again', () => {
+  it('a guide tile asks for the wide version first, and the picture itself only when that is not there; never that wide one again', async () => {
     const poster = `https://staticqbr-prod-nl.gnp.cloud.ziggogo.tv/image-service/ImagesEPG/EventImages/p${n}_b_v12_aa.jpg`
     const wide = GuideImages.wide(poster, 640)!
     GuideImages.warm(poster, true, 640)
+    await Promise.resolve()
     expect(asked).toEqual([wide])
     finish(wide, false)
+    await Promise.resolve()
     expect(asked).toEqual([wide, GuideImages.sized(poster, 640)])
     expect(GuideImages.choices(poster, true, 640)).toEqual([GuideImages.sized(poster, 640)])
     GuideImages.warm(poster, true, 640)
+    await drain()
     expect(asked.length).toBe(2)
   })
 })

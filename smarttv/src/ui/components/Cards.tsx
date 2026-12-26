@@ -12,6 +12,7 @@ import type { FocusProps, FocusRequester } from '../../kit/focus/engine'
 import { useFocusRequester } from '../../kit/focus/react'
 import { Lines } from '../../kit/Lines'
 import { DP } from '../../kit/stage'
+import { Ahead, hurryPicture, queuePicture } from '../../kit/pictureQueue'
 import { CardMenu } from '../CardMenu'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
@@ -238,16 +239,22 @@ export function cachedPicture(url: string): boolean {
 }
 
 /** Fetches [url] into the browser (Coil's `imageLoader.enqueue`): [done] gets the picture, or null when it failed. */
-function fetchPicture(url: string, done: (img: HTMLImageElement | null) => void): void {
+function fetchPicture(url: string, ahead: Ahead, done: (img: HTMLImageElement | null) => void): void {
   if (typeof window === 'undefined' || typeof window.Image === 'undefined') return
-  const img = new window.Image()
-  img.decoding = 'async'
-  img.onload = () => {
-    rememberPicture(url)
-    done(img)
-  }
-  img.onerror = () => done(null)
-  img.src = url
+  queuePicture(url, ahead, (ended) => {
+    const img = new window.Image()
+    img.decoding = 'async'
+    img.onload = () => {
+      ended()
+      rememberPicture(url)
+      done(img)
+    }
+    img.onerror = () => {
+      ended()
+      done(null)
+    }
+    img.src = url
+  })
 }
 
 /**
@@ -275,8 +282,11 @@ export const WideWarm = {
     return img
   },
 
-  /** [owner] (a row) needs [urls] the moment its ring lands on them: fetched if need be, kept until it says otherwise. */
-  hold(owner: object, urls: readonly string[]): void {
+  /**
+   * [owner] (a row) needs [urls] the moment its ring lands on them: fetched if need be, the first [now] of
+   * them before anything else, and kept until it says otherwise.
+   */
+  hold(owner: object, urls: readonly string[], now: number = 0): void {
     const set = new Set(urls)
     this.wanted.set(owner, set)
     let mine = this.held.get(owner)
@@ -289,7 +299,7 @@ export const WideWarm = {
       if (mine.has(u)) continue
       const b = this.get(u)
       if (b) mine.set(u, b)
-      else this.warm(u)
+      else this.warm(u, urls.indexOf(u) < now ? Ahead.Now : Ahead.Wide)
     }
   },
 
@@ -299,10 +309,11 @@ export const WideWarm = {
     this.held.delete(owner)
   },
 
-  warm(url: string): void {
-    if (cachedPicture(url) || this.busy.has(url)) return
+  warm(url: string, ahead: Ahead = Ahead.Now): void {
+    if (cachedPicture(url)) return
+    if (this.busy.has(url)) return hurryPicture(url, ahead)
     this.busy.add(url)
-    fetchPicture(url, (b) => {
+    fetchPicture(url, ahead, (b) => {
       this.busy.delete(url)
       const waiting = this.waiting.get(url)
       this.waiting.delete(url)
@@ -334,10 +345,11 @@ export const WideWarm = {
 export const Warm = {
   busy: new Set<string>(),
   /** [onError]: Coil's error listener. The browser does not say why a picture failed (see GuideImages.notThere). */
-  picture(url: string | null | undefined, onError?: (() => void) | null): void {
-    if (url == null || url.trim() === '' || cachedPicture(url) || this.busy.has(url)) return
+  picture(url: string | null | undefined, onError?: (() => void) | null, ahead: Ahead = Ahead.Near): void {
+    if (url == null || url.trim() === '' || cachedPicture(url)) return
+    if (this.busy.has(url)) return hurryPicture(url, ahead)
     this.busy.add(url)
-    fetchPicture(url, (b) => {
+    fetchPicture(url, ahead, (b) => {
       this.busy.delete(url)
       if (!b && onError) onError()
     })

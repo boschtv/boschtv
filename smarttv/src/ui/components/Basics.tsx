@@ -10,7 +10,7 @@ import { App, type AppContainer } from '../../App'
 import { Cancel, type FocusProps, type FocusRequester } from '../../kit/focus/engine'
 import { Focusable } from '../../kit/focus/react'
 import { Image, type ContentScale } from '../../kit/Image'
-import { Key, type KeyEvent } from '../../kit/keys'
+import { Key, now, type KeyEvent } from '../../kit/keys'
 import { LinearOutSlowInEasing, type BringIntoViewSpec } from '../../kit/lazy/layout'
 import { LocalBringIntoViewSpec } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
@@ -48,35 +48,95 @@ export const HOLD_ROW_MS = 220
 /** Whether an arrow button is being held right now (set where the keys come in, in MainActivity). */
 export const Holding = { active: false }
 
+/** A held button whose repeats stop coming without a release (another app took the keys) counts as let go. */
+const HOLD_LOST_MS = 250
+
 /**
  * MainActivity's key pacing, as one piece the shell calls from its `onPreviewKey` (and the Gallery from
- * its own): a held arrow button repeats far faster than a list can show; steps beyond a steady pace are
- * dropped, so the list moves tile by tile, quicker than pressing yourself, instead of racing past in a
- * blur. Returns true when the key is to be dropped. Also sets [Holding].
+ * its own): a held arrow button moves the list tile by tile at a steady pace, quicker than pressing
+ * yourself, instead of racing past in a blur. Returns true when the key is to be dropped. Also sets [Holding].
+ *
+ * Android drops the repeats that come too soon, which is steady because it repeats about every 50 ms. TVs
+ * repeat at a pace of their own: with one repeat per 100 ms, a step due after 150 ms would wait until 200 and
+ * the list would stand still in between. So here the repeats only say that the button is still held, and a
+ * clock takes the steps. [step] puts a step in where the remote's keys come in, so it passes here again.
  */
 export class HoldPacer {
-  private lastStep = 0
+  private lastStep = -Infinity
+  private lastRepeat = 0
+  private held: KeyEvent | null = null
+  private timer: ReturnType<typeof setTimeout> | null = null
+  private stepping = false
+
+  constructor(private readonly step: (e: KeyEvent) => void) {}
 
   onPreviewKey(e: KeyEvent): boolean {
+    // The clock's own step.
+    if (this.stepping) return false
     // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
     Holding.active = e.action === 'down' && e.repeatCount > 0
-    if (e.action !== 'down' || e.repeatCount === 0) return false
-    let gap: number
-    switch (e.key) {
-      case Key.DPAD_LEFT:
-      case Key.DPAD_RIGHT:
-        gap = HOLD_STEP_MS
-        break
-      case Key.DPAD_UP:
-      case Key.DPAD_DOWN:
-        gap = HOLD_ROW_MS
-        break
-      default:
-        return false
+    const gap = Holding.active ? gapOf(e.key) : 0
+    if (gap === 0) {
+      this.stop()
+      return false
     }
-    if (e.eventTime - this.lastStep < gap) return true
-    this.lastStep = e.eventTime
-    return false
+    this.lastRepeat = e.eventTime
+    const running = this.held !== null && this.held.key === e.key
+    this.held = e
+    if (running) return true
+    const wait = this.lastStep + gap - e.eventTime
+    if (wait <= 0) this.lastStep = e.eventTime
+    this.plan(wait <= 0 ? gap : wait)
+    return wait > 0
+  }
+
+  /** Nothing is held any more, or the screen goes away. */
+  stop(): void {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
+    this.held = null
+  }
+
+  private plan(ms: number): void {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = setTimeout(this.tick, ms)
+  }
+
+  private readonly tick = (): void => {
+    this.timer = null
+    const e = this.held
+    if (e === null) return
+    const at = now()
+    if (at - this.lastRepeat > HOLD_LOST_MS) {
+      this.stop()
+      return
+    }
+    const gap = gapOf(e.key)
+    // From when this step was due, so a timer that fires a little late does not slow the pace down. After a
+    // real delay it starts anew: never two steps close together to catch up.
+    const due = this.lastStep + gap
+    this.lastStep = at - due < gap / 4 ? due : at
+    this.plan(Math.max(0, this.lastStep + gap - at))
+    this.stepping = true
+    try {
+      this.step({ ...e, eventTime: at })
+    } finally {
+      this.stepping = false
+    }
+  }
+}
+
+/** The time between two steps of a held button; 0: not one that is paced. */
+function gapOf(key: Key): number {
+  switch (key) {
+    case Key.DPAD_LEFT:
+    case Key.DPAD_RIGHT:
+      return HOLD_STEP_MS
+    case Key.DPAD_UP:
+    case Key.DPAD_DOWN:
+      return HOLD_ROW_MS
+    default:
+      return 0
   }
 }
 
