@@ -124,6 +124,8 @@ export interface LazyListProps {
 /** Items built at once beyond what is needed, so a held button does not rebuild the list every step. */
 const CHUNK_ROW = 4
 const CHUNK_COLUMN = 1
+/** Two measured sizes nearer than this are the same size (rounding of an element in motion). */
+const SAME_SIZE_PX = 0.01
 
 interface Model {
   props: LazyListProps
@@ -495,9 +497,12 @@ export function LazyList(props: LazyListProps): JSX.Element {
         if (at === null) continue
         // Exact to the fraction (offsetHeight rounds, and half pixels add up over a page of rows).
         const box = kid.getBoundingClientRect()
-        const size = (horizontal ? box.width : box.height) / stageScale()
+        let size = (horizontal ? box.width : box.height) / stageScale()
         const i = Number(at)
-        if (md.sizes[i] !== size) {
+        // Measured while the list slides, the same size comes out a hair different: that is no new size.
+        const had = md.sizes[i]
+        if (had !== undefined && Math.abs(had - size) < SAME_SIZE_PX) size = had
+        if (had !== size) {
           md.sizes[i] = size
           changed = true
         }
