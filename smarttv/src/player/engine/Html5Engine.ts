@@ -43,7 +43,31 @@ export interface Html5Options {
    * account) from a broken connection: <video> itself does not say. Returns the status, or 0.
    */
   probe?: ((url: string) => Promise<number>) | null
+  /** Subtitles inside a file that the TV reads and draws itself, where it keeps them from the page (LG). */
+  tvText?: (video: HTMLVideoElement) => TvText
 }
+
+/** A subtitle track of the file as the TV's own player lists it; its place in the list is its number. */
+export interface TvTextTrack {
+  language: string | null
+  /** A picture track (PGS, VobSub), which the TV does not draw. */
+  bitmap: boolean
+}
+
+/** The TV's own player, for the subtitles it does not hand to the page (platform/webosText.ts). */
+export interface TvText {
+  /** The element was given a new file. [onTracks]: once, when the TV has read it; never when the TV does not say. */
+  open(onTracks: (tracks: TvTextTrack[]) => void): void
+  /** Draws track [index], or nothing (null). [refused]: the TV did not do it. */
+  select(index: number | null, refused: () => void): void
+  /** The element let go of the file. */
+  close(): void
+}
+
+/** How long after a file opened the TV may take to list its subtitles, before it counts as not saying. */
+const TV_TEXT_MS = 4_000
+/** Marks the TV's own tracks among the ids of the element's. */
+const TV_ID = 'tv'
 
 const ALL: readonly Container[] = ['hls', 'ts', 'mp4', 'mkv', 'other']
 
@@ -116,6 +140,17 @@ export class Html5Engine implements Engine {
   private frameHandle = 0
   private readonly meter = new FrameRateMeter()
   private textTrack: TextTrack | null = null
+  private readonly tvText: TvText | null
+  /** What the TV said this file has; null while it has not. */
+  private tvTracks: TvTextTrack[] | null = null
+  private tvPending = false
+  private tvTimer: ReturnType<typeof setTimeout> | null = null
+  /** The TV's track to show: kept when the same item is opened again, so a lost connection never loses the subtitles. */
+  private tvWanted: number | null = null
+  /** The one asked of the TV since the file was opened. */
+  private tvAsked: number | null = null
+  /** The file played since it was opened: a choice made before that is lost on the TV. */
+  private tvStarted = false
   private readonly probe: ((url: string) => Promise<number>) | null
   /** Bumped on every prepare and stop: an answer for an earlier stream is dropped. */
   protected generation = 0
@@ -141,6 +176,7 @@ export class Html5Engine implements Engine {
     v.preload = 'auto'
     v.style.position = 'absolute'
     v.style.background = '#000'
+    this.tvText = options.tvText ? options.tvText(this.video) : null
     this.capabilities = this.makeCapabilities(options)
     this.listen()
   }
@@ -202,6 +238,7 @@ export class Html5Engine implements Engine {
   setMediaItem(item: MediaItem): void {
     if (this.prepared) this.stop()
     this.item = item
+    this.tvWanted = null
     this.pendingStart = item.live ? 0 : (item.startPositionMs ?? 0)
   }
 
@@ -234,6 +271,7 @@ export class Html5Engine implements Engine {
   protected load(item: MediaItem, _generation: number): void {
     this.video.src = this.resolve(item.uri)
     this.video.load()
+    this.openTvText(item)
     if (this.wantPlay) this.startPlaying()
   }
 
@@ -245,6 +283,7 @@ export class Html5Engine implements Engine {
   /** Lets go of the stream (closes the connection). */
   protected unload(): void {
     const v = this.video
+    this.closeTvText()
     v.pause()
     v.removeAttribute('src')
     try {
@@ -457,7 +496,65 @@ export class Html5Engine implements Engine {
         }),
       )
     }
-    return { audio, video, text }
+    // The TV that does hand them to the page after all: those, which our own subtitle layer draws.
+    if (text.length > 0 || this.tvText === null) return { audio, video, text }
+    this.tvTracks?.forEach((t, i) => {
+      text.push(track('text', TV_ID + i, { language: language(t.language), selected: i === this.tvWanted, supported: !t.bitmap }))
+    })
+    return this.tvPending ? { audio, video, text, textPending: true } : { audio, video, text }
+  }
+
+  /* ---------- subtitles the TV draws ---------- */
+
+  private openTvText(item: MediaItem): void {
+    // In HLS the TV lists none that it can switch to; live channels are left as they are.
+    if (this.tvText === null || item.live || containerOf(item) === 'hls') return
+    const gen = this.generation
+    this.tvPending = true
+    this.tvText.open((tracks) => {
+      if (gen !== this.generation || !this.prepared) return
+      this.tvTracks = tracks
+      this.tvPending = false
+      // Before the file is open there is no other track to tell: 'loadedmetadata' reads them all.
+      if (this.video.readyState >= 1) this.refreshTracks()
+      this.showTvText()
+    })
+  }
+
+  private closeTvText(): void {
+    if (this.tvTimer !== null) clearTimeout(this.tvTimer)
+    this.tvTimer = null
+    this.tvTracks = null
+    this.tvPending = false
+    this.tvAsked = null
+    this.tvStarted = false
+    this.tvText?.close()
+  }
+
+  /** The file is open: from here the TV gets [TV_TEXT_MS] to list its subtitles. */
+  private awaitTvText(): void {
+    if (!this.tvPending || this.tvTimer !== null) return
+    this.tvTimer = setTimeout(() => {
+      this.tvTimer = null
+      this.tvPending = false
+      this.refreshTracks()
+    }, TV_TEXT_MS)
+  }
+
+  /** Asks the TV for [tvWanted] once it can: playing, and not on its way to the start position. */
+  private showTvText(): void {
+    if (this.tvText === null || this.tvTracks === null || !this.tvStarted || this.video.seeking) return
+    const want = this.tvWanted
+    if (want === this.tvAsked) return
+    this.tvAsked = want
+    const tracks = this.tvTracks
+    this.tvText.select(want, () => {
+      if (want === null || tracks !== this.tvTracks || this.tvWanted !== want) return
+      // Never listed as on while nothing shows; choosing it again asks again.
+      this.tvWanted = null
+      this.tvAsked = null
+      this.refreshTracks()
+    })
   }
 
   private hasAudio(): boolean {
@@ -470,7 +567,7 @@ export class Html5Engine implements Engine {
   protected refreshTracks(): void {
     if (!this.prepared) return
     const next = this.readTracks()
-    if (!sameTracks(this.f.tracks.value, next)) this.f.tracks.value = next.audio.length + next.video.length + next.text.length === 0 ? NO_TRACKS : next
+    if (!sameTracks(this.f.tracks.value, next)) this.f.tracks.value = next.audio.length + next.video.length + next.text.length === 0 && !next.textPending ? NO_TRACKS : next
   }
 
   selectTrack(type: TrackType, id: string | null): void {
@@ -485,7 +582,10 @@ export class Html5Engine implements Engine {
       const t = v.videoTracks[Number(id)]
       if (t) t.selected = true
     } else if (type === 'text') {
-      this.setTextTrack(id === null ? null : v.textTracks[Number(id)] ?? null)
+      const own = id !== null && id.indexOf(TV_ID) === 0
+      this.tvWanted = own ? Number(id!.slice(TV_ID.length)) : null
+      this.setTextTrack(id === null || own ? null : v.textTracks[Number(id)] ?? null)
+      this.showTvText()
     }
     this.refreshTracks()
   }
@@ -545,6 +645,7 @@ export class Html5Engine implements Engine {
       }
       this.readFormat()
       this.readTimes()
+      this.awaitTvText()
       this.refreshTracks()
     })
     this.on(v, 'durationchange', () => active() && this.readTimes())
@@ -582,12 +683,15 @@ export class Html5Engine implements Engine {
       if (!active()) return
       this.readTimes()
       ready()
+      this.showTvText()
     })
     this.on(v, 'playing', () => {
       if (!active()) return
       f.isPlaying.value = true
       ready()
       this.refreshTracks()
+      this.tvStarted = true
+      this.showTvText()
       this.startFrames()
       this.watchPlayhead()
     })

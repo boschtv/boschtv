@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { TIME_UNSET } from './Engine'
-import { Html5Engine, cueTop, mediaError } from './Html5Engine'
+import { Html5Engine, cueTop, mediaError, type TvText, type TvTextTrack } from './Html5Engine'
 
 /** A <video> whose state the test sets, and whose events the test fires, as a TV's media pipeline would. */
 function fakeVideo() {
@@ -317,6 +317,120 @@ describe('Html5Engine', () => {
     engine.volume = 0.5
     expect(v.muted).toBe(false)
     expect(engine.volume).toBe(0.5)
+  })
+})
+
+describe('subtitles the TV draws', () => {
+  function tv() {
+    const f = fakeVideo()
+    let tell: (tracks: TvTextTrack[]) => void = () => undefined
+    let refuse: () => void = () => undefined
+    const text = {
+      open: vi.fn<TvText['open']>((onTracks) => void (tell = onTracks)),
+      select: vi.fn<TvText['select']>((_index, refused) => void (refuse = refused)),
+      close: vi.fn<TvText['close']>(),
+    }
+    const engine = new Html5Engine({ resolve: (u) => u, tvText: () => text }, f.v)
+    const open = (uri = 'http://h/movie/1.mkv', live = false) => {
+      engine.setMediaItem({ uri, live })
+      engine.prepare()
+      engine.playWhenReady = true
+    }
+    const loaded = () => {
+      f.s.readyState = 4
+      f.s.duration = 5400
+      f.s.videoWidth = 1920
+      f.s.videoHeight = 1080
+      f.fire('loadedmetadata')
+    }
+    const names = () => engine.tracks.value.text.map((it) => [it.id, it.language, it.selected, it.supported])
+    const asked = () => text.select.mock.calls.map((it) => it[0])
+    return { ...f, engine, text, open, loaded, names, asked, tell: (t: TvTextTrack[]) => tell(t), refuse: () => refuse() }
+  }
+  const DUTCH = { language: 'dut', bitmap: false }
+  const ENGLISH = { language: 'eng', bitmap: false }
+
+  it('lists what the TV tells, and says until then that it is not known', () => {
+    const t = tv()
+    t.open()
+    t.loaded()
+    expect(t.engine.tracks.value).toMatchObject({ text: [], textPending: true })
+    t.tell([DUTCH, { language: null, bitmap: true }])
+    expect(t.engine.tracks.value.textPending).toBeUndefined()
+    expect(t.names()).toEqual([['tv0', t.engine.tracks.value.text[0]!.language, false, true], ['tv1', null, false, false]])
+    expect(t.engine.tracks.value.text[0]!.language).toMatch(/^(nl|dut|nld)$/)
+  })
+
+  it('a TV that stays silent counts as a file without them after a few seconds', () => {
+    vi.useFakeTimers()
+    try {
+      const t = tv()
+      t.open()
+      t.loaded()
+      vi.advanceTimersByTime(3_900)
+      expect(t.engine.tracks.value.textPending).toBe(true)
+      vi.advanceTimersByTime(200)
+      expect(t.engine.tracks.value.textPending).toBeUndefined()
+      expect(t.engine.tracks.value.text).toEqual([])
+      // Late is still welcome.
+      t.tell([DUTCH])
+      expect(t.names()).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks the TV only once the film plays, and again after the same film is opened anew', () => {
+    const t = tv()
+    t.open()
+    t.loaded()
+    t.tell([ENGLISH, DUTCH])
+    t.engine.selectTrack('text', 'tv1')
+    expect(t.names().map((it) => it[2])).toEqual([false, true])
+    expect(t.asked()).toEqual([])
+    t.fire('playing')
+    expect(t.asked()).toEqual([1])
+    t.fire('playing')
+    expect(t.asked()).toEqual([1])
+
+    // The connection was lost: the subtitles come back by themselves.
+    t.engine.prepare()
+    t.loaded()
+    t.tell([ENGLISH, DUTCH])
+    t.fire('playing')
+    expect(t.asked()).toEqual([1, 1])
+    t.engine.selectTrack('text', null)
+    expect(t.asked()).toEqual([1, 1, null])
+
+    // Another film starts without a choice.
+    t.engine.selectTrack('text', 'tv0')
+    t.open('http://h/movie/2.mkv')
+    t.loaded()
+    t.tell([ENGLISH])
+    t.fire('playing')
+    expect(t.names().map((it) => it[2])).toEqual([false])
+  })
+
+  it('a track the TV refuses is not shown as on, and can be tried again', () => {
+    const t = tv()
+    t.open()
+    t.loaded()
+    t.tell([DUTCH])
+    t.fire('playing')
+    t.engine.selectTrack('text', 'tv0')
+    t.refuse()
+    expect(t.names()[0]![2]).toBe(false)
+    t.engine.selectTrack('text', 'tv0')
+    expect(t.asked()).toEqual([0, 0])
+  })
+
+  it('leaves live channels and HLS alone', () => {
+    const t = tv()
+    t.open('http://h/live/1.ts', true)
+    t.open('http://h/movie/1.m3u8')
+    t.loaded()
+    expect(t.text.open).not.toHaveBeenCalled()
+    expect(t.engine.tracks.value.textPending).toBeUndefined()
   })
 })
 
