@@ -2,6 +2,8 @@ package nl.boschtv.tv.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -117,17 +119,18 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
     suspend fun broadcastOf(ch: LiveChannel): LiveChannel? =
         if (Cameras.read(ch.name).let { it == null || it.kind == CameraKind.MAIN }) null else cameras(ch)?.broadcast?.takeIf { it.family != ch.family }
 
-    private suspend fun build(): Snapshot {
+    private suspend fun build(): Snapshot = coroutineScope {
         val dao = db.channels()
+        val now = System.currentTimeMillis()
+        // Next to each other: with a large guide the last one takes longest.
+        val guideRead = async { runCatching { dao.genresBetween(now, now + 24 * 3600_000L) }.getOrDefault(emptyList()) }
         val groupNames = dao.groups().associate { it.id to it.name }
         val channels = dao.all()
         val families = LinkedHashMap<String, MutableList<ChannelEntity>>()
         for (ch in channels) families.getOrPut(familyOf(ch)) { ArrayList() } += ch
         // What every channel shows over the next day, from the guide: what kind of channel it is.
-        val now = System.currentTimeMillis()
         val guide = HashMap<Long, MutableList<Long>>()
-        runCatching { dao.genresBetween(now, now + 24 * 3600_000L) }.getOrDefault(emptyList())
-            .forEach { guide.getOrPut(it.channelId) { ArrayList() } += it.genres }
+        guideRead.await().forEach { guide.getOrPut(it.channelId) { ArrayList() } += it.genres }
         var n = 0
         val kinds = HashMap<String, ChannelKind>()
         val all = families.map { (family, copies) ->
@@ -183,7 +186,7 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
             if (own.isEmpty()) null else LiveGroup(if (country == content.country) FIRST_COUNTRY else COUNTRY + country.code, country.title(), own)
         }
         val topics = byCategory.filter { it.key.label != null && it.value.isNotEmpty() }.map { (cat, list) -> LiveGroup(cat.id, Texts.get(cat.label!!), numbered(list)) }
-        return Snapshot(ordered.map { numbered.getValue(it.family) }, countries + topics, (general + numbered(byCategory.getValue(Category.SERIES))).sortedBy { it.number }, content, aside)
+        Snapshot(ordered.map { numbered.getValue(it.family) }, countries + topics, (general + numbered(byCategory.getValue(Category.SERIES))).sortedBy { it.number }, content, aside)
     }
 
     /** What a channel mostly shows, in the order shown and numbered. Without a [label]: shown under its country. */

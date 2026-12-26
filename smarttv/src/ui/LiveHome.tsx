@@ -22,6 +22,7 @@ import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
 import { compareBy, distinctBy, firstOrNull, mapNotNull, sortedBy, sortedWith, take, thenBy, thenByDescending } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
+import { TimeSlicer } from '../kit/scope'
 import { useBackHandler } from '../kit/focus/back'
 import { Cancel, FocusRequester, type FocusProps } from '../kit/focus/engine'
 import { FocusGroup, focusRestorerAroundList, useFocusRequester } from '../kit/focus/react'
@@ -130,8 +131,12 @@ export function continueWatching(snap: Snapshot, history: ReadonlyArray<{ family
   return distinctBy(mapNotNull(history, (it) => snap.byFamily.get(it.family)), (it) => it.family)
 }
 
-/** The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport. */
-export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>): Promise<LiveRowData[]> {
+/**
+ * The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport.
+ * [first] gets the rows of channels as soon as they are there: they only need to know what is on now, while the
+ * films and the evening are read from the whole guide, which takes a TV a few seconds with a large one.
+ */
+export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>, first: ((rows: LiveRowData[]) => Promise<void>) | null = null): Promise<LiveRowData[]> {
   const snap = await c.live.snapshot()
   if (snap.all.length === 0) return []
   const now = Date.now()
@@ -159,6 +164,43 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     return a && !GuideGenre.any(a.genres, clean) ? new ProgrammeTile(a, ch) : null
   })
   if (onTv.length >= 3) rows.push(new LiveRowData('now/tv', t('now_on_tv'), take(onTv, 40)))
+
+  const favs = snap.all.filter((it) => favorites.has(it.family))
+  if (favs.length > 0) rows.push(new LiveRowData('favorites', t('favorites'), favs.map(tile)))
+  // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
+  // channels showing today's biggest matches while they are on, then the country's most watched channels
+  // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
+  const content = await c.prefs.contentNow()
+  const country = content.country
+  const home = content.prefix(country) + '/'
+  const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
+  const reach = sortedBy(
+    mapNotNull(
+      snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
+      (ch) => {
+        const r = ChannelReach.rank(country, substringAfter(ch.family, '/'))
+        return r != null ? ([ch, r] as [LiveChannel, number]) : null
+      },
+    ),
+    (it) => it[1],
+  ).map((it) => it[0])
+  const fill = reach.length >= 8 ? [] : take(snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)), 12)
+  const popular = take(distinctBy(events.concat(reach, fill), (it) => it.family), 16)
+  if (popular.length > 0) rows.push(new LiveRowData('popular', t('live_popular'), popular.map(tile)))
+
+  // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
+  // event is on: the rest of the time they are empty placeholders.
+  for (const g of snap.groups) {
+    let tiles = g.channels.map(tile)
+    if (g.id === Category.EVENTS.id) tiles = tiles.filter((it) => it.now != null)
+    if (tiles.length > 0) rows.push(new LiveRowData('g/' + g.id, t('channels_in', g.name), take(tiles, 60)))
+  }
+  if (first) await first(sortedBy(rows, (it) => rowRank(it.id)))
+  // The guide is read in this same thread: the picture and the remote get their turn in between.
+  const slice = new TimeSlicer()
+  const breath = async () => {
+    if (slice.due()) await slice.rest()
+  }
 
   const saved = await c.liveLibrary.savedNow()
   const later = mapNotNull(
@@ -191,6 +233,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   const tomorrowOver = at(2, 0)
   const soon = now - 10 * 60_000
 
+  await breath()
   // Films from now to the end of tomorrow, with posters and ratings from your library or TMDB.
   // Only on channels you have (the guide also holds every other country's), each airing once.
   const films = distinctBy(
@@ -230,6 +273,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     if (list.length >= 3) rows.push(new LiveRowData('films/' + mask, t(title), take(list, 30).map(film), true))
   }
 
+  await breath()
   // Tonight at half past eight on the ordinary channels: what the evening brings.
   const mainFamilies = new Set(mainChannels.map((it) => it.family))
   const zone8 = at(0, 20, 30)
@@ -243,6 +287,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     )
     if (evening.length >= 3) rows.push(new LiveRowData('tonight/tv', t('tonight_on_tv'), take(evening, 40).map((it) => prog(it))))
   }
+  await breath()
   // The evening's programmes on the ordinary channels (not films, news or children's), in time order, each once.
   {
     const without = [GuideGenre.FILM, GuideGenre.NEWS, GuideGenre.KIDS, GuideGenre.SPORT, GuideGenre.FOOTBALL, GuideGenre.MOTORSPORT].reduce(maskOr, clean)
@@ -267,6 +312,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   nowRow('now/news', 'now_news', GuideGenre.NEWS)
   // From now to the end of tomorrow, in time order, each title once.
   const ahead = async (id: string, title: Parameters<typeof t>[0], mask: number, without: number, to: number = tomorrowOver) => {
+    await breath()
     const list = take(distinctBy((await dao.airings(soon, to, mask, maskOr(clean, without), 300)).filter((it) => it.stop > now && chOf(it) != null), (it) => lower(it.title)), 30)
     if (list.length >= 3) rows.push(new LiveRowData(id, t(title), list.map((it) => prog(it))))
   }
@@ -281,41 +327,11 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   await ahead('tv/kids', 'kids_on_tv', GuideGenre.KIDS, GuideGenre.FILM, nightOver)
   await ahead('tv/reality', 'reality_on_tv', GuideGenre.REALITY, or(GuideGenre.FILM, GuideGenre.KIDS))
   await ahead('tv/music', 'music_on_tv', GuideGenre.MUSIC, or(GuideGenre.FILM, GuideGenre.KIDS))
+  await breath()
   {
     const from = at(1, 6)
     const list = take(distinctBy((await dao.airings(from, tomorrowOver, sportMask, maskOr(clean, GuideGenre.NEWS), 300)).filter((it) => it.start >= from), (it) => lower(it.title)), 30)
     if (list.length >= 3) rows.push(new LiveRowData('tomorrow/sport', t('tomorrow_sport'), list.map((it) => prog(it))))
-  }
-
-  const favs = snap.all.filter((it) => favorites.has(it.family))
-  if (favs.length > 0) rows.push(new LiveRowData('favorites', t('favorites'), favs.map(tile)))
-  // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
-  // channels showing today's biggest matches while they are on, then the country's most watched channels
-  // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
-  const content = await c.prefs.contentNow()
-  const country = content.country
-  const home = content.prefix(country) + '/'
-  const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
-  const reach = sortedBy(
-    mapNotNull(
-      snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
-      (ch) => {
-        const r = ChannelReach.rank(country, substringAfter(ch.family, '/'))
-        return r != null ? ([ch, r] as [LiveChannel, number]) : null
-      },
-    ),
-    (it) => it[1],
-  ).map((it) => it[0])
-  const fill = reach.length >= 8 ? [] : take(snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)), 12)
-  const popular = take(distinctBy(events.concat(reach, fill), (it) => it.family), 16)
-  if (popular.length > 0) rows.push(new LiveRowData('popular', t('live_popular'), popular.map(tile)))
-
-  // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
-  // event is on: the rest of the time they are empty placeholders.
-  for (const g of snap.groups) {
-    let tiles = g.channels.map(tile)
-    if (g.id === Category.EVENTS.id) tiles = tiles.filter((it) => it.now != null)
-    if (tiles.length > 0) rows.push(new LiveRowData('g/' + g.id, t('channels_in', g.name), take(tiles, 60)))
   }
   return sortedBy(rows, (it) => rowRank(it.id))
 }
@@ -484,14 +500,23 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const activeRef = useLatest(active)
   useLaunched(
     async (sc) => {
-      const built = await sc.guard(buildRows(c, favorites))
-      const was = LiveRowsCache.rows == null && rows == null
-      setRows(built)
-      LiveRowsCache.rows = built
-      if (was && activeRef.current) {
-        await sc.delay(60)
-        first.requestFocus()
+      let waiting = LiveRowsCache.rows == null && rows == null
+      const show = async (list: LiveRowData[]) => {
+        setRows(list)
+        if (!waiting) return
+        waiting = false
+        if (activeRef.current) {
+          await sc.delay(60)
+          first.requestFocus()
+        }
       }
+      // Nothing on screen yet: the channels first, the rest joins below and between them.
+      const early = async (list: LiveRowData[]) => {
+        if (list.length > 0) await sc.guard(show(list))
+      }
+      const built = await sc.guard(buildRows(c, favorites, waiting ? early : null))
+      LiveRowsCache.rows = built
+      await sc.guard(show(built))
       // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
       const films: Airing[] = []
       for (const r of built) if (r.posters) for (const it of r.items) if (it instanceof ProgrammeTile) films.push(it.a)

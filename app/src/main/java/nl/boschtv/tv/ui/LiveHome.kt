@@ -59,6 +59,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -102,14 +103,20 @@ fun Airing.programme() = ProgrammeEntity(channelId = channelId, start = start, s
 
 private const val DAY = 86_400_000L
 
-/** The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport. */
-private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<LiveRowData> = withContext(Dispatchers.IO) {
-    val snap = c.live.snapshot()
-    if (snap.all.isEmpty()) return@withContext emptyList()
+/**
+ * The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport.
+ * [first] gets the rows of channels as soon as they are there: they only need to know what is on now, while the
+ * films and the evening are read from the whole guide, which takes a TV a few seconds with a large one.
+ */
+private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (suspend (List<LiveRowData>) -> Unit)? = null): List<LiveRowData> = withContext(Dispatchers.IO) {
     val now = System.currentTimeMillis()
     val dao = c.db.channels()
+    // Read next to each other: neither needs the other.
+    val nowRead = async { dao.onNow(now) }
+    val snap = c.live.snapshot()
+    if (snap.all.isEmpty()) return@withContext emptyList()
     fun chOf(a: Airing) = snap.byFamily[a.family] ?: snap.of(a.channelId)
-    val onNow = dao.onNow(now).mapNotNull { a -> chOf(a)?.let { it.family to a } }.toMap()
+    val onNow = nowRead.await().mapNotNull { a -> chOf(a)?.let { it.family to a } }.toMap()
     fun tile(ch: LiveChannel) = ChannelTile(ch, onNow[ch.family])
     fun prog(a: Airing, missed: Boolean = false) = ProgrammeTile(a, chOf(a), missed)
     val clean = GuideGenre.ADULT
@@ -124,6 +131,29 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
     val mainChannels = snap.main
     val onTv = mainChannels.mapNotNull { ch -> onNow[ch.family]?.takeIf { !GuideGenre.any(it.genres, clean) }?.let { ProgrammeTile(it, ch) } }
     if (onTv.size >= 3) rows += LiveRowData("now/tv", Texts.get(R.string.now_on_tv), onTv.take(40))
+
+    val favs = snap.all.filter { it.family in favorites }
+    if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
+    // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
+    // channels showing today's biggest matches while they are on, then the country's most watched channels
+    // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
+    val country = c.prefs.content().country
+    val home = c.prefs.content().prefix(country) + "/"
+    val events = LiveRowsCache.sport.filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel }
+    val reach = snap.listed.filter { it.family.startsWith(home) && it.family in onNow }
+        .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(country, ch.family.substringAfter('/'))?.let { ch to it } }
+        .sortedBy { it.second }.map { it.first }
+    val fill = if (reach.size >= 8) emptyList() else snap.listed.filter { it.family.startsWith(home) && it.family in onNow }.take(12)
+    val popular = (events + reach + fill).distinctBy { it.family }.take(16)
+    if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
+
+    // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
+    // event is on: the rest of the time they are empty placeholders.
+    snap.groups.forEach { g ->
+        val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
+        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", Texts.get(R.string.channels_in, g.name), tiles.take(60))
+    }
+    first?.invoke(rows.sortedBy { rowRank(it.id) })
 
     val saved = c.liveLibrary.savedNow()
     val later = saved.filter { it.start > 0 }.sortedBy { it.start }.mapNotNull { s ->
@@ -222,28 +252,6 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>): List<Liv
         val list = dao.airings(from, tomorrowOver, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT, clean or GuideGenre.NEWS, 300)
             .filter { it.start >= from }.distinctBy { it.title.lowercase() }.take(30)
         if (list.size >= 3) rows += LiveRowData("tomorrow/sport", Texts.get(R.string.tomorrow_sport), list.map { prog(it) })
-    }
-
-    val favs = snap.all.filter { it.family in favorites }
-    if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
-    // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
-    // channels showing today's biggest matches while they are on, then the country's most watched channels
-    // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
-    val country = c.prefs.content().country
-    val home = c.prefs.content().prefix(country) + "/"
-    val events = LiveRowsCache.sport.filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel }
-    val reach = snap.listed.filter { it.family.startsWith(home) && it.family in onNow }
-        .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(country, ch.family.substringAfter('/'))?.let { ch to it } }
-        .sortedBy { it.second }.map { it.first }
-    val fill = if (reach.size >= 8) emptyList() else snap.listed.filter { it.family.startsWith(home) && it.family in onNow }.take(12)
-    val popular = (events + reach + fill).distinctBy { it.family }.take(16)
-    if (popular.isNotEmpty()) rows += LiveRowData("popular", Texts.get(R.string.live_popular), popular.map(::tile))
-
-    // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
-    // event is on: the rest of the time they are empty placeholders.
-    snap.groups.forEach { g ->
-        val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
-        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", Texts.get(R.string.channels_in, g.name), tiles.take(60))
     }
     rows.sortedBy { rowRank(it.id) }
 }
@@ -355,10 +363,14 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         tick++
     }
     LaunchedEffect(catalogVersion, savedVersion, s.favorites, artVersion, tick) {
-        val built = buildRows(c, s.favorites)
         val was = rows == null
+        // Nothing on screen yet: the channels first, the rest joins below and between them.
+        val built = buildRows(c, s.favorites, if (!was) null else { early -> withContext(Dispatchers.Main) {
+            if (early.isNotEmpty()) { rows = early; if (active) { delay(60); runCatching { first.requestFocus() } } }
+        } })
+        val waited = rows == null
         rows = built; LiveRowsCache.rows = built
-        if (was && active) { delay(60); runCatching { first.requestFocus() } }
+        if (waited && active) { delay(60); runCatching { first.requestFocus() } }
         // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
         c.liveArt.fetch(built.filter { it.posters }.flatMap { r -> r.items.mapNotNull { (it as? ProgrammeTile)?.a } })
     }
