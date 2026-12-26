@@ -163,6 +163,7 @@
 | The playback bar gets a Standings button when the channel on screen shows a Formula 1 race | PlaybackBar | same |
 | The panel (right side) has the session and lap, the circuit outline, a podium with photos, the rest of the order in two columns and both championships with a bar for the points | RacePanel | same |
 | Order and lap come from the free scoreboard about once a minute, results after the race from f1api.dev; without them the panel shows what there is | RaceBoard; F1Api | same |
+| After the race the times switch between the gap to the winner and the gap to the car ahead, with OK or a click; a lapped car keeps its laps. During a session there is no switch: the free source has no gaps then | RacePanel; RaceBoard | same |
 | Driver photos are fetched while running and are not in the app; without one the card stays without a photo | DriverPhoto | same |
 
 ### The info banner (LiveActivity.kt Banner)
@@ -212,6 +213,7 @@
 | Media next / previous jump a day later or earlier at the same time of day; going back from a future time past now lands on now | TimelineUi.day | same |
 | The day strip shows Yesterday-1.. Today, Tomorrow and the days ahead (7 chips), the viewed day lit, with the keys beside it | DayStrip | same |
 | Holding OK goes to the day strip, and so does Down on the last channel: there Left and Right go a day back or on (same time of day, today is now), OK, Up or Back return to the channels; a click picks a day | LiveActivity guide keys; TimelineUi.pickDay | same |
+| Down again from the days goes to the lists of channels (countries, Sport, Films, ... All channels), a line that only shows while the remote is on the strips: Left and Right put another list in the guide, OK or Back returns to the channels, and a click on a list or on the list's name above the channels works too; the channel being watched stays selected when it is in the list | ListStrip; TimelineUi.toLists | same |
 | The time window scrolls half an hour at a time as the cursor nears the end (keeps half an hour of room) | TimelineUi.follow | same |
 | Time header labels every half hour; the first label and each midnight include the day name | Timeline | same |
 | The guide for each row loads only when the row is on screen; until then a plain placeholder; "Loading guide..." and "No guide for this moment" texts for the selection; rows with nothing show "No guide" | ChannelRow; Timeline | same |

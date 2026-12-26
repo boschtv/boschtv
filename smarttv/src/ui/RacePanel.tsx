@@ -55,16 +55,24 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
     if (spot !== null) teams.set(spot.name, d.camera.team)
   })
   const colour = (name: string): string => teamColour(teams.get(board.spot(name)?.name ?? '') ?? board.team(name))
-  // Nothing to select here: Up and Down scroll, so all of it can be read.
+  const e = board.shown
+  const f1 = e?.f1 ?? null
+  const order = f1?.order ?? []
+  // Once a race is over: every gap to the winner, or to the car ahead.
+  const [interval, setInterval] = useState(false)
+  const timed = order[1] !== undefined && board.interval(order[1].name) !== null
+  const said = (name: string): string | null => (interval ? board.interval(name) : null) ?? behind(board.finish(name))
+  // Nothing to select here: Up and Down scroll, so all of it can be read, and OK switches the gaps.
   const onPreviewKey = (k: KeyEvent): boolean => {
+    if (timed && k.key === Key.DPAD_CENTER) {
+      if (k.action === 'down' && k.repeatCount === 0) setInterval(!interval)
+      return true
+    }
     const dir = k.key === Key.DPAD_DOWN ? 1 : k.key === Key.DPAD_UP ? -1 : 0
     if (dir === 0) return false
     if (k.action === 'down') list.animateScrollToItem(0, (list.scroll + dir * 320) / DP)
     return true
   }
-  const e = board.shown
-  const f1 = e?.f1 ?? null
-  const order = f1?.order ?? []
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
   if (e !== null) {
@@ -92,7 +100,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
       206,
       <div className={css.podium} data-testid="race-podium">
         {[1, 0, 2].map((i) => (
-          <PodiumStep key={i} place={i + 1} name={order[i]!.name} team={colour(order[i]!.name)} said={behind(board.finish(order[i]!.name))} height={i === 0 ? 58 : i === 1 ? 44 : 34} />
+          <PodiumStep key={i} place={i + 1} name={order[i]!.name} team={colour(order[i]!.name)} said={said(order[i]!.name)} height={i === 0 ? 58 : i === 1 ? 44 : 34} />
         ))}
       </div>,
     )
@@ -111,7 +119,14 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
   }
   const rest = order.slice(order.length >= 3 ? 3 : 0)
   if (rest.length > 0) {
-    add('orderTitle', 32, <PanelSection text={t(e !== null && e.state === EventState.LIVE ? 'race_order' : 'race_result')} />)
+    add(
+      'orderTitle',
+      32,
+      <div className={css.orderTitle}>
+        <PanelSection text={t(e !== null && e.state === EventState.LIVE ? 'race_order' : 'race_result')} />
+        {timed ? <GapSwitch interval={interval} onPick={setInterval} /> : null}
+      </div>,
+    )
     // Down the left column, then down the right one.
     const half = Math.floor((rest.length + 1) / 2)
     for (let row = 0; row < half; row++) {
@@ -121,7 +136,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
         <div className={css.pair}>
           {[rest[row], rest[row + half]].map((d, side) => (
             <div key={side} className={css.half}>
-              {d !== undefined ? <TableLine place={d.position} team={colour(d.name)} name={surname(d.name)} said={behind(board.finish(d.name))} /> : null}
+              {d !== undefined ? <TableLine place={d.position} team={colour(d.name)} name={surname(d.name)} said={said(d.name)} /> : null}
             </div>
           ))}
         </div>,
@@ -182,6 +197,22 @@ function behind(f: RaceFinish | null): string | null {
   if (f === null) return null
   if (f.out) return 'DNF'
   return f.lapsDown > 0 ? plural('n_laps_down', f.lapsDown) : f.time
+}
+
+/** What the times say: how far from the leader, or from the car ahead ([interval]). OK changes it, wherever the panel is. */
+function GapSwitch(p: { interval: boolean; onPick: (interval: boolean) => void }): JSX.Element {
+  return (
+    <div className={css.gaps} data-testid="race-gaps">
+      <span className={'text-labelMedium ' + css.gapKey}>OK</span>
+      <div className={css.gapPill}>
+        {[false, true].map((it) => (
+          <span key={String(it)} className={'text-labelMedium ' + css.gap + (it === p.interval ? ' ' + css.gapOn : '')} data-on={it === p.interval ? 'true' : undefined} onClick={() => p.onPick(it)}>
+            {t(it ? 'race_interval' : 'race_to_leader')}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /** Something that stood out in the race: [what], and who did it. */

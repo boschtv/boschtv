@@ -166,8 +166,9 @@
     <string name="no_guide_channel">Bu kanal için yayın akışı yok.</string>
     <string name="watch_from_start">Baştan izle</string>
     <string name="guide_keys">OK izle  ·  OK basılı tut: favori</string>
-    <string name="guide_days_hint">Gün seçmek için OK basılı tut</string>
-    <string name="guide_days_keys">◀ ▶ gün · OK kanallara dön</string>
+    <string name="guide_days_hint">Başka gün veya liste için OK basılı tut</string>
+    <string name="guide_days_keys">◀ ▶ gün · ▼ kanal listeleri · OK kanallara dön</string>
+    <string name="guide_lists_keys">◀ ▶ liste · ▲ günler · OK kanallara dön</string>
     <string name="tomorrow">Yarın </string>
     <string name="yesterday">Dün </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
@@ -485,6 +486,8 @@
     <string name="race_standings">Sıralama</string>
     <string name="race_order">Anlık sıralama</string>
     <string name="race_result">Sonuç</string>
+    <string name="race_to_leader">Lidere fark</string>
+    <string name="race_interval">Aralık</string>
     <string name="championship">Şampiyona</string>
     <string name="championship_drivers">Pilotlar şampiyonası</string>
     <string name="championship_teams">Takımlar şampiyonası</string>

@@ -285,3 +285,47 @@
   padding: 14dp 0 0 14dp;
   color: var(--ink-muted);
 }
+
+/* GapSwitch: on the line of the result's title, at the right. */
+.orderTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.orderTitle > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.gaps {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.gapKey {
+  margin-right: 8dp;
+  color: var(--ink-muted);
+}
+
+.gapPill {
+  display: flex;
+  flex-direction: row;
+  padding: 2dp;
+  border-radius: 999dp;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.gap {
+  padding: 3dp 10dp;
+  border-radius: 999dp;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.gapOn {
+  background: var(--ink-line);
+  color: var(--ink-text);
+}

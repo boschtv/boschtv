@@ -166,8 +166,9 @@
     <string name="no_guide_channel">Kein Programm für diesen Sender.</string>
     <string name="watch_from_start">Von vorn ansehen</string>
     <string name="guide_keys">OK ansehen  ·  OK halten: Favorit</string>
-    <string name="guide_days_hint">OK halten, um einen Tag zu wählen</string>
-    <string name="guide_days_keys">◀ ▶ Tag · OK zurück zu den Sendern</string>
+    <string name="guide_days_hint">OK halten für einen anderen Tag oder eine andere Liste</string>
+    <string name="guide_days_keys">◀ ▶ Tag · ▼ Senderlisten · OK zurück zu den Sendern</string>
+    <string name="guide_lists_keys">◀ ▶ Liste · ▲ Tage · OK zurück zu den Sendern</string>
     <string name="tomorrow">Morgen </string>
     <string name="yesterday">Gestern </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
@@ -485,6 +486,8 @@
     <string name="race_standings">Stand</string>
     <string name="race_order">Aktuelle Reihenfolge</string>
     <string name="race_result">Ergebnis</string>
+    <string name="race_to_leader">Zum Führenden</string>
+    <string name="race_interval">Intervall</string>
     <string name="championship">Weltmeisterschaft</string>
     <string name="championship_drivers">Fahrerwertung</string>
     <string name="championship_teams">Teamwertung</string>

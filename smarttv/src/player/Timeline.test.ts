@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LiveChannel } from '../data/LiveChannels'
 import { TimelineUi, dayLabel, dayTime, floorHalfHour, hm } from './Timeline'
 
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime()
@@ -76,5 +77,25 @@ describe('the strip of days', () => {
     g.pickDay(2, before)
     expect(g.cursor.value).toBe(at(2026, 3, 30, 12))
     expect(g.dayShown(before)).toBe(2)
+  })
+
+  it('another list opens at the channel that plays, and its strip stops at both ends', () => {
+    const ch = (n: number) => new LiveChannel('f' + n, 'Channel ' + n, null, [], n, [])
+    const g = opened()
+    g.toLists()
+    expect(g.onLists.value).toBe(false) // nothing to choose
+    g.lists.value = [['a', 'A'], ['b', 'B']]
+    g.show('a', [ch(1), ch(2), ch(3)], 'f3')
+    expect(g.row.value).toBe(2)
+    g.toLists()
+    expect([g.onDays.value, g.onLists.value]).toEqual([true, true])
+    expect(g.nextList(-1)).toBeNull()
+    expect(g.nextList(1)).toBe('b')
+    g.show('b', [ch(4), ch(5)], 'f3')
+    expect(g.row.value).toBe(0)
+    expect(g.listShown).toBe('b')
+    expect(g.nextList(1)).toBeNull()
+    g.leaveStrips()
+    expect([g.onDays.value, g.onLists.value]).toEqual([false, false])
   })
 })

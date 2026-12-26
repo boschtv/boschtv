@@ -166,8 +166,9 @@
     <string name="no_guide_channel">Geen gids voor deze zender.</string>
     <string name="watch_from_start">Kijk vanaf begin</string>
     <string name="guide_keys">OK kijken  ·  OK ingedrukt houden: favoriet</string>
-    <string name="guide_days_hint">Houd OK ingedrukt om een dag te kiezen</string>
-    <string name="guide_days_keys">◀ ▶ dag · OK terug naar de zenders</string>
+    <string name="guide_days_hint">Houd OK ingedrukt voor een andere dag of lijst</string>
+    <string name="guide_days_keys">◀ ▶ dag · ▼ zenderlijsten · OK terug naar de zenders</string>
+    <string name="guide_lists_keys">◀ ▶ lijst · ▲ dagen · OK terug naar de zenders</string>
     <string name="tomorrow">Morgen </string>
     <string name="yesterday">Gisteren </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
@@ -485,6 +486,8 @@
     <string name="race_standings">Stand</string>
     <string name="race_order">Volgorde nu</string>
     <string name="race_result">Uitslag</string>
+    <string name="race_to_leader">Achter leider</string>
+    <string name="race_interval">Interval</string>
     <string name="championship">Kampioenschap</string>
     <string name="championship_drivers">Kampioenschap coureurs</string>
     <string name="championship_teams">Kampioenschap teams</string>

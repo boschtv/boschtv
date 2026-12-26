@@ -103,6 +103,8 @@ class RaceBoardTest {
         val board = board(SessionKind.RACE, result.start - hour, EventState.DONE)
         assertEquals("+1.672", board.finish("Oscar Piastri")!!.time)
         assertEquals(listOf(3, 3, -1, 18, null), names.map { board.gained(it) })
+        // To the car ahead: 2.315 less 1.672. Laps down or out: not known.
+        assertEquals(listOf("1:27:36.635", "+1.672", "+0.643", null, null), names.map { board.interval(it) })
         assertEquals("Verstappen", board.fastest!!.name)
         assertEquals("Pérez" to 18, board.climber!!.let { it.first.name to it.second })
         assertEquals(10, board.wins("Kimi Antonelli"))

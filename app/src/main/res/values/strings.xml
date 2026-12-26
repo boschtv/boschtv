@@ -167,8 +167,9 @@
     <string name="no_guide_channel">No guide for this channel.</string>
     <string name="watch_from_start">Watch from the start</string>
     <string name="guide_keys">OK watch  ·  hold OK: favorite</string>
-    <string name="guide_days_hint">Hold OK to choose a day</string>
-    <string name="guide_days_keys">◀ ▶ day · OK back to the channels</string>
+    <string name="guide_days_hint">Hold OK for another day or list</string>
+    <string name="guide_days_keys">◀ ▶ day · ▼ channel lists · OK back to the channels</string>
+    <string name="guide_lists_keys">◀ ▶ list · ▲ days · OK back to the channels</string>
     <string name="tomorrow">Tomorrow </string>
     <string name="yesterday">Yesterday </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
@@ -486,6 +487,8 @@
     <string name="race_standings">Standings</string>
     <string name="race_order">Running order</string>
     <string name="race_result">Result</string>
+    <string name="race_to_leader">To leader</string>
+    <string name="race_interval">Interval</string>
     <string name="championship">Championship</string>
     <string name="championship_drivers">Drivers\' championship</string>
     <string name="championship_teams">Teams\' championship</string>

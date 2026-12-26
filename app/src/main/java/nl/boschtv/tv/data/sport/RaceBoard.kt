@@ -34,6 +34,19 @@ class RaceBoard(val weekend: List<SportEvent>, val standings: F1Standings?, now:
     /** How the race went for [name]; null while there is no outcome. */
     fun finish(name: String): RaceFinish? = result?.finishes?.firstOrNull { surname(it.name) == surname(name) }
 
+    /**
+     * How far behind the car that finished just ahead [name] was ("+0.643"), and the winner's own time. Null when
+     * that can't be told: of someone laps down only the laps are known.
+     */
+    fun interval(name: String): String? {
+        val all = result?.finishes ?: return null
+        val i = all.indexOfFirst { surname(it.name) == surname(name) }
+        if (i <= 0) return all.getOrNull(i)?.time
+        val own = gap(all[i].time) ?: return null
+        val ahead = if (i == 1) 0L else gap(all[i - 1].time) ?: return null
+        return (own - ahead).takeIf { it >= 0 }?.let(::plus)
+    }
+
     /** The places [name] won (or lost, below zero) from the start to the finish; null for someone who dropped out. */
     fun gained(name: String): Int? {
         val f = finish(name)?.takeIf { !it.out } ?: return null
@@ -85,6 +98,19 @@ class RaceBoard(val weekend: List<SportEvent>, val standings: F1Standings?, now:
 
         /** "1:27.335" in milliseconds. */
         private fun millis(lap: String): Long = lap.split(':', '.').mapNotNull { it.toLongOrNull() }.let { p -> if (p.size == 3) (p[0] * 60 + p[1]) * 1000 + p[2] else Long.MAX_VALUE }
+
+        /** "+1:14.443" in milliseconds; null for what isn't a gap. */
+        private fun gap(time: String?): Long? {
+            if (time == null || !time.startsWith("+")) return null
+            val p = time.drop(1).split(':', '.').map { it.toLongOrNull() ?: return null }
+            return when (p.size) { 2 -> p[0] * 1000 + p[1]; 3 -> (p[0] * 60 + p[1]) * 1000 + p[2]; else -> null }
+        }
+
+        private fun plus(ms: Long): String {
+            val rest = "." + (ms % 1000).toString().padStart(3, '0')
+            val s = ms / 1000
+            return if (s < 60) "+$s$rest" else "+${s / 60}:" + (s % 60).toString().padStart(2, '0') + rest
+        }
 
         private fun surname(name: String) = Titles.fold(name).substringAfterLast(' ')
 

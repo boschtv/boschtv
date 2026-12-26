@@ -526,9 +526,46 @@ export class LiveActivity extends Activity<LiveIntent> {
     ui.banner.value = false
     ui.bar.value = false
     if (panel === LivePanel.GUIDE) {
-      const cur = this.s.current.value?.family
-      ui.grid.open(Math.max(this.s.zapList.value.findIndex((it) => it.family === cur), 0))
+      const g = ui.grid
+      g.show(this.s.zapGroup.value, this.s.zapList.value, this.onChannel())
+      g.open(g.row.value)
+      this.lifecycleScope.launch(async (sc) => {
+        g.lists.value = await sc.guard(this.guideLists())
+      })
     }
+  }
+
+  /** The channel you are on; with a camera of a race on screen that is the broadcast it belongs to. */
+  onChannel(): string | null {
+    return (this.s.broadcast.value ?? this.s.current.value)?.family ?? null
+  }
+
+  /** Every list there is something in, as in the list of channels. */
+  private async guideLists(): Promise<Array<[string, string]>> {
+    const s = this.s
+    const favorites: Array<[string, string]> = s.favorites.value.size === 0 && s.zapGroup.value !== GROUP_FAVORITES ? [] : [[GROUP_FAVORITES, t('favorites')]]
+    const groups = (await this.c.live.snapshot()).groups.map((it): [string, string] => [it.id, it.name])
+    return favorites.concat(groups, [[GROUP_ALL, t('all_channels')]])
+  }
+
+  private listJob: Scope | null = null
+
+  /** Another list of channels in the guide. Up and Down while watching follow it once a channel is chosen there. */
+  guideList(id: string): void {
+    const g = this.ui.grid
+    g.list.value = id
+    this.listJob?.cancel()
+    this.listJob = this.lifecycleScope.launch(async (sc) => {
+      const channels = await sc.guard(this.session.channelsOf(id))
+      g.show(id, channels, this.onChannel())
+    })
+  }
+
+  /** A channel was chosen in the guide: Up and Down go through the list it was chosen from. */
+  zapAsGuide(): void {
+    if (this.ui.panel.value !== LivePanel.GUIDE) return
+    this.s.zapGroup.value = this.ui.grid.listShown
+    this.s.zapList.value = this.ui.grid.channels.value
   }
 
   close(): void {
@@ -604,11 +641,13 @@ export class LiveActivity extends Activity<LiveIntent> {
   guideOk(): void {
     const g = this.ui.grid
     const s = this.s
-    const ch = s.zapList.value[g.row.value]
+    const channels = g.channels.value
+    const ch = channels[g.row.value]
     if (ch === undefined) return
-    const p = g.selected(s.zapList.value)
+    const p = g.selected(channels)
     const now = Date.now()
     if (p === null || (p.start <= now && p.stop > now)) {
+      this.zapAsGuide()
       this.close()
       if (ch.family !== s.current.value?.family || s.replay.value !== null || s.behind.value) this.session.tune(ch, true)
       this.showBanner()
@@ -718,7 +757,7 @@ export class LiveActivity extends Activity<LiveIntent> {
         if (this.okTimer !== null) clearTimeout(this.okTimer)
         this.okTimer = null
         if (this.gridOk && !this.okLong) {
-          if (ui.grid.onDays.value) ui.grid.onDays.value = false
+          if (ui.grid.onDays.value) ui.grid.leaveStrips()
           else this.guideOk()
         }
         this.gridOk = false
@@ -798,7 +837,22 @@ export class LiveActivity extends Activity<LiveIntent> {
     }
     if (panel === LivePanel.GUIDE) {
       const g = ui.grid
-      const list = s.zapList.value
+      const list = g.channels.value
+      if (g.onLists.value) {
+        switch (code) {
+          case Key.DPAD_LEFT:
+          case Key.MEDIA_PREVIOUS:
+          case Key.DPAD_RIGHT:
+          case Key.MEDIA_NEXT: {
+            const id = g.nextList(code === Key.DPAD_LEFT || code === Key.MEDIA_PREVIOUS ? -1 : 1)
+            if (id !== null) this.guideList(id)
+            return true
+          }
+          case Key.DPAD_UP:
+            g.onLists.value = false
+            return true
+        }
+      }
       if (g.onDays.value) {
         switch (code) {
           case Key.DPAD_LEFT:
@@ -811,13 +865,14 @@ export class LiveActivity extends Activity<LiveIntent> {
             return true
           case Key.DPAD_UP:
           case Key.BACK:
-            g.onDays.value = false
+            g.leaveStrips()
             return true
           case Key.DPAD_DOWN:
+            g.toLists()
             return true
           case Key.CHANNEL_UP:
           case Key.CHANNEL_DOWN:
-            g.onDays.value = false
+            g.leaveStrips()
         }
       }
       switch (code) {
@@ -1001,7 +1056,9 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (!this.gridOk || this.okLong) return
     if (this.ui.panel.value !== LivePanel.GUIDE || this.ui.actions.value !== null) return
     this.okLong = true
-    this.ui.grid.onDays.value = !this.ui.grid.onDays.value
+    const g = this.ui.grid
+    if (g.onDays.value) g.leaveStrips()
+    else g.onDays.value = true
   }
 
   /** OK held with nothing open: the settings. */
@@ -1052,6 +1109,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const queue = useFlow(ui.queue)
   const repeatAt = useFlow(ui.repeatAt)
   const zapList = useFlow(s.zapList)
+  const guideChannels = useFlow(ui.grid.channels)
   const family = current?.family ?? null
 
   useLaunched(async (sc) => {
@@ -1320,7 +1378,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         />
       ) : null}
       <AnimatedVisibility visible={panel === LivePanel.GUIDE} className={css.fill}>
-        <Timeline t={ui.grid} channels={zapList} listName={useGroupName(a)} playing={family} load={(ch) => session.schedule(ch, 600, ui.grid.earliest)} />
+        <Timeline t={ui.grid} channels={guideChannels} playing={a.onChannel()} onList={(id) => a.guideList(id)} load={(ch) => session.schedule(ch, 600, ui.grid.earliest)} />
       </AnimatedVisibility>
       {actions !== null ? (
         <ProgrammePage
@@ -1331,12 +1389,14 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
           }}
           onWatch={(och) => {
             ui.actions.value = null
+            a.zapAsGuide()
             a.close()
             session.tune(och, true)
             a.showBanner()
           }}
           onReplay={(och, oa) => {
             ui.actions.value = null
+            a.zapAsGuide()
             a.close()
             session.replay(och, programmeOf(oa))
             a.showBar()
@@ -1344,20 +1404,6 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         />
       ) : null}
     </div>
-  )
-}
-
-/** The name of the list being zapped through, for the guide's corner. */
-function useGroupName(a: LiveActivity): string {
-  const group = useFlow(a.s.zapGroup)
-  return useProduce(
-    '',
-    async () => {
-      if (group === GROUP_ALL) return t('all_channels')
-      if (group === GROUP_FAVORITES) return t('favorites')
-      return (await a.c.live.snapshot()).group(group)?.name ?? ''
-    },
-    [group],
   )
 }
 

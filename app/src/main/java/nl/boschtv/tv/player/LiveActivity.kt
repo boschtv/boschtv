@@ -344,7 +344,35 @@ class LiveActivity : ComponentActivity() {
 
     private fun open(panel: LivePanel, page: SettingsPage = SettingsPage.MAIN) {
         ui.panel = panel; ui.page = page; ui.banner = false; ui.bar = false
-        if (panel == LivePanel.GUIDE) ui.grid.open(s.zapList.indexOfFirst { it.family == s.current?.family }.coerceAtLeast(0))
+        if (panel == LivePanel.GUIDE) {
+            val g = ui.grid
+            g.show(s.zapGroup, s.zapList, onChannel())
+            g.open(g.row)
+            lifecycleScope.launch { g.lists = guideLists() }
+        }
+    }
+
+    /** The channel you are on; with a camera of a race on screen that is the broadcast it belongs to. */
+    private fun onChannel(): String? = (s.broadcast ?: s.current)?.family
+
+    /** Every list there is something in, as in the list of channels. */
+    private suspend fun guideLists(): List<Pair<String, String>> =
+        (if (s.favorites.isEmpty() && s.zapGroup != GROUP_FAVORITES) emptyList() else listOf(GROUP_FAVORITES to Texts.get(R.string.favorites))) +
+            c.live.snapshot().groups.map { it.id to it.name } + (GROUP_ALL to Texts.get(R.string.all_channels))
+
+    private var listJob: Job? = null
+
+    /** Another list of channels in the guide. Up and Down while watching follow it once a channel is chosen there. */
+    private fun guideList(id: String) {
+        val g = ui.grid
+        g.list = id
+        listJob?.cancel()
+        listJob = lifecycleScope.launch { g.show(id, session.channelsOf(id), onChannel()) }
+    }
+
+    /** A channel was chosen in the guide: Up and Down go through the list it was chosen from. */
+    private fun zapAsGuide() {
+        if (ui.panel == LivePanel.GUIDE) { s.zapGroup = ui.grid.listShown; s.zapList = ui.grid.channels }
     }
 
     private fun close() { ui.panel = LivePanel.NONE; ui.page = SettingsPage.MAIN }
@@ -412,11 +440,12 @@ class LiveActivity : ComponentActivity() {
     /** OK on a programme in the guide: watch it now, from the start, or see what can be done with it. */
     private fun guideOk() {
         val g = ui.grid
-        val ch = s.zapList.getOrNull(g.row) ?: return
-        val p = g.selected(s.zapList)
+        val ch = g.channels.getOrNull(g.row) ?: return
+        val p = g.selected(g.channels)
         val now = System.currentTimeMillis()
         when {
             p == null || p.start <= now && p.stop > now -> {
+                zapAsGuide()
                 close()
                 if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
                 showBanner()
@@ -468,9 +497,9 @@ class LiveActivity : ComponentActivity() {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> {
                     if (event.repeatCount == 0) { gridOk = true; okLong = false }
-                    else if (gridOk && !okLong && event.repeatCount >= 2) { okLong = true; g.onDays = !g.onDays }
+                    else if (gridOk && !okLong && event.repeatCount >= 2) { okLong = true; if (g.onDays) g.leaveStrips() else g.onDays = true }
                 }
-                KeyEvent.ACTION_UP -> { if (gridOk && !okLong) { if (g.onDays) g.onDays = false else guideOk() }; gridOk = false }
+                KeyEvent.ACTION_UP -> { if (gridOk && !okLong) { if (g.onDays) g.leaveStrips() else guideOk() }; gridOk = false }
             }
             return true
         }
@@ -500,13 +529,18 @@ class LiveActivity : ComponentActivity() {
         }
         if (ui.panel == LivePanel.GUIDE) {
             val g = ui.grid
-            val list = s.zapList
+            val list = g.channels
+            if (g.onLists) when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { g.nextList(-1)?.let(::guideList); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { g.nextList(1)?.let(::guideList); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { g.onLists = false; return true }
+            }
             if (g.onDays) when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { g.pickDay(g.dayShown() - 1); return true }
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { g.pickDay(g.dayShown() + 1); return true }
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BACK -> { g.onDays = false; return true }
-                KeyEvent.KEYCODE_DPAD_DOWN -> return true
-                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.onDays = false
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BACK -> { g.leaveStrips(); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { g.toLists(); return true }
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.leaveStrips()
             }
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> g.move(list, 0, -1)
@@ -737,27 +771,14 @@ class LiveActivity : ComponentActivity() {
                 }
             })
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
-                Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
+                Timeline(ui.grid, ui.grid.channels, onChannel(), ::guideList, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
             ui.actions?.let { (ch, p) ->
                 nl.boschtv.tv.ui.ProgrammePage(ch, p.on(ch), onDone = { ui.actions = null },
-                    onWatch = { och -> ui.actions = null; close(); session.tune(och, immediate = true); showBanner() },
-                    onReplay = { och, oa -> ui.actions = null; close(); session.replay(och, oa.programme()); showBar() })
+                    onWatch = { och -> ui.actions = null; zapAsGuide(); close(); session.tune(och, immediate = true); showBanner() },
+                    onReplay = { och, oa -> ui.actions = null; zapAsGuide(); close(); session.replay(och, oa.programme()); showBar() })
             }
         }
-    }
-
-    /** The name of the list being zapped through, for the guide's corner. */
-    @Composable
-    private fun groupName(): String {
-        val name by produceState("", s.zapGroup) {
-            value = when (s.zapGroup) {
-                GROUP_ALL -> Texts.get(R.string.all_channels)
-                GROUP_FAVORITES -> Texts.get(R.string.favorites)
-                else -> c.live.snapshot().group(s.zapGroup)?.name ?: ""
-            }
-        }
-        return name
     }
 
     /** The picture, in the size chosen for this channel. */

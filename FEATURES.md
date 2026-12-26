@@ -15,13 +15,13 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 <!-- progress:start -->
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Google TV | 315 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 297 | 6 | 12 | 98% |
-| Samsung Tizen | 0 | 294 | 9 | 12 | 97% |
-| VIDAA | 0 | 289 | 8 | 18 | 97% |
-| Desktop | 1 | 292 | 6 | 16 | 98% |
+| Google TV | 317 | 0 | 0 | 0 | 100% |
+| LG webOS | 0 | 299 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 296 | 9 | 12 | 97% |
+| VIDAA | 0 | 291 | 8 | 18 | 97% |
+| Desktop | 1 | 294 | 6 | 16 | 98% |
 
-315 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
+317 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
 <!-- progress:end -->
 
 ## Getting started
@@ -268,6 +268,7 @@ The full-screen guide (channels down, time across) and where its data comes from
 | The guide opens full screen on the playing channel and time: selected programme large on top, channels down the left, 150 minutes across | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) [more](smarttv/docs/inventory/2-detail-player.md#live-tv-timeline-guide-playertimelinekt-documented-here-because-the-file-was-assigned-belongs-to-the-live-tv-inventory) |
 | The remote picks a channel and a moment: up and down keep the moment, left and right change programme, channel keys jump six rows, and media keys jump a day | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) [more](smarttv/docs/inventory/2-detail-player.md#live-tv-timeline-guide-playertimelinekt-documented-here-because-the-file-was-assigned-belongs-to-the-live-tv-inventory) Jumping a day with the media keys was not compared with Android. |
 | A strip of days lights the day in view; hold OK (or Down on the last channel) goes to it and Left and Right pick a day; the time window scrolls by half an hour near the edge | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) [more](smarttv/docs/inventory/2-detail-player.md#live-tv-timeline-guide-playertimelinekt-documented-here-because-the-file-was-assigned-belongs-to-the-live-tv-inventory) |
+| Another list of channels in the guide without leaving it: Down once more from the days shows the lists (countries, Sport, Films, All channels), Left and Right switch | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) |
 | Each row loads when it shows, short programmes join into one block, and past programmes without catch-up are dimmed | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) [more](smarttv/docs/inventory/2-detail-player.md#live-tv-timeline-guide-playertimelinekt-documented-here-because-the-file-was-assigned-belongs-to-the-live-tv-inventory) |
 | A coloured line marks the kind of programme, and blocks too narrow for text show their title above when selected | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) [more](smarttv/docs/inventory/2-detail-player.md#live-tv-timeline-guide-playertimelinekt-documented-here-because-the-file-was-assigned-belongs-to-the-live-tv-inventory) |
 | OK on a live programme plays the channel, on others opens the programme page, the picture keeps playing behind, and Back or Guide closes | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#tv-guide-in-the-player-timelinekt-liveactivitykt) |
@@ -320,6 +321,7 @@ Full-screen live TV: starting a channel, recovering, zapping, the bar, the banne
 | Formula 1 cameras: a Cameras button lists the broadcasts of the race (commentary languages, other broadcasters), track map, live timing and every driver with photo, place and points; one press switches, Up and Down step through them and Back returns to the broadcast | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-cameras-of-a-race-uicameraskt-corecameraskt) Tested with a stand-in provider; the drivers' streams only run during a session. |
 | The drivers, track map and timing channels of a race are not separate channels in the lists: you reach them through the race, and searching for a driver still finds the camera | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-cameras-of-a-race-uicameraskt-corecameraskt) |
 | Formula 1 standings from the playback bar: podium with photos, running order and lap, circuit outline, drivers' and teams' championship | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-standings-of-a-race-uiracepanelkt-datasportraceboardkt) From free sources; the order during a live session comes about once a minute and was only tested with made-up data. |
+| After a race the standings switch between the gap to the winner and the gap to the car ahead (OK or a click) | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#the-standings-of-a-race-uiracepanelkt-datasportraceboardkt) Not during a session: the free source has no live gaps. |
 | The channel list slides in from the left with lists (Favorites, categories, All channels), channels and the focused channel's programmes | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#channel-list-liveactivitykt-channellist) |
 | OK plays a channel and makes its list the zap list, holding OK toggles a favourite, and "Watch from the start" is offered with catch-up | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#channel-list-liveactivitykt-channellist) |
 | The settings panel lists Version, Sound, Subtitles, Picture size and Sleep timer with current values, and the Version page marks the best copy for your screen | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/4-live-player.md#settings-panel-and-other-panels-liveactivitykt) [more](smarttv/docs/inventory/3-live-tv-page.md#channel-rules-copies-kinds-categories-numbers-reach-livechannelskt-channelcopieskt-channelkindkt-channelreachkt) |

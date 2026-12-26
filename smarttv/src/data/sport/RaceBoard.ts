@@ -17,6 +17,18 @@ function millis(lap: string): number {
   return p.length === 3 ? (p[0]! * 60 + p[1]!) * 1000 + p[2]! : Number.MAX_VALUE
 }
 
+/** "+1:14.443" in milliseconds; null for what isn't a gap. */
+function gap(time: string | null): number | null {
+  const p = time === null ? null : /^\+(?:(\d+):)?(\d+)\.(\d+)$/.exec(time)
+  return p === null ? null : (Number(p[1] ?? 0) * 60 + Number(p[2])) * 1000 + Number(p[3])
+}
+
+function plus(ms: number): string {
+  const rest = '.' + String(ms % 1000).padStart(3, '0')
+  const s = Math.floor(ms / 1000)
+  return s < 60 ? `+${s}${rest}` : `+${Math.floor(s / 60)}:` + String(s % 60).padStart(2, '0') + rest
+}
+
 function surname(name: string): string {
   return substringAfterLast(Titles.fold(name), ' ')
 }
@@ -76,6 +88,19 @@ export class RaceBoard {
   /** How the race went for [name]; null while there is no outcome. */
   finish(name: string): RaceFinish | null {
     return this.result?.finishes.find((it) => surname(it.name) === surname(name)) ?? null
+  }
+
+  /**
+   * How far behind the car that finished just ahead [name] was ("+0.643"), and the winner's own time. Null when
+   * that can't be told: of someone laps down only the laps are known.
+   */
+  interval(name: string): string | null {
+    const all = this.result?.finishes ?? []
+    const i = all.findIndex((it) => surname(it.name) === surname(name))
+    if (i <= 0) return all[i]?.time ?? null
+    const own = gap(all[i]!.time)
+    const ahead = i === 1 ? 0 : gap(all[i - 1]!.time)
+    return own === null || ahead === null || own < ahead ? null : plus(own - ahead)
   }
 
   /** The places [name] won (or lost, below zero) from the start to the finish; null for someone who dropped out. */

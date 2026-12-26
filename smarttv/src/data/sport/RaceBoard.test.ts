@@ -86,6 +86,13 @@ describe('RaceBoard', () => {
     ])
   })
 
+  it('gaps of a minute and more', () => {
+    const start = Date.parse('2026-12-06T13:00:00Z')
+    const finishes = [['A One', '1:30:00.000'], ['B Two', '+59.940'], ['C Three', '+1:00.005'], ['D Four', '+2:14.443']].map(([name, time]) => new RaceFinish(name!, 1, time!, 0, null, false))
+    const board = new RaceBoard([session(SessionKind.RACE, start, EventState.DONE, ...finishes.map((it) => it.name))], standings, start + 24 * HOUR, { start, finishes }, [])
+    expect(finishes.map((it) => board.interval(it.name))).toEqual(['1:30:00.000', '+59.940', '+0.065', '+1:14.438'])
+  })
+
   it('the outcome belongs to its own race', () => {
     const result = F1ApiParser.race(json('f1api-race'))!
     const names = ['Max Verstappen', 'Oscar Piastri', 'Kimi Antonelli', 'Sergio Pérez', 'Valtteri Bottas']
@@ -95,6 +102,8 @@ describe('RaceBoard', () => {
     const own = board(SessionKind.RACE, result.start - HOUR, EventState.DONE)
     expect(own.finish('Oscar Piastri')!.time).toBe('+1.672')
     expect(names.map((it) => own.gained(it))).toEqual([3, 3, -1, 18, null])
+    // To the car ahead: 2.315 less 1.672. Laps down or out: not known.
+    expect(names.map((it) => own.interval(it))).toEqual(['1:27:36.635', '+1.672', '+0.643', null, null])
     expect(own.fastest!.name).toBe('Verstappen')
     expect([own.climber![0].name, own.climber![1]]).toEqual(['Pérez', 18])
     expect(own.wins('Kimi Antonelli')).toBe(10)

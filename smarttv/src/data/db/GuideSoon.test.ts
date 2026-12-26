@@ -16,7 +16,7 @@ async function filled(id: number): Promise<number> {
   const from = now - 10 * 60_000 - 48 * HOUR
   for (let c = 1; c <= 20; c++) {
     await db.channels().insertProgrammes(Array.from({ length: 144 }, (_, k) =>
-      ProgrammeEntity({ channelId: c, start: from + k * HOUR, stop: from + (k + 1) * HOUR, title: `P${c}-${k}`, genres: 1 + ((c + k) % 5) })))
+      ProgrammeEntity({ channelId: c, start: from + k * HOUR, stop: from + (k + 1) * HOUR, title: `P${c}-${k}`, description: null, genres: 1 + ((c + k) % 5) })))
   }
   await db.close()
   return now
@@ -62,7 +62,7 @@ describe('the guide is read after the first screen', () => {
     const id = n++
     const now = await filled(id)
     const db = await open(id)
-    await db.channels().insertProgrammes([ProgrammeEntity({ channelId: 1, start: now + 200 * HOUR, stop: now + 201 * HOUR, title: 'New' })])
+    await db.channels().insertProgrammes([ProgrammeEntity({ channelId: 1, start: now + 200 * HOUR, stop: now + 201 * HOUR, title: 'New', description: null })])
     await db.close()
     const again = await open(id)
     expect(await again.channels().programmes(1, 0, 1000)).toHaveLength(145)

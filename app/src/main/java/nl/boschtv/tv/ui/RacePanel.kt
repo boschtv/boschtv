@@ -3,6 +3,7 @@ package nl.boschtv.tv.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,10 +80,19 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
     fun colour(name: String) = (teams[board.spot(name)?.name] ?: board.team(name))?.let { Color(it.colour) } ?: Ink.Muted
     val e = board.shown
     val order = e?.f1?.order.orEmpty()
+    // Once a race is over: every gap to the winner, or to the car ahead.
+    var interval by remember { mutableStateOf(false) }
+    val timed = order.getOrNull(1)?.let { board.interval(it.name) } != null
+    @Composable
+    fun said(name: String) = (if (interval) board.interval(name) else null) ?: behind(board.finish(name))
     LazyColumn(
         Modifier.floatingPanel(460.dp).focusRequester(focus).focusable()
-            // Nothing to select here: Up and Down scroll, so all of it can be read.
+            // Nothing to select here: Up and Down scroll, so all of it can be read, and OK switches the gaps.
             .onPreviewKeyEvent { k ->
+                if (timed && (k.key == Key.DirectionCenter || k.key == Key.Enter || k.key == Key.NumPadEnter)) {
+                    if (k.type == KeyEventType.KeyDown && k.nativeKeyEvent.repeatCount == 0) interval = !interval
+                    return@onPreviewKeyEvent true
+                }
                 val dir = when (k.key) { Key.DirectionDown -> 1; Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
                 if (k.type == KeyEventType.KeyDown) scope.launch { list.animateScrollBy(dir * 320f) }
                 true
@@ -105,7 +116,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         // Second, first, third: as they stand on the steps.
         if (order.size >= 3) item {
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                for (i in listOf(1, 0, 2)) PodiumStep(i + 1, order[i].name, colour(order[i].name), behind(board.finish(order[i].name)), when (i) { 0 -> 58.dp; 1 -> 44.dp; else -> 34.dp }, Modifier.weight(1f))
+                for (i in listOf(1, 0, 2)) PodiumStep(i + 1, order[i].name, colour(order[i].name), said(order[i].name), when (i) { 0 -> 58.dp; 1 -> 44.dp; else -> 34.dp }, Modifier.weight(1f))
             }
         }
         val fastest = board.fastest
@@ -118,13 +129,18 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         }
         val rest = order.drop(if (order.size >= 3) 3 else 0)
         if (rest.isNotEmpty()) {
-            item { PanelSection(stringResource(if (e?.state == EventState.LIVE) R.string.race_order else R.string.race_result)) }
+            item {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    PanelSection(stringResource(if (e?.state == EventState.LIVE) R.string.race_order else R.string.race_result), Modifier.weight(1f))
+                    if (timed) GapSwitch(interval) { interval = it }
+                }
+            }
             // Down the left column, then down the right one.
             val half = (rest.size + 1) / 2
             for (row in 0 until half) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     for (d in listOf(rest[row], rest.getOrNull(row + half))) if (d == null) Spacer(Modifier.weight(1f)) else
-                        TableLine(d.position, colour(d.name), d.name.substringAfterLast(' '), null, Modifier.weight(1f), said = behind(board.finish(d.name)))
+                        TableLine(d.position, colour(d.name), d.name.substringAfterLast(' '), null, Modifier.weight(1f), said = said(d.name))
                 }
             }
         }
@@ -160,6 +176,20 @@ private fun behind(f: RaceFinish?): String? = when {
     f.out -> "DNF"
     f.lapsDown > 0 -> pluralStringResource(R.plurals.n_laps_down, f.lapsDown, f.lapsDown)
     else -> f.time
+}
+
+/** What the times say: how far from the leader, or from the car ahead ([interval]). OK changes it, wherever the panel is. */
+@Composable
+private fun GapSwitch(interval: Boolean, onPick: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("OK", style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(end = 8.dp))
+        Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.05f)).padding(2.dp)) {
+            for (it in listOf(false, true)) Text(stringResource(if (it) R.string.race_interval else R.string.race_to_leader), style = MaterialTheme.typography.labelMedium,
+                color = if (it == interval) Ink.Text else Ink.Muted, maxLines = 1,
+                modifier = Modifier.clip(CircleShape).background(if (it == interval) Ink.Line else Color.Transparent)
+                    .pointerInput(it) { detectTapGestures { _ -> onPick(it) } }.padding(horizontal = 10.dp, vertical = 3.dp))
+        }
+    }
 }
 
 /** Something that stood out in the race: [what], and who did it. */
