@@ -55,8 +55,8 @@ class CatalogFormatTest {
     }
 
     private companion object {
-        const val FORMAT = 5L
-        const val FINGERPRINT = "8efcc0cd9a073b87"
+        const val FORMAT = 6L
+        const val FINGERPRINT = "b5024bac4fc44a1b"
         val SAMPLES = listOf(
         "(NL) Kids",
         "4K",
@@ -114,6 +114,7 @@ class CatalogFormatTest {
         "NL┃ Landman [NL]",
         "NL┃ NPO 1",
         "NL┃ UFC ┃ WWE",
+        "VO|STFR┃ Sirāt (2025)",
         "NL┃ [NL] Landman",
         "NL┃ [REC]",
         "NL┃ ┃NL┃ Cooper & Fry (2025)",

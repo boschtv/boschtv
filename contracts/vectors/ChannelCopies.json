@@ -1633,6 +1633,11 @@
   },
   {
     "fn": "ChannelCopies.base",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "VO|STFR┃ Sirāt (2025)"
+  },
+  {
+    "fn": "ChannelCopies.base",
     "args": ["VRT 1 HD"],
     "result": "VRT 1"
   },
@@ -1910,11 +1915,6 @@
     "fn": "ChannelCopies.base",
     "args": ["┃ NL ┃ Übermensch Dolby Vision"],
     "result": "NL ┃ Übermensch"
-  },
-  {
-    "fn": "ChannelCopies.base",
-    "args": ["┃AR┃ Işık"],
-    "result": "AR┃ Işık"
   },
   {
     "fn": "ChannelCopies.base",
@@ -3846,6 +3846,11 @@
   },
   {
     "fn": "ChannelCopies.family",
+    "args": ["IR", "VO|STFR┃ Sirāt (2025)"],
+    "result": "IR/vostfrsirat2025"
+  },
+  {
+    "fn": "ChannelCopies.family",
     "args": ["IR", "VRT 1 HD"],
     "result": "IR/vrt1"
   },
@@ -4123,11 +4128,6 @@
     "fn": "ChannelCopies.family",
     "args": ["IR", "┃ NL ┃ Übermensch Dolby Vision"],
     "result": "IR/nlubermensch"
-  },
-  {
-    "fn": "ChannelCopies.family",
-    "args": ["IR", "┃AR┃ Işık"],
-    "result": "IR/arisk"
   },
   {
     "fn": "ChannelCopies.family",
@@ -6058,6 +6058,11 @@
   },
   {
     "fn": "ChannelCopies.key",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": "vostfrsirat2025"
+  },
+  {
+    "fn": "ChannelCopies.key",
     "args": ["VRT 1 HD"],
     "result": "vrt1"
   },
@@ -6335,11 +6340,6 @@
     "fn": "ChannelCopies.key",
     "args": ["┃ NL ┃ Übermensch Dolby Vision"],
     "result": "nlubermensch"
-  },
-  {
-    "fn": "ChannelCopies.key",
-    "args": ["┃AR┃ Işık"],
-    "result": "arisk"
   },
   {
     "fn": "ChannelCopies.key",
@@ -8272,6 +8272,11 @@
   },
   {
     "fn": "ChannelCopies.label",
+    "args": ["VO|STFR┃ Sirāt (2025)", "Standard", "backup"],
+    "result": "Standard"
+  },
+  {
+    "fn": "ChannelCopies.label",
     "args": ["VRT 1 HD", "Standard", "backup"],
     "result": "HD"
   },
@@ -8549,11 +8554,6 @@
     "fn": "ChannelCopies.label",
     "args": ["┃ NL ┃ Übermensch Dolby Vision", "Standard", "backup"],
     "result": "Dolby Vision"
-  },
-  {
-    "fn": "ChannelCopies.label",
-    "args": ["┃AR┃ Işık", "Standard", "backup"],
-    "result": "Standard"
   },
   {
     "fn": "ChannelCopies.label",
@@ -14531,6 +14531,17 @@
   },
   {
     "fn": "ChannelCopies.quality",
+    "args": ["VO|STFR┃ Sirāt (2025)"],
+    "result": {
+      "backup": false,
+      "extras": [],
+      "labelled": false,
+      "score": 20,
+      "tier": 2
+    }
+  },
+  {
+    "fn": "ChannelCopies.quality",
     "args": ["VRT 1 HD"],
     "result": {
       "backup": false,
@@ -15140,17 +15151,6 @@
     "result": {
       "backup": false,
       "extras": ["Dolby Vision"],
-      "labelled": false,
-      "score": 20,
-      "tier": 2
-    }
-  },
-  {
-    "fn": "ChannelCopies.quality",
-    "args": ["┃AR┃ Işık"],
-    "result": {
-      "backup": false,
-      "extras": [],
       "labelled": false,
       "score": 20,
       "tier": 2

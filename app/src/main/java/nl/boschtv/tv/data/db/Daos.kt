@@ -54,9 +54,9 @@ interface CatalogDao {
     @Query("SELECT COUNT(*) FROM titles") suspend fun titleCount(): Int
     @Query("UPDATE titles SET lPlot = :plot, lPlotLocale = :locale WHERE `key` = :key")
     suspend fun setLocalPlot(key: String, plot: String?, locale: String)
-    /** Share of stored titles of [kind] without a poster, in percent; null when there are none yet. */
-    @Query("SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(CASE WHEN poster IS NULL OR poster = '' THEN 1 ELSE 0 END) * 100 / COUNT(*) END FROM titles WHERE kind = :kind")
-    suspend fun missingPosterPercent(kind: Int): Int?
+    /** The stored titles of [kind] the provider gave no poster for. */
+    @Query("SELECT `key` FROM titles WHERE kind = :kind AND (poster IS NULL OR poster = '')")
+    suspend fun withoutPoster(kind: Int): List<String>
 
     /**
      * Titles with a TMDB id not looked up at TMDB yet: first those with no poster at all (they show as a

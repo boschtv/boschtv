@@ -111,7 +111,7 @@ class VectorsExport {
         "FR┃ Landman (2024)", "FR┃HORROR | HORREUR", "German Cinema", "Horror", "IT Chapter Two", "KOMÖDIE", "Kids", "Komedie, Romantiek", "Krimi",
         "Landman [NL]", "MULTI Landman", "MULTI NL Landman", "MULTI The Lord of the Rings: The Rings of Power", "MULTI┃ NETFLIX",
         "MULTI┃ The Lord of the Rings: The Rings of Power (2022)", "Movies 2024", "Movies | NL", "NL", "NL Landman", "NL | Nu in de bioscoop",
-        "NL: Most Wanted", "NL: Movies 2024", "NL┃ DE HOPI SNELLE SHOW! (2026)", "NL┃ HULU", "NL┃ Landman", "NL┃ Landman [NL]", "NL┃ NPO 1", "NL┃ UFC ┃ WWE",
+        "NL: Most Wanted", "NL: Movies 2024", "NL┃ DE HOPI SNELLE SHOW! (2026)", "NL┃ HULU", "NL┃ Landman", "NL┃ Landman [NL]", "NL┃ NPO 1", "NL┃ UFC ┃ WWE", "VO|STFR┃ Sirāt (2025)",
         "NL┃ [NL] Landman", "NL┃ [REC]", "NL┃ ┃NL┃ Cooper & Fry (2025)", "Nederlandse films", "Netflix Series", "News", "PAKISTAN┃ URDU TV SHOWS",
         "Sci-Fi & Fantasy", "Sports", "Star Wars saga", "TELUGU┃ The Lord of the Rings: The Rings of Power (2022)", "TOP 100", "TR-3D┃ Venom: Zehirli Öfke",
         "TV-Series", "Turkse series", "UFO Sightings", "US Marshals", "Warner Bros", "[DE] Landman", "[DE] SERIES", "[EN] Box Office", "[MULTI] Landman",

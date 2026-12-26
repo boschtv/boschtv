@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 5L
+const val CATALOG_FORMAT = 6L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -248,13 +248,16 @@ class SyncManager(
     /**
      * A provider sometimes answers with a stripped list (no posters, no TMDB ids), seen when the line was
      * busy elsewhere. Storing that would blank the artwork and duplicate titles, so the update is dropped
-     * and the catalog we have stays. Judged against the catalog already stored, not a fixed limit: a
-     * provider that always lacks many posters keeps working; only a sudden jump is refused.
+     * and the catalog we have stays. Judged by the titles that are stored already, not a fixed limit: a
+     * provider that always lacks many posters keeps working; only posters that suddenly go missing are
+     * refused. Titles that are new say nothing: a language just chosen may come with few posters.
      */
-    private suspend fun complete(items: Collection<Candidate>, kind: Int) {
-        if (items.size < 500) return
-        val before = db.catalog().missingPosterPercent(kind) ?: return   // first sync: nothing to compare with
-        val now = items.count { it.poster.isNullOrBlank() } * 100 / items.size
+    private suspend fun complete(items: Collection<Candidate>, kind: Int, stored: Set<String>) {
+        val known = items.filter { it.key in stored }
+        if (known.size < 500) return   // the first update, or too few to tell
+        val lacked = db.catalog().withoutPoster(kind).toHashSet()
+        val before = known.count { it.key in lacked } * 100 / known.size
+        val now = known.count { it.poster.isNullOrBlank() } * 100 / known.size
         if (now > before + 25) throw IllegalStateException(Texts.get(R.string.incomplete_list))
     }
 
@@ -335,14 +338,14 @@ class SyncManager(
         val languages = HashMap<Language, Int>()
         step(0.12f, Texts.get(R.string.step_movies))
         val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages, fetched(0.12f, 0.5f, R.string.step_movies)) ?: keepStored(KIND_MOVIE, stored.keys, seen)
-        complete(movies, KIND_MOVIE)
+        complete(movies, KIND_MOVIE, stored.keys)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen) { within(0.5f, 0.55f, it, Texts.get(R.string.step_save_movies)) }
 
         step(0.55f, Texts.get(R.string.step_series))
         val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages, fetched(0.55f, 0.82f, R.string.step_series)) ?: keepStored(KIND_SERIES, stored.keys, seen)
         if (languages.isNotEmpty()) prefs.saveLanguageCounts(languages)
-        complete(series, KIND_SERIES)
+        complete(series, KIND_SERIES, stored.keys)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen) { within(0.82f, 0.86f, it, Texts.get(R.string.step_save_series)) }
 
