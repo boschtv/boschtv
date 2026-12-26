@@ -2,7 +2,7 @@
  * ui/Home.kt: the Home page (hero plus rows), the arguments of a browse page, the navigation callbacks
  * every page gets, and the logo shown while the first rows load.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { maskOr } from '../core/Kt'
 import { Flags, Genre, Service } from '../core/Taxonomy'
 import type { Card, TitleQuery } from '../data/Catalog'
@@ -10,13 +10,14 @@ import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { inProgress, kindLabel } from '../data/Library'
 import { withoutTaken, type HomeRow } from '../data/Recommender'
+import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
 import { MutableStateFlow } from '../kit/flow'
 import type { FocusRequester } from '../kit/focus/engine'
 import { useBackHandler } from '../kit/focus/back'
 import { useFocusRequester } from '../kit/focus/react'
-import { useConst, useFlow, useLatest, useLaunched, useScope } from '../kit/hooks'
+import { useConst, useEvent, useFlow, useFlowAfterStep, useFlowEntry, useLatest, useLaunched, useScope } from '../kit/hooks'
 import { Image, preload } from '../kit/Image'
 import { Lines } from '../kit/Lines'
 import { LazyColumn } from '../kit/lazy/LazyList'
@@ -90,13 +91,12 @@ export function Hero(p: {
   // (fadeEnd 0.665 to 0.52 and top 84 to 26 dp, 250 ms: two fades crossfaded and a slide, in the CSS.)
   // Text follows focus immediately; the big image waits a beat so fast scrolling stays smooth.
   // What was fetched for this tile after its row was built (description, picture, genres): see Prefetch.
-  const filled = useFlow(c.prefetch.filled)
+  const f = useFlowEntry(c.prefetch.filled, tile?.key ?? '')
   const card = useMemo(() => {
     if (!tile) return null
-    const f = filled.get(tile.key)
     if (!f) return tile
     return tile.copy({ plot: f.plot ?? tile.plot, backdrop: f.backdrop ?? tile.backdrop, genres: maskOr(tile.genres, f.genres), logo: f.logo ?? tile.logo })
-  }, [tile, filled])
+  }, [tile, f])
   const [shown, setShown] = useState<Card | null>(card)
   const shownRef = useLatest(shown)
   useLaunched(
@@ -203,7 +203,7 @@ function HeroText(p: { card: Card; showService: boolean; compact: boolean; style
   )
 }
 
-export function HomeScreen(p: {
+export const HomeScreen = memo(function HomeScreen(p: {
   kind: number | null
   service: Service | null
   nav: Nav
@@ -238,7 +238,7 @@ export function HomeScreen(p: {
   // The row below the screen and the one that just left above are kept ready: moving down or back up
   // does not have to build a whole row of tiles at that moment.
   const listState = rememberAheadListState(260, 260)
-  const firstVisible = useFlow(listState.firstVisible)
+  const firstVisible = useFlowAfterStep(listState.firstVisible)
   const activeRef = useLatest(active)
   // Back deep inside the rows returns to the top row first, as the big streaming apps do. Focus goes
   // to the first tile explicitly: the tile that had it scrolls out of view and would take focus along.
@@ -338,6 +338,7 @@ export function HomeScreen(p: {
     return pageTint.subscribe(paint)
   }, [pageTint])
 
+  const lastRowAsked = useRef<string | null>(null)
   const list = rows
   const fallback = list?.find((r) => r.cards.length > 0)?.cards[0] ?? null
   const holdsRef = useLatest(list)
@@ -345,54 +346,44 @@ export function HomeScreen(p: {
     () => ({ requester: focus, enter: () => (latest.current.lastRow != null && holdsRef.current != null && holds(holdsRef.current, lastId[0]) ? restore : first) }),
     [focus, restore, first, lastId, latest, holdsRef],
   )
-  const setLastRow = (id: string) => setSt((o) => (o.page === page && o.lastRow !== id ? { ...o, lastRow: id } : o))
-
-  const render = (i: number) => {
-    const row = list![i]
-    return (
-      <CardRow
-        row={row}
-        testId={'row-' + row.id}
-        onFocus={(card) => {
-          const at = card != null ? row.cards.findIndex((x) => x.key === card.key) : -1
-          if (card != null) {
-            focused.value = card
-            rowAt.set(row.id, Math.max(at, 0))
-          }
-          // Its description and picture, and those of the next few, just before they show.
-          if (card != null) {
-            const next = at < 0 ? [] : row.cards.slice(at, at + 4)
-            c.prefetch.want(next.map((n) => n.key))
-            // Their big picture and logo into the image cache, so they are there when you stop.
-            // Not while the ring is still running along the row: these are the largest
-            // pictures there are, and decoding one for every tile passed kept the tiles'
-            // own pictures waiting.
-            heroAhead[0]?.cancel()
-            heroAhead[0] = scope.launch(async (s) => {
-              await s.delay(120)
-              for (const n of next) {
-                const big = n.backdrop ?? n.poster
-                if (big != null) preload(big)
-                // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-                if (n.logo != null && n.logo.trim() !== '') preload(sized(n.logo, 'original')!)
-              }
-            })
-          }
-        }}
-        // "Continue watching" carries on right away; every other tile opens its page.
-        onClick={(card) => (row.id === 'continue' ? nav.resumeTitle(card.key) : nav.openTitle(card.key))}
-        firstFocus={i === 0 ? first : null}
-        onService={nav.openService}
-        onMore={row.more ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 }))) : null}
-        restore={row.id === lastRow ? restore : null}
-        onFocusId={(id) => {
-          lastId[0] = id
-          setLastRow(row.id)
-        }}
-        serviceLogo={(sv) => serviceLogoOf(c, sv)}
-      />
-    )
+  // After the step: the page draws again for it, and the slide to that row should not wait for that.
+  const setLastRow = (id: string) => {
+    if (latest.current.lastRow !== id || lastRowAsked.current !== id) afterStep(lastRowAsked, () => setSt((o) => (o.page === page && o.lastRow !== id ? { ...o, lastRow: id } : o)))
+    lastRowAsked.current = id
   }
+
+  // The same functions for every drawing: a step to another row then draws two rows again, not all of them.
+  const onFocus = useEvent((row: HomeRow, card: Card | null) => {
+    if (card == null) return
+    const at = row.cards.findIndex((x) => x.key === card.key)
+    focused.value = card
+    rowAt.set(row.id, Math.max(at, 0))
+    // Its description and picture, and those of the next few, just before they show.
+    const next = at < 0 ? [] : row.cards.slice(at, at + 4)
+    c.prefetch.want(next.map((n) => n.key))
+    // Their big picture and logo into the image cache, so they are there when you stop.
+    // Not while the ring is still running along the row: these are the largest
+    // pictures there are, and decoding one for every tile passed kept the tiles'
+    // own pictures waiting.
+    heroAhead[0]?.cancel()
+    heroAhead[0] = scope.launch(async (s) => {
+      await s.delay(120)
+      for (const n of next) {
+        const big = n.backdrop ?? n.poster
+        if (big != null) preload(big)
+        // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+        if (n.logo != null && n.logo.trim() !== '') preload(sized(n.logo, 'original')!)
+      }
+    })
+  })
+  const onFocusId = useEvent((row: HomeRow, id: string) => {
+    lastId[0] = id
+    setLastRow(row.id)
+  })
+  const serviceLogo = useEvent((sv: Service) => serviceLogoOf(c, sv))
+  const render = (i: number) => (
+    <HomeRowItem row={list![i]} nav={nav} firstFocus={i === 0 ? first : null} restore={list![i].id === lastRow ? restore : null} onFocus={onFocus} onFocusId={onFocusId} serviceLogo={serviceLogo} />
+  )
 
   return (
     <div className={css.screen} data-testid="home">
@@ -424,7 +415,35 @@ export function HomeScreen(p: {
       {list == null && c.homeRows.size === 0 ? <Splash className={css.splashAt} /> : null}
     </div>
   )
-}
+})
+
+/** One row of the page, drawn again only when something of its own changes. */
+const HomeRowItem = memo(function HomeRowItem(p: {
+  row: HomeRow
+  nav: Nav
+  firstFocus: FocusRequester | null
+  restore: FocusRequester | null
+  onFocus: (row: HomeRow, card: Card | null) => void
+  onFocusId: (row: HomeRow, id: string) => void
+  serviceLogo: (service: Service) => string | null
+}): JSX.Element {
+  const { row, nav } = p
+  return (
+    <CardRow
+      row={row}
+      testId={'row-' + row.id}
+      onFocus={(card) => p.onFocus(row, card)}
+      // "Continue watching" carries on right away; every other tile opens its page.
+      onClick={(card) => (row.id === 'continue' ? nav.resumeTitle(card.key) : nav.openTitle(card.key))}
+      firstFocus={p.firstFocus}
+      onService={nav.openService}
+      onMore={row.more ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 }))) : null}
+      restore={p.restore}
+      onFocusId={(id) => p.onFocusId(row, id)}
+      serviceLogo={p.serviceLogo}
+    />
+  )
+})
 
 /** `maxHeight * 0.485f`: the rows' share of the screen while the bar shows (540 dp high). */
 const RAILS_H = 540 * 0.485
@@ -454,7 +473,7 @@ export function holds(rows: readonly HomeRow[], id: string | null): boolean {
 
 /** The big area for the tile the remote is on ([fallback] before it has been on any). */
 function FocusedHero(p: { focused: MutableStateFlow<Card | null>; fallback: Card | null; preview: boolean; showService: boolean; compact: boolean; textShown: boolean; tintOut: MutableStateFlow<string> }): JSX.Element {
-  const f = useFlow(p.focused)
+  const f = useFlowAfterStep(p.focused)
   return <Hero tile={f ?? p.fallback} preview={p.preview} showService={p.showService} compact={p.compact} textShown={p.textShown} tintOut={p.tintOut} />
 }
 

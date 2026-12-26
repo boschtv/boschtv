@@ -5,7 +5,7 @@
  * version (system/Updater.ts). Left out, because only Android has them (PORTING.md): the Assistant's spoken search (`link(intent)` turning
  * ACTION_SEARCH into boschtv://search). `window.setBackgroundDrawable(null)` has no counterpart.
  */
-import { createContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { App } from './App'
 import { Genre, type Service } from './core/Taxonomy'
 import { TitleQuery, type Card } from './data/Catalog'
@@ -411,7 +411,8 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   const hiddenBelow = (i: number) => opaque.some((o) => layers.indexOf(o) > i)
   let topAt = layers.length - 1
   while (topAt >= 0 && layers[topAt] === leaving) topAt--
-  const onDeep = (deep: boolean) => setBarHidden(deep)
+  // The same function every time: the bar going away does not draw the page under it again.
+  const onDeep = useCallback((deep: boolean) => setBarHidden(deep), [])
 
   // Kotlin builds these anew on every drawing, equal by content; here one object per scope.
   const genresArgs = useMemo(

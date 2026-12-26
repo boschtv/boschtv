@@ -476,6 +476,12 @@ port follows by mirroring it.
 
 ## Lists
 
+**A step comes first, the rest after it.** What is drawn or built while a key is handled comes before the first
+frame of the slide, and the button feels late on a TV. So work that follows the remote (state of the page, the
+big picture, pictures fetched ahead) goes through `afterStep` (`kit/afterStep.ts`) or is read with
+`useFlowAfterStep`: it runs right after the next frame, and at the latest before the next key. Give the rows of a
+page the same functions on every drawing (`useEvent`), so a step to another row does not draw them all again.
+
 `kit/lazy` is Compose's lazy list: only the items near the screen are built, and the list scrolls by the
 `BringIntoViewSpec` in force (`WithPivot`).
 

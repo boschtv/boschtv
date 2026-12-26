@@ -17,6 +17,7 @@
  *     Android, until something scrolls to it.
  */
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { afterStep, dropStep } from '../afterStep'
 import { sortedWith } from '../collections'
 import { focusEngine, type FocusNode, type FocusProps } from '../focus/engine'
 import { useFocusGroup } from '../focus/react'
@@ -123,6 +124,8 @@ export interface LazyListProps {
 /** Items built at once beyond what is needed, so a held button does not rebuild the list every step. */
 const CHUNK_ROW = 4
 const CHUNK_COLUMN = 1
+/** Two measured sizes nearer than this are the same size (rounding of an element in motion). */
+const SAME_SIZE_PX = 0.01
 
 interface Model {
   props: LazyListProps
@@ -321,7 +324,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
           : null
       state.firstVisible.value = first
       md.props.onInfo?.({ scroll: target, viewport: md.viewport, layout: md.layout, focused: md.focused, animate })
-      updateWindow()
+      updateWindow(animate)
     }
     /** Where the track belongs now that the layout is new: on the same item, as far into it as before. */
     const anchored = (): number => {
@@ -340,7 +343,8 @@ export function LazyList(props: LazyListProps): JSX.Element {
       }
       md.wish = null
     }
-    const updateWindow = () => {
+    /** [sliding]: the list has just started to slide. What is missing is then built right after the first frame of that. */
+    const updateWindow = (sliding = false) => {
       const md = m.current!
       const input = windowInput(md, state, horizontal)
       const chunk = input.chunk
@@ -349,8 +353,15 @@ export function LazyList(props: LazyListProps): JSX.Element {
       if (md.timer) clearTimeout(md.timer)
       md.timer = null
       if (action === 'now') {
-        md.built = wantRange(input)
-        setBuilt(md.built)
+        const build = () => {
+          md.built = wantRange(windowInput(md, state, horizontal))
+          setBuilt(md.built)
+        }
+        if (sliding) afterStep(md, build)
+        else {
+          dropStep(md)
+          build()
+        }
         return
       }
       // Built when the list has come to rest: building during a slide is what makes a list stutter.
@@ -461,6 +472,7 @@ export function LazyList(props: LazyListProps): JSX.Element {
       if (state.host && m.current) state.host = null
       const md = m.current
       if (md?.timer) clearTimeout(md.timer)
+      if (md) dropStep(md)
     }
   }, [api, state])
 
@@ -485,9 +497,12 @@ export function LazyList(props: LazyListProps): JSX.Element {
         if (at === null) continue
         // Exact to the fraction (offsetHeight rounds, and half pixels add up over a page of rows).
         const box = kid.getBoundingClientRect()
-        const size = (horizontal ? box.width : box.height) / stageScale()
+        let size = (horizontal ? box.width : box.height) / stageScale()
         const i = Number(at)
-        if (md.sizes[i] !== size) {
+        // Measured while the list slides, the same size comes out a hair different: that is no new size.
+        const had = md.sizes[i]
+        if (had !== undefined && Math.abs(had - size) < SAME_SIZE_PX) size = had
+        if (had !== size) {
           md.sizes[i] = size
           changed = true
         }
