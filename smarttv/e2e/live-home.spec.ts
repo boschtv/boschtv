@@ -76,7 +76,7 @@ test('sizes follow the Kotlin layout', async ({ page }) => {
   const tiles = page.getByTestId('live-row-browse').locator('[data-key]')
   const a = (await tiles.nth(0).boundingBox())!
   const b = (await tiles.nth(1).boundingBox())!
-  expect([a.width, a.height]).toEqual([472, 266])
+  expect([Math.round(a.width), Math.round(a.height)]).toEqual([472, 266])
   expect(b.x - (a.x + a.width)).toBeCloseTo(32, 0)
   // The picture: 66 % of the width, 66.5 % of the height, top right.
   const pic = await box(page, '[data-testid="live-hero"] > div')

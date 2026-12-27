@@ -92,7 +92,7 @@ fun SidePanel(
     }
 }
 
-/** The page dimmed, with a panel at its right that keeps the remote until Back. [keys]: what the panel does with a key itself. */
+/** The page dimmed (so far that its words do not read through the glass), with a panel at its right that keeps the remote until Back. [keys]: what the panel does with a key itself. */
 @Composable
 fun PanelOver(onDone: () -> Unit, keys: (android.view.KeyEvent) -> Boolean = { false }, content: @Composable () -> Unit) {
     // Back closes it at once: left to the focus system, the first Back would only step out of the line
@@ -100,7 +100,7 @@ fun PanelOver(onDone: () -> Unit, keys: (android.view.KeyEvent) -> Boolean = { f
     // The remote stays in the panel: the page underneath is not reached from it.
     // Opened by holding OK: until OK is pressed anew, its repeats and its release do not press the first line.
     var armed by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.4f)).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().onPreviewKeyEvent { e ->
+    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.7f)).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         if (!armed && k.keyCode in OK_KEYS) {
             if (k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount == 0) armed = true else return@onPreviewKeyEvent true

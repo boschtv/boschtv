@@ -1,11 +1,11 @@
-/* SidePanel (Notifications.kt), moved here from CardMenu's styles: the page dimmed to 40 %, the panel on the right, centred in height. */
+/* SidePanel (Notifications.kt), moved here from CardMenu's styles: the page dimmed by 70 %, the panel on the right, centred in height. */
 .scrim {
   position: absolute;
   left: 0;
   top: 0;
   right: 0;
   bottom: 0;
-  background: rgba(10, 10, 36, 0.4);
+  background: rgba(10, 10, 36, 0.7);
   display: flex;
   flex-direction: row;
   justify-content: flex-end;
