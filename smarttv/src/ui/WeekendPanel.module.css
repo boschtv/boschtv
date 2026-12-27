@@ -1,0 +1,36 @@
+/* WeekendPanel.kt: floatingPanel(460.dp), a list with 24 dp across and 22 dp up and down, 5 dp between lines. */
+.panel {
+  position: relative;
+  width: 460dp;
+}
+
+/* As tall as its lines, at most the screen less the panel's margins. */
+.list {
+  max-height: 482dp;
+}
+
+.head {
+  padding-bottom: 8dp;
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 24dp;
+  padding: 0 14dp;
+}
+
+.what {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.when {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}

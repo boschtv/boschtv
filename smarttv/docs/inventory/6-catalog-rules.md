@@ -394,3 +394,8 @@ Numbers that define this area's rules and timing (no drawing sizes live in this 
 | TheIntroDB / IntroDB | `https://api.theintrodb.org/v4/media`, `https://api.introdb.app/segments` | intro and recap skip times (other inventory) | when a title plays | no (IntroDB looks up the IMDb id through TMDB `external_ids`) |
 | OpenSubtitles | `https://api.opensubtitles.com/api/v1` (or the host returned at sign-in) | subtitle search and download (other inventory) | when a film lacks your language or the viewer searches | yes: the viewer's own account for higher limits |
 | App updates | the project's release host (see the updater inventory) | new app version | background job | no |
+
+## Film series and the episode calendar
+
+- `data/SeriesList.kt` with the list in `app/src/main/assets/filmseries.txt`: which films belong together. A series with at least two films in the catalog gets a tile. Name, poster and backdrop come from TMDB's collection, asked once a month.
+- `data/EpisodeDates.kt`: the series you watched in the last half year and those in My List. TMDB's air dates, from a week back to six weeks ahead. An episode that is out is "Ready to watch" when the catalog has it, else "Not here yet". Not for kids profiles.

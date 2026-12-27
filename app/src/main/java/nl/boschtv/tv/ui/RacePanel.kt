@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
@@ -57,8 +59,10 @@ import nl.boschtv.tv.core.RaceTeam
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.sport.Circuits
 import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.RaceBoard
 import nl.boschtv.tv.data.sport.RaceFinish
+import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.dayTime
 
@@ -102,19 +106,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         state = list,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (e != null) item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (e.state == EventState.LIVE) LiveBadge()
-                        Text(sessionLine(e).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(e.f1?.grandPrix ?: e.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    e.f1?.circuit?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                e.f1?.let { f -> Circuits.of(f.circuit, f.grandPrix) }?.let { CircuitLine(it, Modifier.padding(start = 12.dp).size(130.dp, 84.dp), width = 2.5.dp) }
-            }
-        }
+        if (e != null) item { RaceHeader(e) }
         // Second, first, third: as they stand on the steps.
         if (order.size >= 3) item {
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
@@ -168,6 +160,22 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
             for (t in all) item { TableLine(t.rank, RaceTeam.of(t.name)?.let { Color(it.colour) } ?: Ink.Muted, t.name, t.points, Modifier.fillMaxWidth(), top) }
         }
         item { Text(stringResource(R.string.stats_source) + if (board.fastest != null) " · f1api.dev" else "", style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(start = 14.dp, top = 14.dp)) }
+    }
+}
+
+/** The session and the Grand Prix, with the circuit drawn beside it. */
+@Composable
+fun RaceHeader(e: SportEvent) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (e.state == EventState.LIVE) LiveBadge()
+                Text(sessionLine(e).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(e.f1?.grandPrix ?: e.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            e.f1?.circuit?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        e.f1?.let { f -> Circuits.of(f.circuit, f.grandPrix) }?.let { CircuitLine(it, Modifier.padding(start = 12.dp).size(130.dp, 84.dp), width = 2.5.dp) }
     }
 }
 
@@ -230,7 +238,11 @@ private fun TableLine(place: Int, team: Color, name: String, points: Int?, modif
     Row(modifier.height(24.dp).padding(start = 14.dp, end = if (points != null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$place", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(20.dp))
         if (driver != null) DriverDot(driver, team, Modifier.padding(start = 10.dp, end = 8.dp)) else Spacer(Modifier.width(12.dp))
-        Text(name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        val follows by rememberContainer().follows.mine.collectAsState()
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (driver != null && follows.any { it.key == Follows.driverKey(driver) }) Icon(Sym.Star.vector(true), null, Modifier.size(13.dp), tint = Ink.Soft)
+        }
         if (said != null) Text(said, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp, end = if (points != null) 12.dp else 0.dp))
         if (points != null) {
             Box(Modifier.width(110.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.06f))) {

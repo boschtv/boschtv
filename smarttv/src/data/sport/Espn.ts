@@ -1,8 +1,10 @@
 import { JsonObj, asObj } from '../../core/Json'
+import { distinctBy } from '../../kit/collections'
 import { Http } from '../../kit/http'
 import { orNull } from '../../kit/scope'
 import { EspnParser } from './EspnParser'
-import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableRow } from './Model'
+import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableRow, Team } from './Model'
+import type { Tournament } from './Tournament'
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports'
 // Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
@@ -92,11 +94,34 @@ export class Espn {
     return out
   }
 
+  /** The tennis tournaments being played and the next UFC night. A big tournament is a big answer, so not every minute. */
+  async tournaments(now: number = Date.now()): Promise<Tournament[]> {
+    const ttl = (all: Tournament[]): number => all.some((t) => {
+      const s = t.session(now)
+      return s !== null && s.start - now < 15 * MINUTE && s.state(now) !== EventState.DONE
+    }) ? 4 * MINUTE : 30 * MINUTE
+    const tennis = ['atp', 'wta'].map((tour) => this.cached(`${SITE}/tennis/${tour}/scoreboard`, ttl, (it) => EspnParser.tennis(it)))
+    const ufc = this.cached(`${SITE}/mma/ufc/scoreboard`, ttl, (it) => EspnParser.ufc(it))
+    const all: Tournament[] = []
+    ;(await Promise.all(tennis.concat([ufc]))).forEach((list) => (list ?? []).forEach((t) => all.push(t)))
+    // A tournament for men and women is in both lists, each time whole.
+    return distinctBy(all, (it) => it.id)
+  }
+
   /** Stats, goals and red cards of a soccer match; null for F1 or when ESPN has nothing. */
   async summary(event: SportEvent): Promise<MatchStats | null> {
     if (event.sport !== Sport.SOCCER) return null
     const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
     return this.cached(`${SITE}/soccer/${event.league}/summary?event=${event.id}`, () => ttl, (it) => EspnParser.summary(it))
+  }
+
+  /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
+  async teams(league: League): Promise<Team[]> {
+    const path = league.path.length > 0 ? league.path : `soccer/${league.code}`
+    return (await this.cached(`${SITE}/${path}/teams?limit=100`, () => 24 * HOUR, (it) => {
+      const teams = EspnParser.teams(it)
+      return teams.length > 0 ? teams : null
+    })) ?? []
   }
 
   /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */

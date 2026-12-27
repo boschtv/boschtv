@@ -180,6 +180,46 @@
   white-space: nowrap;
 }
 
+/* A club on the scoreboard at the top: crest, name and goals, the score at the end. */
+.clubLine {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 400dp;
+}
+
+.clubNames {
+  flex: 1;
+  min-width: 0;
+  margin-left: 14dp;
+}
+
+.clubScore {
+  flex-shrink: 0;
+  margin-left: 14dp;
+  white-space: nowrap;
+}
+
+/* Who meets in a tournament: flag and name, twice. */
+.meets {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.meet + .meet {
+  margin-left: 10dp;
+}
+
+.flag {
+  position: relative;
+  flex-shrink: 0;
+  width: 30dp;
+  height: 20dp;
+  border-radius: 3dp;
+  overflow: hidden;
+}
+
 /* ---- the rows ------------------------------------------------------------------------------------ */
 
 /*

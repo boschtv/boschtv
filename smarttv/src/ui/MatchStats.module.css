@@ -71,7 +71,7 @@
   flex-shrink: 0;
 }
 
-/* The markup adds text-displaySmall (36 / 44 sp regular). */
+/* The markup adds text-displayMedium (34 / 38 sp). */
 .scoreLine {
   color: var(--ink-text);
   white-space: nowrap;

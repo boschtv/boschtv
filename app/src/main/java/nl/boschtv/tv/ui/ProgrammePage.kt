@@ -117,7 +117,9 @@ fun ProgrammePage(
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {
-            picture?.let { GuideImage(it, wide = true, width = 1280, modifier = Modifier.fillMaxSize()) }
+            // A match, race or tournament has its own picture, as on the Live TV page.
+            val event = match
+            if (event != null) SportWide(event) else picture?.let { GuideImage(it, wide = true, width = 1280, modifier = Modifier.fillMaxSize()) }
         }
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).pictureFades(0.66f, 0.665f,
             arrayOf(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent),

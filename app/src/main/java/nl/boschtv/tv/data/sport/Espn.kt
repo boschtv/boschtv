@@ -53,11 +53,27 @@ class Espn(private val http: OkHttpClient) {
         }
     }
 
+    /** The tennis tournaments being played and the next UFC night. A big tournament is a big answer, so not every minute. */
+    suspend fun tournaments(now: Long = System.currentTimeMillis()): List<Tournament> = withContext(Dispatchers.IO) {
+        fun ttl(all: List<Tournament>): Long = if (all.any { t -> t.session(now)?.let { it.start - now < 15 * MINUTE && it.state(now) != EventState.DONE } == true }) 4 * MINUTE else 30 * MINUTE
+        coroutineScope {
+            val tennis = listOf("atp", "wta").map { tour -> async { cached("$SITE/tennis/$tour/scoreboard", ::ttl) { EspnParser.tennis(it) } } }
+            val ufc = async { cached("$SITE/mma/ufc/scoreboard", ::ttl) { EspnParser.ufc(it) } }
+            // A tournament for men and women is in both lists, each time whole.
+            (tennis + ufc).awaitAll().flatMap { it.orEmpty() }.distinctBy { it.id }
+        }
+    }
+
     /** Stats, goals and red cards of a soccer match; null for F1 or when ESPN has nothing. */
     suspend fun summary(event: SportEvent): MatchStats? = withContext(Dispatchers.IO) {
         if (event.sport != Sport.SOCCER) return@withContext null
         val ttl = if (event.state == EventState.LIVE) LIVE else 30 * MINUTE
         cached("$SITE/soccer/${event.league}/summary?event=${event.id}", { ttl }) { EspnParser.summary(it) }
+    }
+
+    /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
+    suspend fun teams(league: League): List<Team> = withContext(Dispatchers.IO) {
+        cached("$SITE/${league.path.ifEmpty { "soccer/${league.code}" }}/teams?limit=100", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
     }
 
     /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */

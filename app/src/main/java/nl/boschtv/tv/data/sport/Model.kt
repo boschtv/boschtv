@@ -1,6 +1,6 @@
 package nl.boschtv.tv.data.sport
 
-enum class Sport { SOCCER, F1, OTHER }
+enum class Sport { SOCCER, F1, TOURNAMENT, OTHER }
 
 /** Which sport it is to look at: what a tile's own design goes by ([SportTile]). */
 enum class SportKind {
@@ -22,6 +22,8 @@ data class Team(
     /** The club's colours as ESPN has them ("e20520"), for its side of a tile; null where it has none. */
     val color: String? = null,
     val alternateColor: String? = null,
+    /** Where an American club or a rugby club is from ("Edmonton"), for a guide that says no more than that. */
+    val place: String? = null,
 )
 
 enum class SessionKind { PRACTICE, QUALIFYING, SPRINT_QUALIFYING, SPRINT, RACE }
@@ -49,7 +51,7 @@ data class F1Session(
 /**
  * A match or an F1 session. [league] is ESPN's code ("ned.1", "uefa.champions", "f1"). [end] is an
  * estimate: ESPN only gives the start. [clock] is ESPN's own text ("61'", "HT", "FT"); empty before
- * the start. Soccer has [home] and [away], F1 has [f1].
+ * the start. Soccer has [home] and [away], F1 has [f1], a tournament has [tournament].
  */
 data class SportEvent(
     val id: String,
@@ -63,6 +65,8 @@ data class SportEvent(
     val home: Team? = null,
     val away: Team? = null,
     val f1: F1Session? = null,
+    /** A darts or tennis tournament or a fight night: [start] and [end] are then those of the session it is about now. */
+    val tournament: Tournament? = null,
     /** Goals and cards so far, from the scoreboard: the minute, not yet the clock time ([Moment.at] is null). */
     val moments: List<Moment> = emptyList(),
 ) {
@@ -77,7 +81,7 @@ data class SportEvent(
         (Regex("""\d+""").find(clock)?.value?.toIntOrNull() ?: 0).let { it > 45 && !clock.startsWith("45'") })
 
     val title: String
-        get() = f1?.let { "${it.grandPrix} · ${it.name}" } ?: "${home?.name.orEmpty()} - ${away?.name.orEmpty()}"
+        get() = f1?.let { "${it.grandPrix} · ${it.name}" } ?: tournament?.name ?: "${home?.name.orEmpty()} - ${away?.name.orEmpty()}"
 }
 
 /** Numbers for one side of a match; null where ESPN has none (yet). */
@@ -106,7 +110,15 @@ data class Moment(val kind: MomentKind, val minute: String, val player: String, 
                   val penalty: Boolean = false, val ownGoal: Boolean = false)
 
 data class MatchStats(val home: SideStats, val away: SideStats, val goals: List<Goal>, val redCards: List<RedCard>,
-                      /** Goals and cards in the order they happened. */ val moments: List<Moment> = emptyList())
+                      /** Goals and cards in the order they happened. */ val moments: List<Moment> = emptyList(),
+                      /** From about an hour before the start; null until then. */ val homeLineUp: LineUp? = null, val awayLineUp: LineUp? = null)
+
+/** Who plays for one side: [rows] from the goalkeeper forward, each from left to right as the side itself sees it. */
+data class LineUp(val formation: String?, val rows: List<List<Player>>, val bench: List<Player>, /** The shirt, "ffffff". */ val color: String?)
+
+/** [off] and [on]: the minute he was replaced or came on. [forName]: whom he came on for. */
+data class Player(val name: String, val shortName: String, val number: String?, val off: String? = null, val on: String? = null, val forName: String? = null,
+                  val goals: Int = 0, val yellow: Boolean = false, val red: Boolean = false)
 
 /** A line of a league table. [note] is what the place leads to ("Champions League", "Relegation"). */
 data class TableRow(
@@ -174,6 +186,10 @@ object Leagues {
         League("rugby.prem", "Prem Rugby", "rugby/267979", SportKind.RUGBY),
         League("rugby.top14", "Top 14", "rugby/270559", SportKind.RUGBY),
     )
+
+    /** Where a club to follow is picked from. Cups have no list of their own: their clubs are in these. */
+    val toFollow: List<League> = listOf(f1) + soccer.filter { it.code in setOf("ned.1", "ned.2", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.nations") } +
+        other.filter { it.code in setOf("nba", "nfl", "nhl", "rugby.sixnations", "rugby.prem", "rugby.top14") }
 
     val topFive = setOf("eng.1", "esp.1", "ger.1", "ita.1", "fra.1")
     val tournaments = setOf("fifa.world", "uefa.euro", "uefa.nations", "fifa.worldq.uefa", "uefa.euroq")

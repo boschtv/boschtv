@@ -1,0 +1,103 @@
+/**
+ * Benches of the panels behind the Live TV page's sport tiles, with the recorded data of data/sport/fixtures
+ * and the demo provider's channels: nothing here calls ESPN or Wikipedia. What a bench does is written to
+ * `window.__alerts`, as in Alerts.bench.tsx.
+ *
+ *     #bench/line-ups      a match whose line-ups are known
+ *     #bench/tournament    an evening of darts (?night=1: a fight night)
+ *     #bench/weekend       a Grand Prix with its race on
+ *     #bench/clubs         the clubs and drivers to follow
+ */
+import type { ReactNode } from 'react'
+import type { AppContainer } from '../App'
+import type { LiveChannel } from '../data/LiveChannels'
+import { DartsParser } from '../data/sport/DartsParser'
+import { EspnParser } from '../data/sport/EspnParser'
+import { fixture } from '../data/sport/Fixtures'
+import worlds from '../data/sport/fixtures/worlds.txt?raw'
+import { LiveSport } from '../data/sport/LiveSport'
+import { EventState, Sport, SportEvent, Team } from '../data/sport/Model'
+import { RaceBoard } from '../data/sport/RaceBoard'
+import type { Benches } from '../workbench'
+import { ClubsPanel } from './ClubsPanel'
+import { LocalContainer } from './Components'
+import { PanelBack } from './LineUps'
+import { MatchPanel } from './MatchStats'
+import { TournamentPanel } from './TournamentPanel'
+import { WeekendPanel } from './WeekendPanel'
+
+const log = (line: string): void => {
+  const a = window.__alerts ?? (window.__alerts = { log: [] })
+  a.log.push(line)
+}
+
+const HOUR = 3_600_000
+
+/** The container with a sport part of the bench's own; the rest is the app's. */
+function withSport(c: AppContainer, sport: object): AppContainer {
+  const fake = Object.create(c) as AppContainer
+  Object.defineProperty(fake, 'sport', { value: { fresh: async (m: LiveSport.Match) => m, stats: async () => null, ...sport } })
+  return fake
+}
+
+const over = (c: AppContainer, node: ReactNode): JSX.Element => <LocalContainer.Provider value={c}>{node}</LocalContainer.Provider>
+
+/** Where the panels sit in the live player: on the right, in the middle of the height. */
+const right = (node: ReactNode): JSX.Element => (
+  <div style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>{node}</div>
+)
+
+const versions = (chs: LiveChannel[], e: SportEvent, n: number) => chs.slice(0, n).map((ch) => new LiveSport.Version(ch, null, e.start, e.end))
+
+export const benches: Benches = {
+  'line-ups': async (_, c) => {
+    const chs = (await c.live.snapshot()).all
+    const now = Date.now()
+    const team = (id: string, name: string, score: number) => new Team(id, name, name, name.slice(0, 3).toUpperCase(), [], 'https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png', score)
+    const e = new SportEvent('lineups', Sport.SOCCER, 'ned.2', 'Keuken Kampioen Divisie', now - 70 * 60_000, now + 40 * 60_000, EventState.LIVE, "61'", team('3735', 'Almere City', 1), team('156', 'Willem II', 1))
+    const stats = EspnParser.summary(fixture('summary-lineups.json'))
+    return over(withSport(c, { stats: async () => stats }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} back={new PanelBack()} replay={null} />))
+  },
+
+  tournament: async (params, c) => {
+    const chs = (await c.live.snapshot()).all
+    let e: SportEvent
+    if (params.get('night') === '1') {
+      const night = EspnParser.ufc(fixture('ufc.json'))[0]
+      e = night.event(night.sessions[0].start + HOUR)!
+    } else {
+      const now = Date.parse('2026-12-11T20:00:00Z')
+      e = DartsParser.worlds(2027, worlds, now)!.event(now)!
+    }
+    const m = new LiveSport.Match(e, versions(chs, e, 2))
+    return over(withSport(c, {}), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
+  },
+
+  weekend: async (_, c) => {
+    const snap = await c.live.snapshot()
+    const now = Date.now()
+    const all = EspnParser.f1(fixture('f1-abu-dhabi.json'))
+    const race = all[all.length - 1].copy({ state: EventState.LIVE, start: now - HOUR, end: now + HOUR })
+    const board = new RaceBoard(all.slice(0, -1).concat(race), EspnParser.f1Standings(fixture('f1-standings.json')), now)
+    const chs = [snap.of(2101) ?? snap.all[0]].concat(snap.all.filter((it) => it.archive).slice(0, 1))
+    const earlier = all.slice(3, 4).map((it) => new LiveSport.Match(it, versions(chs.slice(-1), it, 1)))
+    const m = new LiveSport.Match(race, versions(chs, race, 2), earlier)
+    return over(
+      withSport(c, { race: async () => board }),
+      <WeekendPanel
+        m={m}
+        onDone={() => log('done')}
+        onWatch={(v) => log('watch ' + v.channel.name)}
+        onCamera={(ch) => log('camera ' + ch.name)}
+        onReplay={(v) => log('replay ' + v.channel.name)}
+      />,
+    )
+  },
+
+  clubs: async (_, c) => {
+    const names = ['Ajax', 'AZ Alkmaar', 'FC Den Bosch', 'Feyenoord', 'PSV Eindhoven']
+    const board = new RaceBoard([], EspnParser.f1Standings(fixture('f1-standings.json')), Date.now())
+    const teams = names.map((name, i) => new Team(String(9000 + i), name, name, name.slice(0, 3).toUpperCase(), [], null, null))
+    return over(withSport(c, { race: async () => board, teams: async () => teams }), <ClubsPanel onDone={() => log('done')} />)
+  },
+}

@@ -4,6 +4,7 @@
  * The tile gets the remote back when the menu closes.
  */
 import { useEffect, useState } from 'react'
+import { SeriesList } from '../data/SeriesList'
 import type { FocusRequester } from '../kit/focus/engine'
 import { useFocusRequester } from '../kit/focus/react'
 import { MutableStateFlow } from '../kit/flow'
@@ -18,6 +19,8 @@ import { SidePanel } from './Notifications'
 export const CardMenu = {
   shown: new MutableStateFlow<CardMenuShown | null>(null),
   open(card: Card, row: string | null, tile: FocusRequester | null): void {
+    // A film series is no title: there is nothing to play, rate or put on a list.
+    if (SeriesList.idOf(card.key) !== null) return
     this.shown.value = { card, row, tile }
   },
 }

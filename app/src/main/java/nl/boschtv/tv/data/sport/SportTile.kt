@@ -10,7 +10,7 @@ object SportTile {
     /** Each sport by the words guides use for it, folded, the ones that hold another's word first ("american football"). */
     private val words: List<Pair<SportKind, Regex>> = listOf(
         SportKind.OTHER to "tafeltennis|table tennis|tischtennis|beach ?soccer|beach ?volley",
-        SportKind.DARTS to "darts?|pdc|dartspitze",
+        SportKind.DARTS to "darts?|darten|pdc|dartspitze",
         SportKind.SNOOKER to "snooker|biljart(en)?|billard|billiards?|poolbiljart|bilardo|billar",
         SportKind.AMERICAN_FOOTBALL to "american football|nfl|super ?bowl|college football|futbol americano|football americain|amerikan futbolu",
         SportKind.RUGBY to "rugby|six nations|top 14",
@@ -19,11 +19,11 @@ object SportTile {
         SportKind.HOCKEY to "hockey|hokey|feldhockey",
         SportKind.TENNIS to "tennis|tenis|atp|wta|wimbledon|roland garros",
         SportKind.GOLF to "golf|pga|ryder cup|masters tournament",
-        SportKind.CYCLING to "wielrennen|wielersport|wielren|cycling|radsport|radfahren|cyclisme|ciclismo|bisiklet|veldrijden|cyclocross|mountainbike|tour de france|giro d italia|vuelta",
-        SportKind.FIGHTING to "boksen|boxing|boxen|boxe|boxeo|boks|ufc|mma|kickboksen|kickboxing|glory|wrestling|worstelen|wwe|judo|vechtsport|martial arts|kampfsport",
-        SportKind.WINTER to "schaatsen|skating|eisschnelllauf|patinage|ski|skien|skiing|biathlon|bobslee|bobsleigh|snowboard|wintersport|winter sports?|schansspringen|skispringen|ski jumping|langlaufen",
+        SportKind.CYCLING to "wielrennen|wielersport|wielren|cycling|radsport|radfahren|cyclisme|ciclismo|bisiklet|veldrijden|cyclo ?cross|vtt|mountainbike|tour de france|giro d italia|vuelta",
+        SportKind.FIGHTING to "boksen|boxing|boxen|boxe|boxeo|boks|ufc|mma|kickboksen|kickboxing|muay thai|glory|wrestling|worstelen|wwe|judo|vechtsport|martial arts|kampfsport",
+        SportKind.WINTER to "schaatsen|skating|eisschnelllauf|patinage|ski|skien|alpineskien|skiing|slalom|vierschanzentournee|sci alpino|sci di fondo|salto con gli sci|esqui|biathlon|bobslee|bobsleigh|snowboard|wintersport|winter sports?|schansspringen|skispringen|ski jumping|langlaufen",
         SportKind.ATHLETICS to "atletiek|athletics|leichtathletik|athletisme|atletismo|atletizm|marathon",
-        SportKind.MOTORSPORT to "motorsport|motorsports|autosport|motorracing|motor racing|formule [1234e]|formula [1234e]|formel [1234e]|f1|motogp|moto[23]|superbikes?|nascar|indycar|rally|wec|dtm|le mans|grand prix",
+        SportKind.MOTORSPORT to "motorsport|motorsports|autosport|motorracing|motor racing|formule [1234e]|formula [1234e]|formel [1234e]|formula one|f1|motogp|moto[23]|superbikes?|nascar|indycar|rally|rallye|ralis|wrc|wec|dtm|le mans|motociclismo|automobilismo|desporto motorizado|grand prix",
         SportKind.FOOTBALL to "voetbal|voetbalwedstrijd|football|soccer|fussball|futbol|futebol|futbal|calcio|champions league|europa league|conference league|nations league|eredivisie|eerste divisie|keuken kampioen|knvb beker|premier league|fa cup|carabao cup|efl|bundesliga|dfb pokal|la ?liga|copa del rey|serie a|coppa italia|ligue 1|super lig",
     ).map { (kind, any) -> kind to Regex("(^| )($any)( |$)") }
 
@@ -36,6 +36,7 @@ object SportTile {
     fun kindOf(e: SportEvent): SportKind = when (e.sport) {
         Sport.SOCCER -> SportKind.FOOTBALL
         Sport.F1 -> SportKind.MOTORSPORT
+        Sport.TOURNAMENT -> e.tournament?.kind ?: SportKind.OTHER
         Sport.OTHER -> Leagues.other.firstOrNull { it.code == e.league }?.kind ?: SportKind.OTHER
     }
 

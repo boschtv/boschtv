@@ -49,7 +49,10 @@ describe('SportTileTest', () => {
     expect(MatchFinder.matches(jazz, item('NBA', jazz, null, 'Pacers @ Jazz'))).toBe(true)
     // The city alone: every American league has a team there.
     expect(MatchFinder.matches(jazz, item('Utah - Indiana', jazz, 'Sport'))).toBe(false)
-    expect(MatchFinder.matches(panthers, item('NHL: Florida - Tampa Bay', panthers, 'Sport'))).toBe(false)
+    // With the league named the cities are enough.
+    expect(MatchFinder.matches(panthers, item('NHL: Florida - Tampa Bay', panthers, 'Sport'))).toBe(true)
+    expect(MatchFinder.matches(panthers, item('Live NHL Ice Hockey | Tampa Bay at Florida', panthers, null))).toBe(true)
+    expect(MatchFinder.matches(panthers, item('NHL: Florida - Boston', panthers, 'Sport'))).toBe(false)
     expect(MatchFinder.matches(panthers, item('NHL: Florida Panthers - Tampa Bay Lightning', panthers, 'Hockey'))).toBe(true)
     // Another sport by its own words.
     expect(MatchFinder.matches(panthers, item('Panthers - Lightning', panthers, 'Rugby'))).toBe(false)

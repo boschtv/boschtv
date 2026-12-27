@@ -1,5 +1,8 @@
 package nl.boschtv.tv.data.sport
 
+import java.time.Instant
+import java.time.ZoneOffset
+
 /**
  * One programme of the TV guide. [channelKey] identifies a merged channel (its HD / 4K copies are one);
  * [country] is the code of the channel's group ("NL", "BE", "UK"), null when the group doesn't say.
@@ -14,6 +17,8 @@ data class GuideItem(
     val subtitle: String?,
     val description: String?,
     val category: String?,
+    /** Not from the guide but from the name of a pay-per-view channel ([EventChannels]). */
+    val eventChannel: Boolean = false,
 )
 
 /** A channel that shows the event: one of the "versions" of its tile. [language] is a code like "nl", "nl-BE", "en". */
@@ -42,35 +47,86 @@ object MatchFinder {
     /** Shows about matches rather than the match: looked for inside words ("ZDFsportstudio", "Radiocronaca"). */
     private val notTheMatchStems = listOf(
         "highlight", "hoogtepunt", "samenvatting", "studio", "radio", "magazin", "zusammenfassung", "resumen", "sintesi",
-        "terugblik", "voorbeschouwing", "nabeschouwing", "praat", "analys", "talkshow", "wiederholung", "herhaling",
+        "terugblik", "voorbeschouwing", "nabeschouwing", "praat", "analys", "analis", "talkshow", "wiederholung", "herhaling",
+        "resumo", "jaaroverzicht",
     )
 
     /** The same, as whole words or phrases. */
     private val notTheMatchWords = listOf(
         "matchday", "goals show", "goal show", "preview", "review", "recap", "replay", "reprise", "konferenz", "multi",
         "melhores momentos", "compacto", "best of", "classic", "classics", "legends", "documentary", "doc", "docu",
-        "academy", "f2", "f3", "formula 2", "formula 3", "formule 2", "formule 3", "formula e", "formel e", "formule e",
-        "faster food", "slipstream", "confidential", "esports", "virtual", "kids",
+        "academy", "f2", "f3", "formula 2", "formula 3", "formule 2", "formule 3", "formula e", "formel e", "formule e", "formel 2", "formel 3",
+        "faster food", "slipstream", "confidential", "esports", "virtual", "kids", "hlts", "resume", "extraits", "ozet", "ozeti", "ozetler", "tekrar",
+        "redzone", "red zone",
     )
 
-    private val notTheMatchCategories = listOf("talk", "documentair", "documentar", "nieuws", "news")
+    private val notTheMatchCategories = listOf("talk", "documenta", "doku", "nieuws", "news", "radio", "portrat")
 
-    private val f1Words = listOf("f1", "formule 1", "formula 1", "formel 1", "formula one", "formula uno", "grand prix", "gp", "gran premio", "grande premio")
-    private val raceWords = listOf("race", "rennen", "gara", "carrera", "course", "corrida")
-    private val qualiWords = listOf("qualifying", "kwalificatie", "qualifikation", "qualifiche", "qualifica", "qualificacao", "clasificacion", "qualifications", "quali", "shootout")
-    private val practiceWords = listOf("practice", "training", "trainingen", "libres", "libere", "entrenamientos", "fp1", "fp2", "fp3")
-    private val practiceNumber = Regex("""\b(?:fp|practice|training|libres|libere)\s?([1-3])\b""")
+    private val f1Names = listOf(
+        "f1", "formule 1", "formula 1", "formel 1", "formula one", "formula uno", "formula um", "formule un",
+    )
+
+    /** What other sports have as well: on its own it says Formula 1 only with the place of this one. */
+    private val grandPrixWords = listOf(
+        "grand prix", "gp", "gran premio", "grande premio", "grote prijs", "grosser preis", "grosse preis", "grossen preis", "buyuk odulu",
+    )
+
+    /** Races and Grands Prix that are not Formula 1: motorbikes, sailing, horses. */
+    private val otherRaces = listOf(
+        "motogp", "moto gp", "moto2", "moto 2", "moto3", "moto 3", "motoe", "worldsbk", "superbike", "superbikes", "supersport", "supercup",
+        "porsche", "indycar", "nascar", "motocross", "sidecarcross", "mxgp", "enduro", "trial", "supermoto", "speedway", "truck", "trucks",
+        "karting", "f4", "formula 4", "formel 4", "formule 4", "historique", "historic", "sailgp", "sail", "sailing", "zeilen", "segeln", "voile",
+        "vela", "h2o", "f1h2o", "powerboat", "aquabike", "fei", "jumping",
+    )
+
+    /** Shows about Formula 1 rather than a session. */
+    private val aboutF1 = listOf(
+        "show", "on board", "mag", "lundi grand prix", "l annee", "story", "front row", "onboards", "podcast", "special", "motonautisme", "best race", "melhores", "vamos falar", "codigo f1", "em 30", "paddock",
+        "build up", "pre race", "post race", "warm up", "press conference", "persconferentie", "pressekonferenz", "conferenza stampa",
+        "conference de presse", "rueda de prensa", "conferencia de prensa",
+    )
+
+    private val raceWords = listOf(
+        "race", "rennen", "gara", "carrera", "course", "corrida", "yaris", "yarisi",
+    )
+    private val qualiWords = listOf(
+        "qualifying", "kwalificatie", "qualifikation", "qualifiche", "qualifica", "qualificacao", "qualificacoes", "clasificacion", "qualifications",
+        "qualificatifs", "quali", "shootout", "siralama",
+    )
+    private val practiceWords = listOf(
+        "practice", "training", "trainingen", "libres", "libere", "entrenamientos", "treino", "treinos", "antrenman", "fp1", "fp2", "fp3",
+    )
+    private val practiceNumber = Regex("""\b(?:fp|practice|training|libres|libere|livres?|antrenman)\s?([1-3])\b""")
+
+    private val year = Regex("""\b(?:19|20)\d\d\b""")
+
+    /** "1. Training", once the 1 of "Formel 1" is gone. */
+    private val numberFirst = Regex("""\b([1-3]) (?:freies )?(?:training|antrenman|vrije training)\b""")
+
+    /** A title that says who plays: "Edmonton at Columbus", "Ravens - Browns". */
+    private val saysWho = Regex("""\s(?:-|–|—|@|at|v|vs\.?|x|/)\s""", RegexOption.IGNORE_CASE)
 
     /** The channels showing each event, by event id, in the order to offer them. Events nobody shows are left out. */
     fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
         if (events.isEmpty()) return emptyMap()
         val from = events.minOf { it.start } - 30 * MIN
-        val to = events.maxOf { it.start } + 20 * MIN
+        val to = events.maxOf { if (it.sport == Sport.TOURNAMENT) it.end else it.start } + 20 * MIN
         val near = guide.filter { it.stop > from && it.start <= to }.map(::Programme)
+        val tennis = events.mapNotNull { it.tournament?.takeIf { t -> t.kind == SportKind.TENNIS } }
         return events.associate { e ->
-            e.id to near.filter { matches(e, it) }
-                .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop) }
-                .distinctBy { it.channelKey }
+            // A guide that says no more than "Tennis" means the only tournament there is.
+            val alone = tennis.size == 1 || e.tournament?.kind != SportKind.TENNIS
+            e.id to near.filter { matches(e, it, alone) }
+                .groupBy { it.item.channelKey }.values.map { on ->
+                    val it = on.first()
+                    // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
+                    val (start, stop) = when {
+                        it.item.eventChannel -> e.start to e.end
+                        e.sport == Sport.TOURNAMENT -> on.minOf { p -> p.item.start } to on.maxOf { p -> p.item.stop }
+                        else -> it.item.start to it.item.stop
+                    }
+                    EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), start, stop)
+                }
                 .sortedBy { order(it.language, language, then) }
         }.filterValues { it.isNotEmpty() }
     }
@@ -107,9 +163,9 @@ object MatchFinder {
 
     private val switchWords = listOf("schakelen", "konferenz", "goal rush", "multiplex")
 
-    /** On at the start: begins at most half an hour before or twenty minutes after it, or is already running. */
+    /** On at the start: begins at most twenty minutes after it, and is not over by then. */
     private fun onTime(e: SportEvent, item: GuideItem) =
-        item.start in e.start - 30 * MIN..e.start + 20 * MIN || item.start <= e.start && item.stop > e.start
+        item.start <= e.start + 20 * MIN && item.stop > e.start
 
     /**
      * Played matches that the guide shows again later: each programme with the match it is, when it began at
@@ -181,12 +237,31 @@ object MatchFinder {
         }
     }
 
-    private fun matches(e: SportEvent, p: Programme): Boolean {
+    /** Other darts than the World Championship: the only one there is a schedule of ([DartsParser]). */
+    private val otherDarts = listOf("premier league", "matchplay", "grand slam", "players championship", "uk open", "european championship", "world cup",
+        "masters", "wdf", "lakeside", "world series", "grand prix", "seniors", "youth", "modus", "helden")
+
+    /**
+     * Whether the programme shows (a part of) this session: on for a good part of it, the same sport, and not
+     * naming another tournament. A session is hours long, so a channel may join halfway.
+     */
+    private fun isTournament(e: SportEvent, t: Tournament, p: Programme, alone: Boolean): Boolean {
+        if (minOf(p.item.stop, e.end) - maxOf(p.item.start, e.start) < 30 * MIN || p.item.start < e.start - 90 * MIN) return false
+        return when (t.kind) {
+            SportKind.DARTS -> p.kind == SportKind.DARTS && otherDarts.none(p::has)
+            SportKind.TENNIS -> p.kind == SportKind.TENNIS && (alone || t.words.any(p::has)) || t.words.first().let { ' ' in it && p.has(it) }
+            SportKind.FIGHTING -> FightNight.shows(t, p.item.title + " " + p.item.subtitle.orEmpty())
+            else -> false
+        }
+    }
+
+    private fun matches(e: SportEvent, p: Programme, alone: Boolean = true): Boolean {
         val item = p.item
-        if (!onTime(e, item)) return false
         val minutes = (item.stop - item.start) / MIN
+        e.tournament?.let { return minutes >= 40 && p.aboutTheMatch && isTournament(e, it, p, alone) }
+        if (!onTime(e, item)) return false
         return when (e.sport) {
-            Sport.F1 -> minutes >= 30 && p.aboutTheMatch && isSession(e.f1 ?: return false, p)
+            Sport.F1 -> minutes >= 30 && p.aboutTheMatch && isSession(e.f1 ?: return false, e.start, p)
             else -> {
                 val home = e.home ?: return false
                 val away = e.away ?: return false
@@ -194,7 +269,8 @@ object MatchFinder {
                 // Leagues share names ("Rangers", "Panthers"), so for the other sports the whole name has to be there,
                 // and a programme that says it is another sport is not it.
                 val strict = e.sport == Sport.OTHER
-                minutes >= 40 && p.aboutTheMatch && (!strict || SportTile.fits(p.kind, e)) && named(home, p, strict) && named(away, p, strict)
+                minutes >= 40 && p.aboutTheMatch && (!strict || SportTile.fits(p.kind, e)) &&
+                    (named(home, p, strict) && named(away, p, strict) || strict && p.kind != null && saidShort(home, away, p))
             }
         }
     }
@@ -212,11 +288,44 @@ object MatchFinder {
     }
 
     /**
+     * The shorter ways guides write a match of those sports, for a programme that says it is that sport: by a word of
+     * each club or where it is from ("Castres / Bordeaux-Bègles", "Edmonton at Columbus"), or "NFL" with the clubs in
+     * the description only.
+     */
+    private fun saidShort(home: Team, away: Team, p: Programme): Boolean {
+        if (switchWords.any(p::has)) return false
+        val h = ownWords(home)
+        val a = ownWords(away)
+        if ((h - a).any { it in p.words } && (a - h).any { it in p.words }) return true
+        val title = listOfNotNull(p.item.title, p.item.subtitle).joinToString(" ")
+        if (saysWho.containsMatchIn(title)) return false
+        val said = Names.fold(p.item.description.orEmpty().take(200)).split(' ').toSet()
+        return called(home, said) && called(away, said)
+    }
+
+    private fun ownWords(team: Team): Set<String> = (team.aliases + listOfNotNull(team.place))
+        .flatMap { Names.fold(it).split(' ') }
+        .filterTo(HashSet()) { it.length >= 4 && it !in Names.clubWords && it !in Names.commonWords }
+
+    private fun called(team: Team, words: Set<String>): Boolean = (team.aliases + listOfNotNull(team.place))
+        .map { a -> Names.fold(a).split(' ').filter { it.isNotEmpty() && it !in Names.clubWords } }
+        .any { it.isNotEmpty() && words.containsAll(it) }
+
+    /**
      * An F1 programme ("Formule 1", "F1", "Grand Prix") for this session. When the title names a session
      * ("GP van Abu Dhabi: Race", "Vrije training 2") it has to be this one.
      */
-    private fun isSession(s: F1Session, p: Programme): Boolean {
-        if (f1Words.none(p::has)) return false
+    private fun isSession(s: F1Session, start: Long, p: Programme): Boolean {
+        val f1 = f1Names.any(p::has)
+        if (!f1 && (grandPrixWords.none(p::has) || p.kind.let { it != null && it != SportKind.MOTORSPORT })) return false
+        if (otherRaces.any(p::has) || aboutF1.any(p::has)) return false
+        // The replays of a season run all weekend: one that names another Grand Prix is not this one.
+        val here = GrandPrix.isIn(s.grandPrix, p.text)
+        if (here == false || !f1 && here != true) return false
+        // Nor is one of another year, and a race takes more than an hour: shorter is its summary.
+        val years = year.findAll(p.text).map { it.value.toInt() }.toList()
+        if (years.isNotEmpty() && Instant.ofEpochMilli(start).atZone(ZoneOffset.UTC).year !in years) return false
+        val minutes = (p.item.stop - p.item.start) / MIN
         val sprint = p.has("sprint")
         val quali = qualiWords.any(p::has)
         val named = buildSet {
@@ -228,8 +337,9 @@ object MatchFinder {
             if (practiceWords.any(p::has)) add(SessionKind.PRACTICE)
             if (!sprint && raceWords.any(p::has)) add(SessionKind.RACE)
         }
-        if (named.isNotEmpty() && s.kind !in named) return false
-        val number = practiceNumber.find(p.text)?.groupValues?.get(1)?.toInt()
+        if (if (named.isEmpty()) minutes < 45 else s.kind !in named) return false
+        if (s.kind == SessionKind.RACE && minutes < 65) return false
+        val number = (practiceNumber.find(p.text) ?: numberFirst.find(f1Names.fold(p.text) { t, n -> t.replace(" $n ", " ") }))?.groupValues?.get(1)?.toInt()
         return s.kind != SessionKind.PRACTICE || number == null || s.number == 0 || number == s.number
     }
 }

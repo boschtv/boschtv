@@ -4,17 +4,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -23,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -36,10 +43,12 @@ import nl.boschtv.tv.data.sport.Circuits
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.RaceBoard
+import nl.boschtv.tv.data.sport.Side
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.SportTile
 import nl.boschtv.tv.data.sport.Team
+import nl.boschtv.tv.data.sport.Tournament
 import nl.boschtv.tv.player.hm
 
 /**
@@ -56,7 +65,31 @@ fun sportOf(a: Airing): SportKind? =
 /** A match or a session, as a picture. */
 @Composable
 fun SportArt(e: SportEvent) {
-    if (e.home != null && e.away != null) ClubsArt(e.home, e.away) else RaceArt(e)
+    if (e.home != null && e.away != null) ClubsArt(e.home, e.away) else if (e.tournament != null) TournamentArt(e.tournament) else RaceArt(e)
+}
+
+/** A tournament or fight night as its poster: the two who meet, large, over the sport's own design. */
+@Composable
+private fun TournamentArt(t: Tournament) {
+    val b = t.featured(System.currentTimeMillis())
+    val one = b?.one ?: return KindArt(t.kind)
+    val two = b.two ?: return KindArt(t.kind)
+    Box(Modifier.fillMaxSize().clipToBounds().background(look(t.kind))) {
+        Icon(signOf(t.kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 34.dp).requiredSize(176.dp).rotate(-12f), tint = Color(0x17FFFFFF))
+        Shade(0.55f, 0.5f)
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            PosterName(one)
+            PosterName(two)
+        }
+    }
+}
+
+@Composable
+private fun PosterName(s: Side) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (s.flag != null) AsyncImage(s.flag, s.country, contentScale = ContentScale.Crop, modifier = Modifier.size(24.dp, 16.dp).clip(RoundedCornerShape(3.dp)))
+        Text(s.last.uppercase(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Each club's half in its own colour, with its crest: large, and once more faint behind it. */
@@ -78,6 +111,48 @@ private fun ClubsArt(home: Team, away: Team) {
         TileCrest(home, Modifier.align(Alignment.TopStart).offset(x = 6.dp, y = 7.dp))
         TileCrest(away, Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 7.dp))
         Shade(0.45f, 0.72f)
+    }
+}
+
+/** What the event belongs to: its league or tournament; a night known by its two fighters says what kind of night it is. */
+fun sportLabel(e: SportEvent): String = if (e.tournament?.known == false) Texts.get(R.string.fight_night) else e.leagueName
+
+/**
+ * A match or session as the big picture at the top of the Live TV page: the clubs' halves with their crests large,
+ * a race's circuit, a sport's sign. The left of it fades into the page and carries the text, so all of it stands right.
+ */
+@Composable
+fun SportWide(e: SportEvent) {
+    if (e.home != null && e.away != null) {
+        val (left, right) = remember(e.home, e.away) { SportTile.colours(e.home, e.away).let { (h, a) -> colourOf(h) to colourOf(a) } }
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().drawBehind {
+            // Leans over as on the tile, where the part you see is in the middle: two thirds along.
+            val lean = size.height * 0.21f
+            val mid = size.width * 0.69f
+            drawRect(left)
+            drawPath(Path().apply { moveTo(mid + lean / 2, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(mid - lean / 2, size.height); close() }, right)
+            drawLine(HALVES, Offset(mid + lean / 2, 0f), Offset(mid - lean / 2, size.height), 1.5.dp.toPx())
+        }) {
+            WideCrest(e.home, maxWidth * 0.53f)
+            WideCrest(e.away, maxWidth * 0.85f)
+        }
+        return
+    }
+    val kind = e.tournament?.kind ?: SportKind.MOTORSPORT
+    val circuit = remember(e.f1?.circuit, e.f1?.grandPrix) { e.f1?.let { Circuits.of(it.circuit, it.grandPrix) } }
+    Box(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
+        if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-50).dp).size(300.dp, 200.dp), Ink.Text, 3.dp)
+        else Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 20.dp).requiredSize(300.dp).rotate(-12f), tint = Color(0x26FFFFFF))
+    }
+}
+
+/** A crest of 126 dp with its middle [at] so far from the left, and once more faint behind it. */
+@Composable
+private fun BoxScope.WideCrest(t: Team, at: Dp) {
+    if (t.logo != null) AsyncImage(t.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.CenterStart).offset(x = at - 170.dp).requiredSize(340.dp).alpha(0.08f))
+    Box(Modifier.align(Alignment.CenterStart).offset(x = at - 95.dp).size(190.dp).background(Brush.radialGradient(listOf(Color(0x3DFFFFFF), Color(0x00FFFFFF)))), contentAlignment = Alignment.Center) {
+        if (t.logo != null) AsyncImage(t.logo, t.name, contentScale = ContentScale.Fit, modifier = Modifier.size(126.dp))
+        else Text(t.abbreviation.ifBlank { t.shortName }, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
     }
 }
 
@@ -129,7 +204,7 @@ fun KindArt(kind: SportKind) {
     }
 }
 
-private fun signOf(kind: SportKind): Sym = when (kind) {
+internal fun signOf(kind: SportKind): Sym = when (kind) {
     SportKind.FOOTBALL -> Sym.SportFootball
     SportKind.MOTORSPORT -> Sym.SportMotor
     SportKind.TENNIS -> Sym.SportTennis
@@ -158,7 +233,9 @@ fun BoxScope.SportScore(m: LiveSport.Match, clock: Boolean, raised: Boolean) {
         e.state == EventState.PRE -> hm(e.start)
         else -> null
     }
-    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (raised) 17.dp else 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Two names fill the middle of a tournament's tile: above the bar the time goes in the corner, clear of them.
+    val corner = raised && e.tournament != null
+    Row(Modifier.align(if (corner) Alignment.BottomEnd else Alignment.BottomCenter).padding(bottom = if (raised) 17.dp else 7.dp, end = if (corner) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (said != null) Text(said, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold), color = Ink.Text, maxLines = 1)
         if (clock && e.state == EventState.LIVE && e.clock.isNotBlank()) Text(e.clock, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
         if (e.state == EventState.DONE) Text(Texts.get(R.string.match_done), style = MaterialTheme.typography.labelMedium, color = Ink.Soft, maxLines = 1)

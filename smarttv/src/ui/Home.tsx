@@ -5,11 +5,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { maskOr } from '../core/Kt'
 import { Flags, Genre, Service } from '../core/Taxonomy'
-import type { Card, TitleQuery } from '../data/Catalog'
+import { TitleQuery, type Card } from '../data/Catalog'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { inProgress, kindLabel } from '../data/Library'
-import { withoutTaken, type HomeRow } from '../data/Recommender'
+import { CALENDAR_ROW, withoutTaken, type HomeRow } from '../data/Recommender'
+import { SeriesList } from '../data/SeriesList'
 import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
@@ -48,6 +49,8 @@ import {
 import { POSTER_H, WIDE_H } from './components/Cards'
 import { SavedRowLists, warmRow } from './components/Rows'
 import css from './Home.module.css'
+import { WaitingRows } from './components/WaitingRows'
+import { WarmPages, pageName } from './WarmPages'
 
 /** The rows whose pictures are fetched before they come on screen, from the row the remote is on, nearest first. */
 const ROWS_AHEAD = [1, -1, 2, 3, -2, 4, 5, 6, 7, 8, 9, 10]
@@ -62,6 +65,10 @@ export class BrowseArgs {
     readonly filters: boolean = false,
     /** TMDB's number of an actor: the page shows what the catalog has with them. */
     readonly person: number | null = null,
+    /** TMDB's number of a film series: the page shows its films. */
+    readonly series: number | null = null,
+    /** The episode calendar: a page by day. */
+    readonly calendar: boolean = false,
   ) {}
 }
 
@@ -194,7 +201,8 @@ function HeroText(p: { card: Card; showService: boolean; compact: boolean; style
         parts={[
           card.year != null ? String(card.year) : null,
           card.rating > 0 ? format(Texts.language, '★ %.1f', [card.rating]) : null,
-          genreLine(Genre.of(card.genres).map((g) => g.name)) || null,
+          // A label of several parts (day, episode, ready to watch) needs the room the genres take.
+          card.label?.includes(' · ') ? null : genreLine(Genre.of(card.genres).map((g) => g.name)) || null,
           card.label,
         ]}
       />
@@ -226,7 +234,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
   const catalogVersion = useFlow(c.sync.version)
   const libraryVersion = useFlow(c.library.version)
   const profileId = useFlow(c.profiles.active)?.id
-  const cacheName = 's' + c.subscription + '-p' + profileId + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+  const cacheName = pageName(c, profileId, kind, service, kids)
   const page = String(kind) + '/' + (service?.name ?? '')
   // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
   // remember(kind, service): everything below starts over for another page.
@@ -263,7 +271,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
   useLaunched(
     async (s) => {
       // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
-      const name = 's' + c.subscription + '-p' + (await s.guard(c.profiles.id())) + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+      const name = pageName(c, await s.guard(c.profiles.id()), kind, service, kids)
       let have = latest.current.rows
       if (have == null) {
         const stored = await s.guard(c.homeCache.load(name))
@@ -284,11 +292,17 @@ export const HomeScreen = memo(function HomeScreen(p: {
         }
       }
       const fromCache = !latest.current.fresh && have != null
-      const built = await s.guard(c.recommender.home(kind, service?.bit ?? 0, kids))
+      WarmPages.pause() // this page first: the others wait for it
+      // Nothing on screen yet: the rows from the top as they become ready, the rest joins below them.
+      const early = have != null ? null : (some: HomeRow[]) => {
+        if (s.active) setSt((o) => (o.page === page ? { ...o, rows: some } : o))
+      }
+      const built = await s.guard(c.recommender.home(kind, service?.bit ?? 0, kids, new Date(), early))
       const was = lastId[0]
       setSt((o) => (o.page === page ? { ...o, rows: built, fresh: true } : o))
       c.homeRows.set(name, built)
       await s.guard(c.homeCache.save(name, built))
+      WarmPages.start(c, kids)
       // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
       // the stored rows): onto the first tile of the fresh ones, so it is never lost.
       const gone = was != null && !holds(built, was)
@@ -371,7 +385,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     rowAt.set(row.id, Math.max(at, 0))
     // Its description and picture, and those of the next few, just before they show.
     const next = at < 0 ? [] : row.cards.slice(at, at + 4)
-    c.prefetch.want(next.map((n) => n.key))
+    c.prefetch.want(next.map((n) => n.key).filter((key) => SeriesList.idOf(key) === null))
     // Their big picture and logo into the image cache, so they are there when you stop.
     // Not while the ring is still running along the row: these are the largest
     // pictures there are, and decoding one for every tile passed kept the tiles'
@@ -400,7 +414,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     <div className={css.screen} data-testid="home">
       <FocusedHero focused={focused} fallback={fallback} preview={active} showService={service == null} compact={deep} textShown={active} tintOut={pageTint} />
       <div ref={railsBox} className={css.rails + (deep ? ' ' + css.deep : '')} data-testid="home-rails">
-        {list == null ? null : list.length === 0 ? (
+        {list == null ? (c.homeRows.size > 0 ? <WaitingRows wide={false} /> : null) : list.length === 0 ? (
           <div className={'text-titleLarge ' + css.nothing}>{t('nothing_yet')}</div>
         ) : (
           <WithPivot pivot={ROW_TITLE_H + ROW_PAD_TOP}>
@@ -422,7 +436,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
         )}
       </div>
       {/* The logo only while the very first rows of this session are being made; a page switched to later
-          shows its own rows at once (above), or simply comes in when they are ready. */}
+          shows its own rows at once (above), or their places until they are ready. */}
       {list == null && c.homeRows.size === 0 ? <Splash className={css.splashAt} /> : null}
     </div>
   )
@@ -448,7 +462,13 @@ const HomeRowItem = memo(function HomeRowItem(p: {
       onClick={(card) => (row.id === 'continue' ? nav.resumeTitle(card.key) : nav.openTitle(card.key))}
       firstFocus={p.firstFocus}
       onService={nav.openService}
-      onMore={row.more ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 }))) : null}
+      onMore={
+        row.id === CALENDAR_ROW
+          ? () => nav.openBrowse(new BrowseArgs(row.title, new TitleQuery(), false, null, null, true))
+          : row.more
+            ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 })))
+            : null
+      }
       restore={p.restore}
       onFocusId={(id) => p.onFocusId(row, id)}
       serviceLogo={p.serviceLogo}
