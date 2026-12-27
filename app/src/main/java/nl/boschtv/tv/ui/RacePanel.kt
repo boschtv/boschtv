@@ -107,7 +107,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
                         if (e.state == EventState.LIVE) LiveBadge()
                         Text(sessionLine(e).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Text(e.f1?.grandPrix ?: e.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(e.f1?.grandPrix ?: e.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     e.f1?.circuit?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 e.f1?.let { f -> Circuits.of(f.circuit, f.grandPrix) }?.let { CircuitLine(it, Modifier.padding(start = 12.dp).size(130.dp, 84.dp), width = 2.5.dp) }

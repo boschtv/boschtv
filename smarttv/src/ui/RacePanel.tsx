@@ -86,7 +86,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
             {e.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
             <span className={'text-labelLarge ' + css.sessionText} data-testid="race-session">{sessionLine(e).toUpperCase()}</span>
           </div>
-          <Lines max={2} className={'text-headlineSmall ' + css.title}>{f1?.grandPrix ?? e.title}</Lines>
+          <Lines max={2} className={'text-headlineMedium ' + css.title}>{f1?.grandPrix ?? e.title}</Lines>
           {f1 !== null && f1.circuit !== null ? <div className={'text-bodyMedium ' + css.circuitName}>{f1.circuit}</div> : null}
         </div>
         {circuit !== null ? <CircuitLine circuit={circuit} width={130} height={84} line={2.5} className={css.circuit} /> : null}
