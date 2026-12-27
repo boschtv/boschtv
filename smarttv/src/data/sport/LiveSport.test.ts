@@ -74,9 +74,9 @@ describe('LiveSport', () => {
     const ch = m.best.channel
     const V = LiveSport.Version
     const other = (family: string) => channel(family, family)
-    const versions = [new V(ch, 'nl', 0, 100), new V(other('6/vtm-2'), 'nl-BE', 10, 90), new V(other('6/late'), 'nl-BE', 60, 200), new V(other('6/maybe'), 'nl-BE', 0, 100, true)]
+    const versions = [new V(ch, 'nl', 0, 100), new V(other('6/signal-2'), 'nl-BE', 10, 90), new V(other('6/late'), 'nl-BE', 60, 200), new V(other('6/maybe'), 'nl-BE', 0, 100, true)]
     const match = new LiveSport.Match(m.event, versions)
-    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/vtm-2'])
+    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/signal-2'])
     // The only one on air, and a channel that shows something else.
     expect(match.channelsNow(ch.family, 95)).toEqual([versions[0], versions[2]])
     expect(match.channelsNow(ch.family, 5)).toEqual([])
