@@ -1,0 +1,177 @@
+package nl.boschtv.tv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil.compose.AsyncImage
+import nl.boschtv.tv.R
+import nl.boschtv.tv.core.GuideGenre
+import nl.boschtv.tv.data.db.Airing
+import nl.boschtv.tv.data.sport.Circuits
+import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.LiveSport
+import nl.boschtv.tv.data.sport.RaceBoard
+import nl.boschtv.tv.data.sport.SportEvent
+import nl.boschtv.tv.data.sport.SportKind
+import nl.boschtv.tv.data.sport.SportTile
+import nl.boschtv.tv.data.sport.Team
+import nl.boschtv.tv.player.hm
+
+/**
+ * What a sport tile on the Live TV page shows when the guide has no picture: the two clubs in their own
+ * colours, the drivers in front, or the sport's own design. The rules (which colours, which sport) are in
+ * [SportTile]. Drawn for a tile of [WIDE_W] by [WIDE_H].
+ */
+
+/** The sport a programme is about, for its own design; null for anything that is not sport. */
+fun sportOf(a: Airing): SportKind? =
+    if (!GuideGenre.any(a.genres, GuideGenre.SPORT) || GuideGenre.any(a.genres, GuideGenre.FILM)) null
+    else SportTile.kindOf(a.categories.orEmpty().split('|'), a.title, a.subtitle) ?: SportKind.OTHER
+
+/** A match or a session, as a picture. */
+@Composable
+fun SportArt(e: SportEvent) {
+    if (e.home != null && e.away != null) ClubsArt(e.home, e.away) else RaceArt(e)
+}
+
+/** Each club's half in its own colour, with its crest: large, and once more faint behind it. */
+@Composable
+private fun ClubsArt(home: Team, away: Team) {
+    val (left, right) = remember(home, away) { SportTile.colours(home, away).let { (h, a) -> colourOf(h) to colourOf(a) } }
+    Box(Modifier.fillMaxSize().clipToBounds().drawBehind {
+        // The line between the halves leans over a little: 102 degrees, measured as CSS does.
+        val x = 0.9781f
+        val y = 0.2079f
+        val half = (size.width * x + size.height * y) / 2
+        drawRect(Brush.linearGradient(
+            0f to left, 0.496f to left, 0.497f to HALVES, 0.502f to HALVES, 0.503f to right, 1f to right,
+            start = Offset(size.width / 2 - x * half, size.height / 2 - y * half), end = Offset(size.width / 2 + x * half, size.height / 2 + y * half),
+        ))
+    }) {
+        FaintCrest(home, Modifier.align(Alignment.CenterStart).offset(x = (-62).dp))
+        FaintCrest(away, Modifier.align(Alignment.CenterEnd).offset(x = 62.dp))
+        TileCrest(home, Modifier.align(Alignment.TopStart).offset(x = 6.dp, y = 7.dp))
+        TileCrest(away, Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 7.dp))
+        Shade(0.45f, 0.72f)
+    }
+}
+
+/** The line between two clubs. */
+private val HALVES = Color(0x59FFFFFF)
+
+@Composable
+private fun FaintCrest(t: Team, modifier: Modifier) {
+    if (t.logo != null) AsyncImage(t.logo, null, contentScale = ContentScale.Fit, modifier = modifier.requiredSize(190.dp).alpha(0.1f))
+}
+
+/** A crest of 74 dp on a soft light patch, so a dark one stands out on a dark half too; without a crest the club's short name. */
+@Composable
+private fun TileCrest(t: Team, modifier: Modifier) {
+    Box(modifier.size(110.dp).background(Brush.radialGradient(listOf(Color(0x3DFFFFFF), Color(0x00FFFFFF)))), contentAlignment = Alignment.Center) {
+        if (t.logo != null) AsyncImage(t.logo, t.name, contentScale = ContentScale.Fit, modifier = Modifier.size(74.dp))
+        else Text(t.abbreviation.ifBlank { t.shortName }, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = Ink.Text, maxLines = 1)
+    }
+}
+
+/** A Formula 1 session: the first three in front of the circuit; before the start the circuit alone. */
+@Composable
+private fun RaceArt(e: SportEvent) {
+    val f = e.f1
+    val circuit = remember(f?.circuit, f?.grandPrix) { f?.let { Circuits.of(it.circuit, it.grandPrix) } }
+    val top = f?.top.orEmpty()
+    if (circuit == null && top.isEmpty()) return KindArt(SportKind.MOTORSPORT)
+    Box(Modifier.fillMaxSize().clipToBounds().background(look(SportKind.MOTORSPORT))) {
+        if (top.isEmpty()) {
+            if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.TopCenter).offset(y = 14.dp).size(150.dp, 86.dp), Ink.Text, 2.5.dp)
+        } else {
+            if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-6).dp).requiredSize(150.dp).rotate(28f), Color(0x4DFFFFFF), 2.5.dp)
+            top.getOrNull(1)?.let { DriverPhoto(RaceBoard.photo(it.name), Modifier.align(Alignment.BottomStart).offset(x = 8.dp).size(84.dp)) }
+            top.getOrNull(2)?.let { DriverPhoto(RaceBoard.photo(it.name), Modifier.align(Alignment.BottomEnd).offset(x = (-8).dp).size(84.dp)) }
+            DriverPhoto(RaceBoard.photo(top[0].name), Modifier.align(Alignment.BottomCenter).size(104.dp))
+        }
+        Shade(0.65f, 0.6f)
+    }
+}
+
+/** A sport's own design: its colours and its sign, for a programme without a picture. */
+@Composable
+fun KindArt(kind: SportKind) {
+    val sign = signOf(kind)
+    Box(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
+        Icon(sign.vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 34.dp).requiredSize(176.dp).rotate(-12f), tint = Color(0x17FFFFFF))
+        Icon(sign.vector(true), null, Modifier.align(Alignment.Center).size(54.dp), tint = Color(0xE6FFFFFF))
+        Shade(0.55f, 0.5f)
+    }
+}
+
+private fun signOf(kind: SportKind): Sym = when (kind) {
+    SportKind.FOOTBALL -> Sym.SportFootball
+    SportKind.MOTORSPORT -> Sym.SportMotor
+    SportKind.TENNIS -> Sym.SportTennis
+    SportKind.DARTS -> Sym.SportDarts
+    SportKind.CYCLING -> Sym.SportCycling
+    SportKind.GOLF -> Sym.SportGolf
+    SportKind.BASKETBALL -> Sym.SportBasketball
+    SportKind.ICE_HOCKEY, SportKind.HOCKEY -> Sym.SportHockey
+    SportKind.RUGBY -> Sym.SportRugby
+    SportKind.AMERICAN_FOOTBALL -> Sym.SportGridiron
+    SportKind.FIGHTING -> Sym.SportFighting
+    SportKind.WINTER -> Sym.SportSkiing
+    SportKind.ATHLETICS -> Sym.SportRunning
+    SportKind.SNOOKER, SportKind.OTHER -> Sym.Trophy
+}
+
+/**
+ * The score (or kick-off) in the middle at the bottom of a [SportArt]. [clock]: with the minute, where no
+ * tag above says it. [raised]: above the bar that shows how far the programme is.
+ */
+@Composable
+fun BoxScope.SportScore(m: LiveSport.Match, clock: Boolean, raised: Boolean) {
+    val e = m.event
+    val said = when {
+        e.teams -> scoreLine(m)
+        e.state == EventState.PRE -> hm(e.start)
+        else -> null
+    }
+    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (raised) 17.dp else 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (said != null) Text(said, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold), color = Ink.Text, maxLines = 1)
+        if (clock && e.state == EventState.LIVE && e.clock.isNotBlank()) Text(e.clock, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
+        if (e.state == EventState.DONE) Text(Texts.get(R.string.match_done), style = MaterialTheme.typography.labelMedium, color = Ink.Soft, maxLines = 1)
+    }
+}
+
+/** Darker towards the bottom, from [from] of the height down to [to] dark: what is written there stays readable. */
+@Composable
+private fun Shade(from: Float, to: Float) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(from to Color(0x00050514), 1f to Color(0xFF050514).copy(alpha = to))))
+}
+
+private fun look(kind: SportKind): Brush = SportTile.look(kind).let { (a, b) -> Brush.linearGradient(listOf(colourOf(a), colourOf(b))) }
+
+/** "#rrggbb" as a colour. */
+private fun colourOf(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))

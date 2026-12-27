@@ -19,6 +19,7 @@ import nl.boschtv.tv.data.db.CollectionEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.TrendEntity
+import nl.boschtv.tv.data.sport.FightNight
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.time.LocalDate
@@ -505,7 +506,21 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val q = java.net.URLEncoder.encode(title, "UTF-8")
         val found = runCatching { results("search/movie?query=$q&language=$locale" + (year?.let { "&year=$it" } ?: "")) }.getOrNull()
             ?: return@withContext null
-        val o = found.firstOrNull { Titles.sameTitle(title, listOf(it.str("title"), it.str("original_title"))) } ?: return@withContext LiveArt.NONE
+        artOf(found.firstOrNull { Titles.sameTitle(title, listOf(it.str("title"), it.str("original_title"))) })
+    }
+
+    /** A fight night on TV, found on TMDB by the rules of [FightNight]: its official poster and picture. */
+    suspend fun fightOnTv(title: String, start: Long): LiveArt.Art? = withContext(Dispatchers.IO) {
+        if (token.isBlank()) return@withContext null
+        val ask = FightNight.ask(title, start) ?: return@withContext LiveArt.NONE
+        val q = java.net.URLEncoder.encode(ask.query, "UTF-8")
+        // The original titles: the rules read "vs" and the names, which a translation may change.
+        val found = runCatching { results("search/movie?query=$q&language=en-US" + (ask.year?.let { "&year=$it" } ?: "")) }.getOrNull()
+            ?: return@withContext null
+        artOf(found.getOrNull(FightNight.pick(title, start, found.map { it.str("title").orEmpty() to it.str("release_date") })))
+    }
+
+    private fun artOf(o: JsonObj?): LiveArt.Art = if (o == null) LiveArt.NONE else
         LiveArt.Art(
             poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl),
             backdrop = o.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w1280$it" },
@@ -513,7 +528,6 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             plot = o.str("overview")?.takeIf { it.isNotBlank() },
             libraryKey = null,
         )
-    }
 
     private fun item(path: String): JsonObj? {
         val req = Request.Builder().url("https://api.themoviedb.org/3/$path")

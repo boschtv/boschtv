@@ -12,6 +12,7 @@ import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import { COUNTRY, Category, FIRST_COUNTRY, type LiveChannel, type Snapshot } from '../data/LiveChannels'
 import { on } from '../data/LiveLibrary'
 import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
+import { FightNight } from '../data/sport/FightNight'
 import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { RaceBoard } from '../data/sport/RaceBoard'
@@ -67,6 +68,7 @@ import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
 import { DriverPhoto } from './Cameras'
+import { KindArt, SportArt, SportScore, sportOf } from './SportArt'
 import css from './LiveHome.module.css'
 
 /** One tile on the Live TV page: a channel, a programme, or a match with the channels that show it. */
@@ -519,7 +521,12 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       await sc.guard(show(built))
       // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
       const films: Airing[] = []
-      for (const r of built) if (r.posters) for (const it of r.items) if (it instanceof ProgrammeTile) films.push(it.a)
+      // And the official picture of a fight night the guide has none for.
+      for (const r of built)
+        for (const it of r.items) {
+          const a = airingOf(it)
+          if (a != null && ((r.posters && it instanceof ProgrammeTile) || (a.image == null && FightNight.isOne(a)))) films.push(a)
+        }
       await sc.guard(c.liveArt.fetch(films))
     },
     [catalogVersion, savedVersion, favorites, artVersion, tick],
@@ -971,7 +978,7 @@ function MatchBand(p: { m: LiveSport.Match }): JSX.Element {
   const e = p.m.event
   return (
     <div className={css.matchBand}>
-      {e.sport === Sport.SOCCER ? (
+      {e.teams ? (
         <>
           <Crest url={e.home?.logo} size={30} />
           <span className={'text-titleLarge ' + css.text + ' ' + css.oneLine}>{scoreLine(p.m)}</span>
@@ -1005,7 +1012,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
     : item instanceof ProgrammeTile ? (item.a.start <= now && item.a.stop > now ? item.ch?.family ?? null : null)
     : current?.family ?? null
   const showVideo = playing && itemFamily != null && itemFamily === current?.family && replay == null
-  const image = item instanceof ChannelTile ? item.now?.image ?? null : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image : null
+  const image = item instanceof ChannelTile ? item.now?.image ?? c.liveArt.fight(item.now) : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image ?? c.liveArt.fight(item.a) : null
   // Not before the channel has played: until then the surface holds the last frame of the one before.
   const video = playing && showVideo && !buffering && started
 
@@ -1184,7 +1191,7 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
             .toUpperCase()}
         </span>
       </div>
-      {e.sport === Sport.SOCCER && home != null && away != null ? (
+      {home != null && away != null ? (
         <>
           <div className={css.crestRow}>
             <Crest url={home.logo} size={56} />
@@ -1370,6 +1377,21 @@ function FilmPoster(p: { item: ProgrammeTile; focus: FocusProps; onFocus: () => 
   )
 }
 
+/** The programme a tile is about: on now on its channel, or its own. */
+function airingOf(item: LiveItem): Airing | null {
+  return item instanceof ChannelTile ? item.now ?? null : item instanceof ProgrammeTile ? item.a : null
+}
+
+/** Whose tile it is, small in the corner of its picture: the channel's logo, or its name. */
+function ChannelMark(p: { ch: LiveChannel }): JSX.Element {
+  const { logo, name } = p.ch
+  return (
+    <div className={css.logoPill}>
+      {logo != null && logo.trim() !== '' ? <Image src={logo} alt={name} scale="fit" className={css.logoSmall} /> : <span className={'text-labelLarge ' + css.text + ' ' + css.oneLine}>{name}</span>}
+    </div>
+  )
+}
+
 function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focus: FocusProps; onFocus: () => void; onClick: () => void; onLongClick: () => void }): JSX.Element {
   const { item } = p
   const c = useContainer()
@@ -1379,6 +1401,28 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
   const repeats = useContext(LocalRepeats)
   const tileRepeat = item instanceof ChannelTile || item instanceof ProgrammeTile ? repeatOfIn(repeats, item, null) : null
   const alertsOn = useFlow(c.alerts.on)
+  // Sport without a picture in the guide: the clubs or the drivers, or else the sport's own design.
+  const on = airingOf(item)
+  const bare = on != null && on.image == null ? on : null
+  const event = bare != null || (item instanceof ChannelTile && item.now == null) ? tileMatch?.event ?? tileRepeat?.event ?? null : null
+  const kind = useMemo(() => (event == null && bare != null ? sportOf(bare) : null), [bare, event])
+  // A fight night has an official picture of its own.
+  const artVersion = useFlow(c.liveArt.version)
+  const fight = useMemo(() => (event == null ? c.liveArt.fight(bare) : null), [bare, event, artVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+  const art =
+    event != null ? <SportArt event={event} />
+    : kind != null ? (
+      <>
+        <KindArt kind={kind} />
+        {/* Over the sport's own design, which stays when the picture does not come. */}
+        {fight != null ? (
+          <>
+            <GuideImage url={fight} wide width={640} className={css.fill} contentDescription={bare?.title} />
+            <div className={css.fill + ' ' + css.channelShade} />
+          </>
+        ) : null}
+      </>
+    ) : null
   let content: ReactNode = null
   if (item instanceof ChannelTile) {
     // What is on now, as the guide pictures it: the tile shows the programme, the channel is a
@@ -1392,9 +1436,12 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
           <>
             <GuideImage url={still} wide width={640} className={css.fill} contentDescription={item.now?.title} />
             <div className={css.fill + ' ' + css.channelShade} />
-            <div className={css.logoPill}>
-              {logo != null ? <Image src={logo} alt={item.ch.name} scale="fit" className={css.logoSmall} /> : <span className={'text-labelLarge ' + css.text + ' ' + css.oneLine}>{item.ch.name}</span>}
-            </div>
+            <ChannelMark ch={item.ch} />
+          </>
+        ) : art != null ? (
+          <>
+            {art}
+            <ChannelMark ch={item.ch} />
           </>
         ) : (
           <>
@@ -1416,7 +1463,7 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
           </span>
         ) : null}
         {item.now != null ? <Progress a={item.now} /> : null}
-        {tileMatch != null ? (
+        {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
             <MatchBand m={tileMatch} />
           </div>
@@ -1432,13 +1479,15 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
       <>
         {img != null ? (
           <GuideImage url={img} wide width={640} className={css.fill} contentDescription={a.title} />
+        ) : art != null ? (
+          art
         ) : logo != null ? (
           <Image src={logo} alt={a.channelName} scale="fit" className={css.logoMid} />
         ) : null}
         <div className={css.topStart}>{live ? <LiveBadge /> : item.missed ? <OverTag text={t('watch_back')} /> : <OverTag text={dayTime(a.start)} />}</div>
-        {img != null && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
+        {(img != null || art != null) && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
         {live ? <Progress a={a} /> : null}
-        {tileMatch != null ? (
+        {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
             <MatchBand m={tileMatch} />
           </div>
@@ -1462,20 +1511,8 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
     const bell = MatchAlerts.keysOf(item.m).some((k) => alertsOn.has(k))
     content = (
       <>
-        <div className={css.fill + ' ' + css.matchBg} />
-        <div className={css.matchCenter}>
-          {e.sport === Sport.SOCCER ? (
-            <>
-              <Crest url={e.home?.logo} size={48} />
-              <span className={'text-headlineMedium ' + css.text + ' ' + css.matchScore}>{scoreLine(item.m)}</span>
-              <Crest url={e.away?.logo} size={48} />
-            </>
-          ) : (
-            <span className="text-displaySmall" style={{ color: LiveRed }}>
-              F1
-            </span>
-          )}
-        </div>
+        <SportArt event={e} />
+        <SportScore m={item.m} clock={false} raised={false} />
         <div className={css.topStart + ' ' + css.tagRow}>
           {e.state === EventState.LIVE ? (
             <>

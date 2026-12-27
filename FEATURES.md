@@ -15,13 +15,13 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 <!-- progress:start -->
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Google TV | 317 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 299 | 6 | 12 | 98% |
-| Samsung Tizen | 0 | 296 | 9 | 12 | 97% |
-| VIDAA | 0 | 291 | 8 | 18 | 97% |
-| Desktop | 1 | 294 | 6 | 16 | 98% |
+| Google TV | 318 | 0 | 0 | 0 | 100% |
+| LG webOS | 0 | 300 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 297 | 9 | 12 | 97% |
+| VIDAA | 0 | 292 | 8 | 18 | 97% |
+| Desktop | 1 | 295 | 6 | 16 | 98% |
 
-317 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
+318 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
 <!-- progress:end -->
 
 ## Getting started
@@ -241,6 +241,7 @@ Programmes first: the page shows what is on, in rows, with a live picture on top
 | Wide tiles for channels and programmes, posters for films (NOW or day and time on top, guide picture when no poster, progress bar when on now), and tiles do not grow in focus | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#tiles-livehomekt) |
 | Channel tiles show what is on, a progress bar and a LIVE badge on the playing channel; programme tiles show the guide picture or logo, title, channel and episode | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#tiles-livehomekt) |
 | Match tiles show crests around the score, the best channel and "N channels"; other tiles for a match get a score band; pictures load sharp from the guide | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#tiles-livehomekt) [more](smarttv/docs/inventory/3-live-tv-page.md#sport-today-row-and-match-data-datasport) [more](smarttv/docs/inventory/3-live-tv-page.md#guide-pictures-guideimagekt) The match data is tested. Not compared with Android: the demo provider has no matches. |
+| Sport without a guide picture gets one: club crests in club colours with the live score (football, basketball, ice hockey, American football, rugby), the drivers for F1, official art for fight nights, else a design per sport | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#tiles-livehomekt) [more](smarttv/docs/inventory/3-live-tv-page.md#sport-today-row-and-match-data-datasport) Seen with real scores and real fight art on the demo channels. |
 | Focus starts on the first tile, rows scroll to a fixed spot in steady steps, and Up from the first row goes to the top bar (Back scrolls to the top first) | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#page-focus-and-keys-livehomekt) |
 | OK on a channel opens it full screen, on a programme or match it plays, replays or opens its page, and focus returns to the tile afterwards | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#page-focus-and-keys-livehomekt) |
 | Typing channel numbers (up to four digits) tunes the channel, and the Guide key plays the current channel full screen | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#page-focus-and-keys-livehomekt) [more](smarttv/docs/inventory/3-live-tv-page.md#channel-rules-copies-kinds-categories-numbers-reach-livechannelskt-channelcopieskt-channelkindkt-channelreachkt) Not every TV remote has a Guide key. |

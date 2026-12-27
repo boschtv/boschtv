@@ -75,6 +75,7 @@ import nl.boschtv.tv.data.LiveArt
 import nl.boschtv.tv.data.on
 import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ProgrammeEntity
+import nl.boschtv.tv.data.sport.FightNight
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.Sport
@@ -372,7 +373,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         rows = built; LiveRowsCache.rows = built
         if (waited && active) { delay(60); runCatching { first.requestFocus() } }
         // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
-        c.liveArt.fetch(built.filter { it.posters }.flatMap { r -> r.items.mapNotNull { (it as? ProgrammeTile)?.a } })
+        // And the official picture of a fight night the guide has none for.
+        c.liveArt.fetch(built.flatMap { r -> r.items.mapNotNull { val a = airingOf(it); a?.takeIf { _ -> (r.posters && it is ProgrammeTile) || (a.image == null && FightNight.isOne(a)) } } })
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -631,7 +633,7 @@ private fun MatchBand(m: LiveSport.Match, modifier: Modifier) {
     val e = m.event
     Row(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0A0A24)).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (e.sport == Sport.SOCCER) {
+        if (e.teams) {
             Crest(e.home?.logo, 30)
             Text(scoreLine(m), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1)
             Crest(e.away?.logo, 30)
@@ -659,8 +661,8 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
     }
     val showVideo = playing && itemFamily != null && itemFamily == s.current?.family && s.replay == null
     val image = when (item) {
-        is ChannelTile -> item.now?.image
-        is ProgrammeTile -> item.art?.backdrop ?: item.a.image
+        is ChannelTile -> item.now?.image ?: c.liveArt.fight(item.now)
+        is ProgrammeTile -> item.art?.backdrop ?: item.a.image ?: c.liveArt.fight(item.a)
         else -> null
     }
     Box(Modifier.fillMaxSize()) {
@@ -769,7 +771,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
         Text(listOfNotNull(e.clock?.takeIf { e.state == EventState.LIVE && it.isNotBlank() }, e.leagueName, if (m.unsure) Texts.get(R.string.channel_unsure) else m.best.channel.name).joinToString(" · ").uppercase(),
             style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    if (e.sport == Sport.SOCCER && e.home != null && e.away != null) {
+    if (e.home != null && e.away != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Crest(e.home.logo, 56)
             Text(scoreLine(m), style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 1)
@@ -777,7 +779,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
         }
         Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Who scored, once there are goals: looked up again when the score changes.
-        if (e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) {
+        if (e.sport == Sport.SOCCER && e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) {
             val c = rememberContainer()
             val goals by androidx.compose.runtime.produceState<List<nl.boschtv.tv.data.sport.Goal>>(emptyList(), e.id, e.home.score, e.away.score) {
                 value = c.sport.stats(m)?.goals.orEmpty()
@@ -896,9 +898,26 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
 @Composable
 private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
     val now = System.currentTimeMillis()
+    val tileMatch = matchOf(item)
+    val tileRepeat = if (item is ChannelTile || item is ProgrammeTile) repeatOf(item) else null
+    // Sport without a picture in the guide: the clubs or the drivers, or else the sport's own design.
+    val bare = airingOf(item)?.takeIf { it.image == null }
+    val event = if (bare != null || (item is ChannelTile && item.now == null)) tileMatch?.event ?: tileRepeat?.event else null
+    // A fight night has an official picture of its own.
+    val c = rememberContainer()
+    val artVersion by c.liveArt.version.collectAsState()
+    val fight = remember(bare, event, artVersion) { if (event == null) c.liveArt.fight(bare) else null }
+    val kind = remember(bare, event) { if (event == null) bare?.let(::sportOf) else null }
+    val art = event != null || kind != null
     Column(Modifier.width(WIDE_W)) {
         Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
             Box(Modifier.fillMaxSize()) {
+                if (event != null) SportArt(event) else if (kind != null) KindArt(kind)
+                // Over the sport's own design, which stays when the picture does not come.
+                if (fight != null) {
+                    GuideImage(fight, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = bare?.title)
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0xB3000000)))))
+                }
                 when (item) {
                     is ChannelTile -> {
                         // What is on now, as the guide pictures it: the tile shows the programme, the channel is a
@@ -908,12 +927,9 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         if (still != null) {
                             GuideImage(still, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = item.now.title)
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0xB3000000)))))
-                            Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 26.dp))
-                                else Text(item.ch.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
-                            }
-                        } else {
+                            ChannelMark(item.ch, Modifier.align(Alignment.TopStart).padding(8.dp))
+                        } else if (art) ChannelMark(item.ch, Modifier.align(Alignment.TopStart).padding(8.dp))
+                        else {
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
                             if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit,
                                 modifier = Modifier.align(Alignment.Center).size(160.dp, 84.dp))
@@ -922,13 +938,16 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
                         item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
-                        matchOf(item)?.let { MatchBand(it, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp)) }
+                        if (tileMatch != null) {
+                            if (event != null) SportScore(tileMatch, clock = true, raised = true)
+                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
+                        }
                     }
                     is ProgrammeTile -> {
                         val a = item.a
                         val img = a.image
                         if (img != null) GuideImage(img, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = a.title)
-                        else if (!a.logo.isNullOrBlank()) AsyncImage(a.logo, a.channelName, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp).alpha(0.8f))
+                        else if (!art && !a.logo.isNullOrBlank()) AsyncImage(a.logo, a.channelName, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp).alpha(0.8f))
                         val live = a.start <= now && a.stop > now
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             when {
@@ -937,9 +956,12 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                                 else -> OverTag(dayTime(a.start))
                             }
                         }
-                        if (img != null && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
+                        if ((img != null || art) && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
                         if (live) Progress(a, Modifier.align(Alignment.BottomStart))
-                        matchOf(item)?.let { MatchBand(it, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp)) }
+                        if (tileMatch != null) {
+                            if (event != null) SportScore(tileMatch, clock = true, raised = true)
+                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
+                        }
                     }
                     is ShortcutTile -> {
                         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
@@ -950,14 +972,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     }
                     is MatchTile -> {
                         val e = item.m.event
-                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF14354F), Color(0xFF1B1446)))))
-                        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (e.sport == Sport.SOCCER) {
-                                Crest(e.home?.logo, 48)
-                                Text(scoreLine(item.m), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
-                                Crest(e.away?.logo, 48)
-                            } else Text("F1", style = MaterialTheme.typography.displaySmall, color = LiveRed)
-                        }
+                        SportArt(e)
+                        SportScore(item.m, clock = false, raised = false)
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             if (e.state == EventState.LIVE) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 LiveBadge(); if (e.clock.isNotBlank()) nl.boschtv.tv.player.Tag(e.clock)
@@ -971,8 +987,6 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                 }
             }
         }
-        val tileMatch = matchOf(item)
-        val tileRepeat = if (item is ChannelTile || item is ProgrammeTile) repeatOf(item) else null
         val (title, line) = if (tileRepeat != null && tileMatch == null) {
             tileRepeat.event.title to listOf(tileRepeat.channel.name, Texts.get(R.string.repeat)).joinToString(" · ")
         } else if (tileMatch != null && tileMatch.event.home != null) {
@@ -988,6 +1002,18 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         if (!line.isNullOrBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The programme a tile is about: on now on its channel, or its own. */
+private fun airingOf(item: LiveItem): Airing? = when (item) { is ChannelTile -> item.now; is ProgrammeTile -> item.a; else -> null }
+
+/** Whose tile it is, small in the corner of its picture: the channel's logo, or its name. */
+@Composable
+private fun ChannelMark(ch: LiveChannel, modifier: Modifier) {
+    Row(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, ch.name, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 26.dp))
+        else Text(ch.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
     }
 }
 

@@ -91,7 +91,7 @@ const present = (list: Array<Hsl | null>): Hsl[] => list.filter((it): it is Hsl 
 
 /**
  * How a sport tile looks when the guide has no picture for it: the two clubs in their own colours, or the
- * sport's own design. Pure rules, the same in both apps; the drawing is in LiveHome.
+ * sport's own design. Pure rules, the same in both apps; the drawing is in SportArt.
  */
 export const SportTile = {
   /** Which sport a programme says it is, by its categories and else by its title; null when it doesn't say. */

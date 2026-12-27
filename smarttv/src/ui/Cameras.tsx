@@ -247,7 +247,7 @@ export function DriverPhoto(p: { url: string | null; className: string }): JSX.E
 }
 
 /** The outline of a circuit, as one thin line. [width] and [height] in dp, [line] too. */
-export function CircuitLine(p: { circuit: Circuit; width: number; height: number; line?: number; className?: string }): JSX.Element {
+export function CircuitLine(p: { circuit: Circuit; width: number; height: number; line?: number; colour?: string; className?: string }): JSX.Element {
   const line = p.line ?? 1.75
   const { circuit } = p
   const scale = Math.min((p.width - line) / circuit.width, (p.height - line) / circuit.height)
@@ -258,7 +258,7 @@ export function CircuitLine(p: { circuit: Circuit; width: number; height: number
       <polygon
         points={circuit.points.map(([x, y]) => `${(left + x * scale).toFixed(2)},${(top + y * scale).toFixed(2)}`).join(' ')}
         fill="none"
-        stroke="var(--ink-soft)"
+        stroke={p.colour ?? 'var(--ink-soft)'}
         strokeWidth={line}
         strokeLinecap="round"
         strokeLinejoin="round"
