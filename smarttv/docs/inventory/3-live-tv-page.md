@@ -402,3 +402,23 @@ What the page asks of the video engine for the in-page preview:
 - Row rebuild throttle = at least 5 min (LiveHome.kt:327).
 - Free guide refresh = 6 h; provider guide = 12 h (App.kt:149-160); provider guide window = 1 h ago to 36 h ahead; free guide = 1 h ago to 4 days ahead; archive keeps up to 7 days back.
 - Row limits: continue 15, on now 40, later all, shows 4-day lookahead 60 titles, missed 30, films 30, tonight 40, per-kind rows 30, popular 16, channel categories 60; every list row needs 3 tiles (films tonight needs 2) except Continue, Favorites, Watch later, Your shows, Popular, categories which show with 1+.
+
+## One tile per event: tournaments, fight nights and race weekends
+
+- `data/sport/Tournament.kt`: one model for darts, tennis and fights: sessions, bouts, sides, the best averages. `Darts.kt` reads the World Darts Championship from Wikipedia (credit in the panel), `Espn.kt` tennis and UFC. Free sources, so a few minutes behind.
+- `FightNight.nights`: a boxing or kickboxing night only the guide knows is made of the channels that name the same two fighters. At least two channels at the same time, or a pay-per-view channel, and one of them has to say it is a fight. Such a night has channels and a time, and no results switch.
+- `EventChannels.kt`: pay-per-view channels carry the event in their own name, with a date. That name is read as a programme; on screen only the channel's own part stays ("PPV EVENT 2").
+- `ui/TournamentPanel.kt`: opens from the tile (with the channels on top) and from the button in the player's bar (without). Results start hidden every time.
+- `ui/WeekendPanel.kt`: a Grand Prix: channels, cameras, earlier sessions with catch-up, standings.
+
+## Line-ups
+
+- `data/sport/Formation.kt` puts the eleven on the pitch by the formation the scoreboard gives; without a formation there is a list. `ui/LineUps.kt` draws it in the match panel. Goals and cards are left off while scores are hidden.
+
+## Your clubs and drivers
+
+- `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. Alerts are off until you switch them on for that club.
+
+## Hidden scores
+
+- `data/sport/Scores.kt` and the switch in Settings > Sport. With it on, scores, goalscorers, the podium and goal alerts stay away; the menu of a match shows its score for that match only.

@@ -15,13 +15,13 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 <!-- progress:start -->
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Google TV | 318 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 300 | 6 | 12 | 98% |
-| Samsung Tizen | 0 | 297 | 9 | 12 | 97% |
-| VIDAA | 0 | 292 | 8 | 18 | 97% |
-| Desktop | 1 | 295 | 6 | 16 | 98% |
+| Google TV | 326 | 0 | 0 | 0 | 100% |
+| LG webOS | 0 | 308 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 305 | 9 | 12 | 97% |
+| VIDAA | 0 | 300 | 8 | 18 | 97% |
+| Desktop | 1 | 303 | 6 | 16 | 98% |
 
-318 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
+326 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
 <!-- progress:end -->
 
 ## Getting started
@@ -295,6 +295,12 @@ Sport today: matches and races on your channels, alerts, the match panel, and go
 | Alerts are not delivered while the app is closed | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#match-alerts-matchalertskt-alertskt) Same on every platform: a web app cannot work while closed |
 | A match panel in the live player shows LIVE, league, channel, crests, score, goals, "Watch again" and "Match stats", refreshing every 30 seconds | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#match-panel-matchstatskt) Built and tested (bench and browser test); not compared with Android: the demo provider has no matches. |
 | A Moments panel lists goals and cards of today's matches, with the current match first, and saved moments are offered at the break | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#moments-and-replays-momentskt-replayskt-clipfetchkt-clipactivitykt) Built and tested (bench and browser test); not compared with Android: the demo provider has no matches. |
+| A darts or tennis tournament is one tile: every channel, who plays now and next, the results round by round and the darts averages, in one panel; results stay hidden until you ask for them | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#one-tile-per-event-tournaments-fight-nights-and-race-weekends) |
+| A fight night is one tile with its pay-per-view channels inside, and the fight card with records for UFC; event channels are read by the event in their name | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#one-tile-per-event-tournaments-fight-nights-and-race-weekends) |
+| A Grand Prix weekend is one tile: the session that is on, the cameras, the earlier sessions to watch again and the standings | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#one-tile-per-event-tournaments-fight-nights-and-race-weekends) |
+| Line-ups on a pitch in the match panel: formation, shirt numbers, goals, cards and substitutions, the bench below | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#line-ups) |
+| Follow clubs and Formula 1 drivers per profile: their matches come first in Sport today; alerts for each only when you switch them on | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#your-clubs-and-drivers) |
+| "Hide scores" keeps every score out of tiles, the big picture, panels and alerts until you choose to see it | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#hidden-scores) |
 | A clip plays in a small window or full screen with a REPLAY badge, cut from catch-up around the moment, trying each copy, with simple keys | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#moments-and-replays-momentskt-replayskt-clipfetchkt-clipactivitykt) The full-screen clip is tested; the small window is part of the live player (ClipWindow in LiveActivity.tsx) and was not seen on Android. |
 | The live stream pauses while a clip downloads on a one-stream line, a failed clip says so for six seconds, and a moment is found again if the minute changed | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/3-live-tv-page.md#moments-and-replays-momentskt-replayskt-clipfetchkt-clipactivitykt) |
 
@@ -424,6 +430,8 @@ Which rows appear on Home, Movies and Series, in what order, and how "for you" i
 | My List, "New and popular on <service>", "Recently added movies" and "New series" rows | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) [more](smarttv/docs/inventory/6-catalog-rules.md#what-counts-as-new) |
 | Seasonal rows (Sinterklaas, Christmas, New Year) and the "Choose your streaming service" row | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) [more](smarttv/docs/inventory/6-catalog-rules.md#kids-rules) [more](smarttv/docs/inventory/6-catalog-rules.md#genres-services-and-flags) |
 | "Now in cinemas", "Popular right now", "The best of this year" and up to five streaming-service rows | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) |
+| Film series have a row of their own: one tile per series (all films of it inside, in order of release), whether you started it or not | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#film-series-and-the-episode-calendar) |
+| "New episodes of your series" says when the next episode comes out and whether it is here yet, and opens the episode calendar, a page by day | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#film-series-and-the-episode-calendar) |
 | Genre rows in the order of this profile's taste with a mix row after every third, then Watch again, Critically acclaimed and Sport | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) |
 | A repeated row is dropped, category rows show watched titles while recommendation rows do not, personal rows keep the best ranked, and an empty page says "Nothing yet" | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) [more](smarttv/docs/inventory/6-catalog-rules.md#recommendations-signals-and-weights) |
 | The Genres tab filters by kind, genre, service, flags, language, year and rating, sorts with your language first, and leaves out Sport and Kids unless asked | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#home-movies-and-series-rows-in-the-order-they-appear) [more](smarttv/docs/inventory/1-shell-home-browse.md#browse-grids-genres-tab-my-list-see-all-actor-page---browsekt) [more](smarttv/docs/inventory/6-catalog-rules.md#rankings-and-sorting) |
