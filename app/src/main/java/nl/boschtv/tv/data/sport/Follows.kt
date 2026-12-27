@@ -16,7 +16,7 @@ import nl.boschtv.tv.data.Profiles
 data class Follow(val profile: Long, val key: String, val name: String, val logo: String? = null, val alerts: Boolean = false)
 
 /**
- * The clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
+ * The sports, clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
  * match of theirs tells you about its goals without switching it on match by match.
  */
 class Follows(private val prefs: Prefs, private val profiles: Profiles, private val scope: CoroutineScope) {
@@ -58,11 +58,32 @@ class Follows(private val prefs: Prefs, private val profiles: Profiles, private 
         fun concerns(e: SportEvent, follows: List<Follow>): Boolean =
             if (e.f1 != null) follows.any { it.key.startsWith("DRIVER:") } else clubs(e).any { (k, _) -> follows.any { it.key == k } }
 
-        /** Followed ones first, until they are over; the rest keeps its order. */
+        private const val SPORT = "SPORT:"
+        fun sportKey(kind: SportKind): String = SPORT + kind.name
+
+        /** Whether [f] is a whole sport, not a club or driver. */
+        fun isSport(f: Follow): Boolean = f.key.startsWith(SPORT)
+
+        /** The sports chosen; empty when none are, and then all count the same. */
+        fun sports(follows: List<Follow>): Set<SportKind> = SportKind.entries.filterTo(HashSet()) { k -> follows.any { it.key == sportKey(k) } }
+
+        /**
+         * Followed clubs and drivers first, until they are over; the rest keeps its order. With sports chosen those
+         * come next, then the other sports, and what is over last.
+         */
         fun <T> first(list: List<T>, follows: List<Follow>, event: (T) -> SportEvent): List<T> {
             if (follows.isEmpty()) return list
-            val (mine, rest) = list.partition { event(it).state != EventState.DONE && concerns(event(it), follows) }
-            return mine + rest
+            val chosen = sports(follows)
+            return list.sortedBy {
+                val e = event(it)
+                when {
+                    e.state != EventState.DONE && concerns(e, follows) -> 0
+                    chosen.isEmpty() -> 1
+                    e.state == EventState.DONE -> 3
+                    SportTile.kindOf(e) in chosen -> 1
+                    else -> 2
+                }
+            }
         }
 
         private fun line(f: Follow) = listOf("${f.profile}", f.key, if (f.alerts) "1" else "0", f.logo.orEmpty(), f.name).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }

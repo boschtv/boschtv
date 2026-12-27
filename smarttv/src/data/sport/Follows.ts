@@ -1,4 +1,4 @@
-import { partition } from '../../kit/collections'
+import { sortedBy } from '../../kit/collections'
 import { combineFlows, MutableStateFlow, type StateFlow } from '../../kit/flow'
 import { Mutex } from '../../kit/scope'
 import { isBlank, lines as linesOf, toLongOrNull } from '../../kit/strings'
@@ -6,6 +6,9 @@ import type { Prefs } from '../Prefs'
 import type { Profiles } from '../Profiles'
 import { EventState, Leagues, SportKind, type SportEvent, type Team } from './Model'
 import { Names } from './Names'
+import { SportTile } from './SportTile'
+
+const SPORT = 'SPORT:'
 
 /** A club or driver someone follows ([profile]). [alerts]: also told about the matches; off until switched on. */
 export interface Follow {
@@ -29,7 +32,7 @@ function line(f: Follow): string {
 }
 
 /**
- * The clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
+ * The sports, clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
  * match of theirs tells you about its goals without switching it on match by match.
  */
 export class Follows {
@@ -89,11 +92,34 @@ export class Follows {
     return Follows.clubs(e).some(([k]) => follows.some((it) => it.key === k))
   }
 
-  /** Followed ones first, until they are over; the rest keeps its order. */
+  static sportKey(kind: SportKind): string {
+    return SPORT + kind.name
+  }
+
+  /** Whether [f] is a whole sport, not a club or driver. */
+  static isSport(f: Follow): boolean {
+    return f.key.indexOf(SPORT) === 0
+  }
+
+  /** The sports chosen; empty when none are, and then all count the same. */
+  static sports(follows: Follow[]): Set<SportKind> {
+    return new Set(SportKind.entries.filter((k) => follows.some((it) => it.key === Follows.sportKey(k))))
+  }
+
+  /**
+   * Followed clubs and drivers first, until they are over; the rest keeps its order. With sports chosen those
+   * come next, then the other sports, and what is over last.
+   */
   static first<T>(list: T[], follows: Follow[], event: (item: T) => SportEvent): T[] {
     if (follows.length === 0) return list
-    const [mine, rest] = partition(list, (it) => event(it).state !== EventState.DONE && Follows.concerns(event(it), follows))
-    return mine.concat(rest)
+    const chosen = Follows.sports(follows)
+    return sortedBy(list, (it) => {
+      const e = event(it)
+      if (e.state !== EventState.DONE && Follows.concerns(e, follows)) return 0
+      if (chosen.size === 0) return 1
+      if (e.state === EventState.DONE) return 3
+      return chosen.has(SportTile.kindOfEvent(e)) ? 1 : 2
+    })
   }
 
   static lines(list: Follow[]): string {

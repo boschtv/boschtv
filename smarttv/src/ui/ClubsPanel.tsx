@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Follow } from '../data/sport/Follows'
 import { Follows } from '../data/sport/Follows'
-import { Leagues, type League } from '../data/sport/Model'
+import { Leagues, SportKind, type League } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { useConst, useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
@@ -17,8 +17,8 @@ import { signOf } from './SportArt'
 import { t } from './Texts'
 import css from './ClubsPanel.module.css'
 
-/** Where the panel is: what you follow, one of those, or a competition to choose from. */
-type ClubsPage = { page: 'mine' } | { page: 'one'; key: string } | { page: 'of'; league: League }
+/** Where the panel is: what you follow, the sports, one of those, or a competition to choose from. */
+type ClubsPage = { page: 'mine' } | { page: 'sports' } | { page: 'one'; key: string } | { page: 'of'; league: League }
 
 /** One to choose: a club, or a driver. */
 interface Choice {
@@ -28,8 +28,8 @@ interface Choice {
 }
 
 /**
- * Your clubs and drivers. What you follow stands on top, each with its own switch for alerts (off until you put it
- * on); below it the competitions, to pick a club from.
+ * Your sports, clubs and drivers. The sports you want to see first are one line on top; then who you follow, each
+ * with its own switch for alerts (off until you put it on); below it the competitions, to pick a club from.
  */
 export function ClubsPanel(p: { onDone: () => void }): JSX.Element {
   const c = useContainer()
@@ -46,13 +46,15 @@ export function ClubsPanel(p: { onDone: () => void }): JSX.Element {
     <PanelOver onDone={() => (page.page === 'mine' ? p.onDone() : setPage({ page: 'mine' }))}>
       {page.page === 'mine' ? (
         <Mine
-          mine={mine}
+          follows={mine}
           from={from}
           onPage={(key, to) => {
             setFrom(key)
             setPage(to)
           }}
         />
+      ) : page.page === 'sports' ? (
+        <Sports follows={mine} />
       ) : page.page === 'of' ? (
         <Pick key={page.league.code} league={page.league} mine={mine} />
       ) : followed !== undefined ? (
@@ -87,10 +89,13 @@ function Panel(p: { items: Item[]; state?: LazyListState; testId: string }): JSX
   )
 }
 
-function Mine(p: { mine: Follow[]; from: string | null; onPage: (key: string, to: ClubsPage) => void }): JSX.Element {
-  const { mine, from } = p
+function Mine(p: { follows: Follow[]; from: string | null; onPage: (key: string, to: ClubsPage) => void }): JSX.Element {
+  const { follows, from } = p
+  const mine = follows.filter((it) => !Follows.isSport(it))
+  const chosen = Follows.sports(follows)
+  const sports = SPORTS.filter((it) => chosen.has(it)).map((it) => t(nameOf(it)))
   const first = useFocusRequester()
-  const keys = mine.map((it) => it.key).concat(Leagues.toFollow.map((it) => it.code))
+  const keys = [SPORTS_LINE].concat(mine.map((it) => it.key)).concat(Leagues.toFollow.map((it) => it.code))
   const start = from !== null && keys.indexOf(from) >= 0 ? from : keys[0]
   const list = useConst(() => new LazyListState())
   useLaunched(async (s) => {
@@ -104,6 +109,21 @@ function Mine(p: { mine: Follow[]; from: string | null; onPage: (key: string, to
     { key: 'title', size: 36, node: <div className="text-headlineMedium" style={{ color: 'var(--ink-text)' }}>{t('clubs')}</div> },
     { key: 'detail', size: 28, node: <div className={'text-bodyMedium lines ' + css.detail}>{t('clubs_detail')}</div> },
   ]
+  items.push({
+    key: SPORTS_LINE,
+    size: 42,
+    node: (
+      <ChoiceRow
+        text={t('clubs_sports')}
+        selected={false}
+        onClick={() => p.onPage(SPORTS_LINE, { page: 'sports' })}
+        focus={start === SPORTS_LINE ? { requester: first } : undefined}
+        icon="SportFootball"
+        opens
+        value={sports.length === 0 ? t('clubs_sports_all') : sports.length <= 2 ? sports.join(', ') : String(sports.length)}
+      />
+    ),
+  })
   for (const f of mine) {
     items.push({
       key: f.key,
@@ -139,6 +159,63 @@ function Mine(p: { mine: Follow[]; from: string | null; onPage: (key: string, to
     })
   }
   return <Panel items={items} state={list} testId="clubs-panel" />
+}
+
+/** The sports to put first; none chosen is all of them alike. */
+function Sports(p: { follows: Follow[] }): JSX.Element {
+  const c = useContainer()
+  const first = useFocusRequester()
+  const chosen = Follows.sports(p.follows)
+  useLaunched(async (s) => {
+    await s.delay(80)
+    first.requestFocus()
+  }, [])
+  const items: Item[] = [
+    { key: 'title', size: 36, node: <div className="text-headlineMedium" style={{ color: 'var(--ink-text)' }}>{t('clubs_sports')}</div> },
+    { key: 'detail', size: 28, node: <div className={'text-bodyMedium lines ' + css.detail}>{t('clubs_sports_detail')}</div> },
+  ]
+  SPORTS.forEach((k, i) => {
+    items.push({
+      key: k.name,
+      size: 42,
+      node: (
+        <ChoiceRow
+          text={t(nameOf(k))}
+          selected={chosen.has(k)}
+          onClick={() => void c.follows.toggle(Follows.sportKey(k), k.name, null)}
+          focus={i === 0 ? { requester: first } : undefined}
+          icon={signOf(k)}
+        />
+      ),
+    })
+  })
+  return <Panel items={items} testId="clubs-panel" />
+}
+
+const SPORTS_LINE = 'sports'
+
+/** The sports to choose from, the most watched first. */
+const SPORTS = SportKind.entries.filter((it) => it !== SportKind.OTHER)
+
+function nameOf(k: SportKind): Parameters<typeof t>[0] {
+  switch (k) {
+    case SportKind.FOOTBALL: return 'sport_football'
+    case SportKind.MOTORSPORT: return 'sport_motorsport'
+    case SportKind.TENNIS: return 'sport_tennis'
+    case SportKind.DARTS: return 'sport_darts'
+    case SportKind.SNOOKER: return 'sport_snooker'
+    case SportKind.CYCLING: return 'sport_cycling'
+    case SportKind.GOLF: return 'sport_golf'
+    case SportKind.BASKETBALL: return 'sport_basketball'
+    case SportKind.ICE_HOCKEY: return 'sport_ice_hockey'
+    case SportKind.HOCKEY: return 'sport_hockey'
+    case SportKind.RUGBY: return 'sport_rugby'
+    case SportKind.AMERICAN_FOOTBALL: return 'sport_american_football'
+    case SportKind.FIGHTING: return 'sport_fighting'
+    case SportKind.WINTER: return 'sport_winter'
+    case SportKind.ATHLETICS: return 'sport_athletics'
+    default: return 'live_sport'
+  }
 }
 
 function One(p: { f: Follow; onGone: () => void }): JSX.Element {

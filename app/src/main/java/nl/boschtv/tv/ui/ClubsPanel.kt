@@ -27,10 +27,12 @@ import nl.boschtv.tv.data.sport.Follow
 import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.League
 import nl.boschtv.tv.data.sport.Leagues
+import nl.boschtv.tv.data.sport.SportKind
 
-/** Where the panel is: what you follow, one of those, or a competition to choose from. */
+/** Where the panel is: what you follow, the sports, one of those, or a competition to choose from. */
 private sealed interface ClubsPage {
     data object Mine : ClubsPage
+    data object Sports : ClubsPage
     data class One(val key: String) : ClubsPage
     data class Of(val league: League) : ClubsPage
 }
@@ -39,8 +41,8 @@ private sealed interface ClubsPage {
 private data class Choice(val key: String, val name: String, val logo: String?)
 
 /**
- * Your clubs and drivers. What you follow stands on top, each with its own switch for alerts (off until you put it
- * on); below it the competitions, to pick a club from.
+ * Your sports, clubs and drivers. The sports you want to see first are one line on top; then who you follow, each
+ * with its own switch for alerts (off until you put it on); below it the competitions, to pick a club from.
  */
 @Composable
 fun ClubsPanel(onDone: () -> Unit) {
@@ -51,6 +53,7 @@ fun ClubsPanel(onDone: () -> Unit) {
     var from by remember { mutableStateOf<String?>(null) }
     PanelOver({ if (page == ClubsPage.Mine) onDone() else page = ClubsPage.Mine }) {
         when (val p = page) {
+            ClubsPage.Sports -> Sports(mine)
             ClubsPage.Mine -> Mine(mine, from) { key, to -> from = key; page = to }
             is ClubsPage.One -> mine.firstOrNull { it.key == p.key }?.let { One(it) { page = ClubsPage.Mine } } ?: LaunchedEffect(Unit) { page = ClubsPage.Mine }
             is ClubsPage.Of -> Pick(p.league, mine)
@@ -59,9 +62,11 @@ fun ClubsPanel(onDone: () -> Unit) {
 }
 
 @Composable
-private fun Mine(mine: List<Follow>, from: String?, onPage: (String, ClubsPage) -> Unit) {
+private fun Mine(follows: List<Follow>, from: String?, onPage: (String, ClubsPage) -> Unit) {
+    val mine = follows.filterNot(Follows::isSport)
+    val sports = SPORTS.filter { it in Follows.sports(follows) }.map { stringResource(nameOf(it)) }
     val first = remember { FocusRequester() }
-    val keys = mine.map { it.key } + Leagues.toFollow.map { it.code }
+    val keys = listOf(SPORTS_LINE) + mine.map { it.key } + Leagues.toFollow.map { it.code }
     val start = from?.takeIf { it in keys } ?: keys.first()
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(Unit) {
@@ -73,6 +78,10 @@ private fun Mine(mine: List<Follow>, from: String?, onPage: (String, ClubsPage) 
     LazyColumn(Modifier.floatingPanel(440.dp), state = list, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item { Text(stringResource(R.string.clubs), style = MaterialTheme.typography.headlineMedium, color = Ink.Text) }
         item { Text(stringResource(R.string.clubs_detail), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 8.dp)) }
+        item(key = SPORTS_LINE) {
+            ChoiceRow(stringResource(R.string.clubs_sports), false, { onPage(SPORTS_LINE, ClubsPage.Sports) }, if (start == SPORTS_LINE) Modifier.focusRequester(first) else Modifier, icon = Sym.SportFootball.vector(), opens = true,
+                value = when (sports.size) { 0 -> stringResource(R.string.clubs_sports_all); 1, 2 -> sports.joinToString(", "); else -> "${sports.size}" })
+        }
         for (f in mine) item(key = f.key) {
             ChoiceRow(f.name, false, { onPage(f.key, ClubsPage.One(f.key)) }, if (f.key == start) Modifier.focusRequester(first) else Modifier, leading = { Face(f.key, f.name, f.logo) }, opens = true,
                 value = if (f.alerts) stringResource(R.string.clubs_alerts_on) else null)
@@ -82,6 +91,49 @@ private fun Mine(mine: List<Follow>, from: String?, onPage: (String, ClubsPage) 
             ChoiceRow(l.name, false, { onPage(l.code, ClubsPage.Of(l)) }, if (l.code == start) Modifier.focusRequester(first) else Modifier, icon = signOf(l.kind).vector(), opens = true)
         }
     }
+}
+
+/** The sports to put first; none chosen is all of them alike. */
+@Composable
+private fun Sports(follows: List<Follow>) {
+    val c = rememberContainer()
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    val chosen = Follows.sports(follows)
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+    LazyColumn(Modifier.floatingPanel(440.dp), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        item { Text(stringResource(R.string.clubs_sports), style = MaterialTheme.typography.headlineMedium, color = Ink.Text) }
+        item { Text(stringResource(R.string.clubs_sports_detail), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 8.dp)) }
+        SPORTS.forEachIndexed { i, k ->
+            item(key = k.name) {
+                ChoiceRow(stringResource(nameOf(k)), k in chosen, { scope.launch { c.follows.toggle(Follows.sportKey(k), k.name, null) } }, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = signOf(k).vector())
+            }
+        }
+    }
+}
+
+private const val SPORTS_LINE = "sports"
+
+/** The sports to choose from, the most watched first. */
+private val SPORTS = SportKind.entries - SportKind.OTHER
+
+private fun nameOf(k: SportKind): Int = when (k) {
+    SportKind.FOOTBALL -> R.string.sport_football
+    SportKind.MOTORSPORT -> R.string.sport_motorsport
+    SportKind.TENNIS -> R.string.sport_tennis
+    SportKind.DARTS -> R.string.sport_darts
+    SportKind.SNOOKER -> R.string.sport_snooker
+    SportKind.CYCLING -> R.string.sport_cycling
+    SportKind.GOLF -> R.string.sport_golf
+    SportKind.BASKETBALL -> R.string.sport_basketball
+    SportKind.ICE_HOCKEY -> R.string.sport_ice_hockey
+    SportKind.HOCKEY -> R.string.sport_hockey
+    SportKind.RUGBY -> R.string.sport_rugby
+    SportKind.AMERICAN_FOOTBALL -> R.string.sport_american_football
+    SportKind.FIGHTING -> R.string.sport_fighting
+    SportKind.WINTER -> R.string.sport_winter
+    SportKind.ATHLETICS -> R.string.sport_athletics
+    SportKind.OTHER -> R.string.live_sport
 }
 
 @Composable

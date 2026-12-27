@@ -77,8 +77,10 @@ import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.data.sport.FightNight
 import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.Sport
+import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
 import nl.boschtv.tv.player.Playback
@@ -132,6 +134,14 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
     val mainChannels = snap.main
     val onTv = mainChannels.mapNotNull { ch -> onNow[ch.family]?.takeIf { !GuideGenre.any(it.genres, clean) }?.let { ProgrammeTile(it, ch) } }
     if (onTv.size >= 3) rows += LiveRowData("now/tv", Texts.get(R.string.now_on_tv), onTv.take(40))
+
+    // Sport on now (the matches are in their own row above), and what else is on, by kind, in channel order.
+    val nowList = onNow.values.filter { !GuideGenre.any(it.genres, clean) }.sortedBy { chOf(it)?.number ?: 9999 }
+    fun nowRow(id: String, title: Int, mask: Long) {
+        val list = nowList.filter { GuideGenre.any(it.genres, mask) && !GuideGenre.any(it.genres, GuideGenre.FILM) }.take(if (id == "now/sport") 90 else 30)
+        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
+    }
+    nowRow("now/sport", R.string.now_sport, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT)
 
     val favs = snap.all.filter { it.family in favorites }
     if (favs.isNotEmpty()) rows += LiveRowData("favorites", Texts.get(R.string.favorites), favs.map(::tile))
@@ -227,13 +237,6 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
         if (shows.size >= 3) rows += LiveRowData("tonight/shows", Texts.get(R.string.shows_tonight), shows.take(40).map { prog(it) })
     }
 
-    // Sport on now (the matches are in their own row above), and what else is on, by kind.
-    val nowList = onNow.values.filter { !GuideGenre.any(it.genres, clean) }
-    fun nowRow(id: String, title: Int, mask: Long) {
-        val list = nowList.filter { GuideGenre.any(it.genres, mask) && !GuideGenre.any(it.genres, GuideGenre.FILM) }.take(30)
-        if (list.size >= 3) rows += LiveRowData(id, Texts.get(title), list.map { prog(it) })
-    }
-    nowRow("now/sport", R.string.now_sport, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT)
     nowRow("now/news", R.string.now_news, GuideGenre.NEWS)
     // From now to the end of tomorrow, in time order, each title once.
     suspend fun ahead(id: String, title: Int, mask: Long, without: Long, to: Long = tomorrowOver) {
@@ -251,20 +254,20 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
     run {
         val from = at(today.plusDays(1), 6)
         val list = dao.airings(from, tomorrowOver, GuideGenre.SPORT or GuideGenre.FOOTBALL or GuideGenre.MOTORSPORT, clean or GuideGenre.NEWS, 300)
-            .filter { it.start >= from }.distinctBy { it.title.lowercase() }.take(30)
+            .filter { it.start >= from }.distinctBy { it.title.lowercase() }.take(90)
         if (list.size >= 3) rows += LiveRowData("tomorrow/sport", Texts.get(R.string.tomorrow_sport), list.map { prog(it) })
     }
     rows.sortedBy { rowRank(it.id) }
 }
 
 /**
- * The order of the rows: what is on, then the channels themselves (your favourites, your countries'
+ * The order of the rows: what is on (sport first, right under the matches of today), then the channels themselves (your favourites, your countries'
  * channels), what you follow, the evening's programmes, films in between, then the film genres and
  * the rest. Rows not named here keep their place after these, in the order they were made.
  */
 internal val ROW_ORDER = listOf(
-    "continue", "now/tv", "favorites", "g/country", "later", "shows", "missed", "popular", "tonight/tv", "films/now", "tonight/shows", "tv/series", "films/tonight",
-    "now/sport", "tv/entertainment", "tv/reality", "tv/docs", "now/news", "films/genre", "tv/kids", "tv/music", "tomorrow/sport",
+    "continue", "now/sport", "now/tv", "favorites", "g/country", "later", "shows", "missed", "popular", "tonight/tv", "films/now", "tonight/shows", "tv/series", "films/tonight",
+    "tv/entertainment", "tv/reality", "tv/docs", "now/news", "films/genre", "tv/kids", "tv/music", "tomorrow/sport",
 )
 
 internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(when {
@@ -273,6 +276,14 @@ internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(when {
     else -> id
 })
     .let { if (it < 0) ROW_ORDER.size else it }
+
+/**
+ * A row of sport programmes without the matches: those have their own tile in Today's sport, once each, with all
+ * their channels. The sports you chose come first.
+ */
+internal fun sportRow(items: List<LiveItem>, matches: List<LiveSport.Match>, chosen: Set<SportKind>): List<LiveItem> =
+    items.filterIsInstance<ProgrammeTile>().filter { matchOn(matches, it.ch?.family, it.a.start, it.a.stop) == null }
+        .sortedBy { if (chosen.isEmpty() || sportOf(it.a) in chosen) 0 else 1 }.take(30)
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. */
 private object LiveRowsCache { var rows: List<LiveRowData>? = null; var sport: List<LiveSport.Match> = emptyList(); var repeats: List<LiveSport.Repeat> = emptyList() }
@@ -296,7 +307,11 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var sport by remember { mutableStateOf(LiveRowsCache.sport) }
     var repeats by remember { mutableStateOf(LiveRowsCache.repeats) }
     // Made again only when the rows or today's sport change: new row objects would redraw every row.
-    val list = remember(rows, sport) { rows.orEmpty().toMutableList().apply {
+    val follows by c.follows.mine.collectAsState()
+    val chosen = remember(follows) { Follows.sports(follows) }
+    val list = remember(rows, sport, chosen) { rows.orEmpty().mapNotNull { r ->
+        if (r.id != "now/sport" && r.id != "tomorrow/sport") r else sportRow(r.items, sport, chosen).takeIf { it.isNotEmpty() }?.let { r.copy(items = it) }
+    }.toMutableList().apply {
         // Today's sport goes right under Continue watching, when there is any.
         sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
         // The whole guide and every channel, near the top: the rows only show a selection.
@@ -633,12 +648,12 @@ private fun repeatOf(item: LiveItem?): LiveSport.Repeat? {
 
 /**
  * The match a channel shows from [start] to [stop]: the guide calls it "UEFA Matchday" or "Live voetbal",
- * ESPN knows the teams and the score. A programme that ends up to half an hour before kick-off is its
- * build-up, and counts too.
+ * ESPN knows the teams and the score. Only a programme the match is in: what ends before it is another one
+ * (darts until 17:25, football from 17:25).
  */
 internal fun matchOn(matches: List<LiveSport.Match>, family: String?, start: Long, stop: Long): LiveSport.Match? =
     if (family == null) null else matches.firstOrNull { m ->
-        m.versions.any { v -> v.channel.family == family && v.start - 30 * 60_000L < stop && v.stop > start }
+        m.versions.any { v -> v.channel.family == family && v.start < stop && v.stop > start }
     }
 
 /** The match behind a tile, if any: a channel's for what is on now, a programme's for its own times. */

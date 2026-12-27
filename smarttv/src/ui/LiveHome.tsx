@@ -19,7 +19,7 @@ import { Follows } from '../data/sport/Follows'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { Scores } from '../data/sport/Scores'
 import { Stage } from '../data/sport/Tournament'
-import { EventState, Sport, type Goal, type SportEvent, type Team } from '../data/sport/Model'
+import { EventState, Sport, SportKind, type Goal, type SportEvent, type Team } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
 import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
@@ -174,6 +174,15 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>,
   })
   if (onTv.length >= 3) rows.push(new LiveRowData('now/tv', t('now_on_tv'), take(onTv, 40)))
 
+  // Sport on now (the matches are in their own row above), and what else is on, by kind, in channel order.
+  const nowList = sortedBy(Array.from(onNow.values()).filter((it) => !GuideGenre.any(it.genres, clean)), (it) => chOf(it)?.number ?? 9999)
+  const nowRow = (id: string, title: Parameters<typeof t>[0], mask: number) => {
+    const list = take(nowList.filter((it) => GuideGenre.any(it.genres, mask) && !GuideGenre.any(it.genres, GuideGenre.FILM)), id === 'now/sport' ? 90 : 30)
+    if (list.length >= 3) rows.push(new LiveRowData(id, t(title), list.map((it) => prog(it))))
+  }
+  const sportMask = maskOr(maskOr(GuideGenre.SPORT, GuideGenre.FOOTBALL), GuideGenre.MOTORSPORT)
+  nowRow('now/sport', 'now_sport', sportMask)
+
   const favs = snap.all.filter((it) => favorites.has(it.family))
   if (favs.length > 0) rows.push(new LiveRowData('favorites', t('favorites'), favs.map(tile)))
   // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
@@ -310,14 +319,6 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>,
     if (shows.length >= 3) rows.push(new LiveRowData('tonight/shows', t('shows_tonight'), take(shows, 40).map((it) => prog(it))))
   }
 
-  // Sport on now (the matches are in their own row above), and what else is on, by kind.
-  const nowList = Array.from(onNow.values()).filter((it) => !GuideGenre.any(it.genres, clean))
-  const nowRow = (id: string, title: Parameters<typeof t>[0], mask: number) => {
-    const list = take(nowList.filter((it) => GuideGenre.any(it.genres, mask) && !GuideGenre.any(it.genres, GuideGenre.FILM)), 30)
-    if (list.length >= 3) rows.push(new LiveRowData(id, t(title), list.map((it) => prog(it))))
-  }
-  const sportMask = maskOr(maskOr(GuideGenre.SPORT, GuideGenre.FOOTBALL), GuideGenre.MOTORSPORT)
-  nowRow('now/sport', 'now_sport', sportMask)
   nowRow('now/news', 'now_news', GuideGenre.NEWS)
   // From now to the end of tomorrow, in time order, each title once.
   const ahead = async (id: string, title: Parameters<typeof t>[0], mask: number, without: number, to: number = tomorrowOver) => {
@@ -339,21 +340,33 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>,
   await breath()
   {
     const from = at(1, 6)
-    const list = take(distinctBy((await dao.airings(from, tomorrowOver, sportMask, maskOr(clean, GuideGenre.NEWS), 300)).filter((it) => it.start >= from), (it) => lower(it.title)), 30)
+    const list = take(distinctBy((await dao.airings(from, tomorrowOver, sportMask, maskOr(clean, GuideGenre.NEWS), 300)).filter((it) => it.start >= from), (it) => lower(it.title)), 90)
     if (list.length >= 3) rows.push(new LiveRowData('tomorrow/sport', t('tomorrow_sport'), list.map((it) => prog(it))))
   }
   return sortedBy(rows, (it) => rowRank(it.id))
 }
 
 /**
- * The order of the rows: what is on, then the channels themselves (your favourites, your countries'
+ * The order of the rows: what is on (sport first, right under the matches of today), then the channels themselves (your favourites, your countries'
  * channels), what you follow, the evening's programmes, films in between, then the film genres and
  * the rest. Rows not named here keep their place after these, in the order they were made.
  */
 export const ROW_ORDER: readonly string[] = [
-  'continue', 'now/tv', 'favorites', 'g/country', 'later', 'shows', 'missed', 'popular', 'tonight/tv', 'films/now', 'tonight/shows', 'tv/series', 'films/tonight',
-  'now/sport', 'tv/entertainment', 'tv/reality', 'tv/docs', 'now/news', 'films/genre', 'tv/kids', 'tv/music', 'tomorrow/sport',
+  'continue', 'now/sport', 'now/tv', 'favorites', 'g/country', 'later', 'shows', 'missed', 'popular', 'tonight/tv', 'films/now', 'tonight/shows', 'tv/series', 'films/tonight',
+  'tv/entertainment', 'tv/reality', 'tv/docs', 'now/news', 'films/genre', 'tv/kids', 'tv/music', 'tomorrow/sport',
 ]
+
+/**
+ * A row of sport programmes without the matches: those have their own tile in Today's sport, once each, with all
+ * their channels. The sports you chose come first.
+ */
+export function sportRow(items: readonly LiveItem[], matches: readonly LiveSport.Match[], chosen: Set<SportKind>): LiveItem[] {
+  const list = items.filter((it): it is ProgrammeTile => it instanceof ProgrammeTile).filter((it) => matchOn(matches, it.ch?.family, it.a.start, it.a.stop) === null)
+  return take(sortedBy(list, (it) => {
+    const kind = sportOf(it.a)
+    return chosen.size === 0 || (kind !== null && chosen.has(kind)) ? 0 : 1
+  }), 30)
+}
 
 export function rowRank(id: string): number {
   const i = ROW_ORDER.indexOf(
@@ -400,15 +413,24 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const [sport, setSport] = useState<LiveSport.Match[]>(LiveRowsCache.sport)
   const [repeats, setRepeats] = useState<LiveSport.Repeat[]>(LiveRowsCache.repeats)
   // Made again only when the rows or today's sport change: new row objects would redraw every row.
+  const follows = useFlow(c.follows.mine)
+  const chosen = useMemo(() => Follows.sports(follows), [follows])
   const list = useMemo(() => {
-    const out = (rows ?? []).slice()
+    const out: LiveRowData[] = []
+    for (const r of rows ?? []) {
+      if (r.id !== 'now/sport' && r.id !== 'tomorrow/sport') out.push(r)
+      else {
+        const items = sportRow(r.items, sport, chosen)
+        if (items.length > 0) out.push(new LiveRowData(r.id, r.title, items))
+      }
+    }
     // Today's sport goes right under Continue watching, when there is any.
     const shown = sport.filter((it) => !it.over || it.again != null)
     if (shown.length > 0) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('sport', t('live_sport'), take(shown, 20).map((m) => new MatchTile(m))))
     // The whole guide and every channel, near the top: the rows only show a selection.
     out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true), new ShortcutTile(false, false, true)]))
     return out
-  }, [rows, sport])
+  }, [rows, sport, chosen])
   const listRef = useLatest(list)
   // Read only by the big picture: a move of the remote redraws it and the two tiles, not the page.
   const focused = useConst(() => new MutableStateFlow<LiveItem | null>(null))
@@ -1005,12 +1027,12 @@ function repeatOfIn(repeats: readonly LiveSport.Repeat[], item: LiveItem | null,
 
 /**
  * The match a channel shows from [start] to [stop]: the guide calls it "UEFA Matchday" or "Live voetbal",
- * ESPN knows the teams and the score. A programme that ends up to half an hour before kick-off is its
- * build-up, and counts too.
+ * ESPN knows the teams and the score. Only a programme the match is in: what ends before it is another one
+ * (darts until 17:25, football from 17:25).
  */
 export function matchOn(matches: readonly LiveSport.Match[], family: string | null | undefined, start: number, stop: number): LiveSport.Match | null {
   if (family == null) return null
-  return firstOrNull(matches, (m) => m.versions.some((v) => v.channel.family === family && v.start - 30 * 60_000 < stop && v.stop > start))
+  return firstOrNull(matches, (m) => m.versions.some((v) => v.channel.family === family && v.start < stop && v.stop > start))
 }
 
 /** The match behind a tile, if any: a channel's for what is on now, a programme's for its own times. */

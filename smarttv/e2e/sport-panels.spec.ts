@@ -104,7 +104,20 @@ test('clubs: a club is followed, and its alerts stay off until they are switched
   const errors = await open(page, 'clubs', 'clubs-panel')
   const panel = page.getByTestId('clubs-panel')
   await page.screenshot({ path: SHOTS + 'clubs.png' })
-  // Formula 1 comes first, with its drivers; the football competitions follow.
+  // The sports to put first are one line on top; none chosen is all of them alike.
+  expect(await focusedText(page)).toContain('Sports')
+  await press(page, 'Enter')
+  expect(await focusedText(page)).toContain('Football')
+  await press(page, 'Enter')
+  await press(page, 'ArrowDown', 3)
+  expect(await focusedText(page)).toContain('Darts')
+  await press(page, 'Enter')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: SHOTS + 'clubs-sports.png' })
+  await press(page, 'Escape')
+  expect(await focusedText(page)).toContain('Football, Darts')
+  // Then Formula 1, with its drivers; the football competitions follow.
+  await press(page, 'ArrowDown')
   expect(await focusedText(page)).toContain('Formula 1')
   await press(page, 'ArrowDown')
   await press(page, 'Enter')

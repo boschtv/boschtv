@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { Follows, follow } from './Follows'
-import { EventState, F1Session, SessionKind, Sport, SportEvent, Team } from './Model'
+import { Follows, follow, type Follow } from './Follows'
+import { EventState, F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
 
 describe('FollowsTest', () => {
   const team = (id: string) => new Team(id, `Club ${id}`, `C${id}`, `C${id}`, [], null, null)
   const match = (id: string, home: string, away: string, state: EventState = EventState.PRE, league: string = 'ned.1') =>
-    new SportEvent(id, league === 'nba' ? Sport.OTHER : Sport.SOCCER, league, '', 0, 1, state, '', team(home), team(away))
+    new SportEvent(id, league !== 'ned.1' ? Sport.OTHER : Sport.SOCCER, league, '', 0, 1, state, '', team(home), team(away))
 
   it('keptAndReadBack', () => {
     const list = [follow(1, 'FOOTBALL:6', 'Club\t6', 'https://x/6.png', true), follow(2, 'DRIVER:max verstappen', 'Max Verstappen')]
@@ -18,6 +18,17 @@ describe('FollowsTest', () => {
     const mine = [follow(1, 'FOOTBALL:6', 'Club 6')]
     expect(Follows.first(all, mine, (it) => it).map((it) => it.id)).toEqual(['c', 'a', 'b', 'd'])
     expect(Follows.first(all, [], (it) => it)).toEqual(all)
+  })
+
+  it('chosenSportsBeforeTheOthers', () => {
+    const all = [match('nfl', '1', '2', EventState.PRE, 'nfl'), match('over', '3', '4', EventState.DONE), match('voetbal', '5', '6'), match('nba', '7', '8', EventState.PRE, 'nba')]
+    const order = (...f: Follow[]) => Follows.first(all, f, (it) => it).map((it) => it.id)
+    const football = follow(1, Follows.sportKey(SportKind.FOOTBALL), 'FOOTBALL')
+    expect(order(football)).toEqual(['voetbal', 'nfl', 'nba', 'over'])
+    // A club you follow still goes before a whole sport.
+    expect(order(football, follow(1, 'BASKETBALL:8', 'Club 8'))).toEqual(['nba', 'voetbal', 'nfl', 'over'])
+    expect(Array.from(Follows.sports([football, follow(1, 'BASKETBALL:8', 'Club 8')]))).toEqual([SportKind.FOOTBALL])
+    expect(Follows.concerns(all[2]!, [football])).toBe(false)
   })
 
   it('numbersArePerSport', () => {
