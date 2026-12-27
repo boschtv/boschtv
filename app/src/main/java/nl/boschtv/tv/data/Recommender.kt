@@ -27,6 +27,10 @@ const val FILM_SERIES = "col-"
 /** The row with a tile for every film series, and how many tiles it has at most. */
 const val SERIES_ROW = "filmseries"
 private const val SERIES_TILES = 60
+private const val CALENDAR_TILES = 20
+
+/** The row with the next episode of each of your series; its last tile opens the whole calendar. */
+const val CALENDAR_ROW = "calendar"
 
 /** About this many tiles of a row are on screen before you scroll it. */
 const val ROW_IN_VIEW = 7
@@ -74,7 +78,7 @@ private data class Season(val id: String, @androidx.annotation.StringRes val tit
  * Decides what the home screen shows and in which order. Signals: what was watched, liked and saved;
  * the time of year; day and hour; what is new, in cinemas and in the provider's top list.
  */
-class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends, private val scope: kotlinx.coroutines.CoroutineScope,
+class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends, private val calendar: EpisodeCalendar, private val scope: kotlinx.coroutines.CoroutineScope,
                   /** The film series the app knows by itself, best known first. */ private val knownSeries: () -> List<KnownSeries>) {
 
     /** Everything a title is scored against: the profile's taste, what its favourites point to, and the moment. */
@@ -168,6 +172,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             if (!kids) {
                 val cont = library.continueWatching().filter { (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) }
                 if (cont.isNotEmpty()) rows += HomeRow("continue", Texts.get(R.string.row_continue), cont, RowStyle.WIDE)
+                if (!hub && kind != KIND_MOVIE) episodes()?.let { rows += it }
             }
 
             // ---- what is hot right now (TMDB), matched against what this line actually has
@@ -395,6 +400,14 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             Card(SeriesList.KEY + s.id, KIND_MOVIE, look?.name?.ifBlank { null } ?: s.name, null, look?.poster ?: face.poster, look?.backdrop ?: face.backdrop,
                 0.0, films.fold(-1L) { a, f -> a and f.genres }, 0, 0, face.lang, 0, look?.plot, label = Texts.plural(R.plurals.n_films, films.size))
         })
+    }
+
+    /** The next episode of each of your series, or one of the last days you did not see yet. */
+    private suspend fun episodes(): HomeRow? {
+        val today = LocalDate.now()
+        val next = EpisodeDates.next(calendar.list(), today)
+        if (next.isEmpty()) return null
+        return HomeRow(CALENDAR_ROW, Texts.get(R.string.row_calendar), next.take(CALENDAR_TILES).map { (day, t) -> episodeCard(t, today, dayWord(day, today)) }, RowStyle.WIDE)
     }
 
     /** The name of film series [id] and the films of it this line has, oldest first. */

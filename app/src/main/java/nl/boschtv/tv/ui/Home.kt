@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
+import nl.boschtv.tv.data.CALENDAR_ROW
 import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.withoutTaken
 import nl.boschtv.tv.data.SeriesList
@@ -64,7 +65,8 @@ import nl.boschtv.tv.data.kindLabel
 
 @Immutable
 data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null,
-                      /** TMDB's number of a film series: the page shows its films. */ val series: Long? = null)
+                      /** TMDB's number of a film series: the page shows its films. */ val series: Long? = null,
+                      /** The episode calendar: a page by day. */ val calendar: Boolean = false)
 
 class Nav(
     val openTitle: (String) -> Unit,
@@ -269,7 +271,8 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onClick = { if (row.id == "continue") nav.resumeTitle(it.key) else nav.openTitle(it.key) },
                                 firstFocus = if (i == 0) first else null,
                                 onService = nav.openService,
-                                onMore = row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
+                                onMore = if (row.id == CALENDAR_ROW) { { nav.openBrowse(BrowseArgs(row.title, TitleQuery(), calendar = true)) } }
+                                    else row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
                                 restore = if (row.id == lastRow) restore else null, onFocusId = { lastId[0] = it; lastRow = row.id },
                             )
                         }

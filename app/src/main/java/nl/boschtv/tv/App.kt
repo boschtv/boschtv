@@ -54,7 +54,8 @@ class AppContainer(private val app: Application) {
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    val recommender = Recommender(catalog, library, trends, scope) {
+    val calendar = nl.boschtv.tv.data.EpisodeCalendar(library, catalog, trends, profiles, scope)
+    val recommender = Recommender(catalog, library, trends, calendar, scope) {
         nl.boschtv.tv.data.SeriesList.parse(context.assets.open("filmseries.txt").bufferedReader().use { it.readText() })
     }
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
@@ -231,6 +232,7 @@ class AppContainer(private val app: Application) {
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
         launch { runCatching { refreshGuide() } }   // a large download: nothing else waits for it
         launch { runCatching { enricher.run(maxItems = 200) } }
+        launch { runCatching { calendar.refresh() } }
         // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
         launch {
             var batches = 0

@@ -87,6 +87,7 @@ import nl.boschtv.tv.App
 import nl.boschtv.tv.AppContainer
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
+import nl.boschtv.tv.data.CALENDAR_ROW
 import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.RowStyle
 import kotlin.math.abs
@@ -1152,7 +1153,9 @@ fun CardRow(
         val (awW, awH) = allWideSize(look.wideSize)
         val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
             row.cards.size >= if (row.style == RowStyle.WIDE || allWide) 5 else 8
-        val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
+        // The row of new episodes ends in the calendar however short it is: there is no other way in.
+        val hasMore = onMore != null && (row.cards.size >= 12 || row.id == CALENDAR_ROW)
+        val cycle = row.cards.size + if (hasMore) 1 else 0
         val framed = row.style != RowStyle.SERVICES
         val wide = row.style == RowStyle.WIDE
         val top = row.style == RowStyle.TOP
@@ -1182,20 +1185,19 @@ fun CardRow(
                                 .ringEntry(ring, i, restore).railEdge(i, row.services.size))
                     }
                 } else {
-                    val more = onMore != null && row.cards.size >= 12
-                    val n = row.cards.size + if (more) 1 else 0
+                    val n = cycle
                     @Composable
                     fun Slot(i: Int, m: Modifier, pos: Int = i) {
                         val entry = m.ringEntry(ring, pos, restore)
                         if (i == row.cards.size) {
                             var on by remember { mutableStateOf(false) }
-                            val w = if (allWide) awW else POSTER_W
-                            Tile(onMore ?: {}, entry.size(w, if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged {
+                            val w = if (wide) WIDE_W else if (allWide) awW else POSTER_W
+                            Tile(onMore ?: {}, entry.size(w, if (wide) WIDE_H else if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged {
                                     on = it.isFocused || it.hasFocus
                                     if (on) { ring.selW = w; GlowTint.select(Ink.Accent) }
                                 }, onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                    Text(stringResource(if (row.id == CALENDAR_ROW) R.string.episode_calendar else R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                                 }
                             }
                             return

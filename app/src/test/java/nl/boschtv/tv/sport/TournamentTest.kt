@@ -104,6 +104,17 @@ class TournamentTest {
         assertEquals(setOf("a", "b"), MatchFinder.find(listOf(e), guide)[e.id]!!.map { it.channelKey }.toSet())
     }
 
+    /** A pay-per-view channel gives two names and no sport: with the guide's boxing night beside it, it is that night. */
+    @Test fun nightOnPayPerView() {
+        val now = at("2026-12-20T12:00:00Z")
+        fun channel(key: String, name: String) = EventChannels.read(key, name, null, now)!!
+        val ppv = channel("p", "EVENT 2 | FURY VS JOSHUA UK SUN 20 DEC 8:00PM")
+        assertEquals(0, FightNight.nights(listOf(ppv), emptyList(), now).size)
+        val t = FightNight.nights(listOf(ppv, item("Boxing: Tyson Fury - Anthony Joshua", "2026-12-20T20:00:00Z", "2026-12-20T23:00:00Z", "a")), emptyList(), now).single()
+        assertEquals("Tyson Fury - Anthony Joshua", t.name)
+        assertEquals(1, FightNight.nights(listOf(channel("q", "BOXING 1 | FURY VS JOSHUA UK SUN 20 DEC 8:00PM")), emptyList(), now).size)
+    }
+
     @Test fun eventChannels() {
         val now = at("2026-12-20T12:00:00Z")
         fun read(name: String) = EventChannels.read("x", name, null, now)

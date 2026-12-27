@@ -208,6 +208,40 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         return SeriesLook(e.id, e.name, e.parts.split(',').filter { it.isNotEmpty() }, art["poster"], art["backdrop"], art["plot"])
     }
 
+    /** The dates of the episodes of [key] that TMDB gave last time. */
+    suspend fun airDates(key: String): List<AirDate> = withContext(Dispatchers.IO) { db.trends().keys("air:$key").mapNotNull(EpisodeDates::parse) }
+
+    /** Whether TMDB was ever asked for the dates of [key]. */
+    suspend fun knowsAirDates(key: String): Boolean = !enabled || withContext(Dispatchers.IO) { db.trends().keys("air:$key").isNotEmpty() }
+
+    /**
+     * Asks TMDB when the episodes of series [key] around today come out: twice a day, and every few days for a series
+     * without a date around now (it ended, or the next season is not announced). Returns true when the dates changed.
+     */
+    suspend fun fetchAirDates(key: String): Boolean = withContext(Dispatchers.IO) {
+        val id = tmdbKey.find(key)?.takeIf { it.groupValues[1] == "s" }?.groupValues?.get(2)
+        if (!enabled || id == null) return@withContext false
+        val now = System.currentTimeMillis()
+        val stored = db.trends().keys("air:$key")
+        val asked = stored.firstOrNull { it.startsWith("asked=") }?.substringAfter('=')?.toLongOrNull() ?: 0L
+        val today = LocalDate.now()
+        val was = stored.mapNotNull(EpisodeDates::parse)
+        if (now - asked < (if (was.any { it.day >= today }) 12 * 3600_000L else if (was.isNotEmpty()) 24 * 3600_000L else 3 * 86_400_000L)) return@withContext false
+        val lang = prefs.content().home.locale
+        val tv = runCatching { item("tv/$id?language=$lang") }.getOrNull() ?: return@withContext false
+        fun near(o: JsonObj?) = o?.str("air_date")?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }?.let { EpisodeDates.near(it, today) } == true
+        val seasons = listOfNotNull(tv.obj("last_episode_to_air"), tv.obj("next_episode_to_air")).filter { near(it) }.mapNotNull { it.int("season_number") }.distinct()
+        val found = seasons.flatMap { n ->
+            val s = runCatching { item("tv/$id/season/$n?language=$lang") }.getOrNull() ?: return@withContext false
+            s.list("episodes").mapNotNull { it.asObj() }.filter { near(it) }.mapNotNull { e ->
+                AirDate(n, e.int("episode_number") ?: return@mapNotNull null, LocalDate.parse(e.str("air_date")), e.str("name").orEmpty(),
+                    e.str("still_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty())
+            }
+        }
+        store("air:$key", listOf("asked=$now") + found.map(EpisodeDates::line))
+        found.toSet() != was.toSet()
+    }
+
     /** Asks TMDB for the look of a film series, once a month: a new film may have come out. Returns true when something was stored. */
     suspend fun fetchLook(id: Long): Boolean = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext false

@@ -496,6 +496,11 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
+    <string name="row_calendar">Dizilerinizin yeni bölümleri</string>
+    <string name="episode_calendar">Bölüm takvimi</string>
+    <string name="episode_code">S%1$d · B%2$d</string>
+    <string name="episode_ready">İzlemeye hazır</string>
+    <string name="episode_not_here">Henüz yok</string>
     <string name="row_film_series">Film serileri</string>
     <string name="kind_film_series">Film serisi</string>
     <string name="clubs">Takımlar ve pilotlar</string>

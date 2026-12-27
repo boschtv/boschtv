@@ -496,6 +496,11 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
+    <string name="row_calendar">Neue Folgen deiner Serien</string>
+    <string name="episode_calendar">Folgenkalender</string>
+    <string name="episode_code">S%1$d · F%2$d</string>
+    <string name="episode_ready">Jetzt ansehen</string>
+    <string name="episode_not_here">Noch nicht da</string>
     <string name="row_film_series">Filmreihen</string>
     <string name="kind_film_series">Filmreihe</string>
     <string name="clubs">Vereine und Fahrer</string>
