@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,6 +111,45 @@ private fun ClubsArt(home: Team, away: Team) {
         TileCrest(home, Modifier.align(Alignment.TopStart).offset(x = 6.dp, y = 7.dp))
         TileCrest(away, Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 7.dp))
         Shade(0.45f, 0.72f)
+    }
+}
+
+/**
+ * A match or session as the big picture at the top of the Live TV page: the clubs' halves with their crests large,
+ * a race's circuit, a sport's sign. The left of it fades into the page and carries the text, so all of it stands right.
+ */
+@Composable
+fun SportWide(e: SportEvent) {
+    if (e.home != null && e.away != null) {
+        val (left, right) = remember(e.home, e.away) { SportTile.colours(e.home, e.away).let { (h, a) -> colourOf(h) to colourOf(a) } }
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().drawBehind {
+            // Leans over as on the tile, where the part you see is in the middle: two thirds along.
+            val lean = size.height * 0.21f
+            val mid = size.width * 0.69f
+            drawRect(left)
+            drawPath(Path().apply { moveTo(mid + lean / 2, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(mid - lean / 2, size.height); close() }, right)
+            drawLine(HALVES, Offset(mid + lean / 2, 0f), Offset(mid - lean / 2, size.height), 1.5.dp.toPx())
+        }) {
+            WideCrest(e.home, maxWidth * 0.53f)
+            WideCrest(e.away, maxWidth * 0.85f)
+        }
+        return
+    }
+    val kind = e.tournament?.kind ?: SportKind.MOTORSPORT
+    val circuit = remember(e.f1?.circuit, e.f1?.grandPrix) { e.f1?.let { Circuits.of(it.circuit, it.grandPrix) } }
+    Box(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
+        if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-50).dp).size(300.dp, 200.dp), Ink.Text, 3.dp)
+        else Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 20.dp).requiredSize(300.dp).rotate(-12f), tint = Color(0x26FFFFFF))
+    }
+}
+
+/** A crest of 126 dp with its middle [at] so far from the left, and once more faint behind it. */
+@Composable
+private fun BoxScope.WideCrest(t: Team, at: Dp) {
+    if (t.logo != null) AsyncImage(t.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.CenterStart).offset(x = at - 170.dp).requiredSize(340.dp).alpha(0.08f))
+    Box(Modifier.align(Alignment.CenterStart).offset(x = at - 95.dp).size(190.dp).background(Brush.radialGradient(listOf(Color(0x3DFFFFFF), Color(0x00FFFFFF)))), contentAlignment = Alignment.Center) {
+        if (t.logo != null) AsyncImage(t.logo, t.name, contentScale = ContentScale.Fit, modifier = Modifier.size(126.dp))
+        else Text(t.abbreviation.ifBlank { t.shortName }, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
     }
 }
 

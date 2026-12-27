@@ -698,8 +698,12 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
             // Not before the channel has played: until then the surface holds the last frame of the one before.
             val video by androidx.compose.animation.core.animateFloatAsState(if (playing && showVideo && !s.buffering && s.started) 1f else 0f, tween(400), label = "liveVideo")
             if (video < 1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - video }.then(if (playing) Modifier.background(Ink.Bg) else Modifier)) {
-                Crossfade(image, animationSpec = tween(350), label = "liveBackdrop") { url ->
-                    if (url != null) GuideImage(url, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
+                // A match has no picture of its own: its clubs' colours and crests.
+                val event = (item as? MatchTile)?.m?.event ?: if (image == null) matchOf(item)?.event else null
+                Crossfade(event?.let { "sport/${it.id}" } ?: image, animationSpec = tween(350), label = "liveBackdrop") { url ->
+                    val match = remember { event }
+                    if (match != null) SportWide(match)
+                    else if (url != null) GuideImage(url, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
                     else Box(Modifier.fillMaxSize().background(Ink.Surface))
                 }
             }
@@ -796,21 +800,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
             style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (e.home != null && e.away != null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Crest(e.home.logo, 56)
-            Text(scoreLine(m), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
-            Crest(e.away.logo, 56)
-        }
-        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Who scored, once there are goals: looked up again when the score changes.
-        if (scoreShown(e) && e.sport == Sport.SOCCER && e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) {
-            val c = rememberContainer()
-            val goals by androidx.compose.runtime.produceState<List<nl.boschtv.tv.data.sport.Goal>>(emptyList(), e.id, e.home.score, e.away.score) {
-                value = c.sport.stats(m)?.goals.orEmpty()
-            }
-            if (goals.isNotEmpty()) Text("⚽ " + goals.joinToString("   ") { goalText(it) }, style = MaterialTheme.typography.titleMedium, color = Ink.Soft,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val c = rememberContainer()
+        val shown = scoreShown(e)
+        val goals by androidx.compose.runtime.produceState<List<nl.boschtv.tv.data.sport.Goal>>(emptyList(), e.id, e.home.score, e.away.score, shown) {
+            value = if (shown && e.sport == Sport.SOCCER && e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) c.sport.stats(m)?.goals.orEmpty() else emptyList()
         }
+        ClubLine(e.home, if (e.state == EventState.PRE) null else if (shown) "${e.home.score ?: 0}" else "–", goals.filter { it.home })
+        ClubLine(e.away, if (e.state == EventState.PRE) null else if (shown) "${e.away.score ?: 0}" else "–", goals.filter { !it.home })
     } else {
         Text(e.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // Who meets now or next, and how far the tournament is; never a result.
@@ -843,6 +840,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
     // The last line takes what room is left: what does not fit ends in …, never cut through under the rows.
     Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.channel.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f, fill = false))
+}
+
+/** A club on the scoreboard at the top: crest, name and goals, with who made them below. */
+@Composable
+private fun ClubLine(t: nl.boschtv.tv.data.sport.Team, score: String?, goals: List<nl.boschtv.tv.data.sport.Goal>) {
+    Row(Modifier.width(400.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Crest(t.logo, 40)
+        Column(Modifier.weight(1f)) {
+            Text(t.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (goals.isNotEmpty()) Text(goals.joinToString(", ") { goalText(it) }, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (score != null) Text(score, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
+    }
 }
 
 @Composable
