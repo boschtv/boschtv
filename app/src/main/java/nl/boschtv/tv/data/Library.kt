@@ -433,7 +433,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     }
 }
 
-val Card.kindLabel get() = nl.boschtv.tv.ui.Texts.get(if (kind == KIND_MOVIE) nl.boschtv.tv.R.string.kind_movie else nl.boschtv.tv.R.string.kind_series)
+val Card.kindLabel get() = nl.boschtv.tv.ui.Texts.get(if (SeriesList.idOf(key) != null) nl.boschtv.tv.R.string.kind_film_series else if (kind == KIND_MOVIE) nl.boschtv.tv.R.string.kind_movie else nl.boschtv.tv.R.string.kind_series)
 
 /**
  * Which channels of the current list each favourite stands for. A favourite is a channel name: every

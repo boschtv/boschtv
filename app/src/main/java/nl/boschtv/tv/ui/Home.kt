@@ -57,12 +57,14 @@ import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.withoutTaken
+import nl.boschtv.tv.data.SeriesList
 import nl.boschtv.tv.data.TitleQuery
 import nl.boschtv.tv.data.inProgress
 import nl.boschtv.tv.data.kindLabel
 
 @Immutable
-data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null)
+data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null,
+                      /** TMDB's number of a film series: the page shows its films. */ val series: Long? = null)
 
 class Nav(
     val openTitle: (String) -> Unit,
@@ -247,7 +249,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
-                                        c.prefetch.want(next.map { it.key })
+                                        c.prefetch.want(next.map { it.key }.filter { SeriesList.idOf(it) == null })
                                         // Their big picture and logo into the image cache, so they are there when you stop.
                                         // Not while the ring is still running along the row: these are the largest
                                         // pictures there are, and decoding one for every tile passed kept the tiles'

@@ -295,6 +295,7 @@
     <plurals name="n_seasons"><item quantity="one">%d Staffel</item><item quantity="other">%d Staffeln</item></plurals>
     <plurals name="n_screens"><item quantity="one">%d Bildschirm</item><item quantity="other">%d Bildschirme</item></plurals>
     <plurals name="n_titles"><item quantity="one">%d Titel</item><item quantity="other">%d Titel</item></plurals>
+    <plurals name="n_films"><item quantity="one">%d Film</item><item quantity="other">%d Filme</item></plurals>
     <string name="previews">Vorschauen</string>
     <string name="previews_on">Vorschau abspielen, wenn du auf einem Titel bleibst</string>
     <string name="previews_sound">Vorschauen mit Ton</string>
@@ -495,6 +496,8 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
+    <string name="row_film_series">Filmreihen</string>
+    <string name="kind_film_series">Filmreihe</string>
     <string name="clubs">Vereine und Fahrer</string>
     <string name="clubs_line">Ihre Spiele zuerst</string>
     <string name="clubs_detail">Die Spiele deiner Favoriten stehen bei Live-TV ganz vorne.</string>

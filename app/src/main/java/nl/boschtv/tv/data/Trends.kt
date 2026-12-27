@@ -195,6 +195,40 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         found.first().series()
     }
 
+    /** How a film series looks: its name and description in the viewer's language, its own poster and picture, and all its films. */
+    class SeriesLook(val id: Long, val name: String, val keys: List<String>, val poster: String?, val backdrop: String?, val plot: String?)
+
+    /** What is known of these film series; those TMDB was not asked about yet are not in it. Nothing is asked. */
+    suspend fun knownLooks(ids: List<Long>): Map<Long, SeriesLook> = withContext(Dispatchers.IO) {
+        db.trends().collections(ids.map { SeriesList.KEY + it }).associate { it.id to look(it) }
+    }
+
+    private suspend fun look(e: CollectionEntity): SeriesLook {
+        val art = db.trends().keys("look:${e.id}").associate { it.substringBefore('=') to it.substringAfter('=') }
+        return SeriesLook(e.id, e.name, e.parts.split(',').filter { it.isNotEmpty() }, art["poster"], art["backdrop"], art["plot"])
+    }
+
+    /** Asks TMDB for the look of a film series, once a month: a new film may have come out. Returns true when something was stored. */
+    suspend fun fetchLook(id: Long): Boolean = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext false
+        val now = System.currentTimeMillis()
+        val stored = db.trends().collections(listOf(SeriesList.KEY + id)).firstOrNull()
+        if (stored != null && now - stored.at < TMDB_FRESH_MS) return@withContext false
+        val c = runCatching { item("collection/$id?language=${prefs.content().home.locale}") }.getOrNull() ?: return@withContext false
+        val parts = c.list("parts").mapNotNull { it.asObj() }
+            .sortedBy { it.str("release_date")?.takeIf { d -> d.isNotBlank() } ?: "9999" }
+            .mapNotNull { key(it, "movie") }
+        if (parts.isEmpty()) return@withContext false
+        store("look:$id", listOfNotNull(
+            c.str("poster_path")?.takeIf { it.isNotBlank() }?.let { "poster=" + posterUrl(it) },
+            c.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "backdrop=https://image.tmdb.org/t/p/w1280$it" },
+            c.str("overview")?.takeIf { it.isNotBlank() }?.let { "plot=$it" },
+        ))
+        db.trends().saveCollections(listOf(CollectionEntity(SeriesList.KEY + id, id, c.str("name").orEmpty(), parts.joinToString(","), now)))
+        savePosters()
+        true
+    }
+
     /** [recommendations] as far as they were fetched before: nothing is asked of TMDB. */
     suspend fun knownRecommendations(titleKey: String): List<String> = withContext(Dispatchers.IO) { db.trends().keys("rec:$titleKey") }
 

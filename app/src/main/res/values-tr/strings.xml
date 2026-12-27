@@ -295,6 +295,7 @@
     <plurals name="n_seasons"><item quantity="one">%d sezon</item><item quantity="other">%d sezon</item></plurals>
     <plurals name="n_screens"><item quantity="one">%d ekran</item><item quantity="other">%d ekran</item></plurals>
     <plurals name="n_titles"><item quantity="one">%d içerik</item><item quantity="other">%d içerik</item></plurals>
+    <plurals name="n_films"><item quantity="one">%d film</item><item quantity="other">%d film</item></plurals>
     <string name="previews">Önizlemeler</string>
     <string name="previews_on">Bir içeriğin üzerinde durunca önizleme oynat</string>
     <string name="previews_sound">Sesli önizlemeler</string>
@@ -495,6 +496,8 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
+    <string name="row_film_series">Film serileri</string>
+    <string name="kind_film_series">Film serisi</string>
     <string name="clubs">Takımlar ve pilotlar</string>
     <string name="clubs_line">Önce onların maçları</string>
     <string name="clubs_detail">Takip ettiklerinizin maçları Canlı TV’de en başta görünür.</string>

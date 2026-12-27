@@ -295,6 +295,7 @@
     <plurals name="n_seasons"><item quantity="one">%d saison</item><item quantity="other">%d saisons</item><item quantity="many">%d saisons</item></plurals>
     <plurals name="n_screens"><item quantity="one">%d écran</item><item quantity="other">%d écrans</item><item quantity="many">%d écrans</item></plurals>
     <plurals name="n_titles"><item quantity="one">%d titre</item><item quantity="other">%d titres</item><item quantity="many">%d titres</item></plurals>
+    <plurals name="n_films"><item quantity="one">%d film</item><item quantity="other">%d films</item><item quantity="many">%d films</item></plurals>
     <string name="previews">Aperçus</string>
     <string name="previews_on">Lire un aperçu en restant sur un titre</string>
     <string name="previews_sound">Aperçus avec le son</string>
@@ -495,6 +496,8 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Meilleur tour</string>
     <string name="race_climber">Plus de places gagnées</string>
+    <string name="row_film_series">Sagas de films</string>
+    <string name="kind_film_series">Saga</string>
     <string name="clubs">Clubs et pilotes</string>
     <string name="clubs_line">Leurs matchs en premier</string>
     <string name="clubs_detail">Les matchs de ceux que vous suivez passent en premier sur la TV en direct.</string>

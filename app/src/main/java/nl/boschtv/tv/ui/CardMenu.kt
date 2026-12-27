@@ -27,7 +27,10 @@ import nl.boschtv.tv.data.db.KIND_SERIES
 object CardMenu {
     class Shown(val card: Card, val row: String?, val tile: FocusRequester?)
     val shown = MutableStateFlow<Shown?>(null)
-    fun open(card: Card, row: String?, tile: FocusRequester?) { shown.value = Shown(card, row, tile) }
+    fun open(card: Card, row: String?, tile: FocusRequester?) {
+        // A film series is no title: there is nothing to play, rate or put on a list.
+        if (nl.boschtv.tv.data.SeriesList.idOf(card.key) == null) shown.value = Shown(card, row, tile)
+    }
 }
 
 @Composable

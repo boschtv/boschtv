@@ -296,6 +296,7 @@
     <plurals name="n_seasons"><item quantity="one">%d season</item><item quantity="other">%d seasons</item></plurals>
     <plurals name="n_screens"><item quantity="one">%d screen</item><item quantity="other">%d screens</item></plurals>
     <plurals name="n_titles"><item quantity="one">%d title</item><item quantity="other">%d titles</item></plurals>
+    <plurals name="n_films"><item quantity="one">%d film</item><item quantity="other">%d films</item></plurals>
     <string name="previews">Previews</string>
     <string name="previews_on">Play a preview when resting on a title</string>
     <string name="previews_sound">Previews with sound</string>
@@ -496,6 +497,8 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Fastest lap</string>
     <string name="race_climber">Most places gained</string>
+    <string name="row_film_series">Film series</string>
+    <string name="kind_film_series">Film series</string>
     <string name="clubs">Clubs and drivers</string>
     <string name="clubs_line">Their matches first</string>
     <string name="clubs_detail">The matches of who you follow come first on Live TV.</string>
