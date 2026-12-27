@@ -4,6 +4,7 @@ import com.squareup.moshi.JsonReader
 import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.asObj
 import nl.boschtv.tv.data.sport.EspnParser
+import nl.boschtv.tv.data.sport.Formation
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Leagues
 import nl.boschtv.tv.data.sport.MomentKind
@@ -107,6 +108,31 @@ class EspnParserTest {
         assertEquals("45'+3'", s.goals.last().minute)
         assertEquals("Jude Bellingham", s.goals.last().scorer)
         assertTrue(s.redCards.isEmpty())
+    }
+
+    @Test fun lineUps() {
+        val s = EspnParser.summary(fixture("summary-lineups.json"))!!
+        val away = s.awayLineUp!!
+        assertEquals("5-4-1", away.formation)
+        // From the goalkeeper forward, each row from left to right.
+        assertEquals(listOf("K. De Leeuw", "N. Tjoe-A-On, K. Boogaard, M. Dekker, M. Lemmens, H. ter Avest", "V. van Crooij, T. Vilhena, C. Twigt, E. Gürbüz", "D. Haen"),
+            away.rows.map { r -> r.joinToString { it.shortName } })
+        assertEquals("59'", away.rows[2].last().off)
+        val on = away.bench.first { it.name == "Jaden Slory" }
+        assertEquals("59'" to "Eser Gürbüz", on.on to on.forName)
+        assertEquals("ffffff", s.homeLineUp!!.color)
+        // Not known yet: no line-up, the rest of the summary as before.
+        assertEquals(null, EspnParser.summary(fixture("summary-arsenal-real.json"))!!.homeLineUp)
+    }
+
+    @Test fun formations() {
+        fun rows(formation: String?, vararg p: String) = Formation.rows(formation, p.map { it to it }).drop(1).joinToString(" | ") { it.joinToString(" ") }
+        assertEquals("LB CD-L CD-R RB | LM RM | AM-L AM AM-R | F", rows("4-2-3-1", "G", "RB", "LB", "LM", "CD-R", "CD-L", "AM-R", "RM", "F", "AM", "AM-L"))
+        assertEquals("CD-L CD CD-R | SW | LM CM-L CM-R RM | CF-L CF-R", rows("3-1-4-2", "G", "RM", "LM", "CD", "CD-R", "CD-L", "CM-R", "SW", "CF-R", "CF-L", "CM-L"))
+        // The one in the middle is the striker, the two behind him are a row of their own.
+        assertEquals("CD-L CD CD-R | LM CM-L CM-R RM | CF-L CF-R | F", rows("3-4-2-1", "G", "RM", "LM", "CD-L", "CD", "CD-R", "CM-R", "CM-L", "F", "CF-R", "CF-L"))
+        // A formation that does not add up: by position.
+        assertEquals("LB CD-L CD-R RB | LM CM RM | LF F RF", rows("4-3", "G", "RB", "LB", "CM", "CD-R", "CD-L", "RM", "LM", "F", "RF", "LF"))
     }
 
     @Test fun momentsHaveTheirClockTime() {

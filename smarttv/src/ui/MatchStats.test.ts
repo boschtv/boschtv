@@ -38,6 +38,10 @@ describe('LiveRowsAndStatsTest (stats)', () => {
     expect([l[0].home, l[0].away]).toEqual(['64%', '36%'])
   })
 
+  it('possession of 0 and 0 is no number yet', () => {
+    expect(statLines(side(0), side(0), () => '')).toEqual([])
+  })
+
   it('one side without possession is the rest of 100', () => {
     const l = statLines(side(null), side(30), () => '')
     expect([l[0].home, l[0].away]).toEqual(['70%', '30%'])

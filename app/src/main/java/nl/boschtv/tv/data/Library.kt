@@ -230,6 +230,17 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         return added
     }
 
+    /** The series the episode calendar follows for [profile]: watched in the last half year, or on My List; not one with a thumbs down. */
+    suspend fun calendarSeries(profile: Long? = null): List<String> = withContext(Dispatchers.IO) {
+        val of = profile ?: pid()
+        val since = System.currentTimeMillis() - 183 * 86_400_000L
+        val watched = dao.recentProgress(of, 400).filter { it.isEpisode && it.updatedAt > since }.map { it.titleKey }
+        (watched + dao.myList(of).filter { it.startsWith("s:") }).distinct().take(60).filter { dao.rating(of, it)?.liked != false }
+    }
+
+    /** How far the active profile is in series [key]: an episode at or before this place ([episodeAt]) was seen; 0 = none. */
+    suspend fun seenUpTo(key: String): Long = withContext(Dispatchers.IO) { furthestSeen(dao.progressOf(pid(), key))?.at ?: 0L }
+
     /** One tile per title: the film, or the episode of a series, the viewer is in the middle of ([inProgress]). */
     suspend fun continueWatching(): List<Card> = withContext(Dispatchers.IO) {
         val rows = current(30)
@@ -433,7 +444,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     }
 }
 
-val Card.kindLabel get() = nl.boschtv.tv.ui.Texts.get(if (kind == KIND_MOVIE) nl.boschtv.tv.R.string.kind_movie else nl.boschtv.tv.R.string.kind_series)
+val Card.kindLabel get() = nl.boschtv.tv.ui.Texts.get(if (SeriesList.idOf(key) != null) nl.boschtv.tv.R.string.kind_film_series else if (kind == KIND_MOVIE) nl.boschtv.tv.R.string.kind_movie else nl.boschtv.tv.R.string.kind_series)
 
 /**
  * Which channels of the current list each favourite stands for. A favourite is a channel name: every

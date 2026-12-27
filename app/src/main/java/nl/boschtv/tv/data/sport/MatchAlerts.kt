@@ -18,7 +18,7 @@ import nl.boschtv.tv.data.Prefs
  * half time and full time with the score; for a race its start and its winner. Shown wherever you are
  * in the app. Only today's scoreboard is read, once a minute, and only while some alert is on.
  */
-class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, private val scope: CoroutineScope) {
+class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, private val scope: CoroutineScope, private val follows: StateFlow<List<Follow>>) {
 
     sealed interface Change {
         data object KickOff : Change
@@ -61,6 +61,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
             _names.value = parseNames(prefs.alertNames()).filterKeys { it in _on.value }
         }
         watch()
+        scope.launch { follows.collect { nextLook = 0; watch() } }
         // Alerts switched on before they had names (2.25.5): named from the scoreboard and the guide.
         if (_on.value.keys.any { _names.value[it].isNullOrBlank() }) runCatching { fillNames() }
     }
@@ -117,31 +118,43 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     }
 
     private fun watch() {
-        if (job?.isActive == true || _on.value.isEmpty()) return
+        if (job?.isActive == true || _on.value.isEmpty() && told().isEmpty()) return
         job = scope.launch {
-            while (_on.value.isNotEmpty()) {
+            while (_on.value.isNotEmpty() || told().isNotEmpty()) {
                 // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
                 // asks nothing on Friday).
-                if (soonest(_on.value) - System.currentTimeMillis() < 30 * 60_000L)
+                if (soonest(_on.value) - System.currentTimeMillis() < 30 * 60_000L || told().isNotEmpty() && System.currentTimeMillis() >= nextLook)
                     runCatching { check() }.onFailure { android.util.Log.w("BoschTV", "alerts: ${it.message}") }
                 delay(60_000)
             }
         }
     }
 
+    /** The clubs and drivers with alerts on. */
+    private fun told(): List<Follow> = follows.value.filter { it.alerts }
+
+    /** Whether [e] has alerts because of a club or driver you follow. */
+    fun followed(e: SportEvent, list: List<Follow> = follows.value): Boolean = Follows.concerns(e, list.filter { it.alerts })
+
+    /** When to read the scoreboard again for the clubs followed: each minute while one plays, else just before the next match, at most half an hour from now. */
+    private var nextLook = 0L
+
     private suspend fun check() {
         val now = System.currentTimeMillis()
         val today = sport.today(now)
+        val told = told()
+        nextLook = today.filter { it.event.state != EventState.DONE && Follows.concerns(it.event, told) }
+            .minOfOrNull { it.event.start - 30 * 60_000L }.let { minOf(it ?: Long.MAX_VALUE, now + 30 * 60_000L) }
         lock.withLock {
             val map = _on.value
             val done = HashSet<String>()
             for (m in today) {
                 val keys = keysOf(m)
-                if (keys.none { it in map }) continue
+                if (keys.none { it in map } && !Follows.concerns(m.event, told)) continue
                 val before = last[m.event.id]
                 last[m.event.id] = m.event
                 val ch = m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel ?: m.best.channel
-                changes(before, m.event).forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
+                changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
                 if (m.event.state == EventState.DONE) done += keys
             }
             // Over, or past the time it was kept for: off.

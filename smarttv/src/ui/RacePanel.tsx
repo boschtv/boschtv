@@ -7,11 +7,12 @@ import { RaceTeam, type CameraOn } from '../core/Cameras'
 import type { LiveChannel } from '../data/LiveChannels'
 import { Circuits } from '../data/sport/Circuits'
 import type { RaceFinish } from '../data/sport/F1Api'
-import { EventState } from '../data/sport/Model'
+import { Follows } from '../data/sport/Follows'
+import { EventState, type SportEvent } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { coerceIn, sortedBy } from '../kit/collections'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
-import { useConst, useLaunched } from '../kit/hooks'
+import { useConst, useFlow, useLaunched } from '../kit/hooks'
 import { Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
@@ -23,6 +24,7 @@ import { dayTime } from '../player/TimelineClock'
 import { CircuitLine, DriverDot, DriverPhoto, faded, sessionLine, teamColour } from './Cameras'
 import { floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
+import { SymIcon } from './Sym'
 import { plural, t } from './Texts'
 import css from './RacePanel.module.css'
 
@@ -77,24 +79,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
   }
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
-  if (e !== null) {
-    const circuit = f1 !== null ? Circuits.of(f1.circuit, f1.grandPrix) : null
-    add(
-      'head',
-      84,
-      <div className={css.head}>
-        <div className={css.headText}>
-          <div className={css.session}>
-            {e.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
-            <span className={'text-labelLarge ' + css.sessionText} data-testid="race-session">{sessionLine(e).toUpperCase()}</span>
-          </div>
-          <Lines max={2} className={'text-headlineMedium ' + css.title}>{f1?.grandPrix ?? e.title}</Lines>
-          {f1 !== null && f1.circuit !== null ? <div className={'text-bodyMedium ' + css.circuitName}>{f1.circuit}</div> : null}
-        </div>
-        {circuit !== null ? <CircuitLine circuit={circuit} width={130} height={84} line={2.5} className={css.circuit} /> : null}
-      </div>,
-    )
-  }
+  if (e !== null) add('head', 84, <RaceHeader e={e} />)
   // Second, first, third: as they stand on the steps.
   if (order.length >= 3) {
     add(
@@ -194,6 +179,25 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
   )
 }
 
+/** The session and the Grand Prix, with the circuit drawn beside it. */
+export function RaceHeader({ e }: { e: SportEvent }): JSX.Element {
+  const f1 = e.f1
+  const circuit = f1 !== null ? Circuits.of(f1.circuit, f1.grandPrix) : null
+  return (
+    <div className={css.head}>
+      <div className={css.headText}>
+        <div className={css.session}>
+          {e.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
+          <span className={'text-labelLarge ' + css.sessionText} data-testid="race-session">{sessionLine(e).toUpperCase()}</span>
+        </div>
+        <Lines max={2} className={'text-headlineMedium ' + css.title}>{f1?.grandPrix ?? e.title}</Lines>
+        {f1 !== null && f1.circuit !== null ? <div className={'text-bodyMedium ' + css.circuitName}>{f1.circuit}</div> : null}
+      </div>
+      {circuit !== null ? <CircuitLine circuit={circuit} width={130} height={84} line={2.5} className={css.circuit} /> : null}
+    </div>
+  )
+}
+
 /** How far behind the winner someone finished ("+1.672", "+1 lap", "DNF"), and the winner's own time; null when that isn't known. */
 function behind(f: RaceFinish | null): string | null {
   if (f === null) return null
@@ -251,11 +255,17 @@ function PodiumStep(p: { place: number; name: string; team: string; said: string
 function TableLine(p: { place: number; team: string; name: string; points?: number; top?: number; said?: string | null; driver?: string }): JSX.Element {
   const points = p.points
   const top = p.top ?? 0
+  const follows = useFlow(useContainer().follows.mine)
+  const driver = p.driver
+  const starred = driver !== undefined && follows.some((it) => it.key === Follows.driverKey(driver))
   return (
     <div className={css.line + (points !== undefined ? ' ' + css.scored : '')}>
       <span className={'text-bodyMedium ' + css.rank}>{p.place}</span>
       {p.driver !== undefined ? <DriverDot name={p.driver} team={p.team} className={css.lineDot} /> : <span className={css.noDot} />}
-      <span className={'text-bodyMedium ' + css.name}>{p.name}</span>
+      <span className={css.nameRow}>
+        <span className={'text-bodyMedium ' + css.name}>{p.name}</span>
+        {starred ? <SymIcon sym="Star" filled size={13} className={css.star} /> : null}
+      </span>
       {p.said ? <span className={'text-bodySmall ' + css.said + ' ' + css.lineSaid}>{p.said}</span> : null}
       {points !== undefined ? (
         <>

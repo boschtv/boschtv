@@ -12,6 +12,9 @@ import rugbyPrem from './fixtures/rugby-prem.json'
 import scoreboardEuropaHalftime from './fixtures/scoreboard-europa-halftime.json'
 import summaryArsenalRealFinal from './fixtures/summary-arsenal-real-final.json'
 import summaryArsenalReal from './fixtures/summary-arsenal-real.json'
+import summaryLineups from './fixtures/summary-lineups.json'
+import tennis from './fixtures/tennis.json'
+import ufc from './fixtures/ufc.json'
 
 const files: { [name: string]: unknown } = {
   'champions-league.json': championsLeague,
@@ -26,6 +29,9 @@ const files: { [name: string]: unknown } = {
   'scoreboard-europa-halftime.json': scoreboardEuropaHalftime,
   'summary-arsenal-real-final.json': summaryArsenalRealFinal,
   'summary-arsenal-real.json': summaryArsenalReal,
+  'summary-lineups.json': summaryLineups,
+  'tennis.json': tennis,
+  'ufc.json': ufc,
 }
 
 /** `fixture("champions-league.json")` of the Kotlin tests. */

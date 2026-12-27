@@ -6,6 +6,7 @@ import type { Airing } from '../db/Entities'
 import type { LiveChannel, LiveChannels } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Espn } from './Espn'
+import type { Darts } from './Darts'
 import type { F1Api } from './F1Api'
 import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
@@ -16,7 +17,7 @@ const NOW = at('2026-12-09T20:53:00Z')
 const events = EspnParser.soccer(fixture('champions-league.json'))
 const arsenal = events.find((it) => it.id === '401915367')!
 
-const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive }) as unknown as LiveChannel
+const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive, main: { name } }) as unknown as LiveChannel
 
 function airing(family: string, name: string, title: string, subtitle: string | null, from: string, to: string, id: number = 1): Airing {
   return { channelId: id, channelName: name, logo: null, family, start: at(from), stop: at(to), title, description: null, subtitle, categories: 'Sport|Voetbal', genres: 0, episode: null, image: null, year: null }
@@ -29,16 +30,17 @@ function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial
       airing('0/ziggo-sport-2', 'Ziggo Sport 2', 'UEFA Champions League', 'Arsenal - Real Madrid', '2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z', 1),
       airing('2/tnt-1', 'TNT Sports 1', 'Arsenal / Real Madrid', null, '2026-12-09T19:30:00Z', '2026-12-09T22:15:00Z', 2),
     ])
-  const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), ...opts.espn } as unknown as Espn
+  const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), tournaments: vi.fn(async () => []), ...opts.espn } as unknown as Espn
   const f1 = { lastRace: async () => null, season: async () => [] } as unknown as F1Api
+  const darts = { worlds: async () => null } as unknown as Darts
   const db = { channels: () => ({ airings }) } as unknown as AppDatabase
   const live = {
     async snapshot() {
-      return { byFamily: new Map(channels.map((it) => [it.family, it])), of: () => null }
+      return { all: channels, byFamily: new Map(channels.map((it) => [it.family, it])), of: () => null }
     },
   } as unknown as LiveChannels
   const prefs = { contentNow: async () => new ContentPrefs() } as unknown as Prefs
-  return { sport: new LiveSport(espn, f1, db, live, prefs), espn, airings, channels }
+  return { sport: new LiveSport(espn, f1, darts, db, live, prefs), espn, airings, channels }
 }
 
 describe('LiveSport', () => {
@@ -64,6 +66,22 @@ describe('LiveSport', () => {
     expect(airings).toHaveBeenCalledTimes(1)
     await sport.today(NOW + 61_000)
     expect(espn.events).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers the other channels of the match being watched, not one that is off the air or a guess', async () => {
+    const { sport } = make()
+    const m = (await sport.today(NOW))[0]!
+    const ch = m.best.channel
+    const V = LiveSport.Version
+    const other = (family: string) => channel(family, family)
+    const versions = [new V(ch, 'nl', 0, 100), new V(other('6/signal-2'), 'nl-BE', 10, 90), new V(other('6/late'), 'nl-BE', 60, 200), new V(other('6/maybe'), 'nl-BE', 0, 100, true)]
+    const match = new LiveSport.Match(m.event, versions)
+    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/signal-2'])
+    // The only one on air, and a channel that shows something else.
+    expect(match.channelsNow(ch.family, 95)).toEqual([versions[0], versions[2]])
+    expect(match.channelsNow(ch.family, 5)).toEqual([])
+    expect(match.channelsNow('0/npo-1', 50)).toEqual([])
+    expect(match.channelsNow(null, 50)).toEqual([])
   })
 
   it('never throws: a failed read gives the last list, or nothing', async () => {

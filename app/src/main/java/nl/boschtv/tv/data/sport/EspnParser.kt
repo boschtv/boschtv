@@ -82,6 +82,82 @@ object EspnParser {
         }
     }
 
+    /**
+     * The tennis tournaments of a scoreboard, singles only. A day's play is a session: it starts after a gap of
+     * hours in the order of play, so that the days of a tournament on the other side of the world stay whole.
+     */
+    fun tennis(root: JsonObj): List<Tournament> = root.list("events").mapNotNull { it.asObj() }.mapNotNull { e ->
+        val name = e.str("name") ?: return@mapNotNull null
+        val bouts = e.list("groupings").mapNotNull { it.asObj() }.flatMap { g ->
+            val draw = g.obj("grouping")?.str("displayName").orEmpty()
+            if (!draw.endsWith("Singles")) emptyList() else g.list("competitions").mapNotNull { it.asObj() }.mapNotNull { c ->
+                val (stage, round) = stage(c.obj("round")?.str("displayName").orEmpty())
+                bout(c, stage, round, draw)
+            }
+        }.sortedBy { it.start }
+        if (bouts.isEmpty()) return@mapNotNull null
+        val days = ArrayList<MutableList<Bout>>()
+        for (b in bouts) if (days.isEmpty() || b.start - days.last().last().start > 5 * 60 * MIN) days.add(mutableListOf(b)) else days.last().add(b)
+        val place = e.obj("venue")?.str("displayName")
+        Tournament("tennis.${e.str("id") ?: return@mapNotNull null}", name, SportKind.TENNIS, place, tennisWords(name, place),
+            days.map { Session(it.first().start, it.last().start + 180 * MIN, it) })
+    }
+
+    private val tennisGeneric = setOf("open", "masters", "international", "internationals", "internazionali", "championship", "championships", "cup",
+        "tennis", "grand", "prix", "presented", "classic", "european", "world", "tour", "finals", "women", "ladies")
+
+    /** What a guide may call it: the whole name, the words only this one has, and its city. */
+    private fun tennisWords(name: String, place: String?): List<String> {
+        val whole = Names.fold(name)
+        return (listOf(whole) + whole.split(' ').filter { it.length >= 4 && it !in tennisGeneric } +
+            listOfNotNull(place?.let { Names.fold(it.substringBefore(',')) }) + if (whole == "roland garros") listOf("french open") else emptyList())
+            .filter { it.isNotEmpty() }.distinct()
+    }
+
+    private fun stage(name: String): Pair<Stage, Int> = when {
+        name.startsWith("Qualifying") -> Stage.QUALIFYING to 0
+        name.startsWith("Quarter") -> Stage.QUARTER_FINAL to 0
+        name.startsWith("Semi") -> Stage.SEMI_FINAL to 0
+        name == "Final" -> Stage.FINAL to 0
+        else -> Stage.ROUND to (Regex("""^Round (\d+)$""").find(name)?.groupValues?.get(1)?.toInt() ?: 1)
+    }
+
+    /** The UFC's nights, each with its fights from the first to the main event. */
+    fun ufc(root: JsonObj): List<Tournament> = root.list("events").mapNotNull { it.asObj() }.mapNotNull { e ->
+        val name = e.str("name") ?: return@mapNotNull null
+        val bouts = e.list("competitions").mapNotNull { it.asObj() }.mapNotNull { bout(it, Stage.CARD, 0, it.obj("type")?.str("abbreviation")) }
+        if (bouts.isEmpty()) return@mapNotNull null
+        val venue = e.list("venues").firstOrNull().asObj()
+        val start = bouts.minOf { it.start }
+        // Every part of the card has one starting time: the last part lasts as long as its fights, half an hour each.
+        val last = bouts.maxOf { it.start }
+        Tournament("ufc.${e.str("id") ?: return@mapNotNull null}", name, SportKind.FIGHTING,
+            listOfNotNull(venue?.str("fullName"), venue?.obj("address")?.str("city")).joinToString(", ").ifEmpty { null },
+            listOf(Names.fold(name.substringBefore(':')), "ufc").distinct(),
+            listOf(Session(start, last + maxOf(3, bouts.count { it.start == last }) * 30 * MIN, bouts)))
+    }
+
+    private fun bout(c: JsonObj, stage: Stage, round: Int, group: String?): Bout? {
+        val status = c.obj("status")
+        val state = state(status?.obj("type")) ?: return null
+        val sides = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }.map { side(it, state) }
+        return Bout(c.str("id") ?: return null, stage, round, time(c.str("date")) ?: return null, state, sides.getOrNull(0), sides.getOrNull(1),
+            group, c.obj("venue")?.str("court"))
+    }
+
+    /** Null as long as the draw only has a place for them ("TBD"). */
+    private fun side(p: JsonObj, state: EventState): Side? {
+        val a = p.obj("athlete") ?: return null
+        val name = a.str("displayName")?.takeIf { it != "TBD" } ?: return null
+        val sets = p.list("linescores").mapNotNull { it.asObj() }.filter { it.double("value") != null }
+        val played = state != EventState.PRE && sets.isNotEmpty()
+        return Side(name, a.str("shortName") ?: name, a.obj("flag")?.str("alt"), a.obj("flag")?.str("href"),
+            record = p.list("records").firstOrNull().asObj()?.str("summary"),
+            score = if (played) sets.count { it.bool("winner") } else null,
+            parts = if (played) sets.map { it.double("value")!!.toInt() } else emptyList(),
+            winner = p.bool("winner"))
+    }
+
     /** A match summary: the numbers per side, the goals and the red cards so far. */
     fun summary(root: JsonObj): MatchStats? {
         val teams = root.obj("boxscore")?.list("teams").orEmpty().mapNotNull { it.asObj() }
@@ -116,8 +192,37 @@ object EspnParser {
             Moment(kind, e.obj("clock")?.str("displayValue").orEmpty(), player(e), isHome(e), time(e.str("wallclock")),
                 penalty = kind == MomentKind.GOAL && "penalty" in type, ownGoal = kind == MomentKind.GOAL && "own" in type)
         }
-        return MatchStats(side("home"), side("away"), goals, reds, moments)
+        return MatchStats(side("home"), side("away"), goals, reds, moments, lineUp(root, "home", moments), lineUp(root, "away", moments))
     }
+
+    /** Null as long as ESPN has no eleven for this side. */
+    private fun lineUp(root: JsonObj, where: String, moments: List<Moment>): LineUp? {
+        val side = root.list("rosters").mapNotNull { it.asObj() }.firstOrNull { it.str("homeAway") == where } ?: return null
+        val subs = root.list("keyEvents").mapNotNull { it.asObj() }.filter { it.obj("type")?.str("type") == "substitution" }.mapNotNull { e ->
+            // Who comes on is named first, then who goes off.
+            val names = e.list("participants").mapNotNull { it.asObj()?.obj("athlete")?.str("displayName") }
+            if (names.isEmpty()) null else Triple(names[0], names.getOrNull(1), e.obj("clock")?.str("displayValue").orEmpty())
+        }
+        val home = where == "home"
+        fun player(p: JsonObj): Player? {
+            val a = p.obj("athlete") ?: return null
+            val name = a.str("displayName") ?: return null
+            val mine = moments.filter { it.home == home && it.player == name }
+            val on = subs.firstOrNull { it.first == name }
+            return Player(name, a.str("shortName") ?: name, p.str("jersey"), off = subs.firstOrNull { it.second == name }?.third, on = on?.third, forName = on?.second,
+                goals = mine.count { it.kind == MomentKind.GOAL && !it.ownGoal }, yellow = mine.any { it.kind == MomentKind.YELLOW }, red = mine.any { it.kind == MomentKind.RED })
+        }
+        val all = side.list("roster").mapNotNull { it.asObj() }
+        val eleven = all.filter { it.bool("starter") }.mapNotNull { p -> player(p)?.let { p.obj("position")?.str("abbreviation").orEmpty() to it } }
+        if (eleven.size != 11) return null
+        val formation = side.str("formation")
+        return LineUp(formation, Formation.rows(formation, eleven), all.filter { !it.bool("starter") }.mapNotNull { player(it) }, side.obj("uniform")?.str("color") ?: side.obj("team")?.str("color"))
+    }
+
+    /** Every club of a competition, by name. */
+    fun teams(root: JsonObj): List<Team> =
+        root.list("sports").firstOrNull().asObj()?.list("leagues")?.firstOrNull().asObj()?.list("teams").orEmpty()
+            .mapNotNull { it.asObj()?.let { t -> team(t, EventState.PRE, Sport.SOCCER) } }.filter { it.id.isNotBlank() }.sortedBy { it.name }
 
     /** A league table (the first group when the competition has several). */
     fun table(root: JsonObj): List<TableRow> {
@@ -169,6 +274,7 @@ object EspnParser {
             logo = t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"),
             score = if (state == EventState.PRE) null else c.int("score"),
             color = t.str("color"), alternateColor = t.str("alternateColor"),
+            place = t.str("location").takeIf { sport != Sport.SOCCER },
         )
     }
 

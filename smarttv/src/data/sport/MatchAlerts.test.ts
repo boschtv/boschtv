@@ -1,7 +1,9 @@
 // Port of the alerts half of LiveSearchAndAlertsTest.kt (the search half belongs to LiveSearch), plus
 // tests of the watching itself, which the Kotlin app has none of.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MutableStateFlow } from '../../kit/flow'
 import { Scope } from '../../kit/scope'
+import type { Follow } from './Follows'
 import type { Prefs } from '../Prefs'
 import type { LiveChannel } from '../LiveChannels'
 import type { LiveSport } from './LiveSport'
@@ -12,7 +14,7 @@ const { Change } = MatchAlerts
 
 const team = (name: string, score: number | null) => new Team(name, name, name.slice(0, 3).toUpperCase(), name.slice(0, 3).toUpperCase(), [], null, score)
 const match = (state: EventState, clock: string, h: number | null, a: number | null, moments: Moment[] = []) =>
-  new SportEvent('7', Sport.SOCCER, 'ned.1', 'Eredivisie', 0, 0, state, clock, team('Ajax', h), team('PSV', a), null, moments)
+  new SportEvent('7', Sport.SOCCER, 'ned.1', 'Eredivisie', 0, 0, state, clock, team('Ajax', h), team('PSV', a), null, null, moments)
 
 describe('LiveSearchAndAlertsTest (alerts)', () => {
   it('alerts tell kick-off, goals, red cards, half and full time, once each', () => {
@@ -86,7 +88,7 @@ function setup(today: () => LiveSport.Match[]) {
   } as unknown as Prefs
   const sport = { async today() { return today() } } as unknown as LiveSport
   const scope = new Scope()
-  return { alerts: new MatchAlerts(sport, prefs, scope), store, scope }
+  return { alerts: new MatchAlerts(sport, prefs, scope, new MutableStateFlow<Follow[]>([])), store, scope }
 }
 
 const channel = { family: '0/ziggo', name: 'Ziggo Sport', archive: true } as unknown as LiveChannel

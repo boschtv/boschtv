@@ -246,6 +246,7 @@ function PlaybackSection(): JSX.Element {
   const scope = useScope()
   const sleepCheck = useFlow(c.prefs.sleepCheck)
   const previews = useFlow(c.prefs.previews)
+  const hideScores = useFlow(c.prefs.hideScores)
   return (
     <>
       <Toggle
@@ -259,6 +260,9 @@ function PlaybackSection(): JSX.Element {
       <Heading text={t('previews')} />
       <Toggle title={t('previews_on')} hint="" on={previews[0]} onClick={() => scope.launch(async () => c.prefs.setPreviews(!previews[0], previews[1]))} />
       {previews[0] ? <Toggle title={t('previews_sound')} hint="" on={previews[1]} onClick={() => scope.launch(async () => c.prefs.setPreviews(true, !previews[1]))} /> : null}
+
+      <Heading text={t('cat_sport')} />
+      <Toggle title={t('scores_hide')} hint={t('scores_hide_hint')} on={hideScores} onClick={() => scope.launch(async () => c.prefs.setHideScores(!hideScores))} />
     </>
   )
 }

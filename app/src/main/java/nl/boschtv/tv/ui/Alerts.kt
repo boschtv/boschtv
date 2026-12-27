@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.MatchAlerts
 import nl.boschtv.tv.data.sport.MatchAlerts.Change
+import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.Goal
 import androidx.compose.animation.core.animateFloat
@@ -41,7 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 /** "AZ 1 – 0 STU": the score of a match as an alert writes it; the session's name for F1. */
 fun scoreLine(e: SportEvent): String {
     val h = e.home; val a = e.away
-    if (h == null || a == null) return e.title
+    if (h == null || a == null || !Scores.visible(e)) return e.title
     return "${h.shortName.ifBlank { h.name }} ${h.score ?: 0} – ${a.score ?: 0} ${a.shortName.ifBlank { a.name }}"
 }
 

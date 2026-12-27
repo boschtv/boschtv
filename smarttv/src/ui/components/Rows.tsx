@@ -15,7 +15,8 @@ import { afterStep, dropStep } from '../../kit/afterStep'
 import { useConst, useLatest } from '../../kit/hooks'
 import { LazyRow, type ListInfo } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
-import { DP } from '../../kit/stage'
+import { DP, px } from '../../kit/stage'
+import { CALENDAR_ROW } from '../../data/Recommender'
 import { Ahead } from '../../kit/pictureQueue'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
@@ -287,7 +288,8 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // first card with nothing to its left, and past the last card comes the first again; once round, left
   // goes back across that seam. Ranked rows and short rows keep their ends, so a card never shows twice.
   const loops = style !== RowStyle.SERVICES && style !== RowStyle.TOP && row.cards.length >= (style === RowStyle.WIDE ? 5 : 8)
-  const more = !!p.onMore && row.cards.length >= 12
+  // The row of new episodes ends in the calendar however short it is: there is no other way in.
+  const more = !!p.onMore && (row.cards.length >= 12 || row.id === CALENDAR_ROW)
   const n = style === RowStyle.SERVICES ? (row.services ?? []).length : row.cards.length + (more ? 1 : 0)
   const cycle = n
   const framed = style !== RowStyle.SERVICES
@@ -517,8 +519,8 @@ const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: Row
   }
   if (i === row.cards.length) {
     return (
-      <Tile onClick={() => ctx.current.props.onMore?.()} scale={1} ring={false} focus={focus} className={css.seeAll}>
-        <div className={css.seeAllText + ' text-titleMedium'}>{t('see_all')}</div>
+      <Tile onClick={() => ctx.current.props.onMore?.()} scale={1} ring={false} focus={focus} className={css.seeAll} style={style === RowStyle.WIDE ? { width: px(WIDE_W), height: px(WIDE_H) } : undefined}>
+        <div className={css.seeAllText + ' text-titleMedium'}>{t(row.id === CALENDAR_ROW ? 'episode_calendar' : 'see_all')}</div>
       </Tile>
     )
   }

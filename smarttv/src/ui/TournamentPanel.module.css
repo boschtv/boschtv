@@ -1,0 +1,211 @@
+/* TournamentPanel.kt: floatingPanel(460.dp), a list with 24 dp across and 22 dp up and down, 6 dp between lines. */
+.panel {
+  position: relative;
+  width: 460dp;
+}
+
+/* As tall as its lines, at most the screen less the panel's margins. */
+.list {
+  max-height: 482dp;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8dp;
+}
+
+.head > * + * {
+  margin-top: 4dp;
+}
+
+.kicker,
+.about {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.badge {
+  flex-shrink: 0;
+  margin-right: 8dp;
+}
+
+.kickerText {
+  min-width: 0;
+  color: var(--ink-accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title {
+  color: var(--ink-text);
+}
+
+.place {
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 9dp 14dp;
+  border-radius: 10dp;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.card > * + * {
+  margin-top: 5dp;
+}
+
+.bigCard {
+  padding: 14dp;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.aboutText {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time {
+  flex-shrink: 0;
+  margin-left: 8dp;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.side {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 22dp;
+}
+
+.bigSide {
+  height: 30dp;
+}
+
+.flag,
+.bigFlag {
+  flex-shrink: 0;
+  width: 21dp;
+  height: 14dp;
+  margin-right: 10dp;
+  border-radius: 3dp;
+}
+
+.bigFlag {
+  width: 30dp;
+  height: 20dp;
+}
+
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.record {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.average {
+  flex-shrink: 0;
+  margin-right: 10dp;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.part {
+  flex-shrink: 0;
+  width: 18dp;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.total {
+  flex-shrink: 0;
+  width: 26dp;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 24dp;
+  padding: 0 14dp;
+}
+
+.who {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank {
+  flex-shrink: 0;
+  width: 20dp;
+  text-align: end;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.playerName {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 12dp;
+  font-weight: 500;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track {
+  flex-shrink: 0;
+  display: block;
+  width: 110dp;
+  height: 4dp;
+  overflow: hidden;
+  border-radius: 2dp;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.fill {
+  display: block;
+  height: 4dp;
+  border-radius: 2dp;
+  background: var(--ink-accent-soft);
+}
+
+.value {
+  flex-shrink: 0;
+  width: 54dp;
+  text-align: end;
+  font-weight: 600;
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.source {
+  padding: 14dp 0 0 14dp;
+  color: var(--ink-muted);
+}

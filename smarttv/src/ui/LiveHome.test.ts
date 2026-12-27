@@ -5,9 +5,9 @@ import { GuideGenre } from '../core/GuideGenre'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { LiveSport } from '../data/sport/LiveSport'
-import { EventState, Sport, SportEvent, Team } from '../data/sport/Model'
+import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { sortedBy } from '../kit/collections'
-import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile } from './LiveHome'
+import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow } from './LiveHome'
 import { airingKind } from './ProgrammePage'
 
 const ch = (family: string, name: string = family) => ({ family, name, archive: false }) as unknown as LiveChannel
@@ -38,6 +38,21 @@ describe('rowRank', () => {
   })
 })
 
+describe('sport on now', () => {
+  it('comes first of the programmes', () => {
+    expect(sortedBy(['favorites', 'now/tv', 'now/sport', 'continue'], rowRank)).toEqual(['continue', 'now/sport', 'now/tv', 'favorites'])
+  })
+
+  it('leaves out the matches and puts your sports first', () => {
+    const show = (n: number, title: string) => new ProgrammeTile(airing({ title, family: `0/c${n}`, genres: GuideGenre.SPORT, stop: 120 * 60_000 }), ch(`0/c${n}`))
+    const rows = [show(1, 'Premier League'), show(2, 'Tennis: ATP'), show(3, 'NFL Total Access'), show(4, 'Darts: Premier League')]
+    const matches = [match(EventState.LIVE, [new LiveSport.Version(ch('0/c1'), 'nl', 5 * 60_000, 115 * 60_000)])]
+    const titles = (chosen: SportKind[]) => sportRow(rows, matches, new Set(chosen)).map((it) => (it as ProgrammeTile).a.title)
+    expect(titles([])).toEqual(['Tennis: ATP', 'NFL Total Access', 'Darts: Premier League'])
+    expect(titles([SportKind.DARTS, SportKind.FOOTBALL])).toEqual(['Darts: Premier League', 'Tennis: ATP', 'NFL Total Access'])
+  })
+})
+
 describe('tile keys', () => {
   it('are the Kotlin keys', () => {
     expect(new ChannelTile(ch('0/npo1'), null).key).toBe('c/0/npo1')
@@ -64,10 +79,11 @@ describe('matchOn', () => {
     expect(matchOn([m], null, 20 * 60_000, 30 * 60_000)).toBeNull()
   })
 
-  it('counts a build-up that ends up to half an hour before kick-off', () => {
-    // Kick-off at 10 min: a programme ending at minute -15 counts, one ending at -25 does not.
-    expect(matchOn([m], '0/espn', -60 * 60_000, -15 * 60_000)).toBe(m)
-    expect(matchOn([m], '0/espn', -60 * 60_000, -25 * 60_000)).toBeNull()
+  it('the programme before a match is not that match', () => {
+    // Darts until the football starts, on the same channel.
+    expect(matchOn([m], '0/espn', -60 * 60_000, 10 * 60_000)).toBeNull()
+    expect(matchOn([m], '0/espn', -60 * 60_000, -15 * 60_000)).toBeNull()
+    expect(matchOn([m], '0/espn', 10 * 60_000, 120 * 60_000)).toBe(m)
     // After the match no more.
     expect(matchOn([m], '0/espn', 120 * 60_000, 150 * 60_000)).toBeNull()
   })
@@ -76,8 +92,9 @@ describe('matchOn', () => {
 describe('scoreLine', () => {
   it('is the kick-off before, the score after', () => {
     const start = new Date(2026, 11, 18, 20, 45).getTime()
-    expect(scoreLine(match(EventState.PRE, [], start))).toBe('20:45')
-    expect(scoreLine(match(EventState.LIVE, []))).toBe('2 – 1')
+    expect(scoreLine(match(EventState.PRE, [], start), true)).toBe('20:45')
+    expect(scoreLine(match(EventState.LIVE, []), true)).toBe('2 – 1')
+    expect(scoreLine(match(EventState.LIVE, []), false)).toBe('–')
   })
 })
 

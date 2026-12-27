@@ -79,6 +79,8 @@ class Prefs(private val context: Context) {
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
+        val SPORT_FOLLOWS = stringPreferencesKey("sport_follows")
+        val HIDE_SCORES = booleanPreferencesKey("hide_scores")
         val SLEEP_CHECK = booleanPreferencesKey("sleep_check")
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
@@ -182,6 +184,10 @@ class Prefs(private val context: Context) {
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
 
+    /** No spoilers: scores stay hidden until asked for ([nl.boschtv.tv.data.sport.Scores]). Off by default. */
+    val hideScores: Flow<Boolean> = context.store.data.map { it[K.HIDE_SCORES] ?: false }.distinctUntilChanged()
+    suspend fun setHideScores(on: Boolean) = context.store.edit { it[K.HIDE_SCORES] = on }
+
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()
     suspend fun setSleepCheck(on: Boolean) = context.store.edit { it[K.SLEEP_CHECK] = on }
@@ -258,6 +264,10 @@ class Prefs(private val context: Context) {
 
     suspend fun lastTrends(): Long = context.store.data.first()[K.LAST_TRENDS] ?: 0L
     suspend fun markTrends() = context.store.edit { it[K.LAST_TRENDS] = System.currentTimeMillis() }
+
+    /** The clubs and drivers followed, of every profile ([nl.boschtv.tv.data.sport.Follows]). */
+    suspend fun sportFollows(): String = context.store.data.first()[K.SPORT_FOLLOWS].orEmpty()
+    suspend fun saveSportFollows(v: String) = context.store.edit { it[K.SPORT_FOLLOWS] = v }
 
     suspend fun matchAlerts(): String = context.store.data.first()[K.MATCH_ALERTS].orEmpty()
     suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }

@@ -217,7 +217,10 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     val content = remember { FocusRequester() }
     val nav = remember {
         Nav(
-            openTitle = { layers += Layer.Detail(it) },
+            openTitle = { key ->
+                val series = nl.boschtv.tv.data.SeriesList.idOf(key)
+                layers += if (series != null) Layer.Browse(BrowseArgs("", TitleQuery(), series = series)) else Layer.Detail(key)
+            },
             // "Continue watching" plays right away, with the title's page underneath: Back from the player lands there.
             resumeTitle = { layers += Layer.Detail(it, atEpisode = true); Playback.title(ctx, it) },
             openBrowse = { layers += Layer.Browse(it) },
@@ -342,7 +345,8 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 .onFocusChanged { holds = it.hasFocus }.gate(top)) {
                 when (layer) {
                     is Layer.Detail -> DetailScreen(layer.key, nav, own, back, atEpisode = layer.atEpisode)
-                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own, back) else BrowseScreen(layer.args, nav, own, back = back)
+                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own, back) else if (layer.args.series != null) SeriesFilms(layer.args, nav, own, back)
+                        else if (layer.args.calendar) nl.boschtv.tv.ui.EpisodeCalendarScreen(nav, own, back) else BrowseScreen(layer.args, nav, own, back = back)
                     is Layer.Programme -> nl.boschtv.tv.ui.ProgrammePage(layer.ch, layer.airing, onDone = { if (leaving == null) leaving = layer },
                         onWatch = { och -> Playback.live(ctx, och.main.id) }, onReplay = { och, oa -> Playback.liveReplay(ctx, och.main.id, oa.start) })
                 }
@@ -529,6 +533,15 @@ private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester, back
         cards = keys.mapNotNull { found[it] }
     }
     cards?.let { BrowseScreen(args, nav, focus, fixed = it, back = back) }
+}
+
+/** The films of one film series, in the order they came out. */
+@Composable
+private fun SeriesFilms(args: BrowseArgs, nav: Nav, focus: FocusRequester, back: FocusRequester) {
+    val c = rememberContainer()
+    var found by remember(args) { mutableStateOf<Pair<String, List<Card>>?>(null) }
+    LaunchedEffect(args) { found = c.recommender.seriesFilms(args.series ?: 0) }
+    found?.let { (name, films) -> BrowseScreen(remember(name) { args.copy(title = name) }, nav, focus, fixed = films, back = back) }
 }
 
 @Composable
