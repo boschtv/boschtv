@@ -16,7 +16,7 @@ import { LazyListState } from '../kit/lazy/LazyListState'
 import { coerceIn } from '../kit/collections'
 import { DP } from '../kit/stage'
 import { ifBlank, isNotBlank } from '../kit/strings'
-import { dayTime } from '../player/TimelineClock'
+import { dayLabel } from '../player/TimelineClock'
 import { LiveBadge } from '../player/LiveActivity'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { LineUpPanel, scrollsPast, type PanelBack } from './LineUps'
@@ -161,9 +161,9 @@ function MatchList(p: {
     <div className={css.score}>
       <TeamSide logo={e.home?.logo ?? null} name={e.home?.shortName ?? e.home?.name ?? ''} />
       <div className={css.middle}>
-        <div className={'text-displaySmall ' + css.scoreLine}>{scoreLine(m, shown)}</div>
+        <div className={'text-displayMedium ' + css.scoreLine}>{scoreLine(m, shown)}</div>
         <div className={'text-titleMedium ' + css.clock} style={{ color: e.state === EventState.LIVE ? '#E5484D' : 'var(--ink-muted)' }}>
-          {e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : dayTime(e.start)}
+          {e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : dayLabel(e.start).trim() || t('today') /* the time stands above it */}
         </div>
       </div>
       <TeamSide logo={e.away?.logo ?? null} name={e.away?.shortName ?? e.away?.name ?? ''} />

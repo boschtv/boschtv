@@ -50,7 +50,7 @@ import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
-import nl.boschtv.tv.player.dayTime
+import nl.boschtv.tv.player.dayLabel
 
 /** One line of the numbers: the label in the middle, each side's value, and a bar split by their share. */
 internal data class StatLine(val label: String, val home: String, val away: String, val homeShare: Float)
@@ -143,8 +143,8 @@ fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Uni
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TeamSide(e.home?.logo, e.home?.shortName ?: e.home?.name.orEmpty(), Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(scoreLine(m), style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 1)
-                    Text(when (e.state) { EventState.LIVE -> e.clock; EventState.DONE -> stringResource(R.string.match_done); EventState.PRE -> dayTime(e.start) },
+                    Text(scoreLine(m), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
+                    Text(when (e.state) { EventState.LIVE -> e.clock; EventState.DONE -> stringResource(R.string.match_done); EventState.PRE -> dayLabel(e.start).trim().ifEmpty { stringResource(R.string.today) } }, // the time stands above it
                         style = MaterialTheme.typography.titleMedium, color = if (e.state == EventState.LIVE) LiveRed else Ink.Muted)
                 }
                 TeamSide(e.away?.logo, e.away?.shortName ?: e.away?.name.orEmpty(), Modifier.weight(1f))
