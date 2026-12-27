@@ -496,6 +496,9 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Fastest lap</string>
     <string name="race_climber">Most places gained</string>
+    <string name="scores_hide">Hide scores</string>
+    <string name="scores_hide_hint">No spoilers: you choose per match when to see the score</string>
+    <string name="scores_show">Show the score</string>
     <string name="lineups">Line-ups</string>
     <string name="lineup_subs">Substitutions</string>
     <string name="lineup_bench">On the bench</string>

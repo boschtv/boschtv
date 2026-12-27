@@ -306,6 +306,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
     // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
     var searching by remember { mutableStateOf(false) }
+    /** The line-ups and numbers of this match, over the page. */
+    var statsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
     var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
     // Holding OK on a tile: what can be done with it (watch, alerts, remind me, favourite ...).
     var menuOf by remember { mutableStateOf<LiveItem?>(null) }
@@ -597,7 +599,11 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             LiveTileMenu(item, s.favorites, onDone = { menuOf = null }, onWatch = ::watch,
                 onReplay = { ch, start -> Playback.liveReplay(ctx, ch.main.id, start) },
                 // From the menu to the page: the page closes back to the tile, not to the menu.
-                onPage = { ch, a -> menuOf = null; actions = ch to a }, onVersions = { m -> menuOf = null; versionsOf = m })
+                onPage = { ch, a -> menuOf = null; actions = ch to a }, onVersions = { m -> menuOf = null; versionsOf = m }, onStats = { statsOf = it })
+        }
+        statsOf?.let { m ->
+            val back = remember { PanelBack() }
+            PanelOver({ if (!back.back()) statsOf = null }) { MatchPanel(m, back) }
         }
     } }
 }
@@ -797,7 +803,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
         }
         Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Who scored, once there are goals: looked up again when the score changes.
-        if (e.sport == Sport.SOCCER && e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) {
+        if (scoreShown(e) && e.sport == Sport.SOCCER && e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) {
             val c = rememberContainer()
             val goals by androidx.compose.runtime.produceState<List<nl.boschtv.tv.data.sport.Goal>>(emptyList(), e.id, e.home.score, e.away.score) {
                 value = c.sport.stats(m)?.goals.orEmpty()
@@ -818,7 +824,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
             }
             listOfNotNull(b.group, stageName(b).takeIf { _ -> b.stage != nl.boschtv.tv.data.sport.Stage.CARD }, e.tournament.place).takeIf { it.isNotEmpty() }?.let { MetaLine(it) }
         }
-        e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top ->
+        e.f1?.top?.takeIf { it.isNotEmpty() && scoreShown(e) }?.let { top ->
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (d in top) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DriverPhoto(nl.boschtv.tv.data.sport.RaceBoard.photo(d.name), Modifier.size(44.dp).clip(CircleShape).background(Ink.SurfaceHi))
@@ -839,9 +845,18 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
         modifier = Modifier.weight(1f, fill = false))
 }
 
+@Composable
 fun scoreLine(m: LiveSport.Match): String {
     val e = m.event
-    return if (e.state == EventState.PRE) hm(e.start) else "${e.home?.score ?: 0} – ${e.away?.score ?: 0}"
+    return if (e.state == EventState.PRE) hm(e.start) else if (!scoreShown(e)) "–" else "${e.home?.score ?: 0} – ${e.away?.score ?: 0}"
+}
+
+/** Whether the score of [e] may be seen: always, unless scores are hidden and it was not asked for. */
+@Composable
+fun scoreShown(e: nl.boschtv.tv.data.sport.SportEvent): Boolean {
+    val hide by nl.boschtv.tv.data.sport.Scores.hide.collectAsState()
+    val shown by nl.boschtv.tv.data.sport.Scores.shown.collectAsState()
+    return nl.boschtv.tv.data.sport.Scores.visible(e, hide, shown)
 }
 
 /** "Nederlands", "English": the language a version is commentated in, in the viewer's own words. */
@@ -1098,7 +1113,7 @@ private class Act(val label: String, val icon: Sym, val on: Boolean = false, val
 private fun LiveTileMenu(
     item: LiveItem, favorites: Set<String>,
     onDone: () -> Unit, onWatch: (LiveChannel) -> Unit, onReplay: (LiveChannel, Long) -> Unit,
-    onPage: (LiveChannel, Airing) -> Unit, onVersions: (LiveSport.Match) -> Unit,
+    onPage: (LiveChannel, Airing) -> Unit, onVersions: (LiveSport.Match) -> Unit, onStats: (LiveSport.Match) -> Unit,
 ) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
@@ -1139,6 +1154,8 @@ private fun LiveTileMenu(
     }
     val again = (item as? MatchTile)?.m?.again?.takeIf { item.m.over }
 
+    val hideScores by nl.boschtv.tv.data.sport.Scores.hide.collectAsState()
+    val scoresShown by nl.boschtv.tv.data.sport.Scores.shown.collectAsState()
     val lines = buildList<Act> {
         when {
             again != null -> add(Act(Texts.get(R.string.watch_from_start), Sym.Replay, run = go { onReplay(again.channel, again.start) }))
@@ -1150,6 +1167,11 @@ private fun LiveTileMenu(
             val name = listOfNotNull(event?.title ?: a?.title, ch.name, (event?.start ?: a?.start)?.let(::hm)).joinToString(" · ")
             add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { c.alerts.toggle(key, until, event, name) }))
         }
+        // The scores of all matches; with them hidden, the score of this one.
+        if (match != null) {
+            add(Act(Texts.get(R.string.scores_hide), Sym.VisibilityOff, hideScores, bg { c.prefs.setHideScores(!hideScores) }))
+            if (hideScores && match.event.state != EventState.PRE && !match.whole) add(Act(Texts.get(R.string.scores_show), Sym.Trophy, match.event.id in scoresShown, { nl.boschtv.tv.data.sport.Scores.toggle(match.event) }))
+        }
         if (a != null && !aired && !onAir) {
             val on = reminders.any { it.family == a.family && it.start == a.start }
             add(Act(Texts.get(R.string.remind_me), Sym.Bedtime, on, bg { c.liveLibrary.toggleReminder(a) }))
@@ -1158,6 +1180,7 @@ private fun LiveTileMenu(
             add(Act(Texts.get(R.string.later_add), Sym.BookmarkAdd, c.liveLibrary.isLater(saved, a), bg { c.liveLibrary.toggleLater(a) }))
             if (match == null) add(Act(Texts.get(R.string.follow), Sym.Star, c.liveLibrary.isFollowed(saved, a.title), bg { c.liveLibrary.toggleFollow(a) }))
         }
+        if (match != null && match.event.sport == Sport.SOCCER) add(Act(Texts.get(R.string.match_stats), Sym.Leaderboard, run = go { onStats(match) }))
         if (a != null) add(Act(Texts.get(R.string.about_programme), Sym.Info, run = go { onPage(ch, a) }))
         add(Act(Texts.get(R.string.favorite_channel), Sym.LiveTv, ch.family in favorites, bg { c.library.toggleFavorite(ch.copies) }))
     }
@@ -1165,7 +1188,7 @@ private fun LiveTileMenu(
     SidePanel(title, onDone, subtitle, first, icon = Sym.LiveTv) {
         itemsIndexed(lines) { i, l ->
             // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
-            val switches = l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info
+            val switches = l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info && l.icon != Sym.Leaderboard
             ChoiceRow(l.label, false, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.on),
                 toggle = if (switches) l.on else null, opens = !switches)
         }

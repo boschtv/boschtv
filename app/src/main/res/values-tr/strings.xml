@@ -495,6 +495,9 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
+    <string name="scores_hide">Skorları gizle</string>
+    <string name="scores_hide_hint">Spoiler yok: her maçta skoru ne zaman göreceğinizi siz seçersiniz</string>
+    <string name="scores_show">Skoru göster</string>
     <string name="lineups">Kadrolar</string>
     <string name="lineup_subs">Oyuncu değişiklikleri</string>
     <string name="lineup_bench">Yedek kulübesi</string>

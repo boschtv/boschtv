@@ -143,6 +143,10 @@ fun SettingsScreen(focus: FocusRequester) {
                     val previews by c.prefs.previews.collectAsState(true to true)
                     Toggle(stringResource(R.string.previews_on), "", previews.first) { scope.launch { c.prefs.setPreviews(!previews.first, previews.second) } }
                     if (previews.first) Toggle(stringResource(R.string.previews_sound), "", previews.second) { scope.launch { c.prefs.setPreviews(true, !previews.second) } }
+
+                    Heading(stringResource(R.string.cat_sport))
+                    val hideScores by c.prefs.hideScores.collectAsState(false)
+                    Toggle(stringResource(R.string.scores_hide), stringResource(R.string.scores_hide_hint), hideScores) { scope.launch { c.prefs.setHideScores(!hideScores) } }
                 }
                 Section.SUBTITLES -> OnlineSubtitlesSettings()
                 Section.DATA -> {

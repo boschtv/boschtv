@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.MatchStats
 import nl.boschtv.tv.data.sport.Moment
 import nl.boschtv.tv.data.sport.MomentKind
+import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
@@ -113,12 +115,15 @@ fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Uni
     stats?.takeIf { lineUps }?.let { LineUpPanel(m.event, it); return }
     val first = remember { FocusRequester() }
     val firstMoment = remember { FocusRequester() }
+    val toResults = remember { FocusRequester() }
+    val hiding by Scores.hide.collectAsState()
     val toLineUps = remember { FocusRequester() }
+    val shown = scoreShown(m.event)
     val hasLineUps = stats?.let { it.homeLineUp ?: it.awayLineUp } != null
     // Newest first: the goal just scored is the one to see again.
     val moments = stats?.moments.orEmpty().reversed()
-    val canReplay = replay != null && moments.any { it.at != null }
-    LaunchedEffect(canReplay, hasLineUps) { delay(80); runCatching { (if (hasLineUps) toLineUps else if (canReplay) firstMoment else first).requestFocus() } }
+    val canReplay = shown && replay != null && moments.any { it.at != null }
+    LaunchedEffect(hasLineUps, canReplay && !hiding) { delay(80); runCatching { (if (hasLineUps) toLineUps else if (hiding && m.event.state != EventState.PRE) toResults else if (canReplay) firstMoment else first).requestFocus() } }
     val e = m.event
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(
@@ -146,7 +151,7 @@ fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Uni
             }
         }
         val s = stats
-        if (s != null && (s.goals.isNotEmpty() || s.redCards.isNotEmpty())) item {
+        if (shown && s != null && (s.goals.isNotEmpty() || s.redCards.isNotEmpty())) item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Events(s, home = true, Modifier.weight(1f))
                 Events(s, home = false, Modifier.weight(1f))
@@ -155,6 +160,10 @@ fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Uni
         if (hasLineUps) item(key = "lineups") {
             ChoiceRow(stringResource(R.string.lineups), false, { lineUps = true; back.step = { lineUps = false } }, Modifier.focusRequester(toLineUps), icon = Sym.Group.vector(), opens = true,
                 detail = listOfNotNull(s?.homeLineUp?.formation, s?.awayLineUp?.formation).joinToString(" – ").takeIf { it.isNotEmpty() })
+        }
+        if (hiding && e.state != EventState.PRE) item(key = "results") {
+            ChoiceRow(stringResource(R.string.scores_show), false, { Scores.toggle(e) }, if (hasLineUps) Modifier else Modifier.focusRequester(toResults), icon = Sym.Trophy.vector(), toggle = shown,
+                detail = if (shown) null else stringResource(R.string.results_hidden))
         }
         if (canReplay) {
             item { PanelSection(stringResource(R.string.match_moments)) }
@@ -167,11 +176,13 @@ fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Uni
                 }
             }
         }
+        if (shown) {
         item { Text(stringResource(R.string.match_stats), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 10.dp)) }
         val lines = s?.let { statLines(it.home, it.away) { id -> Texts.get(id) } }.orEmpty()
         if (lines.isEmpty()) item {
             Text(if (loaded) stringResource(R.string.no_stats_yet) else "…", style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
         } else lines.forEach { l -> item { StatRow(l) } }
+        }
         item { Text(stringResource(R.string.stats_source), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(top = 14.dp)) }
     }
 }

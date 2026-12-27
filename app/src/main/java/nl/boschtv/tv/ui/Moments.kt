@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.LiveSport
+import nl.boschtv.tv.data.sport.Scores
 
 /**
  * Goals and cards of today's matches on the viewer's channels with catch-up, per match. Nothing is fetched
@@ -53,6 +55,8 @@ fun MomentsPanel(
     /** The moment whose row takes the focus back once its choice is made. */
     var refocus by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(moments.isNotEmpty()) { delay(80); runCatching { (if (moments.isNotEmpty()) firstRow else first).requestFocus() } }
+    val hide by Scores.hide.collectAsState()
+    val asked by Scores.shown.collectAsState()
     // The match on this channel first, then the others, newest first; in each the latest moment on top.
     val groups = moments.groupBy { it.match.event.id }.values
         .sortedByDescending { it.first().channel.family == current }
@@ -72,7 +76,7 @@ fun MomentsPanel(
             item(key = "h" + e.id) {
                 Row(Modifier.padding(top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Crest(e.home?.logo)
-                    Text("${e.home?.shortName.orEmpty()}  ${e.home?.score ?: 0} – ${e.away?.score ?: 0}  ${e.away?.shortName.orEmpty()}",
+                    Text(if (scoreShown(e)) "${e.home?.shortName.orEmpty()}  ${e.home?.score ?: 0} – ${e.away?.score ?: 0}  ${e.away?.shortName.orEmpty()}" else "${e.home?.shortName.orEmpty()}  –  ${e.away?.shortName.orEmpty()}",
                         style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Crest(e.away?.logo)
                 }
@@ -80,6 +84,12 @@ fun MomentsPanel(
             item(key = "s" + e.id) {
                 Text(listOf(g.first().channel.name, e.clock).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            // Hidden until asked for: what happened in it is the spoiler.
+            if (!Scores.visible(e, hide, asked)) {
+                val isFirst = !firstDone.also { firstDone = true }
+                item(key = "r" + e.id) { ChoiceRow(stringResource(R.string.scores_show), false, { refocus = g.first().key; Scores.toggle(e) }, if (isFirst) Modifier.focusRequester(firstRow) else Modifier, icon = Sym.Trophy.vector(), detail = stringResource(R.string.results_hidden)) }
+                continue
             }
             items(g, key = { it.key }) { mm ->
                 val team = if (mm.moment.home) e.home else e.away

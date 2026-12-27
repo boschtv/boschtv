@@ -66,6 +66,7 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     SwapHoriz(R.drawable.sym_swap_horiz, R.drawable.sym_swap_horiz_fill),
     ThumbDown(R.drawable.sym_thumb_down, R.drawable.sym_thumb_down_fill),
     ThumbUp(R.drawable.sym_thumb_up, R.drawable.sym_thumb_up_fill),
+    VisibilityOff(R.drawable.sym_visibility_off, R.drawable.sym_visibility_off_fill),
     Trophy(R.drawable.sym_trophy, R.drawable.sym_trophy_fill),
 }
 

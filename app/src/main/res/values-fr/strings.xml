@@ -495,6 +495,9 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Meilleur tour</string>
     <string name="race_climber">Plus de places gagnées</string>
+    <string name="scores_hide">Masquer les scores</string>
+    <string name="scores_hide_hint">Pas de spoilers : pour chaque match, vous choisissez quand voir le score</string>
+    <string name="scores_show">Afficher le score</string>
     <string name="lineups">Compositions</string>
     <string name="lineup_subs">Remplacements</string>
     <string name="lineup_bench">Sur le banc</string>

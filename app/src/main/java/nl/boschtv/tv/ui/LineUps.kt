@@ -88,6 +88,8 @@ fun Modifier.scrollsPast(list: LazyListState): Modifier {
 @Composable
 fun LineUpPanel(e: SportEvent, stats: MatchStats) {
     var home by remember { mutableStateOf(stats.homeLineUp != null) }
+    // A ball or a card beside a name gives something away too.
+    val shown = scoreShown(e)
     val list = rememberLazyListState()
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
@@ -104,11 +106,11 @@ fun LineUpPanel(e: SportEvent, stats: MatchStats) {
                 side.formation?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Muted, maxLines = 1) }
             }
         }
-        item(key = "pitch") { Pitch(side) }
+        item(key = "pitch") { Pitch(side, shown) }
         val on = side.bench.filter { it.on != null }
         if (on.isNotEmpty()) {
             item { PanelSection(stringResource(R.string.lineup_subs)) }
-            for (p in on) item { Change(p) }
+            for (p in on) item { Change(p, shown) }
         }
         val bench = side.bench.filter { it.on == null }
         if (bench.isNotEmpty()) {
@@ -125,7 +127,7 @@ private fun surname(p: Player): String = p.shortName.substringAfter(". ")
 
 /** The side plays up the screen: its goalkeeper at the bottom, its left on the left. */
 @Composable
-private fun Pitch(side: LineUp) {
+private fun Pitch(side: LineUp, shown: Boolean) {
     val shirt = remember(side.color) { side.color?.let { runCatching { Color(0xFF000000 or it.removePrefix("#").toLong(16)) }.getOrNull() } ?: Color.White }
     Column(Modifier.fillMaxWidth().height(364.dp).clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xFF17492F), Color(0xFF0F3423))))
         .drawBehind {
@@ -137,20 +139,20 @@ private fun Pitch(side: LineUp) {
             // The other half begins at the top edge.
             drawCircle(line, size.width * 0.13f, Offset(size.width / 2, 0f), style = w)
         }.padding(vertical = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-        for (row in side.rows.reversed()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { for (p in row) OnPitch(p, shirt) }
+        for (row in side.rows.reversed()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { for (p in row) OnPitch(p, shirt, shown) }
     }
 }
 
 @Composable
-private fun OnPitch(p: Player, shirt: Color) {
+private fun OnPitch(p: Player, shirt: Color, shown: Boolean) {
     Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
             // A ring: a dark shirt would be lost on the grass.
             Box(Modifier.size(32.dp).clip(CircleShape).background(shirt).border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
                 Text(p.number.orEmpty(), style = MaterialTheme.typography.titleSmall, color = if (shirt.luminance() > 0.4f) Color(0xFF10102A) else Color.White, maxLines = 1)
             }
-            if (p.goals > 0) Text(if (p.goals > 1) "⚽${p.goals}" else "⚽", style = MaterialTheme.typography.labelMedium, color = Ink.Text, maxLines = 1, modifier = Modifier.offset(x = 24.dp, y = (-10).dp))
-            if (p.yellow || p.red) Box(Modifier.offset(x = (-20).dp, y = (-8).dp).size(8.dp, 11.dp).clip(RoundedCornerShape(2.dp)).background(if (p.red) LiveRed else Color(0xFFF2C230)))
+            if (shown && p.goals > 0) Text(if (p.goals > 1) "⚽${p.goals}" else "⚽", style = MaterialTheme.typography.labelMedium, color = Ink.Text, maxLines = 1, modifier = Modifier.offset(x = 24.dp, y = (-10).dp))
+            if (shown && (p.yellow || p.red)) Box(Modifier.offset(x = (-20).dp, y = (-8).dp).size(8.dp, 11.dp).clip(RoundedCornerShape(2.dp)).background(if (p.red) LiveRed else Color(0xFFF2C230)))
         }
         Text(surname(p), style = MaterialTheme.typography.labelMedium, color = Ink.Text, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (p.off != null) Text("↓ ${p.off}", style = MaterialTheme.typography.labelSmall, color = Ink.Soft, maxLines = 1)
@@ -159,10 +161,10 @@ private fun OnPitch(p: Player, shirt: Color) {
 
 /** "59'  Slory  for Gürbüz". */
 @Composable
-private fun Change(p: Player) {
+private fun Change(p: Player, shown: Boolean) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.on.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.width(56.dp), maxLines = 1)
-        Text(listOfNotNull(p.number, p.name).joinToString("  ") + (if (p.goals > 0) "  ⚽" else ""), style = MaterialTheme.typography.bodyMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(listOfNotNull(p.number, p.name).joinToString("  ") + (if (shown && p.goals > 0) "  ⚽" else ""), style = MaterialTheme.typography.bodyMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false))
         p.forName?.let { Text(stringResource(R.string.lineup_for, it), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }

@@ -79,6 +79,7 @@ class Prefs(private val context: Context) {
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
+        val HIDE_SCORES = booleanPreferencesKey("hide_scores")
         val SLEEP_CHECK = booleanPreferencesKey("sleep_check")
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
@@ -181,6 +182,10 @@ class Prefs(private val context: Context) {
     val previews: Flow<Pair<Boolean, Boolean>> = context.store.data
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
+
+    /** No spoilers: scores stay hidden until asked for ([nl.boschtv.tv.data.sport.Scores]). Off by default. */
+    val hideScores: Flow<Boolean> = context.store.data.map { it[K.HIDE_SCORES] ?: false }.distinctUntilChanged()
+    suspend fun setHideScores(on: Boolean) = context.store.edit { it[K.HIDE_SCORES] = on }
 
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()

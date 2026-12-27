@@ -141,7 +141,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
                 val before = last[m.event.id]
                 last[m.event.id] = m.event
                 val ch = m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel ?: m.best.channel
-                changes(before, m.event).forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
+                changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
                 if (m.event.state == EventState.DONE) done += keys
             }
             // Over, or past the time it was kept for: off.

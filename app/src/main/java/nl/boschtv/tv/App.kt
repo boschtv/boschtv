@@ -262,6 +262,7 @@ class App : Application(), ImageLoaderFactory {
         // The database of versions before 2.0: gone on nearly every TV, so not something to wait for at start.
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
+        container.scope.launch { container.prefs.hideScores.collect { nl.boschtv.tv.data.sport.Scores.hide.value = it } }
         container.alerts.start()
         container.reminders.start()
         container.notices.start()
