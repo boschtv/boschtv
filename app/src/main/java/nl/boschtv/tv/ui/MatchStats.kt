@@ -18,11 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,8 +95,9 @@ internal fun goalText(g: Goal): String = buildString {
  * (possession, shots, corners ...). Kept up to date while it is open: ESPN's summary is cached for a minute.
  */
 @Composable
-fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
+fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Unit)? = null) {
     val c = rememberContainer()
+    var lineUps by remember(match.event.id) { mutableStateOf(false) }
     var m by remember(match.event.id) { mutableStateOf(match) }
     var stats by remember(match.event.id) { mutableStateOf<MatchStats?>(null) }
     var loaded by remember(match.event.id) { mutableStateOf(false) }
@@ -114,27 +110,20 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
             delay(30_000)
         }
     }
+    stats?.takeIf { lineUps }?.let { LineUpPanel(m.event, it); return }
     val first = remember { FocusRequester() }
     val firstMoment = remember { FocusRequester() }
+    val toLineUps = remember { FocusRequester() }
+    val hasLineUps = stats?.let { it.homeLineUp ?: it.awayLineUp } != null
     // Newest first: the goal just scored is the one to see again.
     val moments = stats?.moments.orEmpty().reversed()
     val canReplay = replay != null && moments.any { it.at != null }
-    LaunchedEffect(canReplay) { delay(80); runCatching { (if (canReplay) firstMoment else first).requestFocus() } }
+    LaunchedEffect(canReplay, hasLineUps) { delay(80); runCatching { (if (hasLineUps) toLineUps else if (canReplay) firstMoment else first).requestFocus() } }
     val e = m.event
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LazyColumn(
         Modifier.floatingPanel(460.dp).focusRequester(first).focusable()
-            // The statistics have nothing to select: Down past the last line (Up past the first) scrolls the
-            // panel instead, so all of it can be read.
-            .onPreviewKeyEvent { k ->
-                if (k.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val dir = when (k.key) { androidx.compose.ui.input.key.Key.DirectionDown -> 1; androidx.compose.ui.input.key.Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
-                if (focusManager.moveFocus(if (dir > 0) androidx.compose.ui.focus.FocusDirection.Down else androidx.compose.ui.focus.FocusDirection.Up)) return@onPreviewKeyEvent true
-                scope.launch { list.animateScrollBy(dir * 320f) }
-                true
-            },
+            .scrollsPast(list),
         state = list,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -162,6 +151,10 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
                 Events(s, home = true, Modifier.weight(1f))
                 Events(s, home = false, Modifier.weight(1f))
             }
+        }
+        if (hasLineUps) item(key = "lineups") {
+            ChoiceRow(stringResource(R.string.lineups), false, { lineUps = true; back.step = { lineUps = false } }, Modifier.focusRequester(toLineUps), icon = Sym.Group.vector(), opens = true,
+                detail = listOfNotNull(s?.homeLineUp?.formation, s?.awayLineUp?.formation).joinToString(" – ").takeIf { it.isNotEmpty() })
         }
         if (canReplay) {
             item { PanelSection(stringResource(R.string.match_moments)) }

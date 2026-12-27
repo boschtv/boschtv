@@ -496,6 +496,10 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Fastest lap</string>
     <string name="race_climber">Most places gained</string>
+    <string name="lineups">Line-ups</string>
+    <string name="lineup_subs">Substitutions</string>
+    <string name="lineup_bench">On the bench</string>
+    <string name="lineup_for">for %1$s</string>
     <string name="weekend_standings">Results and championship</string>
     <string name="stage_qualifying">Qualifying</string>
     <string name="stage_round">Round %1$d</string>

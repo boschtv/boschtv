@@ -122,6 +122,8 @@ class LiveScreenUi {
     var clipLoading by mutableStateOf<String?>(null)
     var panel by mutableStateOf(LivePanel.NONE)
     var page by mutableStateOf(SettingsPage.MAIN)
+    /** A page inside the match panel (the line-ups): Back goes to the panel first. */
+    val panelBack = nl.boschtv.tv.ui.PanelBack()
     var banner by mutableStateOf(false)
     /** The playback bar (the film player's): while paused, behind live or watching from the start. */
     var bar by mutableStateOf(false)
@@ -377,7 +379,7 @@ class LiveActivity : ComponentActivity() {
         if (ui.panel == LivePanel.GUIDE) { s.zapGroup = ui.grid.listShown; s.zapList = ui.grid.channels }
     }
 
-    private fun close() { ui.panel = LivePanel.NONE; ui.page = SettingsPage.MAIN }
+    private fun close() { ui.panelBack.step = null; ui.panel = LivePanel.NONE; ui.page = SettingsPage.MAIN }
 
     private fun zap(delta: Int) {
         val list = s.zapList
@@ -560,7 +562,7 @@ class LiveActivity : ComponentActivity() {
         }
         if (ui.panel != LivePanel.NONE) {
             if (code == KeyEvent.KEYCODE_BACK) {
-                if (ui.panel == LivePanel.SETTINGS && ui.page != SettingsPage.MAIN) ui.page = SettingsPage.MAIN else close()
+                if (ui.panel == LivePanel.SETTINGS && ui.page != SettingsPage.MAIN) ui.page = SettingsPage.MAIN else if (!ui.panelBack.back()) close()
                 return true
             }
             return super.dispatchKeyEvent(event)
@@ -764,7 +766,7 @@ class LiveActivity : ComponentActivity() {
                 if (ui.match == null) ui.race?.let { nl.boschtv.tv.ui.RacePanel(it, ui.cameras?.drivers.orEmpty()) }
                 ui.match?.let { m ->
                     // A goal or a card again, as a short clip; live again when it ends.
-                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; s.current?.let { ch -> watchClips(listOf(LiveSport.MatchMoment(m, mo, ch))) } } else null)
+                    nl.boschtv.tv.ui.MatchPanel(m, ui.panelBack, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; s.current?.let { ch -> watchClips(listOf(LiveSport.MatchMoment(m, mo, ch))) } } else null)
                 }
             }
             if (ui.panel == LivePanel.NOTICES) nl.boschtv.tv.ui.NotificationsPanel(onDone = { close() }, onOpen = { n, ch ->

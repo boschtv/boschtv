@@ -108,7 +108,15 @@ data class Moment(val kind: MomentKind, val minute: String, val player: String, 
                   val penalty: Boolean = false, val ownGoal: Boolean = false)
 
 data class MatchStats(val home: SideStats, val away: SideStats, val goals: List<Goal>, val redCards: List<RedCard>,
-                      /** Goals and cards in the order they happened. */ val moments: List<Moment> = emptyList())
+                      /** Goals and cards in the order they happened. */ val moments: List<Moment> = emptyList(),
+                      /** From about an hour before the start; null until then. */ val homeLineUp: LineUp? = null, val awayLineUp: LineUp? = null)
+
+/** Who plays for one side: [rows] from the goalkeeper forward, each from left to right as the side itself sees it. */
+data class LineUp(val formation: String?, val rows: List<List<Player>>, val bench: List<Player>, /** The shirt, "ffffff". */ val color: String?)
+
+/** [off] and [on]: the minute he was replaced or came on. [forName]: whom he came on for. */
+data class Player(val name: String, val shortName: String, val number: String?, val off: String? = null, val on: String? = null, val forName: String? = null,
+                  val goals: Int = 0, val yellow: Boolean = false, val red: Boolean = false)
 
 /** A line of a league table. [note] is what the place leads to ("Champions League", "Relegation"). */
 data class TableRow(

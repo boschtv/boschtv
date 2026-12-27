@@ -495,6 +495,10 @@
     <string name="points_short">%1$d ptn</string>
     <string name="race_fastest">Snelste ronde</string>
     <string name="race_climber">Meeste plaatsen gewonnen</string>
+    <string name="lineups">Opstellingen</string>
+    <string name="lineup_subs">Wissels</string>
+    <string name="lineup_bench">Op de bank</string>
+    <string name="lineup_for">voor %1$s</string>
     <string name="weekend_standings">Uitslagen en kampioenschap</string>
     <string name="stage_qualifying">Kwalificatie</string>
     <string name="stage_round">Ronde %1$d</string>

@@ -495,6 +495,10 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Meilleur tour</string>
     <string name="race_climber">Plus de places gagnées</string>
+    <string name="lineups">Compositions</string>
+    <string name="lineup_subs">Remplacements</string>
+    <string name="lineup_bench">Sur le banc</string>
+    <string name="lineup_for">pour %1$s</string>
     <string name="weekend_standings">Résultats et championnat</string>
     <string name="stage_qualifying">Qualifications</string>
     <string name="stage_round">Tour %1$d</string>

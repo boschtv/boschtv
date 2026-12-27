@@ -192,7 +192,31 @@ object EspnParser {
             Moment(kind, e.obj("clock")?.str("displayValue").orEmpty(), player(e), isHome(e), time(e.str("wallclock")),
                 penalty = kind == MomentKind.GOAL && "penalty" in type, ownGoal = kind == MomentKind.GOAL && "own" in type)
         }
-        return MatchStats(side("home"), side("away"), goals, reds, moments)
+        return MatchStats(side("home"), side("away"), goals, reds, moments, lineUp(root, "home", moments), lineUp(root, "away", moments))
+    }
+
+    /** Null as long as ESPN has no eleven for this side. */
+    private fun lineUp(root: JsonObj, where: String, moments: List<Moment>): LineUp? {
+        val side = root.list("rosters").mapNotNull { it.asObj() }.firstOrNull { it.str("homeAway") == where } ?: return null
+        val subs = root.list("keyEvents").mapNotNull { it.asObj() }.filter { it.obj("type")?.str("type") == "substitution" }.mapNotNull { e ->
+            // Who comes on is named first, then who goes off.
+            val names = e.list("participants").mapNotNull { it.asObj()?.obj("athlete")?.str("displayName") }
+            if (names.isEmpty()) null else Triple(names[0], names.getOrNull(1), e.obj("clock")?.str("displayValue").orEmpty())
+        }
+        val home = where == "home"
+        fun player(p: JsonObj): Player? {
+            val a = p.obj("athlete") ?: return null
+            val name = a.str("displayName") ?: return null
+            val mine = moments.filter { it.home == home && it.player == name }
+            val on = subs.firstOrNull { it.first == name }
+            return Player(name, a.str("shortName") ?: name, p.str("jersey"), off = subs.firstOrNull { it.second == name }?.third, on = on?.third, forName = on?.second,
+                goals = mine.count { it.kind == MomentKind.GOAL && !it.ownGoal }, yellow = mine.any { it.kind == MomentKind.YELLOW }, red = mine.any { it.kind == MomentKind.RED })
+        }
+        val all = side.list("roster").mapNotNull { it.asObj() }
+        val eleven = all.filter { it.bool("starter") }.mapNotNull { p -> player(p)?.let { p.obj("position")?.str("abbreviation").orEmpty() to it } }
+        if (eleven.size != 11) return null
+        val formation = side.str("formation")
+        return LineUp(formation, Formation.rows(formation, eleven), all.filter { !it.bool("starter") }.mapNotNull { player(it) }, side.obj("uniform")?.str("color") ?: side.obj("team")?.str("color"))
     }
 
     /** A league table (the first group when the competition has several). */
