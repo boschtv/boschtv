@@ -64,7 +64,8 @@ internal fun statLines(h: SideStats, a: SideStats, labels: (Int) -> String): Lis
     fun count(label: Int, x: Int?, y: Int?) =
         if (x == null && y == null) null else StatLine(labels(label), "${x ?: 0}", "${y ?: 0}", share(x?.toDouble(), y?.toDouble()))
     return listOfNotNull(
-        if (h.possession == null && a.possession == null) null
+        // In the first minute ESPN says 0 and 0: no number yet, not "0% - 100%".
+        if ((h.possession ?: 0.0) + (a.possession ?: 0.0) <= 0.0) null
         // Rounded so the two add up to 100 (63.5 / 36.5 is 64% / 36%, not 64% / 37%).
         else Math.round(h.possession ?: (100 - (a.possession ?: 50.0))).toInt().coerceIn(0, 100).let { hp ->
             StatLine(labels(R.string.stat_possession), "$hp%", "${100 - hp}%", share(h.possession, a.possession))

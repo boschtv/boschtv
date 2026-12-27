@@ -45,7 +45,8 @@ export function statLines(h: SideStats, a: SideStats, labels: (key: StringKey) =
     return x === null && y === null ? null : { label: labels(label), home: String(x ?? 0), away: String(y ?? 0), homeShare: share(x, y) }
   }
   let possession: StatLine | null = null
-  if (h.possession !== null || a.possession !== null) {
+  // In the first minute ESPN says 0 and 0: no number yet, not "0% - 100%".
+  if ((h.possession ?? 0) + (a.possession ?? 0) > 0) {
     // Rounded so the two add up to 100 (63.5 / 36.5 is 64% / 36%, not 64% / 37%).
     const hp = coerceIn(Math.round(h.possession ?? 100 - (a.possession ?? 50)), 0, 100)
     possession = { label: labels('stat_possession'), home: `${hp}%`, away: `${100 - hp}%`, homeShare: share(h.possession, a.possession) }

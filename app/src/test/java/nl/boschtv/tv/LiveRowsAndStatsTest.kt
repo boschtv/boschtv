@@ -105,4 +105,8 @@ class LiveRowsAndStatsTest {
         val l = statLines(SideStats(63.5, null, null, null, null, null, null), SideStats(36.5, null, null, null, null, null, null)) { "" }
         assertEquals("64%" to "36%", l.first().home to l.first().away)
     }
+
+    @Test fun `possession of 0 and 0 is no number yet`() {
+        assertTrue(statLines(side(0.0), side(0.0)) { "" }.isEmpty())
+    }
 }
