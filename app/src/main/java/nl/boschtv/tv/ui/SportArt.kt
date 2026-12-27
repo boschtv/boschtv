@@ -4,17 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -36,10 +40,12 @@ import nl.boschtv.tv.data.sport.Circuits
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.RaceBoard
+import nl.boschtv.tv.data.sport.Side
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.SportTile
 import nl.boschtv.tv.data.sport.Team
+import nl.boschtv.tv.data.sport.Tournament
 import nl.boschtv.tv.player.hm
 
 /**
@@ -56,7 +62,31 @@ fun sportOf(a: Airing): SportKind? =
 /** A match or a session, as a picture. */
 @Composable
 fun SportArt(e: SportEvent) {
-    if (e.home != null && e.away != null) ClubsArt(e.home, e.away) else RaceArt(e)
+    if (e.home != null && e.away != null) ClubsArt(e.home, e.away) else if (e.tournament != null) TournamentArt(e.tournament) else RaceArt(e)
+}
+
+/** A tournament or fight night as its poster: the two who meet, large, over the sport's own design. */
+@Composable
+private fun TournamentArt(t: Tournament) {
+    val b = t.featured(System.currentTimeMillis())
+    val one = b?.one ?: return KindArt(t.kind)
+    val two = b.two ?: return KindArt(t.kind)
+    Box(Modifier.fillMaxSize().clipToBounds().background(look(t.kind))) {
+        Icon(signOf(t.kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 34.dp).requiredSize(176.dp).rotate(-12f), tint = Color(0x17FFFFFF))
+        Shade(0.55f, 0.5f)
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            PosterName(one)
+            PosterName(two)
+        }
+    }
+}
+
+@Composable
+private fun PosterName(s: Side) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (s.flag != null) AsyncImage(s.flag, s.country, contentScale = ContentScale.Crop, modifier = Modifier.size(24.dp, 16.dp).clip(RoundedCornerShape(3.dp)))
+        Text(s.last.uppercase(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Each club's half in its own colour, with its crest: large, and once more faint behind it. */

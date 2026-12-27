@@ -426,20 +426,23 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     }
 
     fun watch(ch: LiveChannel) = Playback.live(ctx, ch.main.id)
+    fun airing(m: LiveSport.Match, v: LiveSport.Version) = Airing(v.channel.main.id, v.channel.name, v.channel.logo, v.channel.family,
+        v.start, v.stop, m.event.title, null, m.event.leagueName, null, GuideGenre.SPORT, null, null, null)
     fun open(it: LiveItem) {
         val now = System.currentTimeMillis()
         when (it) {
             is ChannelTile -> watch(it.ch)
             // A finished match plays from its start, from catch-up: its channel live shows something else by now.
             is MatchTile -> {
-                val again = it.m.again?.takeIf { _ -> it.m.over }
+                val again = it.m.again?.takeIf { _ -> it.m.over && it.m.event.tournament == null }
                 // Not on yet: its page, to be reminded (its channel now shows something else).
                 val ahead = it.m.best.takeIf { _ -> !it.m.over && !it.m.onAir(now) }
                 when {
                     again != null -> Playback.liveReplay(ctx, again.channel.main.id, again.start)
+                    // A tournament opens with everything in it: its channels, the matches, the results if you want them.
+                    it.m.event.tournament != null -> versionsOf = it.m
                     // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
-                    ahead != null -> actions = ahead.channel to Airing(ahead.channel.main.id, ahead.channel.name, ahead.channel.logo, ahead.channel.family,
-                        ahead.start, ahead.stop, it.m.event.title, null, it.m.event.leagueName, null, GuideGenre.SPORT, null, null, null)
+                    ahead != null -> actions = ahead.channel to airing(it.m, ahead)
                     it.m.versions.size > 1 || it.m.unsure -> versionsOf = it.m
                     else -> watch(it.m.best.channel)
                 }
@@ -574,7 +577,19 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             ProgrammePage(ch, a, onDone = { actions = null }, onWatch = { och -> actions = null; searching = false; watch(och) },
                 onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
         }
-        versionsOf?.let { m -> MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) } }
+        versionsOf?.let { m ->
+            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true) { v ->
+                versionsOf = null
+                val now = System.currentTimeMillis()
+                when {
+                    m.over && v.channel.archive -> Playback.liveReplay(ctx, v.channel.main.id, v.start)
+                    // Not on yet: that channel shows something else now, so its page, to be reminded.
+                    v.start > now && !m.onAir(now) -> actions = v.channel to airing(m, v)
+                    else -> watch(v.channel)
+                }
+            } }
+            else MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) }
+        }
         menuOf?.let { item ->
             LiveTileMenu(item, s.favorites, onDone = { menuOf = null }, onWatch = ::watch,
                 onReplay = { ch, start -> Playback.liveReplay(ctx, ch.main.id, start) },
@@ -789,6 +804,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
         }
     } else {
         Text(e.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Who meets now or next, and how far the tournament is; never a result.
+        e.tournament?.featured(System.currentTimeMillis())?.takeIf { it.sides.size == 2 }?.let { b ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((i, s) in b.sides.withIndex()) {
+                    if (i == 1) Text("–", style = MaterialTheme.typography.headlineMedium, color = Ink.Muted)
+                    if (s.flag != null) AsyncImage(s.flag, s.country, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp, 20.dp).clip(RoundedCornerShape(3.dp)))
+                    Text(s.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1)
+                }
+            }
+            listOfNotNull(b.group, stageName(b).takeIf { _ -> b.stage != nl.boschtv.tv.data.sport.Stage.CARD }, e.tournament.place).takeIf { it.isNotEmpty() }?.let { MetaLine(it) }
+        }
         e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top ->
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (d in top) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

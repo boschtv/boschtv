@@ -137,6 +137,8 @@ class LiveScreenUi {
     var cameras by mutableStateOf<CameraSet<LiveChannel>?>(null)
     /** Where that race and the championship stand. */
     var race by mutableStateOf<nl.boschtv.tv.data.sport.RaceBoard?>(null)
+    /** The darts or tennis tournament or the fight night on the channel being watched: its schedule and results are a button in the bar. */
+    var tournament by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
     /** What is on is a match shown again (its programme's start): said in the banner and the bar. */
     var repeatAt by mutableStateOf<Long?>(null)
 }
@@ -641,7 +643,8 @@ class LiveActivity : ComponentActivity() {
                     ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
                 // The last answer stays when the scoreboard doesn't give one now.
                 ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
-                if (ui.match == null && ui.race == null && ui.panel == LivePanel.MATCH) close()
+                ui.tournament = on?.takeIf { it.event.tournament != null }
+                if (ui.match == null && ui.race == null && ui.tournament == null && ui.panel == LivePanel.MATCH) close()
                 val at = System.currentTimeMillis()
                 ui.repeatAt = family?.let { f -> runCatching { c.sport.repeatOn(f, at, at + 1) }.getOrNull() }?.start
                 delay(60_000)
@@ -757,6 +760,7 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
             AnimatedVisibility(ui.panel == LivePanel.MATCH, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) {
+                if (ui.match == null && ui.race == null) ui.tournament?.let { nl.boschtv.tv.ui.TournamentPanel(it, channels = false) }
                 if (ui.match == null) ui.race?.let { nl.boschtv.tv.ui.RacePanel(it, ui.cameras?.drivers.orEmpty()) }
                 ui.match?.let { m ->
                     // A goal or a card again, as a short clip; live again when it ends.
@@ -862,6 +866,7 @@ class LiveActivity : ComponentActivity() {
                     ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
                     ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
                     if (ui.match == null && ui.race != null) IconAction(Sym.Leaderboard, stringResource(R.string.race_standings), { open(LivePanel.MATCH) }, plain = true)
+                    if (ui.match == null && ui.race == null && ui.tournament != null) IconAction(Sym.Leaderboard, stringResource(R.string.tournament_panel), { open(LivePanel.MATCH) }, plain = true)
                     if (ui.cameras != null) IconAction(Sym.Videocam, stringResource(R.string.cameras), { open(LivePanel.CAMERAS) }, plain = true)
                     if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     if (p != null) IconAction(Sym.Info, stringResource(R.string.about_programme), { ui.bar = false; ui.actions = ch to p }, plain = true)

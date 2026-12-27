@@ -495,6 +495,21 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
+    <string name="stage_qualifying">Eleme</string>
+    <string name="stage_round">%1$d. tur</string>
+    <string name="stage_quarter">Çeyrek final</string>
+    <string name="stage_semi">Yarı final</string>
+    <string name="stage_final">Final</string>
+    <string name="fight_card">Dövüş programı</string>
+    <string name="main_event">Ana karşılaşma</string>
+    <string name="tournament_panel">Program ve sonuçlar</string>
+    <string name="tournament_session">Bu oturum</string>
+    <string name="tournament_ahead">Sırada</string>
+    <string name="tournament_earlier">Şimdiye kadarki sonuçlar</string>
+    <string name="tournament_averages">En iyi ortalamalar</string>
+    <string name="results_show">Sonuçları göster</string>
+    <string name="results_hidden">Sürprizi bozmamak için gizli</string>
+    <string name="tournament_source">Gün içinde güncellenir · %1$s</string>
     <plurals name="n_wins"><item quantity="one">%d galibiyet</item><item quantity="other">%d galibiyet</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d tur</item><item quantity="other">+%d tur</item></plurals>
     <string name="match_moments">Tekrar izle</string>

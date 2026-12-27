@@ -495,6 +495,21 @@
     <string name="points_short">%1$d ptn</string>
     <string name="race_fastest">Snelste ronde</string>
     <string name="race_climber">Meeste plaatsen gewonnen</string>
+    <string name="stage_qualifying">Kwalificatie</string>
+    <string name="stage_round">Ronde %1$d</string>
+    <string name="stage_quarter">Kwartfinales</string>
+    <string name="stage_semi">Halve finales</string>
+    <string name="stage_final">Finale</string>
+    <string name="fight_card">Gevechten</string>
+    <string name="main_event">Hoofdgevecht</string>
+    <string name="tournament_panel">Programma en uitslagen</string>
+    <string name="tournament_session">Deze sessie</string>
+    <string name="tournament_ahead">Hierna</string>
+    <string name="tournament_earlier">Uitslagen tot nu toe</string>
+    <string name="tournament_averages">Beste gemiddelden</string>
+    <string name="results_show">Uitslagen tonen</string>
+    <string name="results_hidden">Verborgen, zodat er niets verklapt wordt</string>
+    <string name="tournament_source">Bijgewerkt in de loop van de dag · %1$s</string>
     <plurals name="n_wins"><item quantity="one">%d zege</item><item quantity="other">%d zeges</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d ronde</item><item quantity="other">+%d ronden</item></plurals>
     <string name="match_moments">Terugkijken</string>

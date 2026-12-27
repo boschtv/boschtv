@@ -495,6 +495,21 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Vuelta rápida</string>
     <string name="race_climber">Más puestos ganados</string>
+    <string name="stage_qualifying">Clasificación</string>
+    <string name="stage_round">Ronda %1$d</string>
+    <string name="stage_quarter">Cuartos de final</string>
+    <string name="stage_semi">Semifinales</string>
+    <string name="stage_final">Final</string>
+    <string name="fight_card">Cartelera</string>
+    <string name="main_event">Combate estelar</string>
+    <string name="tournament_panel">Programa y resultados</string>
+    <string name="tournament_session">Esta sesión</string>
+    <string name="tournament_ahead">Próximamente</string>
+    <string name="tournament_earlier">Resultados hasta ahora</string>
+    <string name="tournament_averages">Mejores promedios</string>
+    <string name="results_show">Mostrar resultados</string>
+    <string name="results_hidden">Ocultos, para no revelar nada</string>
+    <string name="tournament_source">Se actualiza durante el día · %1$s</string>
     <plurals name="n_wins"><item quantity="one">%d victoria</item><item quantity="other">%d victorias</item><item quantity="many">%d victorias</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d vuelta</item><item quantity="other">+%d vueltas</item><item quantity="many">+%d vueltas</item></plurals>
     <string name="match_moments">Volver a ver</string>

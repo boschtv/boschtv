@@ -496,6 +496,21 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Fastest lap</string>
     <string name="race_climber">Most places gained</string>
+    <string name="stage_qualifying">Qualifying</string>
+    <string name="stage_round">Round %1$d</string>
+    <string name="stage_quarter">Quarter-finals</string>
+    <string name="stage_semi">Semi-finals</string>
+    <string name="stage_final">Final</string>
+    <string name="fight_card">Fight card</string>
+    <string name="main_event">Main event</string>
+    <string name="tournament_panel">Schedule and results</string>
+    <string name="tournament_session">This session</string>
+    <string name="tournament_ahead">Coming up</string>
+    <string name="tournament_earlier">Results so far</string>
+    <string name="tournament_averages">Best averages</string>
+    <string name="results_show">Show results</string>
+    <string name="results_hidden">Hidden, so nothing is given away</string>
+    <string name="tournament_source">Updated during the day · %1$s</string>
     <plurals name="n_wins"><item quantity="one">%d win</item><item quantity="other">%d wins</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d lap</item><item quantity="other">+%d laps</item></plurals>
     <string name="match_moments">Watch again</string>

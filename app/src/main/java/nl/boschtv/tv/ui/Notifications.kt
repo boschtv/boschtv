@@ -73,6 +73,28 @@ fun SidePanel(
         state.scrollToItem(if (down) 0 else (state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)); delay(60)
         runCatching { (if (down) top else last)?.requestFocus() }
     }
+    PanelOver(onDone, keys = { k ->
+        val up = k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
+        if (top == null || last == null || k.action != android.view.KeyEvent.ACTION_DOWN || (!up && k.keyCode != android.view.KeyEvent.KEYCODE_DPAD_DOWN)) return@PanelOver false
+        if (focusManager.moveFocus(if (up) androidx.compose.ui.focus.FocusDirection.Up else androidx.compose.ui.focus.FocusDirection.Down)) return@PanelOver true
+        around(down = !up)
+        true
+    }) {
+        LazyColumn(
+            Modifier.floatingPanel(360.dp).focusRequester(frame).focusable(),
+            state = state,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            item { PanelHeader(title, subtitle) }
+            content()
+        }
+    }
+}
+
+/** The page dimmed, with a panel at its right that keeps the remote until Back. [keys]: what the panel does with a key itself. */
+@Composable
+fun PanelOver(onDone: () -> Unit, keys: (android.view.KeyEvent) -> Boolean = { false }, content: @Composable () -> Unit) {
     // Back closes it at once: left to the focus system, the first Back would only step out of the line
     // to the panel around it.
     // The remote stays in the panel: the page underneath is not reached from it.
@@ -87,22 +109,8 @@ fun SidePanel(
             if (k.action == android.view.KeyEvent.ACTION_UP) onDone()
             return@onPreviewKeyEvent true
         }
-        val up = k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
-        if (top == null || last == null || k.action != android.view.KeyEvent.ACTION_DOWN || (!up && k.keyCode != android.view.KeyEvent.KEYCODE_DPAD_DOWN)) return@onPreviewKeyEvent false
-        if (focusManager.moveFocus(if (up) androidx.compose.ui.focus.FocusDirection.Up else androidx.compose.ui.focus.FocusDirection.Down)) return@onPreviewKeyEvent true
-        around(down = !up)
-        true
-    }, contentAlignment = Alignment.CenterEnd) {
-        LazyColumn(
-            Modifier.floatingPanel(360.dp).focusRequester(frame).focusable(),
-            state = state,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            item { PanelHeader(title, subtitle) }
-            content()
-        }
-    }
+        keys(k)
+    }, contentAlignment = Alignment.CenterEnd) { content() }
     androidx.activity.compose.BackHandler { onDone() }
 }
 

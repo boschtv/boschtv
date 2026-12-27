@@ -18,7 +18,10 @@ data class Side(
     val score: Int? = null,
     val parts: List<Int> = emptyList(),
     val winner: Boolean = false,
-)
+) {
+    /** The surname, for where there is little room: "van Gerwen", "Oliveira". */
+    val last: String get() = name.split(' ').let { w -> w.drop(w.indexOfFirst { it.first().isLowerCase() }.takeIf { it > 0 } ?: (w.size - 1)).joinToString(" ") }
+}
 
 /**
  * One match of a tournament or one fight of a night. A side is null as long as nobody knows who it will be.
@@ -86,6 +89,9 @@ data class Tournament(
         val bouts = session(now)?.bouts.orEmpty()
         return bouts.filter { it.state == EventState.LIVE } + bouts.filter { it.state == EventState.PRE && it.sides.size == 2 }
     }
+
+    /** The match to name on the tile: a night's main event, else what is played now or next. Says nothing about a result. */
+    fun featured(now: Long): Bout? = if (kind == SportKind.FIGHTING) session(now)?.bouts?.lastOrNull() else next(now).firstOrNull()
 
     /** The players by their average, best first: those still in it and those who are out alike. */
     val averages: List<PlayerForm> get() = sessions.flatMap { it.bouts }.filter { it.state == EventState.DONE }.flatMap { it.sides }

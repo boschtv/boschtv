@@ -495,6 +495,21 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
+    <string name="stage_qualifying">Qualifikation</string>
+    <string name="stage_round">Runde %1$d</string>
+    <string name="stage_quarter">Viertelfinale</string>
+    <string name="stage_semi">Halbfinale</string>
+    <string name="stage_final">Finale</string>
+    <string name="fight_card">Kampfprogramm</string>
+    <string name="main_event">Hauptkampf</string>
+    <string name="tournament_panel">Spielplan und Ergebnisse</string>
+    <string name="tournament_session">Diese Session</string>
+    <string name="tournament_ahead">Demnächst</string>
+    <string name="tournament_earlier">Bisherige Ergebnisse</string>
+    <string name="tournament_averages">Beste Averages</string>
+    <string name="results_show">Ergebnisse zeigen</string>
+    <string name="results_hidden">Verborgen, damit nichts verraten wird</string>
+    <string name="tournament_source">Tagsüber aktualisiert · %1$s</string>
     <plurals name="n_wins"><item quantity="one">%d Sieg</item><item quantity="other">%d Siege</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d Runde</item><item quantity="other">+%d Runden</item></plurals>
     <string name="match_moments">Nochmal ansehen</string>
