@@ -527,7 +527,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         scope.launch { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() } }
     }
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    LaunchedEffect(deep, actions, searching) { onDeep(deep || actions != null || searching) }
+    // Under a panel as well: a tall one reaches up to where the menu bar stands.
+    LaunchedEffect(deep, covering) { onDeep(deep || covering) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
 
