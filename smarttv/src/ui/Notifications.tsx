@@ -13,7 +13,7 @@ import { useBackHandler } from '../kit/focus/back'
 import { Cancel, focusEngine, type FocusRequester } from '../kit/focus/engine'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
-import { Key, OK_KEYS } from '../kit/keys'
+import { Key, OK_KEYS, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { orNull } from '../kit/scope'
@@ -73,45 +73,26 @@ export function SidePanel(p: {
     }, 80)
     return () => clearTimeout(timer)
   }, [ready, first, frame, frameFocus, startAt, state])
-  // Opened by holding OK: until OK is pressed anew, its repeats and its release do not press the first line.
-  const armed = useRef(false)
   const latest = useRef(p)
   latest.current = p
-  const focus = useMemo(
-    () => ({
-      exit: () => Cancel,
-      onPreviewKey: (e: { key: Key; action: 'down' | 'up'; repeatCount: number }) => {
-        if (!armed.current && OK_KEYS.has(e.key)) {
-          if (e.action === 'down' && e.repeatCount === 0) armed.current = true
-          else return true
-        }
-        // Back closes it at once, when the button is let go: left to the focus system, the first Back
-        // would only step out of the line to the panel around it.
-        if (e.key === Key.BACK) {
-          if (e.action === 'up') latest.current.onDone()
-          return true
-        }
-        const q = latest.current
-        const up = e.key === Key.DPAD_UP
-        if (!q.top || !q.last || e.action !== 'down' || (!up && e.key !== Key.DPAD_DOWN)) return false
-        if (focusEngine.moveFocus(up ? 'up' : 'down')) return true
-        // Past the end: to the other end, scrolled into view first (its line may not be built yet).
-        const down = !up
-        state.scrollToItem(down ? 0 : Math.max(state.layoutInfo.totalItemsCount - 1, 0))
-        scope.launch(async (s) => {
-          await s.delay(60)
-          ;(down ? q.top : q.last)?.requestFocus()
-        })
-        return true
-      },
-    }),
-    [state, scope],
-  )
-  useBackHandler(true, () => latest.current.onDone())
+  const keys = (e: KeyEvent): boolean => {
+    const q = latest.current
+    const up = e.key === Key.DPAD_UP
+    if (!q.top || !q.last || e.action !== 'down' || (!up && e.key !== Key.DPAD_DOWN)) return false
+    if (focusEngine.moveFocus(up ? 'up' : 'down')) return true
+    // Past the end: to the other end, scrolled into view first (its line may not be built yet).
+    const down = !up
+    state.scrollToItem(down ? 0 : Math.max(state.layoutInfo.totalItemsCount - 1, 0))
+    scope.launch(async (s) => {
+      await s.delay(60)
+      ;(down ? q.top : q.last)?.requestFocus()
+    })
+    return true
+  }
   const items: ReactNode[] = [<PanelHeader key="header" title={p.title} subtitle={p.subtitle} />]
   p.children.forEach((c) => items.push(c))
   return (
-    <FocusGroup className={css.scrim} focus={focus} data-testid="side-panel">
+    <PanelOver onDone={p.onDone} keys={keys}>
       <div className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }}>
         <Focusable className={css.frame} focus={frameFocus} />
         <LazyColumn
@@ -129,6 +110,39 @@ export function SidePanel(p: {
           {(i) => items[i]}
         </LazyColumn>
       </div>
+    </PanelOver>
+  )
+}
+
+/** The page dimmed, with a panel at its right that keeps the remote until Back. [keys]: what the panel does with a key itself. */
+export function PanelOver(p: { onDone: () => void; keys?: (e: KeyEvent) => boolean; children: ReactNode }): JSX.Element {
+  // Opened by holding OK: until OK is pressed anew, its repeats and its release do not press the first line.
+  const armed = useRef(false)
+  const latest = useRef(p)
+  latest.current = p
+  const focus = useMemo(
+    () => ({
+      exit: () => Cancel,
+      onPreviewKey: (e: KeyEvent) => {
+        if (!armed.current && OK_KEYS.has(e.key)) {
+          if (e.action === 'down' && e.repeatCount === 0) armed.current = true
+          else return true
+        }
+        // Back closes it at once, when the button is let go: left to the focus system, the first Back
+        // would only step out of the line to the panel around it.
+        if (e.key === Key.BACK) {
+          if (e.action === 'up') latest.current.onDone()
+          return true
+        }
+        return latest.current.keys?.(e) ?? false
+      },
+    }),
+    [],
+  )
+  useBackHandler(true, () => latest.current.onDone())
+  return (
+    <FocusGroup className={css.scrim} focus={focus} data-testid="side-panel">
+      {p.children}
     </FocusGroup>
   )
 }

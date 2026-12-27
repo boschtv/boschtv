@@ -8,6 +8,8 @@ import { Mutex, Scope, orNull, reportError } from '../../kit/scope'
 import { isBlank, lines, substringAfterLast, substringBeforeLast, toLongOrNull, removePrefix, equalsIgnoreCase } from '../../kit/strings'
 import type { LiveSport } from './LiveSport'
 import type { Prefs } from '../Prefs'
+import { Follows, type Follow } from './Follows'
+import { Scores } from './Scores'
 import type { LiveChannel } from '../LiveChannels'
 import { Driver, EventState, Moment, MomentKind, Sport, SportEvent } from './Model'
 import { hm } from '../../player/TimelineClock'
@@ -47,6 +49,7 @@ export class MatchAlerts {
     private readonly sport: LiveSport,
     private readonly prefs: Prefs,
     private readonly scope: Scope,
+    private readonly follows: StateFlow<Follow[]>,
   ) {}
 
   start(): Scope {
@@ -61,6 +64,10 @@ export class MatchAlerts {
         this._names.value = names
       })
       this.watch()
+      this.scope.invokeOnCancel(this.follows.subscribe(() => {
+        this.nextLook = 0
+        this.watch()
+      }))
       // Alerts switched on before they had names (2.25.5): named from the scoreboard and the guide.
       if (Array.from(this._on.value.keys()).some((it) => isBlank(this._names.value.get(it) ?? null))) {
         await orNull(() => this.fillNames())
@@ -158,13 +165,13 @@ export class MatchAlerts {
   }
 
   private watch(): void {
-    if (this.job !== null || this._on.value.size === 0) return
+    if (this.job !== null || this._on.value.size === 0 && this.told().length === 0) return
     const job = this.scope.launch(async (s) => {
       try {
-        while (this._on.value.size > 0) {
+        while (this._on.value.size > 0 || this.told().length > 0) {
           // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
           // asks nothing on Friday).
-          if (MatchAlerts.soonest(this._on.value) - Date.now() < 30 * 60_000) {
+          if (MatchAlerts.soonest(this._on.value) - Date.now() < 30 * 60_000 || this.told().length > 0 && Date.now() >= this.nextLook) {
             try {
               await this.check()
             } catch (e) {
@@ -180,19 +187,35 @@ export class MatchAlerts {
     this.job = job
   }
 
+  /** The clubs and drivers with alerts on. */
+  private told(): Follow[] {
+    return this.follows.value.filter((it) => it.alerts)
+  }
+
+  /** Whether [e] has alerts because of a club or driver you follow. */
+  followed(e: SportEvent, list: Follow[] = this.follows.value): boolean {
+    return Follows.concerns(e, list.filter((it) => it.alerts))
+  }
+
+  /** When to read the scoreboard again for the clubs followed: each minute while one plays, else just before the next match, at most half an hour from now. */
+  private nextLook = 0
+
   private async check(): Promise<void> {
     const now = Date.now()
     const today = await this.sport.today(now)
+    const told = this.told()
+    const next = today.filter((it) => it.event.state !== EventState.DONE && Follows.concerns(it.event, told)).map((it) => it.event.start - 30 * 60_000)
+    this.nextLook = Math.min(...next, now + 30 * 60_000)
     await this.lock.withLock(async () => {
       const map = this._on.value
       const done = new Set<string>()
       for (const m of today) {
         const keys = MatchAlerts.keysOf(m)
-        if (!keys.some((it) => map.has(it))) continue
+        if (!keys.some((it) => map.has(it)) && !Follows.concerns(m.event, told)) continue
         const before = this.last.get(m.event.id) ?? null
         this.last.set(m.event.id, m.event)
         const ch: LiveChannel = (m.versions.find((it) => it.start <= now && it.stop > now) ?? m.best).channel
-        MatchAlerts.changes(before, m.event).forEach((it) => this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure)))
+        MatchAlerts.changes(before, m.event).filter((it) => Scores.tells(m.event, it)).forEach((it) => this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure)))
         if (m.event.state === EventState.DONE) keys.forEach((it) => done.add(it))
       }
       // Over, or past the time it was kept for: off.

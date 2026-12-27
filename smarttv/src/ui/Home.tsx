@@ -5,11 +5,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { maskOr } from '../core/Kt'
 import { Flags, Genre, Service } from '../core/Taxonomy'
-import type { Card, TitleQuery } from '../data/Catalog'
+import { TitleQuery, type Card } from '../data/Catalog'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { inProgress, kindLabel } from '../data/Library'
-import { withoutTaken, type HomeRow } from '../data/Recommender'
+import { CALENDAR_ROW, withoutTaken, type HomeRow } from '../data/Recommender'
+import { SeriesList } from '../data/SeriesList'
 import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
@@ -62,6 +63,10 @@ export class BrowseArgs {
     readonly filters: boolean = false,
     /** TMDB's number of an actor: the page shows what the catalog has with them. */
     readonly person: number | null = null,
+    /** TMDB's number of a film series: the page shows its films. */
+    readonly series: number | null = null,
+    /** The episode calendar: a page by day. */
+    readonly calendar: boolean = false,
   ) {}
 }
 
@@ -194,7 +199,8 @@ function HeroText(p: { card: Card; showService: boolean; compact: boolean; style
         parts={[
           card.year != null ? String(card.year) : null,
           card.rating > 0 ? format(Texts.language, '★ %.1f', [card.rating]) : null,
-          genreLine(Genre.of(card.genres).map((g) => g.name)) || null,
+          // A label of several parts (day, episode, ready to watch) needs the room the genres take.
+          card.label?.includes(' · ') ? null : genreLine(Genre.of(card.genres).map((g) => g.name)) || null,
           card.label,
         ]}
       />
@@ -371,7 +377,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     rowAt.set(row.id, Math.max(at, 0))
     // Its description and picture, and those of the next few, just before they show.
     const next = at < 0 ? [] : row.cards.slice(at, at + 4)
-    c.prefetch.want(next.map((n) => n.key))
+    c.prefetch.want(next.map((n) => n.key).filter((key) => SeriesList.idOf(key) === null))
     // Their big picture and logo into the image cache, so they are there when you stop.
     // Not while the ring is still running along the row: these are the largest
     // pictures there are, and decoding one for every tile passed kept the tiles'
@@ -448,7 +454,13 @@ const HomeRowItem = memo(function HomeRowItem(p: {
       onClick={(card) => (row.id === 'continue' ? nav.resumeTitle(card.key) : nav.openTitle(card.key))}
       firstFocus={p.firstFocus}
       onService={nav.openService}
-      onMore={row.more ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 }))) : null}
+      onMore={
+        row.id === CALENDAR_ROW
+          ? () => nav.openBrowse(new BrowseArgs(row.title, new TitleQuery(), false, null, null, true))
+          : row.more
+            ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 })))
+            : null
+      }
       restore={p.restore}
       onFocusId={(id) => p.onFocusId(row, id)}
       serviceLogo={p.serviceLogo}

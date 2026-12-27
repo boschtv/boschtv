@@ -76,8 +76,9 @@ describe('matchOn', () => {
 describe('scoreLine', () => {
   it('is the kick-off before, the score after', () => {
     const start = new Date(2026, 11, 18, 20, 45).getTime()
-    expect(scoreLine(match(EventState.PRE, [], start))).toBe('20:45')
-    expect(scoreLine(match(EventState.LIVE, []))).toBe('2 – 1')
+    expect(scoreLine(match(EventState.PRE, [], start), true)).toBe('20:45')
+    expect(scoreLine(match(EventState.LIVE, []), true)).toBe('2 – 1')
+    expect(scoreLine(match(EventState.LIVE, []), false)).toBe('–')
   })
 })
 

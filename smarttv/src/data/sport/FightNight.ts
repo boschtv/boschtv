@@ -4,16 +4,23 @@
  * same in both apps (FightNight.kt). Strict on purpose: another night's poster is worse than none.
  */
 import { GuideGenre } from '../../core/GuideGenre'
+import { trim } from '../../core/Kt'
+import { minByOrNull, sortedBy } from '../../kit/collections'
+import { substringAfter } from '../../kit/strings'
 import type { Airing } from '../db/Entities'
+import type { GuideItem } from './MatchFinder'
 import { SportKind } from './Model'
 import { Names } from './Names'
 import { SportTile } from './SportTile'
+import { Session, Tournament } from './Tournament'
 
 const DAY = 86_400_000
 const numbered = /(^| )((ufc fight night|ufc|glory|pfl|bellator|ksw|cage warriors) [0-9]{1,4})( |$)/
 const versus = / +(vs\.?|v\.?|tegen|gegen|contre|contra|-|–) +/i
 /** A programme around the night, not the night. */
 const around = /(^| )(countdown|kickoff|pre show|post show|weigh in|press conference)( |$)/
+
+const ufc = /(^| )ufc( |$)/
 
 /** What to ask TMDB, and the year when the title alone names a night of every year. */
 export interface Ask {
@@ -59,11 +66,78 @@ function fits(title: string, official: string, days: number | null): boolean {
   return days !== null && Math.abs(days) <= 7 && Names.fold(title).split(' ').every((it) => words.indexOf(it) >= 0)
 }
 
+/** The last names of the two the night is named after, folded. */
+function mainEvent(t: Tournament): [string, string] | null {
+  return fighters(t.name)
+}
+
+/** An event channel says what it shows in its whole name: "BOXING PPV 1 | FURY VS JOSHUA". */
+function kindOf(item: GuideItem): SportKind | null {
+  return SportTile.kindOf(item.category === null ? [] : [item.category], item.eventChannel ? item.channelName : item.title, item.subtitle)
+}
+
+/** The same night whoever writes it: "ufc 335", or the two last names in the order of the alphabet. */
+function key(title: string): string | null {
+  const n = number(title)
+  if (n !== null) return n
+  const two = fighters(title)
+  if (two === null) return null
+  return two[0] < two[1] ? `${two[0]} ${two[1]}` : `${two[1]} ${two[0]}`
+}
+
 export const FightNight = {
   isOne(a: Airing): boolean {
     return GuideGenre.any(a.genres, GuideGenre.SPORT) && !GuideGenre.any(a.genres, GuideGenre.FILM) &&
       SportTile.kindOf((a.categories ?? '').split('|'), a.title, a.subtitle) === SportKind.FIGHTING
   },
+
+  /** Whether a programme called [title] is the UFC night [t]: its number, its main event, or only "UFC" at that time. */
+  shows(t: Tournament, title: string): boolean {
+    const name = Names.fold(title)
+    if (t.id.indexOf('fight.') === 0) return key(title) === t.words[0]
+    if (!ufc.test(name)) {
+      const two = mainEvent(t)
+      const padded = ` ${name} `
+      return two !== null && name.indexOf(' vs ') >= 0 && padded.indexOf(` ${two[0]} `) >= 0 && padded.indexOf(` ${two[1]} `) >= 0
+    }
+    const n = number(title)
+    const no = n !== null && n.indexOf('ufc ') === 0 && n.indexOf('ufc fight night') !== 0 ? n : null
+    return no === null || no === t.words[0]
+  },
+
+  /**
+   * The fight nights of the guide itself, for what no scoreboard has (boxing, kickboxing, wrestling): one night per
+   * pair of names or number, with every channel that has it. Two channels at the same time, or a pay-per-view
+   * channel, tell a real night from an old fight shown again. One of them has to say it is a fight: a pay-per-view
+   * channel often gives only the two names. [taken]: the UFC nights, which have a tile already.
+   */
+  nights(guide: GuideItem[], taken: Tournament[], now: number): Tournament[] {
+    const fights = guide.filter((it) => it.stop - it.start >= 60 * 60_000 && it.stop > now - 2 * 3_600_000 && !around.test(Names.fold(it.title)) &&
+      (kindOf(it) ?? SportKind.FIGHTING) === SportKind.FIGHTING && !taken.some((t) => FightNight.shows(t, it.title)))
+    const grouped = new Map<string, GuideItem[]>()
+    fights.forEach((item) => {
+      const k = key(item.title)
+      if (k === null) return
+      const list = grouped.get(k)
+      if (list === undefined) grouped.set(k, [item])
+      else list.push(item)
+    })
+    const near = (a: GuideItem, b: GuideItem): boolean => Math.abs(a.start - b.start) <= 90 * 60_000
+    const out: Tournament[] = []
+    grouped.forEach((items, k) => {
+      if (!items.some((it) => kindOf(it) === SportKind.FIGHTING)) return
+      const first = sortedBy(items, (it) => it.start).find((a) => a.eventChannel || items.some((it) => it.channelKey !== a.channelKey && near(it, a)))
+      if (first === undefined) return
+      // As the guide writes it, when it has the night: channel names are all capitals.
+      const named = minByOrNull(items.filter((it) => !it.eventChannel && near(it, first)), (it) => it.start) ?? first
+      const title = trim(substringAfter(named.title, ': ', named.title))
+      const end = Math.max(...items.filter((it) => it.start < first.stop).map((it) => it.stop))
+      out.push(new Tournament(`fight.${k}`, title, SportKind.FIGHTING, null, [k], [new Session(first.start, end, [])]))
+    })
+    return out
+  },
+
+  key,
 
   ask(title: string, start: number): Ask | null {
     const n = number(title)

@@ -30,6 +30,7 @@ import { dayTime, hm } from '../player/TimelineClock'
 import { AlertBell } from './Alerts'
 import { CORNER, duration, EDGE, IconAction, MainButton, MetaLine, pictureFades, Tile, useContainer, WIDE_W } from './Components'
 import { GuideImage } from './GuideImage'
+import { SportWide } from './SportArt'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
 import css from './ProgrammePage.module.css'
@@ -154,7 +155,8 @@ export function ProgrammePage(p: {
   return (
     // The remote stays on this page: nothing of the page under it can be reached past an edge.
     <FocusGroup className={css.page} focus={{ exit: () => Cancel }} data={{ 'data-testid': 'programme-page' }}>
-      <div className={css.picture}>{picture != null ? <GuideImage url={picture} wide width={1280} className={css.fill} /> : null}</div>
+      {/* A match, race or tournament has its own picture, as on the Live TV page. */}
+      <div className={css.picture}>{match != null ? <SportWide event={match} /> : picture != null ? <GuideImage url={picture} wide width={1280} className={css.fill} /> : null}</div>
       <div style={fades} />
 
       <div className={css.column}>

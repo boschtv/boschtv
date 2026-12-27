@@ -1,7 +1,8 @@
 import { KEnum, Regex, toIntOrNull } from '../../core/Kt'
 import { equalsIgnoreCase } from '../../kit/strings'
+import type { Tournament } from './Tournament'
 
-export type SportName = 'SOCCER' | 'F1' | 'OTHER'
+export type SportName = 'SOCCER' | 'F1' | 'TOURNAMENT' | 'OTHER'
 
 export class Sport extends KEnum<SportName> {
   static readonly entries: Sport[] = []
@@ -11,6 +12,7 @@ export class Sport extends KEnum<SportName> {
   }
   static readonly SOCCER = new Sport('SOCCER')
   static readonly F1 = new Sport('F1')
+  static readonly TOURNAMENT = new Sport('TOURNAMENT')
   static readonly OTHER = new Sport('OTHER')
 }
 
@@ -161,13 +163,14 @@ export interface SportEventFields {
   home: Team | null
   away: Team | null
   f1: F1Session | null
+  tournament: Tournament | null
   moments: Moment[]
 }
 
 /**
  * A match or an F1 session. [league] is ESPN's code ("ned.1", "uefa.champions", "f1"). [end] is an
  * estimate: ESPN only gives the start. [clock] is ESPN's own text ("61'", "HT", "FT"); empty before
- * the start. Soccer has [home] and [away], F1 has [f1].
+ * the start. Soccer has [home] and [away], F1 has [f1], a tournament has [tournament].
  */
 export class SportEvent implements SportEventFields {
   constructor(
@@ -182,6 +185,8 @@ export class SportEvent implements SportEventFields {
     readonly home: Team | null = null,
     readonly away: Team | null = null,
     readonly f1: F1Session | null = null,
+    /** A darts or tennis tournament or a fight night: [start] and [end] are then those of the session it is about now. */
+    readonly tournament: Tournament | null = null,
     /** Goals and cards so far, from the scoreboard: the minute, not yet the clock time ([Moment.at] is null). */
     readonly moments: Moment[] = [],
   ) {}
@@ -192,7 +197,8 @@ export class SportEvent implements SportEventFields {
       c.id ?? this.id, c.sport ?? this.sport, c.league ?? this.league, c.leagueName ?? this.leagueName,
       c.start ?? this.start, c.end ?? this.end, c.state ?? this.state, c.clock ?? this.clock,
       c.home !== undefined ? c.home : this.home, c.away !== undefined ? c.away : this.away,
-      c.f1 !== undefined ? c.f1 : this.f1, c.moments ?? this.moments,
+      c.f1 !== undefined ? c.f1 : this.f1,
+      c.tournament !== undefined ? c.tournament : this.tournament, c.moments ?? this.moments,
     )
   }
 
@@ -216,7 +222,8 @@ export class SportEvent implements SportEventFields {
   }
 
   get title(): string {
-    return this.f1 !== null ? `${this.f1.grandPrix} · ${this.f1.name}` : `${this.home?.name ?? ''} - ${this.away?.name ?? ''}`
+    if (this.f1 !== null) return `${this.f1.grandPrix} · ${this.f1.name}`
+    return this.tournament?.name ?? `${this.home?.name ?? ''} - ${this.away?.name ?? ''}`
   }
 }
 
@@ -256,6 +263,35 @@ export class MatchStats {
     readonly redCards: RedCard[],
     /** Goals and cards in the order they happened. */
     readonly moments: Moment[] = [],
+    /** From about an hour before the start; null until then. */
+    readonly homeLineUp: LineUp | null = null,
+    readonly awayLineUp: LineUp | null = null,
+  ) {}
+}
+
+/** Who plays for one side: [rows] from the goalkeeper forward, each from left to right as the side itself sees it. */
+export class LineUp {
+  constructor(
+    readonly formation: string | null,
+    readonly rows: Player[][],
+    readonly bench: Player[],
+    /** The shirt, "ffffff". */
+    readonly color: string | null,
+  ) {}
+}
+
+/** [off] and [on]: the minute he was replaced or came on. [forName]: whom he came on for. */
+export class Player {
+  constructor(
+    readonly name: string,
+    readonly shortName: string,
+    readonly number: string | null,
+    readonly off: string | null = null,
+    readonly on: string | null = null,
+    readonly forName: string | null = null,
+    readonly goals: number = 0,
+    readonly yellow: boolean = false,
+    readonly red: boolean = false,
   ) {}
 }
 
@@ -302,45 +338,56 @@ export class League {
   ) {}
 }
 
+/** Dutch first, then the European cups, the big five, and the national-team tournaments (empty when not on). */
+const soccer: League[] = [
+  new League('ned.1', 'Eredivisie'),
+  new League('ned.2', 'Keuken Kampioen Divisie'),
+  new League('ned.cup', 'KNVB Beker'),
+  new League('uefa.champions', 'Champions League'),
+  new League('uefa.europa', 'Europa League'),
+  new League('uefa.europa.conf', 'Conference League'),
+  new League('eng.1', 'Premier League'),
+  new League('esp.1', 'LaLiga'),
+  new League('ger.1', 'Bundesliga'),
+  new League('ita.1', 'Serie A'),
+  new League('fra.1', 'Ligue 1'),
+  new League('fifa.world', 'World Cup'),
+  new League('uefa.euro', 'European Championship'),
+  new League('uefa.nations', 'Nations League'),
+  new League('fifa.worldq.uefa', 'World Cup qualifying'),
+  new League('uefa.euroq', 'Euro qualifying'),
+  new League('uefa.super_cup', 'UEFA Super Cup'),
+  new League('fifa.friendly', 'Friendly'),
+]
+
+const f1 = new League('f1', 'Formula 1', '', SportKind.MOTORSPORT)
+
+/** The other team sports ESPN has with crests, colours and scores. [League.minutes] is about how long one takes on air. */
+const other: League[] = [
+  new League('nba', 'NBA', 'basketball/nba', SportKind.BASKETBALL, 150),
+  new League('nfl', 'NFL', 'football/nfl', SportKind.AMERICAN_FOOTBALL, 200),
+  new League('nhl', 'NHL', 'hockey/nhl', SportKind.ICE_HOCKEY, 160),
+  new League('rugby.sixnations', 'Six Nations', 'rugby/180659', SportKind.RUGBY),
+  new League('rugby.worldcup', 'Rugby World Cup', 'rugby/164205', SportKind.RUGBY),
+  new League('rugby.championship', 'The Rugby Championship', 'rugby/244293', SportKind.RUGBY),
+  new League('rugby.test', 'Rugby Test Match', 'rugby/289234', SportKind.RUGBY),
+  new League('rugby.champions', 'Rugby Champions Cup', 'rugby/271937', SportKind.RUGBY),
+  new League('rugby.urc', 'United Rugby Championship', 'rugby/270557', SportKind.RUGBY),
+  new League('rugby.prem', 'Prem Rugby', 'rugby/267979', SportKind.RUGBY),
+  new League('rugby.top14', 'Top 14', 'rugby/270559', SportKind.RUGBY),
+]
+
 export const Leagues = {
-  /** Dutch first, then the European cups, the big five, and the national-team tournaments (empty when not on). */
-  soccer: [
-    new League('ned.1', 'Eredivisie'),
-    new League('ned.2', 'Keuken Kampioen Divisie'),
-    new League('ned.cup', 'KNVB Beker'),
-    new League('uefa.champions', 'Champions League'),
-    new League('uefa.europa', 'Europa League'),
-    new League('uefa.europa.conf', 'Conference League'),
-    new League('eng.1', 'Premier League'),
-    new League('esp.1', 'LaLiga'),
-    new League('ger.1', 'Bundesliga'),
-    new League('ita.1', 'Serie A'),
-    new League('fra.1', 'Ligue 1'),
-    new League('fifa.world', 'World Cup'),
-    new League('uefa.euro', 'European Championship'),
-    new League('uefa.nations', 'Nations League'),
-    new League('fifa.worldq.uefa', 'World Cup qualifying'),
-    new League('uefa.euroq', 'Euro qualifying'),
-    new League('uefa.super_cup', 'UEFA Super Cup'),
-    new League('fifa.friendly', 'Friendly'),
+  soccer,
+  f1,
+  other,
+
+  /** Where a club to follow is picked from. Cups have no list of their own: their clubs are in these. */
+  toFollow: [f1,
+    ...soccer.filter((it) => ['ned.1', 'ned.2', 'eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'uefa.nations'].indexOf(it.code) >= 0),
+    ...other.filter((it) => ['nba', 'nfl', 'nhl', 'rugby.sixnations', 'rugby.prem', 'rugby.top14'].indexOf(it.code) >= 0),
   ] as League[],
 
-  f1: new League('f1', 'Formula 1', '', SportKind.MOTORSPORT),
-
-  /** The other team sports ESPN has with crests, colours and scores. [League.minutes] is about how long one takes on air. */
-  other: [
-    new League('nba', 'NBA', 'basketball/nba', SportKind.BASKETBALL, 150),
-    new League('nfl', 'NFL', 'football/nfl', SportKind.AMERICAN_FOOTBALL, 200),
-    new League('nhl', 'NHL', 'hockey/nhl', SportKind.ICE_HOCKEY, 160),
-    new League('rugby.sixnations', 'Six Nations', 'rugby/180659', SportKind.RUGBY),
-    new League('rugby.worldcup', 'Rugby World Cup', 'rugby/164205', SportKind.RUGBY),
-    new League('rugby.championship', 'The Rugby Championship', 'rugby/244293', SportKind.RUGBY),
-    new League('rugby.test', 'Rugby Test Match', 'rugby/289234', SportKind.RUGBY),
-    new League('rugby.champions', 'Rugby Champions Cup', 'rugby/271937', SportKind.RUGBY),
-    new League('rugby.urc', 'United Rugby Championship', 'rugby/270557', SportKind.RUGBY),
-    new League('rugby.prem', 'Prem Rugby', 'rugby/267979', SportKind.RUGBY),
-    new League('rugby.top14', 'Top 14', 'rugby/270559', SportKind.RUGBY),
-  ] as League[],
 
   topFive: new Set(['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1']),
   tournaments: new Set(['fifa.world', 'uefa.euro', 'uefa.nations', 'fifa.worldq.uefa', 'uefa.euroq']),

@@ -86,7 +86,7 @@ export class LiveSearch {
       if (!LiveSearch.all(words, LiveSearch.fold(names.join(' ')))) continue
       for (const v of m.versions) {
         matches.push(new Hit(v.channel, {
-          channelId: v.channel.main.id, channelName: v.channel.name, logo: v.channel.logo, family: v.channel.family,
+          channelId: v.channel.main.id, channelName: v.name, logo: v.channel.logo, family: v.channel.family,
           start: e.start, stop: Math.max(v.stop, e.start + 2 * 3_600_000), title: e.title, description: null,
           subtitle: [e.leagueName, v.guess ? Texts.get('channel_unsure') : null].filter((it): it is string => it !== null).join(' · '),
           categories: null, genres: GuideGenre.SPORT, episode: null, image: null, year: null,

@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { Follows, follow } from './Follows'
+import { EventState, F1Session, SessionKind, Sport, SportEvent, Team } from './Model'
+
+describe('FollowsTest', () => {
+  const team = (id: string) => new Team(id, `Club ${id}`, `C${id}`, `C${id}`, [], null, null)
+  const match = (id: string, home: string, away: string, state: EventState = EventState.PRE, league: string = 'ned.1') =>
+    new SportEvent(id, league === 'nba' ? Sport.OTHER : Sport.SOCCER, league, '', 0, 1, state, '', team(home), team(away))
+
+  it('keptAndReadBack', () => {
+    const list = [follow(1, 'FOOTBALL:6', 'Club\t6', 'https://x/6.png', true), follow(2, 'DRIVER:max verstappen', 'Max Verstappen')]
+    expect(Follows.parse(Follows.lines(list))).toEqual([{ ...list[0]!, name: 'Club 6' }, list[1]!])
+    expect(Follows.parse('')).toEqual([])
+  })
+
+  it('followedFirstUntilOver', () => {
+    const all = [match('a', '1', '2', EventState.LIVE), match('b', '3', '4'), match('c', '5', '6'), match('d', '6', '7', EventState.DONE)]
+    const mine = [follow(1, 'FOOTBALL:6', 'Club 6')]
+    expect(Follows.first(all, mine, (it) => it).map((it) => it.id)).toEqual(['c', 'a', 'b', 'd'])
+    expect(Follows.first(all, [], (it) => it)).toEqual(all)
+  })
+
+  it('numbersArePerSport', () => {
+    const mine = [follow(1, 'FOOTBALL:6', 'Club 6')]
+    expect(Follows.concerns(match('a', '6', '2'), mine)).toBe(true)
+    expect(Follows.concerns(match('a', '6', '2', EventState.PRE, 'nba'), mine)).toBe(false)
+  })
+
+  it('driversDriveInEverySession', () => {
+    const race = new SportEvent('r', Sport.F1, 'f1', '', 0, 1, EventState.PRE, '', null, null, new F1Session('GP', SessionKind.RACE, 0, 'Race', null, []))
+    expect(Follows.concerns(race, [follow(1, Follows.driverKey('Max Verstappen'), 'Max Verstappen')])).toBe(true)
+    expect(Follows.concerns(race, [follow(1, 'FOOTBALL:6', 'Club 6')])).toBe(false)
+  })
+})

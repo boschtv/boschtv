@@ -3,14 +3,13 @@
  * cards, the goals and cards to watch again, and the numbers (possession, shots, corners ...).
  */
 import { useState, type ReactNode } from 'react'
+import { Scores } from '../data/sport/Scores'
 import { EventState, MatchStats, MomentKind, type Goal, type Moment, type SideStats } from '../data/sport/Model'
 import type { LiveSport } from '../data/sport/LiveSport'
-import { useConst, useLaunched } from '../kit/hooks'
+import { useConst, useFlow, useLaunched } from '../kit/hooks'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
-import { focusEngine } from '../kit/focus/engine'
 import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
-import { Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { Lines } from '../kit/Lines'
 import { LazyListState } from '../kit/lazy/LazyListState'
@@ -20,7 +19,8 @@ import { ifBlank, isNotBlank } from '../kit/strings'
 import { dayTime } from '../player/TimelineClock'
 import { LiveBadge } from '../player/LiveActivity'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
-import { scoreLine } from './Alerts'
+import { LineUpPanel, scrollsPast, type PanelBack } from './LineUps'
+import { scoreLine, useScoreShown } from './LiveHome'
 import { useContainer } from './Components'
 import { t } from './Texts'
 import type { StringKey } from './Texts'
@@ -84,12 +84,19 @@ export function goalText(g: Goal): string {
  * The match on the channel you are watching: score, clock, who scored, red cards, and the numbers
  * (possession, shots, corners ...). Kept up to date while it is open: ESPN's summary is cached for a minute.
  */
-export function MatchPanel(p: { match: LiveSport.Match; replay?: ((moment: Moment) => void) | null }): JSX.Element {
-  return <MatchPanelBody key={p.match.event.id} match={p.match} replay={p.replay ?? null} />
+export function MatchPanel(p: { match: LiveSport.Match; back: PanelBack; replay?: ((moment: Moment) => void) | null }): JSX.Element {
+  return <MatchPanelBody key={p.match.event.id} match={p.match} back={p.back} replay={p.replay ?? null} />
 }
 
-function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) => void) | null }): JSX.Element {
+interface PanelProps {
+  match: LiveSport.Match
+  back: PanelBack
+  replay: ((moment: Moment) => void) | null
+}
+
+function MatchPanelBody(p: PanelProps): JSX.Element {
   const c = useContainer()
+  const [lineUps, setLineUps] = useState(false)
   const [m, setM] = useState(p.match)
   const [stats, setStats] = useState<MatchStats | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -105,28 +112,39 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
       await s.delay(30_000)
     }
   }, [])
+  if (stats !== null && lineUps) return <LineUpPanel e={m.event} stats={stats} />
+  const openLineUps = () => {
+    setLineUps(true)
+    p.back.step = () => setLineUps(false)
+  }
+  return <MatchList m={m} stats={stats} loaded={loaded} replay={p.replay} onLineUps={openLineUps} />
+}
+
+function MatchList(p: {
+  m: LiveSport.Match
+  stats: MatchStats | null
+  loaded: boolean
+  replay: ((moment: Moment) => void) | null
+  onLineUps: () => void
+}): JSX.Element {
+  const { m, stats, loaded, replay } = p
   const first = useFocusRequester()
   const firstMoment = useFocusRequester()
+  const toResults = useFocusRequester()
+  const hiding = useFlow(Scores.hide)
+  const toLineUps = useFocusRequester()
+  const e = m.event
+  const shown = useScoreShown(e)
+  const hasLineUps = stats !== null && (stats.homeLineUp ?? stats.awayLineUp) !== null
   // Newest first: the goal just scored is the one to see again.
   const moments = stats !== null ? stats.moments.slice().reverse() : []
-  const replay = p.replay
-  const canReplay = replay !== null && moments.some((it) => it.at !== null)
+  const canReplay = shown && replay !== null && moments.some((it) => it.at !== null)
+  const results = hiding && e.state !== EventState.PRE
   useLaunched(async (s) => {
     await s.delay(80)
-    ;(canReplay ? firstMoment : first).requestFocus()
-  }, [canReplay])
-  const e = m.event
+    ;(hasLineUps ? toLineUps : results ? toResults : canReplay ? firstMoment : first).requestFocus()
+  }, [hasLineUps, canReplay && !hiding])
   const list = useConst(() => new LazyListState())
-  // The statistics have nothing to select: Down past the last line (Up past the first) scrolls the
-  // panel instead, so all of it can be read.
-  const onPreviewKey = (k: KeyEvent): boolean => {
-    if (k.action !== 'down') return false
-    const dir = k.key === Key.DPAD_DOWN ? 1 : k.key === Key.DPAD_UP ? -1 : 0
-    if (dir === 0) return false
-    if (focusEngine.moveFocus(dir > 0 ? 'down' : 'up')) return true
-    list.animateScrollToItem(0, (list.scroll + dir * 320) / DP)
-    return true
-  }
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
   add(
@@ -134,7 +152,7 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
     20,
     <div className={css.head}>
       {e.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
-      <div className={'text-labelLarge ' + css.league}>{[e.leagueName, m.best.channel.name].join(' · ').toUpperCase()}</div>
+      <div className={'text-labelLarge ' + css.league}>{[e.leagueName, m.best.name].join(' · ').toUpperCase()}</div>
     </div>,
   )
   add(
@@ -143,7 +161,7 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
     <div className={css.score}>
       <TeamSide logo={e.home?.logo ?? null} name={e.home?.shortName ?? e.home?.name ?? ''} />
       <div className={css.middle}>
-        <div className={'text-displaySmall ' + css.scoreLine}>{scoreLine(m.event)}</div>
+        <div className={'text-displaySmall ' + css.scoreLine}>{scoreLine(m, shown)}</div>
         <div className={'text-titleMedium ' + css.clock} style={{ color: e.state === EventState.LIVE ? '#E5484D' : 'var(--ink-muted)' }}>
           {e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : dayTime(e.start)}
         </div>
@@ -151,7 +169,7 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
       <TeamSide logo={e.away?.logo ?? null} name={e.away?.shortName ?? e.away?.name ?? ''} />
     </div>,
   )
-  if (stats !== null && (stats.goals.length > 0 || stats.redCards.length > 0)) {
+  if (shown && stats !== null && (stats.goals.length > 0 || stats.redCards.length > 0)) {
     add(
       'events',
       40,
@@ -160,6 +178,29 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
         <span style={{ width: 16 * DP + 'px', flexShrink: 0 }} />
         <Events s={stats} home={false} />
       </div>,
+    )
+  }
+  if (hasLineUps) {
+    const formations = [stats?.homeLineUp?.formation, stats?.awayLineUp?.formation].filter((x): x is string => x !== null && x !== undefined).join(' – ')
+    add(
+      'lineups',
+      56,
+      <ChoiceRow text={t('lineups')} selected={false} onClick={p.onLineUps} focus={{ requester: toLineUps }} icon="Group" opens detail={formations.length > 0 ? formations : undefined} />,
+    )
+  }
+  if (results) {
+    add(
+      'results',
+      56,
+      <ChoiceRow
+        text={t('scores_show')}
+        selected={false}
+        onClick={() => Scores.toggle(e)}
+        focus={hasLineUps ? undefined : { requester: toResults }}
+        icon="Trophy"
+        toggle={shown}
+        detail={shown ? undefined : t('results_hidden')}
+      />,
     )
   }
   if (canReplay) {
@@ -183,17 +224,20 @@ function MatchPanelBody(p: { match: LiveSport.Match; replay: ((moment: Moment) =
       )
     })
   }
-  add('statsTitle', 30, <div className={'text-titleMedium ' + css.statsTitle}>{t('match_stats')}</div>)
-  const lines = stats !== null ? statLines(stats.home, stats.away, (k) => t(k)) : []
-  if (lines.length === 0) {
-    add('none', 22, <div className={'text-bodyLarge lines ' + css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
-  } else {
-    lines.forEach((l, i) => add('s' + i, 30, <StatRow l={l} />))
+  if (shown) {
+    add('statsTitle', 30, <div className={'text-titleMedium ' + css.statsTitle}>{t('match_stats')}</div>)
+    const lines = stats !== null ? statLines(stats.home, stats.away, (k) => t(k)) : []
+    if (lines.length === 0) {
+      add('none', 22, <div className={'text-bodyLarge lines ' + css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+    } else {
+      lines.forEach((l, i) => add('s' + i, 30, <StatRow l={l} />))
+    }
   }
   add('source', 30, <div className={'text-labelMedium lines ' + css.source}>{t('stats_source')}</div>)
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="match-panel">
-      <Focusable className={css.frame} focus={{ requester: first, canFocus: !canReplay }} />
+    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey: scrollsPast(list) }} data-testid="match-panel">
+      {/* Nothing to select: the panel itself holds the remote. */}
+      <Focusable className={css.frame} focus={{ requester: first, canFocus: !hasLineUps && !results && !canReplay }} />
       <LazyColumn
         state={list}
         count={items.length}

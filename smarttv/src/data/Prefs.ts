@@ -96,6 +96,8 @@ const K = {
   SERVICE_LOGOS: 'service_logos',
   PROFILE: 'profile',
   SLEEP_CHECK: 'sleep_check',
+  SPORT_FOLLOWS: 'sport_follows',
+  HIDE_SCORES: 'hide_scores',
   SUBS: 'subscriptions',
   ACTIVE_SUB: 'active_subscription',
 } as const
@@ -259,6 +261,8 @@ export class Prefs {
   readonly previews: StateFlow<[boolean, boolean]>
   /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
   readonly sleepCheck: StateFlow<boolean>
+  /** Scores stay away until asked for, for watching a match later. Off by default. */
+  readonly hideScores: StateFlow<boolean>
 
   /** [storage] defaults to localStorage, or to memory only where there is none. */
   constructor(
@@ -294,6 +298,7 @@ export class Prefs {
     })
     this.previews = derived(d, (p) => [p.bool(K.PREVIEWS) ?? true, p.bool(K.PREVIEW_SOUND) ?? true] as [boolean, boolean], (a, b) => a[0] === b[0] && a[1] === b[1])
     this.sleepCheck = derived(d, (p) => p.bool(K.SLEEP_CHECK) ?? true)
+    this.hideScores = derived(d, (p) => p.bool(K.HIDE_SCORES) ?? false)
   }
 
   private readAll(): Record<string, string> {
@@ -401,6 +406,18 @@ export class Prefs {
 
   async setSleepCheck(on: boolean): Promise<void> {
     await this.edit((p) => p.setBool(K.SLEEP_CHECK, on))
+  }
+
+  async setHideScores(on: boolean): Promise<void> {
+    await this.edit((p) => p.setBool(K.HIDE_SCORES, on))
+  }
+
+  async sportFollows(): Promise<string> {
+    return this.data.value.str(K.SPORT_FOLLOWS) ?? ''
+  }
+
+  async saveSportFollows(v: string): Promise<void> {
+    await this.edit((p) => p.setStr(K.SPORT_FOLLOWS, v))
   }
 
   /** The provider server's time zone for catch-up addresses; null when the provider does not say. */

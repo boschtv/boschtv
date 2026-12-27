@@ -1,6 +1,7 @@
 import { compareBy, distinctBy, sortedWith } from '../../kit/collections'
-import { EventState, Leagues, SessionKind, SportEvent, Team } from './Model'
+import { EventState, Leagues, SessionKind, SportEvent, SportKind, Team } from './Model'
 import { Names } from './Names'
+import { Stage } from './Tournament'
 
 const HOUR = 3600_000
 
@@ -21,7 +22,8 @@ export const SportRanking = {
    * What is on now first, then what starts soon, then the rest of the day, then results of the last few
    * hours. Within each: Dutch clubs and the Eredivisie, the Champions League, the other European cups,
    * the big five leagues, the rest. An F1 race sits with the Dutch matches, qualifying and sprint with
-   * the Champions League, practice below the big five. Finished events older than three hours and
+   * the Champions League, practice below the big five. The World Darts Championship comes with the Champions League, its last days on top;
+   * a fight night with the European cups, tennis below the big five. Finished events older than three hours and
    * events more than a day away are left out.
    */
   rank(events: SportEvent[], now: number = Date.now()): SportEvent[] {
@@ -55,6 +57,14 @@ export const SportRanking = {
         case SessionKind.SPRINT_QUALIFYING: return 2
         default: return 4
       }
+    }
+    const t = e.tournament
+    if (t !== null) {
+      const bouts = t.sessions.find((it) => it.start === e.start)?.bouts ?? []
+      const late = bouts.some((it) => it.stage === Stage.QUARTER_FINAL || it.stage === Stage.SEMI_FINAL || it.stage === Stage.FINAL)
+      if (t.kind === SportKind.DARTS) return late ? 0 : 1
+      if (t.kind === SportKind.FIGHTING) return 2
+      return late ? 3 : 4
     }
     // The second division has clubs of the first one's past (Vitesse, NAC): it stays below the European cups.
     if (e.league === 'ned.2') return 2

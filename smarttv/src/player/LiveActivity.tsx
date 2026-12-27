@@ -48,12 +48,15 @@ import { VerticalScroll } from '../kit/scroll'
 import { substringBefore } from '../kit/strings'
 import { platform } from '../platform'
 import { playerMouse } from './mouse'
-import { AlertBell, alertText, scoreLine } from '../ui/Alerts'
+import { AlertBell, alertText } from '../ui/Alerts'
 import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
+import { PanelBack } from '../ui/LineUps'
+import { scoreLine, useScoreShown } from '../ui/LiveHome'
 import { MatchPanel, momentText } from '../ui/MatchStats'
 import { RacePanel } from '../ui/RacePanel'
+import { TournamentPanel } from '../ui/TournamentPanel'
 import { MomentsPanel } from '../ui/Moments'
 import { LiveSearchPanel } from '../ui/LiveSearch'
 import { NotificationsPanel } from '../ui/Notifications'
@@ -197,6 +200,8 @@ export class LiveScreenUi {
   readonly clipLoading = new MutableStateFlow<string | null>(null)
   readonly panel = new MutableStateFlow<LivePanel>(LivePanel.NONE)
   readonly page = new MutableStateFlow<SettingsPage>(SettingsPage.MAIN)
+  /** A page inside the match panel (the line-ups): Back goes to the panel first. */
+  readonly panelBack = new PanelBack()
   readonly banner = new MutableStateFlow(false)
   /** The playback bar (the film player's): while paused, behind live or watching from the start. */
   readonly bar = new MutableStateFlow(false)
@@ -212,6 +217,8 @@ export class LiveScreenUi {
   readonly cameras = new MutableStateFlow<CameraSet<LiveChannel> | null>(null)
   /** Where that race and the championship stand. */
   readonly race = new MutableStateFlow<RaceBoard | null>(null)
+  /** The darts or tennis tournament or the fight night on the channel being watched: its schedule and results are a button in the bar. */
+  readonly tournament = new MutableStateFlow<LiveSport.Match | null>(null)
   /** What is on is a match shown again (its programme's start): said in the banner and the bar. */
   readonly repeatAt = new MutableStateFlow<number | null>(null)
 }
@@ -569,6 +576,7 @@ export class LiveActivity extends Activity<LiveIntent> {
   }
 
   close(): void {
+    this.ui.panelBack.step = null
     this.ui.panel.value = LivePanel.NONE
     this.ui.page.value = SettingsPage.MAIN
   }
@@ -914,7 +922,7 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (panel !== LivePanel.NONE) {
       if (code === Key.BACK) {
         if (panel === LivePanel.SETTINGS && ui.page.value !== SettingsPage.MAIN) ui.page.value = SettingsPage.MAIN
-        else this.close()
+        else if (!ui.panelBack.back()) this.close()
         return true
       }
       return super.dispatchKeyEvent(event)
@@ -1105,6 +1113,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const match = useFlow(ui.match)
   const cameras = useFlow(ui.cameras)
   const race = useFlow(ui.race)
+  const tournament = useFlow(ui.tournament)
   const moments = useFlow(ui.moments)
   const queue = useFlow(ui.queue)
   const repeatAt = useFlow(ui.repeatAt)
@@ -1131,7 +1140,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         const board = await sc.guard(c.sport.race())
         if (board.weekend.length > 0 || board.standings !== null) ui.race.value = board
       }
-      if (ui.match.value === null && ui.race.value === null && ui.panel.value === LivePanel.MATCH) a.close()
+      ui.tournament.value = m?.event.tournament?.known === true ? m : null
+      if (ui.match.value === null && ui.race.value === null && ui.tournament.value === null && ui.panel.value === LivePanel.MATCH) a.close()
       const at = Date.now()
       ui.repeatAt.value = family !== null ? ((await sc.guard(orNull(() => c.sport.repeatOn(family, at, at + 1))))?.start ?? null) : null
       await sc.delay(60_000)
@@ -1346,6 +1356,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         {match !== null ? (
           <MatchPanel
             match={match}
+            back={ui.panelBack}
             // A goal or a card again, as a short clip; live again when it ends.
             replay={
               current?.archive === true
@@ -1360,6 +1371,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
           />
         ) : race !== null ? (
           <RacePanel first={race} drivers={cameras?.drivers ?? []} />
+        ) : tournament !== null ? (
+          <TournamentPanel m={tournament} channels={false} />
         ) : null}
       </AnimatedVisibility>
       {panel === LivePanel.NOTICES ? (
@@ -1436,6 +1449,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const match = useFlow(ui.match)
   const cameras = useFlow(ui.cameras)
   const race = useFlow(ui.race)
+  const tournament = useFlow(ui.tournament)
   const broadcast = useFlow(s.broadcast)
   const moments = useFlow(ui.moments)
   const repeatAt = useFlow(ui.repeatAt)
@@ -1535,6 +1549,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
           {match !== null ? <AlertBell key_={MatchAlerts.key(match.event)} until={MatchAlerts.until(match.event)} event={match.event} plain /> : null}
           {match !== null ? <IconAction icon="Leaderboard" label={t('match_stats')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
           {match === null && race !== null ? <IconAction icon="Leaderboard" label={t('race_standings')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
+          {match === null && race === null && tournament !== null ? <IconAction icon="Leaderboard" label={t('tournament_panel')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
           {cameras !== null ? <IconAction icon="Videocam" label={t('cameras')} onClick={() => a.open(LivePanel.CAMERAS)} plain /> : null}
           {moments.length > 0 ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
           {pr !== null ? (
@@ -1787,6 +1802,11 @@ function InfoPanel(p: { s: LiveState; unknownKey: MutableStateFlow<string | null
   )
 }
 
+function BannerScore(p: { m: LiveSport.Match }): JSX.Element {
+  const shown = useScoreShown(p.m.event)
+  return <span className={'text-headlineMedium'}>{scoreLine(p.m, shown)}</span>
+}
+
 /** Number, logo, name and what is on, at the bottom: shown for a few seconds after each switch. */
 function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; race: RaceBoard | null }): JSX.Element {
   const { ch, s, repeatAt, race } = p
@@ -1854,7 +1874,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; rac
         <div className={css.score + ' ' + css.bannerItem}>
           <div className={css.scoreRow}>
             {m.event.home?.logo ? <Image src={m.event.home.logo} scale="fit" className={css.crest} /> : null}
-            <span className={'text-headlineMedium'}>{scoreLine(m.event)}</span>
+            <BannerScore m={m} />
             {m.event.away?.logo ? <Image src={m.event.away.logo} scale="fit" className={css.crest} /> : null}
           </div>
           <span className={'text-labelLarge ' + (m.event.state === EventState.LIVE ? css.red : css.muted)}>{m.event.state === EventState.LIVE ? m.event.clock : t('match_done')}</span>

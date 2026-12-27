@@ -102,6 +102,7 @@ export const SportTile = {
   kindOfEvent(e: SportEvent): SportKind {
     if (e.sport === Sport.SOCCER) return SportKind.FOOTBALL
     if (e.sport === Sport.F1) return SportKind.MOTORSPORT
+    if (e.sport === Sport.TOURNAMENT) return e.tournament?.kind ?? SportKind.OTHER
     return Leagues.other.find((it) => it.code === e.league)?.kind ?? SportKind.OTHER
   },
 

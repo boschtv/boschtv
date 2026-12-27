@@ -1,0 +1,122 @@
+import { expect, test, type Page } from '@playwright/test'
+import { shots } from './shots'
+
+// The panels behind the sport tiles of the Live TV page (src/ui/SportPanels.bench.tsx), with recorded data and
+// the demo provider's channels. 1 dp = 2 px on the 1920 x 1080 stage.
+
+const SHOTS = shots('sport-panels')
+
+async function open(page: Page, bench: string, panel: string): Promise<string[]> {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await page.goto('/#bench/' + bench)
+  await expect(page.getByTestId(panel)).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-focused]')).toHaveCount(1)
+  await page.waitForTimeout(450)
+  // Every one of them stands free of the edges of the screen.
+  const b = (await page.getByTestId(panel).boundingBox())!
+  expect(b.x + b.width).toBeCloseTo(1920 - 56, 0)
+  expect(b.y).toBeGreaterThanOrEqual(56)
+  expect(b.y + b.height).toBeLessThanOrEqual(1080 - 56)
+  return errors
+}
+
+const focusedText = (page: Page) => page.evaluate(() => (document.querySelector('[data-focused]') as HTMLElement | null)?.innerText.replace(/\n/g, ' | ') ?? '')
+const log = (page: Page): Promise<string[]> => page.evaluate(() => window.__alerts?.log ?? [])
+const press = async (page: Page, key: string, times = 1) => {
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(120)
+  }
+}
+
+test('line-ups: from the match panel to the pitch, Left and Right change sides', async ({ page }) => {
+  const errors = await open(page, 'line-ups', 'match-panel')
+  await page.screenshot({ path: SHOTS + 'match.png' })
+  expect(await focusedText(page)).toContain('Line-ups')
+  await press(page, 'Enter')
+  const pitch = page.getByTestId('lineup-panel')
+  await expect(pitch).toBeVisible()
+  await page.waitForTimeout(450)
+  await expect(pitch).toContainText('4-4-2')
+  await expect(pitch).toContainText('Koeman')
+  await page.screenshot({ path: SHOTS + 'line-ups.png' })
+  await press(page, 'ArrowRight')
+  await expect(pitch).toContainText('5-4-1')
+  await expect(pitch).toContainText('De Leeuw')
+  // Down reads on to who came on for whom.
+  await press(page, 'ArrowDown', 3)
+  await page.waitForTimeout(450)
+  await expect(pitch).toContainText('Slory')
+  await page.screenshot({ path: SHOTS + 'line-ups-away.png' })
+  expect(errors).toEqual([])
+})
+
+test('tournament: the channels, and the results only once they are asked for', async ({ page }) => {
+  const errors = await open(page, 'tournament', 'tournament-panel')
+  const panel = page.getByTestId('tournament-panel')
+  await expect(panel).toContainText('Joe Cullen')
+  await expect(panel).not.toContainText('97.0')
+  await page.screenshot({ path: SHOTS + 'tournament.png' })
+  await press(page, 'Enter')
+  expect((await log(page))[0]).toContain('watch ')
+  await press(page, 'ArrowDown', 2)
+  expect(await focusedText(page)).toContain('Show results')
+  await press(page, 'Enter')
+  await expect(panel).toContainText('97.0')
+  await page.screenshot({ path: SHOTS + 'tournament-results.png' })
+  await press(page, 'ArrowDown', 3)
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'tournament-averages.png' })
+  expect(errors).toEqual([])
+})
+
+test('fight night: the main event leads the card', async ({ page }) => {
+  const errors = await open(page, 'tournament?night=1', 'tournament-panel')
+  await page.screenshot({ path: SHOTS + 'fight-night.png' })
+  await expect(page.getByTestId('tournament-panel')).toContainText('Oliveira')
+  expect(errors).toEqual([])
+})
+
+test('weekend: the race, its cameras, the standings and what can be watched again', async ({ page }) => {
+  const errors = await open(page, 'weekend', 'weekend-panel')
+  const panel = page.getByTestId('weekend-panel')
+  await expect(panel).toContainText('Cameras')
+  await expect(panel).toContainText('Qualifying')
+  await page.screenshot({ path: SHOTS + 'weekend.png' })
+  await press(page, 'Enter')
+  expect((await log(page))[0]).toContain('watch ')
+  await press(page, 'ArrowDown', 2)
+  expect(await focusedText(page)).toContain('Cameras')
+  await press(page, 'Enter')
+  await expect(page.getByTestId('cameras-panel')).toBeVisible()
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'weekend-cameras.png' })
+  // Back is one step: to the weekend, not out of it.
+  await press(page, 'Escape')
+  await expect(panel).toBeVisible()
+  await expect(page.locator('[data-focused]')).toHaveCount(1)
+  expect(await log(page)).not.toContain('done')
+  expect(errors).toEqual([])
+})
+
+test('clubs: a club is followed, and its alerts stay off until they are switched on', async ({ page }) => {
+  const errors = await open(page, 'clubs', 'clubs-panel')
+  const panel = page.getByTestId('clubs-panel')
+  await page.screenshot({ path: SHOTS + 'clubs.png' })
+  // Formula 1 comes first, with its drivers; the football competitions follow.
+  expect(await focusedText(page)).toContain('Formula 1')
+  await press(page, 'ArrowDown')
+  await press(page, 'Enter')
+  await expect(page.getByText('FC Den Bosch')).toBeVisible()
+  await press(page, 'ArrowDown', 2)
+  expect(await focusedText(page)).toContain('FC Den Bosch')
+  await press(page, 'Enter')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: SHOTS + 'clubs-pick.png' })
+  await press(page, 'Escape')
+  await expect(panel).toContainText('FC Den Bosch')
+  await expect(panel).not.toContainText('Alerts on')
+  await page.screenshot({ path: SHOTS + 'clubs-mine.png' })
+  expect(errors).toEqual([])
+})

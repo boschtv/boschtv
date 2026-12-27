@@ -2,17 +2,21 @@ import { GuideGenre } from '../../core/GuideGenre'
 import { Language } from '../../core/Language'
 import { maskOr } from '../../core/Kt'
 import type { ContentPrefs } from '../../core/Taxonomy'
-import { distinctBy, mapNotNull, sortedByDescending } from '../../kit/collections'
+import { distinctBy, mapNotNull, sortedBy, sortedByDescending } from '../../kit/collections'
 import { Mutex, orNull, reportError } from '../../kit/scope'
 import { isBlank, substringBefore, toIntOrNull, toLongOrNull } from '../../kit/strings'
 import type { AppDatabase } from '../db/AppDatabase'
 import type { Airing } from '../db/Entities'
-import type { LiveChannel, LiveChannels } from '../LiveChannels'
+import type { LiveChannel, LiveChannels, Snapshot } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
+import type { Darts } from './Darts'
 import type { Espn } from './Espn'
+import { EventChannels } from './EventChannels'
 import type { F1Api } from './F1Api'
-import { GuideItem, MatchFinder } from './MatchFinder'
-import { EventState, MatchStats, Moment, Sport, SportEvent } from './Model'
+import { FightNight } from './FightNight'
+import { Follows, type Follow } from './Follows'
+import { GuideItem, MatchFinder, type EventVersion } from './MatchFinder'
+import { EventState, League, MatchStats, Moment, Sport, SportEvent, SportKind, Team } from './Model'
 import { RaceBoard } from './RaceBoard'
 import { SportRanking } from './SportRanking'
 
@@ -35,19 +39,28 @@ export class LiveSport {
   private readonly lock = new Mutex()
   private cached: [number, LiveSport.Match[]] | null = null
 
+  /** The channels of a session that is over don't change: looked up once. */
+  private readonly sessionsOver = new Map<string, LiveSport.Version[]>()
+
   private readonly repeatLock = new Mutex()
   private repeatsCached: [number, LiveSport.Repeat[]] | null = null
 
   constructor(
     private readonly espn: Espn,
     private readonly f1: F1Api,
+    private readonly darts: Darts,
     private readonly db: AppDatabase,
     private readonly live: LiveChannels,
     private readonly prefs: Prefs,
+    private readonly follows: () => Follow[] = () => [],
   ) {}
 
-  /** The day's events worth showing, best first, each with the channels that carry it. Never throws. */
-  today(now: number = Date.now()): Promise<LiveSport.Match[]> {
+  /** The day's events worth showing, best first (the clubs and drivers you follow before all else), each with the channels that carry it. Never throws. */
+  async today(now: number = Date.now()): Promise<LiveSport.Match[]> {
+    return Follows.first(await this.day(now), this.follows(), (it: LiveSport.Match) => it.event)
+  }
+
+  private day(now: number): Promise<LiveSport.Match[]> {
     return this.lock.withLock(async () => {
       if (this.cached !== null && now - this.cached[0] < 60_000) return this.cached[1]
       let found: LiveSport.Match[]
@@ -156,37 +169,92 @@ export class LiveSport {
     return (await this.today()).find((it) => it.event.id === m.event.id) ?? m
   }
 
+  /** The clubs of [league], to follow one. */
+  async teams(league: League): Promise<Team[]> {
+    return (await orNull(() => this.espn.teams(league))) ?? []
+  }
+
   private async find(now: number): Promise<LiveSport.Match[]> {
-    const events = SportRanking.rank(await this.espn.events(), now)
-    if (events.length === 0) return []
+    const other = orNull(() => this.espn.tournaments(now))
+    const worlds = orNull(() => this.darts.worlds(now))
+    const today = await this.espn.events()
+    const tournaments = ((await other) ?? []).slice()
+    const darts = await worlds
+    if (darts !== null) tournaments.push(darts)
     const content = await this.prefs.contentNow()
     const snap = await this.live.snapshot()
-    let first = events[0]!.start
-    let last = first
-    events.forEach((e) => {
-      if (e.start < first) first = e.start
-      if (e.start > last) last = e.start
+    const scoreboard = SportRanking.rank(today.concat(mapNotNull(tournaments, (it) => it.event(now))), now)
+    let first = now
+    let last = scoreboard.length === 0 ? now : 0
+    scoreboard.forEach((e) => {
+      first = Math.min(first, e.start)
+      last = Math.max(last, e.sport === Sport.TOURNAMENT ? e.end : e.start)
     })
     const from = first - 60 * 60_000
-    const to = last + 60 * 60_000
-    // Every programme in that window, not only those marked as sport: a provider's guide often has no categories.
-    const guide = (await this.db.channels().airings(from, to, 0, this.without(), 60_000)).map((a) => guideItem(a, content))
+    const to = Math.max(now + 12 * HOUR, last) + 60 * 60_000
+    // What pay-per-view channels say in their names, and every programme in that window, not only those marked
+    // as sport: a provider's guide often has no categories.
+    const onNames = mapNotNull(snap.all, (it) => EventChannels.read(it.family, it.main.name, content.countryOf(it.family)?.code ?? null, now))
+    const guide = onNames.concat(await this.guide(from, to, content))
+    const nights = FightNight.nights(guide, tournaments.filter((it) => it.kind === SportKind.FIGHTING), now)
+    const events = nights.length === 0 ? scoreboard : SportRanking.rank(scoreboard.concat(mapNotNull(nights, (it) => it.event(now))), now)
+    if (events.length === 0) return []
     const viewer = content.home === Language.FLEMISH ? 'nl-BE' : content.home.iso
     const then = content.steps.slice(1).map((it) => it.iso)
     const named = MatchFinder.find(events, guide, viewer, then)
     // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
     const versions = new Map(named)
     MatchFinder.round(events, guide, named, viewer, then).forEach((v, id) => versions.set(id, v))
-    return mapNotNull(events, (e) => {
-      const list = distinctBy(
-        mapNotNull(versions.get(e.id) ?? [], (v) => {
-          const ch = snap.byFamily.get(v.channelKey) ?? this.channelById(snap, v.channelKey)
-          return ch === null ? null : new LiveSport.Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
-        }),
-        (it) => it.channel.family,
-      )
+    const found = mapNotNull(events, (e) => {
+      const list = this.onChannels(versions.get(e.id) ?? [], snap)
       return list.length === 0 ? null : new LiveSport.Match(e, list)
     })
+    return this.weekend(found, today, now, snap, content, viewer, then)
+  }
+
+  private async guide(from: number, to: number, content: ContentPrefs): Promise<GuideItem[]> {
+    return (await this.db.channels().airings(from, to, 0, this.without(), 60_000)).map((a) => guideItem(a, content))
+  }
+
+  private onChannels(list: EventVersion[], snap: Snapshot): LiveSport.Version[] {
+    return distinctBy(
+      mapNotNull(list, (v) => {
+        const ch = snap.byFamily.get(v.channelKey) ?? this.channelById(snap, v.channelKey)
+        return ch === null ? null : new LiveSport.Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
+      }),
+      (it) => it.channel.family,
+    )
+  }
+
+  /**
+   * A Grand Prix is one tile: the session that is on, else the next, else the last. The ones before it are in the
+   * tile to watch again, as far as a channel has them.
+   */
+  private async weekend(
+    found: LiveSport.Match[], today: SportEvent[], now: number, snap: Snapshot, content: ContentPrefs, viewer: string, then: string[],
+  ): Promise<LiveSport.Match[]> {
+    const sessions = found.filter((it) => it.event.sport === Sport.F1)
+    if (sessions.length === 0) return found
+    const coming = sortedBy(sessions.filter((it) => !it.over), (it) => it.event.start)
+    const shown = coming[0] ?? sortedByDescending(sessions, (it) => it.event.start)[0]!
+    const before = sortedByDescending(
+      today.filter((it) => it.sport === Sport.F1 && it.state === EventState.DONE && it.id !== shown.event.id && now - it.start < 3 * 24 * HOUR),
+      (it) => it.start,
+    )
+    const earlier: LiveSport.Match[] = []
+    for (const e of before) {
+      let list = this.sessionsOver.get(e.id)
+      if (list === undefined) {
+        const guide = await this.guide(e.start - 60 * 60_000, e.start + 60 * 60_000, content)
+        list = this.onChannels(MatchFinder.find([e], guide, viewer, then).get(e.id) ?? [], snap)
+        this.sessionsOver.set(e.id, list)
+      }
+      const match = new LiveSport.Match(e, list)
+      if (match.again !== null) earlier.push(match)
+    }
+    return found
+      .filter((it) => it.event.sport !== Sport.F1 || it === shown)
+      .map((it) => (it === shown ? new LiveSport.Match(it.event, it.versions, earlier) : it))
   }
 }
 
@@ -201,10 +269,20 @@ export namespace LiveSport {
       readonly guess: boolean = false,
       readonly switching: boolean = false,
     ) {}
+
+    /** The channel's name as it is shown: a pay-per-view channel without the event it carries. */
+    get name(): string {
+      return EventChannels.channelName(this.channel.name)
+    }
   }
 
   export class Match {
-    constructor(readonly event: SportEvent, readonly versions: Version[]) {}
+    constructor(
+      readonly event: SportEvent,
+      readonly versions: Version[],
+      /** A Grand Prix: the sessions of the weekend that were on before this one and can be watched again. */
+      readonly earlier: Match[] = [],
+    ) {}
 
     /** Which channel shows it is not known for sure: the tile says so, and OK offers them all. */
     get unsure(): boolean {
@@ -219,6 +297,11 @@ export namespace LiveSport {
     /** Over: what its channels show now is something else. */
     get over(): boolean {
       return this.event.state === EventState.DONE
+    }
+
+    /** A tournament or a Grand Prix: more than one thing to watch, so its tile opens all of it. */
+    get whole(): boolean {
+      return this.event.tournament !== null || this.event.f1 !== null
     }
 
     /** On the channel now: live, or its channel has begun the build-up. */

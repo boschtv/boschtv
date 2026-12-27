@@ -31,6 +31,7 @@ import { fontSize } from '../kit/text'
 import { alertKey, AlertToast, AlertOnScreen, ReminderCard, ReplayCard, reminderKey } from './Alerts'
 import { ChoiceRow, LocalContainer, MainButton } from './Components'
 import { MatchPanel } from './MatchStats'
+import { PanelBack } from './LineUps'
 import { MomentsPanel } from './Moments'
 import { NotificationsPanel, panelHeading, panelNote, SidePanel } from './Notifications'
 
@@ -60,9 +61,9 @@ function matches(): SportEvent[] {
     new Moment(MomentKind.RED, "58'", 'Declan Rice', true, NOW - 3 * 60_000),
   ]
   const a = new SportEvent('arsenal-real', Sport.SOCCER, 'uefa.champions', 'UEFA Champions League', NOW - 70 * 60_000, NOW + 40 * 60_000, EventState.LIVE, "61'",
-    team('359', 'Arsenal', 'ARS', 1), team('86', 'Real Madrid', 'RMA', 1), null, moments)
+    team('359', 'Arsenal', 'ARS', 1), team('86', 'Real Madrid', 'RMA', 1), null, null, moments)
   const b = new SportEvent('az-heracles', Sport.SOCCER, 'ned.1', 'Eredivisie', NOW - 50 * 60_000, NOW + 60 * 60_000, EventState.LIVE, "44'",
-    team('1', 'AZ Alkmaar', 'AZ', 2), team('2', 'Heracles Almelo', 'HER', 0), null,
+    team('1', 'AZ Alkmaar', 'AZ', 2), team('2', 'Heracles Almelo', 'HER', 0), null, null,
     [new Moment(MomentKind.GOAL, "12'", 'Pavlidis', true, NOW - 31 * 60_000), new Moment(MomentKind.GOAL, "30'", 'Parrott', true, NOW - 14 * 60_000, true)])
   return [a, b]
 }
@@ -101,7 +102,7 @@ function MatchBench(p: { m: LiveSport.Match; replay: boolean; c: AppContainer; a
   return (
     <LocalContainer.Provider value={withSport(p.c, p.all)}>
       <Right>
-        <MatchPanel match={p.m} replay={p.replay ? (mo) => log('replay ' + mo.minute + ' ' + mo.player) : null} />
+        <MatchPanel match={p.m} back={new PanelBack()} replay={p.replay ? (mo) => log('replay ' + mo.minute + ' ' + mo.player) : null} />
       </Right>
     </LocalContainer.Provider>
   )

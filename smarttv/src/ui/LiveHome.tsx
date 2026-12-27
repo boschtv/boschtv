@@ -3,7 +3,7 @@
  * remote is on) in the big picture at the top, rows of channels, programmes and matches below; the menu
  * on a held OK, the choice of channels for a match, and the programme page over it.
  */
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, memo, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import { ChannelReach } from '../core/ChannelReach'
 import { GuideGenre } from '../core/GuideGenre'
@@ -15,8 +15,11 @@ import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
 import { FightNight } from '../data/sport/FightNight'
 import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { Follows } from '../data/sport/Follows'
 import { RaceBoard } from '../data/sport/RaceBoard'
-import { EventState, Sport, type Goal, type SportEvent } from '../data/sport/Model'
+import { Scores } from '../data/sport/Scores'
+import { Stage } from '../data/sport/Tournament'
+import { EventState, Sport, type Goal, type SportEvent, type Team } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
 import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
@@ -61,14 +64,18 @@ import {
 import { GuideImage, GuideImages } from './GuideImage'
 import { Warm } from './components/Cards'
 import { LiveSearchPanel } from './LiveSearch'
-import { goalText } from './MatchStats'
-import { panelNote, SidePanel } from './Notifications'
+import { ClubsPanel } from './ClubsPanel'
+import { PanelBack } from './LineUps'
+import { goalText, MatchPanel } from './MatchStats'
+import { PanelOver, panelNote, SidePanel } from './Notifications'
 import { ProgrammePage } from './ProgrammePage'
 import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
 import { DriverPhoto } from './Cameras'
-import { KindArt, SportArt, SportScore, sportOf } from './SportArt'
+import { KindArt, SportArt, sportLabel, SportScore, sportOf, SportWide } from './SportArt'
+import { stageName, TournamentPanel } from './TournamentPanel'
+import { WeekendPanel } from './WeekendPanel'
 import css from './LiveHome.module.css'
 
 /** One tile on the Live TV page: a channel, a programme, or a match with the channels that show it. */
@@ -97,9 +104,9 @@ export class MatchTile {
 
 /** The way into the TV guide ([guide]), all channels, or ([search]) a search of live TV. */
 export class ShortcutTile {
-  constructor(readonly guide: boolean, readonly search: boolean = false) {}
+  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false) {}
   get key(): string {
-    return this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
+    return this.clubs ? 's/clubs' : this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
   }
 }
 
@@ -399,7 +406,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
     const shown = sport.filter((it) => !it.over || it.again != null)
     if (shown.length > 0) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('sport', t('live_sport'), take(shown, 20).map((m) => new MatchTile(m))))
     // The whole guide and every channel, near the top: the rows only show a selection.
-    out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true)]))
+    out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true), new ShortcutTile(false, false, true)]))
     return out
   }, [rows, sport])
   const listRef = useLatest(list)
@@ -408,6 +415,9 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const [actions, setActions] = useState<[LiveChannel, Airing] | null>(null)
   // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
   const [searching, setSearching] = useState(false)
+  const [clubsOpen, setClubsOpen] = useState(false)
+  // The line-ups and numbers of this match, over the page.
+  const [statsOf, setStatsOf] = useState<LiveSport.Match | null>(null)
   const [versionsOf, setVersionsOf] = useState<LiveSport.Match | null>(null)
   // Holding OK on a tile: what can be done with it (watch, alerts, remind me, favourite ...).
   const [menuOf, setMenuOf] = useState<LiveItem | null>(null)
@@ -452,7 +462,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const restore = useFocusRequester()
   const [restoreTo, setRestoreTo] = useState<[string, string] | null>(null)
   const restoreToRef = useLatest(restoreTo)
-  const overlay = actions != null || versionsOf != null || menuOf != null
+  const overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen
   // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
   const covering = overlay || searching
   useLaunched(
@@ -611,16 +621,19 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
     if (it instanceof ChannelTile) watch(it.ch)
     else if (it instanceof MatchTile) {
       // A finished match plays from its start, from catch-up: its channel live shows something else by now.
-      const again = it.m.over ? it.m.again : null
+      const again = it.m.over && !it.m.whole ? it.m.again : null
       // Not on yet: its page, to be reminded (its channel now shows something else).
       const ahead = !it.m.over && !it.m.onAir(now) ? it.m.best : null
       if (again != null) Playback.liveReplay(again.channel.main.id, again.start)
+      // A tournament or a Grand Prix opens with everything in it: its channels, what was and what comes, the results if you want them.
+      else if (it.m.whole) setVersionsOf(it.m)
       // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
       else if (ahead != null) setActions([ahead.channel, sportAiring(ahead, it.m)])
       else if (it.m.versions.length > 1 || it.m.unsure) setVersionsOf(it.m)
       else watch(it.m.best.channel)
     } else if (it instanceof ShortcutTile) {
       if (it.search) setSearching(true)
+      else if (it.clubs) setClubsOpen(true)
       else Playback.live(s.current.value?.main.id ?? null, it.guide ? 'guide' : 'channels')
     } else {
       const ch = it.ch
@@ -633,6 +646,15 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
     }
   }
   const openRef = useLatest(open)
+  // A channel picked for a match: what is over comes back from catch-up, what is not on yet opens its page.
+  const pick = (v: LiveSport.Version) => {
+    const m = versionsOf
+    if (m == null) return
+    setVersionsOf(null)
+    if (m.over && v.channel.archive) Playback.liveReplay(v.channel.main.id, v.start)
+    else if (v.start > Date.now() && !m.onAir()) setActions([v.channel, sportAiring(v, m)])
+    else watch(v.channel)
+  }
 
   // Where the remote is on the page, and where it was before. Back from full screen, or the rows made again
   // while you look (a show ended, a channel watched), the tile it was on may be gone; the focus system then
@@ -724,7 +746,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   })
   const deep = firstVisible > 0
   const onDeep = useLatest(p.onDeep)
-  useEffect(() => onDeep.current(deep || actions != null || searching), [deep, actions, searching, onDeep])
+  // Under a panel as well: a tall one reaches up to where the menu bar stands.
+  useEffect(() => onDeep.current(deep || covering), [deep, covering, onDeep])
   useEffect(() => () => onDeep.current(false), [onDeep])
 
   const keys = useMemo<FocusProps>(
@@ -844,16 +867,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
               }}
             />
           ) : null}
-          {versionsOf != null ? (
-            <MatchVersions
-              m={versionsOf}
-              onDone={() => setVersionsOf(null)}
-              onPick={(v) => {
-                setVersionsOf(null)
-                watch(v.channel)
-              }}
-            />
-          ) : null}
+          {versionsOf != null ? <MatchChoice m={versionsOf} onDone={() => setVersionsOf(null)} onPick={pick} onCamera={(ch) => { setVersionsOf(null); watch(ch) }} onReplay={(v) => { setVersionsOf(null); Playback.liveReplay(v.channel.main.id, v.start) }} /> : null}
           {menuOf != null ? (
             <LiveTileMenu
               item={menuOf}
@@ -870,13 +884,53 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
                 setMenuOf(null)
                 setVersionsOf(m)
               }}
+              onStats={(m) => {
+                setMenuOf(null)
+                setStatsOf(m)
+              }}
             />
           ) : null}
+          {clubsOpen ? <ClubsPanel onDone={() => setClubsOpen(false)} /> : null}
+          {statsOf != null ? <StatsOver m={statsOf} onDone={() => setStatsOf(null)} /> : null}
         </LocalRepeats.Provider>
       </LocalMatches.Provider>
     </FocusGroup>
   )
 })
+
+/** The channels of a match, or for a tournament or a Grand Prix everything in it. */
+function MatchChoice(p: {
+  m: LiveSport.Match
+  onDone: () => void
+  onPick: (v: LiveSport.Version) => void
+  onCamera: (ch: LiveChannel) => void
+  onReplay: (v: LiveSport.Version) => void
+}): JSX.Element {
+  const { m } = p
+  if (m.event.tournament != null) {
+    return (
+      <PanelOver onDone={p.onDone}>
+        <TournamentPanel m={m} channels onPick={p.onPick} />
+      </PanelOver>
+    )
+  }
+  if (m.whole) return <WeekendPanel m={m} onDone={p.onDone} onWatch={p.onPick} onCamera={p.onCamera} onReplay={p.onReplay} />
+  return <MatchVersions m={m} onDone={p.onDone} onPick={p.onPick} />
+}
+
+/** The line-ups and numbers of a match over the page: Back goes out of a line-up first, then closes. */
+function StatsOver(p: { m: LiveSport.Match; onDone: () => void }): JSX.Element {
+  const back = useConst(() => new PanelBack())
+  return (
+    <PanelOver
+      onDone={() => {
+        if (!back.back()) p.onDone()
+      }}
+    >
+      <MatchPanel match={p.m} back={back} />
+    </PanelOver>
+  )
+}
 
 /** The search over the page, with its own Back (Kotlin: `BackHandler(actions == null) { searching = false }`). */
 function LiveSearch(p: { covered: boolean; onClose: () => void; onChannel: (ch: LiveChannel) => void; onAiring: (ch: LiveChannel, a: Airing) => void }): JSX.Element {
@@ -887,7 +941,7 @@ function LiveSearch(p: { covered: boolean; onClose: () => void; onChannel: (ch: 
 /** An airing that stands for a match still to come: marked as sport, so its page offers alerts. */
 function sportAiring(v: LiveSport.Version, m: LiveSport.Match): Airing {
   return {
-    channelId: v.channel.main.id, channelName: v.channel.name, logo: v.channel.logo, family: v.channel.family, start: v.start, stop: v.stop,
+    channelId: v.channel.main.id, channelName: v.name, logo: v.channel.logo, family: v.channel.family, start: v.start, stop: v.stop,
     title: m.event.title, description: null, subtitle: m.event.leagueName, categories: null, genres: GuideGenre.SPORT, episode: null, image: null, year: null,
   }
 }
@@ -976,12 +1030,13 @@ function matchOfIn(matches: readonly LiveSport.Match[], item: LiveItem | null): 
 /** Crests and score (or kick-off) over a tile's picture, and the minute while it is played. */
 function MatchBand(p: { m: LiveSport.Match }): JSX.Element {
   const e = p.m.event
+  const shown = useScoreShown(e)
   return (
     <div className={css.matchBand}>
       {e.teams ? (
         <>
           <Crest url={e.home?.logo} size={30} />
-          <span className={'text-titleLarge ' + css.text + ' ' + css.oneLine}>{scoreLine(p.m)}</span>
+          <span className={'text-titleLarge ' + css.text + ' ' + css.oneLine}>{scoreLine(p.m, shown)}</span>
           <Crest url={e.away?.logo} size={30} />
         </>
       ) : (
@@ -1017,6 +1072,9 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
   const video = playing && showVideo && !buffering && started
 
   const heroMatch = useMatchOf(item)
+  // A match has no picture of its own: its clubs' colours and crests.
+  const event = item instanceof MatchTile ? item.m.event : image == null ? heroMatch?.event ?? null : null
+  const backdrop = { key: event != null ? 'sport/' + event.id : image ?? '', event, image }
   const heroRepeat = repeatOfIn(useContext(LocalRepeats), item, current?.family ?? null)
   let text: ReactNode
   if (item instanceof MatchTile) text = <MatchHero m={item.m} />
@@ -1082,8 +1140,12 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
             again for every frame of video, and a TV's graphics chip has little to spare. */}
         {playing ? <LiveSurface key={p.bind} className={css.fill} /> : null}
         <div className={css.fill + ' ' + css.still + (video ? ' ' + css.stillOff : '') + (playing ? ' ' + css.bg : '')} data-testid="live-still">
-          <Crossfade targetState={image} stateKey={(u) => u ?? ''} ms={350} className={css.fill}>
-            {(url) => (url != null ? <GuideImage url={url} wide width={1280} className={css.fill} /> : <div className={css.fill + ' ' + css.surface} />)}
+          <Crossfade targetState={backdrop} stateKey={(b) => b.key} ms={350} className={css.fill}>
+            {(b) =>
+              b.event != null ? <SportWide event={b.event} />
+              : b.image != null ? <GuideImage url={b.image} wide width={1280} className={css.fill} />
+              : <div className={css.fill + ' ' + css.surface} />
+            }
           </Crossfade>
         </div>
       </div>
@@ -1171,13 +1233,19 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
   const c = useContainer()
   const home = e.home
   const away = e.away
+  const shown = useScoreShown(e)
   // Who scored, once there are goals: looked up again when the score changes.
-  const wantsGoals = e.sport === Sport.SOCCER && home != null && away != null && e.state !== EventState.PRE && (home.score ?? 0) + (away.score ?? 0) > 0
-  const goals = useProduce<Goal[]>([], async () => (wantsGoals ? (await c.sport.stats(m))?.goals ?? [] : []), [e.id, home?.score, away?.score, wantsGoals])
+  const wantsGoals = shown && e.sport === Sport.SOCCER && home != null && away != null && e.state !== EventState.PRE && (home.score ?? 0) + (away.score ?? 0) > 0
+  const goals = useProduce<Goal[]>([], async () => (wantsGoals ? (await c.sport.stats(m))?.goals ?? [] : []), [e.id, home?.score, away?.score, shown])
   const meta = [
     e.state === EventState.LIVE ? null : e.state === EventState.PRE ? dayTime(e.start) : t('match_done'),
     m.versions.length > 1 && !m.unsure ? t('live_versions', m.versions.length) : null,
   ].filter((x): x is string => x != null)
+  // Who meets now or next, and how far the tournament is; never a result.
+  const featured = e.tournament?.featured(Date.now()) ?? null
+  const bout = featured != null && featured.sides.length === 2 ? featured : null
+  const about = bout != null ? [bout.group, bout.stage !== Stage.CARD ? stageName(bout) : null, e.tournament?.place ?? null].filter((x): x is string => x != null) : []
+  const top = e.f1 != null && shown ? e.f1.top : []
   return (
     <>
       {/* The minute goes with LIVE at the top ("LIVE 44' · EREDIVISIE · ESPN"): one line fewer, so a match with
@@ -1185,7 +1253,7 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
       <div className={css.eyebrowRow}>
         {e.state === EventState.LIVE ? <LiveBadge className={css.gapRight8} /> : null}
         <span className={'text-labelSmall ' + css.eyebrow}>
-          {[e.state === EventState.LIVE && e.clock.trim() !== '' ? e.clock : null, e.leagueName, m.unsure ? t('channel_unsure') : m.best.channel.name]
+          {[e.state === EventState.LIVE && e.clock.trim() !== '' ? e.clock : null, sportLabel(e), m.unsure ? t('channel_unsure') : m.best.name]
             .filter((x): x is string => x != null)
             .join(' · ')
             .toUpperCase()}
@@ -1193,26 +1261,39 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
       </div>
       {home != null && away != null ? (
         <>
-          <div className={css.crestRow}>
-            <Crest url={home.logo} size={56} />
-            <span className={'text-displayMedium ' + css.text + ' ' + css.crestGap}>{scoreLine(m)}</span>
-            <Crest url={away.logo} size={56} />
-          </div>
-          <div className={'text-headlineMedium ' + css.text + ' ' + css.oneLine}>{home.name + ' – ' + away.name}</div>
-          {goals.length > 0 ? <div className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}><EmojiText>{'⚽ ' + goals.map(goalText).join('   ')}</EmojiText></div> : null}
+          <ClubLine team={home} score={e.state === EventState.PRE ? null : shown ? String(home.score ?? 0) : '–'} goals={goals.filter((g) => g.home)} />
+          <ClubLine team={away} score={e.state === EventState.PRE ? null : shown ? String(away.score ?? 0) : '–'} goals={goals.filter((g) => !g.home)} />
         </>
       ) : (
         <>
-          <Lines max={2} className={'text-displayMedium ' + css.text}>{e.title}</Lines>
-          {e.f1 != null && e.f1.top.length > 0 ? (
+          <Lines max={2} className={'text-displayMedium wrap ' + css.text}>{e.title}</Lines>
+          {bout != null ? (
+            <>
+              <div className={css.meets}>
+                {bout.sides.map((side, i) => (
+                  <Fragment key={i}>
+                    {i === 1 ? <span className={'text-headlineMedium ' + css.muted + ' ' + css.meet}>–</span> : null}
+                    {side.flag != null ? (
+                      <span className={css.flag + ' ' + css.meet}>
+                        <Image src={side.flag} alt={side.country ?? ''} scale="crop" className={css.fill} />
+                      </span>
+                    ) : null}
+                    <span className={'text-headlineMedium ' + css.text + ' ' + css.oneLine + ' ' + css.meet}>{side.name}</span>
+                  </Fragment>
+                ))}
+              </div>
+              {about.length > 0 ? <MetaLine parts={about} /> : null}
+            </>
+          ) : null}
+          {top.length > 0 ? (
             <div className={css.podium}>
-              {e.f1.top.map((d) => (
+              {top.map((d) => (
                 <div key={d.position} className={css.podiumDriver}>
                   <span className={css.podiumPhoto}>
                     <DriverPhoto url={RaceBoard.photo(d.name)} className={css.podiumPicture} />
                   </span>
                   {/* "M. Verstappen" without the M: three of them fit beside each other. */}
-                  <span className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{d.position + '. ' + d.shortName.slice(d.shortName.indexOf('. ') < 0 ? 0 : d.shortName.indexOf('. ') + 2)}</span>
+                  <span className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{d.position + '. ' + substringAfter(d.shortName, '. ')}</span>
                 </div>
               ))}
             </div>
@@ -1224,16 +1305,37 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
       {/* The last line takes what room is left: what does not fit ends in …, never cut through under the rows. */}
       <RoomLines max={2} style="bodyLarge" className={css.soft}>
         {take(m.versions, 4)
-          .map((v) => [v.channel.name, languageName(v.language)].filter((x): x is string => x != null).join(' '))
+          .map((v) => [v.name, languageName(v.language)].filter((x): x is string => x != null).join(' '))
           .join('  ·  ')}
       </RoomLines>
     </>
   )
 }
 
-export function scoreLine(m: LiveSport.Match): string {
+/** A club on the scoreboard at the top: crest, name and goals, with who made them below. */
+function ClubLine(p: { team: Team; score: string | null; goals: Goal[] }): JSX.Element {
+  return (
+    <div className={css.clubLine}>
+      <Crest url={p.team.logo} size={40} />
+      <div className={css.clubNames}>
+        <div className={'text-headlineMedium ' + css.text + ' ' + css.oneLine}>{p.team.name}</div>
+        {p.goals.length > 0 ? <div className={'text-bodyMedium ' + css.soft + ' ' + css.oneLine}>{p.goals.map(goalText).join(', ')}</div> : null}
+      </div>
+      {p.score != null ? <span className={'text-displayMedium ' + css.text + ' ' + css.clubScore}>{p.score}</span> : null}
+    </div>
+  )
+}
+
+export function scoreLine(m: LiveSport.Match, shown: boolean): string {
   const e = m.event
-  return e.state === EventState.PRE ? hm(e.start) : (e.home?.score ?? 0) + ' – ' + (e.away?.score ?? 0)
+  return e.state === EventState.PRE ? hm(e.start) : !shown ? '–' : (e.home?.score ?? 0) + ' – ' + (e.away?.score ?? 0)
+}
+
+/** Whether the score of [e] may be seen: always, unless scores are hidden and it was not asked for. */
+export function useScoreShown(e: SportEvent): boolean {
+  const hide = useFlow(Scores.hide)
+  const shown = useFlow(Scores.shown)
+  return Scores.visible(e, hide, shown)
 }
 
 /** "(Nederlands)", "(English)": the language a version is commentated in, in the viewer's own words. */
@@ -1506,13 +1608,13 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
       </>
     )
   } else if (item instanceof ShortcutTile) {
-    const sym: Sym = item.search ? 'Search' : item.guide ? 'Calendar' : 'List'
+    const sym: Sym = item.search ? 'Search' : item.clubs ? 'Star' : item.guide ? 'Calendar' : 'List'
     content = (
       <>
         <div className={css.fill + ' ' + css.shortcutBg} />
         <div className={css.shortcut}>
           <SymIcon sym={sym} filled size={44} />
-          <span className={'text-titleLarge ' + css.text + ' ' + css.shortcutName}>{t(item.search ? 'search' : item.guide ? 'tv_guide' : 'all_channels')}</span>
+          <span className={'text-titleLarge ' + css.text + ' ' + css.shortcutName}>{t(item.search ? 'search' : item.clubs ? 'clubs' : item.guide ? 'tv_guide' : 'all_channels')}</span>
         </div>
       </>
     )
@@ -1531,7 +1633,7 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
               {e.clock.trim() !== '' ? <Tag text={e.clock} className={css.gapLeft6} /> : null}
             </>
           ) : (
-            <Tag text={e.leagueName} />
+            <Tag text={sportLabel(e)} />
           )}
         </div>
         {bell ? (
@@ -1563,14 +1665,17 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
     const again = item.m.over ? item.m.again : null
     line = (
       again != null
-        ? [again.channel.name, t('row_watch_again')]
+        ? [again.name, t('row_watch_again')]
         : item.m.unsure
-          ? [take(item.m.versions, 3).map((it) => it.channel.name).join(' / ') + '?']
-          : [item.m.best.channel.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
+          ? [take(item.m.versions, 3).map((it) => it.name).join(' / ') + '?']
+          : [item.m.best.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
     ).join(' · ')
   } else if (item.search) {
     title = t('search_live_title')
     line = t('search_live_explain')
+  } else if (item.clubs) {
+    title = t('clubs')
+    line = t('clubs_line')
   } else {
     title = t(item.guide ? 'tv_guide' : 'all_channels')
     line = t(item.guide ? 'guide_shortcut_line' : 'channels_shortcut_line')
@@ -1607,7 +1712,7 @@ export function MatchVersions(p: { m: LiveSport.Match; onDone: () => void; onPic
     lines.push(
       <ChoiceRow
         key={'v/' + v.channel.family}
-        text={v.channel.name}
+        text={v.name}
         selected={false}
         onClick={() => p.onPick(v)}
         focus={i === 0 ? { requester: first } : undefined}
@@ -1621,7 +1726,7 @@ export function MatchVersions(p: { m: LiveSport.Match; onDone: () => void; onPic
   })
   // A side panel as the others: the remote stays in it, and a long list scrolls.
   return (
-    <SidePanel title={m.event.title} onDone={p.onDone} subtitle={m.event.leagueName} first={first} icon="LiveTv">
+    <SidePanel title={m.event.title} onDone={p.onDone} subtitle={sportLabel(m.event)} first={first} icon="LiveTv">
       {lines}
     </SidePanel>
   )
@@ -1648,6 +1753,7 @@ function LiveTileMenu(p: {
   onReplay: (ch: LiveChannel, start: number) => void
   onPage: (ch: LiveChannel, a: Airing) => void
   onVersions: (m: LiveSport.Match) => void
+  onStats: (m: LiveSport.Match) => void
 }): JSX.Element | null {
   const { item } = p
   const c = useContainer()
@@ -1703,6 +1809,9 @@ function LiveTileMenu(p: {
   else if (twoSides && a != null) alert = [MatchAlerts.key(chan.family, a.start), a.stop + 3 * 3_600_000, null]
   const again = item instanceof MatchTile && item.m.over ? item.m.again : null
 
+  const follows = useFlow(c.follows.mine)
+  const hideScores = useFlow(Scores.hide)
+  const scoresShown = useFlow(Scores.shown)
   const lines: Act[] = []
   if (again != null) lines.push(new Act(t('watch_from_start'), 'Replay', false, go(() => p.onReplay(again.channel, again.start))))
   else if (item instanceof MatchTile && item.m.onAir(now) && (item.m.versions.length > 1 || item.m.unsure)) lines.push(new Act(t('watch'), 'PlayArrow', false, go(() => p.onVersions(item.m))))
@@ -1711,10 +1820,21 @@ function LiveTileMenu(p: {
     const start = a.start
     lines.push(new Act(t('watch_from_start'), 'Replay', false, go(() => p.onReplay(chan, start))))
   }
-  if (alert != null) {
+  if (alert != null && (match == null || !c.alerts.followed(match.event, follows))) {
     const [key, until, event] = alert
     const name = [event?.title ?? a?.title ?? null, chan.name, (event?.start ?? a?.start) != null ? hm((event?.start ?? a?.start)!) : null].filter((x): x is string => x != null).join(' · ')
     lines.push(new Act(t('alerts_for_match'), 'Notifications', alertsOn.has(key), bg(() => c.alerts.toggle(key, until, event, name))))
+  }
+  if (match != null) {
+    // Its clubs: their matches first from now on. Alerts for all of them are a switch of their own, in the panel.
+    for (const [key, team] of Follows.clubs(match.event)) {
+      const short = team.shortName.trim() !== '' ? team.shortName : team.name
+      lines.push(new Act(t('follow_club', short), 'Star', follows.some((it) => it.key === key), bg(() => c.follows.toggle(key, team.name, team.logo))))
+    }
+    // The scores of all matches; with them hidden, the score of this one.
+    const e = match.event
+    lines.push(new Act(t('scores_hide'), 'VisibilityOff', hideScores, bg(async () => c.prefs.setHideScores(!hideScores))))
+    if (hideScores && e.state !== EventState.PRE && !match.whole) lines.push(new Act(t('scores_show'), 'Trophy', scoresShown.has(e.id), () => Scores.toggle(e)))
   }
   if (a != null && !aired && !onAir) {
     const aa = a
@@ -1726,6 +1846,10 @@ function LiveTileMenu(p: {
     lines.push(new Act(t('later_add'), 'BookmarkAdd', c.liveLibrary.isLater(saved, aa), bg(() => c.liveLibrary.toggleLater(aa))))
     if (match == null) lines.push(new Act(t('follow'), 'Star', c.liveLibrary.isFollowed(saved, aa.title), bg(() => c.liveLibrary.toggleFollow(aa))))
   }
+  if (match != null && match.event.sport === Sport.SOCCER) {
+    const found = match
+    lines.push(new Act(t('match_stats'), 'Leaderboard', false, go(() => p.onStats(found))))
+  }
   if (a != null) {
     const aa = a
     lines.push(new Act(t('about_programme'), 'Info', false, go(() => p.onPage(chan, aa))))
@@ -1736,7 +1860,7 @@ function LiveTileMenu(p: {
     <SidePanel title={title} onDone={p.onDone} subtitle={subtitle} first={first} icon="LiveTv">
       {lines.map((l, i) => {
         // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
-        const switches = l.icon !== 'PlayArrow' && l.icon !== 'Replay' && l.icon !== 'Info'
+        const switches = l.icon !== 'PlayArrow' && l.icon !== 'Replay' && l.icon !== 'Info' && l.icon !== 'Leaderboard'
         return (
           <ChoiceRow
             key={l.label + '/' + i}

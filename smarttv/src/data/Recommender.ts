@@ -8,7 +8,7 @@
  * `Genre.title()` and `Mix.title()` are `genreTitle` and `mixTitle`. Kotlin's two `filmSeries` (an overload: the
  * private one for the home rows, the public one for a film's page) are `filmSeriesRows` and `filmSeries`.
  */
-import { genreTitle, mixTitle, t, type StringKey } from '../ui/Texts'
+import { genreTitle, mixTitle, plural, t, type StringKey } from '../ui/Texts'
 import { Flags, Genre, Mix, Service } from '../core/Taxonomy'
 import { KEnum, f32, maskAnd, maskHas, maskOr } from '../core/Kt'
 import { Scope, TimeSlicer, orNull } from '../kit/scope'
@@ -20,6 +20,8 @@ import { javaStringHash, type Library, type Taste } from './Library'
 import { daypart, neighbours, quality, spread } from './Ranking'
 import type { FilmSeries, Trends } from './Trends'
 import { Watching } from './Watching'
+import { SeriesList, type KnownSeries } from './SeriesList'
+import { EpisodeDates, dayWord, episodeCard, today, type EpisodeCalendar } from './EpisodeDates'
 
 export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
   static readonly entries: RowStyle[] = []
@@ -36,6 +38,14 @@ export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
 /** How the id of a film series row starts ("col-1241"). */
 export const FILM_SERIES = 'col-'
 
+/** The row with a tile for every film series, and how many tiles it has at most. */
+export const SERIES_ROW = 'filmseries'
+const SERIES_TILES = 60
+const CALENDAR_TILES = 20
+
+/** The row with the next episode of each of your series; its last tile opens the whole calendar. */
+export const CALENDAR_ROW = 'calendar'
+
 /** About this many tiles of a row are on screen before you scroll it. */
 export const ROW_IN_VIEW = 7
 
@@ -48,7 +58,7 @@ export const ROW_IN_VIEW = 7
 export function spreadOut(rows: readonly HomeRow[], inView: number = ROW_IN_VIEW): HomeRow[] {
   const shown = new Set<string>()
   return rows.map((r) => {
-    const fixed = r.style !== RowStyle.POSTER || r.id === 'mylist' || r.id.startsWith(FILM_SERIES)
+    const fixed = r.style !== RowStyle.POSTER || r.id === 'mylist' || r.id === SERIES_ROW || r.id.startsWith(FILM_SERIES)
     let out = r
     if (!fixed) {
       const [seen, fresh] = partition(r.cards, (c) => shown.has(c.key))
@@ -147,7 +157,10 @@ export class Recommender {
     private readonly catalog: Catalog,
     private readonly library: Library,
     private readonly trends: Trends,
+    private readonly calendar: EpisodeCalendar,
     private readonly scope: Scope,
+    /** The film series the app knows by itself, best known first. */
+    private readonly knownSeries: () => KnownSeries[],
   ) {}
 
   /**
@@ -235,6 +248,10 @@ export class Recommender {
     if (!kids) {
       const cont = (await library.continueWatching()).filter((c) => (kind === null || c.kind === kind) && (service === 0 || maskHas(c.services, service)))
       if (cont.length > 0) rows.push(new HomeRow('continue', t('row_continue'), cont, RowStyle.WIDE))
+      if (!hub && kind !== KIND_MOVIE) {
+        const next = await this.episodes()
+        if (next !== null) rows.push(next)
+      }
     }
 
     // ---- what is hot right now (TMDB), matched against what this line actually has
@@ -339,6 +356,11 @@ export class Recommender {
     if (popular.length >= 6) rows.push(new HomeRow('top', popularTitle, popular))
     else await add('top', popularTitle, base.copy({ sort: Sort.TOP, dutchFirst: false, limit: 30 }), RowStyle.POSTER, 6)
     await add('year', t('row_best_of', now.getFullYear()), base.copy({ year: now.getFullYear(), sort: Sort.RATING, minRating: 6.5, limit: 40 }))
+
+    if (!hub && kind !== KIND_SERIES) {
+      const row = await this.seriesTiles(taste)
+      if (row !== null) rows.push(row)
+    }
 
     rows.push(...because.slice(1))
     rows.push(...collections.slice(1))
@@ -467,6 +489,71 @@ export class Recommender {
     ).slice(0, 90)
     const picks = spread(scored, 36, (c) => c.genres, (c) => c.kind)
     return picks.length >= 6 ? new HomeRow('foryou', t('row_for_you'), picks) : null
+  }
+
+  private allKnownList: KnownSeries[] | null = null
+  private get allKnown(): KnownSeries[] {
+    if (this.allKnownList === null) {
+      try {
+        this.allKnownList = this.knownSeries()
+      } catch (e) {
+        this.allKnownList = []
+      }
+    }
+    return this.allKnownList
+  }
+
+  /**
+   * One tile for every film series this line has two films of or more: the ones you watched a film of first, then
+   * the best known. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
+   * first ones in the row are asked for first, for the next time the rows are built.
+   */
+  private async seriesTiles(taste: Taste): Promise<HomeRow | null> {
+    const has = await this.catalog.byKeys(distinct(this.allKnown.flatMap((s) => s.keys)))
+    const list = SeriesList.inCatalog(this.allKnown, has)
+    if (list.length < 4) return null
+    const [started, rest] = partition(list, (s) => s.keys.some((k) => taste.watched.has(k)))
+    const shown = [...started, ...rest].slice(0, SERIES_TILES)
+    const looks = await this.trends.knownLooks(shown.map((s) => s.id))
+    this.scope.launch(async () => {
+      // Those never asked for first; then the few whose month is over.
+      for (const s of sortedBy(shown, (x) => (looks.has(x.id) ? 1 : 0))) {
+        await Watching.awaitIdle()
+        await orNull(() => this.trends.fetchLook(s.id))
+      }
+    })
+    const cards = shown.map((s) => {
+      const look = looks.get(s.id)
+      const films = s.keys.map((k) => has.get(k)).filter((c): c is Card => c !== undefined)
+      const face = films.find((f) => f.poster !== null) ?? films[0]
+      const name = look && !isBlank(look.name) ? look.name : s.name
+      return new Card(
+        SeriesList.KEY + s.id, KIND_MOVIE, name, null, look?.poster ?? face.poster, look?.backdrop ?? face.backdrop, 0,
+        films.slice(1).reduce((a, f) => maskAnd(a, f.genres), films[0].genres), 0, 0, face.lang, 0, look?.plot ?? null,
+        null, plural('n_films', films.length),
+      )
+    })
+    return new HomeRow(SERIES_ROW, t('row_film_series'), cards)
+  }
+
+  /** The next episode of each of your series, or one of the last days you did not see yet. */
+  private async episodes(): Promise<HomeRow | null> {
+    const day = today()
+    const next = EpisodeDates.next(await this.calendar.list(), day)
+    if (next.length === 0) return null
+    const cards = next.slice(0, CALENDAR_TILES).map(([d, tile]) => episodeCard(tile, day, dayWord(d, day)))
+    return new HomeRow(CALENDAR_ROW, t('row_calendar'), cards, RowStyle.WIDE)
+  }
+
+  /** The name of film series [id] and the films of it this line has, oldest first. */
+  async seriesFilms(id: number): Promise<[string, Card[]]> {
+    const look = (await this.trends.knownLooks([id])).get(id)
+    const known = this.allKnown.find((s) => s.id === id)
+    // TMDB's list has the films that came out since; ours stands in until it was asked.
+    const keys = look?.keys ?? known?.keys ?? []
+    const cards = await this.catalog.byKeys(keys)
+    const name = look && !isBlank(look.name) ? look.name : known?.name ?? ''
+    return [name, keys.map((k) => cards.get(k)).filter((c): c is Card => c !== undefined)]
   }
 
   /** The other films of the film series [key] is part of that this line has, in order of release, with the series' name. */

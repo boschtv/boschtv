@@ -7,13 +7,14 @@ import { GuideGenre } from '../core/GuideGenre'
 import type { Airing } from '../data/db/Entities'
 import { Circuits } from '../data/sport/Circuits'
 import type { LiveSport } from '../data/sport/LiveSport'
+import type { Side, Tournament } from '../data/sport/Tournament'
 import { EventState, SportKind, type SportEvent, type SportKindName, type Team } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { SportTile } from '../data/sport/SportTile'
 import { Image } from '../kit/Image'
 import { hm } from '../player/TimelineClock'
 import { CircuitLine, DriverPhoto } from './Cameras'
-import { scoreLine } from './LiveHome'
+import { scoreLine, useScoreShown } from './LiveHome'
 import { SymIcon, type Sym } from './Sym'
 import { t } from './Texts'
 import css from './SportArt.module.css'
@@ -27,7 +28,100 @@ export function sportOf(a: Airing): SportKind | null {
 /** A match or a session, as a picture. */
 export function SportArt(p: { event: SportEvent }): JSX.Element {
   const e = p.event
-  return e.home !== null && e.away !== null ? <ClubsArt home={e.home} away={e.away} /> : <RaceArt event={e} />
+  if (e.home !== null && e.away !== null) return <ClubsArt home={e.home} away={e.away} />
+  return e.tournament !== null ? <TournamentArt tournament={e.tournament} /> : <RaceArt event={e} />
+}
+
+/** A tournament or fight night as its poster: the two who meet, large, over the sport's own design. */
+function TournamentArt(p: { tournament: Tournament }): JSX.Element {
+  const kind = p.tournament.kind
+  const b = p.tournament.featured(Date.now())
+  const one = b?.one ?? null
+  const two = b?.two ?? null
+  if (one === null || two === null) return <KindArt kind={kind} />
+  return (
+    <div className={css.art} data-testid="art-tournament" style={{ background: look(kind) }}>
+      <span className={css.signBehind}>
+        <SymIcon sym={signOf(kind)} filled size={176} />
+      </span>
+      <div className={css.shade + ' ' + css.shadeKind} />
+      <div className={css.poster}>
+        <div className={css.posterNames}>
+          <PosterName side={one} />
+          <PosterName side={two} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PosterName({ side }: { side: Side }): JSX.Element {
+  return (
+    <div className={css.posterName}>
+      {side.flag !== null ? (
+        <span className={css.flagBox}>
+          <Image src={side.flag} alt={side.country ?? undefined} scale="crop" className={css.flag} />
+        </span>
+      ) : null}
+      <span className={'text-titleLarge ' + css.posterLast}>{side.last.toUpperCase()}</span>
+    </div>
+  )
+}
+
+/** What the event belongs to: its league or tournament; a night known by its two fighters says what kind of night it is. */
+export function sportLabel(e: SportEvent): string {
+  return e.tournament?.known === false ? t('fight_night') : e.leagueName
+}
+
+/**
+ * A match or session as the big picture at the top of the Live TV page: the clubs' halves with their crests large,
+ * a race's circuit, a sport's sign. The left of it fades into the page and carries the text, so all of it stands right.
+ */
+export function SportWide({ event: e }: { event: SportEvent }): JSX.Element {
+  if (e.home !== null && e.away !== null) {
+    const [left, right] = SportTile.colours(e.home, e.away)
+    return (
+      <div className={css.art} data-testid="wide-clubs" style={{ background: left }}>
+        {/* Leans over as on the tile, where the part you see is in the middle: two thirds along. */}
+        <div className={css.wideRight} style={{ background: right, borderLeftColor: HALVES }} />
+        <WideCrest team={e.home} at={53} />
+        <WideCrest team={e.away} at={85} />
+      </div>
+    )
+  }
+  const kind = e.tournament?.kind ?? SportKind.MOTORSPORT
+  const circuit = e.f1 !== null ? Circuits.of(e.f1.circuit, e.f1.grandPrix) : null
+  return (
+    <div className={css.art} data-testid="wide-kind" data-kind={kind.name} style={{ background: look(kind) }}>
+      {circuit !== null ? (
+        <CircuitLine circuit={circuit} width={300} height={200} line={3} colour="var(--ink-text)" className={css.wideTrack} />
+      ) : (
+        <span className={css.wideSign}>
+          <SymIcon sym={signOf(kind)} filled size={300} />
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** A crest of 126 dp with its middle [at] so many hundredths from the left, and once more faint behind it. */
+function WideCrest({ team, at }: { team: Team; at: number }): JSX.Element {
+  return (
+    <>
+      {team.logo !== null ? (
+        <div className={css.wideFaint} style={{ left: at + '%' }}>
+          <Image src={team.logo} scale="fit" className={css.wideFaintPicture} />
+        </div>
+      ) : null}
+      <div className={css.wideCrest} style={{ left: at + '%' }}>
+        {team.logo !== null ? (
+          <Image src={team.logo} alt={team.name} scale="fit" className={css.wideCrestPicture} />
+        ) : (
+          <span className={'text-displayMedium ' + css.wideCrestName}>{team.abbreviation.trim() !== '' ? team.abbreviation : team.shortName}</span>
+        )}
+      </div>
+    </>
+  )
 }
 
 /** The line between two clubs. */
@@ -83,7 +177,7 @@ function RaceArt(p: { event: SportEvent }): JSX.Element {
 
 /** A sport's own design: its colours and its sign, for a programme without a picture. */
 export function KindArt(p: { kind: SportKind }): JSX.Element {
-  const sign = signs[p.kind.name]
+  const sign = signOf(p.kind)
   return (
     <div className={css.art} data-testid="art-kind" data-kind={p.kind.name} style={{ background: look(p.kind) }}>
       <span className={css.signBehind}>
@@ -95,6 +189,10 @@ export function KindArt(p: { kind: SportKind }): JSX.Element {
       <div className={css.shade + ' ' + css.shadeKind} />
     </div>
   )
+}
+
+export function signOf(kind: SportKind): Sym {
+  return signs[kind.name]
 }
 
 const signs: { readonly [K in SportKindName]: Sym } = {
@@ -122,9 +220,12 @@ const signs: { readonly [K in SportKindName]: Sym } = {
  */
 export function SportScore(p: { m: LiveSport.Match; clock: boolean; raised: boolean }): JSX.Element {
   const e = p.m.event
-  const said = e.teams ? scoreLine(p.m) : e.state === EventState.PRE ? hm(e.start) : null
+  const shown = useScoreShown(e)
+  const said = e.teams ? scoreLine(p.m, shown) : e.state === EventState.PRE ? hm(e.start) : null
+  // Two names fill the middle of a tournament's tile: above the bar the time goes in the corner, clear of them.
+  const corner = p.raised && e.tournament !== null
   return (
-    <div className={css.score + (p.raised ? ' ' + css.raised : '')} data-testid="art-score">
+    <div className={css.score + (p.raised ? ' ' + css.raised : '') + (corner ? ' ' + css.corner : '')} data-testid="art-score">
       {said !== null ? <span className={css.scoreText}>{said}</span> : null}
       {p.clock && e.state === EventState.LIVE && e.clock.trim() !== '' ? <span className={'text-labelLarge ' + css.clock}>{e.clock}</span> : null}
       {e.state === EventState.DONE ? <span className={'text-labelMedium ' + css.done}>{t('match_done')}</span> : null}

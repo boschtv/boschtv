@@ -139,6 +139,11 @@
   justify-content: center;
 }
 
+.corner {
+  justify-content: flex-end;
+  padding-right: 12dp;
+}
+
 .score > * + * {
   margin-left: 8dp;
 }
@@ -163,4 +168,120 @@
 .done {
   color: var(--ink-soft);
   white-space: nowrap;
+}
+
+/* The two who meet on a tournament's tile, centred on the left, 12 dp lower than the middle's middle. */
+.poster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.posterNames {
+  padding: 12dp 14dp 0 14dp;
+}
+
+.posterName {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.posterName + .posterName {
+  margin-top: 1dp;
+}
+
+.flagBox {
+  flex-shrink: 0;
+  width: 24dp;
+  height: 16dp;
+  margin-right: 9dp;
+  border-radius: 3dp;
+  overflow: hidden;
+}
+
+.flag {
+  width: 24dp;
+  height: 16dp;
+}
+
+.posterLast {
+  min-width: 0;
+  color: var(--ink-text);
+  font-size: 20sp;
+  android-lines: 25sp;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The big picture: the away half from 69 % on, its edge leaning 0.21 of the height over (skew atan 0.21). */
+.wideRight {
+  position: absolute;
+  left: 69%;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  border-left: 1.5dp solid;
+  transform: skewX(-11.86deg);
+}
+
+/* 340 dp of the crest at 8 % (on a box: a picture sets its own opacity). */
+.wideFaint {
+  position: absolute;
+  top: 50%;
+  width: 340dp;
+  height: 340dp;
+  margin: -170dp 0 0 -170dp;
+  opacity: 0.08;
+}
+
+.wideFaintPicture {
+  width: 340dp;
+  height: 340dp;
+}
+
+.wideCrest {
+  position: absolute;
+  top: 50%;
+  width: 190dp;
+  height: 190dp;
+  margin: -95dp 0 0 -95dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle closest-side, rgba(255, 255, 255, 0.239), rgba(255, 255, 255, 0));
+}
+
+.wideCrestPicture {
+  width: 126dp;
+  height: 126dp;
+}
+
+.wideCrestName {
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.wideTrack {
+  position: absolute;
+  right: 50dp;
+  top: 50%;
+  margin-top: -100dp;
+}
+
+.wideSign {
+  position: absolute;
+  right: -20dp;
+  top: 50%;
+  margin-top: -150dp;
+  display: flex;
+  color: rgba(255, 255, 255, 0.149);
+  transform: rotate(-12deg);
 }

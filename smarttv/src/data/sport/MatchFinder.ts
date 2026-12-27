@@ -1,10 +1,12 @@
 import { Country } from '../../core/Country'
 import { BE, BS, Regex, trim } from '../../core/Kt'
-import { distinct, distinctBy, sortedBy } from '../../kit/collections'
+import { distinct, distinctBy, groupBy, sortedBy } from '../../kit/collections'
 import { substringBefore } from '../../kit/strings'
 import { F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
+import { FightNight } from './FightNight'
 import { Names } from './Names'
 import { SportTile } from './SportTile'
+import type { Tournament } from './Tournament'
 
 /**
  * One programme of the TV guide. [channelKey] identifies a merged channel (its HD / 4K copies are one);
@@ -21,13 +23,15 @@ export class GuideItem {
     readonly subtitle: string | null,
     readonly description: string | null,
     readonly category: string | null,
+    /** Not from the guide but from the name of a pay-per-view channel ([EventChannels]). */
+    readonly eventChannel: boolean = false,
   ) {}
 
   /** `copy(subtitle = ...)` */
   copy(c: { subtitle?: string | null }): GuideItem {
     return new GuideItem(
       this.channelKey, this.channelName, this.country, this.start, this.stop, this.title,
-      c.subtitle !== undefined ? c.subtitle : this.subtitle, this.description, this.category,
+      c.subtitle !== undefined ? c.subtitle : this.subtitle, this.description, this.category, this.eventChannel,
     )
   }
 }
@@ -130,10 +134,31 @@ function order(lang: string | null, viewer: string, then: readonly string[]): nu
   return 2 + (at < 0 ? next.length : at)
 }
 
-function matchesProgramme(e: SportEvent, p: Programme): boolean {
+/** Other darts than the World Championship: the only one there is a schedule of ([DartsParser]). */
+const otherDarts = ['premier league', 'matchplay', 'grand slam', 'players championship', 'uk open', 'european championship', 'world cup',
+  'masters', 'wdf', 'lakeside', 'world series', 'grand prix', 'seniors', 'youth', 'modus']
+
+/**
+ * Whether the programme shows (a part of) this session: on for a good part of it, the same sport, and not
+ * naming another tournament. A session is hours long, so a channel may join halfway.
+ */
+function isTournament(e: SportEvent, t: Tournament, p: Programme, alone: boolean): boolean {
+  if (Math.min(p.item.stop, e.end) - Math.max(p.item.start, e.start) < 30 * MIN || p.item.start < e.start - 90 * MIN) return false
+  if (t.kind === SportKind.DARTS) return p.kind === SportKind.DARTS && !otherDarts.some((it) => p.has(it))
+  if (t.kind === SportKind.TENNIS) {
+    const first = t.words[0]!
+    return (p.kind === SportKind.TENNIS && (alone || t.words.some((it) => p.has(it)))) || (first.indexOf(' ') >= 0 && p.has(first))
+  }
+  if (t.kind === SportKind.FIGHTING) return FightNight.shows(t, p.item.title + ' ' + (p.item.subtitle ?? ''))
+  return false
+}
+
+function matchesProgramme(e: SportEvent, p: Programme, alone: boolean = true): boolean {
   const item = p.item
-  if (!onTime(e, item)) return false
   const minutes = minutesOf(item)
+  const t = e.tournament
+  if (t !== null) return minutes >= 40 && p.aboutTheMatch && isTournament(e, t, p, alone)
+  if (!onTime(e, item)) return false
   if (e.sport === Sport.F1) {
     if (e.f1 === null) return false
     return minutes >= 30 && p.aboutTheMatch && isSession(e.f1, p)
@@ -190,9 +215,10 @@ function minStart(events: SportEvent[]): number {
   return m
 }
 
+/** The last moment a programme may begin: a tournament's session can be joined until it ends. */
 function maxStart(events: SportEvent[]): number {
-  let m = events[0]!.start
-  events.forEach((e) => { if (e.start > m) m = e.start })
+  let m = 0
+  events.forEach((e) => { m = Math.max(m, e.sport === Sport.TOURNAMENT ? e.end : e.start) })
   return m
 }
 
@@ -210,9 +236,26 @@ export const MatchFinder = {
     const from = minStart(events) - 30 * MIN
     const to = maxStart(events) + 20 * MIN
     const near = guide.filter((it) => it.stop > from && it.start <= to).map((it) => new Programme(it))
+    const tennis = events.filter((it) => it.tournament?.kind === SportKind.TENNIS)
     events.forEach((e) => {
+      // A guide that says no more than "Tennis" means the only tournament there is.
+      const alone = tennis.length === 1 || e.tournament?.kind !== SportKind.TENNIS
+      const channels = groupBy(near.filter((it) => matchesProgramme(e, it, alone)), (it) => it.item.channelKey)
       const found = sortedBy(
-        distinctBy(near.filter((it) => matchesProgramme(e, it)).map((it) => version(it.item)), (it) => it.channelKey),
+        Array.from(channels.values()).map((on) => {
+          const it = on[0]!
+          // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
+          let start = it.item.start
+          let stop = it.item.stop
+          if (it.item.eventChannel) {
+            start = e.start
+            stop = e.end
+          } else if (e.sport === Sport.TOURNAMENT) {
+            start = Math.min(...on.map((p) => p.item.start))
+            stop = Math.max(...on.map((p) => p.item.stop))
+          }
+          return new EventVersion(it.item.channelKey, it.item.channelName, it.item.country, MatchFinder.languageOf(it.item.country, it.item.channelName), start, stop)
+        }),
         (it) => order(it.language, language, then),
       )
       out.set(e.id, found)
@@ -221,8 +264,8 @@ export const MatchFinder = {
     return out
   },
 
-  matches(event: SportEvent, item: GuideItem): boolean {
-    return matchesProgramme(event, new Programme(item))
+  matches(event: SportEvent, item: GuideItem, alone: boolean = true): boolean {
+    return matchesProgramme(event, new Programme(item), alone)
   },
 
   /**
