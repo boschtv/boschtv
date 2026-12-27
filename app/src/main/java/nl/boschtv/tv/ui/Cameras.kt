@@ -82,7 +82,7 @@ private const val STAY_MS = 5_000L
 /** The commentary of a broadcast, in the viewer's own words: "Nederlands", "International", "Olav Mol". */
 @Composable
 private fun voiceTitle(voice: Voice): String = when (voice.kind) {
-    VoiceKind.LANGUAGE -> java.util.Locale.forLanguageTag(voice.said).getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar(Char::uppercase)
+    VoiceKind.LANGUAGE -> java.util.Locale.forLanguageTag(voice.said).getDisplayLanguage(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).replaceFirstChar(Char::uppercase)
     VoiceKind.INTERNATIONAL -> stringResource(R.string.voice_international)
     VoiceKind.NONE -> stringResource(R.string.voice_none)
     VoiceKind.NAME -> voice.said
