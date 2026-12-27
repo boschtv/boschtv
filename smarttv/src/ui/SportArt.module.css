@@ -1,0 +1,166 @@
+/* ui/SportArt.kt: a sport tile without a picture, 236 x 133 dp. */
+
+.art,
+.shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* The crest once more, 190 dp at 10 %, half out of sight. On a box around it: a picture sets its own opacity while it fades in. */
+.faint {
+  position: absolute;
+  top: -28.5dp;
+  width: 190dp;
+  height: 190dp;
+  opacity: 0.1;
+}
+
+.faintPicture {
+  width: 190dp;
+  height: 190dp;
+}
+
+.faintLeft {
+  left: -62dp;
+}
+
+.faintRight {
+  right: -62dp;
+}
+
+/* 110 dp of soft light, 0x3DFFFFFF to nothing, with the crest of 74 dp in the middle. */
+.crest {
+  position: absolute;
+  top: 7dp;
+  width: 110dp;
+  height: 110dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle closest-side, rgba(255, 255, 255, 0.239), rgba(255, 255, 255, 0));
+}
+
+.crestLeft {
+  left: 6dp;
+}
+
+.crestRight {
+  right: 6dp;
+}
+
+.crestPicture {
+  width: 74dp;
+  height: 74dp;
+}
+
+.crestName {
+  color: var(--ink-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shadeClubs {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 45%, rgba(5, 5, 20, 0.72));
+}
+
+.shadeRace {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 65%, rgba(5, 5, 20, 0.6));
+}
+
+.shadeKind {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 55%, rgba(5, 5, 20, 0.5));
+}
+
+.track {
+  position: absolute;
+  left: 43dp;
+  top: 14dp;
+}
+
+.trackBehind {
+  position: absolute;
+  right: 6dp;
+  top: -8.5dp;
+  transform: rotate(28deg);
+}
+
+.driver {
+  position: absolute;
+  bottom: 0;
+}
+
+.first {
+  left: 66dp;
+  width: 104dp;
+  height: 104dp;
+}
+
+.second {
+  left: 8dp;
+  width: 84dp;
+  height: 84dp;
+}
+
+.third {
+  right: 8dp;
+  width: 84dp;
+  height: 84dp;
+}
+
+.sign {
+  position: absolute;
+  left: 91dp;
+  top: 39.5dp;
+  display: flex;
+  color: rgba(255, 255, 255, 0.902);
+}
+
+.signBehind {
+  position: absolute;
+  right: -34dp;
+  top: -21.5dp;
+  display: flex;
+  color: rgba(255, 255, 255, 0.09);
+  transform: rotate(-12deg);
+}
+
+.score {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.score > * + * {
+  margin-left: 8dp;
+}
+
+.raised {
+  bottom: 17dp;
+}
+
+.scoreText {
+  color: var(--ink-text);
+  font-size: 19sp;
+  font-weight: 700;
+  android-lines: 23sp;
+  white-space: nowrap;
+}
+
+.clock {
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.done {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}

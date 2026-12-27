@@ -10,6 +10,8 @@ import {
   type ChannelEntity, type ChannelGroupEntity, type EpisodeEntity, type ProgrammeEntity, type TitleEntity, type TrendEntity, type CollectionEntity,
 } from './Entities'
 import { CatalogDao, ChannelDao, TrendDao } from './Daos'
+import { GuideSoon } from './GuideSoon'
+import { orDefault, orNull } from '../../kit/scope'
 import { CATALOG_IDB_STORES, SnapshotStore, type RowMigration, type StoreOptions } from './Store'
 import { ProgrammeTable, Table } from './Table'
 
@@ -19,10 +21,16 @@ export interface DatabaseOptions extends StoreOptions {
   /** How long after the last change the snapshot is saved (default 3 s). */
   saveDelayMs?: number
   rowsPerChunk?: number
+  /** How long after opening the guide is read when nobody asked for it. */
+  guideAfterMs?: number
   /** For tests of the upgrade path. */
   schema?: number
   migrations?: Record<number, RowMigration>
 }
+
+const DAY = 86_400_000
+/** The first screen is drawn by then. */
+const GUIDE_AFTER = 5000
 
 export class AppDatabase {
   /** Room's `version`: the layout of the rows. Raise it with a step in [MIGRATIONS] (or let the catalog start over). */
@@ -60,7 +68,26 @@ export class AppDatabase {
   private constructor(
     private readonly idb: Idb,
     private readonly store: SnapshotStore,
+    /** What is on over the next two days: answers while the guide itself is still being read. */
+    readonly soon: GuideSoon,
   ) {}
+
+  private reading: Promise<void> | null = null
+  /** The saved guide is in [programmeTable]. Until then it holds only a part, and nothing may be written to it. */
+  guideRead = false
+
+  /** Reads the saved guide when that hasn't been done, and waits for it. */
+  guide(): Promise<void> {
+    return (this.reading ??= this.store.loadLater().then(async () => {
+      this.guideRead = true
+      // Nothing new came in since yesterday: the slices would run out.
+      if (this.programmeTable.size > 0 && !(await orDefault(true, () => this.soon.reaches(Date.now() + DAY)))) this.keepSoon()
+    }))
+  }
+
+  private keepSoon(): void {
+    void orNull(() => this.soon.write(this.programmeTable))
+  }
 
   catalog(): CatalogDao {
     return this.daos.catalog
@@ -108,12 +135,20 @@ export class AppDatabase {
       ...opts,
       schema: opts.schema ?? AppDatabase.VERSION,
       migrations: opts.migrations ?? AppDatabase.MIGRATIONS,
+      later: ['programmes'],
+      onSaved: async (names) => {
+        const d = holder.db as AppDatabase
+        // The guide itself is safe by now: when this fails, the next start just waits for the guide.
+        if (names.has(d.programmeTable.name)) await orNull(() => d.soon.write(d.programmeTable))
+      },
     })
-    const db = new AppDatabase(idb, store)
+    const db = new AppDatabase(idb, store, new GuideSoon(idb))
     holder.db = db
     ;(store as unknown as { tables: unknown }).tables = tablesOf()
     await store.load()
     store.attach()
+    // The guide comes by itself, or as soon as somebody asks for more than what is on now.
+    if (idb.persistent) setTimeout(() => void db.guide(), opts.guideAfterMs ?? GUIDE_AFTER)
     return db
   }
 
@@ -129,6 +164,7 @@ export class AppDatabase {
 
   /** Room's `clearAllTables()`. */
   async clearAllTables(): Promise<void> {
+    await this.guide()
     this.tables().forEach((t) => t.clear())
     await this.flush()
   }

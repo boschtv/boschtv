@@ -9,7 +9,7 @@
  * thing for the rows the app stores, and take the channel that comes first in the list for a GROUP BY.
  */
 import { compareBy, compareByDescending, sortedWith, thenByDescending, type Comparator } from '../../kit/collections'
-import { TimeSlicer } from '../../kit/scope'
+import { TimeSlicer, orNull } from '../../kit/scope'
 import { bitAnd, bitAndNot, bitOr, bitsOverlap } from './Bits'
 import type { AppDatabase } from './AppDatabase'
 import {
@@ -479,15 +479,20 @@ export class ChannelDao {
   // SELECT channelId, genres FROM programmes WHERE stop > :from AND start < :to
   /** What each channel shows from [from] to [to], as GuideGenre bits per programme: what kind of channel it is. */
   async genresBetween(from: number, to: number): Promise<ChannelGenres[]> {
+    if (!this.db.guideRead) {
+      const kept = await orNull(() => this.db.soon.genres(from, to))
+      if (kept !== null) return kept
+      await this.db.guide()
+    }
     const out: ChannelGenres[] = []
     this.window(from, to, (p) => out.push({ channelId: p.channelId, genres: p.genres }))
     return out
   }
 
   /** Calls [visit] for every programme that stops after [from] and starts before [to], channel by channel. */
-  private window(from: number, to: number, visit: (p: ProgrammeEntity) => void): void {
-    this.guide.channels().forEach((id) => {
-      const list = this.guide.of(id)
+  private window(from: number, to: number, visit: (p: ProgrammeEntity) => void, guide: ProgrammeTable<ProgrammeEntity> = this.guide): void {
+    guide.channels().forEach((id) => {
+      const list = guide.of(id)
       for (let i = ProgrammeTable.firstFrom(list, from - LONGEST_PROGRAMME); i < list.length && list[i].start < to; i++) {
         if (list[i].stop > from) visit(list[i])
       }
@@ -565,6 +570,7 @@ export class ChannelDao {
 
   // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertProgrammes(items: List<ProgrammeEntity>)
   async insertProgrammes(items: readonly ProgrammeEntity[]): Promise<void> {
+    await this.db.guide()
     const slice = new TimeSlicer()
     for (let i = 0; i < items.length; i++) {
       if ((i & 255) === 0 && slice.due()) await slice.rest()
@@ -574,23 +580,27 @@ export class ChannelDao {
 
   // DELETE FROM programmes WHERE channelId = :id
   async clearProgrammes(id: number): Promise<void> {
+    await this.db.guide()
     this.guide.removeOf(id)
   }
 
   // DELETE FROM programmes WHERE channelId IN (:ids)
   async clearProgrammesOf(ids: readonly number[]): Promise<void> {
+    await this.db.guide()
     ids.forEach((id) => this.guide.removeOf(id))
   }
 
   // DELETE FROM programmes WHERE channelId IN (:ids) AND stop > :after
   /** A channel's listings from [after] on: what a fresh guide replaces. What already aired stays (to watch back). */
   async clearProgrammesAfter(ids: readonly number[], after: number): Promise<void> {
+    await this.db.guide()
     ids.forEach((id) => this.guide.removeOf(id, (p) => p.stop > after))
   }
 
   // DELETE FROM programmes WHERE stop < :archived OR (stop < :before AND channelId NOT IN (SELECT id FROM channels WHERE archive = 1))
   /** Past programmes go, except on channels the provider keeps an archive of: those stay to watch back, up to [archived]. */
   async pruneProgrammes(before: number, archived: number): Promise<void> {
+    await this.db.guide()
     const keeps = new Set<number>()
     this.db.channelTable.values().forEach((c) => {
       if (c.archive) keeps.add(c.id)
@@ -599,11 +609,11 @@ export class ChannelDao {
   }
 
   /** The programmes joined with their channel (an inner join: a programme of a channel that is gone does not count). */
-  private joined(visit: (p: ProgrammeEntity, c: ChannelEntity) => void, from: number, to: number): void {
+  private joined(visit: (p: ProgrammeEntity, c: ChannelEntity) => void, from: number, to: number, guide?: ProgrammeTable<ProgrammeEntity>): void {
     this.window(from, to, (p) => {
       const c = this.db.channelTable.get(String(p.channelId))
       if (c) visit(p, c)
-    })
+    }, guide)
   }
 
   /**
@@ -627,6 +637,7 @@ export class ChannelDao {
   //   GROUP BY $FAMILY, p.start ORDER BY p.start DESC, MIN(c.sort) LIMIT :limit
   /** What already aired on these titles and is still in the provider's archive: missed episodes. */
   async missed(titles: readonly string[], now: number, limit: number): Promise<Airing[]> {
+    await this.db.guide()
     const wanted = new Set(titles)
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.guide.channels().forEach((id) => {
@@ -647,6 +658,7 @@ export class ChannelDao {
   //   WHERE p.stop > :now AND p.title LIKE '%' || :q || '%' ORDER BY p.start, c.sort LIMIT :limit
   /** Programmes whose title contains [q] and that have not ended yet, soonest first. */
   async searchProgrammes(q: string, now: number, limit: number): Promise<GuideHit[]> {
+    await this.db.guide()
     const pattern = likePattern(q)
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
@@ -659,18 +671,21 @@ export class ChannelDao {
 
   // SELECT * FROM programmes WHERE channelId = :id AND stop > :from ORDER BY start LIMIT :limit
   async programmes(id: number, from: number, limit: number): Promise<ProgrammeEntity[]> {
+    await this.db.guide()
     return this.guide.of(id).filter((p) => p.stop > from).slice(0, limit)
   }
 
   // SELECT EXISTS(SELECT 1 FROM programmes WHERE channelId = :id AND source = :source)
   /** Whether a channel's listings came from [source] (the free guide: then the provider's are not asked for). */
   async hasSource(id: number, source: number): Promise<boolean> {
+    await this.db.guide()
     return this.guide.of(id).some((p) => p.source === source)
   }
 
   // SELECT DISTINCT channelId FROM programmes WHERE source = :source AND stop > :until
   /** Channels with listings from [source] that run past [until]. */
   async withSource(source: number, until: number): Promise<number[]> {
+    await this.db.guide()
     return this.guide.channels().filter((id) => this.guide.of(id).some((p) => p.source === source && p.stop > until))
   }
 
@@ -682,6 +697,7 @@ export class ChannelDao {
    * per channel however many copies it has. Soonest first, then in channel order.
    */
   async airings(from: number, to: number, genres: number, without: number, limit: number): Promise<Airing[]> {
+    await this.db.guide()
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
       if ((genres === 0 || bitsOverlap(p.genres, genres)) && !bitsOverlap(p.genres, without)) hits.push({ p, c })
@@ -692,6 +708,8 @@ export class ChannelDao {
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId WHERE p.start <= :now AND p.stop > :now GROUP BY $FAMILY ORDER BY MIN(c.sort)
   /** What is on now on every channel, once per channel. */
   async onNow(now: number): Promise<Airing[]> {
+    const kept = this.db.guideRead ? null : await orNull(() => this.db.soon.on(now, now + 1))
+    if (kept === null) await this.db.guide()
     // GROUP BY the family alone: one programme per family, on the channel that comes first.
     const groups = new Map<string, { p: ProgrammeEntity; c: ChannelEntity }>()
     this.joined((p, c) => {
@@ -699,7 +717,7 @@ export class ChannelDao {
       const k = familyOf(c)
       const have = groups.get(k)
       if (!have || c.sort < have.c.sort) groups.set(k, { p, c })
-    }, now, now + 1)
+    }, now, now + 1, kept ?? undefined)
     return sortedWith(Array.from(groups.values()), compareBy<{ p: ProgrammeEntity; c: ChannelEntity }>((r) => r.c.sort)).map(toAiring)
   }
 
@@ -712,6 +730,7 @@ export class ChannelDao {
    * channel's name, from [from] to [to], soonest first ([latest]: latest first). Once per channel and time.
    */
   async searchAirings(q: string, from: number, to: number, exclude: number, latest: boolean, limit: number): Promise<Airing[]> {
+    await this.db.guide()
     const pattern = likePattern(q)
     const like = (v: string | null) => v !== null && likeMatch(asciiLower(v), pattern)
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
@@ -726,6 +745,7 @@ export class ChannelDao {
   //   WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit
   /** Every coming airing of a programme by its title, once per channel. */
   async airingsOf(title: string, now: number, limit: number): Promise<Airing[]> {
+    await this.db.guide()
     const t = asciiLower(title)
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
@@ -738,6 +758,7 @@ export class ChannelDao {
   //   WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit
   /** The airings of these titles from [from] to [to]: the next episode of shows you watch. */
   async airingsOfAll(titles: readonly string[], from: number, to: number, limit: number): Promise<Airing[]> {
+    await this.db.guide()
     const wanted = new Set(titles)
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
@@ -750,6 +771,7 @@ export class ChannelDao {
   //   WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort)
   /** Sport on from [from] to [to], with the channel's group: what live matches are looked for in. */
   async sportBetween(from: number, to: number, sport: number): Promise<Airing[]> {
+    await this.db.guide()
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
       if (bitsOverlap(p.genres, sport)) hits.push({ p, c })
@@ -760,6 +782,7 @@ export class ChannelDao {
   // SELECT MAX(stop) FROM programmes
   /** The latest a channel's guide reaches. */
   async guideEnd(): Promise<number | null> {
+    await this.db.guide()
     let end: number | null = null
     this.guide.channels().forEach((id) => {
       this.guide.of(id).forEach((p) => {

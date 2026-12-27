@@ -1,6 +1,6 @@
 import { JsonObj, asObj } from '../../core/Json'
 import { Regex, toDoubleOrNull } from '../../core/Kt'
-import { mapNotNull, sortedBy, take } from '../../kit/collections'
+import { mapNotNull, sortedBy } from '../../kit/collections'
 import { containsIgnoreCase } from '../../kit/strings'
 import {
   Driver, EventState, F1Session, F1Standings, Goal, League, Leagues, MatchStats, Moment, MomentKind, RedCard,
@@ -64,7 +64,7 @@ function state(type: JsonObj | null): EventState | null {
   }
 }
 
-function team(c: JsonObj, st: EventState): Team | null {
+function team(c: JsonObj, st: EventState, sport: Sport): Team | null {
   const t = c.obj('team')
   if (t === null) return null
   const name = t.str('displayName') ?? t.str('name')
@@ -74,9 +74,11 @@ function team(c: JsonObj, st: EventState): Team | null {
     name,
     t.str('shortDisplayName') ?? name,
     orEmpty(t.str('abbreviation')),
-    Names.aliases(name, t.str('shortDisplayName'), t.str('location'), t.str('name')),
+    // A city alone says which football club it is, not which American one: New York has teams in every league.
+    Names.aliases(name, t.str('shortDisplayName'), sport === Sport.SOCCER ? t.str('location') : null, t.str('name')),
     t.str('logo') ?? firstObj(t.list('logos'))?.str('href') ?? null,
     st === EventState.PRE ? null : c.int('score'),
+    t.str('color'), t.str('alternateColor'),
   )
 }
 
@@ -165,6 +167,38 @@ function stats(e: JsonObj): Map<string | null, number | null> {
   return out
 }
 
+function matches(root: JsonObj, league: League | null, sport: Sport, minutes: number): SportEvent[] {
+  const lg = firstObj(root.list('leagues'))
+  const code = league?.code ?? lg?.str('slug') ?? null
+  if (code === null) return []
+  const name = league?.name ?? lg?.str('name') ?? code
+  return mapNotNull(objs(root.list('events')), (e) => {
+    const c = firstObj(e.list('competitions'))
+    if (c === null) return null
+    const status = e.obj('status') ?? c.obj('status')
+    if (status === null) return null
+    const st = state(status.obj('type'))
+    if (st === null) return null
+    const start = time(c.str('date') ?? e.str('date'))
+    if (start === null) return null
+    const sides = objs(c.list('competitors'))
+    const home = sides.find((it) => it.str('homeAway') === 'home') ?? sides[0] ?? null
+    const away = sides.find((it) => it.str('homeAway') === 'away') ?? sides[1] ?? null
+    const id = e.str('id')
+    if (id === null) return null
+    const homeTeam = home === null ? null : team(home, st, sport)
+    if (homeTeam === null) return null
+    const awayTeam = away === null ? null : team(away, st, sport)
+    if (awayTeam === null) return null
+    return new SportEvent(
+      id, sport, code, name, start, start + minutes * MIN, st,
+      st === EventState.PRE ? '' : orEmpty(status.obj('type')?.str('shortDetail')),
+      homeTeam, awayTeam, null,
+      sport === Sport.SOCCER ? details(c, home?.obj('team')?.str('id') ?? home?.str('id') ?? null) : [],
+    )
+  })
+}
+
 /**
  * Reads ESPN's JSON into our model. Kept apart from the network so tests can feed it recorded answers.
  * ESPN's API is unofficial: anything missing or odd is skipped rather than thrown.
@@ -172,35 +206,12 @@ function stats(e: JsonObj): Map<string | null, number | null> {
 export const EspnParser = {
   /** A soccer scoreboard: one event per match. Postponed and cancelled matches are left out. */
   soccer(root: JsonObj, league: League | null = null): SportEvent[] {
-    const lg = firstObj(root.list('leagues'))
-    const code = league?.code ?? lg?.str('slug') ?? null
-    if (code === null) return []
-    const name = league?.name ?? lg?.str('name') ?? code
-    return mapNotNull(objs(root.list('events')), (e) => {
-      const c = firstObj(e.list('competitions'))
-      if (c === null) return null
-      const status = e.obj('status') ?? c.obj('status')
-      if (status === null) return null
-      const st = state(status.obj('type'))
-      if (st === null) return null
-      const start = time(c.str('date') ?? e.str('date'))
-      if (start === null) return null
-      const sides = objs(c.list('competitors'))
-      const home = sides.find((it) => it.str('homeAway') === 'home') ?? sides[0] ?? null
-      const away = sides.find((it) => it.str('homeAway') === 'away') ?? sides[1] ?? null
-      const id = e.str('id')
-      if (id === null) return null
-      const homeTeam = home === null ? null : team(home, st)
-      if (homeTeam === null) return null
-      const awayTeam = away === null ? null : team(away, st)
-      if (awayTeam === null) return null
-      return new SportEvent(
-        id, Sport.SOCCER, code, name, start, start + 120 * MIN, st,
-        st === EventState.PRE ? '' : orEmpty(status.obj('type')?.str('shortDetail')),
-        homeTeam, awayTeam, null,
-        details(c, home?.obj('team')?.str('id') ?? home?.str('id') ?? null),
-      )
-    })
+    return matches(root, league, Sport.SOCCER, 120)
+  },
+
+  /** The scoreboard of another team sport ([Leagues.other]): the same, without goals and cards. */
+  other(root: JsonObj, league: League): SportEvent[] {
+    return matches(root, league, Sport.OTHER, league.minutes)
   },
 
   /** An F1 scoreboard: every session of the Grand Prix weekend becomes its own event. */
@@ -219,20 +230,22 @@ export const EspnParser = {
         if (st === null) return
         const start = time(c.str('date'))
         if (start === null) return
-        const top = st === EventState.PRE ? [] : take(sortedBy(mapNotNull(objs(c.list('competitors')), (d) => {
+        const order = st === EventState.PRE ? [] : sortedBy(mapNotNull(objs(c.list('competitors')), (d) => {
           const a = d.obj('athlete')
           if (a === null) return null
-          const order = d.int('order')
+          const position = d.int('order')
           const displayName = a.str('displayName')
-          if (order === null || displayName === null) return null
-          return new Driver(order, displayName, a.str('shortName') ?? displayName, a.obj('flag')?.str('alt') ?? null)
-        }), (it) => it.position), 3)
+          if (position === null || displayName === null) return null
+          return new Driver(position, displayName, a.str('shortName') ?? displayName, a.obj('flag')?.str('alt') ?? null)
+        }), (it) => it.position)
+        const period = c.obj('status')?.int('period') ?? null
+        const lap = st === EventState.LIVE && period !== null && period > 0 && (kind === SessionKind.RACE || kind === SessionKind.SPRINT) ? period : null
         const id = c.str('id')
         if (id === null) return
         out.push(new SportEvent(
           id, Sport.F1, Leagues.f1.code, Leagues.f1.name, start, start + length(kind), st,
           st === EventState.PRE ? '' : orEmpty(statusType?.str('shortDetail')), null, null,
-          new F1Session(gp, kind, number, sessionName(kind, number), circuit?.str('fullName') ?? null, top),
+          new F1Session(gp, kind, number, sessionName(kind, number), circuit?.str('fullName') ?? null, order, lap),
         ))
       })
     })

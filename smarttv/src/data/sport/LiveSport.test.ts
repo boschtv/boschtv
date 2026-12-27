@@ -6,6 +6,7 @@ import type { Airing } from '../db/Entities'
 import type { LiveChannel, LiveChannels } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Espn } from './Espn'
+import type { F1Api } from './F1Api'
 import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
 import { LiveSport } from './LiveSport'
@@ -29,6 +30,7 @@ function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial
       airing('2/tnt-1', 'TNT Sports 1', 'Arsenal / Real Madrid', null, '2026-12-09T19:30:00Z', '2026-12-09T22:15:00Z', 2),
     ])
   const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), ...opts.espn } as unknown as Espn
+  const f1 = { lastRace: async () => null, season: async () => [] } as unknown as F1Api
   const db = { channels: () => ({ airings }) } as unknown as AppDatabase
   const live = {
     async snapshot() {
@@ -36,7 +38,7 @@ function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial
     },
   } as unknown as LiveChannels
   const prefs = { contentNow: async () => new ContentPrefs() } as unknown as Prefs
-  return { sport: new LiveSport(espn, db, live, prefs), espn, airings, channels }
+  return { sport: new LiveSport(espn, f1, db, live, prefs), espn, airings, channels }
 }
 
 describe('LiveSport', () => {

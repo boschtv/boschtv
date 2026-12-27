@@ -65,6 +65,8 @@ class EspnParserTest {
         val race = s.last()
         assertEquals("Abu Dhabi Grand Prix", race.f1!!.grandPrix)
         assertEquals("Yas Marina Circuit", race.f1!!.circuit)
+        // The lap is only worth telling while it is driven.
+        assertNull(race.f1!!.lap)
         assertEquals(SessionKind.RACE, race.f1!!.kind)
         assertEquals(at("2026-12-06T13:00:00Z"), race.start)
         assertEquals(listOf("Max Verstappen", "Oscar Piastri", "Kimi Antonelli"), race.f1!!.top.map { it.name })

@@ -2,7 +2,7 @@ import { JsonObj, asObj } from '../../core/Json'
 import { Http } from '../../kit/http'
 import { orNull } from '../../kit/scope'
 import { EspnParser } from './EspnParser'
-import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, TableRow } from './Model'
+import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableRow } from './Model'
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports'
 // Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
@@ -68,7 +68,10 @@ export class Espn {
 
   constructor(private readonly http: Http) {}
 
-  /** Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend. */
+  /**
+   * Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend.
+   * Today also those in [Leagues.other]: other days are only asked for repeats, which are football.
+   */
   async events(date: Date = new Date()): Promise<SportEvent[]> {
     const day = basicIsoDate(date)
     const soccer = Leagues.soccer.map((lg: League) =>
@@ -78,7 +81,12 @@ export class Espn {
     // or next Grand Prix, which is what today wants.
     const f1Url = day === basicIsoDate(new Date()) ? `${SITE}/racing/f1/scoreboard` : `${SITE}/racing/f1/scoreboard?dates=${day}`
     const f1 = this.cached(f1Url, eventsTtl, (it) => EspnParser.f1(it))
-    const all = await Promise.all(soccer.concat([f1]))
+    // American sports are listed under the day it is there: a night game that starts at 01:30 here is yesterday's.
+    const american = new Date(Date.now() - 10 * HOUR).toISOString().slice(0, 10).replace(/-/g, '')
+    const other = day !== basicIsoDate(new Date()) ? [] : Leagues.other.map((lg: League) =>
+      this.cached(`${SITE}/${lg.path}/scoreboard?dates=${lg.kind === SportKind.RUGBY ? day : american}`, eventsTtl, (it) => EspnParser.other(it, lg)),
+    )
+    const all = await Promise.all(soccer.concat([f1], other))
     const out: SportEvent[] = []
     all.forEach((list) => (list ?? []).forEach((e) => out.push(e)))
     return out

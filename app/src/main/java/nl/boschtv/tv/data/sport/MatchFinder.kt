@@ -84,7 +84,7 @@ object MatchFinder {
      * be on. Not sure, so they are marked [EventVersion.guess] and offered together.
      */
     fun round(events: List<SportEvent>, guide: List<GuideItem>, found: Map<String, List<EventVersion>>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
-        val open = events.filter { it.sport != Sport.F1 && it.id !in found && it.home != null && it.away != null }
+        val open = events.filter { it.sport == Sport.SOCCER && it.id !in found && it.home != null && it.away != null }
         if (open.isEmpty()) return emptyMap()
         val programmes = guide.map(::Programme)
         return open.associate { e ->
@@ -172,6 +172,9 @@ object MatchFinder {
         val words = text.split(' ').filter { it.isNotEmpty() }.toSet()
         fun has(phrase: String) = " $phrase " in text
 
+        /** Which sport it says it is, if it does. */
+        val kind: SportKind? by lazy { SportTile.kindOf(listOfNotNull(item.category), item.title, item.subtitle) }
+
         val aboutTheMatch: Boolean by lazy {
             val category = Names.fold(item.category.orEmpty())
             notTheMatchStems.none { it in text } && notTheMatchWords.none(::has) && notTheMatchCategories.none { it in category }
@@ -188,7 +191,10 @@ object MatchFinder {
                 val home = e.home ?: return false
                 val away = e.away ?: return false
                 // A match takes two hours on air; anything much shorter is a news item or a summary.
-                minutes >= 40 && p.aboutTheMatch && named(home, p) && named(away, p)
+                // Leagues share names ("Rangers", "Panthers"), so for the other sports the whole name has to be there,
+                // and a programme that says it is another sport is not it.
+                val strict = e.sport == Sport.OTHER
+                minutes >= 40 && p.aboutTheMatch && (!strict || SportTile.fits(p.kind, e)) && named(home, p, strict) && named(away, p, strict)
             }
         }
     }
@@ -197,9 +203,10 @@ object MatchFinder {
      * Whether the programme names [team]: one of its names with all its words (club words like FC left out,
      * so "Arsenal FC" is Arsenal), or a word only that club has ("Dortmund" for Borussia Dortmund).
      */
-    private fun named(team: Team, p: Programme): Boolean {
+    private fun named(team: Team, p: Programme, strict: Boolean = false): Boolean {
         val names = team.aliases.map { a -> Names.fold(a).split(' ').filter { it.isNotEmpty() && it !in Names.clubWords } }
         if (names.any { it.isNotEmpty() && p.words.containsAll(it) }) return true
+        if (strict) return false
         return listOf(team.name, team.shortName).flatMap { Names.fold(it).split(' ') }
             .any { it.length >= 4 && it !in Names.clubWords && it !in Names.commonWords && it in p.words }
     }

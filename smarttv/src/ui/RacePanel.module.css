@@ -1,0 +1,329 @@
+/* RacePanel.kt: floatingPanel(460.dp), a list with 24 dp across and 22 dp up and down, 5 dp between lines. */
+.panel {
+  position: relative;
+  width: 460dp;
+}
+
+/* Holds the remote on the panel itself (the Kotlin list is focusable): there is nothing in it to select. */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1dp;
+  height: 1dp;
+}
+
+/* As tall as its lines, at most the screen less the panel's margins. */
+.lines {
+  max-height: 482dp;
+}
+
+.head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.headText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.headText > * + * {
+  margin-top: 4dp;
+}
+
+.session {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.badge {
+  flex-shrink: 0;
+  margin-right: 8dp;
+}
+
+.sessionText,
+.circuitName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sessionText {
+  color: var(--ink-accent-soft);
+}
+
+.title {
+  color: var(--ink-text); /* cut after 2 lines in the markup (kit/Lines) */
+}
+
+.circuitName {
+  color: var(--ink-muted);
+}
+
+.circuit {
+  margin-left: 12dp;
+}
+
+.podium {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  padding-top: 14dp;
+}
+
+.step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.step + .step {
+  margin-left: 6dp;
+}
+
+.standing,
+.photo {
+  width: 104dp;
+  height: 92dp;
+  flex-shrink: 0;
+}
+
+.block {
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8dp 8dp 0 0;
+}
+
+.place {
+  font-weight: 800;
+  font-size: 15sp;
+  letter-spacing: 0;
+  android-lines: 18sp;
+  color: var(--ink-text);
+}
+
+.first {
+  font-size: 20sp;
+  android-lines: 24sp;
+}
+
+.stepName {
+  max-width: 100%;
+  padding-top: 4dp;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.said {
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.highlights {
+  display: flex;
+  flex-direction: row;
+  padding-top: 12dp;
+}
+
+.highlight {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9dp 14dp;
+  border-radius: 10dp;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.highlight + .highlight {
+  margin-left: 6dp;
+}
+
+.what {
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.whoRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 3dp;
+}
+
+.whoDot {
+  margin-right: 8dp;
+}
+
+.who {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nowrap {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pair {
+  display: flex;
+  flex-direction: row;
+}
+
+.half {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.half + .half {
+  margin-left: 14dp;
+}
+
+.sessionRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 24dp;
+  padding: 0 14dp;
+}
+
+.sessionName {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 24dp;
+  padding-left: 14dp;
+}
+
+.scored {
+  padding-right: 14dp;
+}
+
+.rank {
+  flex-shrink: 0;
+  width: 20dp;
+  text-align: right;
+  color: var(--ink-muted);
+}
+
+.lineDot {
+  margin: 0 8dp 0 10dp;
+}
+
+.noDot {
+  flex-shrink: 0;
+  width: 12dp;
+}
+
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--font-500);
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineSaid {
+  flex-shrink: 0;
+  padding-left: 6dp;
+}
+
+.scored .lineSaid {
+  padding-right: 12dp;
+}
+
+.track {
+  flex-shrink: 0;
+  width: 110dp;
+  height: 4dp;
+  border-radius: 2dp;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.fill {
+  display: block;
+  height: 4dp;
+  border-radius: 2dp;
+}
+
+.points {
+  flex-shrink: 0;
+  width: 44dp;
+  text-align: right;
+  font-family: var(--font-600);
+  color: var(--ink-text);
+}
+
+.source {
+  padding: 14dp 0 0 14dp;
+  color: var(--ink-muted);
+}
+
+/* GapSwitch: on the line of the result's title, at the right. */
+.orderTitle {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.orderTitle > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.gaps {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.gapKey {
+  margin-right: 8dp;
+  color: var(--ink-muted);
+}
+
+.gapPill {
+  display: flex;
+  flex-direction: row;
+  padding: 2dp;
+  border-radius: 999dp;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.gap {
+  padding: 3dp 10dp;
+  border-radius: 999dp;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.gapOn {
+  background: var(--ink-line);
+  color: var(--ink-text);
+}

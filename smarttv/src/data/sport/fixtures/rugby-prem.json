@@ -1,0 +1,158 @@
+{
+ "leagues": [
+  {
+   "id": "8007",
+   "name": "Gallagher Prem",
+   "slug": "267979",
+   "abbreviation": "Prem Rugby"
+  }
+ ],
+ "events": [
+  {
+   "id": "604649",
+   "date": "2026-12-26T15:05Z",
+   "name": "Bristol Rugby vs Newcastle Falcons",
+   "status": {
+    "clock": 0.0,
+    "displayClock": "1'",
+    "period": 2,
+    "type": {
+     "id": "3",
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "description": "FT",
+     "detail": "FT",
+     "shortDetail": "FT"
+    }
+   },
+   "competitions": [
+    {
+     "id": "604649",
+     "date": "2026-12-26T15:05Z",
+     "status": {
+      "clock": 0.0,
+      "displayClock": "1'",
+      "period": 2,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "FT",
+       "detail": "FT",
+       "shortDetail": "FT"
+      }
+     },
+     "competitors": [
+      {
+       "id": "25899",
+       "homeAway": "home",
+       "score": "36",
+       "team": {
+        "id": "25899",
+        "location": null,
+        "name": "Bristol Rugby",
+        "abbreviation": "BRI",
+        "displayName": "Bristol Rugby",
+        "shortDisplayName": "Bristol Rugby",
+        "color": "",
+        "alternateColor": null,
+        "logo": null
+       }
+      },
+      {
+       "id": "25906",
+       "homeAway": "away",
+       "score": "14",
+       "team": {
+        "id": "25906",
+        "location": null,
+        "name": "Newcastle Falcons",
+        "abbreviation": "NEW",
+        "displayName": "Newcastle Falcons",
+        "shortDisplayName": "Newcastle Falcons",
+        "color": "000000",
+        "alternateColor": null,
+        "logo": "https://a.espncdn.com/i/teamlogos/rugby/teams/500/25906.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "604651",
+   "date": "2026-12-26T17:30Z",
+   "name": "Sale Sharks vs Gloucester Rugby",
+   "status": {
+    "clock": 0.0,
+    "displayClock": "1'",
+    "period": 2,
+    "type": {
+     "id": "3",
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "description": "FT",
+     "detail": "FT",
+     "shortDetail": "FT"
+    }
+   },
+   "competitions": [
+    {
+     "id": "604651",
+     "date": "2026-12-26T17:30Z",
+     "status": {
+      "clock": 0.0,
+      "displayClock": "1'",
+      "period": 2,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "FT",
+       "detail": "FT",
+       "shortDetail": "FT"
+      }
+     },
+     "competitors": [
+      {
+       "id": "25908",
+       "homeAway": "home",
+       "score": "26",
+       "team": {
+        "id": "25908",
+        "location": null,
+        "name": "Sale Sharks",
+        "abbreviation": "SAL",
+        "displayName": "Sale Sharks",
+        "shortDisplayName": "Sale Sharks",
+        "color": "003366",
+        "alternateColor": null,
+        "logo": "https://a.espncdn.com/i/teamlogos/rugby/teams/500/25908.png"
+       }
+      },
+      {
+       "id": "25900",
+       "homeAway": "away",
+       "score": "29",
+       "team": {
+        "id": "25900",
+        "location": null,
+        "name": "Gloucester Rugby",
+        "abbreviation": "GLO",
+        "displayName": "Gloucester Rugby",
+        "shortDisplayName": "Gloucester Rugby",
+        "color": "FF0000",
+        "alternateColor": null,
+        "logo": "https://a.espncdn.com/i/teamlogos/rugby/teams/500/25900.png"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

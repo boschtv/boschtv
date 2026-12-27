@@ -1,0 +1,231 @@
+{
+ "leagues": [
+  {
+   "id": "46",
+   "name": "National Basketball Association",
+   "slug": "nba",
+   "abbreviation": "NBA"
+  }
+ ],
+ "events": [
+  {
+   "id": "401910187",
+   "date": "2026-12-26T18:00Z",
+   "name": "Portland Trail Blazers at Washington Wizards",
+   "status": {
+    "clock": 720.0,
+    "displayClock": "12:00",
+    "period": 4,
+    "type": {
+     "id": "3",
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "description": "Final",
+     "detail": "Final",
+     "shortDetail": "Final"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401910187",
+     "date": "2026-12-26T18:00Z",
+     "status": {
+      "clock": 720.0,
+      "displayClock": "12:00",
+      "period": 4,
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "id": "27",
+       "homeAway": "home",
+       "score": "123",
+       "team": {
+        "id": "27",
+        "location": "Washington",
+        "name": "Wizards",
+        "abbreviation": "WSH",
+        "displayName": "Washington Wizards",
+        "shortDisplayName": "Wizards",
+        "color": "e31837",
+        "alternateColor": "002b5c",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/wsh.png"
+       }
+      },
+      {
+       "id": "22",
+       "homeAway": "away",
+       "score": "113",
+       "team": {
+        "id": "22",
+        "location": "Portland",
+        "name": "Trail Blazers",
+        "abbreviation": "POR",
+        "displayName": "Portland Trail Blazers",
+        "shortDisplayName": "Trail Blazers",
+        "color": "e03a3e",
+        "alternateColor": "000000",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/por.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401910189",
+   "date": "2026-12-26T22:00Z",
+   "name": "Indiana Pacers at Utah Jazz",
+   "status": {
+    "clock": 246.0,
+    "displayClock": "4:06",
+    "period": 3,
+    "type": {
+     "id": "2",
+     "name": "STATUS_IN_PROGRESS",
+     "state": "in",
+     "completed": false,
+     "description": "In Progress",
+     "detail": "4:06 - 3rd Quarter",
+     "shortDetail": "4:06 - 3rd"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401910189",
+     "date": "2026-12-26T22:00Z",
+     "status": {
+      "clock": 246.0,
+      "displayClock": "4:06",
+      "period": 3,
+      "type": {
+       "id": "2",
+       "name": "STATUS_IN_PROGRESS",
+       "state": "in",
+       "completed": false,
+       "description": "In Progress",
+       "detail": "4:06 - 3rd Quarter",
+       "shortDetail": "4:06 - 3rd"
+      }
+     },
+     "competitors": [
+      {
+       "id": "26",
+       "homeAway": "home",
+       "score": "69",
+       "team": {
+        "id": "26",
+        "location": "Utah",
+        "name": "Jazz",
+        "abbreviation": "UTAH",
+        "displayName": "Utah Jazz",
+        "shortDisplayName": "Jazz",
+        "color": "4e008e",
+        "alternateColor": "79a3dc",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/utah.png"
+       }
+      },
+      {
+       "id": "11",
+       "homeAway": "away",
+       "score": "86",
+       "team": {
+        "id": "11",
+        "location": "Indiana",
+        "name": "Pacers",
+        "abbreviation": "IND",
+        "displayName": "Indiana Pacers",
+        "shortDisplayName": "Pacers",
+        "color": "0c2340",
+        "alternateColor": "ffd520",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ind.png"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401910191",
+   "date": "2026-12-27T00:00Z",
+   "name": "Toronto Raptors at Orlando Magic",
+   "status": {
+    "clock": 0.0,
+    "displayClock": "0.0",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Sat, December 26th at 7:00 PM EST",
+     "shortDetail": "12/26 - 7:00 PM EST"
+    }
+   },
+   "competitions": [
+    {
+     "id": "401910191",
+     "date": "2026-12-27T00:00Z",
+     "status": {
+      "clock": 0.0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, December 26th at 7:00 PM EST",
+       "shortDetail": "12/26 - 7:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "id": "19",
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "19",
+        "location": "Orlando",
+        "name": "Magic",
+        "abbreviation": "ORL",
+        "displayName": "Orlando Magic",
+        "shortDisplayName": "Magic",
+        "color": "0150b5",
+        "alternateColor": "9ca0a3",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/orl.png"
+       }
+      },
+      {
+       "id": "28",
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "28",
+        "location": "Toronto",
+        "name": "Raptors",
+        "abbreviation": "TOR",
+        "displayName": "Toronto Raptors",
+        "shortDisplayName": "Raptors",
+        "color": "d91244",
+        "alternateColor": "000000",
+        "logo": "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/tor.png"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

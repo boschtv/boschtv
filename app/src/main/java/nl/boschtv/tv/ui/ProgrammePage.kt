@@ -72,7 +72,7 @@ fun ProgrammePage(
     val art2 by produceState(art ?: c.liveArt.of(a), a.title) {
         // Another programme chosen on this page: its own picture, not the one before.
         if (a.title != airing.title) value = c.liveArt.of(a)
-        if (value == null && nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)) { c.liveArt.fetch(listOf(a)); value = c.liveArt.of(a) }
+        if (value == null && (nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM) || nl.boschtv.tv.data.sport.FightNight.isOne(a))) { c.liveArt.fetch(listOf(a)); value = c.liveArt.of(a) }
     }
     val version by c.liveLibrary.version.collectAsState()
     val saved by produceState(emptyList<nl.boschtv.tv.data.db.LiveSavedEntity>(), version) { value = c.liveLibrary.savedNow() }

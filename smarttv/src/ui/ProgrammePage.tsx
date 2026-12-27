@@ -14,6 +14,7 @@ import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { EventState, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
+import { FightNight } from '../data/sport/FightNight'
 import { distinctBy, take } from '../kit/collections'
 import { useBackHandler } from '../kit/focus/back'
 import { Cancel, type FocusProps } from '../kit/focus/engine'
@@ -56,7 +57,7 @@ export function ProgrammePage(p: {
       // Another programme chosen on this page: its own picture, not the one before.
       let value = a.title !== airing.title ? c.liveArt.of(a) : p.art ?? c.liveArt.of(a)
       set(value)
-      if (value == null && GuideGenre.any(a.genres, GuideGenre.FILM)) {
+      if (value == null && (GuideGenre.any(a.genres, GuideGenre.FILM) || FightNight.isOne(a))) {
         await c.liveArt.fetch([a])
         value = c.liveArt.of(a)
       }

@@ -22,7 +22,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Match hero for a match that has not started shows the kick-off time instead of a score; one that is over shows "Full time"; "N channels" is added when it is on several channels | MatchHero, scoreLine | same |
 | A match whose channel is not certain says "Channel not sure" in the eyebrow and shows the explanation "Your TV guide only names the league, not this match. It may be on one of these channels, or only on a channel without a guide." | MatchHero: m.unsure | same |
 | The match hero ends with up to 4 channels this match is on, joined by "  ·  ", each with the commentary language in brackets, e.g. "NPO 1 (Nederlands)" | MatchHero | same |
-| A match that is not football (F1) shows its title (2 lines) and the top 3 of the race "1. VER   2. NOR   3. LEC" instead of crests | MatchHero | same |
+| A match that is not football (F1) shows its title (2 lines) and the top 3 of the race as a podium with their photos instead of crests | MatchHero | same |
 | A repeat of a match (a channel airing it again) shows a hero with a REPEAT tag, "LEAGUE · CHANNEL · day time – time", the two crests with "–" between (no score, so it is not given away), club names and "Played <day time>"; with a progress bar if airing now | LiveHero: RepeatHero | same |
 | The Live TV page has no background of its own; the app background shows | LiveTvScreen | same |
 | No channels in the catalog: the rows area shows "No channels found. Update the catalog in Settings." | LiveTvScreen: no_channels | same |
@@ -86,6 +86,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Rows glide in steady steps when a key is held: one step per 150 ms | HOLD_STEP_MS | same |
 | Up from the first row leaves the page to the menu bar; the page remembers it was left with a key | LiveTvScreen: leftRows | same |
 | Back while scrolled below the first row scrolls to the top and puts focus on the first tile; Back at the top leaves the page (as on the other tabs) | LiveTvScreen: BackHandler | same |
+| Sport the guide has no picture for: the crests in the clubs' colours with the score, or the first three drivers and the circuit; else the official art of a fight night; else the sport's own design. The guide's own picture always comes first | LiveTile, SportArt, KindArt | same |
 | OK on a channel tile opens the channel full screen (player) | open: ChannelTile | same |
 | OK on a programme tile: a film opens its programme page; a programme on now plays its channel; a programme that is over and has catch-up plays from its start; any other opens its programme page | open: ProgrammeTile | same |
 | OK on a match tile: a finished match plays from its start from catch-up; a match not yet on opens its programme page (to be reminded; marked as sport so it offers alerts); a match on several channels (or not sure) opens the channel choice; else plays its channel | open: MatchTile | same |
@@ -299,8 +300,11 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Repeats: matches played in the last 3 days (football, finished) that the guide shows again from 3 h ago to 12 h ahead (programme of 40+ minutes starting at least 1 hour after kick-off, naming both clubs in title, subtitle or description) show as repeats; cached 10 minutes | LiveSport.repeats, MatchFinder.repeats | same |
 | A repeat is shown with its REPEAT tag and without the score; the tile says "Channel · Repeat" | RepeatHero, LiveTile | same |
 | A programme tile or channel tile "knows" its match: matched by channel, time overlap and the match's versions (also when it is a build-up) | matchOn | same |
+| NBA, NHL, NFL and rugby games come from the same scoreboard: in Sport today after the football, with crests and scores on their programmes; only of today, without goals, cards or statistics | Leagues.other, Espn.events, EspnParser.other | same |
+| Which sport a programme is follows from its categories, title and subtitle | SportTile.kindOf | same |
+| Fight nights (UFC, WWE, boxing...) get their official art from TMDB: a numbered night by that number, "X vs Y" by both last names, any other name of two or more words only within a week of its release date; when several fit, the nearest in time; never a countdown or post-show | FightNight, Trends.fightOnTv, LiveArt.fight | same |
 | Match statistics (possession, shots, on target, corners, fouls, yellow cards, goals with scorers, red cards, moments with clock times) come from ESPN's match summary; kept 1 minute while live, 30 minutes otherwise | Espn.summary | same |
-| League tables and F1 standings are fetched by the code but not shown anywhere in the app | Espn.table/f1Standings | same |
+| F1 standings are shown in the player (Standings); league tables are fetched by the code but not shown anywhere in the app | Espn.table/f1Standings | same |
 
 ### Match panel (MatchStats.kt)
 | Feature | Where | Port |

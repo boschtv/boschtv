@@ -12,8 +12,10 @@ import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import { COUNTRY, Category, FIRST_COUNTRY, type LiveChannel, type Snapshot } from '../data/LiveChannels'
 import { on } from '../data/LiveLibrary'
 import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
+import { FightNight } from '../data/sport/FightNight'
 import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { RaceBoard } from '../data/sport/RaceBoard'
 import { EventState, Sport, type Goal, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
 import { afterStep } from '../kit/afterStep'
@@ -21,6 +23,7 @@ import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
 import { compareBy, distinctBy, firstOrNull, mapNotNull, sortedBy, sortedWith, take, thenBy, thenByDescending } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
+import { TimeSlicer } from '../kit/scope'
 import { useBackHandler } from '../kit/focus/back'
 import { Cancel, FocusRequester, type FocusProps } from '../kit/focus/engine'
 import { FocusGroup, focusRestorerAroundList, useFocusRequester } from '../kit/focus/react'
@@ -64,6 +67,8 @@ import { ProgrammePage } from './ProgrammePage'
 import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
+import { DriverPhoto } from './Cameras'
+import { KindArt, SportArt, SportScore, sportOf } from './SportArt'
 import css from './LiveHome.module.css'
 
 /** One tile on the Live TV page: a channel, a programme, or a match with the channels that show it. */
@@ -128,8 +133,12 @@ export function continueWatching(snap: Snapshot, history: ReadonlyArray<{ family
   return distinctBy(mapNotNull(history, (it) => snap.byFamily.get(it.family)), (it) => it.family)
 }
 
-/** The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport. */
-export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>): Promise<LiveRowData[]> {
+/**
+ * The rows of the Live TV page, made fresh from the guide, what this profile watched and saved, and the sport.
+ * [first] gets the rows of channels as soon as they are there: they only need to know what is on now, while the
+ * films and the evening are read from the whole guide, which takes a TV a few seconds with a large one.
+ */
+export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>, first: ((rows: LiveRowData[]) => Promise<void>) | null = null): Promise<LiveRowData[]> {
   const snap = await c.live.snapshot()
   if (snap.all.length === 0) return []
   const now = Date.now()
@@ -157,6 +166,43 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     return a && !GuideGenre.any(a.genres, clean) ? new ProgrammeTile(a, ch) : null
   })
   if (onTv.length >= 3) rows.push(new LiveRowData('now/tv', t('now_on_tv'), take(onTv, 40)))
+
+  const favs = snap.all.filter((it) => favorites.has(it.family))
+  if (favs.length > 0) rows.push(new LiveRowData('favorites', t('favorites'), favs.map(tile)))
+  // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
+  // channels showing today's biggest matches while they are on, then the country's most watched channels
+  // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
+  const content = await c.prefs.contentNow()
+  const country = content.country
+  const home = content.prefix(country) + '/'
+  const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
+  const reach = sortedBy(
+    mapNotNull(
+      snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
+      (ch) => {
+        const r = ChannelReach.rank(country, substringAfter(ch.family, '/'))
+        return r != null ? ([ch, r] as [LiveChannel, number]) : null
+      },
+    ),
+    (it) => it[1],
+  ).map((it) => it[0])
+  const fill = reach.length >= 8 ? [] : take(snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)), 12)
+  const popular = take(distinctBy(events.concat(reach, fill), (it) => it.family), 16)
+  if (popular.length > 0) rows.push(new LiveRowData('popular', t('live_popular'), popular.map(tile)))
+
+  // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
+  // event is on: the rest of the time they are empty placeholders.
+  for (const g of snap.groups) {
+    let tiles = g.channels.map(tile)
+    if (g.id === Category.EVENTS.id) tiles = tiles.filter((it) => it.now != null)
+    if (tiles.length > 0) rows.push(new LiveRowData('g/' + g.id, t('channels_in', g.name), take(tiles, 60)))
+  }
+  if (first) await first(sortedBy(rows, (it) => rowRank(it.id)))
+  // The guide is read in this same thread: the picture and the remote get their turn in between.
+  const slice = new TimeSlicer()
+  const breath = async () => {
+    if (slice.due()) await slice.rest()
+  }
 
   const saved = await c.liveLibrary.savedNow()
   const later = mapNotNull(
@@ -189,6 +235,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   const tomorrowOver = at(2, 0)
   const soon = now - 10 * 60_000
 
+  await breath()
   // Films from now to the end of tomorrow, with posters and ratings from your library or TMDB.
   // Only on channels you have (the guide also holds every other country's), each airing once.
   const films = distinctBy(
@@ -228,6 +275,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     if (list.length >= 3) rows.push(new LiveRowData('films/' + mask, t(title), take(list, 30).map(film), true))
   }
 
+  await breath()
   // Tonight at half past eight on the ordinary channels: what the evening brings.
   const mainFamilies = new Set(mainChannels.map((it) => it.family))
   const zone8 = at(0, 20, 30)
@@ -241,6 +289,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
     )
     if (evening.length >= 3) rows.push(new LiveRowData('tonight/tv', t('tonight_on_tv'), take(evening, 40).map((it) => prog(it))))
   }
+  await breath()
   // The evening's programmes on the ordinary channels (not films, news or children's), in time order, each once.
   {
     const without = [GuideGenre.FILM, GuideGenre.NEWS, GuideGenre.KIDS, GuideGenre.SPORT, GuideGenre.FOOTBALL, GuideGenre.MOTORSPORT].reduce(maskOr, clean)
@@ -265,6 +314,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   nowRow('now/news', 'now_news', GuideGenre.NEWS)
   // From now to the end of tomorrow, in time order, each title once.
   const ahead = async (id: string, title: Parameters<typeof t>[0], mask: number, without: number, to: number = tomorrowOver) => {
+    await breath()
     const list = take(distinctBy((await dao.airings(soon, to, mask, maskOr(clean, without), 300)).filter((it) => it.stop > now && chOf(it) != null), (it) => lower(it.title)), 30)
     if (list.length >= 3) rows.push(new LiveRowData(id, t(title), list.map((it) => prog(it))))
   }
@@ -279,41 +329,11 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>)
   await ahead('tv/kids', 'kids_on_tv', GuideGenre.KIDS, GuideGenre.FILM, nightOver)
   await ahead('tv/reality', 'reality_on_tv', GuideGenre.REALITY, or(GuideGenre.FILM, GuideGenre.KIDS))
   await ahead('tv/music', 'music_on_tv', GuideGenre.MUSIC, or(GuideGenre.FILM, GuideGenre.KIDS))
+  await breath()
   {
     const from = at(1, 6)
     const list = take(distinctBy((await dao.airings(from, tomorrowOver, sportMask, maskOr(clean, GuideGenre.NEWS), 300)).filter((it) => it.start >= from), (it) => lower(it.title)), 30)
     if (list.length >= 3) rows.push(new LiveRowData('tomorrow/sport', t('tomorrow_sport'), list.map((it) => prog(it))))
-  }
-
-  const favs = snap.all.filter((it) => favorites.has(it.family))
-  if (favs.length > 0) rows.push(new LiveRowData('favorites', t('favorites'), favs.map(tile)))
-  // Popular: what many people watch now. No service tells an app what is watched this minute, so: the
-  // channels showing today's biggest matches while they are on, then the country's most watched channels
-  // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
-  const content = await c.prefs.contentNow()
-  const country = content.country
-  const home = content.prefix(country) + '/'
-  const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
-  const reach = sortedBy(
-    mapNotNull(
-      snap.all.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
-      (ch) => {
-        const r = ChannelReach.rank(country, substringAfter(ch.family, '/'))
-        return r != null ? ([ch, r] as [LiveChannel, number]) : null
-      },
-    ),
-    (it) => it[1],
-  ).map((it) => it[0])
-  const fill = reach.length >= 8 ? [] : take(snap.all.filter((it) => it.family.startsWith(home) && onNow.has(it.family)), 12)
-  const popular = take(distinctBy(events.concat(reach, fill), (it) => it.family), 16)
-  if (popular.length > 0) rows.push(new LiveRowData('popular', t('live_popular'), popular.map(tile)))
-
-  // Then the viewer's countries and the topics, as in the channel list. Event channels only while an
-  // event is on: the rest of the time they are empty placeholders.
-  for (const g of snap.groups) {
-    let tiles = g.channels.map(tile)
-    if (g.id === Category.EVENTS.id) tiles = tiles.filter((it) => it.now != null)
-    if (tiles.length > 0) rows.push(new LiveRowData('g/' + g.id, t('channels_in', g.name), take(tiles, 60)))
   }
   return sortedBy(rows, (it) => rowRank(it.id))
 }
@@ -482,17 +502,31 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const activeRef = useLatest(active)
   useLaunched(
     async (sc) => {
-      const built = await sc.guard(buildRows(c, favorites))
-      const was = LiveRowsCache.rows == null && rows == null
-      setRows(built)
-      LiveRowsCache.rows = built
-      if (was && activeRef.current) {
-        await sc.delay(60)
-        first.requestFocus()
+      let waiting = LiveRowsCache.rows == null && rows == null
+      const show = async (list: LiveRowData[]) => {
+        setRows(list)
+        if (!waiting) return
+        waiting = false
+        if (activeRef.current) {
+          await sc.delay(60)
+          first.requestFocus()
+        }
       }
+      // Nothing on screen yet: the channels first, the rest joins below and between them.
+      const early = async (list: LiveRowData[]) => {
+        if (list.length > 0) await sc.guard(show(list))
+      }
+      const built = await sc.guard(buildRows(c, favorites, waiting ? early : null))
+      LiveRowsCache.rows = built
+      await sc.guard(show(built))
       // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
       const films: Airing[] = []
-      for (const r of built) if (r.posters) for (const it of r.items) if (it instanceof ProgrammeTile) films.push(it.a)
+      // And the official picture of a fight night the guide has none for.
+      for (const r of built)
+        for (const it of r.items) {
+          const a = airingOf(it)
+          if (a != null && ((r.posters && it instanceof ProgrammeTile) || (a.image == null && FightNight.isOne(a)))) films.push(a)
+        }
       await sc.guard(c.liveArt.fetch(films))
     },
     [catalogVersion, savedVersion, favorites, artVersion, tick],
@@ -944,7 +978,7 @@ function MatchBand(p: { m: LiveSport.Match }): JSX.Element {
   const e = p.m.event
   return (
     <div className={css.matchBand}>
-      {e.sport === Sport.SOCCER ? (
+      {e.teams ? (
         <>
           <Crest url={e.home?.logo} size={30} />
           <span className={'text-titleLarge ' + css.text + ' ' + css.oneLine}>{scoreLine(p.m)}</span>
@@ -978,7 +1012,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
     : item instanceof ProgrammeTile ? (item.a.start <= now && item.a.stop > now ? item.ch?.family ?? null : null)
     : current?.family ?? null
   const showVideo = playing && itemFamily != null && itemFamily === current?.family && replay == null
-  const image = item instanceof ChannelTile ? item.now?.image ?? null : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image : null
+  const image = item instanceof ChannelTile ? item.now?.image ?? c.liveArt.fight(item.now) : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image ?? c.liveArt.fight(item.a) : null
   // Not before the channel has played: until then the surface holds the last frame of the one before.
   const video = playing && showVideo && !buffering && started
 
@@ -1114,10 +1148,10 @@ function RepeatHero(p: { r: LiveSport.Repeat; a: Airing | null }): JSX.Element {
         <>
           <div className={css.crestRow}>
             <Crest url={e.home.logo} size={56} />
-            <span className={'text-displaySmall ' + css.soft + ' ' + css.crestGap}>–</span>
+            <span className={'text-displayMedium ' + css.soft + ' ' + css.crestGap}>–</span>
             <Crest url={e.away.logo} size={56} />
           </div>
-          <div className={'text-headlineSmall ' + css.text + ' ' + css.oneLine}>{e.home.name + ' – ' + e.away.name}</div>
+          <div className={'text-headlineMedium ' + css.text + ' ' + css.oneLine}>{e.home.name + ' – ' + e.away.name}</div>
         </>
       ) : null}
       <MetaLine parts={[t('played_on', dayTime(e.start))]} />
@@ -1157,21 +1191,31 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
             .toUpperCase()}
         </span>
       </div>
-      {e.sport === Sport.SOCCER && home != null && away != null ? (
+      {home != null && away != null ? (
         <>
           <div className={css.crestRow}>
             <Crest url={home.logo} size={56} />
-            <span className={'text-displaySmall ' + css.text + ' ' + css.crestGap}>{scoreLine(m)}</span>
+            <span className={'text-displayMedium ' + css.text + ' ' + css.crestGap}>{scoreLine(m)}</span>
             <Crest url={away.logo} size={56} />
           </div>
-          <div className={'text-headlineSmall ' + css.text + ' ' + css.oneLine}>{home.name + ' – ' + away.name}</div>
+          <div className={'text-headlineMedium ' + css.text + ' ' + css.oneLine}>{home.name + ' – ' + away.name}</div>
           {goals.length > 0 ? <div className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}><EmojiText>{'⚽ ' + goals.map(goalText).join('   ')}</EmojiText></div> : null}
         </>
       ) : (
         <>
-          <Lines max={2} className={'text-displaySmall ' + css.text}>{e.title}</Lines>
+          <Lines max={2} className={'text-displayMedium ' + css.text}>{e.title}</Lines>
           {e.f1 != null && e.f1.top.length > 0 ? (
-            <div className={'text-titleMedium lines ' + css.soft}>{take(e.f1.top, 3).map((it) => it.position + '. ' + it.shortName).join('   ')}</div>
+            <div className={css.podium}>
+              {e.f1.top.map((d) => (
+                <div key={d.position} className={css.podiumDriver}>
+                  <span className={css.podiumPhoto}>
+                    <DriverPhoto url={RaceBoard.photo(d.name)} className={css.podiumPicture} />
+                  </span>
+                  {/* "M. Verstappen" without the M: three of them fit beside each other. */}
+                  <span className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{d.position + '. ' + d.shortName.slice(d.shortName.indexOf('. ') < 0 ? 0 : d.shortName.indexOf('. ') + 2)}</span>
+                </div>
+              ))}
+            </div>
           ) : null}
         </>
       )}
@@ -1334,6 +1378,38 @@ function FilmPoster(p: { item: ProgrammeTile; focus: FocusProps; onFocus: () => 
   )
 }
 
+/** The programme a tile is about: on now on its channel, or its own. */
+function airingOf(item: LiveItem): Airing | null {
+  return item instanceof ChannelTile ? item.now ?? null : item instanceof ProgrammeTile ? item.a : null
+}
+
+/** Whose tile it is, small in the corner of its picture: the channel's logo, or its name. */
+function ChannelMark(p: { ch: LiveChannel }): JSX.Element {
+  const { logo, name } = p.ch
+  return (
+    <div className={css.logoPill}>
+      <LogoOr logo={logo} description={name} className={css.logoSmall} name={<span className={'text-labelLarge ' + css.text + ' ' + css.oneLine}>{name}</span>} />
+    </div>
+  )
+}
+
+/** A channel's logo, or [name] in its place: without one, and when its address is dead (many of a provider's are). */
+function LogoOr(p: { logo: string | null | undefined; description: string; className: string; name: JSX.Element }): JSX.Element {
+  const { logo } = p
+  const [dead, setDead] = useState<string | null>(null)
+  if (logo == null || logo.trim() === '' || dead === logo) return p.name
+  return <Image src={logo} alt={p.description} scale="fit" className={p.className} onError={() => setDead(logo)} />
+}
+
+/** The channel's name in the middle of a tile, for want of its logo. */
+function NameInTile(p: { name: string }): JSX.Element {
+  return (
+    <div className={css.logoNameBox}>
+      <div className={'text-titleLarge lines ' + css.text + ' ' + css.logoName}>{p.name}</div>
+    </div>
+  )
+}
+
 function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focus: FocusProps; onFocus: () => void; onClick: () => void; onLongClick: () => void }): JSX.Element {
   const { item } = p
   const c = useContainer()
@@ -1343,33 +1419,51 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
   const repeats = useContext(LocalRepeats)
   const tileRepeat = item instanceof ChannelTile || item instanceof ProgrammeTile ? repeatOfIn(repeats, item, null) : null
   const alertsOn = useFlow(c.alerts.on)
+  // Sport without a picture in the guide: the clubs or the drivers, or else the sport's own design.
+  const on = airingOf(item)
+  const bare = on != null && on.image == null ? on : null
+  const event = bare != null || (item instanceof ChannelTile && item.now == null) ? tileMatch?.event ?? tileRepeat?.event ?? null : null
+  const kind = useMemo(() => (event == null && bare != null ? sportOf(bare) : null), [bare, event])
+  // A fight night has an official picture of its own.
+  const artVersion = useFlow(c.liveArt.version)
+  const fight = useMemo(() => (event == null ? c.liveArt.fight(bare) : null), [bare, event, artVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+  const art =
+    event != null ? <SportArt event={event} />
+    : kind != null ? (
+      <>
+        <KindArt kind={kind} />
+        {/* Over the sport's own design, which stays when the picture does not come. */}
+        {fight != null ? (
+          <>
+            <GuideImage url={fight} wide width={640} className={css.fill} contentDescription={bare?.title} />
+            <div className={css.fill + ' ' + css.channelShade} />
+          </>
+        ) : null}
+      </>
+    ) : null
   let content: ReactNode = null
   if (item instanceof ChannelTile) {
     // What is on now, as the guide pictures it: the tile shows the programme, the channel is a
     // small mark in the corner. A live picture per tile cannot be had: a provider line plays
     // one stream at a time. Without a guide picture the logo stands in, large.
     const still = item.now?.image ?? null
-    const logo = item.ch.logo != null && item.ch.logo.trim() !== '' ? item.ch.logo : null
     content = (
       <>
         {still != null ? (
           <>
             <GuideImage url={still} wide width={640} className={css.fill} contentDescription={item.now?.title} />
             <div className={css.fill + ' ' + css.channelShade} />
-            <div className={css.logoPill}>
-              {logo != null ? <Image src={logo} alt={item.ch.name} scale="fit" className={css.logoSmall} /> : <span className={'text-labelLarge ' + css.text + ' ' + css.oneLine}>{item.ch.name}</span>}
-            </div>
+            <ChannelMark ch={item.ch} />
+          </>
+        ) : art != null ? (
+          <>
+            {art}
+            <ChannelMark ch={item.ch} />
           </>
         ) : (
           <>
             <div className={css.fill + ' ' + css.plainShade} />
-            {logo != null ? (
-              <Image src={logo} alt={item.ch.name} scale="fit" className={css.logoLarge} />
-            ) : (
-              <div className={css.logoNameBox}>
-                <div className={'text-titleLarge lines ' + css.text + ' ' + css.logoName}>{item.ch.name}</div>
-              </div>
-            )}
+            <LogoOr logo={item.ch.logo} description={item.ch.name} className={css.logoLarge} name={<NameInTile name={item.ch.name} />} />
           </>
         )}
         {p.playing ? (
@@ -1380,7 +1474,7 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
           </span>
         ) : null}
         {item.now != null ? <Progress a={item.now} /> : null}
-        {tileMatch != null ? (
+        {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
             <MatchBand m={tileMatch} />
           </div>
@@ -1396,13 +1490,15 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
       <>
         {img != null ? (
           <GuideImage url={img} wide width={640} className={css.fill} contentDescription={a.title} />
-        ) : logo != null ? (
-          <Image src={logo} alt={a.channelName} scale="fit" className={css.logoMid} />
-        ) : null}
+        ) : art != null ? (
+          art
+        ) : (
+          <LogoOr logo={a.logo} description={a.channelName} className={css.logoMid} name={<NameInTile name={a.channelName} />} />
+        )}
         <div className={css.topStart}>{live ? <LiveBadge /> : item.missed ? <OverTag text={t('watch_back')} /> : <OverTag text={dayTime(a.start)} />}</div>
-        {img != null && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
+        {(img != null || art != null) && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
         {live ? <Progress a={a} /> : null}
-        {tileMatch != null ? (
+        {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
             <MatchBand m={tileMatch} />
           </div>
@@ -1426,20 +1522,8 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
     const bell = MatchAlerts.keysOf(item.m).some((k) => alertsOn.has(k))
     content = (
       <>
-        <div className={css.fill + ' ' + css.matchBg} />
-        <div className={css.matchCenter}>
-          {e.sport === Sport.SOCCER ? (
-            <>
-              <Crest url={e.home?.logo} size={48} />
-              <span className={'text-headlineMedium ' + css.text + ' ' + css.matchScore}>{scoreLine(item.m)}</span>
-              <Crest url={e.away?.logo} size={48} />
-            </>
-          ) : (
-            <span className="text-displaySmall" style={{ color: LiveRed }}>
-              F1
-            </span>
-          )}
-        </div>
+        <SportArt event={e} />
+        <SportScore m={item.m} clock={false} raised={false} />
         <div className={css.topStart + ' ' + css.tagRow}>
           {e.state === EventState.LIVE ? (
             <>

@@ -1,0 +1,295 @@
+/* Cameras.kt: floatingPanel(388.dp), 14 dp at the sides, 16 dp on top; tiles 37, 42 (a broadcast) and 60 dp (a driver) high, 5 dp apart. */
+.panel {
+  width: 388dp;
+  padding: 16dp 14dp 0 14dp;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+}
+
+.headText {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.circuit {
+  margin: 0 12dp 10dp 0;
+}
+
+.scroll {
+  max-height: 420dp;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.lines {
+  padding-bottom: 16dp;
+}
+
+.feedsTitle {
+  padding-bottom: 1dp;
+}
+
+.lines > * + * {
+  margin-top: 5dp;
+}
+
+.lines > * + .extras {
+  margin-top: 11dp;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+}
+
+.tile {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tile + .tile {
+  margin-left: 5dp;
+}
+
+/* The place of a tile that isn't there: as wide as one, so with its padding. */
+.empty {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: 5dp;
+  padding: 0 10dp;
+}
+
+.camera {
+  display: flex;
+  align-items: center;
+  padding: 0 10dp;
+  border-radius: 10dp;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2f5fc;
+}
+
+.camera.on {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.camera[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34dp;
+  height: 24dp;
+  margin-right: 9dp;
+}
+
+.logoImage {
+  width: 34dp;
+  height: 24dp;
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-right: 8dp;
+}
+
+.dot {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: 20dp;
+  height: 20dp;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.dotTeam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20dp;
+  height: 20dp;
+  opacity: 0.55;
+}
+
+.dotPhoto {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20dp;
+  height: 20dp;
+}
+
+/* DriverCard: 60 dp high, everything in it placed over the team's colour and the photo. */
+.side {
+  display: flex;
+  flex-direction: column;
+}
+
+.side > * + * {
+  margin-top: 5dp;
+}
+
+.back {
+  padding-top: 20dp;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 60dp;
+  flex-shrink: 0;
+  border-radius: 10dp;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2f5fc;
+}
+
+.card.on {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.card[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+}
+
+.glow {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 110dp;
+  height: 60dp;
+  opacity: 0.38;
+}
+
+.card[data-focused] .glow {
+  opacity: 0.55;
+}
+
+.photo {
+  position: absolute;
+  right: 4dp;
+  bottom: 0;
+  width: 70dp;
+  height: 57dp;
+}
+
+.place {
+  position: relative;
+  flex-shrink: 0;
+  width: 35dp;
+  text-align: center;
+  font-family: var(--roboto-700);
+  font-size: 15sp;
+  letter-spacing: 0.1sp;
+  opacity: 0.6;
+}
+
+.card[data-focused] .place {
+  opacity: 0.75;
+}
+
+.cardText {
+  position: relative;
+  display: block;
+}
+
+.codeRow {
+  display: flex;
+  align-items: center;
+}
+
+.code {
+  font-family: var(--roboto-700);
+  font-size: 15sp;
+  letter-spacing: 0.4sp;
+  android-lines: 18sp;
+}
+
+.cardTick {
+  margin-left: 5dp;
+  color: #7fb0ff;
+}
+
+.card[data-focused] .cardTick {
+  color: #2979ff;
+}
+
+.driver,
+.points {
+  display: block;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+.driver {
+  width: 74dp;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10sp;
+  android-lines: 12sp;
+  opacity: 0.85;
+}
+
+.points {
+  font-size: 9sp;
+  android-lines: 12sp;
+  opacity: 0.6;
+}
+
+.words {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.name,
+.detail {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  font-size: 12sp;
+  font-weight: 500;
+  letter-spacing: 0.25sp;
+  android-lines: 15sp;
+}
+
+.nameOn {
+  font-weight: 600;
+}
+
+.detail {
+  font-size: 10sp;
+  letter-spacing: 0.25sp;
+  android-lines: 12sp;
+  opacity: 0.6;
+}
+
+.camera[data-focused] .detail {
+  opacity: 0.7;
+}
+
+.tick {
+  flex-shrink: 0;
+  margin-left: 6dp;
+  color: #7fb0ff;
+}
+
+.camera[data-focused] .tick {
+  color: #2979ff;
+}

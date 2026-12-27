@@ -10,8 +10,10 @@ import type { Airing } from '../db/Entities'
 import type { LiveChannel, LiveChannels } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Espn } from './Espn'
+import type { F1Api } from './F1Api'
 import { GuideItem, MatchFinder } from './MatchFinder'
 import { EventState, MatchStats, Moment, Sport, SportEvent } from './Model'
+import { RaceBoard } from './RaceBoard'
 import { SportRanking } from './SportRanking'
 
 const HOUR = 3_600_000
@@ -38,6 +40,7 @@ export class LiveSport {
 
   constructor(
     private readonly espn: Espn,
+    private readonly f1: F1Api,
     private readonly db: AppDatabase,
     private readonly live: LiveChannels,
     private readonly prefs: Prefs,
@@ -57,6 +60,18 @@ export class LiveSport {
       this.cached = [now, found]
       return found
     })
+  }
+
+  /**
+   * Where the Formula 1 season stands: the sessions of this weekend, and the championship. Straight from the
+   * scoreboard, not from what a channel shows: Formula 1's own channels have no guide to find a session in.
+   */
+  async race(now: number = Date.now()): Promise<RaceBoard> {
+    const [weekend, standings, last, season] = await Promise.all([
+      orNull(async () => (await this.espn.events()).filter((it) => it.sport === Sport.F1)), orNull(() => this.espn.f1Standings()),
+      orNull(() => this.f1.lastRace()), orNull(() => this.f1.season()),
+    ])
+    return new RaceBoard(weekend ?? [], standings, now, last, season ?? [])
   }
 
   /** Repeats of matches of the last three days, on from three hours ago to twelve hours ahead. Never throws. */

@@ -188,7 +188,10 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
             if (before == null) return emptyList()
             val out = ArrayList<Change>()
             if (before.state == EventState.PRE && now.state != EventState.PRE) out += Change.KickOff
-            if (now.f1 == null) {
+            if (now.f1 == null && now.sport != Sport.SOCCER) {
+                // A basket every half minute is no news: only that it began and how it ended.
+                if (before.state != EventState.DONE && now.state == EventState.DONE) out += Change.FullTime
+            } else if (now.f1 == null) {
                 fun key(m: Moment) = "${m.kind}|${m.minute}|${m.player}"
                 val seen = before.moments.mapTo(HashSet(), ::key)
                 now.moments.filter { key(it) !in seen }.forEach { m ->
