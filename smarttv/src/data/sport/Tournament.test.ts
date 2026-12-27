@@ -53,6 +53,13 @@ describe('TournamentTest', () => {
     expect(shows(item('Darts: Premier League', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(false)
     expect(shows(item('WK Darts: samenvatting', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(false)
     expect(shows(item('WK Darts', '2027-01-01T19:00:00Z', '2027-01-01T23:30:00Z'))).toBe(false)
+    // What other channels call it, and the shows about it.
+    expect(shows(item('WK Darts 2027', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(true)
+    expect(shows(item('Live: WK Darts 2027', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(true)
+    expect(shows(item('Darten: Wereldkampioenschap', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(true)
+    expect(shows(item('Live: Darts', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(true)
+    expect(shows(item('Darts Helden', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(false)
+    expect(shows(item('Live: Darts Highlights', '2027-01-01T12:30:00Z', '2027-01-01T16:30:00Z'))).toBe(false)
     // Two programmes on one channel are one version, from the first to the last.
     const versions = MatchFinder.find([e], [item('WK Darts', '2027-01-01T12:30:00Z', '2027-01-01T14:00:00Z'), item('WK Darts', '2027-01-01T14:00:00Z', '2027-01-01T16:00:00Z')]).get(e.id)!
     expect(versions.map((v) => [v.start, v.stop])).toEqual([[at('2027-01-01T12:30:00Z'), at('2027-01-01T16:00:00Z')]])

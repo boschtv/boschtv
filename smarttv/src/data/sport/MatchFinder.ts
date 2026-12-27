@@ -4,6 +4,7 @@ import { distinct, distinctBy, groupBy, sortedBy } from '../../kit/collections'
 import { substringBefore } from '../../kit/strings'
 import { F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
 import { FightNight } from './FightNight'
+import { GrandPrix } from './GrandPrix'
 import { Names } from './Names'
 import { SportTile } from './SportTile'
 import type { Tournament } from './Tournament'
@@ -57,24 +58,62 @@ const MIN = 60_000
 /** Shows about matches rather than the match: looked for inside words ("ZDFsportstudio", "Radiocronaca"). */
 const notTheMatchStems = [
   'highlight', 'hoogtepunt', 'samenvatting', 'studio', 'radio', 'magazin', 'zusammenfassung', 'resumen', 'sintesi',
-  'terugblik', 'voorbeschouwing', 'nabeschouwing', 'praat', 'analys', 'talkshow', 'wiederholung', 'herhaling',
+  'terugblik', 'voorbeschouwing', 'nabeschouwing', 'praat', 'analys', 'analis', 'talkshow', 'wiederholung', 'herhaling',
+  'resumo', 'jaaroverzicht',
 ]
 
 /** The same, as whole words or phrases. */
 const notTheMatchWords = [
   'matchday', 'goals show', 'goal show', 'preview', 'review', 'recap', 'replay', 'reprise', 'konferenz', 'multi',
   'melhores momentos', 'compacto', 'best of', 'classic', 'classics', 'legends', 'documentary', 'doc', 'docu',
-  'academy', 'f2', 'f3', 'formula 2', 'formula 3', 'formule 2', 'formule 3', 'formula e', 'formel e', 'formule e',
-  'faster food', 'slipstream', 'confidential', 'esports', 'virtual', 'kids',
+  'academy', 'f2', 'f3', 'formula 2', 'formula 3', 'formule 2', 'formule 3', 'formula e', 'formel e', 'formule e', 'formel 2', 'formel 3',
+  'faster food', 'slipstream', 'confidential', 'esports', 'virtual', 'kids', 'hlts', 'resume', 'extraits', 'ozet', 'ozeti', 'ozetler', 'tekrar',
+  'redzone', 'red zone',
 ]
 
-const notTheMatchCategories = ['talk', 'documentair', 'documentar', 'nieuws', 'news']
+const notTheMatchCategories = ['talk', 'documenta', 'doku', 'nieuws', 'news', 'radio', 'portrat']
 
-const f1Words = ['f1', 'formule 1', 'formula 1', 'formel 1', 'formula one', 'formula uno', 'grand prix', 'gp', 'gran premio', 'grande premio']
-const raceWords = ['race', 'rennen', 'gara', 'carrera', 'course', 'corrida']
-const qualiWords = ['qualifying', 'kwalificatie', 'qualifikation', 'qualifiche', 'qualifica', 'qualificacao', 'clasificacion', 'qualifications', 'quali', 'shootout']
-const practiceWords = ['practice', 'training', 'trainingen', 'libres', 'libere', 'entrenamientos', 'fp1', 'fp2', 'fp3']
-const practiceNumber = new Regex(`${BS}(?:fp|practice|training|libres|libere)\\s?([1-3])${BE}`)
+const f1Names = [
+  'f1', 'formule 1', 'formula 1', 'formel 1', 'formula one', 'formula uno', 'formula um', 'formule un',
+]
+
+/** What other sports have as well: on its own it says Formula 1 only with the place of this one. */
+const grandPrixWords = [
+  'grand prix', 'gp', 'gran premio', 'grande premio', 'grote prijs', 'grosser preis', 'grosse preis', 'grossen preis', 'buyuk odulu',
+]
+
+/** Races and Grands Prix that are not Formula 1: motorbikes, sailing, horses. */
+const otherRaces = [
+  'motogp', 'moto gp', 'moto2', 'moto 2', 'moto3', 'moto 3', 'motoe', 'worldsbk', 'superbike', 'superbikes', 'supersport', 'supercup', 'porsche',
+  'indycar', 'nascar', 'motocross', 'sidecarcross', 'mxgp', 'enduro', 'trial', 'supermoto', 'speedway', 'truck', 'trucks', 'karting', 'f4',
+  'formula 4', 'formel 4', 'formule 4', 'historique', 'historic', 'sailgp', 'sail', 'sailing', 'zeilen', 'segeln', 'voile', 'vela', 'h2o', 'f1h2o',
+  'powerboat', 'aquabike', 'fei', 'jumping',
+]
+
+/** Shows about Formula 1 rather than a session. */
+const aboutF1 = [
+  'show', 'on board', 'mag', 'lundi grand prix', 'l annee', 'story', 'front row', 'onboards', 'podcast', 'special', 'motonautisme', 'best race', 'melhores', 'vamos falar', 'codigo f1', 'em 30', 'paddock',
+  'build up', 'pre race', 'post race', 'warm up', 'press conference', 'persconferentie', 'pressekonferenz', 'conferenza stampa',
+  'conference de presse', 'rueda de prensa', 'conferencia de prensa',
+]
+
+const raceWords = [
+  'race', 'rennen', 'gara', 'carrera', 'course', 'corrida', 'yaris', 'yarisi',
+]
+const qualiWords = [
+  'qualifying', 'kwalificatie', 'qualifikation', 'qualifiche', 'qualifica', 'qualificacao', 'qualificacoes', 'clasificacion', 'qualifications',
+  'qualificatifs', 'quali', 'shootout', 'siralama',
+]
+const practiceWords = [
+  'practice', 'training', 'trainingen', 'libres', 'libere', 'entrenamientos', 'treino', 'treinos', 'antrenman', 'fp1', 'fp2', 'fp3',
+]
+const practiceNumber = new Regex(`${BS}(?:fp|practice|training|libres|libere|livres?|antrenman)\\s?([1-3])${BE}`)
+
+/** "1. Training", once the 1 of "Formel 1" is gone. */
+const numberFirst = new Regex(`${BS}([1-3]) (?:freies )?(?:training|antrenman|vrije training)${BE}`)
+
+/** A title that says who plays: "Edmonton at Columbus", "Ravens - Browns". */
+const saysWho = /\s(?:-|–|—|@|at|v|vs\.?|x|\/)\s/i
 
 const switchWords = ['schakelen', 'konferenz', 'goal rush', 'multiplex']
 
@@ -117,9 +156,9 @@ function version(item: GuideItem, guess: boolean = false, switching: boolean = f
   return new EventVersion(item.channelKey, item.channelName, item.country, MatchFinder.languageOf(item.country, item.channelName), item.start, item.stop, guess, switching)
 }
 
-/** On at the start: begins at most half an hour before or twenty minutes after it, or is already running. */
+/** On at the start: begins at most twenty minutes after it, and is not over by then. */
 function onTime(e: SportEvent, item: GuideItem): boolean {
-  return (item.start >= e.start - 30 * MIN && item.start <= e.start + 20 * MIN) || (item.start <= e.start && item.stop > e.start)
+  return item.start <= e.start + 20 * MIN && item.stop > e.start
 }
 
 /** The viewer's own language first, then a regional form of it (Flemish for Dutch), then their next ones ([then]), English and the rest. */
@@ -136,7 +175,7 @@ function order(lang: string | null, viewer: string, then: readonly string[]): nu
 
 /** Other darts than the World Championship: the only one there is a schedule of ([DartsParser]). */
 const otherDarts = ['premier league', 'matchplay', 'grand slam', 'players championship', 'uk open', 'european championship', 'world cup',
-  'masters', 'wdf', 'lakeside', 'world series', 'grand prix', 'seniors', 'youth', 'modus']
+  'masters', 'wdf', 'lakeside', 'world series', 'grand prix', 'seniors', 'youth', 'modus', 'helden']
 
 /**
  * Whether the programme shows (a part of) this session: on for a good part of it, the same sport, and not
@@ -161,7 +200,7 @@ function matchesProgramme(e: SportEvent, p: Programme, alone: boolean = true): b
   if (!onTime(e, item)) return false
   if (e.sport === Sport.F1) {
     if (e.f1 === null) return false
-    return minutes >= 30 && p.aboutTheMatch && isSession(e.f1, p)
+    return minutes >= 30 && p.aboutTheMatch && isSession(e.f1, e.start, p)
   }
   const home = e.home
   const away = e.away
@@ -170,7 +209,8 @@ function matchesProgramme(e: SportEvent, p: Programme, alone: boolean = true): b
   // Leagues share names ("Rangers", "Panthers"), so for the other sports the whole name has to be there,
   // and a programme that says it is another sport is not it.
   const strict = e.sport === Sport.OTHER
-  return minutes >= 40 && p.aboutTheMatch && (!strict || SportTile.fits(p.kind, e)) && named(home, p, strict) && named(away, p, strict)
+  return minutes >= 40 && p.aboutTheMatch && (!strict || SportTile.fits(p.kind, e)) &&
+    ((named(home, p, strict) && named(away, p, strict)) || (strict && p.kind !== null && saidShort(home, away, p)))
 }
 
 function containsAll(words: Set<string>, parts: string[]): boolean {
@@ -190,11 +230,48 @@ function named(team: Team, p: Programme, strict: boolean = false): boolean {
 }
 
 /**
+ * The shorter ways guides write a match of those sports, for a programme that says it is that sport: by a word of
+ * each club or where it is from ("Castres / Bordeaux-Bègles", "Edmonton at Columbus"), or "NFL" with the clubs in
+ * the description only.
+ */
+function saidShort(home: Team, away: Team, p: Programme): boolean {
+  if (switchWords.some((it) => p.has(it))) return false
+  const h = ownWords(home)
+  const a = ownWords(away)
+  if (h.some((it) => a.indexOf(it) < 0 && p.words.has(it)) && a.some((it) => h.indexOf(it) < 0 && p.words.has(it))) return true
+  const title = [p.item.title, p.item.subtitle].filter((s) => s !== null).join(' ')
+  if (saysWho.test(title)) return false
+  const said = new Set(Names.fold((p.item.description ?? '').slice(0, 200)).split(' '))
+  return called(home, said) && called(away, said)
+}
+
+function ownWords(team: Team): string[] {
+  return team.aliases.concat(team.place === null ? [] : [team.place])
+    .map((it) => Names.fold(it).split(' ')).reduce((x, y) => x.concat(y), [] as string[])
+    .filter((it) => it.length >= 4 && !Names.clubWords.has(it) && !Names.commonWords.has(it))
+}
+
+function called(team: Team, words: Set<string>): boolean {
+  return team.aliases.concat(team.place === null ? [] : [team.place])
+    .map((a) => Names.fold(a).split(' ').filter((it) => it.length > 0 && !Names.clubWords.has(it)))
+    .some((it) => it.length > 0 && containsAll(words, it))
+}
+
+/**
  * An F1 programme ("Formule 1", "F1", "Grand Prix") for this session. When the title names a session
  * ("GP van Abu Dhabi: Race", "Vrije training 2") it has to be this one.
  */
-function isSession(s: F1Session, p: Programme): boolean {
-  if (!f1Words.some((it) => p.has(it))) return false
+function isSession(s: F1Session, start: number, p: Programme): boolean {
+  const f1 = f1Names.some((it) => p.has(it))
+  if (!f1 && (!grandPrixWords.some((it) => p.has(it)) || (p.kind !== null && p.kind !== SportKind.MOTORSPORT))) return false
+  if (otherRaces.some((it) => p.has(it)) || aboutF1.some((it) => p.has(it))) return false
+  // The replays of a season run all weekend: one that names another Grand Prix is not this one.
+  const here = GrandPrix.isIn(s.grandPrix, p.text)
+  if (here === false || (!f1 && here !== true)) return false
+  // Nor is one of another year, and a race takes more than an hour: shorter is its summary.
+  const years = p.text.split(' ').filter((it) => /^(?:19|20)\d\d$/.test(it)).map(Number)
+  if (years.length > 0 && years.indexOf(new Date(start).getUTCFullYear()) < 0) return false
+  const minutes = minutesOf(p.item)
   const sprint = p.has('sprint')
   const quali = qualiWords.some((it) => p.has(it))
   const kinds = new Set<SessionKind>()
@@ -203,8 +280,9 @@ function isSession(s: F1Session, p: Programme): boolean {
   else if (quali) kinds.add(SessionKind.QUALIFYING)
   if (practiceWords.some((it) => p.has(it))) kinds.add(SessionKind.PRACTICE)
   if (!sprint && raceWords.some((it) => p.has(it))) kinds.add(SessionKind.RACE)
-  if (kinds.size > 0 && !kinds.has(s.kind)) return false
-  const m = practiceNumber.find(p.text)
+  if (kinds.size === 0 ? minutes < 45 : !kinds.has(s.kind)) return false
+  if (s.kind === SessionKind.RACE && minutes < 65) return false
+  const m = practiceNumber.find(p.text) ?? numberFirst.find(f1Names.reduce((t, n) => t.replace(' ' + n + ' ', ' '), p.text))
   const number = m === null ? null : Number(m.groupValues[1])
   return s.kind !== SessionKind.PRACTICE || number === null || s.number === 0 || number === s.number
 }

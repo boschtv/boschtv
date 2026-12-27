@@ -62,7 +62,10 @@ class SportTileTest {
         assertTrue(MatchFinder.matches(jazz, item("NBA", jazz, null, "Pacers @ Jazz")))
         // The city alone: every American league has a team there.
         assertFalse(MatchFinder.matches(jazz, item("Utah - Indiana", jazz, "Sport")))
-        assertFalse(MatchFinder.matches(panthers, item("NHL: Florida - Tampa Bay", panthers, "Sport")))
+        // With the league named the cities are enough.
+        assertTrue(MatchFinder.matches(panthers, item("NHL: Florida - Tampa Bay", panthers, "Sport")))
+        assertTrue(MatchFinder.matches(panthers, item("Live NHL Ice Hockey | Tampa Bay at Florida", panthers, null)))
+        assertFalse(MatchFinder.matches(panthers, item("NHL: Florida - Boston", panthers, "Sport")))
         assertTrue(MatchFinder.matches(panthers, item("NHL: Florida Panthers - Tampa Bay Lightning", panthers, "Hockey")))
         // Another sport by its own words.
         assertFalse(MatchFinder.matches(panthers, item("Panthers - Lightning", panthers, "Rugby")))

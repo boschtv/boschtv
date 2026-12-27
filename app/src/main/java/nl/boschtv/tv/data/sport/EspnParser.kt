@@ -274,6 +274,7 @@ object EspnParser {
             logo = t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"),
             score = if (state == EventState.PRE) null else c.int("score"),
             color = t.str("color"), alternateColor = t.str("alternateColor"),
+            place = t.str("location").takeIf { sport != Sport.SOCCER },
         )
     }
 

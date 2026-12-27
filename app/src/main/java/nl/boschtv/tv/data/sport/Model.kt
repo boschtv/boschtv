@@ -22,6 +22,8 @@ data class Team(
     /** The club's colours as ESPN has them ("e20520"), for its side of a tile; null where it has none. */
     val color: String? = null,
     val alternateColor: String? = null,
+    /** Where an American club or a rugby club is from ("Edmonton"), for a guide that says no more than that. */
+    val place: String? = null,
 )
 
 enum class SessionKind { PRACTICE, QUALIFYING, SPRINT_QUALIFYING, SPRINT, RACE }

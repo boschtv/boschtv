@@ -80,7 +80,7 @@ function team(c: JsonObj, st: EventState, sport: Sport): Team | null {
     Names.aliases(name, t.str('shortDisplayName'), sport === Sport.SOCCER ? t.str('location') : null, t.str('name')),
     t.str('logo') ?? firstObj(t.list('logos'))?.str('href') ?? null,
     st === EventState.PRE ? null : c.int('score'),
-    t.str('color'), t.str('alternateColor'),
+    t.str('color'), t.str('alternateColor'), sport === Sport.SOCCER ? null : t.str('location'),
   )
 }
 

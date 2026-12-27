@@ -71,6 +71,8 @@ export class Team {
     /** The club's colours as ESPN has them ("e20520"), for its side of a tile; null where it has none. */
     readonly color: string | null = null,
     readonly alternateColor: string | null = null,
+    /** Where an American club or a rugby club is from ("Edmonton"), for a guide that says no more than that. */
+    readonly place: string | null = null,
   ) {}
 }
 

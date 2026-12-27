@@ -5,7 +5,7 @@ import { Names } from './Names'
 /** Each sport by the words guides use for it, folded, the ones that hold another's word first ("american football"). */
 const words: Array<[SportKind, Regex]> = ([
   [SportKind.OTHER, 'tafeltennis|table tennis|tischtennis|beach ?soccer|beach ?volley'],
-  [SportKind.DARTS, 'darts?|pdc|dartspitze'],
+  [SportKind.DARTS, 'darts?|darten|pdc|dartspitze'],
   [SportKind.SNOOKER, 'snooker|biljart(en)?|billard|billiards?|poolbiljart|bilardo|billar'],
   [SportKind.AMERICAN_FOOTBALL, 'american football|nfl|super ?bowl|college football|futbol americano|football americain|amerikan futbolu'],
   [SportKind.RUGBY, 'rugby|six nations|top 14'],
@@ -14,11 +14,11 @@ const words: Array<[SportKind, Regex]> = ([
   [SportKind.HOCKEY, 'hockey|hokey|feldhockey'],
   [SportKind.TENNIS, 'tennis|tenis|atp|wta|wimbledon|roland garros'],
   [SportKind.GOLF, 'golf|pga|ryder cup|masters tournament'],
-  [SportKind.CYCLING, 'wielrennen|wielersport|wielren|cycling|radsport|radfahren|cyclisme|ciclismo|bisiklet|veldrijden|cyclocross|mountainbike|tour de france|giro d italia|vuelta'],
-  [SportKind.FIGHTING, 'boksen|boxing|boxen|boxe|boxeo|boks|ufc|mma|kickboksen|kickboxing|glory|wrestling|worstelen|wwe|judo|vechtsport|martial arts|kampfsport'],
-  [SportKind.WINTER, 'schaatsen|skating|eisschnelllauf|patinage|ski|skien|skiing|biathlon|bobslee|bobsleigh|snowboard|wintersport|winter sports?|schansspringen|skispringen|ski jumping|langlaufen'],
+  [SportKind.CYCLING, 'wielrennen|wielersport|wielren|cycling|radsport|radfahren|cyclisme|ciclismo|bisiklet|veldrijden|cyclo ?cross|vtt|mountainbike|tour de france|giro d italia|vuelta'],
+  [SportKind.FIGHTING, 'boksen|boxing|boxen|boxe|boxeo|boks|ufc|mma|kickboksen|kickboxing|muay thai|glory|wrestling|worstelen|wwe|judo|vechtsport|martial arts|kampfsport'],
+  [SportKind.WINTER, 'schaatsen|skating|eisschnelllauf|patinage|ski|skien|alpineskien|skiing|slalom|vierschanzentournee|sci alpino|sci di fondo|salto con gli sci|esqui|biathlon|bobslee|bobsleigh|snowboard|wintersport|winter sports?|schansspringen|skispringen|ski jumping|langlaufen'],
   [SportKind.ATHLETICS, 'atletiek|athletics|leichtathletik|athletisme|atletismo|atletizm|marathon'],
-  [SportKind.MOTORSPORT, 'motorsport|motorsports|autosport|motorracing|motor racing|formule [1234e]|formula [1234e]|formel [1234e]|f1|motogp|moto[23]|superbikes?|nascar|indycar|rally|wec|dtm|le mans|grand prix'],
+  [SportKind.MOTORSPORT, 'motorsport|motorsports|autosport|motorracing|motor racing|formule [1234e]|formula [1234e]|formel [1234e]|formula one|f1|motogp|moto[23]|superbikes?|nascar|indycar|rally|rallye|ralis|wrc|wec|dtm|le mans|motociclismo|automobilismo|desporto motorizado|grand prix'],
   [SportKind.FOOTBALL, 'voetbal|voetbalwedstrijd|football|soccer|fussball|futbol|futebol|futbal|calcio|champions league|europa league|conference league|nations league|eredivisie|eerste divisie|keuken kampioen|knvb beker|premier league|fa cup|carabao cup|efl|bundesliga|dfb pokal|la ?liga|copa del rey|serie a|coppa italia|ligue 1|super lig'],
 ] as Array<[SportKind, string]>).map(([kind, any]): [SportKind, Regex] => [kind, new Regex(`(^| )(${any})( |$)`)])
 

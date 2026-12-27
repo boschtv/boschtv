@@ -162,6 +162,23 @@ describe('MatchFinderTest', () => {
     no(quali, item('Formule 1', { subtitle: 'GP van Abu Dhabi: Race', from: '13:30', to: '15:30', day: '2026-12-05' }))
     no(race, item('Formula 1 Sprint', { subtitle: null, from: '12:30', to: '14:00', country: 'UK', day: '2026-12-06' }))
     no(session(SessionKind.PRACTICE, 3), item('F1 Practice 2', { subtitle: null, from: '10:25', to: '11:35', country: 'UK', day: '2026-12-05' }))
+    // What the guides of other countries call it, and the races it is not: another Grand Prix again, another year.
+    const show = (title: string, subtitle: string | null, category: string, to: string = '15:15') =>
+      item(title, { subtitle, from: '12:55', to, country: null, category, day: '2026-12-06' })
+    yes(race, show('Formel 1: Großer Preis von Abu Dhabi', 'Rennen', 'Formel 1'))
+    yes(race, show('GP Abu Dhabi: Gara', null, 'Sport, Motori'))
+    yes(race, show('Fórmula 1 2026 - Etihad Airways Abu Dhabi GP - Corrida', 'Fia F1 World Championship 2026', 'Automobilismo'))
+    yes(race, show('Formule 1', 'Grand Prix d’Abou Dhabi : la course', 'Sport'))
+    no(race, show('GP Canada: Gara', null, 'Sport, Motori'))
+    no(race, show('F1 - GP de Austria', 'Carrera', 'Deportes'))
+    no(race, show('Formel 1: Großer Preis von Mexiko', 'Rennen', 'Formel 1'))
+    no(race, show('Formel 2: Großer Preis von Abu Dhabi', 'Rennen', 'Motorsport'))
+    no(race, show('Formula 1 2019: Abu Dhabi GP', 'Race', 'Motorsport'))
+    no(race, show('F1 Front Row', 'Abu Dhabi GP', 'Motorsport'))
+    no(race, show('MotoGP: Race', null, 'Motorsport'))
+    // A race takes more than an hour, and the talk before it ends when it starts.
+    no(race, show('Formule 1', 'GP van Abu Dhabi: Race', 'Sport', '13:50'))
+    no(race, item('Formule 1', { subtitle: 'GP van Abu Dhabi: Voorbeschouwing', from: '12:00', to: '13:00', day: '2026-12-06' }))
     // Shows around F1, and the replay days later.
     no(race, item('F1 Academy Highlights', { subtitle: 'GP van Nederland', from: '12:30', to: '14:00', day: '2026-12-06' }))
     no(race, item('Formule 1 - In de Slipstream', { subtitle: 'GP van Abu Dhabi', from: '12:30', to: '14:00', category: 'Sporttalkshow', day: '2026-12-06' }))
