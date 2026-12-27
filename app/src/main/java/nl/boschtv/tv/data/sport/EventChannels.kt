@@ -38,6 +38,15 @@ object EventChannels {
         return GuideItem(channelKey, name, country, at - slack, at + 4 * HOUR + slack, title, null, null, null, eventChannel = true)
     }
 
+    /** The channel itself, without the event in its name: "PPV EVENT 2". The event is the title it is shown under. */
+    fun channelName(name: String): String {
+        if (':' !in name || name.none { it.isDigit() }) return name
+        val from = listOf(iso, dayFirst, monthFirst).firstNotNullOfOrNull { it.find(name) }?.range?.first ?: return name
+        val before = name.substring(0, from)
+        val own = if ('|' in before) before.substringBeforeLast('|') else channelNumber.find(before)?.value.orEmpty()
+        return own.trim(' ', '|', ':', '-').ifEmpty { name }
+    }
+
     private val channelNumber = Regex("""^[A-Za-z+ ]{2,24} ?\d{1,3} ?: ?""")
 
     private fun iso(name: String): Found? = iso.find(name)?.let { m ->

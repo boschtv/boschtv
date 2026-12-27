@@ -645,7 +645,7 @@ class LiveActivity : ComponentActivity() {
                     ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
                 // The last answer stays when the scoreboard doesn't give one now.
                 ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
-                ui.tournament = on?.takeIf { it.event.tournament != null }
+                ui.tournament = on?.takeIf { it.event.tournament?.known == true }
                 if (ui.match == null && ui.race == null && ui.tournament == null && ui.panel == LivePanel.MATCH) close()
                 val at = System.currentTimeMillis()
                 ui.repeatAt = family?.let { f -> runCatching { c.sport.repeatOn(f, at, at + 1) }.getOrNull() }?.start

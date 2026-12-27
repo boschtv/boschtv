@@ -114,6 +114,9 @@ private fun ClubsArt(home: Team, away: Team) {
     }
 }
 
+/** What the event belongs to: its league or tournament; a night known by its two fighters says what kind of night it is. */
+fun sportLabel(e: SportEvent): String = if (e.tournament?.known == false) Texts.get(R.string.fight_night) else e.leagueName
+
 /**
  * A match or session as the big picture at the top of the Live TV page: the clubs' halves with their crests large,
  * a race's circuit, a sport's sign. The left of it fades into the page and carries the text, so all of it stands right.

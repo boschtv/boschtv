@@ -131,7 +131,8 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
             MetaLine(listOfNotNull(
                 card.year?.toString(),
                 card.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
-                genreLine(card.genres).ifBlank { null },
+                // A label of several parts (day, episode, ready to watch) needs the room the genres take.
+                genreLine(card.genres).ifBlank { null }.takeIf { card.label?.contains(" · ") != true },
                 card.label,
             ))
             card.plot?.let {

@@ -66,6 +66,9 @@ data class Tournament(
     val sessions: List<Session>,
     val credit: String? = null,
 ) {
+    /** False for a night only the guide knows: channels and a time, no card and no results. */
+    val known: Boolean get() = averages.isNotEmpty() || sessions.any { it.bouts.isNotEmpty() }
+
     /** The session it is about at [now]: the one that is on, else the next, else the last one. */
     fun session(now: Long): Session? = sessions.firstOrNull { it.state(now) != EventState.DONE } ?: sessions.lastOrNull()
 

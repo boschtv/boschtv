@@ -73,7 +73,7 @@ fun dayWord(day: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.be
     else -> "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
 }
 
-/** "S2 · E9", or "S2 · E1–8" when they come out together. */
+/** "S2 E9", or "S2 E1–8" when they come out together. */
 fun episodeCode(t: DayTile): String {
     val (a, b) = t.first.airs to t.last.airs
     val first = Texts.get(R.string.episode_code, a.season, a.number)

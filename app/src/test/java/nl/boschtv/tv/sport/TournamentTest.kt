@@ -125,4 +125,12 @@ class TournamentTest {
         assertNull(read("PPV EVENT 1 HD"))
         assertNull(read("Sports 1 | 14:00 Nottingham Forest vs Brest"))
     }
+
+    /** Under the event's own title only the channel is named. */
+    @Test fun channelWithoutItsEvent() {
+        assertEquals("PPV EVENT 2", EventChannels.channelName("PPV EVENT 2 | ADAMS VS SILVA UK SUN 27 DEC 8:00PM"))
+        assertEquals("PPV EVENT 1", EventChannels.channelName("PPV EVENT 1 | ADAMS VS SILVA @ Dec 27 21:00 PM CET"))
+        assertEquals("EVENT 04", EventChannels.channelName("EVENT 04: Adams vs Silva (2026-12-27 20:00:00)"))
+        assertEquals("Sport 2", EventChannels.channelName("Sport 2"))
+    }
 }

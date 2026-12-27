@@ -72,9 +72,9 @@ private fun Weekend(m: LiveSport.Match, board: RaceBoard?, cameras: CameraSet<Li
         val versions = if (m.over) listOfNotNull(m.again) else m.versions
         versions.forEachIndexed { i, v ->
             item(key = "v/${v.channel.family}") {
-                ChoiceRow(if (m.over) stringResource(R.string.watch_from_start) else v.channel.name, false, { if (m.over) onReplay(v) else onWatch(v) },
+                ChoiceRow(if (m.over) stringResource(R.string.watch_from_start) else v.name, false, { if (m.over) onReplay(v) else onWatch(v) },
                     if (i == 0) Modifier.focusRequester(first) else Modifier, icon = (if (m.over) Sym.Replay else Sym.PlayArrow).vector(), opens = true,
-                    detail = listOfNotNull(v.channel.name.takeIf { _ -> m.over }, languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
+                    detail = listOfNotNull(v.name.takeIf { _ -> m.over }, languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
             }
         }
         if (cameras != null) item(key = "cameras") {
@@ -89,7 +89,7 @@ private fun Weekend(m: LiveSport.Match, board: RaceBoard?, cameras: CameraSet<Li
             item { PanelSection(stringResource(R.string.watch_again)) }
             for (s in m.earlier) s.again?.let { v ->
                 item(key = "e/${s.event.id}") {
-                    ChoiceRow(s.event.f1?.name ?: s.event.title, false, { onReplay(v) }, icon = Sym.Replay.vector(), opens = true, detail = "${dayTime(s.event.start)} · ${v.channel.name}")
+                    ChoiceRow(s.event.f1?.name ?: s.event.title, false, { onReplay(v) }, icon = Sym.Replay.vector(), opens = true, detail = "${dayTime(s.event.start)} · ${v.name}")
                 }
             }
         }

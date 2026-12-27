@@ -429,7 +429,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     }
 
     fun watch(ch: LiveChannel) = Playback.live(ctx, ch.main.id)
-    fun airing(m: LiveSport.Match, v: LiveSport.Version) = Airing(v.channel.main.id, v.channel.name, v.channel.logo, v.channel.family,
+    fun airing(m: LiveSport.Match, v: LiveSport.Version) = Airing(v.channel.main.id, v.name, v.channel.logo, v.channel.family,
         v.start, v.stop, m.event.title, null, m.event.leagueName, null, GuideGenre.SPORT, null, null, null)
     fun open(it: LiveItem) {
         val now = System.currentTimeMillis()
@@ -798,7 +798,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
     // scorers still fits the space above the rows.
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (e.state == EventState.LIVE) LiveBadge()
-        Text(listOfNotNull(e.clock?.takeIf { e.state == EventState.LIVE && it.isNotBlank() }, e.leagueName, if (m.unsure) Texts.get(R.string.channel_unsure) else m.best.channel.name).joinToString(" · ").uppercase(),
+        Text(listOfNotNull(e.clock?.takeIf { e.state == EventState.LIVE && it.isNotBlank() }, sportLabel(e), if (m.unsure) Texts.get(R.string.channel_unsure) else m.best.name).joinToString(" · ").uppercase(),
             style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (e.home != null && e.away != null) {
@@ -840,7 +840,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
     if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f, fill = false))
     // The last line takes what room is left: what does not fit ends in …, never cut through under the rows.
-    Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.channel.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    Text(m.versions.take(4).joinToString("  ·  ") { v -> listOfNotNull(v.name, languageName(v.language)).joinToString(" ") }, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f, fill = false))
 }
 
@@ -1036,7 +1036,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             if (e.state == EventState.LIVE) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 LiveBadge(); if (e.clock.isNotBlank()) nl.boschtv.tv.player.Tag(e.clock)
-                            } else nl.boschtv.tv.player.Tag(e.leagueName)
+                            } else nl.boschtv.tv.player.Tag(sportLabel(e))
                         }
                         // Alerts on for this match: a bell in the corner.
                         val alertsOn = rememberContainer().alerts.on.collectAsState().value
@@ -1053,9 +1053,9 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
         } else when (item) {
             is ChannelTile -> item.ch.name to item.now?.title
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
-            is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.channel.name, Texts.get(R.string.row_watch_again)) }
-                ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.channel.name } + "?")
-                else listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
+            is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.name, Texts.get(R.string.row_watch_again)) }
+                ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.name } + "?")
+                else listOfNotNull(item.m.best.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
             is ShortcutTile -> if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
                 else if (item.clubs) Texts.get(R.string.clubs) to Texts.get(R.string.clubs_line)
                 else Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
@@ -1097,12 +1097,12 @@ private fun Progress(a: Airing, modifier: Modifier) {
 fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Version) -> Unit) {
     val first = remember { FocusRequester() }
     // A side panel as the others: the remote stays in it, and a long list scrolls.
-    SidePanel(m.event.title, onDone, subtitle = m.event.leagueName, first = first, icon = Sym.LiveTv) {
+    SidePanel(m.event.title, onDone, subtitle = sportLabel(m.event), first = first, icon = Sym.LiveTv) {
         // The guide names only the league: say so, and that it may be on none of these.
         if (m.unsure) panelNote(Texts.get(R.string.channel_unsure_long))
         m.versions.forEachIndexed { i, v ->
             item(key = "v/${v.channel.family}") {
-                ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = Sym.PlayArrow.vector(), opens = true,
+                ChoiceRow(v.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = Sym.PlayArrow.vector(), opens = true,
                     detail = listOfNotNull(if (v.switching) Texts.get(R.string.switching_show) else null, languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
             }
         }
@@ -1143,7 +1143,7 @@ private fun LiveTileMenu(
     val (ch, a) = when (item) {
         is ChannelTile -> item.ch to item.now
         is ProgrammeTile -> item.ch to item.a
-        is MatchTile -> item.m.best.let { v -> v.channel to Airing(v.channel.main.id, v.channel.name, v.channel.logo, v.channel.family, v.start, v.stop,
+        is MatchTile -> item.m.best.let { v -> v.channel to Airing(v.channel.main.id, v.name, v.channel.logo, v.channel.family, v.start, v.stop,
             item.m.event.title, null, item.m.event.leagueName, null, GuideGenre.SPORT, null, null, null) }
         is ShortcutTile -> null to null
     }

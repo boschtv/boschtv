@@ -18,7 +18,10 @@ import nl.boschtv.tv.data.db.AppDatabase
  */
 class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts: Darts, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs, private val follows: () -> List<Follow> = { emptyList() }) {
     /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
-    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false)
+    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false) {
+        /** The channel's name as it is shown: a pay-per-view channel without the event it carries. */
+        val name: String get() = EventChannels.channelName(channel.name)
+    }
     data class Match(val event: SportEvent, val versions: List<Version>,
                      /** A Grand Prix: the sessions of the weekend that were on before this one and can be watched again. */
                      val earlier: List<Match> = emptyList()) {

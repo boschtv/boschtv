@@ -106,11 +106,11 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
         }
         versions.forEachIndexed { i, v ->
             item(key = "v/${v.channel.family}") {
-                ChoiceRow(v.channel.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = Sym.PlayArrow.vector(), opens = true,
+                ChoiceRow(v.name, false, { onPick(v) }, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = Sym.PlayArrow.vector(), opens = true,
                     detail = listOfNotNull(languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
             }
         }
-        item(key = "results") {
+        if (t.known) item(key = "results") {
             ChoiceRow(stringResource(R.string.results_show), false, { shown = !shown },
                 (if (versions.isEmpty()) Modifier.focusRequester(first) else Modifier).onFocusChanged { onSwitch = it.hasFocus },
                 icon = Sym.Trophy.vector(), toggle = shown, detail = if (shown) null else stringResource(R.string.results_hidden))
@@ -143,7 +143,7 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
             }
         }
         val source = t.credit ?: "ESPN"
-        item { Text(stringResource(R.string.tournament_source, source), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(start = 14.dp, top = 14.dp)) }
+        if (t.known) item { Text(stringResource(R.string.tournament_source, source), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(start = 14.dp, top = 14.dp)) }
     }
 }
 

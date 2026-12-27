@@ -45,7 +45,7 @@ class LiveSearch(private val db: AppDatabase, private val live: LiveChannels, pr
             m.over.not() && all(words, fold(listOfNotNull(e.title, e.leagueName, e.home?.name, e.away?.name).plus(e.home?.aliases.orEmpty()).plus(e.away?.aliases.orEmpty()).joinToString(" ")))
         }.flatMap { m ->
             m.versions.map { v ->
-                Hit(v.channel, Airing(v.channel.main.id, v.channel.name, v.channel.logo, v.channel.family, m.event.start, maxOf(v.stop, m.event.start + 2 * 3_600_000L),
+                Hit(v.channel, Airing(v.channel.main.id, v.name, v.channel.logo, v.channel.family, m.event.start, maxOf(v.stop, m.event.start + 2 * 3_600_000L),
                     m.event.title, null, listOfNotNull(m.event.leagueName, if (v.guess) nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.channel_unsure) else null).joinToString(" · "),
                     null, GuideGenre.SPORT, null, null, null))
             }
