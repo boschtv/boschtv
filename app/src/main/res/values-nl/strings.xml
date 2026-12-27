@@ -496,6 +496,8 @@
     <string name="points_short">%1$d ptn</string>
     <string name="race_fastest">Snelste ronde</string>
     <string name="race_climber">Meeste plaatsen gewonnen</string>
+    <string name="channel_line">Zender</string>
+    <string name="other_channels">Ook op deze zenders</string>
     <string name="fight_night">Vechtsportavond</string>
     <string name="row_calendar">Nieuwe afleveringen van je series</string>
     <string name="episode_calendar">Afleveringenkalender</string>

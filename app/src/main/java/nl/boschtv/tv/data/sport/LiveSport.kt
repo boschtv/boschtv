@@ -35,6 +35,11 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         val whole: Boolean get() = event.tournament != null || event.f1 != null
         /** On the channel now: live, or its channel has begun the build-up. */
         fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && (event.state == EventState.LIVE || best.start <= now)
+        /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
+        fun channelsNow(family: String?, now: Long = System.currentTimeMillis()): List<Version> {
+            val on = versions.filter { it.start <= now && it.stop > now && (!it.guess || it.channel.family == family) }
+            return if (on.size > 1 && on.any { it.channel.family == family }) on else emptyList()
+        }
         /** Where a finished match can be watched from the start: the first of its channels with catch-up. */
         val again: Version? get() = versions.firstOrNull { it.channel.archive }
     }

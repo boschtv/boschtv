@@ -68,6 +68,22 @@ describe('LiveSport', () => {
     expect(espn.events).toHaveBeenCalledTimes(2)
   })
 
+  it('offers the other channels of the match being watched, not one that is off the air or a guess', async () => {
+    const { sport } = make()
+    const m = (await sport.today(NOW))[0]!
+    const ch = m.best.channel
+    const V = LiveSport.Version
+    const other = (family: string) => channel(family, family)
+    const versions = [new V(ch, 'nl', 0, 100), new V(other('6/vtm-2'), 'nl-BE', 10, 90), new V(other('6/late'), 'nl-BE', 60, 200), new V(other('6/maybe'), 'nl-BE', 0, 100, true)]
+    const match = new LiveSport.Match(m.event, versions)
+    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/vtm-2'])
+    // The only one on air, and a channel that shows something else.
+    expect(match.channelsNow(ch.family, 95)).toEqual([versions[0], versions[2]])
+    expect(match.channelsNow(ch.family, 5)).toEqual([])
+    expect(match.channelsNow('0/npo-1', 50)).toEqual([])
+    expect(match.channelsNow(null, 50)).toEqual([])
+  })
+
   it('never throws: a failed read gives the last list, or nothing', async () => {
     let fail = false
     const { sport } = make({ espn: { events: async () => { if (fail) throw new Error('down'); return events } } })

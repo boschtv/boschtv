@@ -50,10 +50,10 @@ import { platform } from '../platform'
 import { playerMouse } from './mouse'
 import { AlertBell, alertText } from '../ui/Alerts'
 import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
-import { ChoiceRow, IconAction, MainButton, PanelHeader, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
+import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
 import { PanelBack } from '../ui/LineUps'
-import { scoreLine, useScoreShown } from '../ui/LiveHome'
+import { languageName, scoreLine, useScoreShown } from '../ui/LiveHome'
 import { MatchPanel, momentText } from '../ui/MatchStats'
 import { RacePanel } from '../ui/RacePanel'
 import { TournamentPanel } from '../ui/TournamentPanel'
@@ -127,16 +127,17 @@ export class LivePanel extends KEnum<PanelName> {
   static readonly CAMERAS = new LivePanel('CAMERAS', 9)
 }
 
-type PageName = 'MAIN' | 'VERSION' | 'SOUND' | 'SUBTITLES' | 'SIZE' | 'SLEEP'
+type PageName = 'MAIN' | 'CHANNEL' | 'VERSION' | 'SOUND' | 'SUBTITLES' | 'SIZE' | 'SLEEP'
 
 /** The settings panel's pages: its main list, and the list each line opens. */
 export class SettingsPage extends KEnum<PageName> {
   static readonly MAIN = new SettingsPage('MAIN', 0)
-  static readonly VERSION = new SettingsPage('VERSION', 1)
-  static readonly SOUND = new SettingsPage('SOUND', 2)
-  static readonly SUBTITLES = new SettingsPage('SUBTITLES', 3)
-  static readonly SIZE = new SettingsPage('SIZE', 4)
-  static readonly SLEEP = new SettingsPage('SLEEP', 5)
+  static readonly CHANNEL = new SettingsPage('CHANNEL', 1)
+  static readonly VERSION = new SettingsPage('VERSION', 2)
+  static readonly SOUND = new SettingsPage('SOUND', 3)
+  static readonly SUBTITLES = new SettingsPage('SUBTITLES', 4)
+  static readonly SIZE = new SettingsPage('SIZE', 5)
+  static readonly SLEEP = new SettingsPage('SLEEP', 6)
 }
 
 let nextId = 1
@@ -211,6 +212,8 @@ export class LiveScreenUi {
   readonly grid = new TimelineUi()
   /** A key this app does not know, last pressed: shown in the info panel, to find out what a remote sends. */
   readonly unknownKey = new MutableStateFlow<string | null>(null)
+  /** The match, race or tournament on the channel being watched: the settings offer its other channels. */
+  readonly event = new MutableStateFlow<LiveSport.Match | null>(null)
   /** The soccer match on the channel being watched (once it has started): its stats are a button in the bar. */
   readonly match = new MutableStateFlow<LiveSport.Match | null>(null)
   /** The cameras of the race on the channel being watched (drivers, track map): a button in the bar. */
@@ -1124,6 +1127,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   useLaunched(async (sc) => {
     for (;;) {
       const m = family !== null ? await sc.guard(orNull(() => c.sport.onChannel(family))) : null
+      ui.event.value = m
       const ch = s.current.value
       const racing = m !== null && m.event.sport === Sport.F1 ? m : null
       ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, racing !== null, s.broadcast.value, racing !== null ? racing.versions.map((it) => it.channel) : []))) : null
@@ -1602,16 +1606,35 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
   const size = useFlow(s.size)
   const favorites = useFlow(s.favorites)
   const match = useFlow(ui.match)
+  const event = useFlow(ui.event)
   useFlow(c.sleep.until)
   // Every page: its icon, its name, and the channel with what is on it.
   const about = [ch?.name, programmes[0]?.title].filter((it): it is string => !!it).join(' · ')
   const rows: ReactNode[] = []
   const title = (txt: string) => rows.push(<PanelHeader key="title" title={txt} subtitle={about} />)
   const req = (yes: boolean) => (yes ? { requester: first } : undefined)
+  // The same match or tournament on other channels: another country, another commentary.
+  const showing = event?.channelsNow(ch?.family ?? null) ?? []
+  const channelRow = (v: LiveSport.Version, focus: boolean) =>
+    rows.push(
+      <ChoiceRow
+        key={'c' + v.channel.family}
+        text={v.name}
+        selected={v.channel.family === ch?.family}
+        onClick={() => {
+          a.close()
+          if (v.channel.family !== ch?.family) session.tune(v.channel, true)
+          a.showBanner()
+        }}
+        focus={req(focus)}
+        detail={[languageName(v.language)?.replace(/^[()]+|[()]+$/g, '') ?? null, `${hm(v.start)} – ${hm(v.stop)}`].filter((x) => x !== null).join(' · ')}
+      />,
+    )
   switch (page) {
     case SettingsPage.MAIN: {
       title(t('settings'))
       const lines: Line[] = []
+      if (showing.length > 0) lines.push(new Line(t('channel_line'), 'LiveTv', ch?.name ?? null, null, () => (ui.page.value = SettingsPage.CHANNEL)))
       if (versions.length > 1) lines.push(new Line(t('version'), 'Hd', version?.label ?? null, null, () => (ui.page.value = SettingsPage.VERSION)))
       lines.push(new Line(t('sound'), 'Audio', firstOrNull(audio, (it) => it.selected)?.label ?? null, null, () => (ui.page.value = SettingsPage.SOUND)))
       lines.push(new Line(t('subtitles'), 'Subtitles', firstOrNull(text, (it) => it.selected)?.label ?? t('off'), null, () => (ui.page.value = SettingsPage.SUBTITLES)))
@@ -1638,6 +1661,10 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
       )
       break
     }
+    case SettingsPage.CHANNEL:
+      title(t('channel_line'))
+      showing.forEach((v) => channelRow(v, v.channel.family === ch?.family))
+      break
     case SettingsPage.VERSION:
       title(t('version'))
       versions.forEach((v, i) => {
@@ -1683,6 +1710,11 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
           />,
         ),
       )
+      // Another language is often another channel, not another track of this one.
+      if (showing.length > 0) {
+        rows.push(<PanelSection key="others" text={t('other_channels')} />)
+        showing.filter((v) => v.channel.family !== ch?.family).forEach((v) => channelRow(v, false))
+      }
       break
     case SettingsPage.SUBTITLES:
       title(t('subtitles'))

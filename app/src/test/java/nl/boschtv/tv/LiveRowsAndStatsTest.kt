@@ -80,6 +80,19 @@ class LiveRowsAndStatsTest {
         assertNull(matchOn(listOf(m), "0/c1", 360 * min, 400 * min))
     }
 
+    @Test fun `the other channels of what is watched`() {
+        val m = onChannel(1, 0, 100).let { it.copy(versions = it.versions + listOf(
+            LiveSport.Version(channel(2), "nl-BE", 10 * min, 90 * min), LiveSport.Version(channel(3), "nl-BE", 60 * min, 200 * min),
+            LiveSport.Version(channel(4), "nl-BE", 0, 100 * min, guess = true))) }
+        fun on(family: String?, at: Long) = m.channelsNow(family, at * min).map { it.channel.family }
+        assertEquals(listOf("0/c1", "0/c2"), on("0/c1", 50))
+        assertEquals(listOf("0/c1", "0/c3"), on("0/c1", 95))
+        // The only one on air, and a channel that shows something else.
+        assertEquals(emptyList<String>(), on("0/c1", 5))
+        assertEquals(emptyList<String>(), on("0/c9", 50))
+        assertEquals(emptyList<String>(), on(null, 50))
+    }
+
     @Test fun `sport on now leaves out the matches and puts your sports first`() {
         val rows = listOf(show(1, "Premier League", 0, 120), show(2, "Tennis: ATP", 0, 120), show(3, "NFL Total Access", 0, 60), show(4, "Darts: Premier League", 0, 120))
         val matches = listOf(onChannel(1, 5, 115))

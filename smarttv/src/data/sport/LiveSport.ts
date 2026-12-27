@@ -309,6 +309,12 @@ export namespace LiveSport {
       return !this.over && (this.event.state === EventState.LIVE || this.best.start <= now)
     }
 
+    /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
+    channelsNow(family: string | null, now: number = Date.now()): Version[] {
+      const on = this.versions.filter((it) => it.start <= now && it.stop > now && (!it.guess || it.channel.family === family))
+      return on.length > 1 && on.some((it) => it.channel.family === family) ? on : []
+    }
+
     /** Where a finished match can be watched from the start: the first of its channels with catch-up. */
     get again(): Version | null {
       return this.versions.find((it) => it.channel.archive) ?? null

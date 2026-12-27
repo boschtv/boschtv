@@ -496,6 +496,8 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
+    <string name="channel_line">Sender</string>
+    <string name="other_channels">Auch auf diesen Sendern</string>
     <string name="fight_night">Kampfabend</string>
     <string name="row_calendar">Neue Folgen deiner Serien</string>
     <string name="episode_calendar">Folgenkalender</string>
