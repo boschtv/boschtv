@@ -6,7 +6,7 @@ import { CameraKind, Cameras, VoiceKind, type CameraOn, type CameraSet, type Rac
 import type { LiveChannel } from '../data/LiveChannels'
 import { Circuits, type Circuit } from '../data/sport/Circuits'
 import { EventState, type SportEvent } from '../data/sport/Model'
-import type { RaceBoard, RaceSpot } from '../data/sport/RaceBoard'
+import { RaceBoard, type RaceSpot } from '../data/sport/RaceBoard'
 import { chunked } from '../kit/collections'
 import type { FocusProps } from '../kit/focus/engine'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
@@ -227,7 +227,6 @@ function DriverCard(p: { camera: RaceCamera; spot: RaceSpot | null; place: numbe
     <Focusable className={css.card + (p.on ? ' ' + css.on : '')} focus={p.focus} onClick={p.onClick} data-testid={'camera-' + camera.code}>
       <span className={css.glow} style={{ background: `linear-gradient(90deg, ${clear(camera.team)}, ${team})` }} />
       <DriverPhoto url={spot?.photo ?? null} className={css.photo} />
-      <span className={css.edge} style={{ background: team }} />
       <span className={css.place}>{p.place ?? ''}</span>
       <span className={css.cardText}>
         <span className={css.codeRow}>
@@ -283,9 +282,14 @@ export function faded(colour: string, alpha: number): string {
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
 }
 
-/** The team's colour, as a thin upright line. */
-export function TeamBar(p: { camera: RaceCamera; height: number; width: number }): JSX.Element {
-  return <span className={css.bar} style={{ width: p.width * DP + 'px', height: p.height * DP + 'px', background: teamColour(p.camera.team) }} />
+/** A driver in a line of text: the face, small and round, on the colour of the team. */
+export function DriverDot(p: { name: string; team: string; className: string }): JSX.Element {
+  return (
+    <span className={css.dot + ' ' + p.className}>
+      <span className={css.dotTeam} style={{ background: p.team }} />
+      <DriverPhoto url={RaceBoard.photo(p.name)} className={css.dotPhoto} />
+    </span>
+  )
 }
 
 function CameraWords(p: { title: string; detail?: string | null; on: boolean }): JSX.Element {

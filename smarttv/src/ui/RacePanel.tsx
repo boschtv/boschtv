@@ -20,7 +20,7 @@ import { DP, px } from '../kit/stage'
 import { substringAfterLast } from '../kit/strings'
 import { LiveBadge } from '../player/LiveActivity'
 import { dayTime } from '../player/TimelineClock'
-import { CircuitLine, DriverPhoto, faded, sessionLine, teamColour } from './Cameras'
+import { CircuitLine, DriverDot, DriverPhoto, faded, sessionLine, teamColour } from './Cameras'
 import { floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
 import { plural, t } from './Texts'
@@ -54,6 +54,8 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
     const spot = board.spot(d.camera.driver)
     if (spot !== null) teams.set(spot.name, d.camera.team)
   })
+  // The results give the surname alone; the photo is found by the full name.
+  const full = (name: string): string => board.spot(name)?.name ?? name
   const colour = (name: string): string => teamColour(teams.get(board.spot(name)?.name ?? '') ?? board.team(name))
   const e = board.shown
   const f1 = e?.f1 ?? null
@@ -112,8 +114,8 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
       'highlights',
       66,
       <div className={css.highlights}>
-        {fastest !== null ? <Highlight what={t('race_fastest')} who={surname(fastest.name)} said={fastest.lap ?? ''} team={colour(fastest.name)} /> : null}
-        {climber !== null ? <Highlight what={t('race_climber')} who={surname(climber[0].name)} said={'+' + climber[1]} team={colour(climber[0].name)} /> : null}
+        {fastest !== null ? <Highlight what={t('race_fastest')} who={full(fastest.name)} said={fastest.lap ?? ''} team={colour(fastest.name)} /> : null}
+        {climber !== null ? <Highlight what={t('race_climber')} who={full(climber[0].name)} said={'+' + climber[1]} team={colour(climber[0].name)} /> : null}
       </div>,
     )
   }
@@ -136,7 +138,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
         <div className={css.pair}>
           {[rest[row], rest[row + half]].map((d, side) => (
             <div key={side} className={css.half}>
-              {d !== undefined ? <TableLine place={d.position} team={colour(d.name)} name={surname(d.name)} said={said(d.name)} /> : null}
+              {d !== undefined ? <TableLine place={d.position} team={colour(d.name)} name={surname(d.name)} said={said(d.name)} driver={d.name} /> : null}
             </div>
           ))}
         </div>,
@@ -164,7 +166,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
     add('driversTitle', 32, <PanelSection text={t('championship_drivers')} />)
     drivers.slice(0, 10).forEach((d) => {
       const wins = board.wins(d.name)
-      add('d' + d.rank + d.name, 24, <TableLine place={d.rank} team={colour(d.name)} name={d.name} points={d.points} top={drivers[0]!.points} said={wins > 0 ? plural('n_wins', wins) : null} />)
+      add('d' + d.rank + d.name, 24, <TableLine place={d.rank} team={colour(d.name)} name={d.name} points={d.points} top={drivers[0]!.points} said={wins > 0 ? plural('n_wins', wins) : null} driver={d.name} />)
     })
   }
   const constructors = board.standings?.constructors ?? []
@@ -221,8 +223,8 @@ function Highlight(p: { what: string; who: string; said: string; team: string })
     <div className={css.highlight}>
       <div className={'text-labelMedium ' + css.what}>{p.what}</div>
       <div className={css.whoRow}>
-        <span className={css.team + ' ' + css.whoTeam} style={{ background: p.team }} />
-        <span className={'text-titleSmall ' + css.who}>{p.who}</span>
+        <DriverDot name={p.who} team={p.team} className={css.whoDot} />
+        <span className={'text-titleSmall ' + css.who}>{surname(p.who)}</span>
         <span className={'text-bodyMedium ' + css.nowrap} style={{ color: 'var(--ink-soft)' }}>{p.said}</span>
       </div>
     </div>
@@ -245,14 +247,14 @@ function PodiumStep(p: { place: number; name: string; team: string; said: string
   )
 }
 
-/** A line of a table: the place, the team's colour, the name, what is [said] of them, and the points with a bar against the leader's ([top]). */
-function TableLine(p: { place: number; team: string; name: string; points?: number; top?: number; said?: string | null }): JSX.Element {
+/** A line of a table: the place, the [driver]'s face, the name, what is [said] of them, and the points with a bar against the leader's ([top]). */
+function TableLine(p: { place: number; team: string; name: string; points?: number; top?: number; said?: string | null; driver?: string }): JSX.Element {
   const points = p.points
   const top = p.top ?? 0
   return (
     <div className={css.line + (points !== undefined ? ' ' + css.scored : '')}>
       <span className={'text-bodyMedium ' + css.rank}>{p.place}</span>
-      <span className={css.team + ' ' + css.lineTeam} style={{ background: p.team }} />
+      {p.driver !== undefined ? <DriverDot name={p.driver} team={p.team} className={css.lineDot} /> : <span className={css.noDot} />}
       <span className={'text-bodyMedium ' + css.name}>{p.name}</span>
       {p.said ? <span className={'text-bodySmall ' + css.said + ' ' + css.lineSaid}>{p.said}</span> : null}
       {points !== undefined ? (

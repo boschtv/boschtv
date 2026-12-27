@@ -1084,7 +1084,6 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: 
             if (camera != null) {
                 if (camera.kind == CameraKind.DRIVER) {
                     race?.spot(camera.driver)?.let { nl.boschtv.tv.ui.DriverPhoto(nl.boschtv.tv.data.sport.RaceBoard.photo(it.name, 3), Modifier.size(100.dp, 92.dp)) }
-                    nl.boschtv.tv.ui.TeamBar(camera, 56.dp, 5.dp)
                     Text(camera.code, style = MaterialTheme.typography.displayLarge, color = Ink.Text)
                 } else Icon(nl.boschtv.tv.ui.cameraIcon(camera.kind).vector(), null, Modifier.size(44.dp), tint = Ink.AccentSoft)
             } else Text("${ch.number}", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)

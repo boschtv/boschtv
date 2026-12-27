@@ -102,11 +102,31 @@
   margin-right: 8dp;
 }
 
-.bar {
+.dot {
+  position: relative;
   display: block;
   flex-shrink: 0;
-  border-radius: 2dp;
-  background: var(--ink-muted);
+  width: 20dp;
+  height: 20dp;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.dotTeam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20dp;
+  height: 20dp;
+  opacity: 0.55;
+}
+
+.dotPhoto {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20dp;
+  height: 20dp;
 }
 
 /* DriverCard: 60 dp high, everything in it placed over the team's colour and the photo. */
@@ -165,17 +185,10 @@
   height: 57dp;
 }
 
-.edge {
-  position: relative;
-  flex-shrink: 0;
-  width: 3dp;
-  height: 60dp;
-}
-
 .place {
   position: relative;
   flex-shrink: 0;
-  width: 32dp;
+  width: 35dp;
   text-align: center;
   font-family: var(--roboto-700);
   font-size: 15sp;

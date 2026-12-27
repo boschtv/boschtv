@@ -77,6 +77,8 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val teams = remember(drivers, board) { drivers.mapNotNull { d -> board.spot(d.camera.driver)?.let { it.name to d.camera.team } }.toMap() }
+    // The results give the surname alone; the photo is found by the full name.
+    fun full(name: String) = board.spot(name)?.name ?: name
     fun colour(name: String) = (teams[board.spot(name)?.name] ?: board.team(name))?.let { Color(it.colour) } ?: Ink.Muted
     val e = board.shown
     val order = e?.f1?.order.orEmpty()
@@ -123,8 +125,8 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         val climber = board.climber
         if (fastest != null || climber != null) item {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (fastest != null) Highlight(stringResource(R.string.race_fastest), fastest.name.substringAfterLast(' '), fastest.lap.orEmpty(), colour(fastest.name), Modifier.weight(1f))
-                if (climber != null) Highlight(stringResource(R.string.race_climber), climber.first.name.substringAfterLast(' '), "+${climber.second}", colour(climber.first.name), Modifier.weight(1f))
+                if (fastest != null) Highlight(stringResource(R.string.race_fastest), full(fastest.name), fastest.lap.orEmpty(), colour(fastest.name), Modifier.weight(1f))
+                if (climber != null) Highlight(stringResource(R.string.race_climber), full(climber.first.name), "+${climber.second}", colour(climber.first.name), Modifier.weight(1f))
             }
         }
         val rest = order.drop(if (order.size >= 3) 3 else 0)
@@ -140,7 +142,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
             for (row in 0 until half) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     for (d in listOf(rest[row], rest.getOrNull(row + half))) if (d == null) Spacer(Modifier.weight(1f)) else
-                        TableLine(d.position, colour(d.name), d.name.substringAfterLast(' '), null, Modifier.weight(1f), said = said(d.name))
+                        TableLine(d.position, colour(d.name), d.name.substringAfterLast(' '), null, Modifier.weight(1f), said = said(d.name), driver = d.name)
                 }
             }
         }
@@ -158,7 +160,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         board.standings?.drivers?.takeIf { it.isNotEmpty() }?.let { all ->
             item { PanelSection(stringResource(R.string.championship_drivers)) }
             val top = all.first().points
-            for (d in all.take(10)) item { TableLine(d.rank, colour(d.name), d.name, d.points, Modifier.fillMaxWidth(), top, board.wins(d.name).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_wins, it, it) }) }
+            for (d in all.take(10)) item { TableLine(d.rank, colour(d.name), d.name, d.points, Modifier.fillMaxWidth(), top, board.wins(d.name).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_wins, it, it) }, driver = d.name) }
         }
         board.standings?.constructors?.takeIf { it.isNotEmpty() }?.let { all ->
             item { PanelSection(stringResource(R.string.championship_teams)) }
@@ -198,8 +200,8 @@ private fun Highlight(what: String, who: String, said: String, team: Color, modi
     Column(modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.05f)).padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(what, style = MaterialTheme.typography.labelMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.padding(end = 8.dp).width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(team))
-            Text(who, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            DriverDot(who, team, Modifier.padding(end = 8.dp))
+            Text(who.substringAfterLast(' '), style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(said, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1)
         }
     }
@@ -222,12 +224,12 @@ private fun PodiumStep(place: Int, name: String, team: Color, said: String?, hei
     }
 }
 
-/** A line of a table: the place, the team's colour, the name, what is [said] of them, and the points with a bar against the leader's ([top]). */
+/** A line of a table: the place, the [driver]'s face, the name, what is [said] of them, and the points with a bar against the leader's ([top]). */
 @Composable
-private fun TableLine(place: Int, team: Color, name: String, points: Int?, modifier: Modifier, top: Int = 0, said: String? = null) {
+private fun TableLine(place: Int, team: Color, name: String, points: Int?, modifier: Modifier, top: Int = 0, said: String? = null, driver: String? = null) {
     Row(modifier.height(24.dp).padding(start = 14.dp, end = if (points != null) 14.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$place", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(20.dp))
-        Box(Modifier.padding(horizontal = 10.dp).width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(team))
+        if (driver != null) DriverDot(driver, team, Modifier.padding(start = 10.dp, end = 8.dp)) else Spacer(Modifier.width(12.dp))
         Text(name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (said != null) Text(said, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp, end = if (points != null) 12.dp else 0.dp))
         if (points != null) {

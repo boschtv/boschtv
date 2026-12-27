@@ -147,7 +147,7 @@
 | --- | --- | --- |
 | A provider group with a Formula 1 broadcast and the drivers' own channels counts as one race: the broadcast, the track map, the live timing and a camera per driver, found by the names of the channels | core/Cameras.kt; LiveChannels.cameras | same; contracts/vectors/Cameras.json |
 | The playback bar gets a Cameras button (video camera) only when the channel on screen belongs to such a race | PlaybackBar | same |
-| The Cameras panel (right side, 388 dp) has the race, session and lap with the outline of the circuit on top, then Broadcast (every broadcast of the race, by language or broadcaster), Track map and Live timing, then the drivers two by two in running order: team colour, place, three-letter code, name, points and photo; a tick marks the one on screen and gets the focus | CamerasPanel | same |
+| The Cameras panel (right side, 388 dp) has the race, session and lap with the outline of the circuit on top, then Broadcast (every broadcast of the race, by language or broadcaster), Track map and Live timing, then the drivers two by two in running order: place, three-letter code, name, points and the photo on the team colour; a tick marks the one on screen and gets the focus | CamerasPanel | same |
 | OK switches the camera and leaves the panel open, so you can go on to the next; it closes 5 s after the last key | CamerasPanel: STAY_MS | same |
 | Only one stream plays at a time: the camera takes the place of the broadcast | LiveSession.tune | player |
 | On a camera, Down and Up go to the next and previous camera; Channel up and down still zap, counted from the broadcast | LiveActivity.nextCamera; zap | same |

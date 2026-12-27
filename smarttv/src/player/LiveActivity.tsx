@@ -49,7 +49,7 @@ import { substringBefore } from '../kit/strings'
 import { platform } from '../platform'
 import { playerMouse } from './mouse'
 import { AlertBell, alertText, scoreLine } from '../ui/Alerts'
-import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine, TeamBar } from '../ui/Cameras'
+import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
 import { MatchPanel, momentText } from '../ui/MatchStats'
@@ -1833,9 +1833,6 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; rac
       ) : camera.kind === CameraKind.DRIVER ? (
         <>
           {spot !== null ? <DriverPhoto url={RaceBoard.photo(spot.name, 3)} className={css.bannerPhoto + ' ' + css.bannerItem} /> : null}
-          <div className={css.bannerItem}>
-            <TeamBar camera={camera} height={56} width={5} />
-          </div>
           <div className={'text-displayLarge ' + css.bannerItem}>{camera.code}</div>
         </>
       ) : (

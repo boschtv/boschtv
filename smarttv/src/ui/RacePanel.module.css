@@ -161,14 +161,7 @@
   margin-top: 3dp;
 }
 
-.team {
-  flex-shrink: 0;
-  width: 3dp;
-  height: 14dp;
-  border-radius: 2dp;
-}
-
-.whoTeam {
+.whoDot {
   margin-right: 8dp;
 }
 
@@ -235,8 +228,13 @@
   color: var(--ink-muted);
 }
 
-.lineTeam {
-  margin: 0 10dp;
+.lineDot {
+  margin: 0 8dp 0 10dp;
+}
+
+.noDot {
+  flex-shrink: 0;
+  width: 12dp;
 }
 
 .name {

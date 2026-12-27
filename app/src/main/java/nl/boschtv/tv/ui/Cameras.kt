@@ -184,9 +184,8 @@ private fun DriverCard(camera: RaceCamera, spot: RaceSpot?, place: Int?, on: Boo
             Box(Modifier.align(Alignment.CenterEnd).width(110.dp).height(60.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, team.copy(alpha = if (focused) 0.55f else 0.38f)))))
             DriverPhoto(spot?.photo, Modifier.align(Alignment.BottomEnd).padding(end = 4.dp).size(70.dp, 57.dp))
             Row(Modifier.height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(3.dp).height(60.dp).background(team))
                 Text(place?.toString() ?: "", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    maxLines = 1, modifier = Modifier.width(32.dp).graphicsLayer { alpha = if (focused) 0.75f else 0.6f })
+                    maxLines = 1, modifier = Modifier.width(35.dp).graphicsLayer { alpha = if (focused) 0.75f else 0.6f })
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(camera.code, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp), maxLines = 1)
@@ -222,10 +221,12 @@ fun CircuitLine(circuit: Circuit, modifier: Modifier, colour: Color = Ink.Soft, 
     }
 }
 
-/** The team's colour, as a thin upright line. */
+/** A driver in a line of text: the face, small and round, on the colour of the team. */
 @Composable
-fun TeamBar(camera: RaceCamera, height: androidx.compose.ui.unit.Dp, width: androidx.compose.ui.unit.Dp = 3.dp) {
-    Box(Modifier.width(width).height(height).clip(RoundedCornerShape(2.dp)).background(camera.team?.let { Color(it.colour) } ?: Ink.Muted))
+fun DriverDot(name: String, team: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(team.copy(alpha = 0.55f))) {
+        DriverPhoto(nl.boschtv.tv.data.sport.RaceBoard.photo(name), Modifier.size(20.dp))
+    }
 }
 
 @Composable
