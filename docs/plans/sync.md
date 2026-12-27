@@ -70,6 +70,19 @@ not in the first version.
   it gets that version back, merges, and saves again.
 - Every block starts with a format number. A newer format is left alone by an older app, never overwritten.
 
+### More than one database
+
+The free plan allows 500 MB per database, 10 databases and 5 GB in total. The Worker picks the right one:
+
+- Database 1 is also the directory: it holds `logins` and `joins`, which are small. The other tables are in
+  every database.
+- A new household gets a database number, which never changes. It is stored with its logins and is part of
+  each TV's access token, so a normal save goes straight to the right database without a look-up first.
+- We start with one database. When it reaches about 400 MB, we add the next one to the Worker's settings and
+  new households go there. Nobody has to be moved, and the apps notice nothing.
+
+This adds storage only. The daily limits count for the whole Cloudflare account, not per database.
+
 ## Merging
 
 - Per episode or film, the newest update wins. The same goes for My List, thumbs, hidden titles, favourites and profiles.
@@ -105,7 +118,7 @@ Estimates: 800 households, about 3 hours a day, about 16 saves a day each. To be
 | Rows written a day | about 40,000 (item, its index and the counter) | 100,000 |
 | Storage | about 80 MB a year | 500 MB per database, 5 GB in total |
 
-One database lasts about six years. Households that have not synced for 12 months are deleted from the
+One database lasts about six years, and more can be added (see "More than one database"). Households that have not synced for 12 months are deleted from the
 server; their TVs keep their own copy and can upload it again.
 
 ## Steps
