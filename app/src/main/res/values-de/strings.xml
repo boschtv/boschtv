@@ -495,6 +495,7 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
+    <string name="weekend_standings">Ergebnisse und Meisterschaft</string>
     <string name="stage_qualifying">Qualifikation</string>
     <string name="stage_round">Runde %1$d</string>
     <string name="stage_quarter">Viertelfinale</string>

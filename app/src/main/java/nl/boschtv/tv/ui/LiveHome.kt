@@ -434,13 +434,13 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             is ChannelTile -> watch(it.ch)
             // A finished match plays from its start, from catch-up: its channel live shows something else by now.
             is MatchTile -> {
-                val again = it.m.again?.takeIf { _ -> it.m.over && it.m.event.tournament == null }
+                val again = it.m.again?.takeIf { _ -> it.m.over && !it.m.whole }
                 // Not on yet: its page, to be reminded (its channel now shows something else).
                 val ahead = it.m.best.takeIf { _ -> !it.m.over && !it.m.onAir(now) }
                 when {
                     again != null -> Playback.liveReplay(ctx, again.channel.main.id, again.start)
-                    // A tournament opens with everything in it: its channels, the matches, the results if you want them.
-                    it.m.event.tournament != null -> versionsOf = it.m
+                    // A tournament or a Grand Prix opens with everything in it: its channels, what was and what comes, the results if you want them.
+                    it.m.whole -> versionsOf = it.m
                     // Marked as sport: its page then knows it is a match and offers alerts (goals, kick-off, the end).
                     ahead != null -> actions = ahead.channel to airing(it.m, ahead)
                     it.m.versions.size > 1 || it.m.unsure -> versionsOf = it.m
@@ -578,7 +578,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
         }
         versionsOf?.let { m ->
-            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true) { v ->
+            fun pick(v: LiveSport.Version) {
                 versionsOf = null
                 val now = System.currentTimeMillis()
                 when {
@@ -587,7 +587,10 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     v.start > now && !m.onAir(now) -> actions = v.channel to airing(m, v)
                     else -> watch(v.channel)
                 }
-            } }
+            }
+            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true, ::pick) }
+            else if (m.whole) WeekendPanel(m, { versionsOf = null }, ::pick, onCamera = { versionsOf = null; watch(it) },
+                onReplay = { v -> versionsOf = null; Playback.liveReplay(ctx, v.channel.main.id, v.start) })
             else MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) }
         }
         menuOf?.let { item ->

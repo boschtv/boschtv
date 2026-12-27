@@ -495,6 +495,7 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
+    <string name="weekend_standings">Sonuçlar ve şampiyona</string>
     <string name="stage_qualifying">Eleme</string>
     <string name="stage_round">%1$d. tur</string>
     <string name="stage_quarter">Çeyrek final</string>

@@ -28,6 +28,8 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         val best: Version get() = versions.first()
         /** Over: what its channels show now is something else. */
         val over: Boolean get() = event.state == EventState.DONE
+        /** A tournament or a Grand Prix: more than one thing to watch, so its tile opens all of it. */
+        val whole: Boolean get() = event.tournament != null || event.f1 != null
         /** On the channel now: live, or its channel has begun the build-up. */
         fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && (event.state == EventState.LIVE || best.start <= now)
         /** Where a finished match can be watched from the start: the first of its channels with catch-up. */

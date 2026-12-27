@@ -59,6 +59,7 @@ import nl.boschtv.tv.data.sport.Circuits
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.RaceBoard
 import nl.boschtv.tv.data.sport.RaceFinish
+import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.dayTime
 
@@ -102,19 +103,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         state = list,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (e != null) item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (e.state == EventState.LIVE) LiveBadge()
-                        Text(sessionLine(e).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(e.f1?.grandPrix ?: e.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    e.f1?.circuit?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                e.f1?.let { f -> Circuits.of(f.circuit, f.grandPrix) }?.let { CircuitLine(it, Modifier.padding(start = 12.dp).size(130.dp, 84.dp), width = 2.5.dp) }
-            }
-        }
+        if (e != null) item { RaceHeader(e) }
         // Second, first, third: as they stand on the steps.
         if (order.size >= 3) item {
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
@@ -168,6 +157,22 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
             for (t in all) item { TableLine(t.rank, RaceTeam.of(t.name)?.let { Color(it.colour) } ?: Ink.Muted, t.name, t.points, Modifier.fillMaxWidth(), top) }
         }
         item { Text(stringResource(R.string.stats_source) + if (board.fastest != null) " · f1api.dev" else "", style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(start = 14.dp, top = 14.dp)) }
+    }
+}
+
+/** The session and the Grand Prix, with the circuit drawn beside it. */
+@Composable
+fun RaceHeader(e: SportEvent) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (e.state == EventState.LIVE) LiveBadge()
+                Text(sessionLine(e).uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(e.f1?.grandPrix ?: e.title, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            e.f1?.circuit?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        e.f1?.let { f -> Circuits.of(f.circuit, f.grandPrix) }?.let { CircuitLine(it, Modifier.padding(start = 12.dp).size(130.dp, 84.dp), width = 2.5.dp) }
     }
 }
 
