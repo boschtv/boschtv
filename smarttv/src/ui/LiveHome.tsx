@@ -1148,10 +1148,10 @@ function RepeatHero(p: { r: LiveSport.Repeat; a: Airing | null }): JSX.Element {
         <>
           <div className={css.crestRow}>
             <Crest url={e.home.logo} size={56} />
-            <span className={'text-displaySmall ' + css.soft + ' ' + css.crestGap}>–</span>
+            <span className={'text-displayMedium ' + css.soft + ' ' + css.crestGap}>–</span>
             <Crest url={e.away.logo} size={56} />
           </div>
-          <div className={'text-headlineSmall ' + css.text + ' ' + css.oneLine}>{e.home.name + ' – ' + e.away.name}</div>
+          <div className={'text-headlineMedium ' + css.text + ' ' + css.oneLine}>{e.home.name + ' – ' + e.away.name}</div>
         </>
       ) : null}
       <MetaLine parts={[t('played_on', dayTime(e.start))]} />
@@ -1195,15 +1195,15 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
         <>
           <div className={css.crestRow}>
             <Crest url={home.logo} size={56} />
-            <span className={'text-displaySmall ' + css.text + ' ' + css.crestGap}>{scoreLine(m)}</span>
+            <span className={'text-displayMedium ' + css.text + ' ' + css.crestGap}>{scoreLine(m)}</span>
             <Crest url={away.logo} size={56} />
           </div>
-          <div className={'text-headlineSmall ' + css.text + ' ' + css.oneLine}>{home.name + ' – ' + away.name}</div>
+          <div className={'text-headlineMedium ' + css.text + ' ' + css.oneLine}>{home.name + ' – ' + away.name}</div>
           {goals.length > 0 ? <div className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}><EmojiText>{'⚽ ' + goals.map(goalText).join('   ')}</EmojiText></div> : null}
         </>
       ) : (
         <>
-          <Lines max={2} className={'text-displaySmall ' + css.text}>{e.title}</Lines>
+          <Lines max={2} className={'text-displayMedium ' + css.text}>{e.title}</Lines>
           {e.f1 != null && e.f1.top.length > 0 ? (
             <div className={css.podium}>
               {e.f1.top.map((d) => (
@@ -1211,7 +1211,8 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
                   <span className={css.podiumPhoto}>
                     <DriverPhoto url={RaceBoard.photo(d.name)} className={css.podiumPicture} />
                   </span>
-                  <span className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{d.position + '. ' + d.shortName}</span>
+                  {/* "M. Verstappen" without the M: three of them fit beside each other. */}
+                  <span className={'text-titleMedium ' + css.soft + ' ' + css.oneLine}>{d.position + '. ' + d.shortName.slice(d.shortName.indexOf('. ') < 0 ? 0 : d.shortName.indexOf('. ') + 2)}</span>
                 </div>
               ))}
             </div>
@@ -1387,7 +1388,24 @@ function ChannelMark(p: { ch: LiveChannel }): JSX.Element {
   const { logo, name } = p.ch
   return (
     <div className={css.logoPill}>
-      {logo != null && logo.trim() !== '' ? <Image src={logo} alt={name} scale="fit" className={css.logoSmall} /> : <span className={'text-labelLarge ' + css.text + ' ' + css.oneLine}>{name}</span>}
+      <LogoOr logo={logo} description={name} className={css.logoSmall} name={<span className={'text-labelLarge ' + css.text + ' ' + css.oneLine}>{name}</span>} />
+    </div>
+  )
+}
+
+/** A channel's logo, or [name] in its place: without one, and when its address is dead (many of a provider's are). */
+function LogoOr(p: { logo: string | null | undefined; description: string; className: string; name: JSX.Element }): JSX.Element {
+  const { logo } = p
+  const [dead, setDead] = useState<string | null>(null)
+  if (logo == null || logo.trim() === '' || dead === logo) return p.name
+  return <Image src={logo} alt={p.description} scale="fit" className={p.className} onError={() => setDead(logo)} />
+}
+
+/** The channel's name in the middle of a tile, for want of its logo. */
+function NameInTile(p: { name: string }): JSX.Element {
+  return (
+    <div className={css.logoNameBox}>
+      <div className={'text-titleLarge lines ' + css.text + ' ' + css.logoName}>{p.name}</div>
     </div>
   )
 }
@@ -1429,7 +1447,6 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
     // small mark in the corner. A live picture per tile cannot be had: a provider line plays
     // one stream at a time. Without a guide picture the logo stands in, large.
     const still = item.now?.image ?? null
-    const logo = item.ch.logo != null && item.ch.logo.trim() !== '' ? item.ch.logo : null
     content = (
       <>
         {still != null ? (
@@ -1446,13 +1463,7 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
         ) : (
           <>
             <div className={css.fill + ' ' + css.plainShade} />
-            {logo != null ? (
-              <Image src={logo} alt={item.ch.name} scale="fit" className={css.logoLarge} />
-            ) : (
-              <div className={css.logoNameBox}>
-                <div className={'text-titleLarge lines ' + css.text + ' ' + css.logoName}>{item.ch.name}</div>
-              </div>
-            )}
+            <LogoOr logo={item.ch.logo} description={item.ch.name} className={css.logoLarge} name={<NameInTile name={item.ch.name} />} />
           </>
         )}
         {p.playing ? (
@@ -1481,9 +1492,9 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
           <GuideImage url={img} wide width={640} className={css.fill} contentDescription={a.title} />
         ) : art != null ? (
           art
-        ) : logo != null ? (
-          <Image src={logo} alt={a.channelName} scale="fit" className={css.logoMid} />
-        ) : null}
+        ) : (
+          <LogoOr logo={a.logo} description={a.channelName} className={css.logoMid} name={<NameInTile name={a.channelName} />} />
+        )}
         <div className={css.topStart}>{live ? <LiveBadge /> : item.missed ? <OverTag text={t('watch_back')} /> : <OverTag text={dayTime(a.start)} />}</div>
         {(img != null || art != null) && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
         {live ? <Progress a={a} /> : null}

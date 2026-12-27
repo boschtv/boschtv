@@ -748,10 +748,10 @@ private fun RepeatHero(r: LiveSport.Repeat, a: Airing?) {
     if (e.home != null && e.away != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Crest(e.home.logo, 56)
-            Text("–", style = MaterialTheme.typography.displaySmall, color = Ink.Soft, maxLines = 1)
+            Text("–", style = MaterialTheme.typography.displayMedium, color = Ink.Soft, maxLines = 1)
             Crest(e.away.logo, 56)
         }
-        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     MetaLine(listOf(Texts.get(R.string.played_on, dayTime(e.start))))
     if (r.start <= now && r.stop > now) {
@@ -774,10 +774,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
     if (e.home != null && e.away != null) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Crest(e.home.logo, 56)
-            Text(scoreLine(m), style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 1)
+            Text(scoreLine(m), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
             Crest(e.away.logo, 56)
         }
-        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${e.home.name} – ${e.away.name}", style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // Who scored, once there are goals: looked up again when the score changes.
         if (e.sport == Sport.SOCCER && e.state != EventState.PRE && (e.home.score ?: 0) + (e.away.score ?: 0) > 0) {
             val c = rememberContainer()
@@ -788,12 +788,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
-        Text(e.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(e.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         e.f1?.top?.takeIf { it.isNotEmpty() }?.let { top ->
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (d in top) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     DriverPhoto(nl.boschtv.tv.data.sport.RaceBoard.photo(d.name), Modifier.size(44.dp).clip(CircleShape).background(Ink.SurfaceHi))
-                    Text("${d.position}. ${d.shortName}", style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1)
+                    // "M. Verstappen" without the M: three of them fit beside each other.
+                    Text("${d.position}. ${d.shortName.substringAfter(". ")}", style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1)
                 }
             }
         }
@@ -931,9 +932,9 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         } else if (art) ChannelMark(item.ch, Modifier.align(Alignment.TopStart).padding(8.dp))
                         else {
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
-                            if (!item.ch.logo.isNullOrBlank()) AsyncImage(item.ch.logo, item.ch.name, contentScale = ContentScale.Fit,
-                                modifier = Modifier.align(Alignment.Center).size(160.dp, 84.dp))
-                            else Text(item.ch.name, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                            LogoOr(item.ch.logo, item.ch.name, Modifier.align(Alignment.Center).size(160.dp, 84.dp)) {
+                                Text(item.ch.name, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                            }
                         }
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
@@ -947,7 +948,9 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         val a = item.a
                         val img = a.image
                         if (img != null) GuideImage(img, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = a.title)
-                        else if (!art && !a.logo.isNullOrBlank()) AsyncImage(a.logo, a.channelName, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.Center).size(110.dp, 60.dp).alpha(0.8f))
+                        else if (!art) LogoOr(a.logo, a.channelName, Modifier.align(Alignment.Center).size(110.dp, 60.dp).alpha(0.8f)) {
+                            Text(a.channelName, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 2, modifier = Modifier.align(Alignment.Center).padding(12.dp))
+                        }
                         val live = a.start <= now && a.stop > now
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             when {
@@ -1012,9 +1015,16 @@ private fun airingOf(item: LiveItem): Airing? = when (item) { is ChannelTile -> 
 @Composable
 private fun ChannelMark(ch: LiveChannel, modifier: Modifier) {
     Row(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xB3000000)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, ch.name, contentScale = ContentScale.Fit, modifier = Modifier.size(48.dp, 26.dp))
-        else Text(ch.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
+        LogoOr(ch.logo, ch.name, Modifier.size(48.dp, 26.dp)) { Text(ch.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1) }
     }
+}
+
+/** A channel's logo, or [name] in its place: without one, and when its address is dead (many of a provider's are). */
+@Composable
+private fun LogoOr(logo: String?, description: String?, modifier: Modifier, name: @Composable () -> Unit) {
+    var dead by remember(logo) { mutableStateOf(false) }
+    if (logo.isNullOrBlank() || dead) name()
+    else AsyncImage(logo, description, contentScale = ContentScale.Fit, modifier = modifier, onError = { dead = true })
 }
 
 @Composable
