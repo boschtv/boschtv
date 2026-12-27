@@ -495,6 +495,15 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
+    <string name="clubs">Vereine und Fahrer</string>
+    <string name="clubs_line">Ihre Spiele zuerst</string>
+    <string name="clubs_detail">Die Spiele deiner Favoriten stehen bei Live-TV ganz vorne.</string>
+    <string name="clubs_choose">Wem willst du folgen?</string>
+    <string name="clubs_alerts">Hinweise zu ihren Spielen</string>
+    <string name="clubs_alerts_detail">Anpfiff, Tore und Endstand</string>
+    <string name="clubs_alerts_on">Hinweise an</string>
+    <string name="clubs_none">Kann gerade nicht geladen werden</string>
+    <string name="follow_club">%1$s folgen</string>
     <string name="scores_hide">Ergebnisse ausblenden</string>
     <string name="scores_hide_hint">Keine Spoiler: Du entscheidest bei jedem Spiel, wann du das Ergebnis siehst</string>
     <string name="scores_show">Ergebnis anzeigen</string>

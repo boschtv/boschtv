@@ -16,7 +16,7 @@ import nl.boschtv.tv.data.db.AppDatabase
  * versions, the viewer's own language first. What the Live TV page's sport row and the score in the
  * channel banner come from.
  */
-class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts: Darts, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs) {
+class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts: Darts, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs, private val follows: () -> List<Follow> = { emptyList() }) {
     /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
     data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false)
     data class Match(val event: SportEvent, val versions: List<Version>,
@@ -39,8 +39,10 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     private val lock = Mutex()
     private var cached: Pair<Long, List<Match>>? = null
 
-    /** The day's events worth showing, best first, each with the channels that carry it. Never throws. */
-    suspend fun today(now: Long = System.currentTimeMillis()): List<Match> = lock.withLock {
+    /** The day's events worth showing, best first (the clubs and drivers you follow before all else), each with the channels that carry it. Never throws. */
+    suspend fun today(now: Long = System.currentTimeMillis()): List<Match> = Follows.first(day(now), follows()) { it.event }
+
+    private suspend fun day(now: Long): List<Match> = lock.withLock {
         cached?.takeIf { now - it.first < 60_000 }?.let { return it.second }
         val found = runCatching { find(now) }.getOrElse { e ->
             android.util.Log.w("BoschTV", "sport: ${e.message}")
@@ -128,6 +130,9 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
 
     /** The match again with its latest score and clock (today's list is refreshed once a minute). */
     suspend fun fresh(m: Match): Match = today().firstOrNull { it.event.id == m.event.id } ?: m
+
+    /** The clubs of [league], to follow one. */
+    suspend fun teams(league: League): List<Team> = runCatching { espn.teams(league) }.getOrDefault(emptyList())
 
     private suspend fun find(now: Long): List<Match> = coroutineScope {
         val other = async { runCatching { espn.tournaments(now) }.getOrDefault(emptyList()) }

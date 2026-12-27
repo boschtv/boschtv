@@ -79,6 +79,7 @@ class Prefs(private val context: Context) {
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
+        val SPORT_FOLLOWS = stringPreferencesKey("sport_follows")
         val HIDE_SCORES = booleanPreferencesKey("hide_scores")
         val SLEEP_CHECK = booleanPreferencesKey("sleep_check")
         val SUBS = stringPreferencesKey("subscriptions")
@@ -263,6 +264,10 @@ class Prefs(private val context: Context) {
 
     suspend fun lastTrends(): Long = context.store.data.first()[K.LAST_TRENDS] ?: 0L
     suspend fun markTrends() = context.store.edit { it[K.LAST_TRENDS] = System.currentTimeMillis() }
+
+    /** The clubs and drivers followed, of every profile ([nl.boschtv.tv.data.sport.Follows]). */
+    suspend fun sportFollows(): String = context.store.data.first()[K.SPORT_FOLLOWS].orEmpty()
+    suspend fun saveSportFollows(v: String) = context.store.edit { it[K.SPORT_FOLLOWS] = v }
 
     suspend fun matchAlerts(): String = context.store.data.first()[K.MATCH_ALERTS].orEmpty()
     suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }

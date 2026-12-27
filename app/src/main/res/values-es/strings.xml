@@ -495,6 +495,15 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Vuelta rápida</string>
     <string name="race_climber">Más puestos ganados</string>
+    <string name="clubs">Equipos y pilotos</string>
+    <string name="clubs_line">Sus partidos, primero</string>
+    <string name="clubs_detail">Los partidos de quienes sigues salen primero en TV en directo.</string>
+    <string name="clubs_choose">Elige a quién seguir</string>
+    <string name="clubs_alerts">Avisos de sus partidos</string>
+    <string name="clubs_alerts_detail">Inicio, goles y resultado final</string>
+    <string name="clubs_alerts_on">Avisos activados</string>
+    <string name="clubs_none">No se puede cargar ahora</string>
+    <string name="follow_club">Seguir a %1$s</string>
     <string name="scores_hide">Ocultar resultados</string>
     <string name="scores_hide_hint">Sin spoilers: tú eliges en cada partido cuándo ver el resultado</string>
     <string name="scores_show">Mostrar el resultado</string>

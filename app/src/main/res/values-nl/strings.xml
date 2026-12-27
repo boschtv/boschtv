@@ -495,6 +495,15 @@
     <string name="points_short">%1$d ptn</string>
     <string name="race_fastest">Snelste ronde</string>
     <string name="race_climber">Meeste plaatsen gewonnen</string>
+    <string name="clubs">Clubs en coureurs</string>
+    <string name="clubs_line">Hun wedstrijden eerst</string>
+    <string name="clubs_detail">De wedstrijden van wie je volgt staan vooraan bij Live TV.</string>
+    <string name="clubs_choose">Kies wie je volgt</string>
+    <string name="clubs_alerts">Meldingen bij hun wedstrijden</string>
+    <string name="clubs_alerts_detail">Aftrap, doelpunten en eindstand</string>
+    <string name="clubs_alerts_on">Meldingen aan</string>
+    <string name="clubs_none">Kan nu niet geladen worden</string>
+    <string name="follow_club">%1$s volgen</string>
     <string name="scores_hide">Scores verbergen</string>
     <string name="scores_hide_hint">Geen spoilers: je kiest zelf per wedstrijd wanneer je de score ziet</string>
     <string name="scores_show">Score tonen</string>

@@ -496,6 +496,15 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Fastest lap</string>
     <string name="race_climber">Most places gained</string>
+    <string name="clubs">Clubs and drivers</string>
+    <string name="clubs_line">Their matches first</string>
+    <string name="clubs_detail">The matches of who you follow come first on Live TV.</string>
+    <string name="clubs_choose">Choose who to follow</string>
+    <string name="clubs_alerts">Alerts for their matches</string>
+    <string name="clubs_alerts_detail">Kick-off, goals and the final score</string>
+    <string name="clubs_alerts_on">Alerts on</string>
+    <string name="clubs_none">Can’t be loaded right now</string>
+    <string name="follow_club">Follow %1$s</string>
     <string name="scores_hide">Hide scores</string>
     <string name="scores_hide_hint">No spoilers: you choose per match when to see the score</string>
     <string name="scores_show">Show the score</string>

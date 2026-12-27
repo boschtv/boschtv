@@ -71,6 +71,11 @@ class Espn(private val http: OkHttpClient) {
         cached("$SITE/soccer/${event.league}/summary?event=${event.id}", { ttl }) { EspnParser.summary(it) }
     }
 
+    /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
+    suspend fun teams(league: League): List<Team> = withContext(Dispatchers.IO) {
+        cached("$SITE/${league.path.ifEmpty { "soccer/${league.code}" }}/teams?limit=100", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
+    }
+
     /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */
     suspend fun table(league: String): List<TableRow> = withContext(Dispatchers.IO) {
         cached("$CORE/soccer/$league/standings", { 15 * MINUTE }) { EspnParser.table(it) }.orEmpty()

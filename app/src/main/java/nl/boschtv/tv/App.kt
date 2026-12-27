@@ -64,8 +64,9 @@ class AppContainer(private val app: Application) {
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
     val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
-    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), db, live, prefs)
-    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope).apply {
+    val follows = nl.boschtv.tv.data.sport.Follows(prefs, profiles, scope)
+    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), db, live, prefs) { follows.mine.value }
+    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope, follows.mine).apply {
         airingName = { family, start ->
             db.channels().airings(start, start + 1, 0L, 0L, 4000).firstOrNull { it.family == family && it.start == start }
                 ?.let { "${it.title} · ${it.channelName} · ${nl.boschtv.tv.player.dayTime(start)}" }
@@ -263,6 +264,7 @@ class App : Application(), ImageLoaderFactory {
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
         container.scope.launch { container.prefs.hideScores.collect { nl.boschtv.tv.data.sport.Scores.hide.value = it } }
+        container.follows.start()
         container.alerts.start()
         container.reminders.start()
         container.notices.start()

@@ -495,6 +495,15 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
+    <string name="clubs">Takımlar ve pilotlar</string>
+    <string name="clubs_line">Önce onların maçları</string>
+    <string name="clubs_detail">Takip ettiklerinizin maçları Canlı TV’de en başta görünür.</string>
+    <string name="clubs_choose">Kimi takip edeceğinizi seçin</string>
+    <string name="clubs_alerts">Maçları için bildirimler</string>
+    <string name="clubs_alerts_detail">Başlama, goller ve maç sonucu</string>
+    <string name="clubs_alerts_on">Bildirimler açık</string>
+    <string name="clubs_none">Şu anda yüklenemiyor</string>
+    <string name="follow_club">%1$s takip et</string>
     <string name="scores_hide">Skorları gizle</string>
     <string name="scores_hide_hint">Spoiler yok: her maçta skoru ne zaman göreceğinizi siz seçersiniz</string>
     <string name="scores_show">Skoru göster</string>

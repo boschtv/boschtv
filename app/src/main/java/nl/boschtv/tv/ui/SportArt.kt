@@ -201,7 +201,7 @@ fun KindArt(kind: SportKind) {
     }
 }
 
-private fun signOf(kind: SportKind): Sym = when (kind) {
+internal fun signOf(kind: SportKind): Sym = when (kind) {
     SportKind.FOOTBALL -> Sym.SportFootball
     SportKind.MOTORSPORT -> Sym.SportMotor
     SportKind.TENNIS -> Sym.SportTennis

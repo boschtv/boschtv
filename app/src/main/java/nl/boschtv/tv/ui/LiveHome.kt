@@ -95,7 +95,7 @@ data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolea
 data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
 /** The way into the whole TV guide, or the full channel list: the page itself only shows a selection. */
 /** The way into the TV guide ([guide]), all channels, or ([search]) a search of live TV. */
-data class ShortcutTile(val guide: Boolean, val search: Boolean = false) : LiveItem { override val key get() = when { search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
+data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false) : LiveItem { override val key get() = when { clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
 /** [posters]: a row of films, shown as posters as on the film pages. */
 data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false)
 
@@ -300,12 +300,13 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         // Today's sport goes right under Continue watching, when there is any.
         sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
         // The whole guide and every channel, near the top: the rows only show a selection.
-        add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true))))
+        add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true), ShortcutTile(false, clubs = true))))
     } }
     val focused = remember { mutableStateOf<LiveItem?>(null) }
     var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
     // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
     var searching by remember { mutableStateOf(false) }
+    var clubsOpen by remember { mutableStateOf(false) }
     /** The line-ups and numbers of this match, over the page. */
     var statsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
     var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
@@ -449,7 +450,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     else -> watch(it.m.best.channel)
                 }
             }
-            is ShortcutTile -> if (it.search) searching = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
+            is ShortcutTile -> if (it.search) searching = true else if (it.clubs) clubsOpen = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
             is ProgrammeTile -> {
                 val ch = it.ch ?: return
                 when {
@@ -601,6 +602,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 // From the menu to the page: the page closes back to the tile, not to the menu.
                 onPage = { ch, a -> menuOf = null; actions = ch to a }, onVersions = { m -> menuOf = null; versionsOf = m }, onStats = { statsOf = it })
         }
+        if (clubsOpen) ClubsPanel { clubsOpen = false }
         statsOf?.let { m ->
             val back = remember { PanelBack() }
             PanelOver({ if (!back.back()) statsOf = null }) { MatchPanel(m, back) }
@@ -1023,8 +1025,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     is ShortcutTile -> {
                         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.tv.material3.Icon(when { item.search -> Sym.Search; item.guide -> Sym.Calendar; else -> Sym.List }.vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
-                            Text(Texts.get(when { item.search -> R.string.search; item.guide -> R.string.tv_guide; else -> R.string.all_channels }), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                            androidx.tv.material3.Icon(when { item.search -> Sym.Search; item.clubs -> Sym.Star; item.guide -> Sym.Calendar; else -> Sym.List }.vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
+                            Text(Texts.get(when { item.search -> R.string.search; item.clubs -> R.string.clubs; item.guide -> R.string.tv_guide; else -> R.string.all_channels }), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                         }
                     }
                     is MatchTile -> {
@@ -1055,6 +1057,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                 ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.channel.name } + "?")
                 else listOfNotNull(item.m.best.channel.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
             is ShortcutTile -> if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
+                else if (item.clubs) Texts.get(R.string.clubs) to Texts.get(R.string.clubs_line)
                 else Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -1164,6 +1167,7 @@ private fun LiveTileMenu(
     }
     val again = (item as? MatchTile)?.m?.again?.takeIf { item.m.over }
 
+    val follows by c.follows.mine.collectAsState()
     val hideScores by nl.boschtv.tv.data.sport.Scores.hide.collectAsState()
     val scoresShown by nl.boschtv.tv.data.sport.Scores.shown.collectAsState()
     val lines = buildList<Act> {
@@ -1173,10 +1177,13 @@ private fun LiveTileMenu(
             item is ChannelTile || onAir -> add(Act(Texts.get(R.string.watch), Sym.PlayArrow, run = go { onWatch(ch) }))
         }
         if (a != null && item !is MatchTile && ch.archive && (aired || onAir)) add(Act(Texts.get(R.string.watch_from_start), Sym.Replay, run = go { onReplay(ch, a.start) }))
-        alert?.let { (key, until, event) ->
+        alert?.takeIf { match == null || !c.alerts.followed(match.event, follows) }?.let { (key, until, event) ->
             val name = listOfNotNull(event?.title ?: a?.title, ch.name, (event?.start ?: a?.start)?.let(::hm)).joinToString(" · ")
             add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { c.alerts.toggle(key, until, event, name) }))
         }
+        // Its clubs: their matches first from now on. Alerts for all of them are a switch of their own, in the panel.
+        if (match != null) for ((key, t) in nl.boschtv.tv.data.sport.Follows.clubs(match.event))
+            add(Act(Texts.get(R.string.follow_club, t.shortName.ifBlank { t.name }), Sym.Star, follows.any { it.key == key }, bg { c.follows.toggle(key, t.name, t.logo) }))
         // The scores of all matches; with them hidden, the score of this one.
         if (match != null) {
             add(Act(Texts.get(R.string.scores_hide), Sym.VisibilityOff, hideScores, bg { c.prefs.setHideScores(!hideScores) }))

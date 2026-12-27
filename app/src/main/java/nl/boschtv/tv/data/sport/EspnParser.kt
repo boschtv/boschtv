@@ -219,6 +219,11 @@ object EspnParser {
         return LineUp(formation, Formation.rows(formation, eleven), all.filter { !it.bool("starter") }.mapNotNull { player(it) }, side.obj("uniform")?.str("color") ?: side.obj("team")?.str("color"))
     }
 
+    /** Every club of a competition, by name. */
+    fun teams(root: JsonObj): List<Team> =
+        root.list("sports").firstOrNull().asObj()?.list("leagues")?.firstOrNull().asObj()?.list("teams").orEmpty()
+            .mapNotNull { it.asObj()?.let { t -> team(t, EventState.PRE, Sport.SOCCER) } }.filter { it.id.isNotBlank() }.sortedBy { it.name }
+
     /** A league table (the first group when the competition has several). */
     fun table(root: JsonObj): List<TableRow> {
         val group = root.list("children").firstOrNull().asObj() ?: root

@@ -185,6 +185,10 @@ object Leagues {
         League("rugby.top14", "Top 14", "rugby/270559", SportKind.RUGBY),
     )
 
+    /** Where a club to follow is picked from. Cups have no list of their own: their clubs are in these. */
+    val toFollow: List<League> = listOf(f1) + soccer.filter { it.code in setOf("ned.1", "ned.2", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.nations") } +
+        other.filter { it.code in setOf("nba", "nfl", "nhl", "rugby.sixnations", "rugby.prem", "rugby.top14") }
+
     val topFive = setOf("eng.1", "esp.1", "ger.1", "ita.1", "fra.1")
     val tournaments = setOf("fifa.world", "uefa.euro", "uefa.nations", "fifa.worldq.uefa", "uefa.euroq")
 }

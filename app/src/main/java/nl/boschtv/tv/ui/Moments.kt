@@ -115,6 +115,6 @@ fun MomentsPanel(
 }
 
 @Composable
-private fun Crest(logo: String?) {
+internal fun Crest(logo: String?) {
     if (logo != null) AsyncImage(logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(26.dp)) else Spacer(Modifier.size(26.dp))
 }
