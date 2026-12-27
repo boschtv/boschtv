@@ -36,15 +36,30 @@ describe('Espn', () => {
     const espn = new Espn(http)
     const first = await espn.events(new Date(NOW))
     expect(first.filter((it) => it.sport === Sport.SOCCER).length).toBe(9)
-    expect(urls.length).toBe(19)
+    expect(urls.length).toBe(30)
     expect(urls.filter((u) => u.indexOf('/racing/f1/scoreboard') >= 0)).toEqual(['https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard'])
     expect(urls[0]).toMatch(/\/soccer\/ned\.1\/scoreboard\?dates=\d{8}$/)
     await espn.events(new Date(NOW))
-    expect(urls.length).toBe(19)
+    expect(urls.length).toBe(30)
     // Live: the answer is a minute old at most. An empty answer has no live match: it is kept for half an hour.
     vi.setSystemTime(NOW + 61_000)
     await espn.events(new Date(NOW))
-    expect(urls.length).toBe(20)
+    expect(urls.length).toBe(31)
+  })
+
+  it('asksTheOtherSportsOnlyForToday, the American ones by the day it is there', async () => {
+    // 02:00 in the Netherlands on 27 December: still the evening of the 26th in New York.
+    vi.setSystemTime(Date.parse('2026-12-27T01:00:00Z'))
+    const { http, urls } = fakeHttp(() => ({}))
+    const espn = new Espn(http)
+    await espn.events()
+    expect(urls.filter((u) => u.indexOf('/basketball/nba/') >= 0)).toEqual(['https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261226'])
+    expect(urls.filter((u) => u.indexOf('/rugby/') >= 0).length).toBe(8)
+    expect(urls.filter((u) => u.indexOf('/rugby/180659/') >= 0)[0]).toMatch(/dates=20261227$/)
+    urls.length = 0
+    await espn.events(new Date(Date.parse('2026-12-25T12:00:00Z')))
+    expect(urls.length).toBe(19)
+    expect(urls.some((u) => u.indexOf('/nba/') >= 0 || u.indexOf('/rugby/') >= 0)).toBe(false)
   })
 
   it('aFailedRequestGivesTheLastAnswerOrNothing', async () => {

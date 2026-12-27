@@ -2,8 +2,9 @@ import { Country } from '../../core/Country'
 import { BE, BS, Regex, trim } from '../../core/Kt'
 import { distinct, distinctBy, sortedBy } from '../../kit/collections'
 import { substringBefore } from '../../kit/strings'
-import { F1Session, SessionKind, Sport, SportEvent, Team } from './Model'
+import { F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
 import { Names } from './Names'
+import { SportTile } from './SportTile'
 
 /**
  * One programme of the TV guide. [channelKey] identifies a merged channel (its HD / 4K copies are one);
@@ -78,6 +79,7 @@ class Programme {
   readonly text: string
   readonly words: Set<string>
   private about: boolean | null = null
+  private sport: SportKind | null | undefined = undefined
 
   constructor(readonly item: GuideItem) {
     this.text = ' ' + Names.fold([item.title, item.subtitle].filter((s): s is string => s !== null).join(' ')) + ' '
@@ -86,6 +88,12 @@ class Programme {
 
   has(phrase: string): boolean {
     return this.text.indexOf(' ' + phrase + ' ') >= 0
+  }
+
+  /** Which sport it says it is, if it does. */
+  get kind(): SportKind | null {
+    if (this.sport === undefined) this.sport = SportTile.kindOf(this.item.category === null ? [] : [this.item.category], this.item.title, this.item.subtitle)
+    return this.sport
   }
 
   get aboutTheMatch(): boolean {
@@ -134,7 +142,10 @@ function matchesProgramme(e: SportEvent, p: Programme): boolean {
   const away = e.away
   if (home === null || away === null) return false
   // A match takes two hours on air; anything much shorter is a news item or a summary.
-  return minutes >= 40 && p.aboutTheMatch && named(home, p) && named(away, p)
+  // Leagues share names ("Rangers", "Panthers"), so for the other sports the whole name has to be there,
+  // and a programme that says it is another sport is not it.
+  const strict = e.sport === Sport.OTHER
+  return minutes >= 40 && p.aboutTheMatch && (!strict || SportTile.fits(p.kind, e)) && named(home, p, strict) && named(away, p, strict)
 }
 
 function containsAll(words: Set<string>, parts: string[]): boolean {
@@ -145,9 +156,10 @@ function containsAll(words: Set<string>, parts: string[]): boolean {
  * Whether the programme names [team]: one of its names with all its words (club words like FC left out,
  * so "Arsenal FC" is Arsenal), or a word only that club has ("Dortmund" for Borussia Dortmund).
  */
-function named(team: Team, p: Programme): boolean {
+function named(team: Team, p: Programme, strict: boolean = false): boolean {
   const names = team.aliases.map((a) => Names.fold(a).split(' ').filter((it) => it.length > 0 && !Names.clubWords.has(it)))
   if (names.some((it) => it.length > 0 && containsAll(p.words, it))) return true
+  if (strict) return false
   return [team.name, team.shortName].map((it) => Names.fold(it).split(' ')).reduce((a, b) => a.concat(b), [] as string[])
     .some((it) => it.length >= 4 && !Names.clubWords.has(it) && !Names.commonWords.has(it) && p.words.has(it))
 }
@@ -221,7 +233,7 @@ export const MatchFinder = {
    */
   round(events: SportEvent[], guide: GuideItem[], found: Map<string, EventVersion[]>, language: string = 'nl', then: readonly string[] = ['en']): Map<string, EventVersion[]> {
     const out = new Map<string, EventVersion[]>()
-    const open = events.filter((it) => it.sport !== Sport.F1 && !found.has(it.id) && it.home !== null && it.away !== null)
+    const open = events.filter((it) => it.sport === Sport.SOCCER && !found.has(it.id) && it.home !== null && it.away !== null)
     if (open.length === 0) return out
     const programmes = guide.map((it) => new Programme(it))
     open.forEach((e) => {

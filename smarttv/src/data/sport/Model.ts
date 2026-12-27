@@ -14,6 +14,35 @@ export class Sport extends KEnum<SportName> {
   static readonly OTHER = new Sport('OTHER')
 }
 
+/** Which sport it is to look at: what a tile's own design goes by ([SportTile]). */
+export type SportKindName =
+  | 'FOOTBALL' | 'MOTORSPORT' | 'TENNIS' | 'DARTS' | 'SNOOKER' | 'CYCLING' | 'GOLF'
+  | 'BASKETBALL' | 'ICE_HOCKEY' | 'HOCKEY' | 'RUGBY' | 'AMERICAN_FOOTBALL' | 'FIGHTING' | 'WINTER' | 'ATHLETICS' | 'OTHER'
+
+export class SportKind extends KEnum<SportKindName> {
+  static readonly entries: SportKind[] = []
+  private constructor(name: SportKindName) {
+    super(name, SportKind.entries.length)
+    SportKind.entries.push(this)
+  }
+  static readonly FOOTBALL = new SportKind('FOOTBALL')
+  static readonly MOTORSPORT = new SportKind('MOTORSPORT')
+  static readonly TENNIS = new SportKind('TENNIS')
+  static readonly DARTS = new SportKind('DARTS')
+  static readonly SNOOKER = new SportKind('SNOOKER')
+  static readonly CYCLING = new SportKind('CYCLING')
+  static readonly GOLF = new SportKind('GOLF')
+  static readonly BASKETBALL = new SportKind('BASKETBALL')
+  static readonly ICE_HOCKEY = new SportKind('ICE_HOCKEY')
+  static readonly HOCKEY = new SportKind('HOCKEY')
+  static readonly RUGBY = new SportKind('RUGBY')
+  static readonly AMERICAN_FOOTBALL = new SportKind('AMERICAN_FOOTBALL')
+  static readonly FIGHTING = new SportKind('FIGHTING')
+  static readonly WINTER = new SportKind('WINTER')
+  static readonly ATHLETICS = new SportKind('ATHLETICS')
+  static readonly OTHER = new SportKind('OTHER')
+}
+
 export type EventStateName = 'PRE' | 'LIVE' | 'DONE'
 
 export class EventState extends KEnum<EventStateName> {
@@ -37,6 +66,9 @@ export class Team {
     readonly aliases: string[],
     readonly logo: string | null,
     readonly score: number | null,
+    /** The club's colours as ESPN has them ("e20520"), for its side of a tile; null where it has none. */
+    readonly color: string | null = null,
+    readonly alternateColor: string | null = null,
   ) {}
 }
 
@@ -164,13 +196,19 @@ export class SportEvent implements SportEventFields {
     )
   }
 
+  /** Two sides against each other, with a score: football and the other team sports. */
+  get teams(): boolean {
+    return this.home !== null && this.away !== null
+  }
+
   /** The break of a match: half time, or the match is over. */
   get atBreak(): boolean {
     return this.state === EventState.DONE || equalsIgnoreCase(this.clock, 'HT')
   }
 
-  /** In the second half (or at half time): the next break is full time. Read from ESPN's clock ("67'", "HT"). */
+  /** In the second half (or at half time): the next break is full time. Read from ESPN's clock ("67'", "HT"), which only football has. */
   get secondHalf(): boolean {
+    if (this.sport !== Sport.SOCCER) return false
     if (equalsIgnoreCase(this.clock, 'HT')) return true
     const m = digits.find(this.clock)
     const n = (m === null ? null : toIntOrNull(m.value)) ?? 0
@@ -253,9 +291,15 @@ export class F1Standings {
   constructor(readonly drivers: Standing[], readonly constructors: Standing[]) {}
 }
 
-/** A competition worth showing to a Dutch viewer. */
+/** A competition worth showing to a Dutch viewer. [path] is where ESPN keeps it ("rugby/180659"), for the sports that are not football. */
 export class League {
-  constructor(readonly code: string, readonly name: string) {}
+  constructor(
+    readonly code: string,
+    readonly name: string,
+    readonly path: string = '',
+    readonly kind: SportKind = SportKind.FOOTBALL,
+    readonly minutes: number = 120,
+  ) {}
 }
 
 export const Leagues = {
@@ -281,7 +325,22 @@ export const Leagues = {
     new League('fifa.friendly', 'Friendly'),
   ] as League[],
 
-  f1: new League('f1', 'Formula 1'),
+  f1: new League('f1', 'Formula 1', '', SportKind.MOTORSPORT),
+
+  /** The other team sports ESPN has with crests, colours and scores. [League.minutes] is about how long one takes on air. */
+  other: [
+    new League('nba', 'NBA', 'basketball/nba', SportKind.BASKETBALL, 150),
+    new League('nfl', 'NFL', 'football/nfl', SportKind.AMERICAN_FOOTBALL, 200),
+    new League('nhl', 'NHL', 'hockey/nhl', SportKind.ICE_HOCKEY, 160),
+    new League('rugby.sixnations', 'Six Nations', 'rugby/180659', SportKind.RUGBY),
+    new League('rugby.worldcup', 'Rugby World Cup', 'rugby/164205', SportKind.RUGBY),
+    new League('rugby.championship', 'The Rugby Championship', 'rugby/244293', SportKind.RUGBY),
+    new League('rugby.test', 'Rugby Test Match', 'rugby/289234', SportKind.RUGBY),
+    new League('rugby.champions', 'Rugby Champions Cup', 'rugby/271937', SportKind.RUGBY),
+    new League('rugby.urc', 'United Rugby Championship', 'rugby/270557', SportKind.RUGBY),
+    new League('rugby.prem', 'Prem Rugby', 'rugby/267979', SportKind.RUGBY),
+    new League('rugby.top14', 'Top 14', 'rugby/270559', SportKind.RUGBY),
+  ] as League[],
 
   topFive: new Set(['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1']),
   tournaments: new Set(['fifa.world', 'uefa.euro', 'uefa.nations', 'fifa.worldq.uefa', 'uefa.euroq']),
