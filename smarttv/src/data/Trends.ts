@@ -22,6 +22,7 @@ import type { AppDatabase } from './db/AppDatabase'
 import { KIND_MOVIE, type CollectionEntity, type EpisodeEntity, type TrendEntity } from './db/Entities'
 import type { Prefs } from './Prefs'
 import { Watching } from './Watching'
+import { FightNight } from './sport/FightNight'
 
 /** A film on TV with its picture, as LiveArt.Art in Kotlin. */
 export interface FilmArt {
@@ -699,7 +700,21 @@ export class Trends {
     const q = urlEncode(title)
     const list = await orNull(() => this.results(`search/movie?query=${q}&language=${locale}` + (year !== null ? `&year=${year}` : '')))
     if (list === null) return null
-    const o = firstOrNull(list, (x) => Titles.sameTitle(title, [x.str('title'), x.str('original_title')]))
+    return this.artOf(firstOrNull(list, (x) => Titles.sameTitle(title, [x.str('title'), x.str('original_title')])))
+  }
+
+  /** A fight night on TV, found on TMDB by the rules of [FightNight]: its official poster and picture. */
+  async fightOnTv(title: string, start: number): Promise<FilmArt | null> {
+    if (isBlank(this.token)) return null
+    const ask = FightNight.ask(title, start)
+    if (ask === null) return NO_ART
+    // The original titles: the rules read "vs" and the names, which a translation may change.
+    const list = await orNull(() => this.results(`search/movie?query=${urlEncode(ask.query)}&language=en-US` + (ask.year !== null ? `&year=${ask.year}` : '')))
+    if (list === null) return null
+    return this.artOf(list[FightNight.pick(title, start, list.map((x) => [x.str('title') ?? '', x.str('release_date')] as const))] ?? null)
+  }
+
+  private artOf(o: JsonObj | null): FilmArt {
     if (o === null) return NO_ART
     const poster = o.str('poster_path')
     const backdrop = o.str('backdrop_path')

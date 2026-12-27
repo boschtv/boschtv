@@ -29,7 +29,10 @@ class Espn(private val http: OkHttpClient) {
     /** One request per league: a few at a time is plenty and keeps ESPN friendly. */
     private val gate = Semaphore(4)
 
-    /** Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend. */
+    /**
+     * Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend.
+     * Today also those in [Leagues.other]: other days are only asked for repeats, which are football.
+     */
     suspend fun events(date: LocalDate = LocalDate.now()): List<SportEvent> = withContext(Dispatchers.IO) {
         val day = date.format(DateTimeFormatter.BASIC_ISO_DATE)
         coroutineScope {
@@ -40,7 +43,13 @@ class Espn(private val http: OkHttpClient) {
             // or next Grand Prix, which is what today wants.
             val f1Url = if (date == LocalDate.now()) "$SITE/racing/f1/scoreboard" else "$SITE/racing/f1/scoreboard?dates=$day"
             val f1 = async { cached(f1Url, ::eventsTtl) { EspnParser.f1(it) } }
-            (soccer + f1).awaitAll().flatMap { it.orEmpty() }
+            // American sports are listed under the day it is there: a night game that starts at 01:30 here is yesterday's.
+            val american = java.time.Instant.ofEpochMilli(System.currentTimeMillis() - 10 * HOUR).atOffset(java.time.ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("yyyyMMdd"))
+            val other = if (date != LocalDate.now()) emptyList() else Leagues.other.map { lg ->
+                val on = if (lg.kind == SportKind.RUGBY) day else american
+                async { cached("$SITE/${lg.path}/scoreboard?dates=$on", ::eventsTtl) { EspnParser.other(it, lg) } }
+            }
+            (soccer + f1 + other).awaitAll().flatMap { it.orEmpty() }
         }
     }
 

@@ -9,7 +9,7 @@ import { isBlank, lines, substringAfterLast, substringBeforeLast, toLongOrNull, 
 import type { LiveSport } from './LiveSport'
 import type { Prefs } from '../Prefs'
 import type { LiveChannel } from '../LiveChannels'
-import { Driver, EventState, Moment, MomentKind, SportEvent } from './Model'
+import { Driver, EventState, Moment, MomentKind, Sport, SportEvent } from './Model'
 import { hm } from '../../player/TimelineClock'
 
 const HOUR = 3_600_000
@@ -277,7 +277,10 @@ export class MatchAlerts {
     const out: MatchAlerts.Change[] = []
     const { Change } = MatchAlerts
     if (before.state === EventState.PRE && now.state !== EventState.PRE) out.push(Change.KickOff)
-    if (now.f1 === null) {
+    if (now.f1 === null && now.sport !== Sport.SOCCER) {
+      // A basket every half minute is no news: only that it began and how it ended.
+      if (before.state !== EventState.DONE && now.state === EventState.DONE) out.push(Change.FullTime)
+    } else if (now.f1 === null) {
       const seen = new Set(before.moments.map((it) => MatchAlerts.momentKey(it)))
       now.moments.filter((it) => !seen.has(MatchAlerts.momentKey(it))).forEach((m) => {
         if (m.kind === MomentKind.GOAL) out.push(new Change.Scored(m))

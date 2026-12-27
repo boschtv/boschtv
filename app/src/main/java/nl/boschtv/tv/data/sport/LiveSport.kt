@@ -1,5 +1,7 @@
 package nl.boschtv.tv.data.sport
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.core.GuideGenre
@@ -14,7 +16,7 @@ import nl.boschtv.tv.data.db.AppDatabase
  * versions, the viewer's own language first. What the Live TV page's sport row and the score in the
  * channel banner come from.
  */
-class LiveSport(private val espn: Espn, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs) {
+class LiveSport(private val espn: Espn, private val f1: F1Api, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs) {
     /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
     data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false)
     data class Match(val event: SportEvent, val versions: List<Version>) {
@@ -42,6 +44,18 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
         }
         cached = now to found
         found
+    }
+
+    /**
+     * Where the Formula 1 season stands: the sessions of this weekend, and the championship. Straight from the
+     * scoreboard, not from what a channel shows: Formula 1's own channels have no guide to find a session in.
+     */
+    suspend fun race(now: Long = System.currentTimeMillis()): RaceBoard = coroutineScope {
+        val weekend = async { runCatching { espn.events().filter { it.sport == Sport.F1 } }.getOrDefault(emptyList()) }
+        val standings = async { runCatching { espn.f1Standings() }.getOrNull() }
+        val last = async { runCatching { f1.lastRace() }.getOrNull() }
+        val season = async { runCatching { f1.season() }.getOrDefault(emptyList()) }
+        RaceBoard(weekend.await(), standings.await(), now, last.await(), season.await())
     }
 
     /** A match shown again after it was played: the guide says only "UEFA Europa League". */

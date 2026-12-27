@@ -276,7 +276,7 @@
 | The remote picks a channel row and a moment, not a block; Up/Down keeps the moment; Left/Right jump to the previous/next programme (or 30 min when none); the media skip keys jump a day; you can go back 2 days and ahead 4 days | Timeline.kt: TimelineUi.move/day | same |
 | Rows are 54 dp, 5 dp apart; the selected row starts 2 rows from the top; programmes under 15 min that follow each other join into one block | Timeline.kt: ROW_H, segments | same |
 | A thin coloured line under a block marks its kind: green sport, amber film, blue news, pink children, purple series/drama, teal documentary | Timeline.kt: genreColor | same |
-| A strip of days (yesterday-2 to today+4) under the grid lights the day in view | Timeline.kt: DayStrip | same |
+| A strip of days (yesterday-2 to today+4) under the grid lights the day in view and lets you pick one (hold OK) | Timeline.kt: DayStrip | same |
 | Each row's guide loads when the row first shows ("Loading guide", "No guide now", "No guide") | Timeline.kt: ChannelRow | same |
 
 ### Look and feel constants

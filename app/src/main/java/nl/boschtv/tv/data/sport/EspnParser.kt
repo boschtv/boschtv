@@ -12,7 +12,12 @@ object EspnParser {
     private const val MIN = 60_000L
 
     /** A soccer scoreboard: one event per match. Postponed and cancelled matches are left out. */
-    fun soccer(root: JsonObj, league: League? = null): List<SportEvent> {
+    fun soccer(root: JsonObj, league: League? = null): List<SportEvent> = matches(root, league, Sport.SOCCER, 120)
+
+    /** The scoreboard of another team sport ([Leagues.other]): the same, without goals and cards. */
+    fun other(root: JsonObj, league: League): List<SportEvent> = matches(root, league, Sport.OTHER, league.minutes)
+
+    private fun matches(root: JsonObj, league: League?, sport: Sport, minutes: Int): List<SportEvent> {
         val lg = root.list("leagues").firstOrNull().asObj()
         val code = league?.code ?: lg?.str("slug") ?: return emptyList()
         val name = league?.name ?: lg?.str("name") ?: code
@@ -26,12 +31,12 @@ object EspnParser {
             val away = sides.firstOrNull { it.str("homeAway") == "away" } ?: sides.getOrNull(1)
             SportEvent(
                 id = e.str("id") ?: return@mapNotNull null,
-                sport = Sport.SOCCER, league = code, leagueName = name,
-                start = start, end = start + 120 * MIN, state = state,
+                sport = sport, league = code, leagueName = name,
+                start = start, end = start + minutes * MIN, state = state,
                 clock = if (state == EventState.PRE) "" else status.obj("type")?.str("shortDetail").orEmpty(),
-                home = home?.let { team(it, state) } ?: return@mapNotNull null,
-                away = away?.let { team(it, state) } ?: return@mapNotNull null,
-                moments = details(c, home?.obj("team")?.str("id") ?: home?.str("id")),
+                home = home?.let { team(it, state, sport) } ?: return@mapNotNull null,
+                away = away?.let { team(it, state, sport) } ?: return@mapNotNull null,
+                moments = if (sport == Sport.SOCCER) details(c, home?.obj("team")?.str("id") ?: home?.str("id")) else emptyList(),
             )
         }
     }
@@ -60,18 +65,19 @@ object EspnParser {
             val state = state(c.obj("status")?.obj("type") ?: c.obj("status")) ?: return@mapNotNull null
             val start = time(c.str("date")) ?: return@mapNotNull null
             val status = c.obj("status")?.obj("type") ?: c.obj("status")
-            val top = if (state == EventState.PRE) emptyList() else c.list("competitors").mapNotNull { it.asObj() }
+            val order = if (state == EventState.PRE) emptyList() else c.list("competitors").mapNotNull { it.asObj() }
                 .mapNotNull { d ->
                     val a = d.obj("athlete") ?: return@mapNotNull null
                     Driver(d.int("order") ?: return@mapNotNull null, a.str("displayName") ?: return@mapNotNull null,
                         a.str("shortName") ?: a.str("displayName")!!, a.obj("flag")?.str("alt"))
-                }.sortedBy { it.position }.take(3)
+                }.sortedBy { it.position }
             SportEvent(
                 id = c.str("id") ?: return@mapNotNull null,
                 sport = Sport.F1, league = Leagues.f1.code, leagueName = Leagues.f1.name,
                 start = start, end = start + length(kind), state = state,
                 clock = if (state == EventState.PRE) "" else status?.str("shortDetail").orEmpty(),
-                f1 = F1Session(gp, kind, number, sessionName(kind, number), circuit?.str("fullName"), top),
+                f1 = F1Session(gp, kind, number, sessionName(kind, number), circuit?.str("fullName"), order,
+                    lap = c.obj("status")?.int("period")?.takeIf { state == EventState.LIVE && it > 0 && (kind == SessionKind.RACE || kind == SessionKind.SPRINT) }),
             )
         }
     }
@@ -150,7 +156,7 @@ object EspnParser {
     private fun stats(e: JsonObj): Map<String?, Int?> =
         e.list("stats").mapNotNull { it.asObj() }.associate { it.str("name") to (it.double("value")?.toInt() ?: it.int("displayValue")) }
 
-    private fun team(c: JsonObj, state: EventState): Team? {
+    private fun team(c: JsonObj, state: EventState, sport: Sport): Team? {
         val t = c.obj("team") ?: return null
         val name = t.str("displayName") ?: t.str("name") ?: return null
         return Team(
@@ -158,9 +164,11 @@ object EspnParser {
             name = name,
             shortName = t.str("shortDisplayName") ?: name,
             abbreviation = t.str("abbreviation").orEmpty(),
-            aliases = Names.aliases(name, t.str("shortDisplayName"), t.str("location"), t.str("name")),
+            // A city alone says which football club it is, not which American one: New York has teams in every league.
+            aliases = Names.aliases(name, t.str("shortDisplayName"), t.str("location").takeIf { sport == Sport.SOCCER }, t.str("name")),
             logo = t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"),
             score = if (state == EventState.PRE) null else c.int("score"),
+            color = t.str("color"), alternateColor = t.str("alternateColor"),
         )
     }
 

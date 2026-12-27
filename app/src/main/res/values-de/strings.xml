@@ -166,6 +166,9 @@
     <string name="no_guide_channel">Kein Programm für diesen Sender.</string>
     <string name="watch_from_start">Von vorn ansehen</string>
     <string name="guide_keys">OK ansehen  ·  OK halten: Favorit</string>
+    <string name="guide_days_hint">OK halten für einen anderen Tag oder eine andere Liste</string>
+    <string name="guide_days_keys">◀ ▶ Tag · ▼ Senderlisten · OK zurück zu den Sendern</string>
+    <string name="guide_lists_keys">◀ ▶ Liste · ▲ Tage · OK zurück zu den Sendern</string>
     <string name="tomorrow">Morgen </string>
     <string name="yesterday">Gestern </string>
     <string name="programme_time">%1$s%2$s – %3$s  ·  %4$s</string>
@@ -465,6 +468,35 @@
     <string name="shows_tonight">Sendungen heute Abend</string>
     <string name="entertainment_on_tv">Talkshows &amp; Unterhaltung</string>
     <string name="live_keys_match">OK Pause &amp; Spielstatistik · OK halten Einstellungen · ◀ Sender · ▶ Guide · ▲▼ zappen</string>
+    <string name="cameras">Kameras</string>
+    <string name="cameras_detail">Formel 1 · %1$d Fahrer</string>
+    <string name="camera_broadcast">Hauptübertragung</string>
+    <string name="camera_map">Streckenkarte</string>
+    <string name="camera_data">Live-Zeiten</string>
+    <string name="camera_onboards">Onboard-Mix</string>
+    <string name="camera_drivers">Fahrer</string>
+    <string name="cameras_note">Mit einem Fahrer mitfahren, den Kommentar wählen oder der Streckenkarte folgen</string>
+    <string name="live_keys_camera">▲▼ nächste Kamera · Zurück Hauptübertragung</string>
+    <string name="camera_off">Diese Kamera hat gerade kein Bild. Sie läuft während der Session.</string>
+    <string name="camera_feeds">Übertragung</string>
+    <string name="voice_international">International</string>
+    <string name="voice_none">Nur Motorensound</string>
+    <string name="race_lap">Runde %1$d</string>
+    <string name="race_done">Beendet</string>
+    <string name="race_standings">Stand</string>
+    <string name="race_order">Aktuelle Reihenfolge</string>
+    <string name="race_result">Ergebnis</string>
+    <string name="race_to_leader">Zum Führenden</string>
+    <string name="race_interval">Intervall</string>
+    <string name="championship">Weltmeisterschaft</string>
+    <string name="championship_drivers">Fahrerwertung</string>
+    <string name="championship_teams">Teamwertung</string>
+    <string name="race_weekend">Das Wochenende</string>
+    <string name="points_short">%1$d Pkt.</string>
+    <string name="race_fastest">Schnellste Runde</string>
+    <string name="race_climber">Meiste Plätze gewonnen</string>
+    <plurals name="n_wins"><item quantity="one">%d Sieg</item><item quantity="other">%d Siege</item></plurals>
+    <plurals name="n_laps_down"><item quantity="one">+%d Runde</item><item quantity="other">+%d Runden</item></plurals>
     <string name="match_moments">Nochmal ansehen</string>
     <string name="replay_badge">WIEDERHOLUNG</string>
     <string name="clip_back_live">Danach wieder live · Zurück: jetzt live</string>

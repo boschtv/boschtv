@@ -1,5 +1,6 @@
 import { t } from '../ui/Texts'
 import { Categories, CategoryInfo, ChannelGroup, ContentPrefs, Flags, Genre, ProviderProfile, Use } from '../core/Taxonomy'
+import { Cameras } from '../core/Cameras'
 import { ChannelCopies } from '../core/ChannelCopies'
 import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
 import { Country } from '../core/Country'
@@ -766,7 +767,7 @@ export class SyncManager {
       counts.set(country, (counts.get(country) ?? 0) + 1)
       const wanted = content.tvOf(country)
       if (wanted === null) return
-      if (wanted.sportOnly && SPORT_KINDS.indexOf(ChannelKinds.of(Titles.channel(raw), [group.label], [])) < 0) return
+      if (wanted.sportOnly && SPORT_KINDS.indexOf(ChannelKinds.of(Cameras.channelName(raw), [group.label], [])) < 0) return
       let groupsOf = byGroup.get(country)
       if (!groupsOf) byGroup.set(country, (groupsOf = new Map()))
       const list = groupsOf.get(catId)
@@ -797,7 +798,7 @@ export class SyncManager {
         const o = list[i] as JsonObj
         const id = o.long('stream_id')
         if (id === null) continue
-        const name = Titles.channel(o.str('name') ?? '')
+        const name = Cameras.channelName(o.str('name') ?? '')
         const archive = o.bool('tv_archive')
         const days = o.long('tv_archive_duration')
         channels.push(

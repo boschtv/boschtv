@@ -53,6 +53,10 @@ export interface SnapshotOptions extends StoreOptions {
   rowsPerChunk?: number
   /** How long after the last change the snapshot is saved. */
   saveDelayMs?: number
+  /** Tables that [SnapshotStore.load] leaves for [SnapshotStore.loadLater]: too big to wait for when the app starts. */
+  later?: readonly string[]
+  /** Called when these tables have been saved, before the next save starts. */
+  onSaved?(tables: ReadonlySet<string>): Promise<void>
 }
 
 const BUCKETS = 4096
@@ -85,6 +89,9 @@ export class SnapshotStore {
   /** Saving is behind: set when the disk is full or a write failed, until a save works again. */
   failing = false
 
+  /** Tables that were saved but not read back yet. Nothing may be written to them until [loadLater] is done. */
+  private left: TableLike[] = []
+
   constructor(
     private readonly idb: Idb,
     private readonly tables: readonly TableLike[],
@@ -114,6 +121,11 @@ export class SnapshotStore {
           for (const t of this.tables) {
             const m = saved.tables[t.name]
             if (!m) continue
+            // Rows from an older version go through the steps below, all tables together.
+            if (from === this.opts.schema && this.opts.later && this.opts.later.indexOf(t.name) >= 0) {
+              this.left.push(t)
+              continue
+            }
             const all: object[] = []
             for (let c = 0; c < m.chunks; c++) {
               const rec = await this.idb.get<ChunkRecord>('chunks', [t.name, m.gen, c])
@@ -157,8 +169,30 @@ export class SnapshotStore {
       this.report(e, 'reading the saved catalog')
       this.resetReason = 'the saved catalog could not be read'
       this.tables.forEach((t) => t.wipe())
+      this.left = []
       this.manifest = { schema: this.opts.schema, tables: {} }
     }
+  }
+
+  /** Reads the tables [load] left, a chunk at a time: the screen and the remote get their turn in between. Never throws. */
+  async loadLater(): Promise<void> {
+    const slice = new TimeSlicer()
+    for (const t of this.left) {
+      const m = this.manifest.tables[t.name]!
+      try {
+        for (let c = 0; c < m.chunks && !this.closed; c++) {
+          const rec = await this.idb.get<ChunkRecord>('chunks', [t.name, m.gen, c])
+          if (rec) t.restore(rec.rows)
+          if (slice.due()) await slice.rest()
+        }
+      } catch (e) {
+        if (this.closed) break
+        this.report(e, 'reading the saved ' + t.name)
+        t.wipe()
+        this.mark(t.name, null)
+      }
+    }
+    this.left = []
   }
 
   /** Starts watching the tables: from here on a change is saved a moment later. */
@@ -203,6 +237,7 @@ export class SnapshotStore {
   async close(): Promise<void> {
     await this.flush()
     this.closed = true
+    if (this.timer !== null) clearTimeout(this.timer)
     this.detach.forEach((d) => d())
     this.detach = []
   }
@@ -230,6 +265,7 @@ export class SnapshotStore {
       await this.idb.put('meta', { key: 'manifest', ...manifest })
       this.manifest = manifest
       this.failing = false
+      if (this.opts.onSaved) await this.opts.onSaved(new Set(Array.from(batch.keys())))
     } catch (e) {
       // Everything of this round goes back to be saved again.
       batch.forEach((d, name) => {
