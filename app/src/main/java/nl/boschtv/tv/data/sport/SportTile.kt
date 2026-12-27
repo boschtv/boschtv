@@ -36,6 +36,7 @@ object SportTile {
     fun kindOf(e: SportEvent): SportKind = when (e.sport) {
         Sport.SOCCER -> SportKind.FOOTBALL
         Sport.F1 -> SportKind.MOTORSPORT
+        Sport.TOURNAMENT -> e.tournament?.kind ?: SportKind.OTHER
         Sport.OTHER -> Leagues.other.firstOrNull { it.code == e.league }?.kind ?: SportKind.OTHER
     }
 

@@ -1,6 +1,6 @@
 package nl.boschtv.tv.data.sport
 
-enum class Sport { SOCCER, F1, OTHER }
+enum class Sport { SOCCER, F1, TOURNAMENT, OTHER }
 
 /** Which sport it is to look at: what a tile's own design goes by ([SportTile]). */
 enum class SportKind {
@@ -49,7 +49,7 @@ data class F1Session(
 /**
  * A match or an F1 session. [league] is ESPN's code ("ned.1", "uefa.champions", "f1"). [end] is an
  * estimate: ESPN only gives the start. [clock] is ESPN's own text ("61'", "HT", "FT"); empty before
- * the start. Soccer has [home] and [away], F1 has [f1].
+ * the start. Soccer has [home] and [away], F1 has [f1], a tournament has [tournament].
  */
 data class SportEvent(
     val id: String,
@@ -63,6 +63,8 @@ data class SportEvent(
     val home: Team? = null,
     val away: Team? = null,
     val f1: F1Session? = null,
+    /** A darts or tennis tournament or a fight night: [start] and [end] are then those of the session it is about now. */
+    val tournament: Tournament? = null,
     /** Goals and cards so far, from the scoreboard: the minute, not yet the clock time ([Moment.at] is null). */
     val moments: List<Moment> = emptyList(),
 ) {
@@ -77,7 +79,7 @@ data class SportEvent(
         (Regex("""\d+""").find(clock)?.value?.toIntOrNull() ?: 0).let { it > 45 && !clock.startsWith("45'") })
 
     val title: String
-        get() = f1?.let { "${it.grandPrix} · ${it.name}" } ?: "${home?.name.orEmpty()} - ${away?.name.orEmpty()}"
+        get() = f1?.let { "${it.grandPrix} · ${it.name}" } ?: tournament?.name ?: "${home?.name.orEmpty()} - ${away?.name.orEmpty()}"
 }
 
 /** Numbers for one side of a match; null where ESPN has none (yet). */

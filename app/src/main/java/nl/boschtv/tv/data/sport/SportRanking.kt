@@ -15,7 +15,8 @@ object SportRanking {
      * What is on now first, then what starts soon, then the rest of the day, then results of the last few
      * hours. Within each: Dutch clubs and the Eredivisie, the Champions League, the other European cups,
      * the big five leagues, the rest. An F1 race sits with the Dutch matches, qualifying and sprint with
-     * the Champions League, practice below the big five. Finished events older than three hours and
+     * the Champions League, practice below the big five. The World Darts Championship comes with the Champions League, its last days on top;
+     * a fight night with the European cups, tennis below the big five. Finished events older than three hours and
      * events more than a day away are left out.
      */
     fun rank(events: List<SportEvent>, now: Long = System.currentTimeMillis()): List<SportEvent> {
@@ -44,6 +45,15 @@ object SportRanking {
                 SessionKind.QUALIFYING, SessionKind.SPRINT -> 1
                 SessionKind.SPRINT_QUALIFYING -> 2
                 SessionKind.PRACTICE -> 4
+            }
+        }
+        e.tournament?.let { t ->
+            val bouts = t.sessions.firstOrNull { it.start == e.start }?.bouts.orEmpty()
+            val late = bouts.any { it.stage == Stage.QUARTER_FINAL || it.stage == Stage.SEMI_FINAL || it.stage == Stage.FINAL }
+            return when (t.kind) {
+                SportKind.DARTS -> if (late) 0 else 1
+                SportKind.FIGHTING -> 2
+                else -> if (late) 3 else 4
             }
         }
         return when {

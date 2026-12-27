@@ -14,6 +14,8 @@ data class GuideItem(
     val subtitle: String?,
     val description: String?,
     val category: String?,
+    /** Not from the guide but from the name of a pay-per-view channel ([EventChannels]). */
+    val eventChannel: Boolean = false,
 )
 
 /** A channel that shows the event: one of the "versions" of its tile. [language] is a code like "nl", "nl-BE", "en". */
@@ -65,12 +67,23 @@ object MatchFinder {
     fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
         if (events.isEmpty()) return emptyMap()
         val from = events.minOf { it.start } - 30 * MIN
-        val to = events.maxOf { it.start } + 20 * MIN
+        val to = events.maxOf { if (it.sport == Sport.TOURNAMENT) it.end else it.start } + 20 * MIN
         val near = guide.filter { it.stop > from && it.start <= to }.map(::Programme)
+        val tennis = events.mapNotNull { it.tournament?.takeIf { t -> t.kind == SportKind.TENNIS } }
         return events.associate { e ->
-            e.id to near.filter { matches(e, it) }
-                .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop) }
-                .distinctBy { it.channelKey }
+            // A guide that says no more than "Tennis" means the only tournament there is.
+            val alone = tennis.size == 1 || e.tournament?.kind != SportKind.TENNIS
+            e.id to near.filter { matches(e, it, alone) }
+                .groupBy { it.item.channelKey }.values.map { on ->
+                    val it = on.first()
+                    // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
+                    val (start, stop) = when {
+                        it.item.eventChannel -> e.start to e.end
+                        e.sport == Sport.TOURNAMENT -> on.minOf { p -> p.item.start } to on.maxOf { p -> p.item.stop }
+                        else -> it.item.start to it.item.stop
+                    }
+                    EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), start, stop)
+                }
                 .sortedBy { order(it.language, language, then) }
         }.filterValues { it.isNotEmpty() }
     }
@@ -181,10 +194,29 @@ object MatchFinder {
         }
     }
 
-    private fun matches(e: SportEvent, p: Programme): Boolean {
+    /** Other darts than the World Championship: the only one there is a schedule of ([DartsParser]). */
+    private val otherDarts = listOf("premier league", "matchplay", "grand slam", "players championship", "uk open", "european championship", "world cup",
+        "masters", "wdf", "lakeside", "world series", "grand prix", "seniors", "youth", "modus")
+
+    /**
+     * Whether the programme shows (a part of) this session: on for a good part of it, the same sport, and not
+     * naming another tournament. A session is hours long, so a channel may join halfway.
+     */
+    private fun isTournament(e: SportEvent, t: Tournament, p: Programme, alone: Boolean): Boolean {
+        if (minOf(p.item.stop, e.end) - maxOf(p.item.start, e.start) < 30 * MIN || p.item.start < e.start - 90 * MIN) return false
+        return when (t.kind) {
+            SportKind.DARTS -> p.kind == SportKind.DARTS && otherDarts.none(p::has)
+            SportKind.TENNIS -> p.kind == SportKind.TENNIS && (alone || t.words.any(p::has)) || t.words.first().let { ' ' in it && p.has(it) }
+            SportKind.FIGHTING -> FightNight.shows(t, p.item.title + " " + p.item.subtitle.orEmpty())
+            else -> false
+        }
+    }
+
+    private fun matches(e: SportEvent, p: Programme, alone: Boolean = true): Boolean {
         val item = p.item
-        if (!onTime(e, item)) return false
         val minutes = (item.stop - item.start) / MIN
+        e.tournament?.let { return minutes >= 40 && p.aboutTheMatch && isTournament(e, it, p, alone) }
+        if (!onTime(e, item)) return false
         return when (e.sport) {
             Sport.F1 -> minutes >= 30 && p.aboutTheMatch && isSession(e.f1 ?: return false, p)
             else -> {
