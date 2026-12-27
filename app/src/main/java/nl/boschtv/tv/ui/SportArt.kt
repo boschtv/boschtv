@@ -233,7 +233,9 @@ fun BoxScope.SportScore(m: LiveSport.Match, clock: Boolean, raised: Boolean) {
         e.state == EventState.PRE -> hm(e.start)
         else -> null
     }
-    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = if (raised) 17.dp else 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Two names fill the middle of a tournament's tile: above the bar the time goes in the corner, clear of them.
+    val corner = raised && e.tournament != null
+    Row(Modifier.align(if (corner) Alignment.BottomEnd else Alignment.BottomCenter).padding(bottom = if (raised) 17.dp else 7.dp, end = if (corner) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (said != null) Text(said, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold), color = Ink.Text, maxLines = 1)
         if (clock && e.state == EventState.LIVE && e.clock.isNotBlank()) Text(e.clock, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1)
         if (e.state == EventState.DONE) Text(Texts.get(R.string.match_done), style = MaterialTheme.typography.labelMedium, color = Ink.Soft, maxLines = 1)

@@ -341,7 +341,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     }
     val restore = remember { FocusRequester() }
     var restoreTo by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val overlay = actions != null || versionsOf != null || menuOf != null
+    val overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen
     // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
     val covering = overlay || searching
     LaunchedEffect(covering) {
