@@ -42,6 +42,12 @@ class RowSpreadTest {
         assertEquals(listOf("e", "a"), rows[3].keys())
     }
 
+    @Test fun rowsShownEarlyStayAsTheyAreWhenMoreCome() {
+        val all = listOf(row("top", "a", "b", "c"), row("new", "a", "d", "e"), row("genre", "d", "a", "f", "g"), row("year", "f", "b", "h"))
+        val whole = spreadOut(all, inView = 2)
+        for (n in 1..all.size) assertEquals(whole.take(n).map { it.keys() }, spreadOut(all.take(n), inView = 2).map { it.keys() })
+    }
+
     @Test fun filmSeriesKeepsItsOrderOfRelease() {
         val rows = spreadOut(listOf(row("action", "part1", "b"), row("col-10", "part1", "part2", "part3")), inView = 2)
         assertEquals(listOf("part1", "part2", "part3"), rows[1].keys())

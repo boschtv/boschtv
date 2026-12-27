@@ -63,6 +63,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -285,8 +286,17 @@ internal fun sportRow(items: List<LiveItem>, matches: List<LiveSport.Match>, cho
     items.filterIsInstance<ProgrammeTile>().filter { matchOn(matches, it.ch?.family, it.a.start, it.a.stop) == null }
         .sortedBy { if (chosen.isEmpty() || sportOf(it.a) in chosen) 0 else 1 }.take(30)
 
-/** Rows kept from the last time, so the page comes up at once when you come back to it. */
-private object LiveRowsCache { var rows: List<LiveRowData>? = null; var sport: List<LiveSport.Match> = emptyList(); var repeats: List<LiveSport.Repeat> = emptyList() }
+/** Rows kept from the last time, so the page comes up at once when you come back to it. [rows] are those of [profile]. */
+private object LiveRowsCache { @Volatile var rows: List<LiveRowData>? = null; @Volatile var profile: Long? = null; var sport: List<LiveSport.Match> = emptyList(); var repeats: List<LiveSport.Repeat> = emptyList() }
+
+/** Makes the rows before the page is opened the first time (see [WarmPages]). */
+internal suspend fun warmLiveTv(c: AppContainer) {
+    val profile = c.profiles.id()
+    if (LiveRowsCache.rows != null && LiveRowsCache.profile == profile) return
+    val mine = c.library.favoriteChannelIds().first()
+    val built = buildRows(c, c.live.snapshot().all.filter { ch -> ch.copies.any { it.id in mine } }.mapTo(HashSet()) { it.family })
+    if (built.isNotEmpty() && c.profiles.id() == profile) { LiveRowsCache.rows = built; LiveRowsCache.profile = profile }
+}
 
 /**
  * The Live TV page: like Home, with the channel playing in the big picture at the top and rows of
@@ -303,7 +313,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val catalogVersion by c.sync.version.collectAsState()
     val savedVersion by c.liveLibrary.version.collectAsState()
     val previews by c.prefs.previews.collectAsState(true to true)
-    var rows by remember { mutableStateOf(LiveRowsCache.rows) }
+    val profile = c.profiles.active.collectAsState().value?.id
+    var rows by remember { mutableStateOf(LiveRowsCache.rows?.takeIf { LiveRowsCache.profile == profile }) }
     var sport by remember { mutableStateOf(LiveRowsCache.sport) }
     var repeats by remember { mutableStateOf(LiveRowsCache.repeats) }
     // Made again only when the rows or today's sport change: new row objects would redraw every row.
@@ -383,12 +394,14 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     }
     LaunchedEffect(catalogVersion, savedVersion, s.favorites, artVersion, tick) {
         val was = rows == null
+        WarmPages.pause()   // this page first: the others wait for it
         // Nothing on screen yet: the channels first, the rest joins below and between them.
         val built = buildRows(c, s.favorites, if (!was) null else { early -> withContext(Dispatchers.Main) {
             if (early.isNotEmpty()) { rows = early; if (active) { delay(60); runCatching { first.requestFocus() } } }
         } })
         val waited = rows == null
-        rows = built; LiveRowsCache.rows = built
+        rows = built; LiveRowsCache.rows = built; LiveRowsCache.profile = profile
+        WarmPages.start(c, c.profiles.active.value?.kids == true)
         if (waited && active) { delay(60); runCatching { first.requestFocus() } }
         // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
         // And the official picture of a fight night the guide has none for.
@@ -562,7 +575,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         val railsHeight = maxHeight * 0.485f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
-                rows == null -> Unit
+                rows == null -> WaitingRows(wide = true)
                 list.isEmpty() -> Text(stringResource(R.string.no_channels), style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
                     LazyColumn(

@@ -232,12 +232,13 @@
 | Feature | Where | Port |
 | --- | --- | --- |
 | Hold OK or Menu opens the settings: a floating glass panel at the right, 360 dp wide, sliding in from the right | LiveActivity SettingsPanel; floatingPanel | same |
-| Main page lines (each shows its current value): Version (only with more than one copy), Sound, Subtitles, Picture size, Sleep timer, Favorite channel (switch), Alerts for this match (switch; only for an unfinished match on the channel), Show and stream info, Notifications | SettingsPanel MAIN | same |
+| Main page lines (each shows its current value): Channel (only when the match, race or tournament is on more channels), Version (only with more than one copy), Sound, Subtitles, Picture size, Sleep timer, Favorite channel (switch), Alerts for this match (switch; only for an unfinished match on the channel), Show and stream info, Notifications | SettingsPanel MAIN | same |
 | Header shows the channel and what is on | PanelHeader(about) | same |
 | First line takes focus 80 ms after a page opens | SettingsPanel | same |
 | Back inside a sub-page returns to the main page; Back on the main page closes the panel | LiveActivity: panel BACK | same |
 | Version page: lists each copy with its label (e.g. 4K, Full HD), channel name when different and "best for this screen" on the first; picking one closes the panel, plays it now and remembers it | SettingsPage.VERSION | same |
 | Sound page: lists the tracks with the codec and layout; picking one closes the panel; "Nothing to choose on this channel" when none | SettingsPage.SOUND | player: audio track switching |
+| Channel page: the other channels with the same match, race or tournament, each with its language; picking one closes the panel and switches to it. The same channels are listed on the Sound page, under the tracks of this channel | SettingsPage.CHANNEL | same |
 | Subtitles page: Off plus the tracks; "No subtitles to switch on..." line when the stream has none (OK returns to main) | SettingsPage.SUBTITLES | player: text track switching |
 | Picture size page: Original ("As the channel sends it"), 16:9, 4:3 ("Black bars left and right"), Stretch ("Fills the screen, distorts"), Zoom ("Fills the screen, crops the edges"); stays open so you can compare | SettingsPage.SIZE | same |
 | Picture size: 16:9 and 4:3 fill a box of that ratio; Stretch fills; Zoom crops; Original fits | LiveActivity.Picture | player: object-fit contain/fill/cover |

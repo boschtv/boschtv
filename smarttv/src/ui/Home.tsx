@@ -49,6 +49,8 @@ import {
 import { POSTER_H, WIDE_H } from './components/Cards'
 import { SavedRowLists, warmRow } from './components/Rows'
 import css from './Home.module.css'
+import { WaitingRows } from './components/WaitingRows'
+import { WarmPages, pageName } from './WarmPages'
 
 /** The rows whose pictures are fetched before they come on screen, from the row the remote is on, nearest first. */
 const ROWS_AHEAD = [1, -1, 2, 3, -2, 4, 5, 6, 7, 8, 9, 10]
@@ -232,7 +234,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
   const catalogVersion = useFlow(c.sync.version)
   const libraryVersion = useFlow(c.library.version)
   const profileId = useFlow(c.profiles.active)?.id
-  const cacheName = 's' + c.subscription + '-p' + profileId + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+  const cacheName = pageName(c, profileId, kind, service, kids)
   const page = String(kind) + '/' + (service?.name ?? '')
   // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
   // remember(kind, service): everything below starts over for another page.
@@ -269,7 +271,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
   useLaunched(
     async (s) => {
       // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
-      const name = 's' + c.subscription + '-p' + (await s.guard(c.profiles.id())) + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+      const name = pageName(c, await s.guard(c.profiles.id()), kind, service, kids)
       let have = latest.current.rows
       if (have == null) {
         const stored = await s.guard(c.homeCache.load(name))
@@ -290,11 +292,17 @@ export const HomeScreen = memo(function HomeScreen(p: {
         }
       }
       const fromCache = !latest.current.fresh && have != null
-      const built = await s.guard(c.recommender.home(kind, service?.bit ?? 0, kids))
+      WarmPages.pause() // this page first: the others wait for it
+      // Nothing on screen yet: the rows from the top as they become ready, the rest joins below them.
+      const early = have != null ? null : (some: HomeRow[]) => {
+        if (s.active) setSt((o) => (o.page === page ? { ...o, rows: some } : o))
+      }
+      const built = await s.guard(c.recommender.home(kind, service?.bit ?? 0, kids, new Date(), early))
       const was = lastId[0]
       setSt((o) => (o.page === page ? { ...o, rows: built, fresh: true } : o))
       c.homeRows.set(name, built)
       await s.guard(c.homeCache.save(name, built))
+      WarmPages.start(c, kids)
       // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
       // the stored rows): onto the first tile of the fresh ones, so it is never lost.
       const gone = was != null && !holds(built, was)
@@ -406,7 +414,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     <div className={css.screen} data-testid="home">
       <FocusedHero focused={focused} fallback={fallback} preview={active} showService={service == null} compact={deep} textShown={active} tintOut={pageTint} />
       <div ref={railsBox} className={css.rails + (deep ? ' ' + css.deep : '')} data-testid="home-rails">
-        {list == null ? null : list.length === 0 ? (
+        {list == null ? (c.homeRows.size > 0 ? <WaitingRows wide={false} /> : null) : list.length === 0 ? (
           <div className={'text-titleLarge ' + css.nothing}>{t('nothing_yet')}</div>
         ) : (
           <WithPivot pivot={ROW_TITLE_H + ROW_PAD_TOP}>
@@ -428,7 +436,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
         )}
       </div>
       {/* The logo only while the very first rows of this session are being made; a page switched to later
-          shows its own rows at once (above), or simply comes in when they are ready. */}
+          shows its own rows at once (above), or their places until they are ready. */}
       {list == null && c.homeRows.size === 0 ? <Splash className={css.splashAt} /> : null}
     </div>
   )

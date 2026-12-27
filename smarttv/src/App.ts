@@ -216,6 +216,8 @@ export class AppContainer {
     const next = await this.prefs.logout()
     await orNull(() => this.db.clearAllTables())
     this.catalog.files.clear()
+    this.homeRows.clear()
+    await this.homeCache.forget(this.subscription)
     this.catalog.invalidate()
     this.live.invalidate()
     this.sync.version.value++
@@ -227,6 +229,7 @@ export class AppContainer {
   async forget(id: number): Promise<void> {
     if (id === this.subscription) return
     await this.prefs.removeSubscription(id)
+    await this.homeCache.forget(id)
     await orNull(() => AppDatabase.deleteDatabase(id))
     new FileInfos(defaultStorage(), id).clear()
   }

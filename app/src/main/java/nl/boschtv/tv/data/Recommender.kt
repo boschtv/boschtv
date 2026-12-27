@@ -35,6 +35,9 @@ const val CALENDAR_ROW = "calendar"
 /** About this many tiles of a row are on screen before you scroll it. */
 const val ROW_IN_VIEW = 7
 
+/** After the first few, a page that is still being made gets its rows this many at a time. */
+private const val EARLY_ROWS = 4
+
 /**
  * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
  * row. It stays in every row it belongs to, but a title already in view in an earlier row moves back past
@@ -146,8 +149,12 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         Genre.WESTERN to .05f, Genre.SPORT to .05f,
     )
 
-    /** @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only. */
-    suspend fun home(kind: Int?, service: Long, kids: Boolean = false, now: LocalDateTime = LocalDateTime.now()): List<HomeRow> =
+    /**
+     * @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only.
+     * @param early gets the rows from the top as they become ready, for a page with nothing on it yet: with a large
+     * catalogue all of them take a TV seconds. Each time the same rows as before with more below them.
+     */
+    suspend fun home(kind: Int?, service: Long, kids: Boolean = false, now: LocalDateTime = LocalDateTime.now(), early: (suspend (List<HomeRow>) -> Unit)? = null): List<HomeRow> =
         withContext(Dispatchers.Default) {
             val taste = library.taste()
             val x = Ctx(taste, near(taste), daypart(now), now)
@@ -157,6 +164,13 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             val hub = service != 0L || kids
             val svcName = Service.of(service).firstOrNull()?.label
             val rows = ArrayList<HomeRow>()
+            var given = 0
+            // The first row at once, what fills the screen under it, then a few at a time: every time costs a redraw.
+            suspend fun show() {
+                if (early == null || rows.size - given < (if (given < 3) 1 else EARLY_ROWS)) return
+                given = rows.size
+                early(spreadOut(rows.distinctBy { it.id }))
+            }
             // Category rows (new, in cinemas, popular, genres) show everything they hold, also what you
             // already saw; only the recommendation rows ("For you", "Because you watched", "More like
             // this") leave that out.
@@ -166,6 +180,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 val cards = (if (personal) rank(pool, x) else pool)
                     .filter { it.key !in taste.disliked }.take(q.limit)
                 if (cards.size >= min) rows += HomeRow(id, title, cards, style, more = q.copy(limit = 60))
+                show()
             }
 
             // Inside a streaming service: only what you were watching from that service.
@@ -175,6 +190,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 if (!hub && kind != KIND_MOVIE) episodes()?.let { rows += it }
             }
 
+            show()
             // ---- what is hot right now (TMDB), matched against what this line actually has
             val trending = trends.keys("trend")
             hot = trending.withIndex().associate { (i, k) -> k to i }
@@ -196,7 +212,9 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 }
             }
 
+            show()
             recommended(x, base)?.let { rows += it }
+            show()
 
             // "Because you watched …": the title liked most lately always, two more that change from day to
             // day among the other favourites, so these rows are not the same three for weeks.
@@ -211,6 +229,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             }
             // The first one right under the recommendations; the others further down, between the general rows.
             because.firstOrNull()?.let { rows += it }
+            show()
 
             // Film series you are in the middle of. Not inside a streaming service or the kids tab: a
             // series is rarely whole there.

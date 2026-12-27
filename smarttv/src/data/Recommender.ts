@@ -49,6 +49,9 @@ export const CALENDAR_ROW = 'calendar'
 /** About this many tiles of a row are on screen before you scroll it. */
 export const ROW_IN_VIEW = 7
 
+/** After the first few, a page that is still being made gets its rows this many at a time. */
+const EARLY_ROWS = 4
+
 /**
  * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
  * row. It stays in every row it belongs to, but a title already in view in an earlier row moves back past
@@ -220,7 +223,7 @@ export class Recommender {
   }
 
   /** @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only. */
-  async home(kind: number | null, service: number, kids: boolean = false, now: Date = new Date()): Promise<HomeRow[]> {
+  async home(kind: number | null, service: number, kids: boolean = false, now: Date = new Date(), early: ((rows: HomeRow[]) => Promise<void> | void) | null = null): Promise<HomeRow[]> {
     const catalog = this.catalog
     const library = this.library
     const trends = this.trends
@@ -233,6 +236,15 @@ export class Recommender {
     const svcName = Service.of(service)[0]?.label ?? null
     const rows: HomeRow[] = []
     const slicer = new TimeSlicer()
+    let given = 0
+    // The first row at once, what fills the screen under it, then a few at a time: every time costs a redraw.
+    const show = async (): Promise<void> => {
+      if (early === null || rows.length - given < (given < 3 ? 1 : EARLY_ROWS)) return
+      given = rows.length
+      await early(spreadOut(distinctBy(rows, (r) => r.id)))
+      // The screen draws them before the next ones are worked out.
+      await slicer.rest()
+    }
     // Category rows (new, in cinemas, popular, genres) show everything they hold, also what you
     // already saw; only the recommendation rows ("For you", "Because you watched", "More like
     // this") leave that out.
@@ -242,6 +254,7 @@ export class Recommender {
       const pool = await catalog.cards(personal ? q.copy({ limit: q.limit * 3 }) : q)
       const cards = (personal ? this.rank(pool, x) : pool).filter((c) => !taste.disliked.has(c.key)).slice(0, q.limit)
       if (cards.length >= min) rows.push(new HomeRow(id, title, cards, style, [], q.copy({ limit: 60 })))
+      await show()
     }
 
     // Inside a streaming service: only what you were watching from that service.
@@ -254,6 +267,7 @@ export class Recommender {
       }
     }
 
+    await show()
     // ---- what is hot right now (TMDB), matched against what this line actually has
     const trending = await trends.keys('trend')
     this.hot = new Map(trending.map((k, i) => [k, i] as [string, number]))
@@ -286,8 +300,10 @@ export class Recommender {
       }
     }
 
+    await show()
     const foryou = await this.recommended(x, base)
     if (foryou !== null) rows.push(foryou)
+    await show()
 
     // "Because you watched …": the title liked most lately always, two more that change from day to
     // day among the other favourites, so these rows are not the same three for weeks.
@@ -304,6 +320,7 @@ export class Recommender {
     }
     // The first one right under the recommendations; the others further down, between the general rows.
     if (because.length > 0) rows.push(because[0])
+    await show()
 
     // Film series you are in the middle of. Not inside a streaming service or the kids tab: a
     // series is rarely whole there.

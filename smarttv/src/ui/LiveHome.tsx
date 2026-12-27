@@ -5,6 +5,8 @@
  */
 import { createContext, memo, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AppContainer } from '../App'
+import { WaitingRows } from './components/WaitingRows'
+import { WarmPages } from './WarmPages'
 import { ChannelReach } from '../core/ChannelReach'
 import { GuideGenre } from '../core/GuideGenre'
 import { maskOr } from '../core/Kt'
@@ -380,7 +382,20 @@ export function rowRank(id: string): number {
 }
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. */
-const LiveRowsCache: { rows: LiveRowData[] | null; sport: LiveSport.Match[]; repeats: LiveSport.Repeat[] } = { rows: null, sport: [], repeats: [] }
+const LiveRowsCache: { rows: LiveRowData[] | null; profile: number | null; sport: LiveSport.Match[]; repeats: LiveSport.Repeat[] } = { rows: null, profile: null, sport: [], repeats: [] }
+
+/** Makes the rows before the page is opened the first time (see [WarmPages]). */
+export async function warmLiveTv(c: AppContainer): Promise<void> {
+  const profile = await c.profiles.id()
+  if (LiveRowsCache.rows != null && LiveRowsCache.profile === profile) return
+  const mine = c.library.favoriteChannelIds().value
+  const favorites = new Set((await c.live.snapshot()).all.filter((ch) => ch.copies.some((it) => mine.has(it.id))).map((it) => it.family))
+  const built = await buildRows(c, favorites)
+  if (built.length > 0 && (await c.profiles.id()) === profile) {
+    LiveRowsCache.rows = built
+    LiveRowsCache.profile = profile
+  }
+}
 
 /** A tile the remote was on: its row, its key, its place in the row; [byRemote]: moved there with the remote. */
 class Spot {
@@ -409,7 +424,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   // not built again for it.
   const favorites = useFlow(s.favorites)
   const current = useFlow(s.current)
-  const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.rows)
+  const profile = useFlow(c.profiles.active)?.id ?? null
+  const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.profile === profile ? LiveRowsCache.rows : null)
   const [sport, setSport] = useState<LiveSport.Match[]>(LiveRowsCache.sport)
   const [repeats, setRepeats] = useState<LiveSport.Repeat[]>(LiveRowsCache.repeats)
   // Made again only when the rows or today's sport change: new row objects would redraw every row.
@@ -534,7 +550,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const activeRef = useLatest(active)
   useLaunched(
     async (sc) => {
-      let waiting = LiveRowsCache.rows == null && rows == null
+      let waiting = rows == null
+      WarmPages.pause() // this page first: the others wait for it
       const show = async (list: LiveRowData[]) => {
         setRows(list)
         if (!waiting) return
@@ -550,6 +567,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       }
       const built = await sc.guard(buildRows(c, favorites, waiting ? early : null))
       LiveRowsCache.rows = built
+      LiveRowsCache.profile = profile
+      WarmPages.start(c, c.profiles.active.value?.kids === true)
       await sc.guard(show(built))
       // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
       const films: Airing[] = []
@@ -852,7 +871,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
         <LocalRepeats.Provider value={repeats}>
           <LiveHero focused={focused} fallback={rows?.[0]?.items[0] ?? null} playing={playing} compact={deep} bind={bind} />
           <div className={css.rails + (deep ? ' ' + css.deep : '')} data-testid="live-rails">
-            {rows == null ? null : list.length === 0 ? (
+            {rows == null ? <WaitingRows wide /> : list.length === 0 ? (
               <div className={'text-titleLarge ' + css.nothing}>{t('no_channels')}</div>
             ) : (
               <WithPivot pivot={ROW_TITLE_H + ROW_PAD_TOP}>

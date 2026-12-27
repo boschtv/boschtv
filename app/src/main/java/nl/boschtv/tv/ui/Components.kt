@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,12 +35,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -903,6 +906,29 @@ fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(service.label, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(8.dp))
             if (logo != null) AsyncImage(logo, service.label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/**
+ * The places of the first rows while they are being made: names and tiles in a quiet grey, so a page that takes a
+ * moment reads as on its way and not as empty. Not at once: a page that is there within a blink shows its rows only.
+ */
+@Composable
+fun WaitingRows(wide: Boolean) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(200); shown = true }
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "waiting")
+    val grey = Ink.Text.copy(alpha = 0.07f)
+    Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { this.alpha = alpha }) {
+        repeat(2) { row ->
+            Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.size(if (row == 0) 150.dp else 110.dp, 12.dp).clip(RoundedCornerShape(4.dp)).background(grey))
+            }
+            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(start = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp)) {
+                repeat(if (wide) 4 else 7) { Box(Modifier.size(if (wide) WIDE_W else POSTER_W, if (wide) WIDE_H else POSTER_H).clip(Shape).background(grey)) }
+            }
         }
     }
 }

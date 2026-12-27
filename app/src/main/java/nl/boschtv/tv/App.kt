@@ -110,6 +110,7 @@ class AppContainer(private val app: Application) {
         val next = prefs.logout()
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { db.clearAllTables() } }
         catalog.files.clear()
+        homeRows.clear(); homeCache.forget(subscription)
         catalog.invalidate(); live.invalidate()
         sync.version.value++
         runCatching { watchNext.publish() }
@@ -121,6 +122,7 @@ class AppContainer(private val app: Application) {
     suspend fun forget(id: Int) {
         if (id == subscription) return
         prefs.removeSubscription(id)
+        homeCache.forget(id)
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)); app.deleteSharedPreferences(nl.boschtv.tv.data.FileInfos.nameFor(id)) } }
     }
 

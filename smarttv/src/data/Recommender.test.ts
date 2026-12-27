@@ -198,6 +198,20 @@ describe('Recommender.home', () => {
     expect(rows.find((x) => x.id === 'new-movies')!.more!.limit).toBe(60)
   })
 
+  it('gives the rows from the top while it works, each time the same ones with more below', async () => {
+    const { catalog } = fakeCatalog([...films, ...series])
+    const trend = [...films.slice(0, 6), ...series.slice(0, 6)].map((c) => c.key)
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(trend), noCalendar, new Scope(), () => [])
+    const seen: HomeRow[][] = []
+    const rows = await r.home(null, 0, false, WEDNESDAY, (some) => void seen.push(some))
+    expect(seen.length).toBeGreaterThan(1)
+    expect(seen[0].length).toBeLessThan(rows.length)
+    for (const some of seen) {
+      expect(ids(some)).toEqual(ids(rows).slice(0, some.length))
+      some.forEach((row, i) => expect(row.cards.map((c) => c.key)).toEqual(rows[i].cards.map((c) => c.key)))
+    }
+  })
+
   it('only makes the rows of one kind on the Films and Series pages', async () => {
     const { catalog } = fakeCatalog([...films, ...series])
     const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), noCalendar, new Scope(), () => [])

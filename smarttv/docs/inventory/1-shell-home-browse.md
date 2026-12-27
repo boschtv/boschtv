@@ -115,6 +115,8 @@
 | Home, Movies and Series are one screen with a kind filter (all / movies / series), optional service scope and kids mode | Home.kt: HomeScreen | same |
 | Rows are shown in the lower 48.5% of the screen over the hero; when the bar is hidden (deep) the rows take 58.5% (animated 250 ms) | Home.kt: HomeScreen (share) | same |
 | A page seen earlier comes up at once with its stored rows and is then replaced by fresh rows when built; no logo screen | Home.kt: HomeScreen (homeRows, homeCache) | storage |
+| A page never seen shows its first row as soon as it is ready, the others join below; until then two rows of quiet grey tiles (after 200 ms) | Recommender.home (early), WaitingRows | same |
+| Films, Series and every streaming service are made in the background once the page in front has its rows, one at a time, not while something plays; kept 20 hours | WarmPages | waits for the remote too |
 | The first-ever load of the session shows a splash: the logo springs in (scale 0.6 to 1) and "boschtv" fades and slides in from the left | Home.kt: Splash | same |
 | An empty result shows "Nothing here yet" text (nothing_yet) | Home.kt: HomeScreen | same |
 | Rows are rebuilt when the catalog or the library (history, My List, thumbs) changes | Home.kt: HomeScreen (catalogVersion, libraryVersion) | same |
@@ -308,7 +310,7 @@
 | Feature | Where | Port |
 | --- | --- | --- |
 | Very first start with no catalog: a catalog-progress screen replaces the app until titles exist | MainActivity.kt: Root (CatalogProgress) | same |
-| Home before the first rows exist in the session: centred logo splash; a page switched to later shows its rows at once or simply appears when ready | Home.kt: Splash | same |
+| Home before the first rows exist in the session: centred logo splash; a page switched to later shows its rows at once, or grey tiles in their places until the first are ready | Home.kt: Splash | same |
 | Home with no titles: "Nothing found yet. Update the catalog in Settings." | Home.kt, strings.xml: nothing_yet | same |
 | A row with too few titles is left out entirely, not shown empty | Recommender.kt: add(min) | same |
 | A tile still waiting for its picture shows a dark tile with the title; a missing wide picture falls back to the poster | Components.kt: Art, KeyArt | same |

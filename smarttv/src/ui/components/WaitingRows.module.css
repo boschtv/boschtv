@@ -1,0 +1,35 @@
+/* ui/Components.kt, WaitingRows: comes in after 200 ms, over 300 ms. */
+.waiting {
+  opacity: 0;
+  animation: waitingIn 300ms cubic-bezier(0.4, 0, 0.2, 1) 200ms forwards;
+}
+
+@keyframes waitingIn {
+  to {
+    opacity: 1;
+  }
+}
+
+.title {
+  padding-left: 48dp;
+  display: flex;
+  align-items: center;
+}
+
+/* Ink.Text at 7 %. */
+.name {
+  height: 12dp;
+  border-radius: 4dp;
+  background: rgba(242, 245, 252, 0.07);
+}
+
+.row {
+  display: flex;
+  padding: 8dp 0 10dp 48dp;
+}
+
+.tile {
+  flex-shrink: 0;
+  border-radius: 14dp;
+  background: rgba(242, 245, 252, 0.07);
+}
