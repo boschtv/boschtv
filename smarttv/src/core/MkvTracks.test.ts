@@ -27,6 +27,13 @@ describe('mkvTracks', () => {
   it('takes the newer way to write a language first', () => {
     expect(mkvTracks(file(el(0xae, el(0x83, [17]), el(0x22b59c, s('por')), el(0x22b59d, s('pt-BR')))))![0]!.language).toBe('pt-BR')
   })
+  it('reads how many frames a second the picture has', () => {
+    // 41 708 333 billionths of a second each: 23.976. A sound's frames are not the picture's.
+    const frame = el(0x23e383, [0x02, 0x7c, 0x6a, 0x6d])
+    const all = mkvTracks(file(el(0xae, el(0x83, [1]), frame), el(0xae, el(0x83, [2]), frame)))!
+    expect(all[0]!.fps).toBeCloseTo(23.976, 2)
+    expect(all[1]!.fps).toBeUndefined()
+  })
   it('does not guess from half a list, or from another kind of file', () => {
     const whole = file(track(1, null), track(2, 'eng'), track(17, 'dut'))
     expect(mkvTracks(whole.slice(0, whole.length - 20))).toBeNull()

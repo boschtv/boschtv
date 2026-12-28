@@ -10,7 +10,7 @@ import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Ent
 import { activities } from '../kit/activity'
 import { distinct } from '../kit/collections'
 import { platform } from '../platform'
-import { downloads } from '../platform/downloads'
+import { downloads, type DownloadInfo, type DownloadSubs } from '../platform/downloads'
 import { Playback } from '../player/Playback'
 import { copiesOf, languageName } from '../player/PlayerActivity'
 
@@ -20,6 +20,8 @@ interface Peek {
   /** Null: this kind of file does not say. */
   readonly sounds: readonly string[] | null
   readonly texts: readonly string[] | null
+  /** The picture's frames a second. */
+  readonly fps: number | null
 }
 
 /** One of the files of a film or episode, to choose from. */
@@ -69,7 +71,7 @@ async function peek(address: string, ends?: AbortSignal): Promise<Peek | null> {
     const languages = (type: 'audio' | 'text') =>
       tracks === null ? null : distinct(tracks.filter((x) => x.type === type && !x.forced).map((x) => SubtitleCheck.norm(x.language)).filter((x): x is string => x !== null))
     const size = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '')
-    const it: Peek = { bytes: size ? Number(size[1]) : 0, sounds: languages('audio'), texts: languages('text') }
+    const it: Peek = { bytes: size ? Number(size[1]) : 0, sounds: languages('audio'), texts: languages('text'), fps: tracks?.find((x) => x.type === 'video')?.fps ?? null }
     peeked.set(address, it)
     return it
   } catch (_e) {
@@ -106,6 +108,7 @@ export async function fileChoices(c: AppContainer, x: TitleEntity, e: EpisodeEnt
       about: !told,
       sounds: had?.sounds ?? (sounds.length > 0 ? sounds : null),
       texts: had?.texts ?? (texts.length > 0 ? texts : null),
+      fps: had?.fps ?? null,
       read: had !== undefined,
     }
   }
@@ -157,17 +160,48 @@ export function inOrder(list: readonly string[], languages: readonly string[]): 
   return all.slice(0, 3).map(languageName).join(', ') + (all.length > 3 ? ' +' + (all.length - 3) : '')
 }
 
+/** What to ask OpenSubtitles for. */
+function asked(x: Pick<DownloadInfo, 'titleKey' | 'name' | 'season' | 'number' | 'episodeId'>, subs: Pick<DownloadSubs, 'contentKey' | 'language' | 'year'>): SubtitleWanted {
+  const m = /^[ms]:t(\d+)/.exec(x.titleKey)
+  const it = { contentKey: subs.contentKey, tmdbId: m ? m[1]! : null, name: x.name, year: subs.year, language: subs.language }
+  return x.episodeId === null ? SubtitleWanted({ ...it, episode: false }) : SubtitleWanted({ ...it, episode: true, season: x.season, number: x.number })
+}
+
+/** What subtitles of a film or episode are kept under: the player's own way (PlayerActivity.wanted). */
+export const contentKey = (x: TitleEntity, e: EpisodeEntity | null): string => (e === null ? x.key : `${e.titleKey}:${e.season}:${e.number}`)
+
+/** Whether OpenSubtitles has any in [language] that are good enough to take. Asking is free. */
+export async function offered(c: AppContainer, x: TitleEntity, e: EpisodeEntity | null, language: string): Promise<boolean> {
+  const w = asked({ titleKey: x.key, name: x.name, season: e?.season ?? 0, number: e?.number ?? 0, episodeId: e?.id ?? null }, { contentKey: contentKey(x, e), language, year: x.year })
+  return (await c.onlineSubs.saved(w.contentKey, language)) !== null || SubtitlePick.best(await c.onlineSubs.search(w), null, null) !== null
+}
+
+let filling = false
+let more = false
+
 /**
- * Gets subtitles for what is kept, where the player looks for them (also without internet). False: no use asking for
- * the next one, today's are used up.
+ * Gets the subtitles that go with what is kept, where the player looks for them, also without internet. Those that
+ * did not come (no internet, today's used up) are asked for again the next time this is called. One at a time: each
+ * counts for the day.
  */
-export async function keepSubtitles(c: AppContainer, x: TitleEntity, e: EpisodeEntity | null, language: string): Promise<boolean> {
-  const subs = c.onlineSubs
-  const m = /^[ms]:t(\d+)/.exec(x.key)
-  const film = { tmdbId: m ? m[1]! : null, name: x.name, year: x.year, language }
-  const w = e === null ? SubtitleWanted({ ...film, contentKey: x.key, episode: false }) : SubtitleWanted({ ...film, contentKey: `${e.titleKey}:${e.season}:${e.number}`, episode: true, season: e.season, number: e.number })
-  if ((await subs.saved(w.contentKey, language)) !== null) return true
-  if (!subs.enabled || !subs.downloadsLeft()) return false
-  const pick = SubtitlePick.best(await subs.search(w), null, null)
-  return pick === null || (await subs.download(w, pick)) !== DownloadResult.NoneLeft
+export async function fillSubtitles(c: AppContainer): Promise<void> {
+  more = true
+  if (filling) return
+  filling = true
+  try {
+    await c.onlineSubs.ready
+    while (more) {
+      more = false
+      for (const { info, state } of downloads.list.value.items) {
+        const subs = info.subs
+        if (subs === undefined || state === 'failed' || (await c.onlineSubs.saved(subs.contentKey, subs.language)) !== null) continue
+        if (!c.onlineSubs.enabled || !c.onlineSubs.downloadsLeft()) return
+        const w = asked(info, subs)
+        const pick = SubtitlePick.best(await c.onlineSubs.search(w), subs.fps, subs.uhd ? '4K' : null)
+        if (pick !== null && (await c.onlineSubs.download(w, pick)) === DownloadResult.NoneLeft) return
+      }
+    }
+  } finally {
+    filling = false
+  }
 }

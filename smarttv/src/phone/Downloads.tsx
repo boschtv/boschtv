@@ -8,7 +8,7 @@ import { USER_AGENT } from '../data/xtream/Xtream'
 import type { AppContainer } from '../App'
 import { useFlow, useLaunched } from '../kit/hooks'
 import { orNull } from '../kit/scope'
-import { downloads, type Download, type DownloadInfo } from '../platform/downloads'
+import { downloads, type Download, type DownloadInfo, type DownloadSubs } from '../platform/downloads'
 import { Playback } from '../player/Playback'
 import { copiesOf, languageName } from '../player/PlayerActivity'
 import { versionParts } from '../data/AudioSplit'
@@ -17,7 +17,7 @@ import { useContainer } from '../ui/Components'
 import { duration } from '../ui/Format'
 import { format, plural, t, Texts, versionLabel, versionNames } from '../ui/Texts'
 import { useNav } from './nav'
-import { fileChoices, has, inOrder, keepSubtitles, wantedLanguages, type FileChoice } from './versions'
+import { contentKey, fileChoices, has, inOrder, offered, wantedLanguages, type FileChoice } from './versions'
 import { Empty, firstPicture, Loading, PageBar, PhoneIcon, Picture, Progress, Scroller, Sheet, SheetLine, TabTop } from './parts'
 import css from './Downloads.module.css'
 
@@ -51,8 +51,8 @@ async function keepFilm(c: AppContainer, x: TitleEntity, pick: Pick): Promise<vo
     subscription: c.subscription, titleKey: x.key, name: x.name, line: x.year?.toString() ?? '', genres: x.genres,
     streamId: v.streamId, container: v.container, episodeId: null, season: 0, number: 0, durationSecs: x.durationSecs,
     poster: await kept(firstPicture(x.poster), 342), still: await kept(firstPicture(backdrop(x)), 780), same, quality: pick.name,
+    subs: subsFor(x, null, pick),
   })
-  if (pick.subs !== null) await keepSubtitles(c, x, null, pick.subs)
 }
 
 /** Keeps episodes, in their order: of each the file from the listing that was chosen, or its own when that lacks it. */
@@ -68,10 +68,9 @@ async function keepEpisodes(c: AppContainer, x: TitleEntity, episodes: readonly 
       subscription: c.subscription, titleKey: x.key, name: x.name, line: e.name, genres: x.genres,
       streamId: null, container: null, episodeId: e.id, season: e.season, number: e.number, durationSecs: e.durationSecs,
       poster, still: await kept(firstPicture(e.image, backdrop(x)), 500), same, quality: pick.name,
+      subs: subsFor(x, e, pick),
     })
   }
-  // After the files: those do not wait for it.
-  if (pick.subs !== null) for (const e of episodes) if (!(await keepSubtitles(c, x, e, pick.subs))) return
 }
 
 /** The file that was chosen: a film's stream or a series' listing. [subs]: the language to get subtitles in, as it has none. */
@@ -79,7 +78,13 @@ interface Pick {
   readonly id: number
   readonly name?: string
   readonly subs: string | null
+  readonly fps: number | null
+  readonly uhd: boolean
 }
+
+/** The subtitles to get with it (versions.ts, fillSubtitles). */
+const subsFor = (x: TitleEntity, e: EpisodeEntity | null, pick: Pick): DownloadSubs | undefined =>
+  pick.subs === null ? undefined : { contentKey: contentKey(x, e), language: pick.subs, year: x.year, fps: pick.fps, uhd: pick.uhd }
 
 /** Which of the files of [title] (of [episodes], or the film itself) to keep: how sharp each is, how large, and its subtitles. */
 function ChooseSheet(p: { title: TitleEntity; episodes: readonly EpisodeEntity[] | null; onClose: () => void; onPick: (pick: Pick) => void }): JSX.Element {
@@ -89,9 +94,16 @@ function ChooseSheet(p: { title: TitleEntity; episodes: readonly EpisodeEntity[]
   const [files, setFiles] = useState<readonly FileChoice[]>([])
   const [busy, setBusy] = useState(true)
   const [languages, setLanguages] = useState<readonly string[]>([])
+  const [online, setOnline] = useState(false)
   useLaunched(
     async (s) => {
-      setLanguages(await s.guard(wantedLanguages(c)))
+      const languages = await s.guard(wantedLanguages(c))
+      setLanguages(languages)
+      // Beside the files: it is another server.
+      void orNull(async () => {
+        const there = await offered(c, title, first, languages[0] ?? 'en')
+        if (s.active) setOnline(there)
+      })
       await s.guard(fileChoices(c, title, first, (all) => s.active && setFiles(all), s.signal))
       setBusy(false)
     },
@@ -109,7 +121,7 @@ function ChooseSheet(p: { title: TitleEntity; episodes: readonly EpisodeEntity[]
         const name = (what.startsWith('dub') ? versionLabel(what) + ' · ' : '') + names[i]!
         // Its picture may have them in it; or it is spoken in the viewer's own language.
         const none = f.texts !== null && !has(f.texts, own) && !has(f.sounds ?? [], own) && !what.startsWith('sub:')
-        const along = none && c.onlineSubs.enabled && c.onlineSubs.downloadsLeft()
+        const along = none && online && c.onlineSubs.enabled && c.onlineSubs.downloadsLeft()
         const weight = f.bytes === 0 ? null : (f.about ? '± ' : '') + (several ? t('download_each', size(f.bytes)) : size(f.bytes))
         const said = [weight, f.file?.resolution ?? null, f.file?.codec ?? null].filter((x): x is string => x !== null && name.indexOf(x) < 0).join(' · ')
         const subs = f.texts === null ? null : f.texts.length > 0 ? t('subtitles') + ': ' + inOrder(f.texts, languages) : t('download_no_subs')
@@ -121,7 +133,7 @@ function ChooseSheet(p: { title: TitleEntity; episodes: readonly EpisodeEntity[]
             onClick={() => {
               haptic('tick')
               p.onClose()
-              p.onPick({ id: f.id, name, subs: along ? own : null })
+              p.onPick({ id: f.id, name, subs: none ? own : null, fps: f.fps, uhd: f.file?.resolution === '4K' })
             }}
           >
             <PhoneIcon name="download" size={22} />

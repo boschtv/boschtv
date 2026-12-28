@@ -4,6 +4,7 @@ import { pressForPointer } from '../kit/focus/react'
 import { useFlow, useLatest } from '../kit/hooks'
 import { Key } from '../kit/keys'
 import { downloads } from '../platform/downloads'
+import { fillSubtitles } from './versions'
 import { haptic } from '../platform/phone'
 import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
@@ -104,6 +105,25 @@ export function Shell(): JSX.Element {
   const c = useContainer()
   const subscriptions = useFlow(c.prefs.subscriptions)
   useEffect(() => downloads.use(c.subscription, subscriptions.map((it) => it.id)), [c, subscriptions])
+  // Subtitles for what is kept: as something is added, and what did not come before when the app is opened again.
+  useEffect(() => {
+    let had = -1
+    const look = () => {
+      const n = downloads.list.value.items.filter((d) => d.info.subs !== undefined).length
+      if (n > had && n > 0) void fillSubtitles(c)
+      had = n
+    }
+    look()
+    const off = downloads.list.subscribe(look)
+    const back = () => {
+      if (document.visibilityState === 'visible') void fillSubtitles(c)
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [c])
   const offline = useOffline() && downloads.available
   // Only while there is something to go back from: the tabs scroll without waiting for the gestures.
   const root = useRef<HTMLDivElement | null>(null)

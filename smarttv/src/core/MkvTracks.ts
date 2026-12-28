@@ -5,6 +5,8 @@ export interface MkvTrack {
   readonly language: string | null
   readonly name: string | null
   readonly forced: boolean
+  /** A picture's frames a second, when the file says. */
+  readonly fps?: number
 }
 
 const SEGMENT = 0x18538067
@@ -70,16 +72,19 @@ export function mkvTracks(bytes: Uint8Array): MkvTrack[] | null {
       let better: string | null = null
       let name: string | null = null
       let forced = false
+      let frame = 0
       each(start, end, (id, start, end) => {
         if (id === 0x83) type = bytes[start]!
         else if (id === 0x22b59c) language = text(start, end)
         else if (id === 0x22b59d) better = text(start, end)
         else if (id === 0x536e) name = text(start, end)
         else if (id === 0x55aa) forced = bytes[end - 1] === 1
+        // How long a frame lasts, in billionths of a second.
+        else if (id === 0x23e383) for (let i = start; i < end; i++) frame = frame * 256 + bytes[i]!
         return false
       })
       // Without a language the format means English, but files that leave it out seldom do.
-      if (type === 1 || type === 2 || type === 17) list.push({ type: type === 1 ? 'video' : type === 2 ? 'audio' : 'text', language: better || language || null, name: name || null, forced })
+      if (type === 1 || type === 2 || type === 17) list.push({ type: type === 1 ? 'video' : type === 2 ? 'audio' : 'text', language: better || language || null, name: name || null, forced, ...(type === 1 && frame > 0 ? { fps: 1e9 / frame } : null) })
       return false
     })
     out = list

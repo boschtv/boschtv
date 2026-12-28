@@ -23,6 +23,18 @@ export interface DownloadInfo {
   readonly same: readonly string[]
   /** Which of its files this is, in words ("1080p"). */
   readonly quality?: string
+  /** The file has no subtitles for the viewer: which to get with it. */
+  readonly subs?: DownloadSubs
+}
+
+export interface DownloadSubs {
+  /** What they are kept under, where the player looks (OnlineSubtitles). */
+  readonly contentKey: string
+  readonly language: string
+  readonly year: number | null
+  /** What they have to fit: the file's frames a second (null: it does not say), and whether it is in 4K. */
+  readonly fps: number | null
+  readonly uhd: boolean
 }
 
 export interface Download {
