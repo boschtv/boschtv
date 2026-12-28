@@ -231,7 +231,7 @@ class LiveActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); session.attach(this) }
-    override fun onStop() { super.onStop(); closeClip(); session.detach(this) }
+    override fun onStop() { super.onStop(); closeClip(); if (isFinishing) session.notHere(); session.detach(this) }
 
     /** "⚽ 23' Pavlidis", with the match when it is not the one on this channel. */
     private fun momentLabel(mm: LiveSport.MatchMoment): String {
@@ -469,6 +469,11 @@ class LiveActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (BackGuard.skips(event)) return true
         val code = event.keyCode
+        // The stream is on another device: the question has the remote.
+        if (s.elsewhere != null) {
+            if (code == KeyEvent.KEYCODE_BACK) { if (event.action == KeyEvent.ACTION_DOWN) finish(); return true }
+            return startsPlayer(code) || super.dispatchKeyEvent(event)
+        }
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
         // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
         // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
@@ -724,7 +729,7 @@ class LiveActivity : ComponentActivity() {
             Picture(player)
             Subtitles(player)
             // Also between the attempts at a channel that does not start: it is still being tried.
-            if ((s.buffering || !s.started) && s.problem == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
+            if ((s.buffering || !s.started) && s.problem == null && s.elsewhere == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
             s.problem?.let {
                 Text(it, style = MaterialTheme.typography.headlineMedium, color = Ink.Text,
                     modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(24.dp))
@@ -795,6 +800,7 @@ class LiveActivity : ComponentActivity() {
                     onWatch = { och -> ui.actions = null; zapAsGuide(); close(); session.tune(och, immediate = true); showBanner() },
                     onReplay = { och, oa -> ui.actions = null; zapAsGuide(); close(); session.replay(och, oa.programme()); showBar() })
             }
+            s.elsewhere?.let { WatchingElsewhere(it, s.current?.name.orEmpty(), session::watchHere, ::finish) }
         }
     }
 

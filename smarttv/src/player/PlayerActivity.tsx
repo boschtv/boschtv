@@ -431,6 +431,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private elsewhere: Elsewhere | null = null
   /** This film or episode has been on screen here: its place here counts, not the one on another device. */
   private playedHere = false
+  /** The stream was given up for another device and the place kept: from there on that device knows better. */
+  private handed = false
 
   override onCreate(): void {
     countAsWatching(this)
@@ -544,7 +546,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private onPlaybackStateChanged(state: PlaybackState): void {
     if (state === this.lastState) return
     this.lastState = state
-    if (state === 'ready') this.playedHere = true
+    if (state === 'ready') {
+      this.playedHere = true
+      this.handed = false
+    }
     this.elsewhere?.playback(state)
     const ui = this.ui
     ui.buffering.value = state === 'buffering'
@@ -1647,6 +1652,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private start(url: string, positionMs: number): void {
     const ui = this.ui
     this.playedHere = false
+    this.handed = false
     this.retries = 0
     ui.error.value = null
     this.settled = false
@@ -1658,12 +1664,14 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.inFile = this.title === null ? null : this.playingListing(this.title)
     const player = this.player
     player.setMediaItem({ ...Playback.item(url, ui.title.value, ui.subtitle.value), startPositionMs: Math.max(positionMs, 0) })
-    player.prepare()
+    // The stream went to another device while this file was being looked up: it waits behind the question.
+    const here = ui.elsewhere.value === null
+    if (here) player.prepare()
     ui.position.value = Math.max(positionMs, 0)
     ui.duration.value = 0
     ui.switching.value = false
     player.playWhenReady = true
-    this.show()
+    if (here) this.show()
   }
 
   /* ---------- one stream, several devices ---------- */
@@ -1677,7 +1685,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       stop: () => {
         const at = this.place()
         if (at !== null) ui.position.value = at.at ?? 0
-        if (this.lastState === 'ready' || this.playedHere) this.save()
+        if (this.playedHere) this.save()
+        this.handed = true
         this.scrubJob?.cancel()
         this.longStall?.cancel()
         ui.scrubTo.value = null
@@ -1708,7 +1717,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const what = this.contentId()
     if (what === null) return null
     const now = this.playedHere ? this.player.currentPosition : 0
-    return { what, who: this.c.profiles.active.value?.syncId ?? null, at: Math.max(0, Math.round(now > 0 ? now : this.ui.position.value)) }
+    // The next episode is on its way, and the player still holds the one before.
+    const at = this.episode?.id !== this.inPlayer?.id ? 0 : now > 0 ? now : this.ui.position.value
+    return { what, who: this.c.profiles.active.value?.syncId ?? null, at: Math.max(0, Math.round(at)) }
   }
 
   private contentId(): string | null {
@@ -1908,7 +1919,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.frameWatch?.cancel()
     const player = this.player
     this.frameWatch = this.lifecycleScope.launch(async (s) => {
-      const stuck = () => this.awaitingFrame && this.onScreen && !this.released && !this.ui.scrubbing
+      const stuck = () => this.awaitingFrame && this.onScreen && !this.released && !this.ui.scrubbing && this.ui.elsewhere.value === null
       await s.delay(5000)
       if (!stuck()) return
       // Decoder came back without a picture: rebuild it. Still loading: give the stream a little longer.
@@ -1930,7 +1941,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   private save(ended: boolean = false): void {
-    if (this.released) return
+    if (this.released || this.handed || (this.ui.elsewhere.value !== null && !this.playedHere)) return
     const ti = this.title
     if (ti === null) return
     const ep = this.inPlayer

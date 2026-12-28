@@ -26,6 +26,7 @@ import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.Watching
 import nl.boschtv.tv.data.db.LiveHistoryEntity
 import nl.boschtv.tv.data.db.ProgrammeEntity
+import nl.boschtv.tv.data.household.Given
 import nl.boschtv.tv.ui.Texts
 import java.util.Locale
 
@@ -78,6 +79,8 @@ class LiveState {
      */
     var started by mutableStateOf(false)
     var problem by mutableStateOf<String?>(null)
+    /** The stream is on another device, or wanted there: a question, and nothing else on screen. */
+    var elsewhere by mutableStateOf<ElsewhereWindow?>(null)
     /** Set while watching a programme from its beginning instead of live. */
     var replay by mutableStateOf<ProgrammeEntity?>(null)
     /** Paused or rewound: no longer at the live moment until Back, To live or another channel. */
@@ -128,6 +131,8 @@ class LiveSession(private val c: AppContainer) {
     /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
     private val stalls = ArrayDeque<Long>()
     private var wasReady = false
+    /** Other devices with the same subscription (one stream), from the first time live TV is shown. */
+    private var others: Elsewhere? = null
 
     /** The player, made the first time live TV is shown. */
     val player: ExoPlayer get() = made ?: Playback.player(c.context, live = true).also { p ->
@@ -135,11 +140,20 @@ class LiveSession(private val c: AppContainer) {
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(s: Int) {
                 state.buffering = s == Player.STATE_BUFFERING
+                others?.playback(s)
                 if (s == Player.STATE_READY) { attempt = 0; state.problem = null; state.started = true; wasReady = true; state.opened++ }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) retry()
             }
-            override fun onPlayerError(error: PlaybackException) = if (error.errorCode in undecodable) beyondBox() else retry()
+            override fun onPlayerError(error: PlaybackException) {
+                val others = others
+                if (error.errorCode in undecodable) beyondBox()
+                else if (others == null || !maybeRefused(error)) retry()
+                else {
+                    val ch = state.current
+                    scope.launch { if (!others.refusal() && p.playbackState == Player.STATE_IDLE && state.current == ch) retry() }
+                }
+            }
             override fun onTracksChanged(tracks: Tracks) {
                 // A picture this box can't decode (a real 8K copy): the next copy at once, not after three tries.
                 if (tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, false)) beyondBox() else readTracks(tracks)
@@ -158,7 +172,11 @@ class LiveSession(private val c: AppContainer) {
         val first = hosts.isEmpty()
         hosts += host
         if (watching) watchers += host
+        shareStream()
         count()
+        others?.seen()
+        if (watching && others?.wanted() == true) return
+        if (state.elsewhere != null) return
         if (first && made?.playbackState == Player.STATE_IDLE) state.current?.let { ch -> if (state.replay == null) { attempt = 0; scope.launch { open(ch) } } }
     }
 
@@ -168,7 +186,9 @@ class LiveSession(private val c: AppContainer) {
         watchers -= host
         main.post {
             count()
+            others?.seen()
             if (hosts.isNotEmpty()) return@post
+            others?.leave()
             tuneJob?.cancel()
             made?.stop()   // closes the connection; pausing would keep the stream slot occupied
         }
@@ -217,7 +237,7 @@ class LiveSession(private val c: AppContainer) {
      */
     fun tune(ch: LiveChannel, immediate: Boolean = false, version: ChannelVersion? = null, broadcast: LiveChannel? = null) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
-        state.replay = null; toLive()
+        state.replay = null; others?.dismiss(); toLive()
         state.broadcast = broadcast
         state.current = ch; state.problem = null; state.buffering = true; state.started = false; state.hint = null
         if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
@@ -254,7 +274,7 @@ class LiveSession(private val c: AppContainer) {
     }
 
     private suspend fun open(ch: LiveChannel) {
-        if (!shown) return
+        if (!shown || state.elsewhere != null || others?.makesWay() == true) return
         val copy = state.version?.copy ?: ch.main
         toLive()
         state.started = false
@@ -298,6 +318,7 @@ class LiveSession(private val c: AppContainer) {
 
     private fun retry() {
         val ch = state.current ?: return
+        if (state.elsewhere != null || others?.yielded == true) return
         if (!shown) return      // never reconnect from the background: it would steal the single stream
         if (state.replay != null) { state.problem = Texts.get(R.string.replay_failed); return }
         // The archive piece ran out (caught up with live), or the memory of a pause is used up: live again.
@@ -325,6 +346,8 @@ class LiveSession(private val c: AppContainer) {
      */
     private fun stalled() {
         val now = System.currentTimeMillis()
+        others?.stalled()
+        if (state.elsewhere != null) return
         stalls.addLast(now)
         while (stalls.isNotEmpty() && now - stalls.first() > 120_000) stalls.removeFirst()
         val cur = state.version ?: return
@@ -446,6 +469,59 @@ class LiveSession(private val c: AppContainer) {
         return copies.map { ClipSource(it.id, source.timeshift(it.id, start, minutes, zone), from - start, at + after - start) }
     }
 
+    /* ---------- one stream, several devices ---------- */
+
+    private fun shareStream() {
+        others?.let { return it.enter() }
+        others = Elsewhere(c.room, scope, object : ElsewherePlayer {
+            private var back: (() -> Unit)? = null
+
+            override fun quiet() = watchers.isEmpty()
+
+            override fun stop(): Given? {
+                val at = place()
+                back = state.current?.let(::sameAgain)
+                tuneJob?.cancel()
+                attempt = 0
+                state.problem = null; state.started = false
+                made?.stop()
+                return at
+            }
+
+            override fun go(given: Given?, back: Boolean) {
+                val ch = state.current
+                if (ch != null && given?.at != null && given.what == "c:${ch.family}" && ch.archive) openShift(ch, given.at)
+                else this.back?.invoke() ?: goLive()
+            }
+
+            override fun shown(window: ElsewhereWindow?) { state.elsewhere = window }
+        })
+    }
+
+    fun watchHere() { scope.launch { others?.here() } }
+
+    /** The full screen was closed with the question still there. */
+    fun notHere() { others?.notHere() }
+
+    /** What is on, for the device that takes over. */
+    private fun place(): Given? {
+        val ch = state.current ?: return null
+        val programme = state.replay
+        val at = if (programme != null) programme.start + player.currentPosition else if (state.behind) position() else null
+        return Given("c:${ch.family}", c.profiles.active.value?.syncId, at)
+    }
+
+    /** Opens the stream again where it was: live at the live moment, behind it or in a replay from the same place. */
+    private fun sameAgain(ch: LiveChannel): () -> Unit {
+        val p = player
+        val pos = p.currentPosition
+        return when {
+            state.replay != null -> { { p.prepare(); p.seekTo(pos); p.play() } }
+            shiftStart != null -> { val at = position(); { openShift(ch, at) } }
+            else -> { { goLive() } }
+        }
+    }
+
     private var held: (() -> Unit)? = null
 
     /**
@@ -456,12 +532,7 @@ class LiveSession(private val c: AppContainer) {
     fun hold() {
         val p = made ?: return
         val ch = state.current ?: return
-        val pos = p.currentPosition
-        held = when {
-            state.replay != null -> { { p.prepare(); p.seekTo(pos); p.play() } }
-            shiftStart != null -> { val at = position(); { openShift(ch, at) } }
-            else -> { { goLive() } }
-        }
+        held = sameAgain(ch)
         tuneJob?.cancel()
         p.stop()
     }

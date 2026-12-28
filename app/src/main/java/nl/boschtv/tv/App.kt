@@ -112,6 +112,14 @@ class AppContainer(private val app: Application) {
             report = { android.util.Log.w("BoschTV", "sync", it) },
         ),
     )
+    /** The subscription in use, and how many streams it allows. */
+    @Volatile private var login = ""
+    @Volatile private var streams = 1
+    /** Where they find each other while something plays: a subscription often gives one stream at a time. */
+    val room = nl.boschtv.tv.data.household.HouseholdRoom(
+        household, scope + kotlinx.coroutines.Dispatchers.Main.immediate,
+        nl.boschtv.tv.data.household.RoomOptions({ login }, { streams }, nl.boschtv.tv.data.household.socketsOver(http)),
+    )
     /** What the app asks about them by itself. */
     val devicesWindows = nl.boschtv.tv.data.household.DevicesWindows(
         household, scope + kotlinx.coroutines.Dispatchers.Main.immediate, prefs::source, prefs::devicesAsked, prefs::saveDevicesAsked,
@@ -143,6 +151,8 @@ class AppContainer(private val app: Application) {
         }
         library.did = household::changed
         profiles.did = { household.changed(Did.OTHER) }
+        scope.launch { prefs.source.collect { login = nl.boschtv.tv.data.household.serverName(it.host) + " " + it.username.trim() } }
+        scope.launch { prefs.account.collect { streams = it.maxConnections } }
         // What was watched is passed on once the player is left, not only at the next quarter of an hour.
         scope.launch { nl.boschtv.tv.data.Watching.left.collect { household.rested() } }
     }

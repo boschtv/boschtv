@@ -70,7 +70,7 @@ export class Elsewhere {
     this.state = state
     if (state === 'ready') {
       this.yielded = false
-      if (this.shown.value?.kind === 'ask') this.shown.value = null // it was only slow
+      this.shown.value = null // it was only slow (or "play" was said to the TV)
       this.seen()
     } else if (state !== 'buffering') this.seat?.uses('nothing')
     if (state !== 'buffering') this.calm()

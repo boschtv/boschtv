@@ -45,6 +45,27 @@ interface Seat {
     fun leave()
 }
 
+/** The streams of the subscription, as a player sees them. */
+interface SharedStream {
+    /** False: there are no other devices, so there is nothing to ask. */
+    val possible: Boolean
+
+    /** Whether somebody watches (not only a silent picture) in the way of this device, as far as is known. */
+    val taken: Boolean
+
+    /** A player opened; [give] is called with a device's name when that wants the stream. */
+    fun enter(give: (String) -> Given?): Seat
+
+    /**
+     * The others that have to stop for this device to have a stream, silent pictures first. Empty when there are
+     * streams to spare, or when it cannot be known now.
+     */
+    suspend fun inTheWay(): List<Watcher>
+
+    /** Has [others] stop. What the one that watched was at, or null when none of them answered. */
+    suspend fun take(others: List<Watcher>): Given?
+}
+
 class RoomOptions(
     /** The subscription in use: only its streams are in each other's way. */
     val login: () -> String,
@@ -75,7 +96,7 @@ fun socketsOver(http: OkHttpClient): (String, WebSocketListener) -> WebSocket {
  * Everything happens on the one thread of [scope], where it is also called from. The smart TV app has the same thing
  * in data/household/Room.ts: what one says, the other has to understand.
  */
-class HouseholdRoom(private val household: Household, private val scope: CoroutineScope, private val o: RoomOptions) {
+class HouseholdRoom(private val household: Household, private val scope: CoroutineScope, private val o: RoomOptions) : SharedStream {
     private class Sitting(val give: (String) -> Given?, var using: Using = Using.NOTHING)
     private class Play(val name: String, val login: String, val quiet: Boolean)
     private class Taken(val given: Given?)
@@ -110,8 +131,7 @@ class HouseholdRoom(private val household: Household, private val scope: Corouti
         scope.launch { household.state.collect { if (it !is HouseholdState.On) close() } }
     }
 
-    /** A player opened; [give] is called with a device's name when that wants the stream. */
-    fun enter(give: (String) -> Given?): Seat {
+    override fun enter(give: (String) -> Given?): Seat {
         val sitting = Sitting(give).also(seats::add)
         closing?.cancel()
         closing = null
@@ -137,14 +157,9 @@ class HouseholdRoom(private val household: Household, private val scope: Corouti
         }
     }
 
-    /** False: there are no other devices, so there is nothing to ask. */
-    val possible get() = household.on
+    override val possible get() = household.on
 
-    /**
-     * The others that have to stop for this device to have a stream, silent pictures first. Empty when there are
-     * streams to spare, or when it cannot be known now.
-     */
-    suspend fun inTheWay(): List<Watcher> {
+    override suspend fun inTheWay(): List<Watcher> {
         if (!possible) return emptyList()
         var through: WebSocket? = null
         val known = withTimeoutOrNull(o.waitMs) {
@@ -164,11 +179,9 @@ class HouseholdRoom(private val household: Household, private val scope: Corouti
         return (quiet + watching).take(maxOf(0, others.value.size - maxOf(1, o.streams()) + 1))
     }
 
-    /** Whether somebody watches (not only a silent picture) in the way of this device, as far as is known. */
-    val taken get() = others.value.let { all -> all.size >= maxOf(1, o.streams()) && all.any { !it.quiet } }
+    override val taken get() = others.value.let { all -> all.size >= maxOf(1, o.streams()) && all.any { !it.quiet } }
 
-    /** Has [others] stop. What the one that watched was at, or null when none of them answered. */
-    suspend fun take(others: List<Watcher>): Given? = others.map { scope.async { ask(it) } }.awaitAll().firstOrNull { it != null }
+    override suspend fun take(others: List<Watcher>): Given? = others.map { scope.async { ask(it) } }.awaitAll().firstOrNull { it != null }
 
     private suspend fun ask(other: Watcher): Given? {
         val nonce = UUID.randomUUID().toString()
