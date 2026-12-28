@@ -4,6 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Genre, Service } from '../core/Taxonomy'
+import { photoOf } from '../data/EpisodePhotos'
 import { Card, toCard, backdrop as backdropOf, filmLength } from '../data/Catalog'
 import type { Person } from '../data/Trends'
 import { HomeRow } from '../data/Recommender'
@@ -712,7 +713,7 @@ function EpisodesRow(p: {
   onHold: (e: EpisodeEntity) => void
 }): JSX.Element {
   const c = useContainer()
-  void c
+  const photos = useFlow(c.episodePhotos.instead)
   const shown = useMemo(() => p.episodes.filter((it) => it.season === p.season), [p.episodes, p.season])
   const { current } = p
   // However the page was opened, the row starts at the episode you are at, not at the first one.
@@ -749,11 +750,10 @@ function EpisodesRow(p: {
     const e = shown[index]
     const pr = p.progress.get(ContentIds.of(e))
     const frac = pr ? (pr.finished && !rewatching(pr) ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : null
-    const pic = e.image ?? p.backdrop
     const card = new Card(
-      e.id, 1, e.number + '. ' + e.name, null, null, pic, 0, 0, 0, 0, 0, 0, e.plot, frac,
+      e.id, 1, e.number + '. ' + e.name, null, null, p.backdrop, 0, 0, 0, 0, 0, 0, e.plot, frac,
       [duration(e.durationSecs) || null, pr?.finished === true ? t('watched') : null].filter((x): x is string => x != null).join(' · ') || null,
-      pic,
+      photoOf(e, photos) ?? p.backdrop,
     )
     const requesters: FocusRequester[] = [ring.requesterFor(index)]
     if (e.id === current) requesters.push(p.episodeFocus)
@@ -768,6 +768,7 @@ function EpisodesRow(p: {
         framed
         isNew={p.fresh.has(e.id) && pr === undefined}
         seen={pr?.finished === true}
+        onMissing={() => c.episodePhotos.missing(e)}
       />
     )
   }

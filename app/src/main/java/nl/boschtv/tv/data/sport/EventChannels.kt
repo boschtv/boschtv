@@ -47,6 +47,11 @@ object EventChannels {
         return own.trim(' ', '|', ':', '-').ifEmpty { name }
     }
 
+    private val numberedEvent = Regex("""\bevents? ?\d+\b""", RegexOption.IGNORE_CASE)
+
+    /** One of a row of channels for events ("SKY SPORTS+ EVENT 3"): guides give all of them the same programme, also when only one has it. */
+    fun isNumbered(channel: String): Boolean = numberedEvent.containsMatchIn(channel)
+
     private val channelNumber = Regex("""^[A-Za-z+ ]{2,24} ?\d{1,3} ?: ?""")
 
     private fun iso(name: String): Found? = iso.find(name)?.let { m ->

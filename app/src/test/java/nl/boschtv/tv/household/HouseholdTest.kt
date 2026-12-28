@@ -244,7 +244,7 @@ class HouseholdTest {
         a.h.sync()
         for (tv in listOf(a, b)) {
             assertEquals(listOf("Floris", "Kid"), tv.names)
-            assertEquals(listOf(20L, 5L, 30L), listOf("m:t1", "m:t2", "m:t5").map(tv::minutes))
+            assertEquals(listOf(20L, 50L, 30L), listOf("m:t1", "m:t2", "m:t5").map(tv::minutes))
             assertTrue(tv.listed("m:t6"))
             assertTrue(tv.listed("m:t7"))
         }
@@ -325,6 +325,29 @@ class HouseholdTest {
         a.watch("m:t1", 2)
         a.h.sync(); b.h.sync()
         assertEquals(2, b.minutes("m:t1"))
+    }
+
+    @Test fun `an episode stays finished that was only partly watched on the other device`() = test {
+        val (a, b) = pair(listOf(title("s:t9", "some series")))
+        val id = ContentIds.episode("s:t9", 1, 1)
+        suspend fun Tv.save(minutes: Int, finished: Boolean, at: Long, marked: Long) = disk.alone { t ->
+            t.progress.put(ProgressEntity(first(), id, "s:t9", 1, 1, "S1 · E1", null, null, null, minutes * 60_000L, 2_400_000, finished, at, at, marked))
+        }
+        fun Tv.state() = disk.rows.progress[TitleAt(first(), id)]?.let { it.positionMs / 60_000 to it.finished }
+        // The phone begins without knowing that the TV has seen it to the end.
+        val now = Clock.now()
+        a.save(39, true, now - 9_000, now - 9_000)
+        b.save(5, false, now - 8_000, 0)
+        a.h.sync(); b.h.sync(); a.h.sync()
+        for (tv in listOf(a, b)) assertEquals(5L to true, tv.state())
+        // Taken off on purpose: everywhere, also while the other one goes on watching.
+        a.save(0, false, now - 7_000, now - 7_000)
+        b.save(9, true, now - 6_000, now - 9_000)
+        b.h.sync(); a.h.sync(); b.h.sync()
+        for (tv in listOf(a, b)) assertEquals(9L to false, tv.state())
+        calls.clear()
+        a.h.sync(); b.h.sync(); a.h.sync()
+        assertEquals(0, calls.count { it == "push" })
     }
 
     @Test fun `what both did while they could not reach each other is merged`() = test {

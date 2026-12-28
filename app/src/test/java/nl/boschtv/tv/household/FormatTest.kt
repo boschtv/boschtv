@@ -116,7 +116,7 @@ class FormatTest {
         else -> TitleItem(
             o.raw("profile"), o.raw("key"), o.raw("name"), o.int("year"), o.long("tmdb"),
             o.list("seen").map { it.asObj()!! }.map {
-                Seen(it.int("season")!!, it.int("number")!!, it.long("positionMs")!!, it.long("durationMs")!!, it.bool("finished"), it.long("at")!!, it.long("changed")!!)
+                Seen(it.int("season")!!, it.int("number")!!, it.long("positionMs")!!, it.long("durationMs")!!, it.bool("finished"), it.long("at")!!, it.long("changed")!!, it.long("marked")!!)
             },
             o.mark("list"), o.mark("thumb"), o.long("hidden")!!, o.long("cleared")!!,
         )

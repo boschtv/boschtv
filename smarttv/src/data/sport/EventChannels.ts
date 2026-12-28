@@ -14,6 +14,7 @@ const BOUND = `(^|(?!${WORD}).)`
 const dayFirstPattern = new Regex(`${BOUND}(uk|et|cet)? ?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]* (\\d{1,2}) ${MONTH} ${TIME}`, true)
 const monthFirstPattern = new Regex(`(?:@ ?| |${BOUND})${MONTH} (\\d{1,2}),? ${TIME}(?: ?(uk|et|est|edt|cet)${BE})?`, true)
 const isoPattern = new Regex('\\(?(?:start:)?(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2})', true)
+const numberedEvent = /\bevents? ?\d+\b/i
 const channelNumber = new Regex('^[A-Za-z+ ]{2,24} ?\\d{1,3} ?: ?')
 
 /** When a name says its event is: on the clock of [zone] (null: it names none), found at [from]. */
@@ -87,6 +88,11 @@ function zoneOf(name: string): Zone | null {
  * other. A name without a date says nothing: most of these channels are empty, or still carry last month's event.
  */
 export const EventChannels = {
+  /** One of a row of channels for events ("SKY SPORTS+ EVENT 3"): guides give all of them the same programme, also when only one has it. */
+  isNumbered(channel: string): boolean {
+    return numberedEvent.test(channel)
+  },
+
   /** The programme [name] says is on this channel around [now], or null. */
   read(channelKey: string, name: string, country: string | null, now: number): GuideItem | null {
     if (name.indexOf(':') < 0 || !Array.from(name).some((it) => isDigit(it))) return null

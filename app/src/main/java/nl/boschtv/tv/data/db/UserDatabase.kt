@@ -69,6 +69,8 @@ data class ProgressEntity(
      * anything, the app put the next episode ready, so whatever another TV knows of it wins.
      */
     @androidx.room.ColumnInfo(defaultValue = "0") val changedAt: Long = updatedAt,
+    /** When it was finished, or when that was taken off again; 0: neither. Two devices compare this one for the checkmark. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val markedAt: Long = if (finished) changedAt else 0,
 ) {
     val isEpisode get() = season != null && number != null
 
@@ -192,7 +194,7 @@ interface ProfileDao {
         ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class, RemovedEntity::class,
         ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -240,6 +242,13 @@ abstract class UserDatabase : RoomDatabase() {
                         db.execSQL("ALTER TABLE `progress` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("UPDATE `progress` SET `changedAt` = CASE WHEN `positionMs` = 0 AND `finished` = 0 THEN 1 ELSE `updatedAt` END")
                         db.execSQL("CREATE TABLE IF NOT EXISTS `removed` (`profileId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `what` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `kind`, `what`))")
+                    }
+                }, object : androidx.room.migration.Migration(5, 6) {
+                    // The checkmark has a time of its own. The same as what an item from before it stands for (usualMark), so
+                    // that nothing is sent because of this.
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `progress` ADD COLUMN `markedAt` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("UPDATE `progress` SET `markedAt` = `changedAt` WHERE `changedAt` != 1 AND (`finished` = 1 OR `positionMs` = 0)")
                     }
                 })
                 .build()
