@@ -13,7 +13,7 @@ import { t } from '../ui/Texts'
 import { haptic } from '../platform/phone'
 import { dragArea } from './gestures'
 import { useNav } from './nav'
-import { titleMenu } from './heldTitle'
+import { episodeSheet, titleMenu } from './heldTitle'
 import css from './parts.module.css'
 
 /**
@@ -137,19 +137,20 @@ export const Poster = memo(function Poster(p: { card: Card; width?: string; onTa
 
 /**
  * A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is.
- * Holding it opens its menu; [row] 'continue' shows that there is one.
+ * Holding it opens its menu; [row] 'continue' shows that there is one. An episode still to come tells when, first.
  */
 export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; row?: string }): JSX.Element {
   const card = p.card
   const menu = () => titleMenu.open(card, p.row)
   const hold = useHold(menu)
+  const soon = card.soon
   const image = firstPicture(card.wideImage, card.backdrop, card.poster)
   return (
     <div className={css.wideBox} data-tile={card.key}>
-      <button className={css.wide + (p.row ? ' ' + css.wideMenu : '')} data-key={card.key} {...hold} onClick={(e) => p.onTap(e.currentTarget)}>
+      <button className={css.wide + (p.row ? ' ' + css.wideMenu : '')} data-key={card.key} {...hold} onClick={(e) => (soon ? episodeSheet.open(card, soon) : p.onTap(e.currentTarget))}>
         <div className={css.wideImage}>
           <Picture src={image} />
-          {card.soon ? <span className={css.wideSoon}>{soonWord(card.soon, today())}</span> : null}
+          {soon ? <span className={css.wideSoon}>{soonWord(soon, today())}</span> : null}
           {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
         </div>
         <span className={css.wideTitle}>{card.title}</span>
@@ -394,7 +395,7 @@ export function TopTab(p: { label: string; on?: boolean; onTap: () => void }): J
 /** A choice among a few: a season, a filter. */
 export function Chip(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
   return (
-    <button className={css.chip + (p.on ? ' ' + css.chipOn : '')} onClick={p.onTap}>
+    <button className={css.chip + (p.on ? ' ' + css.chipOn : '')} aria-pressed={p.on ?? false} onClick={p.onTap}>
       {p.label}
     </button>
   )

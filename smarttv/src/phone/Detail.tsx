@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Genre } from '../core/Taxonomy'
 import { backdrop as backdropOf, Card, filmLength, TitleQuery, toCard } from '../data/Catalog'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
@@ -39,6 +39,8 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   const [episodes, setEpisodes] = useState<EpisodeEntity[]>([])
   const [progress, setProgress] = useState<Map<string, ProgressEntity>>(new Map())
   const [resume, setResume] = useState<[EpisodeEntity, number] | null>(null)
+  /** Every episode seen: the last one. The page opens there, and Play offers to start over. */
+  const [allSeen, setAllSeen] = useState<EpisodeEntity | null>(null)
   const [inList, setInList] = useState(false)
   const [liked, setLiked] = useState<boolean | null>(null)
   const [similar, setSimilar] = useState<Card[]>([])
@@ -80,21 +82,33 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   }, [key, attempt])
 
   const fresh = useMemo(() => newEpisodes(episodes), [episodes])
+  const seasons = useMemo(() => sorted(distinct(episodes.map((it) => it.season))), [episodes])
   // What depends on the library: back from the player this shows how far it got.
   useLaunched(async (s) => {
     const prog = new Map((await s.guard(c.library.progressOf(key))).map((it) => [it.contentId, it] as [string, ProgressEntity]))
     setProgress(prog)
     const r = await s.guard(c.library.resumePoint(key))
+    const all = await s.guard(c.library.seenAllOf(key))
     setResume(r)
+    setAllSeen(all)
     setInList(await s.guard(c.library.inList(key)))
     setLiked(await s.guard(c.library.rating(key)))
     if (!seasonPicked.current || episodes.every((it) => it.season !== season)) {
-      // Not watched here yet but a new season is in: open on that. Watching already: the season you are at.
+      // Not watched here yet but a new season is in: open on that. Watching already: the season you are at; all of
+      // it seen: the last one, not back to the first.
       const fresher = episodes.filter((it) => fresh.has(it.id) && !prog.has(ContentIds.of(it))).map((it) => it.season)
       const newSeasonNo = fresher.length > 0 ? Math.min(...fresher) : null
-      setSeason((prog.size === 0 ? newSeasonNo : null) ?? r?.[0].season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
+      setSeason((prog.size === 0 ? newSeasonNo : null) ?? (all ?? r?.[0])?.season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
     }
   }, [key, libraryVersion, episodes.length])
+
+  // The chosen season may be far along the line of them.
+  const chips = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const line = chips.current
+    const chip = line?.children[seasons.indexOf(season)] as HTMLElement | undefined
+    if (line && chip) line.scrollLeft = chip.offsetLeft - (line.clientWidth - chip.offsetWidth) / 2
+  }, [season, seasons])
 
   const t0 = title
   if (!t0) {
@@ -108,7 +122,6 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 
   const backdrop = firstPicture(backdropOf(t0), t0.poster)
   const isMovie = t0.kind === KIND_MOVIE
-  const seasons = sorted(distinct(episodes.map((it) => it.season)))
   const movieProgress = progress.get(ContentIds.movie(t0.key))
   const versions = c.catalog.versions(t0).slice(1)
   const plot = t0.lPlot ?? t0.dPlot ?? t0.pPlot ?? (loading ? '' : t('no_description'))
@@ -128,7 +141,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
     const r = resume
     // Nothing came back: the provider did not answer. Offer another try rather than claim there is nothing.
     playLabel =
-      r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
+      allSeen !== null ? t('from_start') : r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
     onPlay = () => {
       if (r !== null) Playback.title(t0.key, r[0].id)
       else if (!loading) setAttempt(attempt + 1)
@@ -151,6 +164,8 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   }
 
   const shown = episodes.filter((it) => it.season === season)
+  // Where the viewer is, once something of it was watched.
+  const at = progress.size > 0 ? (allSeen ?? resume?.[0])?.id : undefined
 
   return (
     <Scroller>
@@ -179,9 +194,9 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
         </p>
 
         <div className={css.play}>
-          {here ? <PauseButton activity={here} /> : <Button kind="main" wide icon="PlayArrow" label={playLabel} onTap={onPlay} />}
+          {here ? <PauseButton activity={here} /> : <Button kind="main" wide icon={allSeen !== null ? 'Replay' : 'PlayArrow'} label={playLabel} onTap={onPlay} />}
           {restart ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, null, null, null, true)} /> : null}
-          {!isMovie && progress.size > 0 && resume !== null ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, episodes[0]?.id ?? null)} /> : null}
+          {!isMovie && progress.size > 0 && resume !== null && allSeen === null ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, episodes[0]?.id ?? null)} /> : null}
           <FilmDownload title={t0} />
         </div>
 
@@ -204,7 +219,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 
       {episodes.length > 0 ? (
         <section className={css.seasons}>
-          <div className={css.chips}>
+          <div ref={chips} className={css.chips}>
             {seasons.map((n) => (
               <Chip
                 key={n}
@@ -220,7 +235,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
           <SeasonDownload title={t0} episodes={shown} />
           <ul key={season} className={css.episodes}>
             {shown.map((e) => (
-              <Episode key={e.id} e={e} progress={progress.get(ContentIds.of(e))} fallback={backdrop} isNew={fresh.has(e.id) && !progress.has(ContentIds.of(e))} onTap={() => Playback.title(t0.key, e.id)} end={<EpisodeDownload title={t0} e={e} />} />
+              <Episode key={e.id} e={e} progress={progress.get(ContentIds.of(e))} fallback={backdrop} isNew={fresh.has(e.id) && !progress.has(ContentIds.of(e))} on={e.id === at} onTap={() => Playback.title(t0.key, e.id)} end={<EpisodeDownload title={t0} e={e} />} />
             ))}
           </ul>
         </section>

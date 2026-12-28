@@ -29,4 +29,4 @@ With a free Apple account the app stops opening after 7 days and has to be insta
 
 - ASS subtitles inside a file keep the file's own colours; the others are drawn in the app's style.
 - There is no Android shell yet: the Google TV app in `app/` is a TV app.
-- CI builds the page, not the iPhone app.
+- CI only checks that the iPhone app builds (job `iphone`); nothing runs it there.

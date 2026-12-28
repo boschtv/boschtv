@@ -224,6 +224,22 @@ test.describe('phone app', () => {
     const upright = page.viewportSize()!
     await page.setViewportSize({ width: upright.height, height: upright.width })
     await expect(page.locator('.phone-player-small')).toHaveCount(0)
+    // Upright again it is small at the top, the picture as wide as the phone and nowhere beside it; and back.
+    await page.setViewportSize(upright)
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    const sides = () => page.evaluate(() => {
+      const [film, box] = ['#stage', '.phone-player-box'].map((it) => document.querySelector(it)!.getBoundingClientRect()) as [DOMRect, DOMRect]
+      return Math.max(Math.abs(film.left - box.left), Math.abs(film.right - box.right))
+    })
+    await expect.poll(sides).toBeLessThan(2)
+    // An iPhone gives the page its new width only after it told of the turn: the film follows its box.
+    const boxWidth = (w: string) => page.evaluate((to) => { document.querySelector<HTMLElement>('.phone-player-box')!.style.width = to }, w)
+    await boxWidth('844px')
+    await expect.poll(sides).toBeGreaterThan(200)
+    await boxWidth('')
+    await expect.poll(sides).toBeLessThan(2)
+    await page.setViewportSize({ width: upright.height, height: upright.width })
+    await expect(page.locator('.phone-player-small')).toHaveCount(0)
     const liveControls = page.getByTestId('phone-controls')
     if (!(await liveControls.getAttribute('class'))!.includes('shown')) await page.locator('.phone-player-box').tap({ position: { x: 300, y: 40 } })
     await page.getByTestId('action-guide').tap()

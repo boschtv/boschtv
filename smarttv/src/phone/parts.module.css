@@ -735,6 +735,24 @@
   margin-top: 2px;
 }
 
+/* When an episode comes (EpisodeSheet). */
+.sheetWhen {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 12px;
+}
+
+.sheetWhenWord {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.sheetWhenDay {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
 /* The top of a tab (TabTop): nothing behind it at first, a soft edge once the page scrolls under it. */
 .tabTop {
   position: sticky;
