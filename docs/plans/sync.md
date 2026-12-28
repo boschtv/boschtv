@@ -1,6 +1,7 @@
 # Plan: the same profiles and Continue watching on every TV
 
-Status: step 1 (server and format) is built, in `sync/`. It is not online yet, and no app uses it.
+Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is not
+online yet, and no app talks to it.
 
 ## Goal
 
@@ -86,22 +87,23 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 ## Merging
 
 - Per episode or film, the newest update wins. The same goes for My List, thumbs, hidden titles, favourites and profiles.
-- Removing something has to be saved as "removed at", otherwise another TV brings it back. Today a removal
-  deletes the row (`UserDatabase.kt`), so this is a change in both apps.
+- Removing something has to be saved as "removed at", otherwise another TV brings it back. A removal
+  still deletes the row; the `removed` table keeps what it was and when.
 - "Clear watch history" is saved as a moment too: everything older is gone on all TVs.
 - TV clocks can be wrong, so times are corrected with the server's time.
 
-## Changes needed in the apps first
+## Changes needed in the apps
 
-1. **A profile id that is the same on every TV.** Profiles are numbered per TV now; they get an extra random id,
-   with a written migration on Android (`UserDatabase` version 5).
+1, 2 and 4 are built (`UserDatabase` version 5 on Android, version 2 of the smart TV's). 3 and 5 come with step 3.
+
+1. **A profile id that is the same on every TV.** Profiles are numbered per TV; `syncId` is an extra random id.
 2. **"Removed at" times**, as above.
 3. **Matching titles between providers.** A title's key holds the TMDB number when the provider gives one
    (`m:t123`) and otherwise the name and year (`m:n:name:2025`). The same film can therefore have two keys. Items
    carry kind, name, year and TMDB number, and a TV tries both. If nothing matches, the item is kept, not dropped.
 4. **Two times per film or episode.** `updatedAt` is not always when something changed: "mark as seen" keeps an old
-   time on purpose, and "mark as not seen" keeps the time as it was. Merging needs the real moment of the change
-   next to it.
+   time on purpose, and "mark as not seen" keeps the time as it was. `changedAt` is the real moment.
+   An episode the app only put ready as the next one has `changedAt` 1: whatever another TV knows of it wins.
 5. **A changed password or server address.** A TV that already syncs links the new login by itself when it is
    the same subscription with a new password; a new address asks the link question.
 
@@ -128,8 +130,8 @@ server; their TVs keep their own copy and can upload it again.
 ## Steps
 
 1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
-2. **Groundwork in both apps.** Shared profile ids, "removed at", title matching. Nothing visible changes.
-3. **Same provider on two TVs.** The question at login, approval, recovery code, sync, "Your TVs". First release.
+2. **Groundwork in both apps (built).** Shared profile ids, "removed at", the moment of a change. Nothing visible changes.
+3. **Same provider on two TVs.** Matching titles between providers, the question at login, approval, recovery code, sync, "Your TVs". First release.
 4. **Linking a second provider**, and a new TV that only has that provider.
 5. **Joining profiles** of two TVs that both already had history.
 

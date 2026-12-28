@@ -67,7 +67,7 @@ export class Profiles {
 
   /** Saves [p] (a new one when its id is 0) and returns its id. */
   async save(p: ProfileEntity): Promise<number> {
-    const clean = { ...p, name: p.name.trim().slice(0, Profiles.MAX_NAME) }
+    const clean = { ...p, name: p.name.trim().slice(0, Profiles.MAX_NAME), changedAt: Date.now() }
     if (clean.id === 0) return this.dao.insert(clean)
     await this.dao.update(clean)
     return clean.id
@@ -78,6 +78,9 @@ export class Profiles {
     if ((await this.dao.count()) <= 1) return
     await this.db.withTransaction(async () => {
       const lib = this.db.library()
+      const who = await this.dao.syncId(id)
+      if (who !== null) await lib.noteRemoved({ profileId: 0, kind: 'profile', what: who, at: Date.now() })
+      await lib.clearRemoved(id)
       await lib.clearAllProgress(id)
       await lib.clearHidden(id)
       await lib.clearList(id)

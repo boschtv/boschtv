@@ -8,7 +8,7 @@ import { MutableStateFlow } from '../kit/flow'
 import { Texts } from '../ui/Texts'
 import { AppDatabase } from './db/AppDatabase'
 import { ChannelEntity, EpisodeEntity, KIND_MOVIE, KIND_SERIES, TitleCore } from './db/Entities'
-import { UserDatabase } from './db/UserDatabase'
+import { SUGGESTED, UserDatabase } from './db/UserDatabase'
 import { Card, type Catalog } from './Catalog'
 import { Library } from './Library'
 import type { Profiles } from './Profiles'
@@ -377,5 +377,52 @@ describe('Library taste', () => {
     for (const r of rows) await user.library().saveProgress({ ...r, updatedAt: Date.now() - 130 * DAY })
     await lib.rate('s:t1', true)
     expect((await lib.taste()).again).toEqual(['s:t1'])
+  })
+})
+
+describe('Ready for more than one TV', () => {
+  const gone = async (user: UserDatabase) => (await user.library().removed(1)).map((r) => [r.kind, r.what])
+
+  it('remembers what was taken away, until it is added again', async () => {
+    const { lib, user, app } = await setup()
+    const npo = ChannelEntity({ id: 1, name: 'NPO 1', search: 'npo 1', logo: null, groupId: 'g', epgId: null, num: 1, sort: 1, archive: false, gen: 0 })
+    await app.channels().insertChannels([npo])
+    await lib.toggleList('m:t1')
+    await lib.rate('m:t1', true)
+    await lib.toggleFavorite([npo])
+    expect(await gone(user)).toEqual([])
+    await lib.toggleList('m:t1')
+    await lib.rate('m:t1', null)
+    await lib.toggleFavorite(npo)
+    expect(await gone(user)).toEqual([['list', 'm:t1'], ['rating', 'm:t1'], ['favorite', 'npo 1']])
+    await lib.toggleList('m:t1')
+    await lib.rate('m:t1', false)
+    await lib.toggleFavorite(npo)
+    expect(await gone(user)).toEqual([])
+    await lib.clearHistory()
+    expect(await gone(user)).toEqual([['history', '']])
+  })
+
+  it('keeps when something was done apart from the time shown', async () => {
+    const eps = [ep(1, 1), ep(1, 2), ep(1, 3)]
+    const { lib, user } = await setup(eps)
+    await lib.saveEpisode(eps[1], 2_300_000, 2_400_000)
+    // The next one was only put ready: nobody did that.
+    const ready = (await lib.progress('e:s:t1:1:3'))!
+    expect(ready.changedAt).toBe(SUGGESTED)
+    expect(ready.updatedAt).toBeGreaterThan(SUGGESTED)
+    await lib.saveEpisode(eps[2], 700_000, 2_400_000)
+    expect((await lib.progress('e:s:t1:1:3'))!.changedAt).toBeGreaterThan(SUGGESTED)
+
+    const long = Date.now() - 9 * DAY
+    for (const r of await lib.progressOf('s:t1')) await user.library().saveProgress({ ...r, updatedAt: long, changedAt: long })
+    await lib.markWatched(eps[0])
+    const ticked = (await lib.progress('e:s:t1:1:1'))!
+    expect(ticked.updatedAt).toBe(long)
+    expect(ticked.changedAt).toBeGreaterThan(long)
+    await lib.markNotWatched(eps[1])
+    const undone = (await lib.progress('e:s:t1:1:2'))!
+    expect(undone.updatedAt).toBe(long)
+    expect(undone.changedAt).toBeGreaterThan(long)
   })
 })

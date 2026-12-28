@@ -68,6 +68,23 @@ describe('Profiles', () => {
     expect(await profiles.ids()).toEqual([1])
   })
 
+  it('knows a profile by the same id after a change, and remembers one that was deleted', async () => {
+    const { profiles, db } = await make()
+    const kid = await profiles.save(ProfileEntity({ name: 'Kid', avatar: 'k', color: 0, createdAt: 5 }))
+    const before = profiles.all.value.find((p) => p.id === kid)!
+    await profiles.save({ ...before, name: 'Big kid' })
+    const after = profiles.all.value.find((p) => p.id === kid)!
+    expect(after.syncId).toBe(before.syncId)
+    expect(after.syncId).not.toBe(profiles.all.value.find((p) => p.id === 1)!.syncId)
+    expect(after.changedAt).toBeGreaterThan(5)
+    await db.library().noteRemoved({ profileId: kid, kind: 'list', what: 'a', at: 1 })
+    await profiles.delete(kid)
+    expect(await db.library().removed(kid)).toEqual([])
+    expect((await db.library().removed(0)).map((r) => [r.kind, r.what])).toEqual([['profile', before.syncId]])
+    await profiles.delete(1) // the last one cannot go, so nothing is remembered either
+    expect((await db.library().removed(0)).length).toBe(1)
+  })
+
   it('waits for the first profile on a cold start', async () => {
     ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
     const db = await UserDatabase.create()

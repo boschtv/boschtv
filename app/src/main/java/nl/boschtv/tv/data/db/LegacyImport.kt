@@ -25,6 +25,7 @@ internal object LegacyImport {
                     into.put("profiles", SQLiteDatabase.CONFLICT_IGNORE) {
                         put("id", c.getLong(0)); put("name", c.getString(1)); put("avatar", c.getString(2))
                         put("color", c.getInt(3)); put("createdAt", c.getLong(4))
+                        put("syncId", ProfileEntity.newSyncId()); put("changedAt", c.getLong(4))
                     }
                 }
             }
@@ -46,7 +47,7 @@ internal object LegacyImport {
                         put("label", c.stringOrNull(6)); put("image", c.stringOrNull(7))
                         put("streamId", if (c.isNull(8)) null else c.getLong(8)); put("container", c.stringOrNull(9))
                         put("positionMs", c.getLong(10)); put("durationMs", c.getLong(11))
-                        put("finished", c.getInt(12)); put("updatedAt", c.getLong(13))
+                        put("finished", c.getInt(12)); put("updatedAt", c.getLong(13)); put("changedAt", c.getLong(13))
                     }
                 }
             }
