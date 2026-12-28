@@ -7,7 +7,7 @@ import { concat, fromBase64, text, toBase64, utf8 } from '../../../../sync/forma
 import {
   householdKeys, joinCode, keyPair, LOGIN_ROUNDS, loginCode, loginInput, newRecoveryCode, open, random, recovery, seal, serverName, showCode, unwrapJoin, wrapForJoin,
 } from '../../../../sync/format/crypto'
-import { decode, encode } from '../../../../sync/format/items'
+import { decode, encode, withMarks } from '../../../../sync/format/items'
 import { hash } from '@stablelib/sha256'
 import { Clock } from '../../kit/clock'
 import { MutableStateFlow, type StateFlow } from '../../kit/flow'
@@ -283,7 +283,7 @@ export class Household {
       const playing = what === 'progress' && running() - this.restedAt > SOON
       this.soon(playing ? WHILE_PLAYING : what === 'progress' ? REST : SOON)
     })
-    for (const k of items) this.rec.known.set(k.id, k)
+    for (const k of items) this.rec.known.set(k.id, k.item && k.item.kind === 'title' ? { ...k, item: withMarks(k.item) } : k)
     this.state.value = { on: true, syncedAt: me.syncedAt, problem: null }
   }
 

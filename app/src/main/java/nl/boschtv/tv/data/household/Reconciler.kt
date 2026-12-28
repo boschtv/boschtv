@@ -40,6 +40,9 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
     private val known = LinkedHashMap<String, Known>()
     private val homes = Homes(titles)
 
+    /** Profiles that were just joined with somebody of the household, by their id here: see [further]. */
+    private val joined = HashSet<Long>()
+
     operator fun get(id: String): Known? = known[id]
 
     /** The catalog has other titles than before. */
@@ -106,6 +109,7 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
             val same = people.firstOrNull { it.profile == who } ?: continue
             // What was taken away or erased here was about this TV's own copy, not about what the others have.
             t.removed.removeIf { it.profileId == id }
+            joined += id
             t.profiles.put(same.asRow(id))
         }
     }
@@ -123,7 +127,12 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
         val by = if (latest + offset <= now) offset else 0
         if (by == 0L && latest <= now) return@alone
         fun fix(n: Long) = minOf(n + by, now)
-        for (p in t.progress.all) t.progress.put(p.copy(updatedAt = fix(p.updatedAt), changedAt = if (p.changedAt == SUGGESTED) SUGGESTED else fix(p.changedAt)))
+        for (p in t.progress.all) t.progress.put(
+            p.copy(
+                updatedAt = fix(p.updatedAt), changedAt = if (p.changedAt == SUGGESTED) SUGGESTED else fix(p.changedAt),
+                markedAt = if (p.markedAt == 0L) 0 else fix(p.markedAt),
+            ),
+        )
         for (p in t.list.all) t.list.put(p.copy(addedAt = fix(p.addedAt)))
         for (p in t.ratings.all) t.ratings.put(p.copy(at = fix(p.at)))
         for (p in t.favorites.all) t.favorites.put(p.copy(addedAt = fix(p.addedAt)))
@@ -140,7 +149,10 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
                 named(t).filterTo(unknown) { !homes.knows(it) }
                 if (unknown.isEmpty()) Pass(t).run() else null
             }
-            if (out != null) return out
+            if (out != null) {
+                joined.clear()
+                return out
+            }
             homes.look(unknown)
         }
     }
@@ -274,11 +286,18 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
                 server = merge(server ?: item, item)
             }
             val named = server?.named() ?: homes.title(g.home)?.let { Named(g.home, it.name, it.year, tmdbOf(g.home)) } ?: namedByKey(g.home)
+            val cleared = clearedAt(g.pid)
+            // Two histories of one person become one.
+            val theirs = server?.takeIf { g.pid in joined }
+            fun joining(s: Seen): Seen {
+                val other = theirs?.seen?.firstOrNull { it.season == s.season && it.number == s.number } ?: return s
+                return if (minOf(s.changed, other.changed) > maxOf(theirs.cleared, cleared)) further(s, other) else s
+            }
             var merged = server
             for (r in mine) {
                 val item = TitleItem(
                     g.profile, g.home, named.name, named.year, named.tmdb,
-                    seen = r.progress.filter { it.changedAt != SUGGESTED }.map(::seenOf),
+                    seen = r.progress.filter { it.changedAt != SUGGESTED }.map { joining(seenOf(it)) },
                     list = mark(r.list?.let { Mark(1, it.addedAt) }, r.noList),
                     thumb = mark(r.rating?.let { Mark(if (it.liked) 1 else -1, it.at) }, r.noRating),
                     hidden = r.hidden?.at ?: 0, cleared = 0,
@@ -286,7 +305,6 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
                 merged = merge(merged ?: item, item)
             }
             if (merged == null) return
-            val cleared = clearedAt(g.pid)
             if (merged.seen.any { it.changed <= cleared }) {
                 merged = merged.copy(cleared = maxOf(merged.cleared, cleared))
                 merged = merge(merged, merged)
@@ -337,7 +355,7 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
                         // "New episode" is no longer what it is; an episode without a name gets one from the library.
                         label = old?.takeIf { it.changedAt != SUGGESTED }?.label,
                         image = old?.image, streamId = old?.streamId, container = old?.container,
-                        positionMs = s.positionMs, durationMs = s.durationMs, finished = s.finished, updatedAt = s.at, changedAt = s.changed,
+                        positionMs = s.positionMs, durationMs = s.durationMs, finished = s.finished, updatedAt = s.at, changedAt = s.changed, markedAt = s.marked,
                     ),
                 )
                 out.changed = true
@@ -411,7 +429,21 @@ private fun TitleItem.named() = Named(key, name, year, tmdb)
 
 private fun ProfileItem.asRow(id: Long) = ProfileEntity(id, name, avatar, color, createdAt, kids, syncId = profile, changedAt = changed)
 
-private fun seenOf(p: ProgressEntity) = Seen(p.season ?: -1, p.number ?: -1, p.positionMs, p.durationMs, p.finished, p.updatedAt, p.changedAt)
+private fun seenOf(p: ProgressEntity) = Seen(p.season ?: -1, p.number ?: -1, p.positionMs, p.durationMs, p.finished, p.updatedAt, p.changedAt, p.markedAt)
+
+/**
+ * [mine] as it goes into the household when somebody's history here is joined with the one there: of what both have,
+ * the one that is finished counts, or else the furthest place. Only then: after this the newest counts, or nobody
+ * could ever go back in a film.
+ */
+private fun further(mine: Seen, theirs: Seen): Seen {
+    if (mine.finished == theirs.finished && (mine.finished || mine.positionMs == theirs.positionMs)) return mine
+    val ahead = if (mine.finished != theirs.finished) mine.finished else mine.positionMs > theirs.positionMs
+    val (first, other) = if (ahead) mine to theirs else theirs to mine
+    if (first.changed > other.changed && first.marked >= other.marked) return mine
+    val changed = maxOf(mine.changed, theirs.changed) + 1
+    return first.copy(at = maxOf(mine.at, theirs.at), changed = changed, marked = if (first.finished) changed else maxOf(mine.marked, theirs.marked))
+}
 
 /** On, or taken away: whichever was last. */
 private fun mark(on: Mark?, removed: RemovedEntity?): Mark? = if (removed == null || (on != null && on.changed >= removed.at)) on else Mark(0, removed.at)

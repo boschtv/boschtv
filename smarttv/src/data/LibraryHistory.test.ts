@@ -428,9 +428,11 @@ describe('Ready for more than one TV', () => {
     const ticked = (await lib.progress('e:s:t1:1:1'))!
     expect(ticked.updatedAt).toBe(long)
     expect(ticked.changedAt).toBeGreaterThan(long)
+    expect(ticked.markedAt).toBe(ticked.changedAt)
     await lib.markNotWatched(eps[1])
     const undone = (await lib.progress('e:s:t1:1:2'))!
     expect(undone.updatedAt).toBe(long)
     expect(undone.changedAt).toBeGreaterThan(long)
+    expect(undone.markedAt).toBe(undone.changedAt)
   })
 })

@@ -144,7 +144,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val rewatch = before?.rewatching == true
         if (seen && !rewatch && !atEnd && glimpsed(p.positionMs, dur)) return@write
         val now = Clock.after(before?.changedAt)
-        dao.saveProgress(p.copy(durationMs = dur, finished = seen || atEnd, updatedAt = now, changedAt = now))
+        dao.saveProgress(p.copy(durationMs = dur, finished = seen || atEnd, updatedAt = now, changedAt = now, markedAt = if (atEnd) now else before?.markedAt ?: 0))
         if (atEnd && episode != null) queueNext(p.profileId, episode, rewatch)
         changed()
         val wasAtEnd = before != null && atEnd(before.positionMs, before.durationMs)
@@ -186,7 +186,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val dur = before?.durationMs?.takeIf { it > 0 } ?: (e.durationSecs * 1000)
         dao.saveProgress((before ?: episodeRow(profile, e, 0, 0)).copy(
             positionMs = dur, durationMs = dur, finished = true,
-            updatedAt = later.minOfOrNull { it.updatedAt }?.coerceAtMost(before?.updatedAt ?: now) ?: now, changedAt = now,
+            updatedAt = later.minOfOrNull { it.updatedAt }?.coerceAtMost(before?.updatedAt ?: now) ?: now, changedAt = now, markedAt = now,
         ))
         if (later.isEmpty()) queueNext(profile, e)
         changed()
@@ -197,7 +197,8 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     suspend fun markNotWatched(e: EpisodeEntity) = write {
         val before = dao.progress(pid(), ContentIds.of(e)) ?: return@write
         if (!before.finished) return@write
-        dao.saveProgress(before.copy(positionMs = 0, finished = false, changedAt = Clock.after(before.changedAt)))
+        val now = Clock.after(before.changedAt)
+        dao.saveProgress(before.copy(positionMs = 0, finished = false, changedAt = now, markedAt = now))
         changed()
         did(Did.OTHER)
     }

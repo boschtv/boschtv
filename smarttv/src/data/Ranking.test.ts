@@ -9,7 +9,7 @@ describe('RankingTest', () => {
   const now = 1_800_000_000_000
 
   const progress = (contentId: string, titleKey: string, season: number | null, number: number | null, positionMs: number, durationMs: number, finished: boolean, updatedAt: number): ProgressEntity => ({
-    profileId: 1, contentId, titleKey, season, number, label: null, image: null, streamId: null, container: null, positionMs, durationMs, finished, updatedAt, changedAt: updatedAt,
+    profileId: 1, contentId, titleKey, season, number, label: null, image: null, streamId: null, container: null, positionMs, durationMs, finished, updatedAt, changedAt: updatedAt, markedAt: 0,
   })
   const film = (fraction: number, daysAgo: number, finished = false) =>
     progress('m:1', 'm:t1', null, null, Math.trunc(fraction * 6_000_000), 6_000_000, finished, now - daysAgo * day)

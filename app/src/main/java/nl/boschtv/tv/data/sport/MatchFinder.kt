@@ -128,8 +128,13 @@ object MatchFinder {
                     EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), start, stop)
                 }
                 .sortedBy { order(it.language, language, then) }
+                .let { if (e.tournament?.kind == SportKind.DARTS) oneStage(it) else it }
         }.filterValues { it.isNotEmpty() }
     }
+
+    /** Darts has one stage, so a row of event channels adds nothing to an ordinary channel: without one, the first of them. */
+    private fun oneStage(list: List<EventVersion>): List<EventVersion> =
+        list.filterNot { EventChannels.isNumbered(it.channelName) }.ifEmpty { list.take(1) }
 
     fun matches(event: SportEvent, item: GuideItem): Boolean = matches(event, Programme(item))
 
