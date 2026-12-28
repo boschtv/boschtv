@@ -199,6 +199,8 @@ export class VodUi {
   readonly audio = new MutableStateFlow<TrackOption[]>([])
   /** Sound that only another version has ("Persian (dubbed)"): choosing it switches to that version. */
   readonly otherAudio = new MutableStateFlow<TrackOption[]>([])
+  /** Every version there is, whatever its sound and subtitles: the phone's one list to go back and forth in. */
+  readonly allVersions = new MutableStateFlow<TrackOption[]>([])
   readonly text = new MutableStateFlow<TrackOption[]>([])
   /** The copies with the sound that is heard now ("4K", another file): switched to on the spot. */
   readonly versions = new MutableStateFlow<TrackOption[]>([])
@@ -854,6 +856,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (all.length < 2) {
       this.choices = []
       ui.versions.value = []
+      ui.allVersions.value = []
       ui.otherSubs.value = []
       ui.otherAudio.value = []
       this.picture = pictureSubs(all, 0, [0], null, () => new Set(), () => Playback.seenText(this.versionKey(ti, all, 0)), () => true)
@@ -923,6 +926,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
             })
           })
     ui.versions.value = picture.alike.map((i) => this.choices[i]!)
+    const full = versionNames(all, all.map((_, i) => i), (i) => known[i] ?? null, (i) => open[i] === true)
+    ui.allVersions.value = this.choices.map((o, i) => {
+      const what = versionParts(all, i)[0]
+      const name = (what.startsWith('dub') ? versionLabel(what) + ' \u00b7 ' : '') + full[i]!
+      const line = [this.subsLine(texts(i)), this.fileLine(name, known[i])].filter((it) => it !== null).join(' \u00b7 ')
+      return new TrackOption(name, o.selected, false, line === '' ? null : line, o.select)
+    })
     ui.otherAudio.value = split.others.map(
       (o) =>
         new TrackOption(soundLabel(all[o.at]!.sound, o.lang, this.original), false, false, null, () => {
