@@ -20,9 +20,11 @@ import nl.boschtv.tv.data.db.RemovedEntity
 import nl.boschtv.tv.data.household.Asking
 import nl.boschtv.tv.data.household.Created
 import nl.boschtv.tv.data.household.Did
+import nl.boschtv.tv.data.household.Given
 import nl.boschtv.tv.data.household.Household
 import nl.boschtv.tv.data.household.HouseholdApi
 import nl.boschtv.tv.data.household.HouseholdOptions
+import nl.boschtv.tv.data.household.HouseholdRoom
 import nl.boschtv.tv.data.household.HouseholdSetup
 import nl.boschtv.tv.data.household.HouseholdState
 import nl.boschtv.tv.data.household.HouseholdStore
@@ -36,14 +38,20 @@ import nl.boschtv.tv.data.household.Problem
 import nl.boschtv.tv.data.household.Reconciler
 import nl.boschtv.tv.data.household.Recovering
 import nl.boschtv.tv.data.household.Refused
+import nl.boschtv.tv.data.household.RoomOptions
+import nl.boschtv.tv.data.household.Seat
 import nl.boschtv.tv.data.household.SetupView
 import nl.boschtv.tv.data.household.Tables
 import nl.boschtv.tv.data.household.TablesStore
 import nl.boschtv.tv.data.household.TitleAt
 import nl.boschtv.tv.data.household.TitleLook
+import nl.boschtv.tv.data.household.Using
+import nl.boschtv.tv.data.household.Watcher
 import nl.boschtv.tv.data.household.lineOver
+import nl.boschtv.tv.data.household.socketsOver
 import nl.boschtv.tv.data.xtream.Source
 import okhttp3.OkHttpClient
+import okhttp3.WebSocket
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -185,7 +193,7 @@ class HouseholdTest {
         return Triple(a, b, login)
     }
 
-    private fun test(block: suspend CoroutineScope.() -> Unit) = runBlocking { block() }
+    private fun test(block: suspend CoroutineScope.() -> Unit) = runBlocking { try { block() } finally { scopes.forEach { it.cancel() } } }
 
     @Test fun `a second TV takes over the profiles instead of adding its own empty one`() = test {
         val login = provider()
@@ -632,6 +640,123 @@ class HouseholdTest {
         delay(400)
         assertEquals(0, calls.count { it == "joinState" })
         assertEquals(0, a.h.lookForAsking().size)
+    }
+
+    // ---- One stream (HouseholdRoom)
+
+    /** One device in the room; everything on the thread of the test, as it is the screen's in the app. */
+    private inner class Side(scope: CoroutineScope, t: Tv, login: String = "one", streams: Int = 1, pingMs: Long = 45_000) {
+        val sockets = ArrayList<WebSocket>()
+        private val open = real?.let { socketsOver(OkHttpClient()) } ?: { a, l -> server.connect(a, l) }
+        val room = HouseholdRoom(t.h, CoroutineScope(scope.coroutineContext + SupervisorJob()).also { scopes += it }, RoomOptions(
+            { login }, { streams }, { a, l -> open(a, l).also(sockets::add) }, waitMs = 3_000, giveMs = 600, againMs = listOf(100), pingMs = pingMs,
+        ))
+
+        /** Watches, and gives [place] once. */
+        fun watches(place: Given?, how: Using = Using.WATCHING, by: MutableList<String> = ArrayList()) {
+            lateinit var seat: Seat
+            seat = room.enter { by += it; seat.uses(Using.NOTHING); place }
+            seat.uses(how)
+        }
+
+        suspend fun hears(): List<Watcher> = until("hearing of the other") { room.inTheWay().takeIf { it.isNotEmpty() } }
+    }
+
+    private val place = Given("m:dune", "someone", 1_234_567)
+
+    @Test fun `it says who watches, has it stop, and gives the exact place`() = test {
+        val (a, b) = pair()
+        val tv = Side(this, a)
+        val phone = Side(this, b)
+        val by = ArrayList<String>()
+        tv.watches(place, by = by)
+        val mine = phone.room.enter { null }
+        untilTrue("hearing of the TV") { phone.room.others.value.size == 1 }
+        val others = phone.room.inTheWay()
+        assertEquals(listOf("Living room" to false), others.map { it.name to it.quiet })
+        assertTrue(phone.room.taken)
+        assertEquals(place, phone.room.take(others))
+        assertEquals(listOf("Bedroom"), by)
+        assertEquals(emptyList<Watcher>(), phone.room.inTheWay())
+        // And back again.
+        mine.uses(Using.WATCHING)
+        untilTrue("hearing of the phone") { tv.room.others.value.size == 1 }
+        assertEquals(listOf("Bedroom"), tv.room.inTheWay().map { it.name })
+    }
+
+    @Test fun `another subscription or a stream to spare is not in the way`() = test {
+        val (a, b) = pair()
+        Side(this, a).watches(place)
+        val other = Side(this, b, login = "two")
+        other.room.enter { null }
+        assertEquals(emptyList<Watcher>(), other.room.inTheWay())
+        val spare = Side(this, b, streams = 2)
+        spare.room.enter { null }
+        assertEquals(emptyList<Watcher>(), spare.room.inTheWay())
+    }
+
+    @Test fun `a silent picture is not somebody who watches`() = test {
+        val (a, b) = pair()
+        Side(this, a).watches(null, Using.QUIETLY)
+        val phone = Side(this, b)
+        phone.room.enter { null }
+        val others = phone.hears()
+        assertEquals(listOf(true), others.map { it.quiet })
+        assertFalse(phone.room.taken)
+        assertNull(phone.room.take(others))
+        assertEquals(emptyList<Watcher>(), phone.room.inTheWay())
+    }
+
+    @Test fun `it goes on without a device that does not answer`() = test {
+        val (a, b) = pair()
+        // Never says it stopped, as a TV that was unplugged.
+        val tv = Side(this, a)
+        val phone = Side(this, b)
+        tv.watches(place)
+        phone.room.enter { null }
+        val others = phone.hears()
+        assertNull(phone.room.take(others.map { it.copy(id = it.id.reversed() + "x") }))
+        if (real == null) {
+            tv.sockets.forEach { (it as FakeServer.Socket).deaf = true }
+            assertNull(phone.room.take(others))
+            assertEquals(emptyList<Watcher>(), phone.room.inTheWay())
+        }
+    }
+
+    @Test fun `a broken connection comes back by itself, and without the server nobody is in the way`() = test {
+        val (a, b) = pair()
+        val tv = Side(this, a)
+        tv.watches(place)
+        val phone = Side(this, b)
+        phone.room.enter { null }
+        phone.hears()
+        tv.sockets[0].cancel()
+        untilTrue("the TV back") { tv.sockets.size == 2 && phone.room.others.value.size == 1 }
+        val third = Side(this, b)
+        down = true
+        third.room.enter { null }
+        assertEquals(emptyList<Watcher>(), third.room.inTheWay())
+    }
+
+    @Test fun `a connection that went quiet is noticed`() = test {
+        if (real != null) return@test
+        val (a, b) = pair()
+        val side = Side(this, a, pingMs = 60)
+        side.room.enter { null }
+        Side(this, b).watches(place)
+        untilTrue("hearing of the other") { side.room.others.value.size == 1 }
+        delay(300)
+        assertEquals(1, side.sockets.size)
+        (side.sockets[0] as FakeServer.Socket).mute = true
+        untilTrue("a new connection") { side.sockets.size == 2 && side.room.others.value.size == 1 }
+    }
+
+    @Test fun `without a player there is no connection`() = test {
+        val (a, _) = pair()
+        val side = Side(this, a)
+        side.room.enter { null }.leave()
+        delay(200)
+        assertEquals(0, side.sockets.size)
     }
 
     @Test fun `another app is not let in`() = test {

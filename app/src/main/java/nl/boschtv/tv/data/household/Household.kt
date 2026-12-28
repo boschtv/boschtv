@@ -122,7 +122,7 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
     val unsureLater = MutableStateFlow(false)
 
     @Volatile private var me: Me? = null
-    private var lock = ByteArray(0)
+    @Volatile private var lock = ByteArray(0)
     private var rec: Reconciler? = null
     private val busy = Mutex()
     private var timer: Job? = null
@@ -616,6 +616,29 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
             if (code(login) == old.code) continue
             if (linkNow(login)) unlinkNow(old.code) else saveMe { it.copy(linked = it.linked - old) }
         }
+    }
+
+    // ---- The household's room (HouseholdRoom.kt)
+
+    /** What this device is called on the others. */
+    val name get() = o.deviceName().take(MAX_DEVICE_NAME)
+
+    /** The way in, and what this device is called there. */
+    class Way(val me: String, val address: String)
+
+    /** Null when there is no other device. */
+    suspend fun room(): Way? = here {
+        if (me == null) return@here null
+        asked { mine -> api.live(mine)?.let { Way(mine.device.substringAfter('.'), api.liveAddress(it)) } }
+    }
+
+    /** [about] says who tells it to whom: the server cannot pass it off as something else. */
+    fun lockFor(about: String, value: Any?): String = toBase64(seal(lock, json(value).toByteArray(), about))
+
+    fun openFrom(about: String, locked: String): Map<*, *>? {
+        val data = fromBase64(locked) ?: return null
+        if (me == null) return null
+        return runCatching { open(lock, data, about)?.let { parseJson(it.decodeToString()) } }.getOrNull() as? Map<*, *>
     }
 
     // ---- Small things
