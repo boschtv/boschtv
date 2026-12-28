@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { devices, expect, test, type Page } from '@playwright/test'
+import { deflateSync } from 'node:zlib'
 import { shots } from './shots'
 
 // What can be done with a title on the phone besides opening it: its menu, taking it out of Continue watching, the
@@ -10,6 +11,26 @@ const BUILT = existsSync(fileURLToPath(new URL('../dist/phone/index.html', impor
 const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 14']
 test.use({ ...iphone, baseURL: `http://127.0.0.1:${Number(process.env.PHONE_PORT ?? 5196)}`, locale: 'en-US' })
 const SHOTS = shots('phone-titles')
+
+/** A PNG of one colour, 30 by 20. */
+function png(r: number, g: number, b: number): Buffer {
+  const part = (name: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(name), data])
+    let c = 0xffffffff
+    for (const x of body) {
+      c ^= x
+      for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1
+    }
+    const out = Buffer.alloc(body.length + 8)
+    out.writeUInt32BE(data.length, 0)
+    body.copy(out, 4)
+    out.writeUInt32BE((c ^ 0xffffffff) >>> 0, body.length + 4)
+    return out
+  }
+  const head = Buffer.from([0, 0, 0, 30, 0, 0, 0, 20, 8, 2, 0, 0, 0])
+  const rows = Buffer.concat(Array.from({ length: 20 }, () => Buffer.concat([Buffer.from([0]), ...Array.from({ length: 30 }, () => Buffer.from([r, g, b]))])))
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', deflateSync(rows)), part('IEND', Buffer.alloc(0))])
+}
 
 async function logIn(page: Page): Promise<void> {
   await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
@@ -71,6 +92,26 @@ test.describe('phone titles', () => {
     await page.screenshot({ path: SHOTS + 'shrink.png' })
     await expect(page.locator('[data-grows]')).toHaveCount(0, { timeout: 5000 })
     await expect(detail).toHaveCount(0)
+  })
+
+  test('a title’s page takes the colour of its picture, as on the TV', async ({ page }) => {
+    // Only what the colour is read from (readPixels asks for the plain file).
+    await page.route(/image\.tmdb\.org.*[?&]plain/, (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: png(200, 40, 30) }))
+    await logIn(page)
+    await page.getByRole('button', { name: 'Search' }).tap()
+    await page.locator('[data-tab="search"] input').fill('sintel')
+    await page.locator('[data-tab="search"]').getByRole('button', { name: 'Sintel' }).first().tap()
+    const detail = page.locator('[data-page="detail"]')
+    const colour = () => detail.evaluate((el) => (getComputedStyle(el).backgroundColor.match(/\d+/g) ?? []).slice(0, 3).map(Number))
+    // Red, and dark enough for white text.
+    await expect.poll(async () => { const [r, g, b] = await colour(); return r! > 30 && r! < 60 && g! < 20 && b! < 20 }).toBe(true)
+    // The film small at the top runs into the same colour.
+    await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await expect(page.locator('.phone-player-small')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => {
+      const of = (what: string) => getComputedStyle(document.querySelector(what)!).backgroundColor
+      return of('.phone-player-small') === of('[data-page="detail"]') && of('[data-page="detail"]') !== 'rgb(10, 10, 36)'
+    })).toBe(true)
   })
 
   test('holding a poster opens its menu; the dots of Continue watching take a title out', async ({ page }) => {

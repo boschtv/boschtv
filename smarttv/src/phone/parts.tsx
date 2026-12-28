@@ -5,6 +5,8 @@ import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
 import { useFlow, useFlowEntry, useLatest } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
+import { Ink } from '../ui/Theme'
+import { useTint } from '../ui/HeroArt'
 import { Avatar } from '../ui/Profiles'
 import { DrawableIcon, SymIcon } from '../ui/Sym'
 import { t } from '../ui/Texts'
@@ -240,6 +242,23 @@ function EndSensor(p: { onEnd: () => void }): JSX.Element {
   return <div className={css.endSensor} ref={el} />
 }
 
+/**
+ * The whole page [el] is on takes the colour of [picture], kept dark: as the TV's pages and by the same rule
+ * (ui/HeroArt.tsx, useTint). [under]: its film plays small at the top and runs into the page, so that has it too.
+ */
+function usePageColour(el: { readonly current: HTMLElement | null }, picture: string | null, under: boolean): void {
+  const colour = useTint(picture, Ink.Bg)
+  useLayoutEffect(() => {
+    el.current?.closest<HTMLElement>('[data-page]')?.style.setProperty('--phone-page', colour)
+  }, [el, colour, under])
+  useLayoutEffect(() => {
+    if (!under) return
+    const root = document.documentElement.style
+    root.setProperty('--phone-under', colour)
+    return () => void root.removeProperty('--phone-under')
+  }, [colour, under])
+}
+
 /** A picture's own colours behind the top of a page. */
 export function Tint(p: { src: string }): JSX.Element {
   return <img className={css.pictureTint} src={p.src} alt="" aria-hidden />
@@ -273,6 +292,7 @@ export function PictureTop(p: { title: string; logo?: string | null; picture: Re
   const moves = useRef<HTMLDivElement | null>(null)
   const [solid, setSolid] = useState(false)
   const shown = p.picture != null
+  usePageColour(bar, p.tint ?? null, !shown)
   useEffect(() => {
     const scroller = bar.current?.closest<HTMLElement>('[data-scroller]')
     if (!scroller) return

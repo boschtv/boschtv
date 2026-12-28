@@ -45,7 +45,9 @@
 .page {
   position: absolute;
   inset: 0;
-  background: var(--ink-bg);
+  background: var(--phone-page);
+  /* Its picture's colour comes in when that is known (parts.tsx, usePageColour). */
+  transition: --phone-page 600ms;
   box-shadow: -12px 0 32px rgba(0, 0, 0, 0.45);
   animation: phone-page-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
