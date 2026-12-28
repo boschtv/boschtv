@@ -1,9 +1,16 @@
+import BoschPlayer
 import UIKit
 import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Also when iOS starts the app for a download that is done.
+        _ = Downloads.shared
         return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        Downloads.shared.handled = completionHandler
     }
 
     func application(

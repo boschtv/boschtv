@@ -50,7 +50,8 @@ for (const platform of platforms) {
   const html = readFileSync(index, 'utf8')
   const fixed = html.replace(/\s+crossorigin(="[^"]*")?/g, '')
   if (fixed !== html) writeFileSync(index, fixed)
-  if (/type="module"/.test(fixed)) {
+  // The phone's shell serves the page as a site does (capacitor://), where module scripts load.
+  if (platform !== 'phone' && /type="module"/.test(fixed)) {
     console.error(`${out}/index.html still has a module script: it will not load from file://`)
     process.exit(1)
   }

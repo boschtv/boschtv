@@ -78,7 +78,8 @@ export default defineConfig({
     react(),
     // 2018 TVs run Chromium 53. The build is translated for it and written as classic scripts,
     // because a TV loads the app from file:// where module scripts do not load.
-    legacy({ targets: ['chrome >= 53'], renderModernChunks: false }),
+    // A phone's engine is a current one: its build stays as it is written, smaller and faster.
+    platform === 'phone' ? null : legacy({ targets: ['chrome >= 53'], renderModernChunks: false }),
     devProxy(),
   ],
   css: {
@@ -94,6 +95,7 @@ export default defineConfig({
   },
   build: {
     outDir,
+    ...(platform === 'phone' ? { target: ['safari16', 'chrome107'] } : {}),
     rollupOptions: { input: here + page },
     emptyOutDir: true,
     assetsInlineLimit: 0,

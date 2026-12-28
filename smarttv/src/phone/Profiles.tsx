@@ -132,13 +132,14 @@ function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: ()
       <span className={css.label}>{t('avatar')}</span>
       {/* One group at a time: a row of tabs, then the group's pictures (or the letter, the last tab). */}
       <div className={css.tabs}>
+        <span className={css.tabThumb} style={{ transform: `translateX(${group * 52}px)` }} />
         {Avatars.groups.map((g, i) => (
-          <button key={i} className={css.tab + (i === group ? ' ' + css.tabOn : '')} onClick={() => setGroup(i)} aria-pressed={i === group}>
+          <button key={i} className={css.tab} onClick={() => setGroup(i)} aria-pressed={i === group}>
             <Choice avatar={g[0]} size={30} />
           </button>
         ))}
         <button
-          className={css.tab + (group === letterTab ? ' ' + css.tabOn : '')}
+          className={css.tab}
           onClick={() => {
             setGroup(letterTab)
             setAvatar(Avatars.LETTER)
