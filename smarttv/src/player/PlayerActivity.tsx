@@ -332,6 +332,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     },
     /** The episode playing (null for a film): its season opens in the phone's episode list. */
     episode: (): EpisodeEntity | null => this.episode,
+    engine: (): Engine => this.player,
     /** The next episode now, as the remote's next button. */
     next: (): void => this.playNext(),
   }
@@ -425,7 +426,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
 
   override onCreate(): void {
     countAsWatching(this)
-    const player = Playback.player(false)
+    const player = Playback.player(false, true)
     this.player = player
     keepScreenOnWhilePlaying(this, player)
     // FrameRateMatch and the MediaSession ("pause the TV" by voice) are Android's: left out.
@@ -2124,6 +2125,11 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     }
     ui.visible.value = true
     return super.dispatchKeyEvent(event)
+  }
+
+  /** The film goes on without the app: iOS may end the app meanwhile. */
+  override onUserLeaveHint(): void {
+    this.save()
   }
 
   private releasePlayer(): void {

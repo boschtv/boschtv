@@ -272,9 +272,9 @@ export const Playback = {
    *    sound route ([sound]): Android only;
    *  - audio attributes (media, movie) and audio focus.
    */
-  player(live: boolean): Engine {
+  player(live: boolean, smallWindow: boolean = false): Engine {
     void live
-    return platform.createEngine()
+    return platform.createEngine(smallWindow)
   },
 
   /** [title] and [subtitle] are what the TV and a voice assistant show for what is playing. */

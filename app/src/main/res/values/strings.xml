@@ -404,6 +404,7 @@
     <string name="ok_options">OK  remind, save or follow</string>
     <string name="sound">Audio</string>
     <string name="picture_size">Picture size</string>
+    <string name="small_window">Small window</string>
     <string name="remove_favorite">Remove from favorites</string>
     <string name="add_favorite">Add to favorites</string>
     <string name="programme_info">Show and stream info</string>

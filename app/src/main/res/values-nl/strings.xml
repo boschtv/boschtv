@@ -403,6 +403,7 @@
     <string name="ok_options">OK  herinneren, bewaren of volgen</string>
     <string name="sound">Audio</string>
     <string name="picture_size">Beeldformaat</string>
+    <string name="small_window">Klein venster</string>
     <string name="remove_favorite">Verwijderen uit favorieten</string>
     <string name="add_favorite">Toevoegen aan favorieten</string>
     <string name="programme_info">Programma- en streaminfo</string>

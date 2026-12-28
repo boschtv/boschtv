@@ -403,6 +403,7 @@
     <string name="ok_options">OK  recordar, guardar o seguir</string>
     <string name="sound">Audio</string>
     <string name="picture_size">Tamaño de imagen</string>
+    <string name="small_window">Ventana pequeña</string>
     <string name="remove_favorite">Quitar de favoritos</string>
     <string name="add_favorite">Añadir a favoritos</string>
     <string name="programme_info">Información del programa y la emisión</string>

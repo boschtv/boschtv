@@ -1,5 +1,5 @@
 import { USER_AGENT } from '../data/xtream/Xtream'
-import { NativeEngine, type NativeFailure, type NativePlayers, type NativeTick } from '../player/engine/NativeEngine'
+import { NativeEngine, type NativeFailure, type NativeLeft, type NativePlayers, type NativeTick } from '../player/engine/NativeEngine'
 import { directFirst } from './directFirst'
 import { downloads } from './downloads'
 import type { Platform } from './Platform'
@@ -47,16 +47,33 @@ const aroundBlocked = /* @__PURE__ */ directFirst({
 
 type Ears = Parameters<NativePlayers['listen']>[1]
 let players: NativePlayers | null = null
+/** How each player that is open last stood. */
+const standing = new Map<number, NativeTick>()
+/** Something plays that iOS shows in the small window over other apps, or will when the app goes. */
+const playsOn = (): boolean => Array.from(standing.values()).some((t) => t.pip === 'on' || (t.pip === 'ready' && t.playing && !t.paused))
+/** The shell stopped a film because the app is off screen without a small window. */
+let onLeft = (): void => {}
 
 /** The shell's players: one line to it, shared by all engines. */
 function nativePlayers(it: Shell): NativePlayers {
   if (players !== null) return players
   const ears = new Map<number, Ears>()
-  it.addListener(PLUGIN, 'tick', (t: NativeTick) => ears.get(t.id)?.tick(t))
+  it.addListener(PLUGIN, 'tick', (t: NativeTick) => {
+    const ear = ears.get(t.id)
+    if (!ear) return
+    standing.set(t.id, t)
+    ear.tick(t)
+  })
   it.addListener(PLUGIN, 'ended', (e: { id: number; gen: number }) => ears.get(e.id)?.ended(e.gen))
   it.addListener(PLUGIN, 'failed', (e: NativeFailure) => ears.get(e.id)?.failed(e))
+  it.addListener(PLUGIN, 'wanted', (e: { id: number; gen: number; on: boolean }) => ears.get(e.id)?.wanted(e.gen, e.on))
+  it.addListener(PLUGIN, 'left', (e: NativeLeft) => {
+    standing.delete(e.id)
+    if (ears.get(e.id)?.left(e) === true) onLeft()
+  })
   players = {
     call(id, what, more) {
+      if (what === 'open' || what === 'stop' || what === 'release') standing.delete(id)
       // A film or episode kept on the phone plays from there.
       const file = what === 'open' ? downloads.fileFor(String(more?.url), navigator.onLine !== false) : null
       void it.nativePromise(PLUGIN, 'call', { ...more, ...(file !== null ? { file } : {}), id, do: what }).catch(() => {})
@@ -110,9 +127,24 @@ const create = (): Platform => ({
     return !ownNet() ? web.fetch(address, init) : aroundBlocked(address, init)
   },
 
-  createEngine() {
+  onVisibility(listener) {
+    let on = false
+    onLeft = () => {
+      on = false
+      // As if the app went only now. Told late, when the page woke up with the app: then it is back at once.
+      listener(false)
+      if (!document.hidden) listener(true)
+    }
+    return web.onVisibility((visible) => {
+      if (!visible) on = playsOn()
+      listener(visible, on)
+      if (visible) on = false
+    })
+  },
+
+  createEngine(smallWindow) {
     const it = native()
-    return it === null ? web.createEngine() : new NativeEngine({ players: nativePlayers(it), userAgent: USER_AGENT })
+    return it === null ? web.createEngine() : new NativeEngine({ players: nativePlayers(it), userAgent: USER_AGENT, smallWindow })
   },
 
   keepAwake(on) {

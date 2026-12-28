@@ -248,6 +248,9 @@ export function can(list: readonly Container[], item: MediaItem | null): boolean
   return item !== null && list.indexOf(containerOf(item)) >= 0
 }
 
+/** The small window over other apps: not here (now), possible, or open. */
+export type SmallWindow = 'no' | 'ready' | 'on'
+
 export interface Engine {
   readonly name: string
   readonly capabilities: Capabilities
@@ -311,6 +314,12 @@ export interface Engine {
   setVideoEnabled(on: boolean): void
 
   stats(): EngineStats
+
+  /** Only an engine whose picture can leave the app (the iPhone's picture in picture) has these three. */
+  readonly smallWindow?: StateFlow<SmallWindow>
+  showSmallWindow?(on: boolean): void
+  /** The viewer paused (false) or went on (true) in that window; [playWhenReady] says so already. */
+  readonly askedOutside?: SharedFlow<boolean>
 }
 
 /* ---------- shared by the engines ---------- */

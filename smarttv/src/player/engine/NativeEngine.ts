@@ -22,10 +22,12 @@ import {
   type MediaItem,
   type PictureMode,
   type PlayerError,
+  type SmallWindow,
   type Track,
   type TrackType,
   type Tracks,
 } from './Engine'
+import { MutableStateFlow, SharedFlow } from '../../kit/flow'
 
 /** A track as VLC tells it (Player.swift). */
 export interface NativeTrack {
@@ -57,7 +59,15 @@ export interface NativeTick {
   lost: number
   read: number
   bitrate: number
+  pip?: SmallWindow
   tracks?: NativeTrack[]
+}
+
+/** The app is off screen and no small window shows the film: the shell stopped it at [time]. */
+export interface NativeLeft {
+  id: number
+  gen: number
+  time: number
 }
 
 export interface NativeFailure {
@@ -73,12 +83,25 @@ export interface NativeFailure {
 export interface NativePlayers {
   call(id: number, what: string, more?: Record<string, unknown>): void
   /** Tells [to] about player [id] until the returned function is called. */
-  listen(id: number, to: { tick(t: NativeTick): void; ended(gen: number): void; failed(f: NativeFailure): void }): () => void
+  listen(
+    id: number,
+    to: {
+      tick(t: NativeTick): void
+      ended(gen: number): void
+      failed(f: NativeFailure): void
+      /** Play or pause in the small window. */
+      wanted(gen: number, on: boolean): void
+      /** False: about something it no longer plays. */
+      left(e: NativeLeft): boolean
+    },
+  ): () => void
 }
 
 export interface NativeOptions {
   players: NativePlayers
   userAgent: string
+  /** Its picture may go to the small window over other apps. */
+  smallWindow?: boolean
   /** For tests. */
   now?: () => number
 }
@@ -186,6 +209,8 @@ export class NativeEngine implements Engine {
       tick: (t) => this.tick(t),
       ended: (gen) => this.ended(gen),
       failed: (e) => this.failed(e),
+      wanted: (gen, on) => this.wanted(gen, on),
+      left: (e) => this.left(e),
     })
   }
 
@@ -282,7 +307,7 @@ export class NativeEngine implements Engine {
     this.seekTarget = null
     this.opened = true
     this.openedAt = this.now()
-    this.call('open', { url: item.uri, gen: this.gen, value: this.lastTime, live: item.live, userAgent: this.o.userAgent })
+    this.call('open', { url: item.uri, gen: this.gen, value: this.lastTime, live: item.live, smallWindow: this.o.smallWindow === true, userAgent: this.o.userAgent })
   }
 
   play(): void {
@@ -336,6 +361,7 @@ export class NativeEngine implements Engine {
     this.last = null
     this.gen++
     this.call('stop')
+    this.smallWindow.value = 'no'
     this.f.reset()
   }
 
@@ -397,6 +423,12 @@ export class NativeEngine implements Engine {
   readonly videoFormat = this.f.videoFormat
   readonly cues = this.f.cues
   readonly renderedFirstFrame = this.f.renderedFirstFrame
+  readonly smallWindow = new MutableStateFlow<SmallWindow>('no')
+  readonly askedOutside = new SharedFlow<boolean>()
+
+  showSmallWindow(on: boolean): void {
+    this.call('pip', { value: on ? 1 : 0 })
+  }
 
   stats(): EngineStats {
     const t = this.last
@@ -432,6 +464,7 @@ export class NativeEngine implements Engine {
 
   private tick(t: NativeTick): void {
     if (t.gen !== this.gen || !this.opened) return
+    this.smallWindow.value = t.pip ?? 'no'
     const before = this.last
     const now = this.now()
     const running = t.time > 0 || t.shown > 0
@@ -512,6 +545,28 @@ export class NativeEngine implements Engine {
     this.f.seeking.value = false
     this.f.isPlaying.value = false
     this.f.playbackState.value = 'ended'
+  }
+
+  /** The shell did it already: only what this side thinks has to follow. */
+  private wanted(gen: number, on: boolean): void {
+    if (gen !== this.gen || !this.opened) return
+    if (!on) {
+      this.lastTime = this.currentPosition
+      this.moving = false
+      this.f.isPlaying.value = false
+    }
+    this.wantPlay = on
+    this.f.playWhenReady.value = on
+    this.askedOutside.emit(on)
+  }
+
+  private left(e: NativeLeft): boolean {
+    if (e.gen !== this.gen || !this.opened) return false
+    if (this.seekTarget === null && !this.item?.live && e.time > 0) this.lastTime = e.time
+    this.moving = false
+    this.smallWindow.value = 'no'
+    this.f.isPlaying.value = false
+    return true
   }
 
   private failed(e: NativeFailure): void {
