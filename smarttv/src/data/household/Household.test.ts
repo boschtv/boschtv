@@ -38,6 +38,7 @@ const calls: string[] = []
 
 let n = 7000
 const scopes: Scope[] = []
+const households: Household[] = []
 
 const title = (key: string, name: string, year: number | null = 2010): KnownTitle => ({ key, name, search: Titles.fold(name), year })
 
@@ -62,6 +63,7 @@ async function tv(name: string, catalog: KnownTitle[] = [], logins: Login[] = [P
     deviceName: () => name, logins: () => logins, isUntouched: (p) => p.name === 'Me' || p.name === ProfileDefault,
     onChanged: () => lib.changed(), onSeries: (s) => lib.watchedElsewhere(s), askEvery: 40,
   })
+  households.push(h)
   const film = (key: string) => ({ key, durationSecs: 6000 }) as never
   return {
     name, scope, user, lib, profiles, h, disk, titles, logins,
@@ -74,6 +76,13 @@ async function tv(name: string, catalog: KnownTitle[] = [], logins: Login[] = [P
 }
 type Tv = Awaited<ReturnType<typeof tv>>
 let ProfileDefault = ''
+
+/** Switches a TV off. It would look at the server some seconds later, in the middle of another test. */
+function off(h: Household): void {
+  const inside = h as unknown as { timer: ReturnType<typeof setTimeout> | null; soon: () => void }
+  inside.soon = () => undefined
+  if (inside.timer !== null) clearTimeout(inside.timer)
+}
 
 async function until<T>(get: () => T | null | undefined | false, what = 'it'): Promise<T> {
   for (let i = 0; i < 400; i++) {
@@ -129,6 +138,7 @@ describe.skipIf(!there)('the household', () => {
     line = () => 'up'
     Clock.reset()
     scopes.splice(0).forEach((s) => s.cancel())
+    households.splice(0).forEach(off)
   })
 
   it('lets a second TV in, which takes over the profiles instead of adding its own empty one', async () => {
