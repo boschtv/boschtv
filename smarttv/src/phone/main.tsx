@@ -40,7 +40,11 @@ async function main(): Promise<void> {
   alertsToNotices(c)
   // Back on the last player closes it: under it are the phone's screens, not the end of the app.
   activities.onLeave = () => activities.top?.finish()
-  platform.onVisibility((visible) => activities.setVisible(visible))
+  platform.onVisibility((visible) => {
+    activities.setVisible(visible)
+    if (visible) App.container.household.look()
+    else App.container.household.rested()
+  })
   createRoot(root).render(
     <FocusRoot>
       <PhoneApp />

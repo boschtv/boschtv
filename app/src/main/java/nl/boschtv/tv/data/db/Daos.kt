@@ -32,6 +32,8 @@ interface CatalogDao {
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
     @Query("SELECT `key`, search, year FROM titles WHERE `key` LIKE 'm:t%' OR `key` LIKE 's:t%'") suspend fun withTmdbKey(): List<KnownTitle>
+    @Query("SELECT `key`, name, search, year FROM titles WHERE `key` IN (:keys)") suspend fun namesOf(keys: List<String>): List<nl.boschtv.tv.data.household.KnownTitle>
+    @Query("SELECT `key`, name, search, year FROM titles WHERE search IN (:names)") suspend fun namedAs(names: List<String>): List<nl.boschtv.tv.data.household.KnownTitle>
     @Query("SELECT `key`, poster, pBackdrop, pPlot FROM titles WHERE `key` IN (:keys)") suspend fun providerArt(keys: List<String>): List<ProviderArt>
     @Query("SELECT * FROM titles WHERE `key` IN (:keys)") suspend fun titles(keys: List<String>): List<TitleEntity>
     /**

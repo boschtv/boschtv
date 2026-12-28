@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import type { Country } from '../core/Country'
 import type { Language } from '../core/Language'
 import type { ContentPrefs } from '../core/Taxonomy'
+import { HouseholdSetup } from '../data/household/Setup'
 import { Source } from '../data/xtream/Xtream'
 import { SyncRunning } from '../data/Sync'
 import { useBackHandler } from '../kit/focus/back'
@@ -25,6 +26,7 @@ import { IptvForm } from '../setup/SetupServer'
 import { CountryChoices, LanguageChoices } from './Choices'
 import { Pill, useContainer } from './Components'
 import { isImeCancel, isImeDone, useKeyboardHidden } from './components/Ime'
+import { SetupSteps } from './household/SetupSteps'
 import { DrawableIcon } from './Sym'
 import { t } from './Texts'
 import css from './Login.module.css'
@@ -54,6 +56,9 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
   const first = useFocusRequester()
   /** The provider took the login: now the viewer's language, before the catalog is loaded in it. */
   const [accepted, setAccepted] = useState<Source | null>(null)
+  /** After the language: whether this TV goes on with the profiles of the other devices. */
+  const [setup, setSetup] = useState<HouseholdSetup | null>(null)
+  const [languageDone, setLanguageDone] = useState(false)
 
   const load = (src: Source) => {
     setBusy(true)
@@ -66,6 +71,7 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
       } else {
         setStatus(t('login_failed', messageOf(result.error) ?? t('unknown_error')))
         setAccepted(null)
+        setLanguageDone(false)
       }
       setBusy(false)
     })
@@ -103,6 +109,10 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
       if (account !== null && account.active) {
         setStatus(null)
         setAccepted(src)
+        // Looked up while the language is chosen, so nobody has to wait for it.
+        const s = new HouseholdSetup(c.household, src, scope, false)
+        s.begin()
+        setSetup(s)
       } else {
         setStatus(t('login_failed', account?.message ?? messageOf(failure) ?? t('unknown_error')))
       }
@@ -129,7 +139,10 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
     c.adding.value = false
   })
 
-  if (accepted !== null && !busy) return <LanguageStep onDone={() => load(accepted)} />
+  if (accepted !== null && !busy) {
+    if (!languageDone || setup === null) return <LanguageStep onDone={() => setLanguageDone(true)} />
+    return <DevicesStep setup={setup} onDone={() => load(accepted)} />
+  }
 
   const running = sync instanceof SyncRunning ? sync : null
   return (
@@ -224,6 +237,27 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         <Pill text={t('language_continue')} onClick={p.onDone} className={css.continueButton} focus={{ requester: go }} primary height={40} />
         <span className={'text-bodyMedium lines ' + css.muted}>{t('language_later')}</span>
       </div>
+    </VerticalScroll>
+  )
+}
+
+/** The last question before the catalog: the same profiles as on the other devices? Nothing to see when there is nothing to ask. */
+function DevicesStep(p: { setup: HouseholdSetup; onDone: () => void }): JSX.Element {
+  const view = useFlow(p.setup.view)
+  useLaunched(() => {
+    if (view.at === 'done') p.onDone()
+  }, [view.at])
+  return (
+    <VerticalScroll className={css.language} margin={8}>
+      {view.at !== 'done' ? (
+        <div className={css.languageStack}>
+          <div className={css.logoRow}>
+            <DrawableIcon name="ic_logo" size={52} />
+            <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
+          </div>
+          <SetupSteps setup={p.setup} heading="text-headlineMedium" />
+        </div>
+      ) : null}
     </VerticalScroll>
   )
 }

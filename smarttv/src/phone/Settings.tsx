@@ -1,17 +1,20 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { BuildConfig } from '../BuildConfig'
 import type { ContentPrefs } from '../core/Taxonomy'
 import { SignIn, type Quota } from '../data/OnlineSubtitles'
 import { SyncFailed, SyncRunning } from '../data/Sync'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
+import { stateText } from '../ui/household/useDevices'
 import { Avatar } from '../ui/Profiles'
 import { LANGS } from '../gen/strings'
 import { countryTitle, LANGUAGE_NAMES, languageTitle, plural, t, Texts } from '../ui/Texts'
 import { CountryChoices, LanguageChoices } from './Choices'
 import { useNav } from './nav'
 import { Icon, PageBar, PhoneIcon, Scroller } from './parts'
+import { DevicesPart } from './Devices'
 import { Confirm } from './Profiles'
+import { Row, Section } from './rows'
 import css from './Settings.module.css'
 
 /** "d MMM HH:mm", as the TV's catalog line. */
@@ -52,6 +55,7 @@ export function SettingsPage(): JSX.Element {
   const sleepCheck = useFlow(c.prefs.sleepCheck)
   const hideScores = useFlow(c.prefs.hideScores)
   const [historyNote, setHistoryNote] = useState<string | null>(null)
+  const shared = useFlow(c.household.state)
   const sync = useFlow(c.sync.state)
   const [ask, setAsk] = useState<Ask | null>(null)
 
@@ -86,6 +90,18 @@ export function SettingsPage(): JSX.Element {
           onTap={() => nav.open({ kind: 'settings', part: 'app-language' })}
         />
       </Section>
+
+      {c.household.available ? (
+        <Section title={t('devices_title')}>
+          <Row
+            icon={<PhoneIcon name="devices" size={20} />}
+            label={t(shared.on ? 'devices_title' : 'devices_turn_on')}
+            hint={stateText(shared, timeText) ?? undefined}
+            chevron
+            onTap={() => nav.open({ kind: 'settings', part: 'devices' })}
+          />
+        </Section>
+      ) : null}
 
       <Section title={t('what_to_see')}>
         <Row icon={<PhoneIcon name="globe" size={20} />} label={t('languages_title')} hint={content.languages.map(languageTitle).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'languages' })} />
@@ -189,7 +205,7 @@ export function SettingsPage(): JSX.Element {
 }
 
 /** A subject of the settings on a page of its own. */
-export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' | 'app-language' }): JSX.Element {
+export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' | 'app-language' | 'devices' }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const content = useFlow(c.prefs.content)
@@ -219,6 +235,13 @@ export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' 
           ))}
           <p className={css.hint}>{t('app_language_hint')}</p>
         </Section>
+      </Scroller>
+    )
+  if (p.part === 'devices')
+    return (
+      <Scroller>
+        <PageBar title={t('devices_title')} />
+        <DevicesPart time={timeText} date={dateText} />
       </Scroller>
     )
   if (p.part === 'subtitles')
@@ -345,50 +368,5 @@ function SignedOut(): JSX.Element {
       </form>
       <Row label={busy ? t('busy') : t('os_sign_in')} onTap={busy ? undefined : signIn} />
     </>
-  )
-}
-
-/** A titled block of rows. */
-function Section(p: { title: string; children: ReactNode }): JSX.Element {
-  return (
-    <section className={css.section}>
-      {p.title ? <h2 className={css.sectionTitle}>{p.title}</h2> : null}
-      <div className={css.rows}>{p.children}</div>
-    </section>
-  )
-}
-
-/**
- * One 52px row: label on the left; a value, a switch ([on] given) or a chevron on the right. A row without
- * [onTap] is only information.
- */
-function Row(p: { icon?: ReactNode; danger?: boolean; label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; chevron?: boolean; muted?: boolean; onTap?: () => void }): JSX.Element {
-  const inner = (
-    <>
-      {p.icon ? (
-        <span className={css.tile + (p.danger ? ' ' + css.tileDanger : '')}>
-          {p.icon}
-        </span>
-      ) : null}
-      {p.lead ? <span className={css.lead}>{p.lead}</span> : null}
-      <span className={css.rowText}>
-        <span className={css.rowLabel + (p.muted ? ' ' + css.muted : '')}>{p.label}</span>
-        {p.hint ? <span className={css.rowHint}>{p.hint}</span> : null}
-      </span>
-      {p.value !== undefined ? <span className={css.value}>{p.value}</span> : null}
-      {p.on !== undefined ? (
-        <span className={css.switch + (p.on ? ' ' + css.switchOn : '')} role="switch" aria-checked={p.on}>
-          <span className={css.knob} />
-        </span>
-      ) : null}
-      {p.chevron ? <PhoneIcon name="chevron" size={22} style={{ color: 'var(--ink-muted)' }} /> : null}
-    </>
-  )
-  return p.onTap ? (
-    <button className={css.row} onClick={p.onTap}>
-      {inner}
-    </button>
-  ) : (
-    <div className={css.row}>{inner}</div>
   )
 }

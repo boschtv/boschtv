@@ -14,6 +14,7 @@ media3Ffmpeg = "1.9.0+1"
 room = "2.8.5"
 okhttp = "5.5.1"
 moshi = "1.15.2"
+tink = "1.24.0"
 coil = "2.7.0"
 palette = "1.0.0"
 datastore = "1.3.0"
@@ -49,6 +50,7 @@ room-compiler = { group = "androidx.room", name = "room-compiler", version.ref =
 
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 moshi = { group = "com.squareup.moshi", name = "moshi", version.ref = "moshi" }
+tink = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
 
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 coil-svg = { group = "io.coil-kt", name = "coil-svg", version.ref = "coil" }

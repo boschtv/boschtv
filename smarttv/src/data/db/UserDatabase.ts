@@ -6,6 +6,7 @@
  * and nothing here is tied to the IPTV provider or cleared on logging out. The tables are small: all in
  * memory, loaded at start, and every change is written to IndexedDB at once (one transaction per tick).
  */
+import { Clock } from '../../kit/clock'
 import { compareBy, compareByDescending, sortedWith } from '../../kit/collections'
 import type { StateFlow } from '../../kit/flow'
 import { openIdb, type Idb } from '../../kit/idb'
@@ -43,7 +44,7 @@ export function newSyncId(): string {
 }
 
 export function ProfileEntity(init: Pick<ProfileEntity, 'name' | 'avatar' | 'color'> & Partial<ProfileEntity>): ProfileEntity {
-  const createdAt = init.createdAt ?? Date.now()
+  const createdAt = init.createdAt ?? Clock.now()
   return { id: 0, createdAt, kids: false, syncId: init.syncId ?? newSyncId(), changedAt: createdAt, ...init }
 }
 

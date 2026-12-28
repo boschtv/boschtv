@@ -1,7 +1,11 @@
 package nl.boschtv.tv.data
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
@@ -13,6 +17,9 @@ object Watching {
     private val open = MutableStateFlow(0)
 
     val active: Boolean get() = open.value > 0
+
+    /** Each time the last player is left. */
+    val left: Flow<Unit> = open.drop(1).filter { it == 0 }.map { }
 
     fun started() = open.update { it + 1 }
     fun stopped() = open.update { (it - 1).coerceAtLeast(0) }
