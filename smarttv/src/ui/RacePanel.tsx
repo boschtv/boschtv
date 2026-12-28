@@ -199,7 +199,7 @@ export function RaceHeader({ e }: { e: SportEvent }): JSX.Element {
 }
 
 /** How far behind the winner someone finished ("+1.672", "+1 lap", "DNF"), and the winner's own time; null when that isn't known. */
-function behind(f: RaceFinish | null): string | null {
+export function behind(f: RaceFinish | null): string | null {
   if (f === null) return null
   if (f.out) return 'DNF'
   return f.lapsDown > 0 ? plural('n_laps_down', f.lapsDown) : f.time

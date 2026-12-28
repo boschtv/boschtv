@@ -37,6 +37,13 @@ The material icons in the app come from Google's Material Symbols (Apache Licens
 | [Electron](https://www.electronjs.org/), with Chromium and Node.js inside | 45.8.2 | MIT (Chromium's own licences ship in the app as `LICENSES.chromium.html`) | OpenJS Foundation and Electron contributors; The Chromium Authors |
 | FFmpeg, as the static builds [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) fetches | ffmpeg-static 5.3.0 (the FFmpeg version differs per computer) | [GPL](https://www.ffmpeg.org/legal.html): a separate program the app starts; its build's licence, with where its source is, ships next to it as `ffmpeg.LICENSE` | The FFmpeg developers |
 
+## In the iPhone app
+
+- [VLCKit](https://code.videolan.org/videolan/VLCKit) (MobileVLCKit 3.7.3) by VideoLAN, under the
+  [LGPL 2.1](licenses/VLCKit-LGPL-2.1.txt). It is VideoLAN's own unchanged build, linked as a framework of its own and
+  fetched by `smarttv/platforms/phone/player/fetch-vlckit.mjs`; its source is at the link.
+- [Capacitor](https://capacitorjs.com) by Ionic, under the MIT license.
+
 ## Circuit outlines
 
 The outlines of the Formula 1 circuits (`Circuits.kt`, `smarttv/src/data/sport/Circuits.ts`) come from

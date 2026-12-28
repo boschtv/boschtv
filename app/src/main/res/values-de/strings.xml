@@ -6,6 +6,7 @@
     <string name="tab_series">Serien</string>
     <string name="tab_genres">Genres</string>
     <string name="tab_my_list">Meine Liste</string>
+    <string name="my_list_empty">Filme und Serien, die du zu deiner Liste hinzufügst, findest du hier.</string>
     <string name="tab_live">Live-TV</string>
     <string name="search">Suchen</string>
     <string name="settings">Einstellungen</string>
@@ -456,7 +457,6 @@
     <string name="films_now">Filme, die jetzt laufen</string>
     <string name="now_on_tv">Jetzt im Fernsehen</string>
     <string name="tonight_on_tv">Heute Abend um 20:30</string>
-    <string name="channels_in">Sender: %1$s</string>
     <string name="more_films_on_tv">Mehr Filme im TV</string>
     <string name="sharper_no_subs">Die schärfere Version hat keine Untertitel in deiner Sprache: die normale läuft</string>
     <string name="match_stats">Spielstatistik</string>

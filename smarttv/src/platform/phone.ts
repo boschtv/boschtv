@@ -1,0 +1,136 @@
+import { USER_AGENT } from '../data/xtream/Xtream'
+import { NativeEngine, type NativeFailure, type NativePlayers, type NativeTick } from '../player/engine/NativeEngine'
+import { directFirst } from './directFirst'
+import type { Platform } from './Platform'
+import { web } from './web'
+
+/** What the app shell puts on the page (Capacitor's bridge). */
+interface Shell {
+  isNativePlatform?(): boolean
+  isPluginAvailable?(name: string): boolean
+  nativePromise(plugin: string, method: string, options?: unknown): Promise<unknown>
+  addListener(plugin: string, event: string, listener: (data: never) => void): unknown
+}
+
+function shell(): Shell | null {
+  const it = (window as unknown as { Capacitor?: Shell }).Capacitor
+  return it?.isNativePlatform?.() === true ? it : null
+}
+
+/** Whether the page runs in the app shell (platforms/phone) and not in a browser. */
+const inShell = (): boolean => shell() !== null
+
+/** The shell's own player and connections (platforms/phone/player). */
+const PLUGIN = 'BoschPlayer'
+const native = (): Shell | null => {
+  const it = shell()
+  return it?.isPluginAvailable?.(PLUGIN) === true ? it : null
+}
+
+/** An address through the shell's own connections: a page may not read a provider's plain-HTTP answers. */
+const NET = '/__net?url='
+/** Those are there when the page is the app's own copy; one from a computer (developing) has that one's proxy. */
+const ownNet = (): boolean => native() !== null && location.protocol === 'capacitor:'
+
+const aroundBlocked = /* @__PURE__ */ directFirst({
+  direct: (address, init) => fetch(address, init),
+  around: (address, init) => fetch(NET + encodeURIComponent(address), init),
+  online: () => navigator.onLine !== false,
+  canGoAround: (address) => address.indexOf(NET) !== 0,
+})
+
+type Ears = Parameters<NativePlayers['listen']>[1]
+let players: NativePlayers | null = null
+
+/** The shell's players: one line to it, shared by all engines. */
+function nativePlayers(it: Shell): NativePlayers {
+  if (players !== null) return players
+  const ears = new Map<number, Ears>()
+  it.addListener(PLUGIN, 'tick', (t: NativeTick) => ears.get(t.id)?.tick(t))
+  it.addListener(PLUGIN, 'ended', (e: { id: number; gen: number }) => ears.get(e.id)?.ended(e.gen))
+  it.addListener(PLUGIN, 'failed', (e: NativeFailure) => ears.get(e.id)?.failed(e))
+  players = {
+    call: (id, what, more) => void it.nativePromise(PLUGIN, 'call', { ...more, id, do: what }).catch(() => {}),
+    listen(id, to) {
+      ears.set(id, to)
+      return () => void ears.delete(id)
+    },
+  }
+  return players
+}
+
+/**
+ * The phone app (src/phone/): its own screens, made for touch, on the same data, player and texts as the TV
+ * app. In the app shell (platforms/phone) it plays with VLC and reaches providers over the shell's own
+ * connections. In a browser, while developing, it does both the way the browser build does (the development
+ * proxy). No remote and no keys: a phone is touched.
+ */
+const create = (): Platform => ({
+  ...web,
+  name: 'phone',
+  keys: {},
+
+  async init() {
+    // A page that loads again: the players of the one before it are still there.
+    await native()?.nativePromise(PLUGIN, 'reset').catch(() => {})
+    void native()?.nativePromise(PLUGIN, 'fullScreen', { on: false }).catch(() => {})
+  },
+
+  url(url) {
+    return !ownNet() ? web.url(url) : url.slice(0, 5) === 'http:' ? NET + encodeURIComponent(url) : url
+  },
+
+  original(address) {
+    if (address.indexOf(NET) !== 0) return web.original!(address)
+    try {
+      return decodeURIComponent(address.slice(NET.length))
+    } catch (_ignored) {
+      return address
+    }
+  },
+
+  fetch(address, init) {
+    return !ownNet() ? web.fetch(address, init) : aroundBlocked(address, init)
+  },
+
+  createEngine() {
+    const it = native()
+    return it === null ? web.createEngine() : new NativeEngine({ players: nativePlayers(it), userAgent: USER_AGENT })
+  },
+
+  keepAwake(on) {
+    void native()?.nativePromise(PLUGIN, 'keepAwake', { on }).catch(() => {})
+  },
+
+  async device() {
+    return { model: 'Phone', os: navigator.userAgent, uhd: false, hdr: false }
+  },
+
+  holdSideways(on) {
+    // In the app shell the page fills the screen already. Asking for more moves the web view to a window of
+    // WebKit's own, and iOS ends the app over it (UIViewControllerHierarchyInconsistency): never ask there.
+    if (inShell()) {
+      void native()?.nativePromise(PLUGIN, 'fullScreen', { on }).catch(() => {})
+      return
+    }
+    // A page may only lock the screen's turn while it fills the screen (Android's Chrome, as YouTube's site
+    // does). An iPhone's browser can do neither: there the phone is turned by hand.
+    const doc = document.documentElement
+    const turn = screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }
+    const quiet = (p: Promise<unknown> | undefined) => void p?.catch(() => {})
+    if (on) {
+      if (document.fullscreenElement || !doc.requestFullscreen) quiet(turn?.lock?.('landscape'))
+      else quiet(doc.requestFullscreen({ navigationUI: 'hide' }).then(() => turn?.lock?.('landscape')))
+    } else {
+      try {
+        turn?.unlock()
+      } catch {
+        // Nothing was locked.
+      }
+      if (document.fullscreenElement) quiet(document.exitFullscreen())
+    }
+  },
+})
+
+/** Marked pure, so the bundler leaves the phone's code out of every other build. */
+export const phone: Platform = /* @__PURE__ */ create()

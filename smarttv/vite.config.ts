@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import legacy from '@vitejs/plugin-legacy'
@@ -25,7 +25,7 @@ function properties(path: string): Record<string, string> {
   return out
 }
 
-const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa', 'desktop']
+const PLATFORMS = ['web', 'webos', 'tizen', 'vidaa', 'desktop', 'phone']
 const platform = process.env.PLATFORM ?? 'web'
 if (!PLATFORMS.includes(platform)) throw new Error(`PLATFORM must be one of ${PLATFORMS.join(', ')}, not "${platform}"`)
 
@@ -52,6 +52,14 @@ const previewPort = Number(process.env.PORT ?? 5184)
 const allowedHosts = ['host.docker.internal']
 // Text in fonts made for each size, as wide as on Android (scripts/gen/fonts.mjs). TEXT_GRID=0: as before.
 const textGrid = process.env.TEXT_GRID !== '0'
+// The phone app is a page of its own (phone.html, src/phone/), with the same data, player and texts as the TV
+// app. The build names it index.html again (scripts/build.mjs), as an app shell expects.
+const page = platform === 'phone' ? 'phone.html' : 'index.html'
+
+// The owner's own logos of the streaming services (git-ignored, as in the Android build): the phone's build takes
+// them along (scripts/build.mjs copies them). Without them it shows TMDB's.
+const icons = repo + 'app/src/main/assets/icons'
+const ownLogos = platform === 'phone' && existsSync(icons) ? readdirSync(icons).filter((f) => /^[a-z]+\.(png|webp|jpg|svg)$/.test(f)).sort() : []
 
 export default defineConfig({
   // Relative addresses: a TV opens the app from its own files, not from a web server.
@@ -64,6 +72,7 @@ export default defineConfig({
     __OPENSUBTITLES_KEY__: JSON.stringify(secret('OPENSUBTITLES_API_KEY', 'opensubtitles.apiKey')),
     __UPDATE_LIST__: JSON.stringify(updateList()),
     __TEXT_GRID__: JSON.stringify(textGrid),
+    __OWN_LOGOS__: JSON.stringify(ownLogos),
   },
   plugins: [
     react(),
@@ -85,6 +94,7 @@ export default defineConfig({
   },
   build: {
     outDir,
+    rollupOptions: { input: here + page },
     emptyOutDir: true,
     assetsInlineLimit: 0,
     sourcemap: false,

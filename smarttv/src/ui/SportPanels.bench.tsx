@@ -21,6 +21,7 @@ import { RaceBoard } from '../data/sport/RaceBoard'
 import type { Benches } from '../workbench'
 import { ClubsPanel } from './ClubsPanel'
 import { LocalContainer } from './Components'
+import { phoneFrame } from './phoneFrame'
 import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
 import { TournamentPanel } from './TournamentPanel'
@@ -47,15 +48,23 @@ const right = (node: ReactNode): JSX.Element => (
   <div style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>{node}</div>
 )
 
+/** The phone's page of the same match (`?phone=1`, in the phone's build). */
+async function onPhone(c: AppContainer, m: LiveSport.Match): Promise<ReactNode> {
+  if (__PLATFORM__ !== 'phone') return null
+  const { SportPage } = await import('../phone/Sport')
+  return phoneFrame(c, <SportPage m={m} />)
+}
+
 const versions = (chs: LiveChannel[], e: SportEvent, n: number) => chs.slice(0, n).map((ch) => new LiveSport.Version(ch, null, e.start, e.end))
 
 export const benches: Benches = {
-  'line-ups': async (_, c) => {
+  'line-ups': async (params, c) => {
     const chs = (await c.live.snapshot()).all
     const now = Date.now()
     const team = (id: string, name: string, score: number) => new Team(id, name, name, name.slice(0, 3).toUpperCase(), [], 'https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png', score)
     const e = new SportEvent('lineups', Sport.SOCCER, 'ned.2', 'Keuken Kampioen Divisie', now - 70 * 60_000, now + 40 * 60_000, EventState.LIVE, "61'", team('3735', 'Almere City', 1), team('156', 'Willem II', 1))
     const stats = EspnParser.summary(fixture('summary-lineups.json'))
+    if (params.get('phone') === '1') return onPhone(withSport(c, { stats: async () => stats }), new LiveSport.Match(e, versions(chs, e, 1)))
     return over(withSport(c, { stats: async () => stats }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} back={new PanelBack()} replay={null} />))
   },
 
@@ -70,10 +79,11 @@ export const benches: Benches = {
       e = DartsParser.worlds(2027, worlds, now)!.event(now)!
     }
     const m = new LiveSport.Match(e, versions(chs, e, 2))
+    if (params.get('phone') === '1') return onPhone(withSport(c, {}), m)
     return over(withSport(c, {}), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
   },
 
-  weekend: async (_, c) => {
+  weekend: async (params, c) => {
     const snap = await c.live.snapshot()
     const now = Date.now()
     const all = EspnParser.f1(fixture('f1-abu-dhabi.json'))
@@ -82,6 +92,7 @@ export const benches: Benches = {
     const chs = [snap.of(2101) ?? snap.all[0]].concat(snap.all.filter((it) => it.archive).slice(0, 1))
     const earlier = all.slice(3, 4).map((it) => new LiveSport.Match(it, versions(chs.slice(-1), it, 1)))
     const m = new LiveSport.Match(race, versions(chs, race, 2), earlier)
+    if (params.get('phone') === '1') return onPhone(withSport(c, { race: async () => board }), m)
     return over(
       withSport(c, { race: async () => board }),
       <WeekendPanel

@@ -47,6 +47,9 @@ its own layout and navigation:
 Playback stays native per platform behind one small player interface, because no single player
 handles IPTV streams well everywhere.
 
+**Where it stands.** The iPhone app exists as a build of the smart TV app (`smarttv/src/phone`) in a Capacitor shell
+with VLCKit: see [its README](smarttv/platforms/phone/README.md). It is not in a store; it is installed with Xcode.
+
 **3. Order.** Android phone first, since it is the cheapest (same language, same player). Then desktop,
 which is easy to test and needs no store. Apple's platforms come last: they need a paid developer
 account and their own review.
