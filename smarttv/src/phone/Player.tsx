@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { activities, ActivityHost, type Activity } from '../kit/activity'
 import { useFlow } from '../kit/hooks'
 import { fitStage } from '../kit/stage'
@@ -26,12 +26,14 @@ export interface PhonePlayer {
   /** Small: a 16:9 box at the top, the page still under it. */
   readonly small: boolean
   readonly big: boolean
+  /** Whether the phone is held sideways: always told together with [big]. */
+  readonly sideways: boolean
   /** The player on top (the one on screen). */
   readonly top: AnyActivity | null
   setBig(big: boolean): void
 }
 
-const NONE: PhonePlayer = { open: false, small: false, big: false, top: null, setBig: () => {} }
+const NONE: PhonePlayer = { open: false, small: false, big: false, sideways: false, top: null, setBig: () => {} }
 
 /** The player's state for the pages under it (PhoneApp provides it). */
 export const PhonePlayerContext = createContext<PhonePlayer>(NONE)
@@ -46,16 +48,37 @@ export function usePhonePlayer(): PhonePlayer {
   const open = stack.length > 0
   const top = (open ? stack[stack.length - 1] : null) as AnyActivity | null
   const sideways = useSideways()
-  const [big, setBig] = useState(sideways)
+  const [big, setBigNow] = useState(sideways)
   // A player that opens: small on a phone held upright, the whole screen on one held sideways.
   const wasOpen = useRef(open)
   useLayoutEffect(() => {
-    if (open && !wasOpen.current) setBig(sideways)
+    if (open && !wasOpen.current) setBigNow(sideways)
     wasOpen.current = open
   }, [open, sideways])
-  // Turning the phone: sideways is the whole screen, upright small again.
-  useEffect(() => setBig(sideways), [sideways])
-  return { open, small: open && !big, big: open && big, top, setBig }
+  // Turning the phone: sideways is the whole screen, upright small again. In the same render, so the player is never
+  // big or small the old way on a screen that has turned (it would grow from the one to the other).
+  const [turned, setTurned] = useState(sideways)
+  if (turned !== sideways) {
+    setTurned(sideways)
+    setBigNow(sideways)
+  }
+  // The full screen button. The app turns the screen itself where it can, also with the phone's turning locked, so
+  // that what the phone draws over the film (the volume) stands as the film does; the player follows the screen.
+  const waiting = useRef(0)
+  useEffect(() => () => clearTimeout(waiting.current), [sideways, open])
+  const setBig = useCallback((on: boolean) => {
+    clearTimeout(waiting.current)
+    if (on === sideways) {
+      if (!on) platform.turnScreen?.('free')
+      return setBigNow(on)
+    }
+    if (platform.turnScreen?.(on ? 'wide' : 'upright') !== true) return setBigNow(on)
+    // It did not turn: then only the player does.
+    waiting.current = window.setTimeout(() => setBigNow(on), TURN_WAIT_MS)
+  }, [sideways])
+  // Without a player the phone is held as it is.
+  useEffect(() => (open ? () => void platform.turnScreen?.('free') : undefined), [open])
+  return { open, small: open && !big, big: open && big, sideways, top, setBig }
 }
 
 /** The film player playing [key] small over its own page: the page leaves its picture out (the film is there). */
@@ -72,9 +95,8 @@ export function usePlayingHere(key: string): PlayerActivity | null {
  * keeps the TV's controls when big (its guide and channel list are there), with the size and out over them.
  */
 export function PlayerLayer(): JSX.Element {
-  const { open, small, big, top, setBig } = useContext(PhonePlayerContext)
+  const { open, small, big, sideways, top, setBig } = useContext(PhonePlayerContext)
   const stack = useFlow(activities.stack)
-  const sideways = useSideways()
   const box = useRef<HTMLDivElement | null>(null)
   const stage = useRef<HTMLDivElement | null>(null)
   const session = useContainer().liveSession
@@ -90,7 +112,18 @@ export function PlayerLayer(): JSX.Element {
     const area = box.current
     if (!open || !el || !area) return
     // Big, the stage takes the screen's shape (turned or not) instead of leaving bars around a 16:9 picture.
-    return fitStage(el, big, () => ({ w: area.clientWidth, h: area.clientHeight }))
+    const fit = () => fitStage(el, big, () => ({ w: area.clientWidth, h: area.clientHeight }))
+    let stop = fit()
+    // An iPhone that turns says so before its page has the new width: the stage follows its box.
+    const watch = new ResizeObserver(() => {
+      stop()
+      stop = fit()
+    })
+    watch.observe(area)
+    return () => {
+      watch.disconnect()
+      stop()
+    }
   }, [open, big, sideways, big && zoomed])
   // Between small and big the film and its controls grow and turn from the one place to the other. A turned
   // phone turns the screen itself, with a movement of its own.
@@ -173,6 +206,9 @@ export function PlayerLayer(): JSX.Element {
     </div>
   )
 }
+
+/** By then the phone has turned its screen, or it is not going to. */
+const TURN_WAIT_MS = 900
 
 /** How long the film takes from small to big and back. */
 const MOVE_MS = 380

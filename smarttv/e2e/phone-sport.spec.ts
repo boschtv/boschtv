@@ -95,3 +95,35 @@ test('the episode calendar opens on today', async ({ page }) => {
   await page.locator('[data-scroller]').evaluate((el) => el.scrollTo(0, 0))
   expect(await clear(page.getByTestId('calendar-day').first().getByRole('heading'))).toBeGreaterThanOrEqual(0)
 })
+
+test('an episode still to come tells when, and leads to its series', async ({ page }) => {
+  await page.goto('/#bench/phone-calendar')
+  const soon = page.getByRole('button', { name: 'Tomorrow' }).first()
+  await soon.click({ timeout: 20_000 })
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByTestId('episode-when')).toContainText('Tomorrow')
+  expect(await page.evaluate(() => window.__alerts?.log ?? [])).toEqual([])
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: SHOTS + 'episode-when.png' })
+  await sheet.getByTestId('episode-series').click()
+  await expect(sheet).toHaveCount(0)
+  await expect.poll(async () => (await page.evaluate(() => window.__alerts?.log ?? []))[0]).toContain('title s:')
+})
+
+test('a series opens where you are, not on its first season', async ({ page }) => {
+  await page.goto('/#bench/phone-series?season=9&number=3')
+  const season = page.getByRole('button', { name: 'Season 9', exact: true })
+  await expect(season).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await expect(season).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('[aria-current="true"]')).toContainText('Part 4')
+  await expect(page.getByRole('button', { name: /S9.*E4/ })).toBeVisible()
+  await page.screenshot({ path: SHOTS + 'series-at.png' })
+})
+
+test('a series seen to its end opens on its last season, and Play starts over', async ({ page }) => {
+  await page.goto('/#bench/phone-series?season=12&number=6')
+  await expect(page.getByRole('button', { name: 'Season 12', exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await expect(page.locator('[aria-current="true"]')).toContainText('Part 6')
+  await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(1)
+  await page.screenshot({ path: SHOTS + 'series-seen.png' })
+})

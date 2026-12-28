@@ -1,8 +1,9 @@
-/** Benches of the phone's own pages, in the phone's build: #bench/phone-film-series, #bench/phone-calendar. */
+/** Benches of the phone's own pages, in the phone's build: #bench/phone-film-series, #bench/phone-calendar, #bench/phone-series. */
 import type { AppContainer } from '../App'
 import { Service } from '../core/Taxonomy'
 import { HomeRow, RowStyle } from '../data/Recommender'
 import { TitleQuery } from '../data/Catalog'
+import { EpisodeEntity } from '../data/db/Entities'
 import { today, type DatedEpisode } from '../data/EpisodeDates'
 import { SeriesList } from '../data/SeriesList'
 import type { Benches } from '../workbench'
@@ -36,5 +37,22 @@ export const benches: Benches = {
     Object.defineProperty(fake, 'calendar', { value: { list: async () => list } })
     const { CalendarPage } = await import('../phone/EpisodeCalendar')
     return phoneFrame(fake, <CalendarPage />)
+  },
+  /** A series' page with twelve made-up seasons of six episodes, watched up to ?season=9&number=3 (none: 0). */
+  'phone-series': async (params, c) => {
+    if (__PLATFORM__ !== 'phone') return null
+    const [card] = await c.catalog.cards(new TitleQuery({ kind: 1, limit: 1 }))
+    const dao = c.db.catalog()
+    const list = Array.from({ length: 72 }, (_, i) => {
+      const [season, number] = [1 + Math.floor(i / 6), 1 + (i % 6)]
+      return EpisodeEntity({ id: `bench${i}`, titleKey: card.key, season, number, name: 'Part ' + number, container: 'mp4', durationSecs: 1800, image: null, plot: null })
+    })
+    await dao.deleteEpisodes(card.key)
+    await dao.insertEpisodes(list)
+    await dao.touchDetail(card.key, Date.now())
+    const [season, number] = [Number(params.get('season') ?? 0), Number(params.get('number') ?? 0)]
+    for (const e of list) if (e.season < season || (e.season === season && e.number <= number)) await c.library.markWatched(e)
+    const { DetailPage } = await import('../phone/Detail')
+    return phoneFrame(c, <DetailPage titleKey={card.key} />)
   },
 }
