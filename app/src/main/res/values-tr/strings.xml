@@ -126,6 +126,9 @@
     <string name="history_cleared">İzleme geçmişi temizlendi.</string>
     <string name="sure_again">Emin misiniz? Tekrar basın</string>
     <string name="log_out">Çıkış yap</string>
+    <string name="app_language">Uygulama dili</string>
+    <string name="app_language_device">Bu cihazla aynı</string>
+    <string name="app_language_hint">Yalnızca uygulamanın menüleri ve metinleri. Filmler, diziler ve altyazılar kendi dillerinde kalır.</string>
     <string name="app">Uygulama</string>
     <string name="version">Sürüm</string>
     <string name="open_source">Açık kaynak (MIT) · github.com/boschtv/boschtv · kullanılan yazılımların lisansları orada listelenir.</string>
@@ -711,7 +714,7 @@
     <string name="country_INTERNATIONAL">Uluslararası</string>
     <string name="devices_title">Cihazlarınız</string>
     <string name="devices_about">Her televizyonda, telefonda ve bilgisayarda kaldığınız yerden devam edin: profiller, geçmiş, Listem ve favori kanallar her yerde aynı kalır. Hepsi yalnızca kendi cihazlarınızda bulunan bir anahtarla kilitlidir.</string>
-    <string name="devices_turn_on">Daha fazla cihazda kullan</string>
+    <string name="devices_turn_on">Diğer cihazlarla eşitle</string>
     <string name="devices_checking">Diğer cihazlarınız aranıyor…</string>
     <string name="devices_first">Profilleriniz ve geçmişiniz diğer cihazlarınızda da kullanılsın mı?</string>
     <string name="devices_yes">Evet</string>
@@ -729,8 +732,8 @@
     <string name="devices_expired">Çok uzun sürdü. Yeniden deneyin.</string>
     <string name="devices_offline">Diğer cihazlarınıza şu anda ulaşılamıyor. Daha sonra yeniden deneyin.</string>
     <string name="devices_try_again">Yeniden dene</string>
-    <string name="devices_synced">Her yerde aynı: %1$s</string>
-    <string name="devices_waiting">Şu anda bağlantı yok. İzledikleriniz saklanır ve sonra aktarılır.</string>
+    <string name="devices_synced">Son eşitleme: %1$s</string>
+    <string name="devices_waiting">Şu anda eşitlenemiyor. Kendiliğinden yeniden denenecek.</string>
     <string name="devices_full">Yer kalmadı. Yer açmak için izleme geçmişini temizleyin.</string>
     <string name="devices_this">Bu cihaz</string>
     <string name="devices_last_used">Son kullanım: %1$s</string>
@@ -743,8 +746,8 @@
     <string name="devices_new_code">Kurtarma kodu oluştur</string>
     <string name="devices_new_code_hint">Yanınızda başka bir cihaz olmadığında kullanılır. Yeni kod öncekinin yerine geçer.</string>
     <string name="devices_write_down">Bu kodu bir yere yazın. Yalnızca bir kez gösterilir.</string>
-    <string name="devices_stop">Bu cihazda durdur</string>
-    <string name="devices_erase">Tüm cihazlarda durdur</string>
+    <string name="devices_stop">Bu cihazda eşitlemeyi durdur</string>
+    <string name="devices_erase">Tüm cihazlarda eşitlemeyi durdur</string>
     <string name="devices_keep">Her cihaz kendi profillerini ve geçmişini korur.</string>
     <string name="devices_removed">Bu cihaz başka bir cihazdan kaldırıldı. Profiller ve geçmiş hâlâ burada.</string>
     <string name="devices_who">Bu cihazda “%1$s” kim?</string>

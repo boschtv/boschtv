@@ -188,6 +188,14 @@ class AppContainer(private val app: Application) {
         if (id != subscription) switchTo(id)
     }
 
+    /** The app's own texts in [language] (null: the TV's). It starts again, as rows made before carry the old texts. */
+    suspend fun setLanguage(language: String?) {
+        if (language == nl.boschtv.tv.ui.AppLanguage.chosen) return
+        nl.boschtv.tv.ui.AppLanguage.choose(app, language)
+        homeCache.clear()
+        restart()
+    }
+
     private fun restart() {
         val pm = app.packageManager
         val launch = pm.getLeanbackLaunchIntentForPackage(app.packageName) ?: pm.getLaunchIntentForPackage(app.packageName) ?: return
@@ -307,6 +315,8 @@ class AppContainer(private val app: Application) {
 class App : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
         private set
+
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(nl.boschtv.tv.ui.AppLanguage.wrap(base))
 
     override fun onCreate() {
         super.onCreate()

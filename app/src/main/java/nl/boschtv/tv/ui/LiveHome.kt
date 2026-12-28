@@ -846,7 +846,7 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
                     Text(a?.title ?: ch?.name.orEmpty(), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val art = (item as? ProgrammeTile)?.art
                     MetaLine(listOfNotNull(a?.episode, a?.subtitle, a?.categories?.split('|')?.take(2)?.joinToString(", "), a?.year?.toString(),
-                        art?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }))
+                        art?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(AppLanguage.locale, it) }))
                     if (live && a != null) {
                         val f = ((now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                         Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
@@ -969,7 +969,7 @@ fun scoreShown(e: nl.boschtv.tv.data.sport.SportEvent): Boolean {
 /** "Nederlands", "English": the language a version is commentated in, in the viewer's own words. */
 fun languageName(code: String?): String? = code?.let {
     val l = java.util.Locale.forLanguageTag(it)
-    "(" + l.getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar(Char::uppercase) + (if (l.country.isNotEmpty()) " " + l.country else "") + ")"
+    "(" + l.getDisplayLanguage(AppLanguage.locale).replaceFirstChar(Char::uppercase) + (if (l.country.isNotEmpty()) " " + l.country else "") + ")"
 }
 
 @Composable
@@ -1043,7 +1043,7 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
             }
         }
         Text(item.ch?.name ?: a.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        item.art?.rating?.takeIf { it > 0 }?.let { Text("★ %.1f".format(it), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1) }
+        item.art?.rating?.takeIf { it > 0 }?.let { Text("★ %.1f".format(AppLanguage.locale, it), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1) }
     }
 }
 

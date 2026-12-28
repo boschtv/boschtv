@@ -332,7 +332,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   const speedOpen = useFlow(ui.speedOpen)
   const title = useFlow(ui.title)
   const subtitle = useFlow(ui.subtitle)
-  const versions = useFlow(ui.versions)
+  const versions = useFlow(ui.allVersions)
   const episodes = useFlow(ui.episodes)
   const next = useFlow(ui.next)
   const speed = useFlow(ui.speed)
