@@ -1,7 +1,7 @@
 import { FileInfo } from '../core/FileInfo'
 import { Country } from '../core/Country'
 import { Language } from '../core/Language'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LANGS, strings } from '../gen/strings'
 import type { Lang, PluralKey } from '../gen/strings'
 import { Texts, format, genreTitle, countryTitle, languageTitle, plural, pluralQuantity, resolveLanguage, sortTitle, t, versionLabel, versionNames } from './Texts'
@@ -187,5 +187,35 @@ describe('what the converter makes of Android text', () => {
     expect(() => androidText("don't", f, 1)).toThrow(/apostrophe/)
     expect(() => androidText('\\q', f, 1)).toThrow(/escape/)
     expect(() => androidText('<b>x</b>', f, 1)).toThrow(/markup/)
+  })
+})
+
+describe('the language chosen in Settings', () => {
+  const kept = new Map<string, string>()
+  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }
+  afterEach(() => {
+    kept.clear()
+    vi.unstubAllGlobals()
+    Texts.init()
+  })
+  it('goes before the device’s, which stays what films and subtitles go by', () => {
+    vi.stubGlobal('localStorage', storage)
+    vi.stubGlobal('navigator', { language: 'nl-NL', languages: ['nl-NL', 'en'] })
+    expect(Texts.init()).toBe('nl')
+    Texts.choose('en')
+    expect(Texts.init()).toBe('en')
+    expect(Texts.chosen).toBe('en')
+    expect(Language.ofDevice()).toBe(Language.DUTCH)
+    Texts.choose(null)
+    expect(Texts.init()).toBe('nl')
+  })
+  it('is left out when there are no texts in it, or nothing can be kept', () => {
+    vi.stubGlobal('navigator', { language: 'nl-NL', languages: ['nl-NL'] })
+    vi.stubGlobal('localStorage', storage)
+    kept.set('boschtv-language', 'xx')
+    expect(Texts.init()).toBe('nl')
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } })
+    Texts.choose('en')
+    expect(Texts.init()).toBe('nl')
   })
 })

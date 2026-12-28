@@ -46,6 +46,12 @@ class HomeCache(context: Context) {
         now - file(name).lastModified() in 0 until ageMs
     }
 
+    /** Forgets every page: their titles are in another language. */
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        dir.listFiles()?.forEach { it.delete() }
+        Unit
+    }
+
     /** Forgets the pages of [subscription]: another provider has other titles. */
     suspend fun forget(subscription: Int) = withContext(Dispatchers.IO) {
         dir.listFiles { f -> f.name.startsWith("s$subscription-") }?.forEach { it.delete() }

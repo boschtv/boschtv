@@ -74,7 +74,7 @@ class SetupServer(private val form: PhoneForm) {
     }
 
     private fun page(message: String) = """
-<!doctype html><html lang="${java.util.Locale.getDefault().language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="${nl.boschtv.tv.ui.AppLanguage.locale.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(form.title)}</title>
 <style>body{font-family:system-ui,sans-serif;background:#0A0A24;color:#F2F5FC;margin:0;padding:24px;max-width:480px;margin:auto}
 h1{font-size:24px}label{display:block;margin:16px 0 6px;color:#C3C8E0;font-size:14px}

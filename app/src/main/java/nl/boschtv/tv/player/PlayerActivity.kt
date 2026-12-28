@@ -251,6 +251,8 @@ const val LIGHTER_FOR_MS = 30 * 60_000L
 const val AUTO_NEXT_MS = 10_000L
 
 class PlayerActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(nl.boschtv.tv.ui.AppLanguage.wrap(newBase))
+
     private val c by lazy { (application as App).container }
     private lateinit var player: ExoPlayer
     private val ui = VodUi()
@@ -1189,11 +1191,11 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** "nl" in the TV's own language ("Dutch", "Nederlands", "néerlandais"). */
-    private fun languageName(code: String): String = Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).ifBlank { code }
+    private fun languageName(code: String): String = Locale.forLanguageTag(code).getDisplayLanguage(nl.boschtv.tv.ui.AppLanguage.locale).ifBlank { code }
 
     /** What a file may call the language [tag] itself: in the TV's language, in English, in its own, or by its codes. */
     private fun languageNames(tag: String): List<String> = Locale.forLanguageTag(tag).let { l ->
-        listOf(l.getDisplayLanguage(Locale.getDefault()), l.getDisplayLanguage(Locale.ENGLISH), l.getDisplayLanguage(l), tag) + codes(l.language)
+        listOf(l.getDisplayLanguage(nl.boschtv.tv.ui.AppLanguage.locale), l.getDisplayLanguage(Locale.ENGLISH), l.getDisplayLanguage(l), tag) + codes(l.language)
     }
 
     /** A language as files write it: "nl", "nld" and the older "dut" alike. */
@@ -1447,7 +1449,7 @@ class PlayerActivity : ComponentActivity() {
                         forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || nl.boschtv.tv.core.TrackList.forced(f.label),
                         hearingImpaired = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0 || nl.boschtv.tv.core.TrackList.hearingImpaired(f.label) || heardBefore,
                     )
-                    val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
+                    val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(nl.boschtv.tv.ui.AppLanguage.locale) }?.replaceFirstChar(Char::uppercase)
                     // What kind of track it is in our own words; otherwise the file's own name when it adds something.
                     val kind = when {
                         info.forced -> Texts.get(R.string.track_forced)

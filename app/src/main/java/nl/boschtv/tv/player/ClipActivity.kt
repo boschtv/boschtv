@@ -40,6 +40,8 @@ import nl.boschtv.tv.ui.Ink
  * end) closes it, and you are where you were.
  */
 class ClipActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(nl.boschtv.tv.ui.AppLanguage.wrap(newBase))
+
     companion object {
         const val FILE = "file"
         const val LABEL = "label"

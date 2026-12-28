@@ -409,6 +409,27 @@ describe('versions', () => {
     expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English'])
   })
 
+  it('every version stays in the full list (the phone), also when the file switched to says it sounds different', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'sub:nl'), new Version(1001, 'mkv', 'copy', 'multi')]
+    const a = await open({ key: film.key, stream: 1001 })
+    const full = () => a.ui.allVersions.value.map((it) => [it.label, it.selected])
+    read(engine, [track('text', 's0', { language: 'nl' })], [track('audio', 'a0', { language: 'en', selected: true }), track('audio', 'a1', { language: 'fr' })])
+    expect(full()).toEqual([['Dutch subtitles', false], ['Several languages', true]])
+    expect(a.ui.allVersions.value[1]!.detail).toContain('Dutch')
+    a.ui.allVersions.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000, 'mp4'))
+    // An English film whose one sound is marked Dutch: no copy with this sound is left.
+    read(engine, [], [track('audio', 'a0', { language: 'nl', selected: true })])
+    expect(a.ui.versions.value).toHaveLength(1)
+    expect(full()).toEqual([['Dutch subtitles', true], ['Several languages', false]])
+    engine.currentPosition = 123_000
+    a.ui.allVersions.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+  })
+
   it('the sound a film was made with says so, and its copies are one list', async () => {
     fake.made = 'en'
     fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'en'), new Version(1002, 'mkv', 'dub:fa')]

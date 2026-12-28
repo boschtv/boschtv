@@ -204,7 +204,7 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                         t.year?.toString(),
                         duration(if (t.kind == KIND_MOVIE) nl.boschtv.tv.data.filmLength(t.durationSecs, t.tRuntime, progress["m:${t.key}"]?.durationMs) else t.durationSecs).ifBlank { null },
                         if (seasons > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.n_seasons, seasons, seasons) else null,
-                        t.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
+                        t.rating.takeIf { it > 0 }?.let { "★ %.1f".format(AppLanguage.locale, it) },
                         genreLine(t.genres).ifBlank { null },
                     ))
                     Text(t.lPlot ?: t.dPlot ?: t.pPlot ?: if (loading) "" else stringResource(R.string.no_description), style = MaterialTheme.typography.bodyLarge,
