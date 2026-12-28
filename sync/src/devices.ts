@@ -201,6 +201,19 @@ export async function household(env: Env, me: Device) {
   }
 }
 
+const roomOf = (env: Env, me: Device) => env.ROOMS.getByName(`${me.shard}.${me.household}`)
+
+/** The way into the household's room (room.ts), for `GET /v1/live/<ticket>`. Nobody else there: no ticket. */
+export async function live(env: Env, me: Device) {
+  const other = await me.db.prepare('SELECT 1 FROM devices WHERE household = ? AND id <> ? LIMIT 1').bind(me.household, me.id).first()
+  return { ticket: other ? `${me.shard}.${me.household}.${await roomOf(env, me).ticket(me.id)}` : null }
+}
+
+/** Out of the room too. When that fails the device is out all the same: it gets no ticket any more. */
+export async function putOut(env: Env, me: Device, id?: string) {
+  try { await roomOf(env, me).putOut(id) } catch { /* its connection ends by itself */ }
+}
+
 export async function rename(me: Device, body: Body) {
   await me.db.prepare('UPDATE devices SET name = unhex(?) WHERE id = ?').bind(hex(b64(body.name, 1, LABEL)), me.id).run()
   return {}
@@ -209,6 +222,7 @@ export async function rename(me: Device, body: Body) {
 /** Also how a TV stops syncing: it removes itself. The last one out takes the household with it. */
 export async function removeDevice(env: Env, me: Device, body: Body) {
   await me.db.prepare('DELETE FROM devices WHERE id = ? AND household = ?').bind(b64(body.id, 9), me.household).run()
+  await putOut(env, me, b64(body.id, 9))
   const left = await me.db.prepare('SELECT 1 FROM devices WHERE household = ? LIMIT 1').bind(me.household).first()
   if (!left) await erase(env, me.shard, me.db, me.household)
   return {}
