@@ -5,6 +5,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: opacity 260ms ease-out;
+}
+
+/* Not here yet (parts.tsx, fadesIn). */
+.picture[data-loads] {
+  opacity: 0;
 }
 
 .progress {
@@ -29,6 +35,13 @@
   overflow: hidden;
   background: var(--ink-surface);
   scroll-snap-align: start;
+  transition: transform 180ms;
+  -webkit-touch-callout: none;
+}
+
+/* It gives way under the finger. */
+.poster:active {
+  transform: scale(0.96);
 }
 
 .posterImage {
@@ -59,15 +72,49 @@
 }
 
 /* A wide tile: 16:9 picture, the title and what is next under it. */
-.wide {
+.wideBox {
+  position: relative;
   flex: 0 0 auto;
   width: min(62vw, 300px);
+  scroll-snap-align: start;
+}
+
+.wide {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   text-align: start;
-  scroll-snap-align: start;
+  transition: transform 180ms;
+  -webkit-touch-callout: none;
+}
+
+.wide:active {
+  transform: scale(0.97);
+}
+
+/* Room beside its two lines for the dots. */
+.wideMenu .wideTitle,
+.wideMenu .wideLabel {
+  max-width: calc(100% - 34px);
+}
+
+.wideMore {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  color: var(--ink-soft);
+}
+
+.wideMore:active {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .wideImage {
@@ -145,6 +192,12 @@
   margin-top: 22px;
 }
 
+/* A row of posters is not laid out until it comes near the screen (Live TV's rows see to that themselves). */
+.rowFar {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
+}
+
 .rowHead {
   display: flex;
   align-items: center;
@@ -197,6 +250,11 @@
   height: 1px;
 }
 
+/* What a page scrolls to by itself stops under its bar, not behind it. */
+.underBar {
+  scroll-margin-top: calc(68px + var(--phone-top));
+}
+
 /* The top of a page over the tabs. */
 .pageBar {
   position: sticky;
@@ -220,7 +278,11 @@
   top: 0;
   bottom: -22px;
   pointer-events: none;
-  background: linear-gradient(rgba(10, 10, 36, 0.94) 45%, rgba(10, 10, 36, 0.55) 75%, rgba(10, 10, 36, 0));
+  background: linear-gradient(
+    color-mix(in srgb, var(--phone-page) 96%, transparent) 56%,
+    color-mix(in srgb, var(--phone-page) 66%, transparent) 80%,
+    color-mix(in srgb, var(--phone-page) 0%, transparent)
+  );
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   -webkit-mask-image: linear-gradient(#000 62%, transparent);
@@ -231,6 +293,8 @@
 /* Over a page's picture (PictureTop): see-through until the picture has gone by. */
 .pageBarOver {
   z-index: 6;
+  /* Its back button is a filled circle: the name stands clear of it. */
+  gap: 14px;
   margin-bottom: calc(-52px - var(--phone-top));
 }
 
@@ -243,7 +307,7 @@
   margin-left: 6px;
   width: 40px;
   height: 40px;
-  background: rgba(10, 10, 36, 0.38);
+  background: color-mix(in srgb, var(--phone-page) 38%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.5);
   backdrop-filter: blur(16px) saturate(1.5);
   transition: background-color 260ms;
@@ -298,7 +362,7 @@
   right: 0;
   top: 0;
   height: calc(var(--phone-top) + 40px);
-  background: linear-gradient(rgba(10, 10, 36, 0.55), rgba(10, 10, 36, 0));
+  background: linear-gradient(color-mix(in srgb, var(--phone-page) 55%, transparent), color-mix(in srgb, var(--phone-page) 0%, transparent));
 }
 
 /* The picture's own colours behind the page (drawn small and enlarged: a blur of the whole screen is slow). */
@@ -430,6 +494,30 @@
   color: var(--ink-accent-soft);
 }
 
+.iconButton[data-tapped] svg {
+  animation: phone-icon-on 340ms ease-out;
+}
+
+.iconButton[data-tapped][aria-pressed='true'] svg {
+  animation-name: phone-icon-jump;
+}
+
+@keyframes phone-icon-on {
+  45% {
+    transform: scale(0.82);
+  }
+}
+
+@keyframes phone-icon-jump {
+  35% {
+    transform: scale(1.32) rotate(-8deg);
+  }
+
+  70% {
+    transform: scale(0.94);
+  }
+}
+
 .iconLabel {
   font-size: 11.5px;
   line-height: 1.2;
@@ -450,6 +538,7 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--ink-text);
+  transition: background-color 200ms, color 200ms;
 }
 
 .chip:active {
@@ -545,6 +634,34 @@
   -webkit-backdrop-filter: blur(28px) saturate(1.5);
   backdrop-filter: blur(28px) saturate(1.5);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Closed (useSlideOut): down again, from where a finger left it. */
+.sheetOut {
+  pointer-events: none;
+  animation: phone-fade-out 220ms ease-in forwards;
+}
+
+.sheetOut .sheet {
+  animation: phone-sheet-out 220ms cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
+}
+
+@keyframes phone-fade-out {
+  to {
+    background: rgba(0, 0, 0, 0);
+  }
+}
+
+@keyframes phone-sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheetOut {
+    display: none;
+  }
 }
 
 .sheetGrip {
@@ -691,6 +808,7 @@
   font-weight: 600;
   color: var(--ink-text);
   text-shadow: 0 1px 6px rgba(10, 10, 36, 0.6);
+  transition: background-color 200ms;
 }
 
 .topTab:active {
@@ -705,4 +823,10 @@
 .tabTopTabs .clearChip {
   width: 28px;
   height: 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton[data-tapped] svg {
+    animation: none !important;
+  }
 }

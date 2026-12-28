@@ -66,6 +66,7 @@ export function TrackTabs(p: { subtitles: ReactNode; sound: ReactNode }): JSX.El
   return (
     <>
       <div className={css.tabs} role="tablist">
+        <span className={css.tabThumb} style={{ transform: sound ? 'translateX(100%)' : undefined }} />
         {tab(t('subtitles'), !sound, false, 'tab-subtitles')}
         {tab(t('audio'), sound, true, 'tab-audio')}
       </div>

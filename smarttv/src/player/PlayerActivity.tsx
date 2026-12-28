@@ -23,6 +23,7 @@ import { FileInfos, KnownFile } from '../data/FileInfos'
 import { resumeMs } from '../data/Library'
 import { Copies, EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
+import type { JsonObj } from '../core/Json'
 import { defaultLocale } from '../core/Language'
 import { ISO3, LOCALES } from '../core/LocaleData'
 import { SubtitleCheck } from '../core/SubtitleCheck'
@@ -2201,9 +2202,9 @@ export function fileInfoOf(f: VideoFormat, kbps: number): FileInfo {
 }
 
 /** The provider's files for an episode; null when it cannot be asked (runCatching { }.getOrNull()). */
-async function copiesOf(c: AppContainer, ep: EpisodeEntity): Promise<EpisodeCopy[] | null> {
+export async function copiesOf(c: AppContainer, ep: EpisodeEntity, asked?: Map<number, JsonObj | null>): Promise<EpisodeCopy[] | null> {
   try {
-    return await c.catalog.episodeCopies(ep)
+    return await c.catalog.episodeCopies(ep, asked)
   } catch (_e) {
     return null
   }
