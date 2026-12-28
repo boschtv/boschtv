@@ -37,7 +37,13 @@ works, minus what the setting is for.
 | --- | --- | --- |
 | `tmdb.token` | TMDB read-access token (free at themoviedb.org → Settings → API) | No Top 10, trending or TMDB recommendations; "More like this" uses the app's own picks |
 | `update.url` | Where installed copies look for new versions (`…/releases/latest/download/update.json`) | No update checks |
+| `opensubtitles.apiKey` | OpenSubtitles API key | No online subtitles for files that lack your language |
+| `sync.url`, `sync.appKey` | Address of the sync server, and the key it asks our apps for (`sync/README.md`) | No syncing between devices |
 | `signing.store`, `signing.password`, `signing.alias` | Release signing key | Your machine's debug key |
+
+The owner's own values are in Infisical. On a new laptop: `brew install infisical`,
+`infisical login --domain https://eu.infisical.com`, then `tools/keys.py pull` writes `local.properties` and the
+release key. After changing one: `tools/keys.py push`.
 
 ## 3. Run it
 

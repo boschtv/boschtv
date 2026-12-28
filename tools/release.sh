@@ -38,7 +38,7 @@ REPO="${RELEASE_REPO:-boschtv/boschtv}"
 : "${ANDROID_HOME:=/opt/homebrew/share/android-commandlinetools}"
 export JAVA_HOME ANDROID_HOME PATH="$JAVA_HOME/bin:$PATH"
 
-grep -q '^update.url=' local.properties 2>/dev/null || { echo "local.properties has no update.url; the released app would never look for updates." >&2; exit 1; }
+grep -q '^update.url=' local.properties 2>/dev/null || { echo "local.properties has no update.url; the released app would never look for updates. The owner's keys: tools/keys.py pull" >&2; exit 1; }
 
 # Every release gets a higher versionCode: that is what the app compares.
 CODE=$(( $(sed -n 's/^versionCode=//p' version.properties) + 1 ))
