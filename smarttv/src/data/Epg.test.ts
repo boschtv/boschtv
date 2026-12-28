@@ -8,7 +8,7 @@ import { JsonObj } from '../core/Json'
 import { HttpError, type Http } from '../kit/http'
 import { Texts } from '../ui/Texts'
 import { AppDatabase } from './db/AppDatabase'
-import { ChannelEntity } from './db/Entities'
+import { ChannelEntity, ProgrammeEntity } from './db/Entities'
 import { Epg } from './Epg'
 import { ExtraGuide, httpDate } from './ExtraGuide'
 import { MemoryKeyValue } from './KeyValue'
@@ -56,7 +56,7 @@ const programme = (channel: string, start: number, stop: number, title: string, 
   `<programme start="${stamp(start)}" stop="${stamp(stop)}" channel="${channel}"><title>${title}</title>${extra}</programme>`
 
 describe('Epg.fillAll', () => {
-  it('stores each programme on every copy of the channel, inside the window, and clears old listings', async () => {
+  it('stores each programme once per channel, on its first copy, inside the window, and clears old listings', async () => {
     const now = Date.now()
     const xml = `<tv><channel id="NPO.1.nl"><display-name>NPO 1</display-name></channel>` +
       programme('NPO.1.nl', now - 3 * HOUR, now - 2 * HOUR, 'Aired long ago') +
@@ -68,10 +68,31 @@ describe('Epg.fillAll', () => {
       ch(1, 'NPO 1 HD', { epgId: 'NPO.1.nl', family: '0/npo1' }), ch(2, 'NPO 1 4K', { family: '0/npo1' }), ch(3, 'RTL 4', { family: '0/rtl4' }),
     ], client)
     await db.channels().insertProgrammes([{ channelId: 1, start: now + 5 * HOUR, stop: now + 6 * HOUR, title: 'Old schedule', description: null, subtitle: null, categories: null, genres: 0, episode: null, image: null, year: null, source: 0 }])
-    expect(await epg.fillAll()).toBe(2)
+    expect(await epg.fillAll()).toBe(1)
     expect((await db.channels().programmes(1, 0, 10)).map((p) => p.title)).toEqual(['Journaal'])
-    expect((await db.channels().programmes(2, 0, 10)).map((p) => p.title)).toEqual(['Journaal'])
+    expect(await db.channels().programmes(2, 0, 10)).toEqual([])
     expect(await db.channels().programmes(3, 0, 10)).toEqual([])
+  })
+
+  it('takes the guide from whichever copy has it, and keeps what aired when any copy has an archive', async () => {
+    const now = Date.now()
+    const xml = '<tv>' + programme('npo1', now - 5 * HOUR, now - 4 * HOUR, 'Aired') + programme('npo1', now, now + HOUR, 'Journaal') + '</tv>'
+    const { db, epg } = await setup([
+      ch(1, 'NPO 1 4K', { family: '0/npo1' }), ch(2, 'NPO 1 HD', { epgId: 'npo1', family: '0/npo1' }), ch(3, 'NPO 1', { epgId: 'NPO1', family: '0/npo1', archive: true }),
+    ], fakeClient(xml))
+    // From a version that kept the guide on every copy, with a time that has changed since.
+    const old = (channelId: number) => ProgrammeEntity({ channelId, start: now + 2 * HOUR, stop: now + 3 * HOUR, title: 'Old', description: null })
+    await db.channels().insertProgrammes([old(1), old(2), old(3)])
+    expect(await epg.fillAll()).toBe(2)
+    expect((await db.channels().programmes(1, 0, 10)).map((p) => p.title)).toEqual(['Aired', 'Journaal'])
+    expect(db.programmeTable.channels()).toEqual([1])
+  })
+
+  it('keeps channels without a family apart', async () => {
+    const now = Date.now()
+    const { db, epg } = await setup([ch(1, 'A', { epgId: 'a' }), ch(2, 'A HD', { epgId: 'a' })], fakeClient('<tv>' + programme('a', now, now + HOUR, 'Show') + '</tv>'))
+    expect(await epg.fillAll()).toBe(2)
+    expect(db.programmeTable.channels()).toEqual([1, 2])
   })
 
   it('keeps what aired on a channel with an archive, and leaves channels the free guide covers alone', async () => {
@@ -129,9 +150,50 @@ describe('Epg.upcoming', () => {
     const hd = ch(1, 'NPO 2 HD', { epgId: 'npo2', search: 'npo 2 hd', family: '0/npo2' })
     const uhd = ch(2, 'NPO 2 4K', { search: 'npo 2 4k', family: '0/npo2' })
     const { epg } = await setup([hd, uhd], client)
-    // Stored under the copy that has the guide id, asked for through it.
     expect((await epg.upcoming(uhd, 12, now)).map((p) => p.title)).toEqual(['Film'])
     expect(client.calls).toEqual(['get_simple_data_table:1'])
+  })
+
+  const film = (now: number) => ({ epg_listings: [{ start_timestamp: String(Math.floor(now / 1000)), stop_timestamp: String(Math.floor((now + 4 * HOUR) / 1000)), title: b64('Film'), description: '' }] })
+
+  it('asks the next copy when the first has no listings, and stores them once, on the first copy', async () => {
+    const now = Date.now()
+    const client = fakeClient('', { 1: { epg_listings: [] }, 3: film(now) })
+    const copies = [ch(1, 'NPO 2 4K', { epgId: 'npo2.uhd', family: '0/npo2' }), ch(2, 'NPO 2 FHD', { epgId: 'NPO2.UHD', family: '0/npo2' }), ch(3, 'NPO 2 HD', { epgId: 'npo2', family: '0/npo2' })]
+    const { db, epg } = await setup(copies, client)
+    expect((await epg.upcoming(copies[0], 12, now)).map((p) => p.title)).toEqual(['Film'])
+    // The second copy has the guide id that was asked for already.
+    expect(client.calls).toEqual(['get_simple_data_table:1', 'get_simple_data_table:3'])
+    expect(db.programmeTable.channels()).toEqual([1])
+    // Another copy reads the same listings, without asking.
+    expect((await epg.upcoming(copies[2], 12, now)).map((p) => p.title)).toEqual(['Film'])
+    expect(client.calls).toHaveLength(2)
+  })
+
+  it('goes on to the next copy when asking for one fails', async () => {
+    const now = Date.now()
+    const client = fakeClient('', { 2: film(now) })
+    const obj = client.obj.bind(client)
+    client.obj = async (src, action, extra) => {
+      const answer = await obj(src, action, extra)
+      if (extra?.[0]?.[1] === '1') throw new Error('timed out')
+      return answer
+    }
+    const copies = [ch(1, 'X 4K', { epgId: 'x4', family: '0/x' }), ch(2, 'X HD', { epgId: 'x', family: '0/x' })]
+    const { epg } = await setup(copies, client)
+    expect((await epg.upcoming(copies[0], 12, now)).map((p) => p.title)).toEqual(['Film'])
+  })
+
+  it('without a guide id on any copy: a channel of the same name, else its own listings', async () => {
+    const now = Date.now()
+    const client = fakeClient('', { 3: film(now), 4: film(now) })
+    const uhd = ch(1, 'NPO 2 4K', { family: '0/npo2' })
+    const alone = ch(4, 'Zeta', { family: '0/zeta' })
+    const { db, epg } = await setup([uhd, ch(2, 'NPO 2 HD', { family: '1/npo2' }), ch(3, 'NPO 2', { epgId: 'npo2', family: '1/npo2' }), alone], client)
+    expect((await epg.upcoming(uhd, 12, now)).map((p) => [p.channelId, p.title])).toEqual([[2, 'Film']])
+    expect((await epg.upcoming(alone, 12, now)).map((p) => [p.channelId, p.title])).toEqual([[4, 'Film']])
+    expect(client.calls).toEqual(['get_simple_data_table:3', 'get_simple_data_table:4'])
+    expect(db.programmeTable.channels()).toEqual([2, 4])
   })
 })
 
@@ -168,10 +230,10 @@ describe('Epg.fillExtra (the free guide)', () => {
     const { db, epg } = await setup([
       ch(1, 'NPO 1 HD', { family: '0/npo1' }), ch(2, 'NPO 1 4K', { family: '0/npo1' }), ch(3, 'ESPN 1', { family: '0/espn1' }),
     ], fakeClient(''), guideOver(gz))
-    expect(await epg.fillExtra(new ContentPrefs([Language.DUTCH, Language.ENGLISH], [new TvCountry(Country.NETHERLANDS)]))).toBe(3)
+    expect(await epg.fillExtra(new ContentPrefs([Language.DUTCH, Language.ENGLISH], [new TvCountry(Country.NETHERLANDS)]))).toBe(2)
     const p1 = await db.channels().programmes(1, 0, 10)
     expect(p1.map((p) => [p.title, p.source, p.image, p.genres !== 0])).toEqual([['Free NPO', 1, 'https://x/p.jpg', true]])
-    expect((await db.channels().programmes(2, 0, 10)).length).toBe(1)
+    expect(await db.channels().programmes(2, 0, 10)).toEqual([])
     expect((await db.channels().programmes(3, 0, 10)).map((p) => p.title)).toEqual(['Free ESPN'])
   })
 
