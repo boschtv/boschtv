@@ -714,7 +714,7 @@
     <string name="country_INTERNATIONAL">International</string>
     <string name="devices_title">Vos appareils</string>
     <string name="devices_about">Reprenez où vous en étiez sur chaque télé, téléphone et ordinateur : profils, historique, Ma liste et chaînes favorites restent les mêmes partout. Tout est verrouillé avec une clé que seuls vos appareils possèdent.</string>
-    <string name="devices_turn_on">Utiliser sur plusieurs appareils</string>
+    <string name="devices_turn_on">Synchroniser avec d\'autres appareils</string>
     <string name="devices_checking">Recherche de vos autres appareils…</string>
     <string name="devices_first">Utiliser vos profils et votre historique sur vos autres appareils aussi ?</string>
     <string name="devices_yes">Oui</string>
@@ -732,8 +732,8 @@
     <string name="devices_expired">Cela a pris trop de temps. Réessayez.</string>
     <string name="devices_offline">Vos autres appareils sont injoignables pour le moment. Réessayez plus tard.</string>
     <string name="devices_try_again">Réessayer</string>
-    <string name="devices_synced">Identique partout depuis %1$s</string>
-    <string name="devices_waiting">Pas de connexion pour le moment. Ce que vous regardez est gardé et transmis plus tard.</string>
+    <string name="devices_synced">Dernière synchronisation : %1$s</string>
+    <string name="devices_waiting">Synchronisation impossible pour le moment. Nouvel essai automatique.</string>
     <string name="devices_full">Il n\'y a plus de place. Effacez l\'historique pour en faire.</string>
     <string name="devices_this">Cet appareil</string>
     <string name="devices_last_used">Dernière utilisation : %1$s</string>
@@ -746,8 +746,8 @@
     <string name="devices_new_code">Créer un code de récupération</string>
     <string name="devices_new_code_hint">Pour les fois où vous n\'avez pas d\'autre appareil sous la main. Un nouveau code remplace le précédent.</string>
     <string name="devices_write_down">Notez ce code. Il n\'est affiché qu\'une fois.</string>
-    <string name="devices_stop">Arrêter sur cet appareil</string>
-    <string name="devices_erase">Arrêter sur tous les appareils</string>
+    <string name="devices_stop">Ne plus synchroniser cet appareil</string>
+    <string name="devices_erase">Ne plus synchroniser aucun appareil</string>
     <string name="devices_keep">Chaque appareil garde ses propres profils et son historique.</string>
     <string name="devices_removed">Cet appareil a été retiré depuis un autre. Ses profils et son historique sont toujours là.</string>
     <string name="devices_who">Qui est « %1$s » sur cet appareil ?</string>

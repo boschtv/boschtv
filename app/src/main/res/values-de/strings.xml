@@ -714,7 +714,7 @@
     <string name="country_INTERNATIONAL">International</string>
     <string name="devices_title">Deine Geräte</string>
     <string name="devices_about">Schau auf jedem Fernseher, Handy und Computer dort weiter, wo du warst: Profile, Verlauf, Meine Liste und Lieblingssender bleiben überall gleich. Alles ist mit einem Schlüssel gesperrt, den nur deine eigenen Geräte haben.</string>
-    <string name="devices_turn_on">Auf mehreren Geräten nutzen</string>
+    <string name="devices_turn_on">Mit anderen Geräten synchronisieren</string>
     <string name="devices_checking">Deine anderen Geräte werden gesucht…</string>
     <string name="devices_first">Deine Profile und deinen Verlauf auch auf deinen anderen Geräten nutzen?</string>
     <string name="devices_yes">Ja</string>
@@ -732,8 +732,8 @@
     <string name="devices_expired">Es hat zu lange gedauert. Versuch es noch einmal.</string>
     <string name="devices_offline">Deine anderen Geräte sind gerade nicht erreichbar. Versuch es später noch einmal.</string>
     <string name="devices_try_again">Noch einmal versuchen</string>
-    <string name="devices_synced">Überall gleich seit %1$s</string>
-    <string name="devices_waiting">Gerade keine Verbindung. Was du schaust, wird gemerkt und später weitergegeben.</string>
+    <string name="devices_synced">Zuletzt synchronisiert: %1$s</string>
+    <string name="devices_waiting">Synchronisieren geht gerade nicht. Es wird automatisch erneut versucht.</string>
     <string name="devices_full">Es ist kein Platz mehr. Lösch den Verlauf, um Platz zu schaffen.</string>
     <string name="devices_this">Dieses Gerät</string>
     <string name="devices_last_used">Zuletzt genutzt %1$s</string>
@@ -746,8 +746,8 @@
     <string name="devices_new_code">Wiederherstellungscode erstellen</string>
     <string name="devices_new_code_hint">Für den Fall, dass kein anderes Gerät zur Hand ist. Ein neuer Code ersetzt den vorigen.</string>
     <string name="devices_write_down">Schreib diesen Code auf. Er wird nur einmal gezeigt.</string>
-    <string name="devices_stop">Auf diesem Gerät beenden</string>
-    <string name="devices_erase">Auf allen Geräten beenden</string>
+    <string name="devices_stop">Dieses Gerät nicht mehr synchronisieren</string>
+    <string name="devices_erase">Kein Gerät mehr synchronisieren</string>
     <string name="devices_keep">Jedes Gerät behält seine eigenen Profile und seinen Verlauf.</string>
     <string name="devices_removed">Dieses Gerät wurde auf einem anderen entfernt. Profile und Verlauf sind noch da.</string>
     <string name="devices_who">Wer ist „%1$s“ auf diesem Gerät?</string>
