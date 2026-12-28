@@ -16,6 +16,14 @@
     "resolveJsonModule": true,
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@stablelib/*": [
+        "./node_modules/@stablelib/*"
+      ],
+      "fflate": [
+        "./node_modules/fflate"
+      ]
+    },
     "types": [
       "vite/client"
     ]
