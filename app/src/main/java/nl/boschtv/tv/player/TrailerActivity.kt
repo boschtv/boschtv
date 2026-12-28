@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Color as ComposeColor
  * a trailer looks like starting a film rather than a black screen with YouTube's loading chrome.
  */
 class TrailerActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(nl.boschtv.tv.ui.AppLanguage.wrap(newBase))
+
     private var web: WebView? = null
     private var playing by mutableStateOf(false)
 

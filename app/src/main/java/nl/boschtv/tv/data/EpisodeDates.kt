@@ -75,8 +75,8 @@ fun dayWord(day: LocalDate, today: LocalDate): String = when (ChronoUnit.DAYS.be
     0L -> Texts.get(R.string.today).trim()
     1L -> Texts.get(R.string.tomorrow).trim()
     -1L -> Texts.get(R.string.yesterday).trim()
-    in -6L..6L -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar(Char::uppercase)
-    else -> "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
+    in -6L..6L -> day.dayOfWeek.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale).replaceFirstChar(Char::uppercase)
+    else -> "${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale)}"
 }
 
 /** "S2 E9", or "S2 E1–8" when they come out together. */
@@ -95,7 +95,7 @@ fun soonWord(s: Soon, today: LocalDate): String = when (val days = s.day - today
 
 /** "Thursday 14 January". */
 fun fullDay(day: LocalDate): String =
-    "${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar(Char::uppercase)} ${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
+    "${day.dayOfWeek.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale).replaceFirstChar(Char::uppercase)} ${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale)}"
 
 /** An episode's own name; "" for several together, and for a name that only counts ("Episode 10"). */
 fun episodeName(t: DayTile): String = t.first.airs.let { a -> if (a != t.last.airs || a.name.endsWith(" ${a.number}")) "" else a.name.trim() }

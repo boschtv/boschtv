@@ -252,6 +252,39 @@ test.describe('phone app', () => {
     await expect(list).toHaveCount(0)
   })
 
+  test('the big titles on top never stop halfway', async ({ page }) => {
+    test.setTimeout(120_000)
+    await logIn(page)
+    for (const [tab, id] of [['Home', 'featured'], ['Live TV', 'live-featured']] as const) {
+      await page.locator('nav').getByRole('button', { name: tab }).tap()
+      const hero = page.getByTestId(id)
+      await expect(hero).toBeVisible({ timeout: 30_000 })
+      const slide = hero.getByTestId('hero-slide').first()
+      if ((await hero.getByTestId('hero-slide').count()) < 2) continue
+      const track = slide.locator('..')
+      const width = await track.evaluate((el) => el.clientWidth)
+      const left = () => track.evaluate((el) => Math.round(el.scrollLeft))
+      await track.evaluate((el) => el.scrollTo({ left: 0, behavior: 'instant' }))
+      await page.waitForTimeout(400)
+      // A phone that does not bring them to a stop itself: let go a third of the way, it goes on to the next.
+      const letGo = (at: number) => track.evaluate((el, at) => {
+        const finger = (type: string, touches: Touch[]) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches }))
+        el.style.scrollSnapType = 'none'
+        finger('touchstart', [new Touch({ identifier: 1, target: el })])
+        el.scrollTo({ left: at, behavior: 'instant' })
+        finger('touchend', [])
+      }, at)
+      await letGo(width * 0.35)
+      await expect.poll(left).toBe(width)
+      await expect(hero.locator('[aria-hidden="true"] > span').nth(1)).toHaveCSS('width', '18px')
+      // And back; hardly moved, it stays.
+      await letGo(width * 0.6)
+      await expect.poll(left).toBe(0)
+      await letGo(width * 0.1)
+      await expect.poll(left).toBe(0)
+    }
+  })
+
   test('profiles and settings open from Home, and Back closes them', async ({ page }) => {
     test.setTimeout(150_000)
     await logIn(page)
@@ -279,5 +312,36 @@ test.describe('phone app', () => {
     await expect(settings).toBeInViewport({ ratio: 1 })
     await swipe(page, [4, 400], [300, 405], 200)
     await expect(settings).toHaveCount(0)
+  })
+})
+
+test.describe('a phone in Dutch', () => {
+  test.skip(!BUILT, 'the phone app is not built (npm run build -- phone)')
+  test.use({ locale: 'nl-NL' })
+  test('the app in English: only its own texts, what is watched stays Dutch', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
+    await page.goto('/')
+    await page.getByTestId('login-server').fill('http://127.0.0.1:8189')
+    await page.getByTestId('login-username').fill('demo')
+    await page.getByTestId('login-password').fill('demo')
+    await page.getByTestId('login-submit').tap()
+    await page.getByRole('button', { name: 'Verder', exact: true }).tap()
+    const bar = page.locator('nav')
+    await expect(bar.getByRole('button', { name: 'Zoeken' })).toBeVisible({ timeout: 60_000 })
+    const open = async (name: string) => page.locator('[data-tab="home"]').getByRole('button', { name }).tap()
+    await open('Instellingen')
+    await page.getByRole('button', { name: /Taal van de app/ }).tap()
+    await page.screenshot({ path: 'test-results/app-language-phone.png' })
+    await page.getByRole('button', { name: 'English', exact: true }).tap()
+    await expect(bar.getByRole('button', { name: 'Search' })).toBeVisible({ timeout: 60_000 })
+    await open('Settings')
+    await expect(page.getByRole('button', { name: /App language/ })).toContainText('English')
+    await expect(page.getByRole('button', { name: /^Movies and series/ })).toContainText('Dutch')
+    await page.screenshot({ path: 'test-results/app-language-phone2.png' })
+    // And back to the phone's own.
+    await page.getByRole('button', { name: /App language/ }).tap()
+    await page.getByRole('button', { name: 'Same as this device' }).tap()
+    await expect(bar.getByRole('button', { name: 'Zoeken' })).toBeVisible({ timeout: 60_000 })
   })
 })

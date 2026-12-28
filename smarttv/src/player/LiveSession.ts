@@ -13,6 +13,7 @@
  */
 import type { AppContainer } from '../App'
 import { ISO3, LOCALES } from '../core/LocaleData'
+import { defaultLocale } from '../core/Language'
 import { KEnum } from '../core/Kt'
 import { TrackInfo, TrackList } from '../core/TrackList'
 import type { ChannelVersion, LiveChannel } from '../data/LiveChannels'
@@ -912,7 +913,7 @@ export class LiveSession {
     const p = this.made
     if (p === null) return
     const c = this.c
-    const languages = distinct([Texts.language as string, 'nl', 'en'])
+    const languages = distinct([defaultLocale().language, 'nl', 'en'])
     const options = (type: 'audio' | 'text'): TrackOption[] => {
       interface Found {
         info: TrackInfo

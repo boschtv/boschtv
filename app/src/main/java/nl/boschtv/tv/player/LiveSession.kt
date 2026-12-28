@@ -620,7 +620,7 @@ class LiveSession(private val c: AppContainer) {
                     val info = nl.boschtv.tv.core.TrackInfo(f.language, f.label,
                         forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
                         hearingImpaired = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0 || nl.boschtv.tv.core.TrackList.hearingImpaired(f.label))
-                    val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
+                    val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(nl.boschtv.tv.ui.AppLanguage.locale) }?.replaceFirstChar(Char::uppercase)
                     val name = (lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)).let {
                         if (type == C.TRACK_TYPE_TEXT && info.hearingImpaired && !nl.boschtv.tv.core.TrackList.hearingImpaired(it)) "$it (CC)" else it
                     }

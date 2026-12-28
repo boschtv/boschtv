@@ -132,7 +132,7 @@ fun ProgrammePage(
             }
             Text(a.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = if (others.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
             MetaLine(listOfNotNull(a.episode, a.subtitle?.takeUnless { a.description?.startsWith(it.trimEnd('.')) == true }, a.categories?.split('|')?.take(2)?.joinToString(", "), a.year?.toString(),
-                art2?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) }, duration((a.stop - a.start) / 1000)))
+                art2?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(AppLanguage.locale, it) }, duration((a.stop - a.start) / 1000)))
             (a.description ?: art2?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { others.isEmpty() -> 4; note -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis) }
             // Lined up by their tops: a round button keeps room for its caption underneath, which centring would
             // count and so lift the circles above the main button.

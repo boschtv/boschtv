@@ -203,7 +203,7 @@ fun dayLabel(ms: Long, now: Long = System.currentTimeMillis()): String {
         today -> ""
         today.plusDays(1) -> Texts.get(R.string.tomorrow).trim() + " "
         today.minusDays(1) -> Texts.get(R.string.yesterday).trim() + " "
-        else -> d.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar(Char::uppercase) + " "
+        else -> d.dayOfWeek.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale).replaceFirstChar(Char::uppercase) + " "
     }
 }
 
