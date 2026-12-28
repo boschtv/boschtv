@@ -1,4 +1,4 @@
-import { Children, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Progress } from './parts'
 import css from './Hero.module.css'
 
@@ -26,9 +26,20 @@ export interface HeroPicture {
 /** How long a slide stays before the next comes, and how long a finger keeps them still. */
 const ADVANCE_MS = 7000
 const TOUCH_KEEPS_MS = 15000
+/** Nothing moved for this long: it stands still. */
+const STILL_MS = 140
+/** Past this part of a slide a finger means the next one. */
+const ENOUGH = 0.2
 
 /** Which slide a HeroSlide is, and where it tells the hero which picture it shows (for the glow behind). */
 const SlideOf = createContext<{ index: number; picture: (index: number, url: string | null) => void } | null>(null)
+
+/** A slide's place. Of its own, so that nothing in the row is drawn again while a finger moves it. */
+const Place = memo(function Place(p: { index: number; picture: (index: number, url: string | null) => void; children: ReactNode }): JSX.Element {
+  const { index, picture } = p
+  const value = useMemo(() => ({ index, picture }), [index, picture])
+  return <SlideOf.Provider value={value}>{p.children}</SlideOf.Provider>
+})
 
 /**
  * The top of Home and Live TV: a few titles side by side, one at a time, moved with a finger as the big
@@ -37,10 +48,13 @@ const SlideOf = createContext<{ index: number; picture: (index: number, url: str
  * is; the colours of the one in view tint the top of the page.
  */
 export function Hero(p: { children: ReactNode; testId?: string }): JSX.Element | null {
-  const slides = Children.toArray(p.children)
+  // The same ones for as long as the page gives the same: they are not drawn again when a dot changes.
+  const slides = useMemo(() => Children.toArray(p.children), [p.children])
   const count = slides.length
   const track = useRef<HTMLDivElement | null>(null)
   const [at, setAt] = useState(0)
+  // The one it stands on: the big blur behind changes then, not halfway a swipe.
+  const [rest, setRest] = useState(0)
   const atRef = useRef(0)
   atRef.current = at
   const touched = useRef(0)
@@ -62,12 +76,44 @@ export function Hero(p: { children: ReactNode; testId?: string }): JSX.Element |
     const kids = el.children
     return kids.length > 1 ? (kids[1] as HTMLElement).offsetLeft - (kids[0] as HTMLElement).offsetLeft : el.clientWidth || 1
   }
+  const finger = useRef<{ down: boolean; from: number | null }>({ down: false, from: null })
+  const still = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** It stands still: on a slide, or it is brought to one. The phone does that itself, but not every time. */
+  const settle = () => {
+    const el = track.current
+    if (!el || finger.current.down) return
+    const one = step()
+    const place = el.scrollLeft / one
+    const { from } = finger.current
+    finger.current.from = null
+    const by = from === null ? 0 : place - from
+    const to = Math.max(0, Math.min(count - 1, from !== null && Math.abs(by) > ENOUGH && Math.abs(by) < 1 ? from + Math.sign(by) : Math.round(place)))
+    if (Math.abs(el.scrollLeft - to * one) > 2) el.scrollTo({ left: to * one, behavior: 'smooth' })
+    else setRest(to)
+  }
+  const soon = () => {
+    if (still.current !== null) clearTimeout(still.current)
+    still.current = setTimeout(settle, STILL_MS)
+  }
+  useEffect(() => () => {
+    if (still.current !== null) clearTimeout(still.current)
+  }, [])
   const onScroll = () => {
     const el = track.current
     if (!el) return
-    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
-    const i = end ? count - 1 : Math.round(el.scrollLeft / step())
-    setAt(Math.max(0, Math.min(count - 1, i)))
+    setAt(Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / step()))))
+    soon()
+  }
+  const touch = () => {
+    touched.current = Date.now()
+    const el = track.current
+    finger.current = { down: true, from: el ? Math.round(el.scrollLeft / step()) : null }
+  }
+  const lift = (e: { touches: { length: number } }) => {
+    if (e.touches.length > 0) return
+    touched.current = Date.now()
+    finger.current.down = false
+    soon()
   }
 
   // Only while it is on screen (its tab chosen, the page not scrolled past it).
@@ -96,16 +142,15 @@ export function Hero(p: { children: ReactNode; testId?: string }): JSX.Element |
   }, [count])
 
   if (count === 0) return null
-  const glow = pictures[at] ?? null
-  const keep = () => (touched.current = Date.now())
+  const glow = pictures[rest] ?? null
   return (
     <div className={css.hero} data-testid={p.testId}>
       {glow != null ? <img key={glow} className={css.glow} src={glow} alt="" aria-hidden="true" /> : null}
-      <div className={css.track} ref={track} onScroll={onScroll} onPointerDown={keep} onTouchStart={keep}>
+      <div className={css.track} ref={track} onScroll={onScroll} onTouchStart={touch} onTouchEnd={lift} onTouchCancel={lift}>
         {slides.map((slide, index) => (
-          <SlideOf.Provider key={index} value={{ index, picture }}>
+          <Place key={index} index={index} picture={picture}>
             {slide}
-          </SlideOf.Provider>
+          </Place>
         ))}
       </div>
       {count > 1 ? (

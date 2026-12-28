@@ -132,7 +132,7 @@ internal fun noticeTime(at: Long, now: Long = System.currentTimeMillis()): Strin
     return when (day) {
         today -> hm(at)
         today.minusDays(1) -> Texts.get(R.string.yesterday_at, hm(at))
-        else -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).replaceFirstChar { it.uppercase() } + " " + hm(at)
+        else -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, AppLanguage.locale).replaceFirstChar { it.uppercase() } + " " + hm(at)
     }
 }
 

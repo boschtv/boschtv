@@ -133,7 +133,7 @@ test('settings: every subject, a switch that is kept, the catalog update', async
   expect(first!.height).toBeCloseTo(76 * 1.02, 0)
   await expect(page.getByText('127.0.0.1:8189')).toBeVisible()
 
-  const names = ['catalog', 'content', 'playback', 'subtitles', 'data', 'app']
+  const names = ['catalog', 'content', 'playback', 'subtitles', 'language', 'data', 'app']
   for (const n of names) {
     await press(page, 'ArrowDown')
     await settle(page, 350)
@@ -142,7 +142,7 @@ test('settings: every subject, a switch that is kept, the catalog update', async
   await expect(page.getByText(/^Version$|^Versie$/)).toBeVisible()
 
   // A switch: Playback, "Still watching?" goes from on to off and stays off after a reload.
-  await press(page, 'ArrowUp', 3)
+  await press(page, 'ArrowUp', 4)
   await press(page, 'ArrowRight')
   expect(await focusedText(page)).toMatch(/^On$|^Aan$/)
   await press(page, 'Enter')
