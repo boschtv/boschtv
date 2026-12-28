@@ -55,6 +55,13 @@ export interface SnapshotOptions extends StoreOptions {
   saveDelayMs?: number
   /** Tables that [SnapshotStore.load] leaves for [SnapshotStore.loadLater]: too big to wait for when the app starts. */
   later?: readonly string[]
+  /** Every chunk of saved rows passes through here before it goes into its table. */
+  onRead?(table: string, rows: object[]): Promise<object[]>
+  /**
+   * What has to be on disk before the rows of [table] are: null when it is, else what to wait for. Asked again
+   * after the wait, and the rows are gathered in the same turn as the null.
+   */
+  ready?(table: string): Promise<void> | null
   /** Called when these tables have been saved, before the next save starts. */
   onSaved?(tables: ReadonlySet<string>): Promise<void>
 }
@@ -129,7 +136,8 @@ export class SnapshotStore {
             const all: object[] = []
             for (let c = 0; c < m.chunks; c++) {
               const rec = await this.idb.get<ChunkRecord>('chunks', [t.name, m.gen, c])
-              if (rec) for (let i = 0; i < rec.rows.length; i++) all.push(rec.rows[i])
+              const got = rec ? (this.opts.onRead ? await this.opts.onRead(t.name, rec.rows) : rec.rows) : []
+              for (let i = 0; i < got.length; i++) all.push(got[i])
               if (slice.due()) await slice.rest()
             }
             read[t.name] = all
@@ -252,6 +260,7 @@ export class SnapshotStore {
       for (const t of this.tables) {
         const d = batch.get(t.name)
         if (!d) continue
+        for (let wait = this.ready(t.name); wait !== null; wait = this.ready(t.name)) await wait
         const m = manifest.tables[t.name]
         const total = t.size
         const rebuild =
@@ -280,6 +289,10 @@ export class SnapshotStore {
       if (e instanceof IdbQuotaError && this.opts.onFull) this.opts.onFull()
       this.report(e, 'saving the catalog')
     }
+  }
+
+  private ready(table: string): Promise<void> | null {
+    return this.opts.ready ? this.opts.ready(table) : null
   }
 
   private async rebuild(t: TableLike, old: Manifest['tables'][string] | undefined, slice: TimeSlicer): Promise<Manifest['tables'][string]> {

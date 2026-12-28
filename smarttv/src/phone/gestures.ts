@@ -4,6 +4,8 @@
  * small to closed) or up (small to full screen). They end in the same Back and the same buttons as a tap.
  */
 
+import { FILM_DRAGS, followFilm } from './underFilm'
+
 /** A swipe that starts this close to the left edge goes back. */
 const EDGE = 28
 /** Before this the finger may still be tapping. */
@@ -112,6 +114,10 @@ export function phoneGestures(): () => void {
       if (far < SLOP) return
       on = mine
       if (on.el) on.el.style.transition = 'none'
+      if (on.el?.classList.contains('phone-player')) {
+        document.body.setAttribute(FILM_DRAGS, '')
+        followFilm()
+      }
     }
     if (e.cancelable) e.preventDefault()
     at = Math.max(0, on.along(dx, dy))
@@ -143,6 +149,8 @@ export function phoneGestures(): () => void {
         el.style.transition = ''
         el.style.transform = ''
         if (el.dataset.page !== undefined) el.removeAttribute('data-out')
+        // Not when a finger has it again already.
+        if (on === null || on.el !== el) document.body.removeAttribute(FILM_DRAGS)
       }, go ? 60 : 0)
     }, SETTLE_MS)
   }

@@ -3,17 +3,18 @@
  * again, so a version without a migration simply starts over. What people made themselves is in [UserDatabase].
  *
  * Room keeps this in SQLite; here the tables are in memory (see Table.ts) and saved to IndexedDB as
- * snapshots (see Store.ts). The sync is the only writer.
+ * snapshots (see Store.ts). Only the long texts of the titles stay on disk (see TitleTexts.ts). The sync is the only writer.
  */
 import { openIdb, type Idb } from '../../kit/idb'
 import {
-  type ChannelEntity, type ChannelGroupEntity, type EpisodeEntity, type ProgrammeEntity, type TitleEntity, type TrendEntity, type CollectionEntity,
+  type ChannelEntity, type ChannelGroupEntity, type EpisodeEntity, type ProgrammeEntity, type TrendEntity, type CollectionEntity,
 } from './Entities'
 import { CatalogDao, ChannelDao, TrendDao } from './Daos'
 import { GuideSoon } from './GuideSoon'
 import { orDefault, orNull } from '../../kit/scope'
 import { CATALOG_IDB_STORES, SnapshotStore, type RowMigration, type StoreOptions } from './Store'
 import { ProgrammeTable, Table } from './Table'
+import { TitleTexts, type TitleLite } from './TitleTexts'
 
 export interface DatabaseOptions extends StoreOptions {
   /** Which IndexedDB to use; tests pass their own. */
@@ -33,8 +34,11 @@ const DAY = 86_400_000
 const GUIDE_AFTER = 5000
 
 export class AppDatabase {
-  /** Room's `version`: the layout of the rows. Raise it with a step in [MIGRATIONS] (or let the catalog start over). */
-  static readonly VERSION = 18
+  /**
+   * The layout of the rows. Raise it with a step in [MIGRATIONS] (or let the catalog start over). The same as Room's
+   * `version` up to 18; 19 is only here.
+   */
+  static readonly VERSION = 19
   static readonly NAME = 'boschtv2'
 
   /** Steps from one schema version to the next. The first web layout is Room's version 17. */
@@ -43,6 +47,9 @@ export class AppDatabase {
     // Room's step creates the empty `collections` table; here a table missing from the snapshot starts
     // empty by itself, so every saved row of the other tables comes through as it was.
     17: (_table, rows) => rows,
+    // The texts of the titles in blocks of their own. TitleTexts.split has moved them while reading; a new list here
+    // has the titles written again without them.
+    18: (table, rows) => (table === 'titles' ? rows.slice() : rows),
   }
 
   /** Each saved subscription has a catalog of its own, so switching between them needs no rebuilding. */
@@ -50,7 +57,9 @@ export class AppDatabase {
     return subscription === 0 ? AppDatabase.NAME : `${AppDatabase.NAME}-${subscription}`
   }
 
-  readonly titleTable = new Table<TitleEntity>('titles', (t) => t.key)
+  readonly titleTable = new Table<TitleLite>('titles', (t) => t.key)
+  /** The descriptions, cast and picture addresses that go with [titleTable]. */
+  readonly texts: TitleTexts
   /** Saved together by series, so opening a series rewrites one chunk. */
   readonly episodeTable = new Table<EpisodeEntity>('episodes', (e) => e.id, { chunkKey: (e) => e.titleKey })
   readonly channelTable = new Table<ChannelEntity>('channels', (c) => String(c.id))
@@ -70,7 +79,9 @@ export class AppDatabase {
     private readonly store: SnapshotStore,
     /** What is on over the next two days: answers while the guide itself is still being read. */
     readonly soon: GuideSoon,
-  ) {}
+  ) {
+    this.texts = new TitleTexts(idb, this.titleTable)
+  }
 
   private reading: Promise<void> | null = null
   /** The saved guide is in [programmeTable]. Until then it holds only a part, and nothing may be written to it. */
@@ -136,8 +147,12 @@ export class AppDatabase {
       schema: opts.schema ?? AppDatabase.VERSION,
       migrations: opts.migrations ?? AppDatabase.MIGRATIONS,
       later: ['programmes'],
+      onRead: (table, rows) => (table === 'titles' ? (holder.db as AppDatabase).texts.split(rows) : Promise.resolve(rows)),
+      ready: (table) => (table === 'titles' ? (holder.db as AppDatabase).texts.ready() : null),
       onSaved: async (names) => {
         const d = holder.db as AppDatabase
+        // What is left behind when this fails only takes a little room.
+        if (names.has(d.titleTable.name)) await orNull(() => d.texts.tidy())
         // The guide itself is safe by now: when this fails, the next start just waits for the guide.
         if (names.has(d.programmeTable.name)) await orNull(() => d.soon.write(d.programmeTable))
       },
@@ -146,6 +161,7 @@ export class AppDatabase {
     holder.db = db
     ;(store as unknown as { tables: unknown }).tables = tablesOf()
     await store.load()
+    db.texts.start()
     store.attach()
     // The guide comes by itself, or as soon as somebody asks for more than what is on now.
     if (idb.persistent) setTimeout(() => void db.guide(), opts.guideAfterMs ?? GUIDE_AFTER)

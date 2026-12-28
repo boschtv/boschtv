@@ -99,25 +99,47 @@ export class Epg {
 
   /** Programmes still running at [from] and after it (current one first when [from] is now). */
   async upcoming(channel: ChannelEntity, limit: number = 12, from: number = Date.now()): Promise<ProgrammeEntity[]> {
-    // The 4K / cable / other-quality copies of a channel come without a guide id: borrow the guide
-    // from the copy of the same channel that has one (NPO 2 4K -> NPO 2 HD). Without such a twin, ask
+    // The guide is kept once per channel, on its first copy (see ChannelDao.gatherProgrammes), whichever
+    // copy the provider has it under: the 4K / cable / other-quality ones often come without a guide id.
+    const copies = await this.copiesOf(channel)
+    const home = copies[0].id
+    const withId = distinctBy([channel].concat(copies).filter((it) => !isBlank(it.epgId)), (it) => (it.epgId as string).toLowerCase())
+    // No copy has a guide id: borrow from a channel of the same name that has one. Without such a twin, ask
     // for the channel's own listings anyway: some providers have them under the stream itself.
-    if (isBlank(channel.epgId) && !(await this.db.channels().hasSource(channel.id, ExtraGuide.SOURCE))) {
+    if (withId.length === 0 && !(await this.db.channels().hasSource(home, ExtraGuide.SOURCE))) {
       const twin = await this.twinWithGuide(channel)
-      if (twin !== null && twin.id !== channel.id) return this.upcoming(twin, limit, from)
+      if (twin !== null) return this.upcoming(twin, limit, from)
     }
     const now = Date.now()
-    let list = await this.db.channels().programmes(channel.id, from, limit)
-    const last = this.fetchedAt.get(channel.id) ?? 0
+    let list = await this.db.channels().programmes(home, from, limit)
+    const last = this.fetchedAt.get(home) ?? 0
     const stale = list.length === 0 || (list[list.length - 1] as ProgrammeEntity).stop < now + 3 * 3600_000
     if ((stale && now - last > 30 * 60_000) || (now - last > 6 * 3600_000 && last !== 0)) {
-      this.fetchedAt.set(channel.id, now)
+      this.fetchedAt.set(home, now)
       // Listings from the free guide are fuller than the provider's: not replaced by them.
-      if (list.length > 0 && (await this.db.channels().hasSource(channel.id, ExtraGuide.SOURCE))) return list
-      await orNull(() => this.gate.withPermit(() => this.fetch(channel.id)))
-      list = await this.db.channels().programmes(channel.id, from, limit)
+      if (list.length > 0 && (await this.db.channels().hasSource(home, ExtraGuide.SOURCE))) return list
+      await orNull(() => this.gatherOnce())
+      // A copy can have a guide id and still no listings: then the next one is asked.
+      const ask = withId.length > 0 ? take(withId, 3) : [channel]
+      for (const copy of ask) {
+        if ((await orNull(() => this.gate.withPermit(() => this.fetch(copy.id, home)))) === true) break
+      }
+      list = await this.db.channels().programmes(home, from, limit)
     }
     return list
+  }
+
+  /** Every copy of [channel] in channel order: its guide is kept on the first. */
+  private async copiesOf(channel: ChannelEntity): Promise<ChannelEntity[]> {
+    const copies = isBlank(channel.family) ? [] : await this.db.channels().family(channel.family)
+    return copies.length > 0 ? copies : [channel]
+  }
+
+  private gathering: Promise<void> | null = null
+
+  /** Listings an older version kept on every copy, brought together before the first one is fetched on its own. */
+  private gatherOnce(): Promise<void> {
+    return (this.gathering ??= this.db.channels().gatherProgrammes())
   }
 
   /**
@@ -129,31 +151,20 @@ export class Epg {
   async fillAll(interruptible: boolean = false): Promise<number> {
     const src = await this.prefs.sourceNow()
     if (!src.isConfigured) return 0
-    // Several copies of a channel (HD, 4K) share one guide id: each gets the programmes.
-    // Copies of the channel without a guide id of their own (the 4K one) get them too.
+    await this.db.channels().gatherProgrammes()
+    // Several copies of a channel (HD, 4K) share one guide: it is stored once, on the first copy, whichever
+    // of them has the guide id.
     const all = await this.db.channels().all()
-    const familyKey = (it: ChannelEntity): string => ifBlank(it.family, () => '#' + it.id)
-    const family = new Map<string, number[]>()
-    for (const it of all) {
-      const k = familyKey(it)
-      const list = family.get(k)
-      if (list) list.push(it.id)
-      else family.set(k, [it.id])
-    }
-    const withGuide = new Map<string, ChannelEntity[]>()
+    const homeOf = homes(all)
+    const byGuideId = new Map<string, number[]>()
     for (const it of all) {
       if (isBlank(it.epgId)) continue
       const k = (it.epgId as string).toLowerCase()
-      const list = withGuide.get(k)
-      if (list) list.push(it)
-      else withGuide.set(k, [it])
+      const home = homeOf(it)
+      const list = byGuideId.get(k)
+      if (!list) byGuideId.set(k, [home])
+      else if (list.indexOf(home) < 0) list.push(home)
     }
-    const byGuideId = new Map<string, number[]>()
-    withGuide.forEach((chs, k) => {
-      const ids: number[] = []
-      for (const ch of chs) for (const id of family.get(familyKey(ch)) ?? [ch.id]) ids.push(id)
-      byGuideId.set(k, distinct(ids))
-    })
     // Channels the free guide covers keep its listings: the provider's are not written over them. Only while
     // those still reach well ahead: when the free guide stops coming, the provider's take over again.
     const covered = new Set(await this.db.channels().withSource(ExtraGuide.SOURCE, Date.now() + 12 * 3600_000))
@@ -161,7 +172,7 @@ export class Epg {
     const from = Date.now() - 3600_000
     const to = from + 37 * 3600_000
     // Channels the provider keeps an archive of also keep what already aired: to watch back what was missed.
-    const archived = new Set(all.filter((it) => it.archive).map((it) => it.id))
+    const archived = new Set(all.filter((it) => it.archive).map(homeOf))
     const past = from - 7 * 86_400_000
     const store = this.store(from)
     await this.client.xmltv(src, async (read) => {
@@ -239,17 +250,20 @@ export class Epg {
     if (guide === null) return 0
     const all = await this.db.channels().all()
     if (all.length === 0) return 0
-    // Our channels by country and name: "0/npo1" -> every copy of NPO 1.
+    await this.db.channels().gatherProgrammes()
+    const homeOf = homes(all)
+    // Our channels by country and name: "0/npo1" -> the copy of NPO 1 its guide is kept on.
     const byFamily = new Map<string, number[]>()
     for (const it of all) {
       const k = ifBlank(it.family, () => ChannelCopies.family('0', it.name))
+      const home = homeOf(it)
       const list = byFamily.get(k)
-      if (list) list.push(it.id)
-      else byFamily.set(k, [it.id])
+      if (!list) byFamily.set(k, [home])
+      else if (list.indexOf(home) < 0) list.push(home)
     }
     const from = Date.now() - 3600_000
     const to = from + 4 * 86_400_000
-    const archived = new Set(all.filter((it) => it.archive).map((it) => it.id))
+    const archived = new Set(all.filter((it) => it.archive).map(homeOf))
     const past = from - 7 * 86_400_000
     let stored = 0
     for (const source of guide.files(content)) {
@@ -325,21 +339,18 @@ export class Epg {
     return spaces.replace(quality.replace(search, ' '), ' ').trim()
   }
 
+  /** A channel of the same name with a guide id, kept apart from [channel]'s own copies by its language group. */
   private async twinWithGuide(channel: ChannelEntity): Promise<ChannelEntity | null> {
-    if (!isBlank(channel.family)) {
-      for (const it of await this.db.channels().family(channel.family)) {
-        if (!isBlank(it.epgId) || (await this.db.channels().hasSource(it.id, ExtraGuide.SOURCE))) return it
-      }
-    }
     const base = this.baseName(channel.search)
     if (base.length < 3) return null
     return (await this.db.channels().search(base, 40)).find((it) => !isBlank(it.epgId) && this.baseName(it.search) === base) ?? null
   }
 
-  private async fetch(channelId: number): Promise<void> {
+  /** Asks the provider for the listings of the copy [streamId] and stores them on [channelId]. False when it has none. */
+  private async fetch(streamId: number, channelId: number): Promise<boolean> {
     const src = await this.prefs.sourceNow()
-    const root = await this.client.obj(src, 'get_simple_data_table', [['stream_id', String(channelId)]])
-    if (root === null) return
+    const root = await this.client.obj(src, 'get_simple_data_table', [['stream_id', String(streamId)]])
+    if (root === null) return false
     const cutoff = Date.now() - 3600_000
     const items: ProgrammeEntity[] = []
     for (const raw of root.list('epg_listings')) {
@@ -361,9 +372,10 @@ export class Epg {
         subtitle: subtitle === null ? null : subtitle.substring(0, 160), genres,
       }))
     }
-    if (items.length === 0) return
+    if (items.length === 0) return false
     await this.db.channels().clearProgrammesAfter([channelId], cutoff)
     for (const part of chunked(items, 300)) await this.db.channels().insertProgrammes(part)
+    return true
   }
 
   /** Xtream sends EPG text base64-encoded; some panels send it plain. */
@@ -378,6 +390,13 @@ export class Epg {
 
 const quality = new Regex(`${BS}(8k|4k|uhd|fhd|hd|sd|hevc|50fps|raw|dolby)${BE}`)
 const spaces = new Regex('\\s+')
+
+/** The copy a channel's guide is kept on: the first of its family in channel order ([all] is in that order), else the channel itself. */
+function homes(all: readonly ChannelEntity[]): (channel: ChannelEntity) => number {
+  const first = new Map<string, number>()
+  for (const it of all) if (!isBlank(it.family) && !first.has(it.family)) first.set(it.family, it.id)
+  return (channel) => first.get(channel.family) ?? channel.id
+}
 
 const ifBlankNull = (s: string): string | null => (isBlank(s) ? null : s)
 

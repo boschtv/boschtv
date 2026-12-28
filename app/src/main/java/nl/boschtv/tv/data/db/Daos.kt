@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
 
@@ -157,14 +158,42 @@ interface ChannelDao {
     @Query("DELETE FROM programmes WHERE channelId IN (:ids)") suspend fun clearProgrammesOf(ids: List<Long>)
     /** A channel's listings from [after] on: what a fresh guide replaces. What already aired stays (to watch back). */
     @Query("DELETE FROM programmes WHERE channelId IN (:ids) AND stop > :after") suspend fun clearProgrammesAfter(ids: List<Long>, after: Long)
-    /** Past programmes go, except on channels the provider keeps an archive of: those stay to watch back, up to [archived]. */
-    @Query("DELETE FROM programmes WHERE stop < :archived OR (stop < :before AND channelId NOT IN (SELECT id FROM channels WHERE archive = 1))")
+    /** Past programmes go, except on channels the provider keeps an archive of (any copy of it): those stay to watch back, up to [archived]. */
+    @Query("DELETE FROM programmes WHERE stop < :archived OR (stop < :before AND channelId NOT IN (SELECT id FROM channels WHERE archive = 1 " +
+        "OR (family != '' AND family IN (SELECT family FROM channels WHERE archive = 1))))")
     suspend fun pruneProgrammes(before: Long, archived: Long)
 
-    /** What already aired on these titles and is still in the provider's archive: missed episodes. */
+    @Query("SELECT DISTINCT channelId FROM programmes") suspend fun programmeChannels(): List<Long>
+    /** Moves the listings of [from] that are on while [to] has nothing. */
+    @Query("UPDATE OR IGNORE programmes SET channelId = :to WHERE channelId = :from AND NOT EXISTS (SELECT 1 FROM programmes h " +
+        "WHERE h.channelId = :to AND h.start < programmes.stop AND h.stop > programmes.start AND h.start > programmes.start - $LONGEST_PROGRAMME)")
+    suspend fun moveProgrammes(from: Long, to: Long)
+
+    /**
+     * The guide is kept once per channel: on the first of its copies in channel order. This brings listings
+     * that are on another copy there: from a version that stored them on every copy, or because a sync put
+     * another copy first. What the first copy already has at that time stays, so nothing shows twice.
+     * [gen]: only channels of this sync count as first; the others are about to go.
+     */
+    @Transaction
+    suspend fun gatherProgrammes(gen: Long? = null) {
+        val channels = all()
+        val homes = HashMap<String, Long>()
+        for (c in channels) if (c.family != "" && (gen == null || c.gen == gen) && c.family !in homes) homes[c.family] = c.id
+        val filled = programmeChannels().toHashSet()
+        for (c in channels) {
+            val home = homes[c.family] ?: continue
+            if (home == c.id || c.id !in filled) continue
+            moveProgrammes(c.id, home)
+            clearProgrammes(c.id)
+        }
+    }
+
+    /** What already aired on these titles and is still in the provider's archive (of any copy of the channel): missed episodes. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop <= :now AND c.archive = 1 AND p.title IN (:titles) " +
-        "AND p.start > :now - (CASE WHEN c.archiveDays > 0 THEN c.archiveDays ELSE 2 END) * 86400000 " +
+        "JOIN (SELECT COALESCE(NULLIF(family, ''), id) AS fam, MAX(archiveDays) AS days FROM channels WHERE archive = 1 GROUP BY fam) a ON a.fam = $FAMILY " +
+        "WHERE p.stop <= :now AND p.title IN (:titles) " +
+        "AND p.start > :now - (CASE WHEN a.days > 0 THEN a.days ELSE 2 END) * 86400000 " +
         "GROUP BY $FAMILY, p.start ORDER BY p.start DESC, MIN(c.sort) LIMIT :limit")
     suspend fun missed(titles: List<String>, now: Long, limit: Int): List<Airing>
 
@@ -197,11 +226,13 @@ interface ChannelDao {
 
     /**
      * What the guide has with [q] in its title, its second line (the competition, the episode), its kind or its
-     * channel's name, from [from] to [to], soonest first ([latest]: latest first). Once per channel and time.
+     * channel's name (that of any copy: "NPO 1 4K"), from [from] to [to], soonest first ([latest]: latest first).
+     * Once per channel and time.
      */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
         "WHERE p.stop > :from AND p.start < :to AND p.start > :from - $LONGEST_PROGRAMME AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%' " +
-        "OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%') " +
+        "OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%' " +
+        "OR c.family IN (SELECT family FROM channels WHERE family != '' AND name LIKE '%' || :q || '%')) " +
         "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit")
     suspend fun searchAirings(q: String, from: Long, to: Long, exclude: Long, latest: Boolean, limit: Int): List<Airing>
 

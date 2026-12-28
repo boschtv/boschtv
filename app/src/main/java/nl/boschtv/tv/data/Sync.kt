@@ -359,6 +359,7 @@ class SyncManager(
         db.withTransaction {
             gone.chunked(500).forEach { db.catalog().deleteTitles(it); db.catalog().deleteEpisodesOf(it) }
             db.catalog().refreshGenres()
+            db.channels().gatherProgrammes(if (live.changed) gen else null)
             if (live.changed) db.channels().pruneChannels(gen)
             db.channels().pruneProgrammes(System.currentTimeMillis() - 6 * 3600_000L, System.currentTimeMillis() - 8 * 86_400_000L)
         }

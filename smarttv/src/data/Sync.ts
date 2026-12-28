@@ -489,6 +489,7 @@ export class SyncManager {
       if (slice.due()) await slice.rest()
     }
     await this.db.catalog().refreshGenres()
+    await this.db.channels().gatherProgrammes(live.changed ? gen : null)
     if (live.changed) await this.db.channels().pruneChannels(gen)
     await this.db.channels().pruneProgrammes(Date.now() - 6 * 3600_000, Date.now() - 8 * 86_400_000)
     await this.prefs.markSynced(CATALOG_FORMAT)
@@ -726,14 +727,15 @@ export class SyncManager {
    */
   private async carryOver(gone: readonly string[], added: readonly string[]): Promise<void> {
     if (added.length === 0) return
-    const id = (it: TitleEntity): string => `${it.kind}|${it.search}|${it.year ?? 0}`
+    const id = (it: { kind: number; search: string; year: number | null }): string => `${it.kind}|${it.search}|${it.year ?? 0}`
     const fresh = new Map<string, string>()
     for (let i = 0; i < added.length; i += 500) {
-      ;(await this.db.catalog().titles(added.slice(i, i + 500))).forEach((it) => fresh.set(id(it), it.key))
+      ;(await this.db.catalog().known(added.slice(i, i + 500))).forEach((it) => fresh.set(id(it), it.key))
     }
     const old: Array<[string, TitleEntity]> = []
     for (let i = 0; i < gone.length; i += 500) {
-      ;(await this.db.catalog().titles(gone.slice(i, i + 500))).forEach((it) => {
+      const back = (await this.db.catalog().known(gone.slice(i, i + 500))).filter((it) => fresh.has(id(it))).map((it) => it.key)
+      ;(await this.db.catalog().titles(back)).forEach((it) => {
         const key = fresh.get(id(it))
         if (key !== undefined) old.push([key, it])
       })
