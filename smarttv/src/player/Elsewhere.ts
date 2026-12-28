@@ -20,10 +20,13 @@ export interface ElsewherePlayer {
   go(given: Given | null, back: boolean): void
 }
 
-/** Loading this long while another device watches: the provider does not give a second stream. */
-const LOADING_MS = 6_000
+/**
+ * Loading this long while another device watches: the provider may be giving no second stream. Or it is only slow,
+ * so loading goes on behind the question, and the question goes when the picture comes.
+ */
+const LOADING_MS = 12_000
 /** The same once the provider has refused before. */
-const LOADING_KNOWN_MS = 2_500
+const LOADING_KNOWN_MS = 4_000
 /** Two devices that take the stream from each other: neither fails for long, both keep stopping. */
 const STALLS = 3
 const STALLS_MS = 45_000
@@ -67,13 +70,14 @@ export class Elsewhere {
     this.state = state
     if (state === 'ready') {
       this.yielded = false
+      if (this.shown.value?.kind === 'ask') this.shown.value = null // it was only slow
       this.seen()
     } else if (state !== 'buffering') this.seat?.uses('nothing')
     if (state !== 'buffering') this.calm()
     else if (this.timer === null && this.room.possible && this.shown.value === null) {
       this.timer = setTimeout(() => {
         this.timer = null
-        if (this.state === 'buffering') void this.refusal()
+        if (this.state === 'buffering') void this.refusal(true)
       }, Elsewhere.refused ? LOADING_KNOWN_MS : LOADING_MS)
     }
   }
@@ -96,13 +100,17 @@ export class Elsewhere {
   /**
    * The stream does not come. True when that is because another device has it: the picture is stopped and the
    * question is up. False: nothing to do with others (or they made way), so try again as always.
+   * [slow]: nothing was refused, it only takes long.
    */
-  refusal(): Promise<boolean> {
+  refusal(slow = false): Promise<boolean> {
     if (this.left) return Promise.resolve(false)
-    if (this.shown.value !== null || this.yielded) return Promise.resolve(true)
+    if (this.shown.value !== null || this.yielded) {
+      if (!slow) Elsewhere.refused = true
+      return Promise.resolve(true)
+    }
     if (!this.room.possible) return Promise.resolve(false)
     if (this.checking === null) {
-      this.checking = this.check().then((it) => {
+      this.checking = this.check(slow).then((it) => {
         this.checking = null
         return it
       }, () => {
@@ -113,12 +121,12 @@ export class Elsewhere {
     return this.checking
   }
 
-  private async check(): Promise<boolean> {
+  private async check(slow: boolean): Promise<boolean> {
     const others = await this.room.inTheWay()
     const watching = others.filter((it) => !it.quiet)
     if (others.length === 0 || this.left || this.state === 'ready') return false
     if (this.player.quiet()) {
-      if (watching.length === 0) return false
+      if (watching.length === 0 || (slow && !Elsewhere.refused)) return false
       this.yield()
       return true
     }
@@ -126,14 +134,12 @@ export class Elsewhere {
       await this.room.take(others)
       return false
     }
-    this.ask(watching[0]!)
+    this.shown.value = { kind: 'ask', name: watching[0]!.name, busy: false }
+    if (!slow) {
+      Elsewhere.refused = true
+      this.halt()
+    }
     return true
-  }
-
-  private ask(other: Other): void {
-    Elsewhere.refused = true
-    this.shown.value = { kind: 'ask', name: other.name, busy: false }
-    this.halt()
   }
 
   /** Before the silent picture opens a stream: not while somebody watches and the provider allows only one. */
@@ -156,6 +162,7 @@ export class Elsewhere {
   async here(): Promise<void> {
     const w = this.shown.value
     if (w === null || w.busy) return
+    if (this.state === 'buffering') this.halt()
     this.shown.value = { ...w, busy: true }
     let given: Given | null = null
     try {

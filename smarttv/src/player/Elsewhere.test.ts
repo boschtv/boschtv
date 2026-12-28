@@ -60,16 +60,37 @@ describe('one stream, several devices', () => {
   })
 
   it('asks when the picture does not come, sooner once the provider is known to refuse', async () => {
-    const { e } = setup({ others: [TV] })
+    const { e, seen } = setup({ others: [TV] })
     e.playback('buffering')
-    await vi.advanceTimersByTimeAsync(5_900)
+    await vi.advanceTimersByTimeAsync(11_900)
     expect(e.shown.value).toBeNull()
     await vi.advanceTimersByTimeAsync(200)
     expect(e.shown.value?.kind).toBe('ask')
+    expect(seen.stops).toBe(0)
+    expect(await e.refusal()).toBe(true)
     const second = setup({ others: [TV] })
     second.e.playback('buffering')
-    await vi.advanceTimersByTimeAsync(2_600)
+    await vi.advanceTimersByTimeAsync(4_100)
     expect(second.e.shown.value?.kind).toBe('ask')
+  })
+
+  it('takes the question back when the provider was only slow', async () => {
+    const { e, seen } = setup({ others: [TV] })
+    e.playback('buffering')
+    await vi.advanceTimersByTimeAsync(12_100)
+    expect(e.shown.value?.kind).toBe('ask')
+    e.playback('ready')
+    expect(e.shown.value).toBeNull()
+    expect(seen).toMatchObject({ stops: 0, uses: 'watching' })
+  })
+
+  it('stops loading itself before the other one is asked', async () => {
+    const { e, seen } = setup({ others: [TV] })
+    e.playback('buffering')
+    await vi.advanceTimersByTimeAsync(12_100)
+    await e.here()
+    expect(seen.stops).toBe(1)
+    expect(seen.went).toEqual([[PLACE, false]])
   })
 
   it('asks when two devices keep taking the stream from each other', async () => {
