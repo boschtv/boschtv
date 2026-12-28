@@ -50,6 +50,14 @@
   padding-top: 10dp;
 }
 
+/* All sports: its name where the menu bar is on the page itself. */
+.sportsTitle {
+  position: absolute;
+  left: 48dp;
+  top: 30dp;
+  color: var(--ink-text);
+}
+
 /* ---- the hero: LiveHero ------------------------------------------------------------------------- */
 
 .hero {

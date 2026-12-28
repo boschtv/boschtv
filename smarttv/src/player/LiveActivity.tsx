@@ -1125,6 +1125,9 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const family = current?.family ?? null
 
   useLaunched(async (sc) => {
+    // What the Live TV page knew already, at once: looking again can take a while, and until then there was no other channel to switch to.
+    sc.invokeOnCancel(() => c.alerts.left())
+    ui.event.value = family !== null ? c.sport.knownOn(family) : null
     for (;;) {
       const m = family !== null ? await sc.guard(orNull(() => c.sport.onChannel(family))) : null
       ui.event.value = m
@@ -1138,6 +1141,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         a.note(new LiveNote(t('cameras'), t('cameras_note'), () => a.open(LivePanel.CAMERAS)))
       }
       ui.match.value = m !== null && m.event.sport === Sport.SOCCER && m.event.state !== EventState.PRE ? m : null
+      c.alerts.watching(s.replay.value === null ? ui.match.value?.event ?? null : null, s.current.value)
       if (ui.cameras.value === null && racing === null) ui.race.value = null
       else {
         // The last answer stays when the scoreboard doesn't give one now.
@@ -1148,7 +1152,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       if (ui.match.value === null && ui.race.value === null && ui.tournament.value === null && ui.panel.value === LivePanel.MATCH) a.close()
       const at = Date.now()
       ui.repeatAt.value = family !== null ? ((await sc.guard(orNull(() => c.sport.repeatOn(family, at, at + 1))))?.start ?? null) : null
-      await sc.delay(60_000)
+      await sc.delay(c.sport.settled ? 60_000 : 10_000)
     }
   }, [family])
   // The Moments list, once a minute (today's scoreboard is fetched once a minute anyway). A goal or red

@@ -56,6 +56,7 @@ export function alertText(a: MatchAlerts.Alert): [string, string] {
   }
   if (c instanceof MatchAlerts.Change.SentOff) return [momentText(c.moment), joinNotNull([scoreLine(e), where])]
   if (c === MatchAlerts.Change.HalfTime) return [t('break_half_time'), scoreLine(e)]
+  if (c === MatchAlerts.Change.Resumed) return [t('alert_second_half'), joinNotNull([scoreLine(e), where])]
   if (c === MatchAlerts.Change.FullTime) return [t('break_full_time'), scoreLine(e)]
   const f = c as MatchAlerts.Change.Finished
   return [f.winner !== null ? t('alert_won', f.winner.name) : t('break_full_time'), e.title]

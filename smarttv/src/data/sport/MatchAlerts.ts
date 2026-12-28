@@ -10,6 +10,7 @@ import type { LiveSport } from './LiveSport'
 import type { Prefs } from '../Prefs'
 import { Follows, type Follow } from './Follows'
 import { Scores } from './Scores'
+import { SecondHalf } from './SecondHalf'
 import type { LiveChannel } from '../LiveChannels'
 import { Driver, EventState, Moment, MomentKind, Sport, SportEvent } from './Model'
 import { hm } from '../../player/TimelineClock'
@@ -22,6 +23,7 @@ const clean = (s: string): string => s.split('\n').join(' ').split('\t').join(' 
  * Alerts for a match (or an F1 session) you switched them on for: the kick-off, every goal and red card,
  * half time and full time with the score; for a race its start and its winner. Shown wherever you are
  * in the app. Only today's scoreboard is read, once a minute, and only while some alert is on.
+ * One comes by itself: the second half of a match you were watching and left at half time ([SecondHalf]).
  */
 export class MatchAlerts {
   private readonly _on = new MutableStateFlow<Map<string, number>>(new Map())
@@ -44,6 +46,7 @@ export class MatchAlerts {
   private readonly lock = new Mutex()
   private readonly last = new Map<string, SportEvent>()
   private job: Scope | null = null
+  private readonly second = new SecondHalf()
 
   constructor(
     private readonly sport: LiveSport,
@@ -164,14 +167,25 @@ export class MatchAlerts {
     await this.prefs.saveAlertNames(Array.from(this._names.value.entries()).map(([k, v]) => `${k}\t${clean(v)}`).join('\n'))
   }
 
+  /** What the player shows now, about once a minute: a match on a channel, or no match ([event] null). */
+  watching(event: SportEvent | null, channel: LiveChannel | null): void {
+    if (event !== null && channel !== null) this.second.watching(event, channel, Date.now())
+    else this.left()
+  }
+
+  /** The player went to another channel or closed: left at half time, you are told when the second half starts. */
+  left(): void {
+    if (this.second.left(Date.now())) this.watch()
+  }
+
   private watch(): void {
-    if (this.job !== null || this._on.value.size === 0 && this.told().length === 0) return
+    if (this.job !== null || this._on.value.size === 0 && this.told().length === 0 && !this.second.waiting) return
     const job = this.scope.launch(async (s) => {
       try {
-        while (this._on.value.size > 0 || this.told().length > 0) {
+        while (this._on.value.size > 0 || this.told().length > 0 || this.second.waiting) {
           // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
           // asks nothing on Friday).
-          if (MatchAlerts.soonest(this._on.value) - Date.now() < 30 * 60_000 || this.told().length > 0 && Date.now() >= this.nextLook) {
+          if (MatchAlerts.soonest(this._on.value) - Date.now() < 30 * 60_000 || this.second.waiting || this.told().length > 0 && Date.now() >= this.nextLook) {
             try {
               await this.check()
             } catch (e) {
@@ -203,6 +217,7 @@ export class MatchAlerts {
   private async check(): Promise<void> {
     const now = Date.now()
     const today = await this.sport.today(now)
+    this.second.started(today.map((it) => it.event), now).forEach(([e, ch]) => this._alerts.emit(new MatchAlerts.Alert(e, MatchAlerts.Change.Resumed, ch)))
     const told = this.told()
     const next = today.filter((it) => it.event.state !== EventState.DONE && Follows.concerns(it.event, told)).map((it) => it.event.start - 30 * 60_000)
     this.nextLook = Math.min(...next, now + 30 * 60_000)
@@ -214,7 +229,7 @@ export class MatchAlerts {
         if (!keys.some((it) => map.has(it)) && !Follows.concerns(m.event, told)) continue
         const before = this.last.get(m.event.id) ?? null
         this.last.set(m.event.id, m.event)
-        const ch: LiveChannel = (m.versions.find((it) => it.start <= now && it.stop > now) ?? m.best).channel
+        const ch: LiveChannel = (m.versions.find((it) => it.start <= now && it.until > now) ?? m.best).channel
         MatchAlerts.changes(before, m.event).filter((it) => Scores.tells(m.event, it)).forEach((it) => this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure)))
         if (m.event.state === EventState.DONE) keys.forEach((it) => done.add(it))
       }
@@ -328,12 +343,12 @@ export class MatchAlerts {
 export namespace MatchAlerts {
   /** What happened in a match; `name` tells the kinds apart (Kotlin's sealed `Change`). */
   export abstract class Change {
-    abstract readonly name: 'KickOff' | 'Scored' | 'SentOff' | 'HalfTime' | 'FullTime' | 'Finished'
+    abstract readonly name: 'KickOff' | 'Scored' | 'SentOff' | 'HalfTime' | 'Resumed' | 'FullTime' | 'Finished'
   }
 
   export namespace Change {
     class Plain extends Change {
-      constructor(readonly name: 'KickOff' | 'HalfTime' | 'FullTime') {
+      constructor(readonly name: 'KickOff' | 'HalfTime' | 'Resumed' | 'FullTime') {
         super()
       }
     }
@@ -351,6 +366,8 @@ export namespace MatchAlerts {
       }
     }
     export const HalfTime: Change = new Plain('HalfTime')
+    /** A match you left at half time goes on (see [SecondHalf]). */
+    export const Resumed: Change = new Plain('Resumed')
     export const FullTime: Change = new Plain('FullTime')
     /** An F1 session over, with who won it (or was fastest). */
     export class Finished extends Change {

@@ -21,7 +21,7 @@
 | Film, partly watched: main button "Continue · 42 min left" and a round "Start over" icon button next to it (restarts at 0) | Detail.kt: continue_left, from_start | same |
 | A film counts as partly watched only when it is not finished and the position is above 0 | Detail.kt | same |
 | Film with other versions: one extra grey button per extra version after the first, labelled by version token (original, English, dubbed, other, or a quality name like 4K, Dolby Vision, HEVC); OK plays that exact stream | Detail.kt: catalog.versions, versionLabel | same |
-| Series main button text: "Loading…" while fetching and no resume point yet; "Continue S2 E5" when part-way through an episode; "Next: S2 E6" when you have history but the last episode is done; "Play · S1 E1" when nothing was watched | Detail.kt | same |
+| Series main button text: "Loading…" while fetching and no resume point yet; "Continue S2 E5" when part-way through an episode; "Next: S2 E6" when you have history but the last episode is done; "Play · S1 E1" when nothing was watched; "Start over" with the round arrow when every episode is seen (it plays the first one) | Detail.kt | same |
 | Series with no episodes and loading finished: the button says "Play" and OK retries the fetch instead of playing | Detail.kt: attempt++ | same |
 | Series with other listings (4K etc): one grey toggle button per extra listing; the active one shows a check icon; OK turns it on or off for the whole series (Play, every episode and next episodes use it); the choice is remembered per series | Detail.kt: Playback.Quality.choose | storage |
 | Series with no stored 4K choice: the sharpest listing this TV shows is on by itself; turning it off sticks as "regular" | Detail.kt: Playback.sharpest, Quality.REGULAR | same |
@@ -31,14 +31,14 @@
 | Round icon buttons show their caption under the circle only while the remote is on them | Components.kt: IconAction | same |
 | Down from the buttons goes to the seasons row (series) or episodes/cast/similar; Up from the top row of the list goes back to Play | Detail.kt: onPreviewKeyEvent DirectionUp | same |
 | Series with episodes: a tab row of seasons ("Season 1 · 2001" with the year when known); the open season has a line under it, white only where the remote is; a dot marks a season with unwatched new episodes | Detail.kt: seasonLabel, NavItem dot | same |
-| Page opens on the right season: if nothing is watched and a new season arrived, that one; otherwise the season of the resume episode; otherwise the first season | Detail.kt: LaunchedEffect season | same |
+| Page opens on the right season: if nothing is watched and a new season arrived, that one; otherwise, with every episode seen, the last season; otherwise the season of the resume episode; otherwise the first season | Detail.kt: LaunchedEffect season | same |
 | A season you picked with the remote stays; until you pick, the page follows the episode list as it loads | Detail.kt: seasonPicked | same |
 | More than 6 seasons: an "All seasons" tab comes first; OK opens a side panel list of seasons; the tab row goes round (Left on the first tab reaches the last, Right on the last reaches the first) | Detail.kt: many, around() | same |
 | Season list panel: titled "N seasons", one row per season ("Season 5") with "2001 · 12 episodes" detail; the open season is marked and takes focus; Up on the first goes to the last; choosing closes the panel and puts the remote on that season tab | Detail.kt: SidePanel, ChoiceRow | same |
 | Episode row: wide tiles (236 dp wide) with the episode picture (falls back to the series backdrop), "5. Name" title, length, "· watched" label, plot description, a progress bar for part-watched (full for finished), NEW mark when the episode is new and unwatched | Detail.kt: WideCard | same |
 | Episode tiles slide under a fixed focus ring like Home rows; no wrap-around | Detail.kt: RingRow loops=false | same |
 | OK on an episode plays that episode | Detail.kt: Playback.title episodeId | same |
-| Opened from Continue watching: the episode row starts scrolled to the episode being watched and the remote lands on it | Detail.kt: atEpisode, episodeFocus | same |
+| The episode row starts at the episode you are at (the last one when all are seen), however the page was opened; coming down from the buttons lands on it. Opened from Continue watching the remote starts there | Detail.kt: rowPut, atEpisode, episodeFocus | same |
 | Coming back from the player (page resumes): the remote returns to the watched episode (when opened from Continue watching) or to the Play button | Detail.kt: ON_RESUME | same |
 | Series whose episodes did not load: text "The episodes couldn't be loaded. Press Play to try again." | Detail.kt: episodes_failed | same |
 | Cast round button (people icon, caption "Cast"), films and series, only with TMDB and a title TMDB knows: pressed, TMDB is asked who is in it (not before) and a cast row comes first in the list, right under the buttons, the list going to the top with it; pressed again the row goes; the button is filled in accent colour while on; off on every page; TMDB knows no one: "No cast known for this title." in its place | Detail.kt: showCast, trends.knowsCast | same |
@@ -140,7 +140,7 @@
 | --- | --- | --- |
 | Right-side floating panel 360 dp wide, vertically centred; the first row has the remote after 80 ms; choosing any row closes the panel; Back closes it | PlayerActivity.kt: TrackPanel | same |
 | While the panel is open the controls do not hide and keys go to the panel only | PlayerActivity.kt: panelOpen | same |
-| Sections in order: Version (only if more than one), Subtitles, subtitle timing row (only with downloaded subtitles on), "Play the <language> version" (see below), In other versions, Search online / OpenSubtitles results, Audio (only if more than one audio track) | PlayerActivity.kt: TrackPanel | same |
+| Sections in order: Version (only if more than one), Subtitles, subtitle timing row (only with downloaded subtitles on), "Play the <language> version" (see below), In other versions, Search online / OpenSubtitles results, Audio (only if more than one audio track; the sound the film was made with says "(original)", and the word is not repeated from the track name) | PlayerActivity.kt: TrackPanel | same |
 | Version rows: one per version with its name and a detail line "2160p · HEVC · HDR · 18 Mbps"; the playing one is marked; choosing switches at the same moment in the film/episode | PlayerActivity.kt: showVersions | player: switch source and seek |
 | Choosing a series listing makes it the remembered choice for the whole series (also on its page); choosing the regular one sticks as regular | PlayerActivity.kt: showVersions | storage |
 | Subtitles list starts with "Off", then the file's tracks; the active one is marked; Off disables text tracks | PlayerActivity.kt: readTracks | player: text track list and disable |

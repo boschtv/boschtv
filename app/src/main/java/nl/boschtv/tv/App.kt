@@ -5,6 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,10 +32,16 @@ import nl.boschtv.tv.system.WatchNext
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
+/**
+ * For work behind the screens (sport, the player, saving): a mistake there is written to the log and that one job
+ * stops. Without this a single odd answer from a server would end the whole app.
+ */
+val keepRunning = CoroutineExceptionHandler { _, e -> android.util.Log.e("BoschTV", "background work", e) }
+
 /** Manual dependency container: one of everything, reachable through the Application. */
 class AppContainer(private val app: Application) {
     val context: android.content.Context get() = app
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + keepRunning)
     val prefs = Prefs(app)
     /** The catalog: replaceable. */
     // Which subscription is in use decides which catalog is opened: one small read before anything is shown.

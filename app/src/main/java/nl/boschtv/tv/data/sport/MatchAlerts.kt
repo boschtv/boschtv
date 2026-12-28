@@ -17,6 +17,7 @@ import nl.boschtv.tv.data.Prefs
  * Alerts for a match (or an F1 session) you switched them on for: the kick-off, every goal and red card,
  * half time and full time with the score; for a race its start and its winner. Shown wherever you are
  * in the app. Only today's scoreboard is read, once a minute, and only while some alert is on.
+ * One comes by itself: the second half of a match you were watching and left at half time ([SecondHalf]).
  */
 class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, private val scope: CoroutineScope, private val follows: StateFlow<List<Follow>>) {
 
@@ -25,6 +26,8 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         data class Scored(val moment: Moment) : Change
         data class SentOff(val moment: Moment) : Change
         data object HalfTime : Change
+        /** A match you left at half time goes on (see [SecondHalf]). */
+        data object Resumed : Change
         data object FullTime : Change
         /** An F1 session over, with who won it (or was fastest). */
         data class Finished(val winner: Driver?) : Change
@@ -54,6 +57,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     private val lock = Mutex()
     private val last = HashMap<String, SportEvent>()
     private var job: Job? = null
+    private val second = SecondHalf()
 
     fun start() = scope.launch {
         lock.withLock {
@@ -117,13 +121,23 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         prefs.saveAlertNames(_names.value.entries.joinToString("\n") { "${it.key}\t${it.value.replace('\n', ' ').replace('\t', ' ')}" })
     }
 
+    /** What the player shows now, about once a minute: a match on a channel, or no match ([event] null). */
+    fun watching(event: SportEvent?, channel: LiveChannel?) {
+        if (event != null && channel != null) second.watching(event, channel, System.currentTimeMillis()) else left()
+    }
+
+    /** The player went to another channel or closed: left at half time, you are told when the second half starts. */
+    fun left() {
+        if (second.left(System.currentTimeMillis())) watch()
+    }
+
     private fun watch() {
-        if (job?.isActive == true || _on.value.isEmpty() && told().isEmpty()) return
+        if (job?.isActive == true || _on.value.isEmpty() && told().isEmpty() && !second.waiting) return
         job = scope.launch {
-            while (_on.value.isNotEmpty() || told().isNotEmpty()) {
+            while (_on.value.isNotEmpty() || told().isNotEmpty() || second.waiting) {
                 // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
                 // asks nothing on Friday).
-                if (soonest(_on.value) - System.currentTimeMillis() < 30 * 60_000L || told().isNotEmpty() && System.currentTimeMillis() >= nextLook)
+                if (soonest(_on.value) - System.currentTimeMillis() < 30 * 60_000L || second.waiting || told().isNotEmpty() && System.currentTimeMillis() >= nextLook)
                     runCatching { check() }.onFailure { android.util.Log.w("BoschTV", "alerts: ${it.message}") }
                 delay(60_000)
             }
@@ -142,6 +156,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     private suspend fun check() {
         val now = System.currentTimeMillis()
         val today = sport.today(now)
+        second.started(today.map { it.event }, now).forEach { (e, ch) -> _alerts.tryEmit(Alert(e, Change.Resumed, ch)) }
         val told = told()
         nextLook = today.filter { it.event.state != EventState.DONE && Follows.concerns(it.event, told) }
             .minOfOrNull { it.event.start - 30 * 60_000L }.let { minOf(it ?: Long.MAX_VALUE, now + 30 * 60_000L) }
@@ -153,7 +168,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
                 if (keys.none { it in map } && !Follows.concerns(m.event, told)) continue
                 val before = last[m.event.id]
                 last[m.event.id] = m.event
-                val ch = m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel ?: m.best.channel
+                val ch = m.versions.firstOrNull { it.start <= now && it.until > now }?.channel ?: m.best.channel
                 changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
                 if (m.event.state == EventState.DONE) done += keys
             }

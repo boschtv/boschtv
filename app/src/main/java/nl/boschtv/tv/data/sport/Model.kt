@@ -24,7 +24,17 @@ data class Team(
     val alternateColor: String? = null,
     /** Where an American club or a rugby club is from ("Edmonton"), for a guide that says no more than that. */
     val place: String? = null,
-)
+) {
+    /** The words of each of its names, without FC and the like. Kept: every programme of the guide is held against them. */
+    val names: List<List<String>> by lazy {
+        aliases.map { a -> Names.fold(a).split(' ').filter { it.isNotEmpty() && it !in Names.clubWords } }.filter { it.isNotEmpty() }
+    }
+
+    /** The words of its name that only this club has. */
+    val onlyIts: List<String> by lazy {
+        listOf(name, shortName).flatMap { Names.fold(it).split(' ') }.filter { it.length >= 4 && it !in Names.clubWords && it !in Names.commonWords }
+    }
+}
 
 enum class SessionKind { PRACTICE, QUALIFYING, SPRINT_QUALIFYING, SPRINT, RACE }
 

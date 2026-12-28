@@ -416,9 +416,15 @@ What the page asks of the video engine for the in-page preview:
 
 - `data/sport/Formation.kt` puts the eleven on the pitch by the formation the scoreboard gives; without a formation there is a list. `ui/LineUps.kt` draws it in the match panel. Goals and cards are left off while scores are hidden.
 
+## Matches that run late
+
+- `data/sport/LiveSport.kt` (`runningLate`): when the guide's end has passed and the match is still on, its channels keep it, for at most four hours. A channel that stopped well before the others had another part of it. A tournament stays for up to three hours, as long as its scores say it is not over (`Tournament.kt`).
+- `data/sport/SecondHalf.kt`: a football match watched for ten minutes and left in the break gives one card when it goes on. Darts and tennis have no such signal in free score data.
+
 ## Your clubs and drivers
 
-- The tile is called "Your sports": its first page chooses sports. Matches of those sports come first in Sport today and Sport on now; nothing is hidden.
+- The tile is called "Your sports": its first page chooses sports. The Live TV page shows only those sports (all of them with none chosen); the last tile of Sport today, "All sports", opens a row for every sport.
+- A club you follow is always shown, also when its sport is not chosen.
 - `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. Alerts are off until you switch them on for that club.
 
 ## Hidden scores

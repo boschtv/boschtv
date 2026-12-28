@@ -135,7 +135,7 @@
 | --- | --- | --- |
 | Row order on Home (rows below are left out when they have too few titles, "min" in brackets): Continue watching (any; not for Kids) | Recommender.kt: home | same |
 | then Top 10 movies this week and Top 10 series this week (need 5; only the matching one on Movies/Series; only titles the provider has; kids vs not separated; "on <service>" in a service scope) | Recommender.kt: home (top10-*) | same |
-| then "Recommended for you" (needs 6), then the first "Because you watched/liked X" row (needs 6) | Recommender.kt: home, recommended | same |
+| then "Recommended for you" (needs 6), then the first "Because you watched/liked X" row (needs 6), then Film series (one row, high on Home and Movies) | Recommender.kt: home, recommended | same |
 | then My List (not in a service scope or Kids), then "New and popular on <service>" (service scope only, needs 6) | Recommender.kt: home | same |
 | then "Recently added movies" / "New movies on X" (not on the Series tab) and "New series" (not on the Movies tab; only this or last year) | Recommender.kt: home | same |
 | then seasonal rows inside their dates: Sinterklaas (8 Nov to 5 Dec, Kids only), Christmas (15 Nov to 31 Dec), New Year's Eve (27 to 31 Dec), New Year (1 to 7 Jan), Valentine (7 to 15 Feb), 4 and 5 May (27 Apr to 5 May), summer movies (1 Jul to 31 Aug), Halloween (15 Oct to 1 Nov) | Recommender.kt: seasons | same |

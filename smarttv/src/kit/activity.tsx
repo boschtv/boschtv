@@ -18,6 +18,7 @@
  * As on Android, the activity in front has the remote and Back. The ones underneath are stopped, stay
  * as they were (scroll, what is open), and get the remote back on the tile it was on.
  */
+import { skipsBack } from './BackGuard'
 import { createContext, createElement, useContext, useEffect, type ReactNode } from 'react'
 import { Cancel, focusEngine, type FocusNode } from './focus/engine'
 import { BackScopeContext, useBackHandler, type BackScope } from './focus/back'
@@ -348,6 +349,7 @@ class ActivityStack {
     if (this.hooked) return
     this.hooked = true
     focusEngine.interceptKey = (e) => {
+      if (skipsBack(e)) return true
       const top = this.top
       return top ? top.dispatchKeyEvent(e) : focusEngine.dispatchKey(e)
     }

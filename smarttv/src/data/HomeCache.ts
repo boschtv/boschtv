@@ -1,6 +1,7 @@
 import { Service } from '../core/Taxonomy'
 import { orNull } from '../kit/scope'
 import { Card } from './Catalog'
+import type { Soon } from './EpisodeDates'
 import type { KeyValue } from './KeyValue'
 import { HomeRow, RowStyle } from './Recommender'
 
@@ -87,6 +88,7 @@ export class HomeCache {
     if (c.label !== null) o.label = c.label
     if (c.wideImage !== null) o.wideImage = c.wideImage
     if (c.logo !== null) o.logo = c.logo
+    if (c.soon !== null) o.soon = c.soon
     return o
   }
 
@@ -115,6 +117,8 @@ export class HomeCache {
       'progress' in o ? num(o, 'progress') : null,
       this.text(o, 'label'), this.text(o, 'wideImage'),
       'logo' in o ? req(o, 'logo') : null,
+      null, null,
+      (o.soon as Soon | undefined) ?? null,
     )
   }
 }

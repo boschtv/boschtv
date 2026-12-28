@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Card } from './Catalog'
-import { EpisodeDates, isoDay, parseDay, type AirDate, type DatedEpisode } from './EpisodeDates'
+import { EpisodeDates, episodeCard, episodeName, fullDay, isoDay, parseDay, soonWord, type AirDate, type DatedEpisode } from './EpisodeDates'
 
 describe('EpisodeDatesTest', () => {
   const day = (text: string) => parseDay(text)!
@@ -36,5 +36,35 @@ describe('EpisodeDatesTest', () => {
     ]
     expect(EpisodeDates.next(all, today).map(([on, t]) => `${isoDay(on)} ${t.series.key} ${t.first.airs.number}`))
       .toEqual(['2026-12-26 A 1', '2026-12-28 B 2', '2026-12-29 C 2'])
+  })
+
+  /** Not out, or not on this line: that is what the tile says, and OK does not open the series. */
+  it('waits', () => {
+    const tile = (first: DatedEpisode, last: DatedEpisode = first) => ({ series: first.series, first, last })
+    expect(EpisodeDates.waits(tile(ep('A', 1, 2, '2026-12-28')))).toBe(true)
+    expect(EpisodeDates.waits(tile(ep('A', 1, 1, '2026-12-26')))).toBe(true)
+    expect(EpisodeDates.waits(tile(ep('A', 1, 1, '2026-12-26', true)))).toBe(false)
+    expect(EpisodeDates.waits(tile(ep('A', 1, 1, '2026-12-26', false, true)))).toBe(false)
+    // Two together, and the first of them is here.
+    expect(EpisodeDates.waits(tile(ep('A', 1, 1, '2026-12-26', true), ep('A', 1, 2, '2026-12-26')))).toBe(false)
+    expect(episodeName(tile(ep('A', 1, 2, '2026-12-28')))).toBe('')
+    const plain = ep('A', 1, 2, '2026-12-28')
+    const named = { ...plain, airs: { ...plain.airs, name: 'The Long Drive' } }
+    expect(episodeName(tile(named))).toBe('The Long Drive')
+    expect(episodeName(tile(named, ep('A', 1, 3, '2026-12-28')))).toBe('')
+  })
+
+  it('what a tile says', () => {
+    const says = (on: string, here = false) => {
+      const first = ep('A', 1, 2, on, here)
+      const card = episodeCard({ series: first.series, first, last: first }, today, true)
+      return [card.soon ? soonWord(card.soon, today) : null, card.label]
+    }
+    expect(says('2026-12-28')).toEqual(['Tomorrow', 'Monday · S1 E2'])
+    expect(says('2026-12-30')).toEqual(['In 3 days', 'Wednesday · S1 E2'])
+    expect(says('2027-01-14')).toEqual(['In 18 days', '14 January · S1 E2'])
+    expect(says('2026-12-26')).toEqual(['Not here yet', 'Yesterday · S1 E2'])
+    expect(says('2026-12-27', true)).toEqual([null, 'Today · S1 E2 · Ready to watch'])
+    expect(fullDay(day('2026-12-29'))).toBe('Tuesday 29 December')
   })
 })

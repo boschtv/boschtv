@@ -1,11 +1,11 @@
-# Film series, best known first: TMDB's number | its English name | its films, oldest first. Films that come out later are asked of TMDB.
+# Film series, best known first: TMDB's number | its English name | its films, oldest first. Films that come out later are asked of TMDB. A series TMDB splits in two (The Hunger Games and its prequels) is one line here.
 86311|The Avengers Collection|24428,99861,299536,299534,1003596,1003598
 1241|Harry Potter Collection|671,672,673,674,675,767,12444,12445
 263|The Dark Knight Collection|272,155,49026
 119|The Lord of the Rings Collection|120,121,122
 10|Star Wars Collection|11,1891,1892,1893,1894,1895,140607,181808,181812
 131292|Iron Man Collection|1726,10138,68721
-131635|The Hunger Games Collection|70160,101299,131631,131634
+131635|The Hunger Games Collection|70160,101299,131631,131634,695721,1300968
 131296|Thor Collection|10195,76338,284053,616037
 531241|Spider-Man (MCU) Collection|315635,429617,634649,969681
 131295|Captain America Collection|1771,100402,271110,822119
@@ -52,7 +52,7 @@
 558216|Venom Collection|335983,580489,912649
 468222|The Incredibles Collection|9806,260513,1327821
 1570|Die Hard Collection|562,1573,1572,1571,47964
-89137|How to Train Your Dragon Collection|10191,82702,166428
+89137|How to Train Your Dragon Collection|10191,82702,166428,1087192,1458319
 529892|Black Panther Collection|284054,505642,1386618
 77816|Kung Fu Panda Collection|9502,49444,140300,1011985
 137696|Monsters, Inc. Collection|585,62211
@@ -70,7 +70,7 @@
 344830|Fifty Shades Collection|216015,341174,337167
 304|Ocean's Collection|161,163,298
 386382|Frozen Collection|109445,330457,1024604
-94032|The Lion King Collection|8587,9732,11430
+94032|The Lion King Collection|8587,9732,11430,420818,762509
 115575|Star Trek: Alternate Reality Collection|13475,54138,188927
 399|Predator Collection|106,169,34851,346910,766507,1242898
 573436|Spider-Man: Spider-Verse Collection|324857,569094,911916
@@ -87,7 +87,7 @@
 85943|Night at the Museum Collection|1593,18360,181533
 420|The Chronicles of Narnia Collection|411,2454,10140
 115776|Robert Langdon Collection|591,13448,207932
-2806|American Pie Collection|2105,2770,8273,71552
+2806|American Pie Collection|2105,2770,8273,8274,8275,8277,26123,71552,660982
 1575|Rocky Collection|1366,1367,1371,1374,1375,1246
 185103|Hotel Transylvania Collection|76492,159824,400155,585083,1615938
 521226|A Quiet Place Collection|447332,520763,1324923
@@ -118,9 +118,9 @@
 304378|Independence Day Collection|602,47933
 1241984|Moana Collection|277834,1241982
 553717|Creed Collection|312221,480530,677179
-91361|Halloween Collection|948,11281,10676,11357,11361,10987,11675,11442,424139,610253,616820
+91361|Halloween Collection|948,11281,10676,11357,11361,10987,11675,11442,2082,24150,424139,610253,616820
 735|Blade Collection|36647,36586,36648
-535313|Godzilla Collection|124905,373571
+535313|Godzilla Collection|124905,373571,399566,823464,1288438
 544669|Minions Collection|211672,438148,1315772
 2366|Jaws Collection|578,579,17692,580
 402074|Annabelle Collection|250546,396422,521029
@@ -149,7 +149,7 @@
 37139|The Naked Gun Collection|37136,37137,36593,1035259
 8936|Bridget Jones Collection|634,9801,95610,1272149
 87253|High School Musical Collection|10947,13649,11887
-1960|Evil Dead Collection|764,765,766
+1960|Evil Dead Collection|764,765,766,109428,713704,1212763,1280608
 945475|Beetlejuice Collection|4011,917496
 167613|Alvin and the Chipmunks Collection|6477,23398,55301,258509
 12263|The Exorcist Collection|9552,11586,11587,11026,12700,807172,1297467
@@ -165,7 +165,7 @@
 70068|Ip Man Collection|14756,37472,365222,449924
 829314|Enola Holmes Collection|497582,829280,1202033
 458558|Mamma Mia! Collection|11631,458423
-8537|Superman Collection|1924,8536,9531,11411
+8537|Superman Collection|1924,8536,9531,11411,1061474,1523140
 86092|Step Up Collection|9762,8328,41233,85446,243683
 86117|Johnny English Collection|9486,58233,463272
 74508|[REC] Collection|8329,10664,80280,185341
@@ -192,9 +192,9 @@
 489724|The Trolls Collection|136799,446893,901362
 929336|Murder Mystery Collection|514999,638974
 86024|Legally Blonde Collection|8835,10327,16985
-24761|The Millennium Collection|15472,24253,33613
+24761|The Millennium Collection|15472,24253,33613,65754,446807
 115570|Star Trek: The Next Generation Collection|193,199,200,201
-86115|Garfield Collection|8920,9513
+86115|Garfield Collection|8920,9513,748783
 466463|Descendants Collection|277217,417320,506574,974262,1318621
 134897|The Smurfs (Theatrical) Collection|41513,77931
 847029|The Old Guard Collection|547016,846422

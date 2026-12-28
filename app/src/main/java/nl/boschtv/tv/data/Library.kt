@@ -56,6 +56,8 @@ class Taste(
     val parts: List<FloatArray?> = List(DAYPARTS) { null },
     /** Seen to the end a good while ago and liked: worth offering again. */
     val again: List<String> = emptyList(),
+    /** Watched in the last month and not left after a look, the latest first: what someone is busy with now. */
+    val lately: Set<String> = emptySet(),
 ) {
     val hasHistory get() = watched.isNotEmpty() || seeds.isNotEmpty()
 
@@ -292,10 +294,13 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         // The history knows an episode by season and number; which video that is comes from the current catalog.
         val current = inProgress(rows)
         val lastDone = furthestSeen(rows)?.takeIf { far -> eps.any { episodeAt(it.season, it.number) > far.at } }
-            ?: rows.filter { it.finished }.maxByOrNull { it.updatedAt }
+            ?: lastSeen(rows)
         resumeEpisode(eps, current?.season, current?.number, lastDone?.season, lastDone?.number)
             .let { (e, isCurrent) -> e to if (isCurrent) current!!.positionMs else 0L }
     }
+
+    /** The last episode of a series that is seen to its end ([seenAll]), where its page opens; null while there is something to go on with. */
+    suspend fun seenAllOf(titleKey: String): EpisodeEntity? = withContext(Dispatchers.IO) { seenAll(catalog.episodes(titleKey), dao.progressOf(pid(), titleKey)) }
 
     /**
      * Out of "Continue watching" only: what was watched stays watched, and the place in the episode or film
@@ -476,6 +481,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
                 val done = if (rows.any { it.isEpisode }) rows.count { it.finished } >= 4 else rows.any { it.finished }
                 done && w > 0f && k !in ratings.filter { !it.liked }.map { it.titleKey } && idle > (if (k in liked) 60 else 120) * 86_400_000L
             }.keys.toList(),
+            lately = byTitle.keys.filter { (weight[it] ?: 0f) > 0f && now - (lastAt[it] ?: 0L) < 30 * 86_400_000L }.toSet(),
         )
     }
 }
@@ -523,6 +529,20 @@ private val ProgressEntity.at: Long get() = episodeAt(season ?: 0, number ?: 0)
 
 /** Of the [rows] of one series: the episode furthest in it that was seen to the end. */
 internal fun furthestSeen(rows: List<ProgressEntity>): ProgressEntity? = rows.filter { it.finished }.maxByOrNull { it.at }
+
+/** The episode seen to the end most lately; ticked off at the same moment, the furthest of those. */
+private fun lastSeen(rows: List<ProgressEntity>): ProgressEntity? =
+    rows.filter { it.finished }.maxWithOrNull(compareBy<ProgressEntity> { it.updatedAt }.thenBy { it.at })
+
+/**
+ * The last of [eps] when the viewer has seen them all and is not watching any of it again; else null. There is
+ * nothing to go on with then, and that is not the same as being at the first episode.
+ */
+internal fun seenAll(eps: List<EpisodeEntity>, rows: List<ProgressEntity>): EpisodeEntity? {
+    if (inProgress(rows) != null) return null
+    val last = lastSeen(rows) ?: return null
+    return eps.lastOrNull()?.takeIf { episodeAt(it.season, it.number) <= last.at }
+}
 
 /** Far enough to count as seen: the credits. */
 private fun atEnd(positionMs: Long, durationMs: Long): Boolean =

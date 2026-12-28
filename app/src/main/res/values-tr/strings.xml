@@ -407,6 +407,8 @@
     <string name="live_missed">Kaçırdın mı? Geri izle</string>
     <string name="live_popular">Popüler kanallar</string>
     <string name="live_sport">Bugün spor</string>
+    <string name="all_sports">Tüm sporlar</string>
+    <string name="all_sports_line">Yayındaki her şey, spor spor</string>
     <string name="now_films">Şimdi yayında filmler</string>
     <string name="now_sport">Şimdi yayında spor</string>
     <string name="now_series">Şimdi yayında diziler</string>
@@ -504,11 +506,14 @@
     <string name="episode_code">S%1$d B%2$d</string>
     <string name="episode_ready">İzlemeye hazır</string>
     <string name="episode_not_here">Henüz yok</string>
+    <plurals name="in_n_days"><item quantity="one">%d gün sonra</item><item quantity="other">%d gün sonra</item></plurals>
+    <string name="episode_came_out">%1$s günü yayınlandı, ama sağlayıcında henüz yok.</string>
+    <string name="go_to_series">Diziye git</string>
     <string name="row_film_series">Film serileri</string>
     <string name="kind_film_series">Film serisi</string>
     <string name="clubs">Sporlarınız</string>
-    <string name="clubs_line">Önce sporlar, takımlar ve pilotlar</string>
-    <string name="clubs_detail">Seçtikleriniz Canlı TV’de en başta görünür.</string>
+    <string name="clubs_line">Yalnızca sporlarınız, takımlar ve pilotlar</string>
+    <string name="clubs_detail">Canlı TV seçtiklerinizi gösterir. Diğerleri Tüm sporlar altındadır.</string>
     <string name="clubs_choose">Bir takımı veya pilotu takip edin</string>
     <string name="clubs_alerts">Maçları için bildirimler</string>
     <string name="clubs_alerts_detail">Başlama, goller ve maç sonucu</string>
@@ -516,7 +521,7 @@
     <string name="clubs_none">Şu anda yüklenemiyor</string>
     <string name="clubs_sports">Spor dalları</string>
     <string name="clubs_sports_all">Hepsi</string>
-    <string name="clubs_sports_detail">Seçtiğiniz sporlar Canlı TV’de en başta görünür.</string>
+    <string name="clubs_sports_detail">Canlı TV yalnızca seçtiğiniz sporları gösterir. Diğerleri Tüm sporlar altındadır.</string>
     <string name="sport_football">Futbol</string>
     <string name="sport_motorsport">Motor sporları</string>
     <string name="sport_tennis">Tenis</string>
@@ -532,6 +537,7 @@
     <string name="sport_fighting">Boks ve dövüş sporları</string>
     <string name="sport_winter">Kış sporları</string>
     <string name="sport_athletics">Atletizm</string>
+    <string name="sport_other">Diğer sporlar</string>
     <string name="follow_club">%1$s takip et</string>
     <string name="scores_hide">Skorları gizle</string>
     <string name="scores_hide_hint">Spoiler yok: her maçta skoru ne zaman göreceğinizi siz seçersiniz</string>
@@ -573,6 +579,7 @@
     <string name="at_show_end">Bu bitince</string>
     <string name="moment_added">Anlar\'a eklendi · istediğin zaman izle</string>
     <string name="break_half_time">Devre arası</string>
+    <string name="alert_second_half">İkinci yarı başladı</string>
     <string name="show_ended">%1$s bitti</string>
     <string name="break_ready">Kaydettiğin anlar hazır (%1$d) · şimdi izle</string>
     <string name="n_moments">%1$d an</string>

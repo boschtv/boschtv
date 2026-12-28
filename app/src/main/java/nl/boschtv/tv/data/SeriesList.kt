@@ -22,4 +22,14 @@ object SeriesList {
 
     /** Those with at least [min] films in the catalog: [has] says which films it has. */
     fun inCatalog(all: List<KnownSeries>, has: Set<String>, min: Int = 2): List<KnownSeries> = all.filter { s -> s.keys.count { it in has } >= min }
+
+    /**
+     * TMDB's film series [id] with [keys] as the app shows it: with the films of our own list, which has together what
+     * TMDB splits in two ("The Hunger Games" and "The Hunger Games Prequel"). Gives the number of the whole and its
+     * films, oldest first; films only TMDB knows came out since, and go last.
+     */
+    fun whole(all: List<KnownSeries>, id: Long, keys: List<String>): Pair<Long, List<String>> {
+        val ours = all.firstOrNull { it.id == id } ?: all.firstOrNull { s -> keys.any { it in s.keys } } ?: return id to keys
+        return ours.id to (ours.keys + keys).distinct()
+    }
 }
