@@ -12,7 +12,7 @@ import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
 import { GuideImages } from '../ui/GuideImage'
 import {
-  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, ShortcutTile, sportAiring, tileText, useLiveRows, useScoreShown, useTileMenu,
+  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, shortcutOf, ShortcutTile, SportsFan, sportAiring, tileText, useLiveRows, useScoreShown, useTileMenu,
   type LiveItem, type LiveRowData, type LiveRows,
 } from '../ui/LiveHome'
 import { KindArt, SportArt, sportLabel, sportOf, SportScore } from '../ui/SportArt'
@@ -248,7 +248,7 @@ function LiveSlide(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: 
 }
 
 /** A row of the Live TV page, moved sideways with a finger. */
-function LiveRow(p: {
+export function LiveRow(p: {
   row: LiveRowData
   favorites: ReadonlySet<string>
   repeats: readonly LiveSport.Repeat[]
@@ -257,11 +257,13 @@ function LiveRow(p: {
 }): JSX.Element {
   const { row } = p
   return (
-    <div className={css.row} data-testid={'live-row-' + row.id}>
+    <div className={css.row + (row.id === 'browse' ? ' ' + css.slimRow : '')} data-testid={'live-row-' + row.id}>
       <Row title={row.title}>
         {row.items.map((it) =>
           row.posters && it instanceof ProgrammeTile ? (
             <FilmPoster key={it.key} item={it} onTap={p.onTap} onHold={p.onHold} />
+          ) : it instanceof ShortcutTile ? (
+            <Shortcut key={it.key} item={it} onTap={p.onTap} />
           ) : (
             <LiveTile key={it.key} item={it} favorite={it instanceof ChannelTile && p.favorites.has(it.ch.family)} repeats={p.repeats} onTap={p.onTap} onHold={p.onHold} />
           ),
@@ -271,8 +273,29 @@ function LiveRow(p: {
   )
 }
 
-/** A channel, a programme, a match or a way into the guide: its picture, with its title and a line under it. */
-function LiveTile(p: { item: LiveItem; favorite: boolean; repeats: readonly LiveSport.Repeat[]; onTap: (it: LiveItem) => void; onHold: (it: LiveItem) => void }): JSX.Element {
+/** A way into the guide, all channels, a search or your sports: a slim button. All sports: the tile at the end of its row, with the sports of today. */
+function Shortcut(p: { item: ShortcutTile; onTap: (it: LiveItem) => void }): JSX.Element {
+  const { sym, name, line } = shortcutOf(p.item)
+  if (line == null) {
+    return (
+      <button className={css.tile} onClick={() => p.onTap(p.item)} data-key={p.item.key}>
+        <span className={css.picture}><span className={css.fan}><SportsFan item={p.item} /></span></span>
+      </button>
+    )
+  }
+  return (
+    <button className={css.slim} onClick={() => p.onTap(p.item)} data-key={p.item.key}>
+      <Icon sym={sym} size={22} />
+      <span className={css.slimText}>
+        <span className={css.title}>{name}</span>
+        <span className={css.line}>{line}</span>
+      </span>
+    </button>
+  )
+}
+
+/** A channel, a programme or a match: its picture, with its title and a line under it. */
+function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean; repeats: readonly LiveSport.Repeat[]; onTap: (it: LiveItem) => void; onHold: (it: LiveItem) => void }): JSX.Element {
   const { item } = p
   const matches = useContext(LocalMatches)
   const match = matchOfIn(matches, item)
@@ -319,13 +342,6 @@ function LiveTile(p: { item: LiveItem; favorite: boolean; repeats: readonly Live
         {live ? <Progress value={done(a, now)} className={css.progress} /> : null}
       </>
     )
-  } else if (item instanceof ShortcutTile) {
-    content = (
-      <span className={css.shortcut}>
-        <Icon sym={item.sports ? 'Trophy' : item.clubs ? 'Star' : item.search ? 'Search' : item.guide ? 'Calendar' : 'List'} size={30} filled />
-        <span>{t(item.sports ? 'all_sports' : item.clubs ? 'clubs' : item.search ? 'search' : item.guide ? 'tv_guide' : 'all_channels')}</span>
-      </span>
-    )
   } else {
     const e = item.m.event
     content = (
@@ -347,10 +363,9 @@ function LiveTile(p: { item: LiveItem; favorite: boolean; repeats: readonly Live
       </>
     )
   }
-  const menu = item instanceof ShortcutTile ? {} : hold
   return (
-    <button className={css.tile} onClick={() => p.onTap(item)} data-key={item.key} {...menu}>
-      <span className={css.picture + (item instanceof ShortcutTile ? ' ' + css.shortcutBg : item instanceof MatchTile ? ' ' + css.matchBg : '')}>
+    <button className={css.tile} onClick={() => p.onTap(item)} data-key={item.key} {...hold}>
+      <span className={css.picture + (item instanceof MatchTile ? ' ' + css.matchBg : '')}>
         {content}
         {match != null && !(item instanceof MatchTile) ? <MatchBand m={match} /> : null}
       </span>

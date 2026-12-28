@@ -98,6 +98,12 @@ describe('all sports', () => {
     expect(todayRow([], darts)).toBeNull()
   })
 
+  it('the tile of all sports has the sports of today, or the usual ones without a count', () => {
+    const tile = (sport: LiveSport.Match[]) => todayRow(sport, darts, true)!.items[0] as ShortcutTile
+    expect([tile([football, football]).kinds, tile([football, football]).count]).toEqual([[SportKind.FOOTBALL], 2])
+    expect([tile([]).kinds, tile([]).count]).toEqual([[SportKind.FOOTBALL, SportKind.DARTS, SportKind.TENNIS], 0])
+  })
+
   it('has a row for each sport, with a match once and a tile once', () => {
     const tennis = show(2, 'Tennis: ATP')
     const rows = [

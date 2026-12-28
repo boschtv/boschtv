@@ -434,7 +434,7 @@
     <string name="live_popular">Popular channels</string>
     <string name="live_sport">Sport today</string>
     <string name="all_sports">All sports</string>
-    <string name="all_sports_line">Everything that is on, sport by sport</string>
+    <string name="count_today">%1$d today</string>
     <string name="now_films">Films on now</string>
     <string name="now_sport">Sport on now</string>
     <string name="now_series">Series on now</string>
@@ -477,8 +477,10 @@
     <string name="about_programme">About this show</string>
     <string name="keep_watching_this">Keep watching this episode</string>
     <string name="live_browse">Everything on TV</string>
-    <string name="guide_shortcut_line">Every channel, hour by hour</string>
-    <string name="channels_shortcut_line">By category, with favourites</string>
+    <string name="guide_shortcut_line">Hour by hour</string>
+    <string name="channels_shortcut_line">By category</string>
+    <string name="search_shortcut_line">Channel, match, show</string>
+    <string name="clubs_shortcut_line">Clubs and drivers</string>
     <string name="films_now">Films on now</string>
     <string name="now_on_tv">On TV now</string>
     <string name="tonight_on_tv">Tonight at 20:30</string>
@@ -528,6 +530,7 @@
     <string name="fight_night">Fight night</string>
     <string name="row_calendar">New episodes of your series</string>
     <string name="episode_calendar">Episode calendar</string>
+    <string name="count_this_week">%1$d this week</string>
     <string name="episode_code">S%1$d E%2$d</string>
     <string name="episode_ready">Ready to watch</string>
     <string name="episode_not_here">Not here yet</string>
@@ -537,7 +540,6 @@
     <string name="row_film_series">Film series</string>
     <string name="kind_film_series">Film series</string>
     <string name="clubs">Your sports</string>
-    <string name="clubs_line">Only your sports, clubs and drivers</string>
     <string name="clubs_detail">Live TV shows what you choose. Everything else is under All sports.</string>
     <string name="clubs_choose">Follow a club or driver</string>
     <string name="clubs_alerts">Alerts for their matches</string>

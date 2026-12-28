@@ -483,26 +483,28 @@
   margin-left: 10dp;
 }
 
-/* ShortcutTile: linearGradient(0xFF2A2370, 0xFF14123A), icon 44 dp, name titleLarge, spacedBy(10). */
-.shortcutBg {
-  background: linear-gradient(135deg, #2a2370, #14123a);
+/* Shortcut: SLIM_W x SLIM_H, icon 22 dp, spacedBy(12), name titleMedium, the line 12 sp. */
+.slim {
+  width: 204dp;
+  height: 56dp;
 }
 
-.shortcut {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
+.slimIn {
   height: 100%;
+  padding: 0 14dp;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
   color: var(--ink-text);
 }
 
-.shortcutName {
-  margin-top: 10dp;
+.slimText {
+  margin-left: 12dp;
+  min-width: 0;
+}
+
+.slimLine {
+  font-size: 12sp;
+  line-height: 16sp;
 }
 
 /* OverTag: labelLarge white on 0xD90A0A24, 6 dp corners, 8 x 3 dp. */

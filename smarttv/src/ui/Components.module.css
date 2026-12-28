@@ -772,14 +772,72 @@
   height: 177dp;
 }
 
-.seeAllText {
+/* EndTile: icon 26 dp, spacedBy(9), name titleMedium. */
+.endTile {
   width: 100%;
   height: 100%;
+  padding: 0 8dp;
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  color: var(--ink-text);
+}
+
+.endTileText {
+  margin-top: 9dp;
   text-align: center;
   white-space: pre-line;
+}
+
+/* Fan: cards of 65 x 97.5 dp, each further back 22 dp to the left, 4.5 dp lower and turned 6 degrees less. */
+.fan {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink-text);
+  text-align: start;
+}
+
+.fanCard {
+  position: absolute;
+  right: 13dp;
+  top: 17.5dp;
+  width: 65dp;
+  height: 97.5dp;
+  border-radius: 7dp;
+  overflow: hidden;
+  box-shadow: 0 4dp 12dp rgba(0, 0, 0, 0.55);
+  transform: rotate(6deg);
+}
+
+/* In the page the last card comes first, so counted from the end: 1 is the text, 2 the card in front. */
+.fanCard:nth-last-child(3) {
+  right: 35dp;
+  top: 22dp;
+  transform: none;
+}
+
+.fanCard:nth-last-child(4) {
+  right: 57dp;
+  top: 26.5dp;
+  transform: rotate(-6deg);
+}
+
+.fanText {
+  position: absolute;
+  left: 12dp;
+  bottom: 11dp;
+  width: 98dp;
+}
+
+.fanLine {
+  margin-top: 2dp;
+  font-size: 12dp;
+  line-height: 16dp;
+  color: #c3c8e0;
 }
 
 /* ---- rows ------------------------------------------------------------------------------------ */

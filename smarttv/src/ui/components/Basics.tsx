@@ -20,6 +20,7 @@ import { fontSize, useTextBox } from '../../kit/text'
 import { Lines } from '../../kit/Lines'
 import { SymIcon, type Sym } from '../Sym'
 import { t } from '../Texts'
+import type { Card } from '../../data/Catalog'
 import css from '../Components.module.css'
 
 /** A container of its own for a test or the gallery, instead of the app's. */
@@ -234,6 +235,51 @@ export function Tile(p: TileProps): JSX.Element {
     <Focusable className={cls} style={style} focus={p.focus} onClick={p.onClick} onLongClick={p.onLongClick} onFocused={p.onFocus} data={p.data} data-testid={p.testId}>
       <div className={css.surface}>{p.children}</div>
     </Focusable>
+  )
+}
+
+/** The calm grey of a tile without a picture ([EndTile], the slim buttons of Live TV), and a little lighter under the remote. */
+export const CALM_TILE = 'rgba(242, 245, 252, 0.07)'
+export const CALM_TILE_HI = 'rgba(242, 245, 252, 0.14)'
+
+/** The tile at the end of a row that leads on (See all): an icon and its name on calm grey. [turn]: the icon turned, degrees. */
+export function EndTile(p: Pick<TileProps, 'onClick' | 'onFocus' | 'focus' | 'focusRing' | 'className' | 'style' | 'data'> & { icon: Sym; name: string; turn?: number }): JSX.Element {
+  const { icon, name, turn, ...tile } = p
+  return (
+    <Tile {...tile} scale={1} ring={false} color={CALM_TILE} focusedColor={CALM_TILE_HI}>
+      <div className={css.endTile}>
+        <SymIcon sym={icon} size={26} style={turn ? { transform: `rotate(${turn}deg)` } : undefined} />
+        <div className={'text-titleMedium ' + css.endTileText}>{name}</div>
+      </div>
+    </Tile>
+  )
+}
+
+/** At most this many cards on a [Fan]. */
+export const FAN = 3
+
+/** Behind the posters of the episode calendar. */
+export const CALENDAR_LOOK = 'linear-gradient(120deg, #2c2c38, #15151d)'
+
+/** The titles whose posters lie on a [Fan]: the first few that have one, else the first. */
+export function fanFaces(cards: readonly Card[]): Card[] {
+  const faces = cards.filter((c) => c.poster != null && c.poster.trim() !== '').slice(0, FAN)
+  return faces.length > 0 ? faces : cards.slice(0, 1)
+}
+
+/**
+ * On the tile at the end of a row of wide tiles that leads to more of it (Episode calendar, All sports): its name, a
+ * few words below it ([line]), and a small fan of what is in there. The first card lies in front.
+ */
+export function Fan(p: { name: string; line: string | null; look: string; cards: readonly ReactNode[] }): JSX.Element {
+  return (
+    <div className={css.fan} style={{ background: p.look }}>
+      {p.cards.slice(0, FAN).map((card, i) => <div key={i} className={css.fanCard}>{card}</div>).reverse()}
+      <div className={css.fanText}>
+        <div className="text-titleMedium">{p.name}</div>
+        {p.line !== null ? <div className={'text-bodyMedium ' + css.fanLine}>{p.line}</div> : null}
+      </div>
+    </div>
   )
 }
 

@@ -191,6 +191,22 @@ export function KindArt(p: { kind: SportKind }): JSX.Element {
   )
 }
 
+/** One of the cards on the tile of all sports (Fan): the sport's colours and its sign. */
+export function SportCard(p: { kind: SportKind }): JSX.Element {
+  return (
+    <div className={css.card} data-kind={p.kind.name} style={{ background: look(p.kind) }}>
+      <SymIcon sym={signOf(p.kind)} filled size={39} />
+    </div>
+  )
+}
+
+/** Behind those cards: the colours of the sports on them, much darker. */
+export function sportsLook(kinds: readonly SportKind[]): string {
+  const dark = kinds.map((k) => SportTile.look(k)[0])
+  if (dark.length === 1) dark.push('#23233a')
+  return `linear-gradient(rgba(8, 8, 26, 0.55), rgba(8, 8, 26, 0.55)), linear-gradient(120deg, ${dark.join(', ')})`
+}
+
 export function signOf(kind: SportKind): Sym {
   return signs[kind.name]
 }

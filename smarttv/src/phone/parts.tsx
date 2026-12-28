@@ -194,7 +194,7 @@ const FIRST_TILES = 12
  * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger. Tiles
  * without a poster are looked up right away (Prefetch.needPosters), as on the TV.
  */
-export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() => void) | null; children: ReactNode }): JSX.Element {
+export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() => void) | null; /** The way to the rest says this instead of "See all": the episode calendar. */ calendar?: boolean; children: ReactNode }): JSX.Element {
   const c = useContainer()
   const cards = p.cards
   useEffect(() => {
@@ -210,8 +210,8 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
       <header className={css.rowHead}>
         <h2 className={css.rowTitle}>{p.title}</h2>
         {p.onMore ? (
-          <button className={css.rowMore} onClick={p.onMore}>
-            {t('see_all')}
+          <button className={css.rowMore} onClick={p.onMore} aria-label={p.calendar ? t('episode_calendar') : undefined}>
+            {p.calendar ? <Icon sym="Calendar" size={22} /> : t('see_all')}
             <PhoneIcon name="chevron" size={18} />
           </button>
         ) : null}

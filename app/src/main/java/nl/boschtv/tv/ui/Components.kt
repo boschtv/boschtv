@@ -333,6 +333,50 @@ fun Tile(
     ) { content() }
 }
 
+/** The calm grey of a tile without a picture ([EndTile], the slim buttons of Live TV), and a little lighter under the remote. */
+val CalmTile = Ink.Text.copy(alpha = 0.07f)
+val CalmTileHi = Ink.Text.copy(alpha = 0.14f)
+
+/** The tile at the end of a row that leads on (See all): an icon and its name on calm grey. [turn]: the icon turned, degrees. */
+@Composable
+fun EndTile(icon: Sym, name: String, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, turn: Float = 0f) {
+    Tile(onClick, modifier, onFocus = onFocus, scale = 1f, ring = false, color = CalmTile, focusedColor = CalmTileHi) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)) {
+            Icon(icon.vector(), null, Modifier.size(26.dp).graphicsLayer { rotationZ = turn }, tint = Ink.Text)
+            Text(name, style = MaterialTheme.typography.titleMedium, color = Ink.Text, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** At most this many cards on a [FanTile]. */
+const val FAN = 3
+
+/** The titles whose posters lie on a [FanTile]: the first few that have one, else the first. */
+internal fun fanFaces(cards: List<Card>): List<Card> = cards.filter { !it.poster.isNullOrBlank() }.take(FAN).ifEmpty { cards.take(1) }
+
+/** Behind the posters of the episode calendar. */
+val CalendarLook: Brush = Brush.linearGradient(listOf(Color(0xFF2C2C38), Color(0xFF15151D)))
+
+/**
+ * The tile at the end of a row of wide tiles that leads to more of it (Episode calendar, All sports): its name, a few
+ * words below it ([line]), and a small fan of what is in there. The first [card] lies in front.
+ */
+@Composable
+fun FanTile(name: String, line: String?, cards: Int, look: Brush, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, card: @Composable (Int) -> Unit) {
+    Tile(onClick, modifier, onFocus = onFocus, scale = 1f, ring = false) {
+        Box(Modifier.fillMaxSize().background(look)) {
+            for (i in minOf(cards, FAN) - 1 downTo 0) {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = (-13 - i * 22).dp, y = (17.5f + i * 4.5f).dp).size(65.dp, 97.5.dp)
+                    .graphicsLayer { rotationZ = 6f - i * 6f; shadowElevation = 8.dp.toPx(); shape = RoundedCornerShape(7.dp); clip = true }) { card(i) }
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 11.dp).width(98.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = Ink.Text)
+                if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFFC3C8E0), modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+}
+
 /** Small button or choice (season, filter, setting): the same soft rectangle as [MainButton], white when focused. */
 @Composable
 fun Pill(
@@ -1229,16 +1273,13 @@ fun CardRow(
                     fun Slot(i: Int, m: Modifier, pos: Int = i) {
                         val entry = m.ringEntry(ring, pos, restore)
                         if (i == row.cards.size) {
-                            var on by remember { mutableStateOf(false) }
                             val w = if (wide) WIDE_W else if (allWide) awW else POSTER_W
-                            Tile(onMore ?: {}, entry.size(w, if (wide) WIDE_H else if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged {
-                                    on = it.isFocused || it.hasFocus
-                                    if (on) { ring.selW = w; GlowTint.select(Ink.Accent) }
-                                }, onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(if (row.id == CALENDAR_ROW) R.string.episode_calendar else R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                                }
-                            }
+                            val end = entry.size(w, if (wide) WIDE_H else if (allWide) awH else POSTER_H).onFocusChanged { if (it.isFocused || it.hasFocus) ring.selW = w }
+                            val seen = { ring.pos = pos; onFocus(null) }
+                            if (row.id == CALENDAR_ROW) {
+                                val faces = remember(row.cards) { fanFaces(row.cards) }
+                                FanTile(stringResource(R.string.episode_calendar), row.note, faces.size, CalendarLook, onMore ?: {}, end, seen) { Art(faces[it].poster, faces[it].title, Modifier.fillMaxSize()) }
+                            } else EndTile(Sym.ExpandMore, stringResource(R.string.see_all), onMore ?: {}, end, seen, turn = -90f)
                             return
                         }
                         val c = row.cards[i]
