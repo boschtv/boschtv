@@ -113,7 +113,7 @@ fun ProgrammePage(
 
     // Every time it is on: another channel, another day. A film on just this once: other films instead.
     val again = airings.filter { it.start != a.start || it.family != a.family }
-    val others = again.ifEmpty { moreFilms }
+    val others = again.ifEmpty { moreFilms }.distinctBy { it.family + it.start }
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {

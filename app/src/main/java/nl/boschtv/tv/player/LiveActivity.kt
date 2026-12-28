@@ -465,6 +465,7 @@ class LiveActivity : ComponentActivity() {
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (BackGuard.skips(event)) return true
         val code = event.keyCode
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
         // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
@@ -635,7 +636,9 @@ class LiveActivity : ComponentActivity() {
         val c = nl.boschtv.tv.ui.rememberContainer()
         LaunchedEffect(s.current?.family) {
             val family = s.current?.family
-            while (true) {
+            // What the Live TV page knew already, at once: looking again can take a while, and until then there was no other channel to switch to.
+            ui.event = family?.let { c.sport.knownOn(it) }
+            try { while (true) {
                 val on = family?.let { f -> runCatching { c.sport.onChannel(f) }.getOrNull() }
                 ui.event = on
                 val racing = on?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.F1 }
@@ -648,14 +651,15 @@ class LiveActivity : ComponentActivity() {
                 }
                 ui.match = on
                     ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
+                c.alerts.watching(ui.match?.event.takeIf { s.replay == null }, s.current)
                 // The last answer stays when the scoreboard doesn't give one now.
                 ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
                 ui.tournament = on?.takeIf { it.event.tournament?.known == true }
                 if (ui.match == null && ui.race == null && ui.tournament == null && ui.panel == LivePanel.MATCH) close()
                 val at = System.currentTimeMillis()
                 ui.repeatAt = family?.let { f -> runCatching { c.sport.repeatOn(f, at, at + 1) }.getOrNull() }?.start
-                delay(60_000)
-            }
+                delay(if (c.sport.settled) 60_000 else 10_000)
+            } } finally { c.alerts.left() }
         }
         // The Moments list, once a minute (today's scoreboard is fetched once a minute anyway). A goal or red
         // card that is new gets a short note; nothing is fetched or stopped for it.

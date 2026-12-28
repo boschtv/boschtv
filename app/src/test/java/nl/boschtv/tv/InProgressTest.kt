@@ -4,6 +4,7 @@ import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.furthestSeen
 import nl.boschtv.tv.data.inProgress
 import nl.boschtv.tv.data.resumeMs
+import nl.boschtv.tv.data.seenAll
 import nl.boschtv.tv.player.NextGuard
 import nl.boschtv.tv.player.seenToCredits
 import org.junit.Assert.assertEquals
@@ -61,6 +62,22 @@ class InProgressTest {
 
     @Test fun furthestIsByPlaceNotByTime() {
         assertEquals(2, furthestSeen(listOf(seen(2, 1, 10), seen(1, 9, 99)))?.season)
+    }
+
+    @Test fun aSeriesSeenToItsEndOpensAtTheEnd() {
+        fun ep(season: Int, number: Int) = nl.boschtv.tv.data.db.EpisodeEntity("$season-$number", "a", season, number, "", null, 0, null, null)
+        val eps = listOf(ep(1, 1), ep(1, 2), ep(2, 1), ep(2, 2))
+        fun all(vararg rows: ProgressEntity) = seenAll(eps, rows.toList())?.id
+        assertEquals("2-2", all(seen(1, 1, 10), seen(2, 2, 20)))
+        // A look into an old episode changes nothing; ticking off an older one at the same moment neither.
+        assertEquals("2-2", all(seen(2, 2, 20), row(1, 1, 0.05, 30)))
+        assertEquals("2-2", all(seen(1, 1, 20), seen(2, 2, 20)))
+        // Something to go on with: not started, not there yet, or watching it all again.
+        assertNull(all())
+        assertNull(all(seen(2, 1, 10)))
+        assertNull(all(seen(2, 2, 10), row(1, 1, 0.5, 20)))
+        assertNull(all(seen(2, 2, 10), seen(1, 1, 20)))
+        assertNull(seenAll(emptyList(), listOf(seen(2, 2, 10))))
     }
 
     @Test fun aFilmIsItsOnlyRow() {

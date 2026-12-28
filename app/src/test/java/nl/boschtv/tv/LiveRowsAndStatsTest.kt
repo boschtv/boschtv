@@ -5,18 +5,26 @@ import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.Follow
+import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.Goal
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
+import nl.boschtv.tv.ui.LiveRowData
+import nl.boschtv.tv.ui.MatchTile
 import nl.boschtv.tv.ui.ProgrammeTile
+import nl.boschtv.tv.ui.allSports
 import nl.boschtv.tv.ui.goalText
+import nl.boschtv.tv.ui.matchNow
 import nl.boschtv.tv.ui.matchOn
+import nl.boschtv.tv.ui.mySport
 import nl.boschtv.tv.ui.rowRank
 import nl.boschtv.tv.ui.sportRow
 import nl.boschtv.tv.ui.statLines
+import nl.boschtv.tv.ui.todayRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -93,12 +101,59 @@ class LiveRowsAndStatsTest {
         assertEquals(emptyList<String>(), on(null, 50))
     }
 
-    @Test fun `sport on now leaves out the matches and puts your sports first`() {
+    @Test fun `sport on now leaves out the matches, and with sports chosen the other sports`() {
         val rows = listOf(show(1, "Premier League", 0, 120), show(2, "Tennis: ATP", 0, 120), show(3, "NFL Total Access", 0, 60), show(4, "Darts: Premier League", 0, 120))
         val matches = listOf(onChannel(1, 5, 115))
         fun titles(chosen: Set<SportKind>) = sportRow(rows, matches, chosen).map { (it as ProgrammeTile).a.title }
         assertEquals(listOf("Tennis: ATP", "NFL Total Access", "Darts: Premier League"), titles(emptySet()))
-        assertEquals(listOf("Darts: Premier League", "Tennis: ATP", "NFL Total Access"), titles(setOf(SportKind.DARTS, SportKind.FOOTBALL)))
+        assertEquals(listOf("Darts: Premier League"), titles(setOf(SportKind.DARTS, SportKind.FOOTBALL)))
+    }
+
+    private val darts = listOf(Follow(1, Follows.sportKey(SportKind.DARTS), ""))
+
+    @Test fun `the matches are of your sports, and all of them with none chosen`() {
+        val football = onChannel(1, 5, 115)
+        assertEquals(listOf(football), mySport(listOf(football), emptyList()))
+        assertEquals(emptyList<LiveSport.Match>(), mySport(listOf(football), darts))
+        assertEquals(listOf(football), mySport(listOf(football), listOf(Follow(1, Follows.sportKey(SportKind.FOOTBALL), ""))))
+    }
+
+    @Test fun `today ends with the way to all sports, also when nothing of your own is on`() {
+        val football = onChannel(1, 5, 115)
+        assertEquals(listOf("m/m1", "s/sports"), todayRow(listOf(football), emptyList()) { "" }!!.items.map { it.key })
+        assertEquals(listOf("s/sports"), todayRow(listOf(football), darts) { "" }!!.items.map { it.key })
+        assertEquals(listOf("s/sports"), todayRow(emptyList(), darts, more = true) { "" }!!.items.map { it.key })
+        assertNull(todayRow(emptyList(), darts) { "" })
+    }
+
+    @Test fun `all sports has a row for each, with a match once and a tile once`() {
+        val football = onChannel(1, 5, 115)
+        val tennis = show(2, "Tennis: ATP", 0, 120)
+        val rows = listOf(
+            LiveRowData("now/sport", "", listOf(show(1, "Premier League", 5, 115), tennis, tennis, show(4, "Darts: Premier League", 0, 120))),
+            LiveRowData("now/tv", "", listOf(show(5, "Darts: World Cup", 0, 60))))
+        val all = allSports(rows, listOf(football)) { "" }
+        assertEquals(setOf("all/FOOTBALL", "all/TENNIS", "all/DARTS"), all.map { it.id }.toSet())
+        assertEquals(listOf(MatchTile(football)), all.first { it.id == "all/FOOTBALL" }.items)
+        assertTrue(all.all { it.items.size == 1 })
+    }
+
+    @Test fun `a match that runs late stays on its channel past the guide`() {
+        fun v(n: Long, stop: Long, guess: Boolean = false) = LiveSport.Version(channel(n), "nl", 0, stop * min, guess)
+        fun until(now: Long, vararg v: LiveSport.Version) = LiveSport.runningLate(v.toList(), now * min).map { it.until / min }
+        // Both channels stay; one that stopped long before the others had another part of it, and a guess is no promise.
+        assertEquals(listOf(265L, 265L), until(250, v(1, 240), v(2, 225)))
+        assertEquals(listOf(265L, 100L, 240L), until(250, v(1, 240), v(2, 100), v(3, 240, guess = true)))
+        assertEquals(listOf(240L), until(200, v(1, 240)))
+        // Not for ever.
+        assertEquals(listOf(240L), until(240 + 4 * 60 + 1, v(1, 240)))
+        val m = onChannel(1, 0, 240).let { it.copy(versions = LiveSport.runningLate(listOf(v(1, 240), v(2, 240)), 250 * min)) }
+        assertEquals(listOf("0/c1", "0/c2"), m.channelsNow("0/c1", 250 * min).map { it.channel.family })
+        assertEquals(m, matchNow(listOf(m), "0/c1", 250 * min))
+        assertNull(matchNow(listOf(m), "0/c1", 270 * min))
+        assertNull(matchNow(listOf(m), "0/c9", 250 * min))
+        // The next programme in the guide is a tile of its own.
+        assertNull(matchOn(listOf(m), "0/c1", 240 * min, 300 * min))
     }
 
     @Test fun `possession adds up to 100`() {

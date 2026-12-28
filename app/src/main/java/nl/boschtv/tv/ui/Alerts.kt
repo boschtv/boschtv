@@ -60,6 +60,7 @@ fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
         }
         is Change.SentOff -> momentText(c.moment) to listOfNotNull(scoreLine(e), where).joinToString(" · ")
         Change.HalfTime -> Texts.get(R.string.break_half_time) to scoreLine(e)
+        Change.Resumed -> Texts.get(R.string.alert_second_half) to listOfNotNull(scoreLine(e), where).joinToString(" · ")
         Change.FullTime -> Texts.get(R.string.break_full_time) to scoreLine(e)
         is Change.Finished -> (c.winner?.let { Texts.get(R.string.alert_won, it.name) } ?: Texts.get(R.string.break_full_time)) to e.title
     }

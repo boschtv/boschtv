@@ -1454,7 +1454,8 @@ class PlayerActivity : ComponentActivity() {
                         info.hearingImpaired && type == C.TRACK_TYPE_AUDIO -> Texts.get(R.string.track_sdh)
                         info.hearingImpaired -> null
                         lang == null -> null
-                        else -> nl.boschtv.tv.core.TrackList.extra(f.label, languageNames(f.language!!))
+                        else -> nl.boschtv.tv.core.TrackList.extra(f.label, languageNames(f.language!!) +
+                            if (type == C.TRACK_TYPE_AUDIO && isOriginal(info)) nl.boschtv.tv.core.TrackList.ORIGINAL else emptyList())
                     }
                     // "English (CC)": how streaming services mark subtitles that also say what you would hear.
                     val name = (lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)).let {
@@ -1527,6 +1528,7 @@ class PlayerActivity : ComponentActivity() {
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (BackGuard.skips(event)) return true
         // A reminder in the corner ("Remind me"): OK goes to its channel (where you were stays saved), Back puts it away.
         if (!ui.stillWatching && nl.boschtv.tv.ui.reminderKey(c, event) { ch -> Playback.live(this, ch.main.id) }) return true
         // A match alert in the corner: OK plays the goal again (or goes to the match), Back puts it away.

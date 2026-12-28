@@ -115,9 +115,9 @@ private fun Sports(follows: List<Follow>) {
 private const val SPORTS_LINE = "sports"
 
 /** The sports to choose from, the most watched first. */
-private val SPORTS = SportKind.entries - SportKind.OTHER
+internal val SPORTS = SportKind.entries - SportKind.OTHER
 
-private fun nameOf(k: SportKind): Int = when (k) {
+internal fun nameOf(k: SportKind): Int = when (k) {
     SportKind.FOOTBALL -> R.string.sport_football
     SportKind.MOTORSPORT -> R.string.sport_motorsport
     SportKind.TENNIS -> R.string.sport_tennis
@@ -133,7 +133,7 @@ private fun nameOf(k: SportKind): Int = when (k) {
     SportKind.FIGHTING -> R.string.sport_fighting
     SportKind.WINTER -> R.string.sport_winter
     SportKind.ATHLETICS -> R.string.sport_athletics
-    SportKind.OTHER -> R.string.live_sport
+    SportKind.OTHER -> R.string.sport_other
 }
 
 @Composable

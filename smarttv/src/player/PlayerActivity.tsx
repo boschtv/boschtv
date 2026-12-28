@@ -1852,7 +1852,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           : info.hearingImpaired
             ? type === 'audio' ? t('track_sdh') : null
             : lang !== null && f.language !== null
-              ? TrackList.extra(f.label, languageNames(f.language))
+              ? TrackList.extra(f.label, languageNames(f.language).concat(type === 'audio' && isOriginal(info) ? TrackList.ORIGINAL : []))
               : null
         // "English (CC)": how streaming services mark subtitles that also say what you would hear.
         const plain = lang ?? f.label ?? t('track_n', i + 1)

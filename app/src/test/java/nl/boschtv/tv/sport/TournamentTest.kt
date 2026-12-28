@@ -50,6 +50,25 @@ class TournamentTest {
         assertNull(DartsParser.worlds(2027, "== Schedule ==\nTo be announced.\n== Draw ==", on))
     }
 
+    @Test fun aSessionThatRunsLate() {
+        val hour = 3_600_000L
+        val t = worlds("2027-01-01T13:00:00Z")
+        val s = t.sessions[1]
+        // Its two matches, one played and one still to come.
+        val half = s.copy(bouts = listOf(s.bouts[0].copy(state = EventState.DONE), s.bouts[1]))
+        assertEquals(EventState.LIVE, half.state(s.end + 1))
+        assertEquals(EventState.LIVE, half.state(s.end + hour))
+        assertEquals(EventState.DONE, half.state(s.end + 4 * hour))
+        // Played, or nothing known of it: over at the time planned.
+        assertEquals(EventState.DONE, half.copy(bouts = half.bouts.map { it.copy(state = EventState.DONE) }).state(s.end + 1))
+        assertEquals(EventState.DONE, s.state(s.end + 1))
+        // The evening's matches began: the afternoon is over, whatever the page still says.
+        val late = t.copy(sessions = t.sessions.map { if (it.start == s.start) half else it })
+        assertEquals(s.start, late.event(s.end + 1)!!.start)
+        val evening = maxOf(t.sessions[2].start, s.end) + 1
+        assertEquals(t.sessions[2].start, late.event(evening)!!.start)
+    }
+
     @Test fun dartsOnAChannel() {
         val e = worlds("2027-01-01T13:00:00Z").event(at("2027-01-01T13:00:00Z"))!!
         fun shows(i: GuideItem) = MatchFinder.matches(e, i)

@@ -203,4 +203,25 @@ export class TimeSlicer {
       }, 0)
     })
   }
+
+  /** `list.filter(test)`, in short turns. */
+  async filter<T>(list: readonly T[], test: (it: T) => boolean): Promise<T[]> {
+    const out: T[] = []
+    for (let i = 0; i < list.length; i++) {
+      // Not at every one: asking the time costs as much as many a test.
+      if (i % 64 === 0 && this.due()) await this.rest()
+      if (test(list[i]!)) out.push(list[i]!)
+    }
+    return out
+  }
+
+  /** `list.map(to)`, in short turns. */
+  async map<T, R>(list: readonly T[], to: (it: T) => R): Promise<R[]> {
+    const out: R[] = []
+    for (let i = 0; i < list.length; i++) {
+      if (i % 64 === 0 && this.due()) await this.rest()
+      out.push(to(list[i]!))
+    }
+    return out
+  }
 }

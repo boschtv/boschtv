@@ -198,6 +198,14 @@ class PlaybackTest {
         assertEquals("Director's commentary with…", extra("Director's commentary with the whole cast and crew"))
     }
 
+    @Test fun originalIsSaidOnce() {
+        // Behind "English (original)" the file's own "Original" tells nothing more; what else it says stays.
+        fun extra(name: String) = nl.boschtv.tv.core.TrackList.extra(name, listOf("English", "en", "eng") + nl.boschtv.tv.core.TrackList.ORIGINAL)
+        for (n in listOf("Original", "English (Original)", "Original Version", "English [Original] audio")) assertEquals(n, null, extra(n))
+        assertEquals("Atmos", extra("Original Atmos"))
+        assertEquals("5.1", extra("Original 5.1"))
+    }
+
     @Test fun knowsALineForTheHardOfHearing() {
         for (l in listOf("[door slams]", "- [MAN] Hello", "(SIGHS) No.", "♪♪", "<i>[music playing]</i>")) assertTrue(l, nl.boschtv.tv.core.TrackList.soundLine(l))
         // Sung lines and an aside are in every kind of subtitles.

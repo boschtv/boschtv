@@ -45,6 +45,26 @@ describe('TournamentTest', () => {
     expect(DartsParser.worlds(2027, '== Schedule ==\nTo be announced.\n== Draw ==', on)).toBe(null)
   })
 
+  it('aSessionThatRunsLate', () => {
+    const hour = 3_600_000
+    const t = worlds('2027-01-01T13:00:00Z')
+    const s = t.sessions[1]!
+    const withState = (b: (typeof s.bouts)[number], state: EventState) => Object.assign(Object.create(Object.getPrototypeOf(b)), b, { state }) as typeof b
+    const withBouts = (bouts: typeof s.bouts) => Object.assign(Object.create(Object.getPrototypeOf(s)), s, { bouts }) as typeof s
+    // Its two matches, one played and one still to come.
+    const half = withBouts([withState(s.bouts[0]!, EventState.DONE), s.bouts[1]!])
+    expect(half.state(s.end + 1)).toBe(EventState.LIVE)
+    expect(half.state(s.end + hour)).toBe(EventState.LIVE)
+    expect(half.state(s.end + 4 * hour)).toBe(EventState.DONE)
+    // Played, or nothing known of it: over at the time planned.
+    expect(withBouts(half.bouts.map((it) => withState(it, EventState.DONE))).state(s.end + 1)).toBe(EventState.DONE)
+    expect(s.state(s.end + 1)).toBe(EventState.DONE)
+    // The evening's matches began: the afternoon is over, whatever the page still says.
+    const late = Object.assign(Object.create(Object.getPrototypeOf(t)), t, { sessions: t.sessions.map((it) => (it.start === s.start ? half : it)) }) as Tournament
+    expect(late.event(s.end + 1)!.start).toBe(s.start)
+    expect(late.event(Math.max(t.sessions[2]!.start, s.end) + 1)!.start).toBe(t.sessions[2]!.start)
+  })
+
   it('dartsOnAChannel', () => {
     const e = worlds('2027-01-01T13:00:00Z').event(at('2027-01-01T13:00:00Z'))!
     const shows = (i: GuideItem) => MatchFinder.matches(e, i)

@@ -185,4 +185,17 @@ describe('MatchFinderTest', () => {
     no(race, item('Formule 1', { subtitle: 'GP van Abu Dhabi: Race', from: '19:30', to: '22:00', day: '2026-12-09' }))
     no(race, item('UEFA Champions League', { subtitle: 'Arsenal - Real Madrid', from: '12:30', to: '15:00', day: '2026-12-06' }))
   })
+
+  it('in turns finds exactly what one go finds, guesses too', async () => {
+    const shows = [
+      item('UEFA Champions League', { subtitle: 'Arsenal - Real Madrid', channel: 'One', key: '1' }),
+      item('Arsenal / Real Madrid', { subtitle: null, channel: 'Two', key: '2', country: 'UK' }),
+      item('UEFA Champions League', { subtitle: null, channel: 'Three', key: '3' }),
+      item('Journaal', { subtitle: null, channel: 'Four', key: '4' }),
+    ]
+    const named = MatchFinder.find(cl, shows, 'nl', [])
+    const whole = new Map([...named, ...MatchFinder.round(cl, shows, named, 'nl', [])])
+    expect(await MatchFinder.inTurns(cl, shows, 'nl', [])).toEqual(whole)
+    expect(whole.size).toBeGreaterThan(0)
+  })
 })

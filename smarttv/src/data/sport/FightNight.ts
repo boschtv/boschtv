@@ -105,6 +105,12 @@ export const FightNight = {
     return no === null || no === t.words[0]
   },
 
+  /** What [nights] looks at, by itself: for a guide too long to go through in one go. */
+  maybe(it: GuideItem, taken: Tournament[], now: number): boolean {
+    return it.stop - it.start >= 60 * 60_000 && it.stop > now - 2 * 3_600_000 && !around.test(Names.fold(it.title)) &&
+      (kindOf(it) ?? SportKind.FIGHTING) === SportKind.FIGHTING && !taken.some((t) => FightNight.shows(t, it.title))
+  },
+
   /**
    * The fight nights of the guide itself, for what no scoreboard has (boxing, kickboxing, wrestling): one night per
    * pair of names or number, with every channel that has it. Two channels at the same time, or a pay-per-view
@@ -112,8 +118,7 @@ export const FightNight = {
    * channel often gives only the two names. [taken]: the UFC nights, which have a tile already.
    */
   nights(guide: GuideItem[], taken: Tournament[], now: number): Tournament[] {
-    const fights = guide.filter((it) => it.stop - it.start >= 60 * 60_000 && it.stop > now - 2 * 3_600_000 && !around.test(Names.fold(it.title)) &&
-      (kindOf(it) ?? SportKind.FIGHTING) === SportKind.FIGHTING && !taken.some((t) => FightNight.shows(t, it.title)))
+    const fights = guide.filter((it) => FightNight.maybe(it, taken, now))
     const grouped = new Map<string, GuideItem[]>()
     fights.forEach((item) => {
       const k = key(item.title)

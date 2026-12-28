@@ -195,9 +195,9 @@ function Sports(p: { follows: Follow[] }): JSX.Element {
 const SPORTS_LINE = 'sports'
 
 /** The sports to choose from, the most watched first. */
-const SPORTS = SportKind.entries.filter((it) => it !== SportKind.OTHER)
+export const SPORTS = SportKind.entries.filter((it) => it !== SportKind.OTHER)
 
-function nameOf(k: SportKind): Parameters<typeof t>[0] {
+export function nameOf(k: SportKind): Parameters<typeof t>[0] {
   switch (k) {
     case SportKind.FOOTBALL: return 'sport_football'
     case SportKind.MOTORSPORT: return 'sport_motorsport'
@@ -214,7 +214,7 @@ function nameOf(k: SportKind): Parameters<typeof t>[0] {
     case SportKind.FIGHTING: return 'sport_fighting'
     case SportKind.WINTER: return 'sport_winter'
     case SportKind.ATHLETICS: return 'sport_athletics'
-    default: return 'live_sport'
+    default: return 'sport_other'
   }
 }
 

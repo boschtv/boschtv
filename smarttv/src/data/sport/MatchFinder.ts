@@ -1,6 +1,7 @@
 import { Country } from '../../core/Country'
 import { BE, BS, Regex, trim } from '../../core/Kt'
 import { distinct, distinctBy, groupBy, sortedBy } from '../../kit/collections'
+import { TimeSlicer } from '../../kit/scope'
 import { substringBefore } from '../../kit/strings'
 import { F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
 import { FightNight } from './FightNight'
@@ -222,11 +223,25 @@ function containsAll(words: Set<string>, parts: string[]): boolean {
  * so "Arsenal FC" is Arsenal), or a word only that club has ("Dortmund" for Borussia Dortmund).
  */
 function named(team: Team, p: Programme, strict: boolean = false): boolean {
-  const names = team.aliases.map((a) => Names.fold(a).split(' ').filter((it) => it.length > 0 && !Names.clubWords.has(it)))
-  if (names.some((it) => it.length > 0 && containsAll(p.words, it))) return true
-  if (strict) return false
-  return [team.name, team.shortName].map((it) => Names.fold(it).split(' ')).reduce((a, b) => a.concat(b), [] as string[])
-    .some((it) => it.length >= 4 && !Names.clubWords.has(it) && !Names.commonWords.has(it) && p.words.has(it))
+  const club = wordsOf(team)
+  if (club.names.some((it) => containsAll(p.words, it))) return true
+  return !strict && club.onlyIts.some((it) => p.words.has(it))
+}
+
+/** Team.names and Team.onlyIts. Kept: every programme of the guide is held against them. */
+const clubs = new WeakMap<Team, { names: string[][]; onlyIts: string[] }>()
+
+function wordsOf(team: Team): { names: string[][]; onlyIts: string[] } {
+  let has = clubs.get(team)
+  if (has === undefined) {
+    has = {
+      names: team.aliases.map((a) => Names.fold(a).split(' ').filter((it) => it.length > 0 && !Names.clubWords.has(it))).filter((it) => it.length > 0),
+      onlyIts: [team.name, team.shortName].map((it) => Names.fold(it).split(' ')).reduce((a, b) => a.concat(b), [] as string[])
+        .filter((it) => it.length >= 4 && !Names.clubWords.has(it) && !Names.commonWords.has(it)),
+    }
+    clubs.set(team, has)
+  }
+  return has
 }
 
 /**
@@ -300,6 +315,67 @@ function maxStart(events: SportEvent[]): number {
   return m
 }
 
+/** The programmes that may show one of [events], by their time. */
+function during(events: SportEvent[]): (it: GuideItem) => boolean {
+  const from = minStart(events) - 30 * MIN
+  const to = maxStart(events) + 20 * MIN
+  return (it) => it.stop > from && it.start <= to
+}
+
+/** A guide that says no more than "Tennis" means the only tournament there is. */
+function onlyOne(events: SportEvent[], e: SportEvent): boolean {
+  return e.tournament?.kind !== SportKind.TENNIS || events.filter((it) => it.tournament?.kind === SportKind.TENNIS).length === 1
+}
+
+/** The channels of the programmes that show [e], in the order to offer them. */
+function channelsOf(e: SportEvent, shown: Programme[], language: string, then: readonly string[]): EventVersion[] {
+  return sortedBy(
+    Array.from(groupBy(shown, (it) => it.item.channelKey).values()).map((on) => {
+      const it = on[0]!
+      // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
+      let start = it.item.start
+      let stop = it.item.stop
+      if (it.item.eventChannel) {
+        start = e.start
+        stop = e.end
+      } else if (e.sport === Sport.TOURNAMENT) {
+        start = Math.min(...on.map((p) => p.item.start))
+        stop = Math.max(...on.map((p) => p.item.stop))
+      }
+      return new EventVersion(it.item.channelKey, it.item.channelName, it.item.country, MatchFinder.languageOf(it.item.country, it.item.channelName), start, stop)
+    }),
+    (it) => order(it.language, language, then),
+  )
+}
+
+/** The football matches no programme names. */
+function unnamed(events: SportEvent[], found: Map<string, EventVersion[]>): SportEvent[] {
+  return events.filter((it) => it.sport === Sport.SOCCER && !found.has(it.id) && it.home !== null && it.away !== null)
+}
+
+/** The channels [e] may be on (see [MatchFinder.round]); empty when there is no more than a show that switches. */
+function guessesOf(e: SportEvent, events: SportEvent[], programmes: Programme[], found: Map<string, EventVersion[]>, language: string, then: readonly string[]): EventVersion[] {
+  const league = Names.fold(e.leagueName).split(' ').filter((it) => it.length > 0)
+  const taken = new Set<string>()
+  events.filter((it) => it.league === e.league && found.has(it.id) && Math.abs(it.start - e.start) < 3 * 60 * MIN)
+    .forEach((it) => (found.get(it.id) ?? []).forEach((v) => taken.add(v.channelKey)))
+  const guesses = sortedBy(
+    distinctBy(
+      programmes.filter((p) =>
+        league.length > 0 && onTime(e, p.item) && minutesOf(p.item) >= 40 && p.aboutTheMatch &&
+        containsAll(p.words, league) && !taken.has(p.item.channelKey),
+      ).map((it) => version(it.item, true)),
+      (it) => it.channelKey,
+    ),
+    (it) => order(it.language, language, then),
+  )
+  // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
+  const switching = programmes.filter((p) => onTime(e, p.item) && switchWords.some((w) => p.has(w)) && !taken.has(p.item.channelKey))
+    .map((it) => version(it.item, true, true))
+  const all = distinctBy(guesses.concat(switching), (it) => it.channelKey)
+  return all.some((it) => !it.switching) ? all : []
+}
+
 /**
  * Finds the channels that show a match or an F1 session, from the guide's titles. Guides write a match
  * in many ways: "UEFA Champions League" with "Arsenal - Real Madrid" below it, "Fudbal - Liga šampiona:
@@ -311,34 +387,36 @@ export const MatchFinder = {
   find(events: SportEvent[], guide: GuideItem[], language: string = 'nl', then: readonly string[] = ['en']): Map<string, EventVersion[]> {
     const out = new Map<string, EventVersion[]>()
     if (events.length === 0) return out
-    const from = minStart(events) - 30 * MIN
-    const to = maxStart(events) + 20 * MIN
-    const near = guide.filter((it) => it.stop > from && it.start <= to).map((it) => new Programme(it))
-    const tennis = events.filter((it) => it.tournament?.kind === SportKind.TENNIS)
+    const near = guide.filter(during(events)).map((it) => new Programme(it))
     events.forEach((e) => {
-      // A guide that says no more than "Tennis" means the only tournament there is.
-      const alone = tennis.length === 1 || e.tournament?.kind !== SportKind.TENNIS
-      const channels = groupBy(near.filter((it) => matchesProgramme(e, it, alone)), (it) => it.item.channelKey)
-      const found = sortedBy(
-        Array.from(channels.values()).map((on) => {
-          const it = on[0]!
-          // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
-          let start = it.item.start
-          let stop = it.item.stop
-          if (it.item.eventChannel) {
-            start = e.start
-            stop = e.end
-          } else if (e.sport === Sport.TOURNAMENT) {
-            start = Math.min(...on.map((p) => p.item.start))
-            stop = Math.max(...on.map((p) => p.item.stop))
-          }
-          return new EventVersion(it.item.channelKey, it.item.channelName, it.item.country, MatchFinder.languageOf(it.item.country, it.item.channelName), start, stop)
-        }),
-        (it) => order(it.language, language, then),
-      )
-      out.set(e.id, found)
+      const alone = onlyOne(events, e)
+      const found = channelsOf(e, near.filter((it) => matchesProgramme(e, it, alone)), language, then)
+      if (found.length > 0) out.set(e.id, found)
     })
-    Array.from(out.keys()).forEach((k) => { if (out.get(k)!.length === 0) out.delete(k) })
+    return out
+  },
+
+  /**
+   * [find], and [round] for the matches it did not find, in short turns. A guide has tens of thousands of
+   * programmes; in one go that held up the remote for seconds on a TV, every minute. Kotlin does it on
+   * Dispatchers.Default.
+   */
+  async inTurns(events: SportEvent[], guide: GuideItem[], language: string, then: readonly string[], slice: TimeSlicer = new TimeSlicer()): Promise<Map<string, EventVersion[]>> {
+    const out = new Map<string, EventVersion[]>()
+    if (events.length === 0) return out
+    const near = await slice.map(await slice.filter(guide, during(events)), (it) => new Programme(it))
+    for (const e of events) {
+      const alone = onlyOne(events, e)
+      const found = channelsOf(e, await slice.filter(near, (it) => matchesProgramme(e, it, alone)), language, then)
+      if (found.length > 0) out.set(e.id, found)
+    }
+    const guesses = new Map<string, EventVersion[]>()
+    for (const e of unnamed(events, out)) {
+      if (slice.due()) await slice.rest()
+      const all = guessesOf(e, events, near, out, language, then)
+      if (all.length > 0) guesses.set(e.id, all)
+    }
+    guesses.forEach((v, id) => out.set(id, v))
     return out
   },
 
@@ -354,29 +432,12 @@ export const MatchFinder = {
    */
   round(events: SportEvent[], guide: GuideItem[], found: Map<string, EventVersion[]>, language: string = 'nl', then: readonly string[] = ['en']): Map<string, EventVersion[]> {
     const out = new Map<string, EventVersion[]>()
-    const open = events.filter((it) => it.sport === Sport.SOCCER && !found.has(it.id) && it.home !== null && it.away !== null)
+    const open = unnamed(events, found)
     if (open.length === 0) return out
     const programmes = guide.map((it) => new Programme(it))
     open.forEach((e) => {
-      const league = Names.fold(e.leagueName).split(' ').filter((it) => it.length > 0)
-      const taken = new Set<string>()
-      events.filter((it) => it.league === e.league && found.has(it.id) && Math.abs(it.start - e.start) < 3 * 60 * MIN)
-        .forEach((it) => (found.get(it.id) ?? []).forEach((v) => taken.add(v.channelKey)))
-      const guesses = sortedBy(
-        distinctBy(
-          programmes.filter((p) =>
-            league.length > 0 && onTime(e, p.item) && minutesOf(p.item) >= 40 && p.aboutTheMatch &&
-            containsAll(p.words, league) && !taken.has(p.item.channelKey),
-          ).map((it) => version(it.item, true)),
-          (it) => it.channelKey,
-        ),
-        (it) => order(it.language, language, then),
-      )
-      // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
-      const switching = programmes.filter((p) => onTime(e, p.item) && switchWords.some((w) => p.has(w)) && !taken.has(p.item.channelKey))
-        .map((it) => version(it.item, true, true))
-      const all = distinctBy(guesses.concat(switching), (it) => it.channelKey)
-      if (all.some((it) => !it.switching)) out.set(e.id, all)
+      const all = guessesOf(e, events, programmes, found, language, then)
+      if (all.length > 0) out.set(e.id, all)
     })
     return out
   },
