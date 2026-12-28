@@ -28,6 +28,8 @@ import { HomeCache } from './data/HomeCache'
 import { Household } from './data/household/Household'
 import { HouseholdApi } from './data/household/HouseholdApi'
 import { nameOf } from './data/household/deviceName'
+import { Room } from './data/household/Room'
+import { serverName } from '../../sync/format/crypto'
 import { DevicesWindows } from './data/household/Windows'
 import { IdbKeyValue, type KeyValue } from './data/KeyValue'
 import { Library } from './data/Library'
@@ -125,6 +127,8 @@ export class AppContainer {
   readonly sleep = new SleepTimer()
   /** The other devices this one shares profiles and history with. Set by [create]. */
   household!: Household
+  /** Which of them plays something now. Set by [create]. */
+  room!: Room
   /** What the app asks about them by itself. */
   devicesWindows!: DevicesWindows
 
@@ -221,6 +225,13 @@ export class AppContainer {
         onSeries: (series) => c.library.watchedElsewhere(series),
       },
     )
+    c.room = new Room(c.household, {
+      login: () => {
+        const s = prefs.source.value
+        return serverName(s.host) + ' ' + s.username.trim()
+      },
+      streams: () => prefs.account.value.maxConnections,
+    })
     c.devicesWindows = new DevicesWindows(c.household, c.scope, () => prefs.source.value, () => prefs.devicesAsked(), () => prefs.saveDevicesAsked())
     return c
   }

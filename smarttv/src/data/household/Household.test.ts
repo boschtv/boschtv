@@ -20,6 +20,7 @@ import type { Prefs } from '../Prefs'
 import type { KnownTitle } from './Homes'
 import { Household, type Login } from './Household'
 import { HouseholdApi } from './HouseholdApi'
+import { Room, type Given } from './Room'
 import { HouseholdSetup } from './Setup'
 import { DevicesWindows } from './Windows'
 
@@ -29,7 +30,7 @@ const there = existsSync(SYNC + '/node_modules')
 const PROVIDER: Login = { host: 'http://tv.example:8080', username: 'floris', password: 'one' }
 const APP = 'app-key-for-tests'
 
-interface Server { raw(name: string, init: RequestInit): Promise<Response>; stop(): Promise<void> }
+interface Server { mf: { ready: Promise<URL> }; raw(name: string, init: RequestInit): Promise<Response>; stop(): Promise<void> }
 let server: Server
 /** What the "internet" does with a call; tests change it. */
 let line: (name: string) => 'up' | 'down' = () => 'up'
@@ -644,6 +645,126 @@ describe.skipIf(!there)('the household', () => {
     expect(calls.filter((it) => it === 'joinState')).toEqual([])
     expect(await a.h.lookForAsking()).toEqual([])
   })
+
+  describe('with one stream', () => {
+    const rooms: Room[] = []
+    afterEach(() => rooms.splice(0).forEach((r) => r.close()))
+
+    async function roomOf(t: Tv, login = 'one', streams = 1, pingMs?: number) {
+      const url = (await server.mf.ready).href.replace(/^http/, 'ws').replace(/\/$/, '')
+      const sockets: WebSocket[] = []
+      const room = new Room(t.h, {
+        login: () => login, streams: () => streams, waitMs: 3_000, giveMs: 600, againMs: [100], pingMs,
+        socket: (a) => {
+          const ws = new WebSocket(a.replace('wss://sync.test', url))
+          sockets.push(ws)
+          return ws
+        },
+      })
+      rooms.push(room)
+      return { room, sockets }
+    }
+    const place: Given = { what: 'm:dune', who: 'someone', at: 1_234_567 }
+
+    it('says who watches, has it stop, and gives the exact place', async () => {
+      const { a, b } = await pair()
+      const [tvRoom, phone] = [(await roomOf(a)).room, (await roomOf(b)).room]
+      const by: string[] = []
+      const seat = tvRoom.enter((name) => { by.push(name); seat.uses('nothing'); return place })
+      seat.uses('watching')
+      const mine = phone.enter(() => null)
+      await until(() => phone.others.value.length === 1, 'hearing of the TV')
+      const others = await phone.inTheWay()
+      expect(others).toMatchObject([{ name: 'Living room', quiet: false }])
+      expect(phone.taken).toBe(true)
+      expect(await phone.take(others)).toEqual(place)
+      expect(by).toEqual(['Bedroom'])
+      expect(await phone.inTheWay()).toEqual([])
+      // And back again.
+      mine.uses('watching')
+      await until(() => tvRoom.others.value.length === 1, 'hearing of the phone')
+      expect(await tvRoom.inTheWay()).toMatchObject([{ name: 'Bedroom' }])
+    })
+
+    it('is not in the way with another subscription or with streams to spare', async () => {
+      const { a, b } = await pair()
+      const seat = (await roomOf(a)).room.enter(() => place)
+      seat.uses('watching')
+      const other = (await roomOf(b, 'two')).room
+      other.enter(() => null)
+      expect(await other.inTheWay()).toEqual([])
+      const spare = (await roomOf(b, 'one', 2)).room
+      spare.enter(() => null)
+      expect(await spare.inTheWay()).toEqual([])
+    })
+
+    it('knows a silent picture from somebody who watches', async () => {
+      const { a, b } = await pair()
+      const seat = (await roomOf(a)).room.enter(() => { seat.uses('nothing'); return null })
+      seat.uses('quietly')
+      const phone = (await roomOf(b)).room
+      phone.enter(() => null)
+      const others = await until2(() => phone.inTheWay())
+      expect(others).toMatchObject([{ quiet: true }])
+      expect(phone.taken).toBe(false)
+      expect(await phone.take(others)).toBeNull()
+      expect(await phone.inTheWay()).toEqual([])
+    })
+
+    it('goes on without a device that does not answer', async () => {
+      const { a, b } = await pair()
+      const tvSide = await roomOf(a)
+      const seat = tvSide.room.enter(() => place)
+      seat.uses('watching')
+      const phone = (await roomOf(b)).room
+      phone.enter(() => null)
+      const others = await until2(() => phone.inTheWay())
+      tvSide.sockets.forEach((ws) => { ws.onmessage = null })
+      expect(await phone.take(others)).toBeNull()
+      expect(await phone.inTheWay()).toEqual([])
+    })
+
+    it('comes back by itself after the connection broke, and is quiet when the server is away', async () => {
+      const { a, b } = await pair()
+      const tvSide = await roomOf(a)
+      const seat = tvSide.room.enter(() => place)
+      seat.uses('watching')
+      const phone = (await roomOf(b)).room
+      phone.enter(() => null)
+      await until2(() => phone.inTheWay())
+      const broken = tvSide.sockets[0]!
+      broken.close()
+      broken.onclose!({} as CloseEvent) // The local server is slow to say so.
+      await until(() => phone.others.value.length === 0, 'the TV gone')
+      await until(() => phone.others.value.length === 1, 'the TV back')
+      const third = (await roomOf(b)).room
+      line = () => 'down'
+      third.enter(() => null)
+      expect(await third.inTheWay()).toEqual([])
+    })
+
+    it('notices a connection that went quiet', async () => {
+      const { a, b } = await pair()
+      const side = await roomOf(a, 'one', 1, 60)
+      side.room.enter(() => null)
+      const seat = (await roomOf(b)).room.enter(() => place)
+      seat.uses('watching')
+      await until(() => side.room.others.value.length === 1, 'hearing of the other')
+      await new Promise((r) => setTimeout(r, 300))
+      expect(side.sockets.length).toBe(1)
+      side.sockets[0]!.send = () => {}
+      await until(() => side.sockets.length === 2 && side.room.others.value.length === 1, 'a new connection')
+    })
+
+    it('connects to nothing without a player', async () => {
+      const { a } = await pair()
+      const before = calls.length
+      const { room, sockets } = await roomOf(a)
+      room.enter(() => null).leave()
+      expect(sockets.length).toBe(0)
+      expect(calls.slice(before).filter((c) => c === 'live').length).toBeLessThanOrEqual(1)
+    })
+  })
 })
 
 describe('a clock that is wrong', () => {
@@ -668,3 +789,12 @@ describe('a clock that is wrong', () => {
     } finally { Date.now = real }
   })
 })
+
+async function until2<T>(get: () => Promise<T[]>): Promise<T[]> {
+  for (let i = 0; i < 100; i++) {
+    const v = await get()
+    if (v.length > 0) return v
+    await new Promise((r) => setTimeout(r, 25))
+  }
+  throw new Error('nobody was heard of')
+}

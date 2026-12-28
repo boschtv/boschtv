@@ -428,6 +428,36 @@ export class Household {
     return code
   }
 
+  // ---- The household's room (Room.ts)
+
+  /** What this device is called on the others. */
+  get name(): string {
+    return this.o.deviceName().slice(0, MAX_DEVICE_NAME)
+  }
+
+  /** The way in, and what this device is called there. Null when there is no other device. */
+  async room(): Promise<{ me: string; address: string } | null> {
+    const me = this.me
+    if (!me) return null
+    const { ticket } = await this.asked(() => this.api.live(me))
+    return ticket === null ? null : { me: idOfDevice(me.device), address: this.api.liveAddress(ticket) }
+  }
+
+  /** [about] says who tells it to whom: the server cannot pass it off as something else. */
+  lockFor(about: string, value: unknown): string {
+    return toBase64(seal(this.lock, utf8(JSON.stringify(value)), about))
+  }
+
+  openFrom(about: string, locked: string): unknown {
+    const data = fromBase64(locked)
+    const plain = data && this.me ? open(this.lock, data, about) : null
+    try {
+      return plain ? JSON.parse(text(plain)) : null
+    } catch {
+      return null
+    }
+  }
+
   // ---- Keeping up
 
   /** The app came on screen, or somebody else is watching now. */
