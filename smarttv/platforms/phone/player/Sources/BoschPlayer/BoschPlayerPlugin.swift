@@ -23,6 +23,52 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     private var players: [Int: Player] = [:]
     /// The opening each player waits with until the download has let go of the provider's connection.
     private var waiting: [Int: Int] = [:]
+    /// The page was asked something while the app is away and has not answered: it sleeps.
+    private var unanswered = false
+    private var wasAway = false
+
+    override public func load() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(wentAway), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// The viewer went to another app. A film goes on in the small window; without one it stops.
+    @objc private func wentAway() {
+        wasAway = true
+        let app = UIApplication.shared
+        var task = UIBackgroundTaskIdentifier.invalid
+        let done = {
+            guard task != .invalid else { return }
+            app.endBackgroundTask(task)
+            task = .invalid
+        }
+        task = app.beginBackgroundTask(expirationHandler: done)
+        // iOS opens the window in the meantime.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            if let self, app.applicationState == .background, !self.players.values.contains(where: { $0.inWindow }) {
+                self.players.values.forEach { $0.leave() }
+            }
+            done()
+        }
+    }
+
+    /// Back in the app the film is back in its place. Not after Control Center only: the window can be open in the app.
+    @objc private func cameBack() {
+        guard wasAway else { return }
+        wasAway = false
+        unanswered = false
+        players.values.filter { $0.inWindow }.forEach { $0.window(open: false) }
+    }
+
+    /// A sleeping page would get hours of ticks at once when it wakes: the next one waits for its answer.
+    private func awake() -> Bool {
+        guard UIApplication.shared.applicationState == .background else { return true }
+        guard !unanswered else { return false }
+        unanswered = true
+        webView?.evaluateJavaScript("1") { [weak self] _, _ in self?.unanswered = false }
+        return true
+    }
 
     /// A page that loads (again) starts without players: those of the page before it are gone.
     @objc func reset(_ call: CAPPluginCall) {
@@ -163,16 +209,17 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             let live = call.getBool("live") ?? false
             let userAgent = call.getString("userAgent") ?? ""
             // Kept on the phone: from there, with or without internet.
+            let smallWindow = call.getBool("smallWindow") ?? false
             if let key = call.getString("file"), let here = Downloads.shared.whole(key) {
                 waiting[id] = nil
                 Downloads.shared.streamed(id)
-                return player.open(url: here, gen: gen, startMs: value, live: false, userAgent: userAgent)
+                return player.open(url: here, gen: gen, startMs: value, live: false, smallWindow: smallWindow, userAgent: userAgent)
             }
             waiting[id] = gen
             Downloads.shared.streaming(id) { [weak self, weak player] in
                 guard let self, self.waiting[id] == gen else { return }
                 self.waiting[id] = nil
-                player?.open(url: url, gen: gen, startMs: value, live: live, userAgent: userAgent)
+                player?.open(url: url, gen: gen, startMs: value, live: live, smallWindow: smallWindow, userAgent: userAgent)
             }
         case "play": player.play()
         case "pause": player.pause()
@@ -183,9 +230,10 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         case "seek": player.seek(value)
         case "rate": player.rate(Float(value))
         case "volume": player.volume(value)
-        case "audio": player.audio(Int32(value))
-        case "text": player.text(Int32(value))
+        case "audio": player.audio(Int(value))
+        case "text": player.text(Int(value))
         case "video": player.video(value > 0)
+        case "pip": player.window(open: value > 0)
         case "place":
             func n(_ key: String) -> CGFloat { CGFloat(call.getDouble(key) ?? 0) }
             player.place(
@@ -196,7 +244,10 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func make(_ id: Int) -> Player {
-        let player = Player(id: id) { [weak self] event, data in self?.notifyListeners(event, data: data) }
+        let player = Player(id: id, awake: { [weak self] in self?.awake() ?? false }) { [weak self] event, data in
+            if event == "left" { Downloads.shared.streamed(id) }
+            self?.notifyListeners(event, data: data)
+        }
         players[id] = player
         // Under the page, which is see-through where a film is (App's BridgeViewController).
         webView?.insertSubview(player.box, at: 0)

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { activities, ActivityHost, type Activity } from '../kit/activity'
+import { MutableStateFlow } from '../kit/flow'
 import { useFlow } from '../kit/hooks'
 import { fitStage } from '../kit/stage'
 import { ClipActivity } from '../player/ClipActivity'
@@ -8,6 +9,7 @@ import { PictureSize } from '../player/LiveSession'
 import { clock, Playback } from '../player/Playback'
 import { PlayerActivity, type TrackOption } from '../player/PlayerActivity'
 import { platform } from '../platform'
+import type { Engine, SmallWindow } from '../player/engine/Engine'
 import { FILM_MOVES } from '../player/engine/NativeEngine'
 import { useContainer } from '../ui/Components'
 import { t, type StringKey } from '../ui/Texts'
@@ -313,6 +315,19 @@ function SizeButton(p: { big: boolean; setBig: (big: boolean) => void }): JSX.El
   )
 }
 
+const NO_WINDOW = new MutableStateFlow<SmallWindow>('no')
+
+/** The film in a small window, which stays over the app's other screens and other apps; again: back in its place. */
+function WindowButton(p: { engine: Engine; big: boolean }): JSX.Element | null {
+  const is = useFlow(p.engine.smallWindow ?? NO_WINDOW)
+  if (is === 'no') return null
+  return (
+    <button className={css.corner} onClick={() => p.engine.showSmallWindow?.(is !== 'on')} aria-label={t('small_window')} aria-pressed={is === 'on'} data-testid="phone-window">
+      <PhoneIcon name="smallWindow" size={p.big ? 28 : 24} />
+    </button>
+  )
+}
+
 /** A double tap at a side of the picture skips ([skip]); the side says how far, adding up while the taps go on. */
 function SkipTaps(p: { seconds: number; big: boolean; skip: (forward: boolean) => void }): JSX.Element | null {
   const skip = useRef(p.skip)
@@ -431,6 +446,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
                 <Icon sym="Settings" size={24} />
               </button>
             )}
+            <WindowButton engine={touch.engine()} big={big} />
             {big ? <SizeButton big={big} setBig={setBig} /> : null}
           </>
         }
@@ -583,6 +599,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
                 <Icon sym="Settings" size={24} />
               </button>
             )}
+            <WindowButton engine={session.player} big={big} />
             {big ? <SizeButton big={big} setBig={setBig} /> : null}
           </>
         }
