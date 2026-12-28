@@ -258,7 +258,8 @@ internal fun rememberDevicesWindow(quiet: Boolean, fresh: Boolean): DevicesWindo
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { c.household.watchAsking(near = false) } }
     // Once it is open it stays, whatever step it is at.
     val same = open.let { o -> o != null && ((o as? DevicesWindow.Join)?.who?.join == (window as? DevicesWindow.Join)?.who?.join) && window != null }
-    val may = quiet && (fresh || (window as? DevicesWindow.Setup)?.setup?.view?.value.let { it != SetupView.First && it != SetupView.Used })
+    val view = (window as? DevicesWindow.Setup)?.setup?.let { key(it) { it.view.collectAsState().value } }
+    val may = quiet && (fresh || (view != SetupView.First && view != SetupView.Used))
     LaunchedEffect(window, may) { open = if (same || may) window else null }
     return open.takeIf { window != null }
 }
