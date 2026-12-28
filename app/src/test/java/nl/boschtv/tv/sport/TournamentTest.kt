@@ -121,6 +121,10 @@ class TournamentTest {
         // Two programmes on one channel are one version, from the first to the last.
         val v = MatchFinder.find(listOf(e), listOf(item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T14:00:00Z"), item("WK Darts", "2027-01-01T14:00:00Z", "2027-01-01T16:00:00Z")))[e.id]!!.single()
         assertEquals(at("2027-01-01T12:30:00Z") to at("2027-01-01T16:00:00Z"), v.start to v.stop)
+        // A row of event channels with the same programme is no choice.
+        fun on(vararg names: String) = MatchFinder.find(listOf(e), names.map { item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T16:30:00Z").copy(channelKey = it, channelName = it) })[e.id]!!.map { it.channelName }
+        assertEquals(listOf("Viaplay TV+", "Sky Sports Darts"), on("SKY SPORTS+ EVENT 1", "Viaplay TV+", "SKY SPORTS+ EVENT 2", "Sky Sports Darts"))
+        assertEquals(listOf("SKY SPORTS+ EVENT 1"), on("SKY SPORTS+ EVENT 1", "SKY SPORTS+ EVENT 2"))
     }
 
     @Test fun tennis() {

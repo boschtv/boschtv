@@ -116,6 +116,10 @@ describe('TournamentTest', () => {
     // Two programmes on one channel are one version, from the first to the last.
     const versions = MatchFinder.find([e], [item('WK Darts', '2027-01-01T12:30:00Z', '2027-01-01T14:00:00Z'), item('WK Darts', '2027-01-01T14:00:00Z', '2027-01-01T16:00:00Z')]).get(e.id)!
     expect(versions.map((v) => [v.start, v.stop])).toEqual([[at('2027-01-01T12:30:00Z'), at('2027-01-01T16:00:00Z')]])
+    // A row of event channels with the same programme is no choice.
+    const on = (...names: string[]) => MatchFinder.find([e], names.map((n) => new GuideItem(n, n, null, at('2027-01-01T12:30:00Z'), at('2027-01-01T16:30:00Z'), 'WK Darts', null, null, null))).get(e.id)!.map((it) => it.channelName)
+    expect(on('SKY SPORTS+ EVENT 1', 'Viaplay TV+', 'SKY SPORTS+ EVENT 2', 'Sky Sports Darts')).toEqual(['Viaplay TV+', 'Sky Sports Darts'])
+    expect(on('SKY SPORTS+ EVENT 1', 'SKY SPORTS+ EVENT 2')).toEqual(['SKY SPORTS+ EVENT 1'])
   })
 
   it('tennis', () => {

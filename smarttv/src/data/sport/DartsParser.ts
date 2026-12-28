@@ -70,7 +70,7 @@ function side(cell: string | undefined, sets: number | null, legs: number[], win
 /** What the bracket says of a player in one match. */
 interface Drawn { readonly sets: number | null; readonly average: number | null }
 
-const pairKey = (a: string, b: string): string => [a, b].sort().join('/')
+const pairKey = (a: string, b: string): string => (a < b ? a + '/' + b : b + '/' + a)
 
 /** The section that [start] is the heading of; null when there is none. */
 function section(text: string, start: Regex): string | null {
