@@ -25,7 +25,7 @@ data class ProfileEntity(
     val name: String,
     val avatar: String,
     val color: Int,
-    val createdAt: Long = System.currentTimeMillis(),
+    val createdAt: Long = nl.boschtv.tv.data.Clock.now(),
     /** A child's profile: Home, Films, Series and Genres only show titles from children's categories. */
     @androidx.room.ColumnInfo(defaultValue = "0") val kids: Boolean = false,
     /** Who this is on every TV of the household; [id] only counts on this one. Never changes. */
@@ -164,6 +164,8 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun noteRemoved(e: RemovedEntity)
     @Query("DELETE FROM removed WHERE profileId = :profile AND kind = :kind AND what = :what") suspend fun forgetRemoved(profile: Long, kind: String, what: String)
     @Query("SELECT * FROM removed WHERE profileId = :profile") suspend fun removed(profile: Long): List<RemovedEntity>
+    @Query("SELECT at FROM removed WHERE profileId = :profile AND kind = :kind AND what = :what") suspend fun removedAt(profile: Long, kind: String, what: String): Long?
+    @Query("SELECT addedAt FROM my_list WHERE profileId = :profile AND titleKey = :key") suspend fun addedAt(profile: Long, key: String): Long?
     @Query("DELETE FROM removed WHERE profileId = :profile") suspend fun clearRemoved(profile: Long)
 }
 
@@ -197,6 +199,7 @@ abstract class UserDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun profiles(): ProfileDao
     abstract fun live(): LiveUserDao
+    abstract fun household(): HouseholdDao
 
     companion object {
         const val NAME = "user.db"

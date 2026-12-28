@@ -14,6 +14,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
+import nl.boschtv.tv.data.household.Did
+import nl.boschtv.tv.data.household.TitleAt
 import nl.boschtv.tv.data.db.ChannelDao
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ContentIds
@@ -92,6 +94,10 @@ class Taste(
 class Library(private val user: UserDatabase, private val channels: ChannelDao, private val catalog: Catalog, private val profiles: Profiles) {
     private val dao get() = user.library()
     val version = MutableStateFlow(0)
+
+    /** Told what somebody did here, to pass it on to the household's other devices. */
+    var did: (Did) -> Unit = {}
+
     /** Progress is read and then written: one at a time, or a late save would undo the checkmark of the one before it. */
     private val writing = Mutex()
 
@@ -137,13 +143,18 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val seen = before?.finished == true
         val rewatch = before?.rewatching == true
         if (seen && !rewatch && !atEnd && glimpsed(p.positionMs, dur)) return@write
-        val now = System.currentTimeMillis()
+        val now = Clock.after(before?.changedAt)
         dao.saveProgress(p.copy(durationMs = dur, finished = seen || atEnd, updatedAt = now, changedAt = now))
         if (atEnd && episode != null) queueNext(p.profileId, episode, rewatch)
         changed()
+        val wasAtEnd = before != null && atEnd(before.positionMs, before.durationMs)
+        did(if (atEnd && !wasAtEnd) Did.FINISHED else Did.PROGRESS)
     }
 
-    private suspend fun write(block: suspend () -> Unit) = withContext(Dispatchers.IO) { writing.withLock { block() } }
+    private suspend fun <T> write(block: suspend () -> T): T = withContext(Dispatchers.IO) { writing.withLock { block() } }
+
+    /** Nothing here changes while [block] runs: somebody else reads and writes the same tables (household/Tables.kt). */
+    suspend fun alone(block: suspend () -> Unit) = write(block)
 
     /**
      * Finishing an episode puts the next one in "Continue watching": from the start, or where it was left
@@ -155,7 +166,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val before = dao.progress(profile, ContentIds.of(next))
         if (before?.finished == true && !rewatch) return
         val row = before?.let { if (it.finished && !it.rewatching) it.copy(positionMs = 0) else it }
-        val now = System.currentTimeMillis()
+        val now = Clock.after(row?.changedAt)
         dao.saveProgress((row ?: episodeRow(profile, next, 0, next.durationSecs * 1000)).copy(
             updatedAt = now, changedAt = if (row == null || row.changedAt == ProgressEntity.SUGGESTED) ProgressEntity.SUGGESTED else now,
         ))
@@ -170,7 +181,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         val rows = dao.progressOf(profile, e.titleKey)
         val before = rows.firstOrNull { it.contentId == ContentIds.of(e) }
         if (before?.finished == true) return@write
-        val now = System.currentTimeMillis()
+        val now = Clock.after(before?.changedAt)
         val later = rows.filter { it.at > episodeAt(e.season, e.number) && (it.finished || it.positionMs > 0) }
         val dur = before?.durationMs?.takeIf { it > 0 } ?: (e.durationSecs * 1000)
         dao.saveProgress((before ?: episodeRow(profile, e, 0, 0)).copy(
@@ -179,14 +190,16 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         ))
         if (later.isEmpty()) queueNext(profile, e)
         changed()
+        did(Did.OTHER)
     }
 
     /** Takes the checkmark off: the episode is to be watched again, from its start. */
     suspend fun markNotWatched(e: EpisodeEntity) = write {
         val before = dao.progress(pid(), ContentIds.of(e)) ?: return@write
         if (!before.finished) return@write
-        dao.saveProgress(before.copy(positionMs = 0, finished = false, changedAt = System.currentTimeMillis()))
+        dao.saveProgress(before.copy(positionMs = 0, finished = false, changedAt = Clock.after(before.changedAt)))
         changed()
+        did(Did.OTHER)
     }
 
     /**
@@ -215,10 +228,33 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         if (added) changed()
     }
 
-    private suspend fun refreshNextUp(profile: Long): Boolean {
-        val bySeries = dao.recentProgress(profile, 400).filter { it.isEpisode }.groupBy { it.titleKey }
+    /**
+     * Another device saved progress in these series: what comes next is put ready as if it was watched here, and
+     * the episodes get the names they have in this catalog.
+     */
+    suspend fun watchedElsewhere(series: Set<TitleAt>) = withContext(Dispatchers.IO) {
         var added = false
-        for (key in bySeries.keys.take(40)) {
+        for ((profile, key) in series) {
+            catalog.detail(key, maxAgeMs = 3600_000L) ?: continue
+            val eps = catalog.episodes(key)
+            write {
+                for (p in dao.progressOf(profile, key)) {
+                    if (p.label != null || !p.isEpisode) continue
+                    val e = eps.firstOrNull { it.season == p.season && it.number == p.number } ?: continue
+                    // It stays where it was, and nobody has to hear about it.
+                    dao.saveProgress(p.copy(label = Texts.get(R.string.episode_line, e.season, e.number, e.name), image = p.image ?: e.image))
+                    added = true
+                }
+            }
+            added = refreshNextUp(profile, listOf(key)) || added
+        }
+        if (added) changed()
+    }
+
+    /** [only]: just these series, as a next episode and not as a new one. */
+    private suspend fun refreshNextUp(profile: Long, only: List<String>? = null): Boolean {
+        var added = false
+        for (key in only ?: dao.recentProgress(profile, 400).filter { it.isEpisode }.map { it.titleKey }.distinct().take(40)) {
             val rows = dao.progressOf(profile, key)
             val last = furthestSeen(rows) ?: continue
             if (rows.any { !it.finished && it.at > last.at }) continue
@@ -228,8 +264,10 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             write {
                 if (dao.progress(profile, ContentIds.of(next)) != null) return@write
                 dao.saveProgress(episodeRow(profile, next, 0, next.durationSecs * 1000).copy(
-                    label = if (next.season > (last.season ?: 0)) nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_season_n, next.season)
-                        else nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.new_episode, next.season, next.number), updatedAt = System.currentTimeMillis(),
+                    label = if (only != null) Texts.get(R.string.episode_line, next.season, next.number, next.name)
+                        else if (next.season > (last.season ?: 0)) Texts.get(R.string.new_season_n, next.season)
+                        else Texts.get(R.string.new_episode, next.season, next.number),
+                    updatedAt = if (only != null) last.updatedAt else Clock.now(),
                     changedAt = ProgressEntity.SUGGESTED,
                 ))
                 added = true
@@ -306,8 +344,9 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
      * Out of "Continue watching" only: what was watched stays watched, and the place in the episode or film
      * is kept for when it is played again from its page.
      */
-    suspend fun removeFromContinue(titleKey: String) = withContext(Dispatchers.IO) {
-        dao.hide(HiddenEntity(pid(), titleKey, System.currentTimeMillis())); changed()
+    suspend fun removeFromContinue(titleKey: String) = write {
+        dao.hide(HiddenEntity(pid(), titleKey, Clock.now())); changed()
+        did(Did.OTHER)
     }
 
     /** The titles taken out of "Continue watching" and not watched since. */
@@ -318,29 +357,32 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
 
     /** Leaves out the titles taken out of "Continue watching", unless watched (or given a new episode) since. */
     private suspend fun shown(rows: List<ProgressEntity>): List<ProgressEntity> =
-        freshInContinue(shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at }), System.currentTimeMillis())
+        freshInContinue(shownInContinue(rows, dao.hidden(pid()).associate { it.titleKey to it.at }), Clock.now())
+
     suspend fun clearHistory() = write {
         val profile = pid()
         noteRemoved(profile, RemovedEntity.HISTORY)
         dao.clearAllProgress(profile); dao.clearHidden(profile); changed()
+        did(Did.OTHER)
     }
 
-    /** Remembers that something was taken away (see [RemovedEntity]). */
-    private suspend fun noteRemoved(profile: Long, kind: String, what: String = "") =
-        dao.noteRemoved(RemovedEntity(profile, kind, what, System.currentTimeMillis()))
+    /** Remembers that something was taken away (see [RemovedEntity]), which was put there at [before]. */
+    private suspend fun noteRemoved(profile: Long, kind: String, what: String = "", before: Long? = null) =
+        dao.noteRemoved(RemovedEntity(profile, kind, what, Clock.after(before)))
 
     suspend fun inList(key: String) = withContext(Dispatchers.IO) { dao.inList(pid(), key) }
-    suspend fun toggleList(key: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun toggleList(key: String): Boolean = write {
         val profile = pid()
         val now = !dao.inList(profile, key)
         if (now) {
-            dao.addToList(MyListEntity(profile, key, System.currentTimeMillis()))
+            dao.addToList(MyListEntity(profile, key, Clock.after(dao.removedAt(profile, RemovedEntity.LIST, key))))
             dao.forgetRemoved(profile, RemovedEntity.LIST, key)
         } else {
-            noteRemoved(profile, RemovedEntity.LIST, key)
+            noteRemoved(profile, RemovedEntity.LIST, key, dao.addedAt(profile, key))
             dao.removeFromList(profile, key)
         }
-        changed(); now
+        changed(); did(Did.OTHER)
+        now
     }
     suspend fun myList(): List<Card> = withContext(Dispatchers.IO) {
         val keys = dao.myList(pid())
@@ -349,16 +391,18 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
     }
 
     suspend fun rating(key: String): Boolean? = withContext(Dispatchers.IO) { dao.rating(pid(), key)?.liked }
-    suspend fun rate(key: String, liked: Boolean?) = withContext(Dispatchers.IO) {
+    suspend fun rate(key: String, liked: Boolean?) = write {
         val profile = pid()
+        val before = dao.rating(profile, key)?.at
         if (liked == null) {
-            noteRemoved(profile, RemovedEntity.RATING, key)
+            noteRemoved(profile, RemovedEntity.RATING, key, before)
             dao.unrate(profile, key)
         } else {
-            dao.rate(RatingEntity(profile, key, liked, System.currentTimeMillis()))
+            dao.rate(RatingEntity(profile, key, liked, Clock.after(before ?: dao.removedAt(profile, RemovedEntity.RATING, key))))
             dao.forgetRemoved(profile, RemovedEntity.RATING, key)
         }
         changed()
+        did(Did.OTHER)
     }
 
     /* ---------- favourite channels ---------- */
@@ -380,7 +424,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
      * Stars or unstars a channel with all its copies: whichever copy a favourite was made on (the HD one
      * before channels were shown once), it goes. A new star is kept by the name of [copies]' first.
      */
-    suspend fun toggleFavorite(copies: List<ChannelEntity>) = withContext(Dispatchers.IO) {
+    suspend fun toggleFavorite(copies: List<ChannelEntity>) = write {
         val profile = pid()
         val ids = copies.mapTo(HashSet()) { it.id }
         val starred = found(dao.favorites(profile)).filter { (_, list) -> list.any { it.id in ids } }.keys
@@ -388,23 +432,25 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         else copies.firstOrNull { it.search.isNotBlank() }?.let { ch ->
             star(profile, ch)
         }
+        did(Did.OTHER)
     }
 
     private suspend fun star(profile: Long, ch: ChannelEntity) {
-        dao.addFavorite(FavoriteEntity(profile, ch.search, ch.epgId?.takeIf { it.isNotBlank() }, System.currentTimeMillis()))
+        dao.addFavorite(FavoriteEntity(profile, ch.search, ch.epgId?.takeIf { it.isNotBlank() }, Clock.after(dao.removedAt(profile, RemovedEntity.FAVORITE, ch.search))))
         dao.forgetRemoved(profile, RemovedEntity.FAVORITE, ch.search)
     }
 
     private suspend fun unstar(profile: Long, f: FavoriteEntity) {
-        noteRemoved(profile, RemovedEntity.FAVORITE, f.channel)
+        noteRemoved(profile, RemovedEntity.FAVORITE, f.channel, f.addedAt)
         dao.removeFavorite(profile, f.channel)
     }
 
-    suspend fun toggleFavorite(ch: ChannelEntity) = withContext(Dispatchers.IO) {
+    suspend fun toggleFavorite(ch: ChannelEntity) = write {
         val profile = pid()
         val starred = found(dao.favorites(profile)).entries.firstOrNull { (_, list) -> list.any { it.id == ch.id } }?.key
         if (starred != null) unstar(profile, starred)
         else if (ch.search.isNotBlank()) star(profile, ch)
+        did(Did.OTHER)
     }
 
     /** Titles never to suggest: anything this profile started or finished, and every thumbs down. */

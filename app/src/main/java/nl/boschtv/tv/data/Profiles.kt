@@ -22,6 +22,9 @@ import nl.boschtv.tv.ui.Texts
 class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: CoroutineScope) {
     private val dao get() = db.profiles()
 
+    /** Told that a profile was made, changed or removed here, to pass it on to the household's other devices. */
+    var did: () -> Unit = {}
+
     /** Every profile in the order they were made; null until the database has answered. */
     val all: StateFlow<List<ProfileEntity>?> = dao.observe().stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -45,8 +48,8 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
 
     /** Saves [p] (a new one when its id is 0) and returns its id. */
     suspend fun save(p: ProfileEntity): Long = withContext(Dispatchers.IO) {
-        val clean = p.copy(name = p.name.trim().take(MAX_NAME), changedAt = System.currentTimeMillis())
-        if (clean.id == 0L) dao.insert(clean) else { dao.update(clean); clean.id }
+        val clean = p.copy(name = p.name.trim().take(MAX_NAME), changedAt = Clock.after(p.changedAt))
+        (if (clean.id == 0L) dao.insert(clean) else { dao.update(clean); clean.id }).also { did() }
     }
 
     /** Removes a profile and everything it watched, saved and rated. The last profile cannot go. */
@@ -54,11 +57,12 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
         if (dao.count() <= 1) return@withContext
         db.withTransaction {
             val lib = db.library()
-            dao.syncId(id)?.let { lib.noteRemoved(RemovedEntity(0, RemovedEntity.PROFILE, it, System.currentTimeMillis())) }
+            dao.syncId(id)?.let { lib.noteRemoved(RemovedEntity(0, RemovedEntity.PROFILE, it, Clock.now())) }
             lib.clearRemoved(id)
             lib.clearAllProgress(id); lib.clearHidden(id); lib.clearList(id); lib.clearRatings(id); lib.clearFavorites(id)
             dao.delete(id)
         }
+        did()
     }
 
     companion object {
