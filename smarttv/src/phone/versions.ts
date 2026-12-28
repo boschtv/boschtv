@@ -4,6 +4,7 @@ import type { FileInfo } from '../core/FileInfo'
 import { defaultLocale } from '../core/Language'
 import { SubtitleCheck } from '../core/SubtitleCheck'
 import { SubtitlePick } from '../core/SubtitlePick'
+import type { Version } from '../data/Catalog'
 import { FileInfos } from '../data/FileInfos'
 import { DownloadResult, SubtitleWanted } from '../data/OnlineSubtitles'
 import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Entities'
@@ -13,6 +14,7 @@ import { platform } from '../platform'
 import { downloads, type DownloadInfo, type DownloadSubs } from '../platform/downloads'
 import { Playback } from '../player/Playback'
 import { copiesOf, languageName } from '../player/PlayerActivity'
+import { format, Texts } from '../ui/Texts'
 
 /** What the start of a file tells: how large all of it is, and what is in it. */
 interface Peek {
@@ -25,20 +27,49 @@ interface Peek {
 }
 
 /** One of the files of a film or episode, to choose from. */
-export interface FileChoice extends Peek {
+export interface FileChoice extends Peek, Weight {
   /** Its place in Catalog.allVersions. */
   readonly at: number
   /** A film's stream or a series' listing. */
   readonly id: number
   readonly address: string
   readonly file: FileInfo | null
-  /** [bytes] is worked out from its weight and length, not told by the provider. */
-  readonly about: boolean
   readonly read: boolean
 }
 
 const FIRST = 256 * 1024
 const peeked = new Map<string, Peek>()
+
+/** How large a file is, in bytes (0: not known). [about]: worked out from its bitrate and length, not told by the provider. */
+export interface Weight {
+  readonly bytes: number
+  readonly about: boolean
+}
+
+/** What is known of the size of the file at [address] without asking for it: that would take the provider's connection. */
+export function weigh(address: string | null, file: FileInfo | null, secs: number): Weight {
+  const had = address === null ? undefined : peeked.get(address)
+  if (had !== undefined && had.bytes > 0) return { bytes: had.bytes, about: false }
+  // [FileInfo.rate] leaves out what cannot be a film's bitrate.
+  return { bytes: file !== null && file.rate !== null && secs > 0 ? file.kbps * 125 * secs : 0, about: true }
+}
+
+export const size = (bytes: number): string =>
+  bytes >= 1e9 ? format(Texts.language, '%.1f GB', [bytes / 1e9]) : Math.round(bytes / 1e6) + ' MB'
+
+/** "4.2 GB", "± 4.2 GB" when worked out, null when not known. */
+export const weightLine = (w: Weight): string | null => (w.bytes === 0 ? null : (w.about ? '± ' : '') + size(w.bytes))
+
+/** The file Play starts for film [x], as the player picks it: the one watched last, else the one it starts on. */
+export function filmFile(c: AppContainer, x: TitleEntity, savedStream: number | null): Version {
+  const all = c.catalog.allVersions(x)
+  const id = all.some((it) => it.streamId === savedStream) ? savedStream : Playback.startVersion(c.catalog, x)
+  return all.find((it) => it.streamId === id) ?? all[0]!
+}
+
+/** How large file [v] of film [x] is. */
+export const filmWeight = (c: AppContainer, x: TitleEntity, v: Version, secs: number): Weight =>
+  weigh(c.prefs.source.value.movie(v.streamId, v.container), c.catalog.files.get(FileInfos.film(v.streamId)).info, secs)
 
 /** Asks for the first piece of a file, and no more of it: the provider's connection is free again right after. */
 async function peek(address: string, ends?: AbortSignal): Promise<Peek | null> {
@@ -101,11 +132,9 @@ export async function fileChoices(c: AppContainer, x: TitleEntity, e: EpisodeEnt
     const had = peeked.get(address)
     const texts = Array.from(Playback.seenText(key))
     const sounds = Array.from(Playback.seenText('a:' + key))
-    const told = had !== undefined && had.bytes > 0
     return {
       at, id, address, file,
-      bytes: told ? had.bytes : file !== null && file.kbps > 0 ? file.kbps * 125 * secs : 0,
-      about: !told,
+      ...weigh(address, file, secs),
       sounds: had?.sounds ?? (sounds.length > 0 ? sounds : null),
       texts: had?.texts ?? (texts.length > 0 ? texts : null),
       fps: had?.fps ?? null,

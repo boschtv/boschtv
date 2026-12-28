@@ -269,6 +269,14 @@ describe('detail', () => {
     expect(asked).toHaveLength(3)
   })
 
+  it('can ask what a film\'s only file is', async () => {
+    const { catalog, asked } = await setup({ get_vod_info: () => ({ info: { bitrate: 4500 } }) })
+    expect(await catalog.askFile(8)).toBe(true)
+    expect(asked).toEqual(['get_vod_info:8'])
+    const known = catalog.files.get(FileInfos.film(8))
+    expect([known.asked, known.info?.kbps]).toEqual([true, 4500])
+  })
+
   it('leaves a provider that refuses alone, and asks again another time', async () => {
     const { catalog, asked, db } = await setup({})
     await db.catalog().upsertTitles([core('m:t1', { sourceId: 5, alts: '6;mkv;4K' })])

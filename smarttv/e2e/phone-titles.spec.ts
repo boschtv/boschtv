@@ -213,4 +213,60 @@ test.describe('phone titles', () => {
     expect(one!.key).not.toContain('9001')
     expect((JSON.parse(one!.info) as { same: string[] }).same).toHaveLength(2)
   })
+
+  for (const several of [false, true]) {
+    test(several ? 'each version says how large it is, on the page and in the player' : 'a film with one version says how large it is before it plays', async ({ page }) => {
+      await page.route(/get_vod_streams/, async (route) => {
+        const answer = await route.fetch()
+        const list = (await answer.json()) as Array<Record<string, unknown>>
+        const film = list.find((x) => String(x.name).indexOf('Sintel') === 0)!
+        await route.fulfill({ response: answer, json: several ? list.concat([{ ...film, name: 'Sintel 4K', stream_id: 9001 }]) : list })
+      })
+      // Sintel is 888 seconds long.
+      await page.route(/get_vod_info/, async (route) => {
+        const sharp = decodeURIComponent(route.request().url()).indexOf('9001') > 0
+        await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { info: { duration_secs: 888, bitrate: sharp ? 20000 : 5000 } } })
+      })
+      const opened: string[] = []
+      page.on('request', (r) => {
+        if (/\/movie\/demo\//.test(decodeURIComponent(r.url()))) opened.push(r.url())
+      })
+      await logIn(page)
+      await page.getByRole('button', { name: 'Search' }).tap()
+      await page.locator('[data-tab="search"] input').fill('sintel')
+      await page.locator('[data-tab="search"]').getByRole('button', { name: 'Sintel' }).first().tap()
+      const detail = page.locator('[data-page="detail"]')
+      await expect(detail.getByTestId('detail-meta')).toContainText('± 555 MB')
+      await page.waitForTimeout(700)
+      await page.screenshot({ path: SHOTS + (several ? 'size-several.png' : 'size-one.png') })
+      if (several) {
+        await detail.getByRole('button', { name: 'Version', exact: true }).tap()
+        await expect(page.getByRole('dialog')).toContainText('± 2.2 GB')
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: SHOTS + 'size-page-list.png' })
+        await page.goBack()
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      }
+      // The file itself was not touched for it: that would take the provider's one connection.
+      expect(opened).toEqual([])
+      if (!several) return
+      await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+      const video = page.locator('.phone-player video')
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.5)
+      // The controls go by themselves; then a tap on the film brings them.
+      const controls = page.getByTestId('phone-controls')
+      await expect(controls).not.toHaveClass(/shown/, { timeout: 15_000 })
+      const box = (await page.locator('.phone-player-box').boundingBox())!
+      await page.touchscreen.tap(box.x + 24, box.y + box.height / 2)
+      await expect(controls).toHaveClass(/shown/)
+      await page.getByTestId('phone-options').tap()
+      await page.getByTestId('menu-versions').tap()
+      const lines = page.getByTestId('option-version')
+      await expect(lines).toHaveCount(2)
+      await expect(lines.nth(0)).toContainText(/± 5\d\d MB/)
+      await expect(lines.nth(1)).toContainText('± 2.2 GB')
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: SHOTS + 'size-player.png' })
+    })
+  }
 })

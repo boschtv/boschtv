@@ -456,22 +456,26 @@ export class Catalog {
   async askFiles(t: TitleEntity, go: () => boolean = () => true, onEach: () => void = () => undefined): Promise<void> {
     if (!this.filesMissing(t)) return
     await this.asking.withLock(async () => {
-      const src = await this.prefs.sourceNow()
       for (const v of this.allVersions(t)) {
-        const key = FileInfos.film(v.streamId)
-        if (this.files.get(key).asked) continue
+        if (this.files.get(FileInfos.film(v.streamId)).asked) continue
         if (!go()) return
-        let said: JsonObj | null
-        try {
-          said = await this.client.obj(src, 'get_vod_info', [['vod_id', String(v.streamId)]])
-        } catch (e) {
-          if (e instanceof Cancelled) throw e
-          return
-        }
-        this.files.change(key, (it) => it.told(FileInfo.of(said?.obj('info') ?? null)))
+        if (!(await this.askFile(v.streamId))) return
         onEach()
       }
     })
+  }
+
+  /** Has the provider say what film file [id] is, also when it is the film's only one. False: it did not answer. */
+  async askFile(id: number): Promise<boolean> {
+    let said: JsonObj | null
+    try {
+      said = await this.client.obj(await this.prefs.sourceNow(), 'get_vod_info', [['vod_id', String(id)]])
+    } catch (e) {
+      if (e instanceof Cancelled) throw e
+      return false
+    }
+    this.files.change(FileInfos.film(id), (it) => it.told(FileInfo.of(said?.obj('info') ?? null)))
+    return true
   }
 
   /* ---------- detail ---------- */

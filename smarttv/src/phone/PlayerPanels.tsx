@@ -11,6 +11,7 @@ import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
 import { Episode } from './Detail'
 import { Chip, Loading, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
+import { weigh, weightLine } from './versions'
 import css from './PlayerPanels.module.css'
 
 /*
@@ -251,6 +252,13 @@ export function SpeedPanel(p: { activity: PlayerActivity; big: boolean; onClose:
 /** All of the title's versions, also those with another sound: switched to on the spot, and back. */
 export function VersionsPanel(p: { activity: PlayerActivity; big: boolean; onClose: () => void }): JSX.Element {
   const versions = useFlow(p.activity.ui.allVersions)
+  const secs = useFlow(p.activity.ui.duration) / 1000
+  // How much data each one takes. The list comes again when the provider has said more about its files.
+  const files = p.activity.touch.files()
+  const line = (i: number, detail: string | null): string | null => {
+    const f = files[i]
+    return [f ? weightLine(weigh(f.address, f.file, secs)) : null, detail].filter((x) => x !== null).join(' · ') || null
+  }
   return (
     <PanelFrame big={p.big} title={t('version')} onClose={p.onClose} testId="phone-versions">
       <div className={p.big ? css.list : undefined}>
@@ -259,7 +267,7 @@ export function VersionsPanel(p: { activity: PlayerActivity; big: boolean; onClo
             key={i + '/' + o.label}
             big={p.big}
             label={o.label}
-            detail={o.detail}
+            detail={line(i, o.detail)}
             on={o.selected}
             testId="option-version"
             onTap={() => {

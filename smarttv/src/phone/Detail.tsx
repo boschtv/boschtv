@@ -4,6 +4,7 @@ import { backdrop as backdropOf, Card, filmLength, TitleQuery, toCard } from '..
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
 import { KIND_MOVIE } from '../data/db/Entities'
 import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
+import { FileInfos } from '../data/FileInfos'
 import { newEpisodes } from '../data/NewEpisodes'
 import type { Person } from '../data/Trends'
 import { distinct, sorted } from '../kit/collections'
@@ -19,6 +20,7 @@ import { EpisodeDownload, FilmDownload, SeasonDownload } from './Downloads'
 import { useNav } from './nav'
 import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller, Sheet, SheetLine } from './parts'
 import { usePlayingHere } from './Player'
+import { filmFile, filmWeight, weightLine } from './versions'
 import css from './Detail.module.css'
 
 /**
@@ -51,6 +53,8 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   const [cast, setCast] = useState<Person[] | null>(null)
   const [showCast, setShowCast] = useState(false)
   const [showVersions, setShowVersions] = useState(false)
+  /** Counts what the provider said about the film's files: the sizes are drawn again. */
+  const [, setFilesSaid] = useState(0)
   const [plotOpen, setPlotOpen] = useState(false)
   const [season, setSeason] = useState(-1)
   /** A season tapped stays; until then the page follows the episode list as it comes in. */
@@ -102,6 +106,18 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
     }
   }, [key, libraryVersion, episodes.length])
 
+  // How large the film is, before it is played. A question about the file, not for it: the provider's one connection
+  // stays free. After the page's own questions, which may have answered it.
+  const film = title !== null && title.kind === KIND_MOVIE ? title : null
+  const playsFile = film === null ? null : filmFile(c, film, progress.get(ContentIds.movie(film.key))?.streamId ?? null)
+  useLaunched(async (s) => {
+    if (loading || playsFile === null || c.catalog.files.get(FileInfos.film(playsFile.streamId)).asked) return
+    if (await s.guard(c.catalog.askFile(playsFile.streamId))) setFilesSaid((n) => n + 1)
+  }, [loading, playsFile?.streamId])
+  useLaunched(async (s) => {
+    if (showVersions && film !== null) await s.guard(c.catalog.askFiles(film, () => s.active, () => s.active && setFilesSaid((n) => n + 1)))
+  }, [showVersions])
+
   // The chosen season may be far along the line of them.
   const chips = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -124,6 +140,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   const isMovie = t0.kind === KIND_MOVIE
   const movieProgress = progress.get(ContentIds.movie(t0.key))
   const versions = c.catalog.versions(t0).slice(1)
+  const filmSecs = filmLength(t0.durationSecs, t0.tRuntime, movieProgress?.durationMs ?? null)
   const plot = t0.lPlot ?? t0.dPlot ?? t0.pPlot ?? (loading ? '' : t('no_description'))
   const people = [t0.director, t0.actors != null ? t('with_cast', t0.actors) : null].filter((x): x is string => !!x)
 
@@ -182,10 +199,11 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 
       <div className={css.body + (here ? ' ' + css.bodyUnderFilm : '')}>
         {t0.tLogo ? <img className={css.logo} src={t0.tLogo} alt={t0.name} /> : <h1 className={css.name}>{t0.name}</h1>}
-        <p className={css.meta}>
+        <p className={css.meta} data-testid="detail-meta">
           {[
             t0.year?.toString(),
-            duration(isMovie ? filmLength(t0.durationSecs, t0.tRuntime, movieProgress?.durationMs ?? null) : t0.durationSecs),
+            duration(isMovie ? filmSecs : t0.durationSecs),
+            playsFile !== null ? weightLine(filmWeight(c, t0, playsFile, filmSecs)) : null,
             t0.rating > 0 ? format(Texts.language, '★ %.1f', [t0.rating]) : null,
             genreLine(Genre.of(t0.genres).map((g) => g.name), 3),
           ]
@@ -264,6 +282,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
               key={v.streamId}
               icon={isMovie ? 'PlayArrow' : 'Hd'}
               label={versionLabel(v.label)}
+              detail={isMovie ? weightLine(filmWeight(c, t0, v, filmSecs)) : null}
               on={picked === v.streamId}
               onTap={() => {
                 if (isMovie) {
