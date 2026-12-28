@@ -70,6 +70,7 @@ import { Spinner } from './PlayerActivity'
 import { Replays } from './Replays'
 import { Subtitles } from './Subtitles'
 import { Timeline, TimelineUi, dayTime, hm } from './Timeline'
+import { WatchingElsewhere } from './WatchingElsewhere'
 import type { Engine, PictureMode } from './engine/Engine'
 import { VideoSurface } from './engine/VideoSurface'
 import css from './LiveActivity.module.css'
@@ -333,6 +334,7 @@ export class LiveActivity extends Activity<LiveIntent> {
 
   override onStop(): void {
     this.closeClip()
+    if (this.isFinishing) this.session.notHere()
     this.session.detach(this)
   }
 
@@ -673,6 +675,10 @@ export class LiveActivity extends Activity<LiveIntent> {
     } else this.ui.actions.value = [ch, p]
   }
 
+  watchHere(): void {
+    this.session.watchHere()
+  }
+
   /** Whether the playback bar's Play button has the remote (then Left and Right skip). */
   barOnPlay = true
 
@@ -687,6 +693,12 @@ export class LiveActivity extends Activity<LiveIntent> {
     const actions = ui.actions.value
     const bar = ui.bar.value
     const clipShow = ui.clipShow.value
+    // The stream is on another device: the question has the remote.
+    if (s.elsewhere.value !== null) {
+      if (code !== Key.BACK) return super.dispatchKeyEvent(event)
+      if (down) this.finish()
+      return true
+    }
     // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
     // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
     // the press never lands on the first button of what it opened. Left opens the channel list.
@@ -1116,6 +1128,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const buffering = useFlow(s.buffering)
   const started = useFlow(s.started)
   const problem = useFlow(s.problem)
+  const elsewhere = useFlow(s.elsewhere)
   const clip = useFlow(s.clip)
   const size = useFlow(s.size)
   const panel = useFlow(ui.panel)
@@ -1272,11 +1285,12 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
       <Subtitles player={player} />
       {/* Also between the attempts at a channel that does not start: it is still being tried. */}
-      {(buffering || !started) && problem === null && panel !== LivePanel.GUIDE ? (
+      {(buffering || !started) && problem === null && elsewhere === null && panel !== LivePanel.GUIDE ? (
         <div className={css.center}>
           <Spinner />
         </div>
       ) : null}
+      {elsewhere !== null ? <WatchingElsewhere shown={elsewhere} title={current?.name ?? ''} onHere={() => a.watchHere()} onStop={() => a.finish()} /> : null}
       {problem !== null ? (
         <div className={css.center}>
           <div className={'text-headlineMedium lines ' + css.problem} data-testid="live-problem">

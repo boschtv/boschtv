@@ -122,7 +122,10 @@ export class Room {
     return this.household.on
   }
 
-  /** The others whose streams leave none for this device. Empty when that is not so, or cannot be known now. */
+  /**
+   * The others that have to stop for this device to have a stream, silent pictures first. Empty when there are
+   * streams to spare, or when it cannot be known now.
+   */
   async inTheWay(): Promise<Other[]> {
     if (!this.possible) return []
     let ws: WebSocket | null = null
@@ -140,7 +143,9 @@ export class Room {
       return []
     }
     const others = this.others.value
-    return others.length >= Math.max(1, this.o.streams()) ? others : []
+    const quiet = others.filter((it) => it.quiet)
+    const spare = Math.max(1, this.o.streams())
+    return quiet.concat(others.filter((it) => !it.quiet)).slice(0, Math.max(0, others.length - spare + 1))
   }
 
   /** Whether somebody watches (not only a silent picture) in the way of this device, as far as is known. */

@@ -85,6 +85,15 @@ export interface PlayerError {
   code?: string
 }
 
+/**
+ * Whether [e] can be a provider that gives no second stream: they answer with all kinds of statuses, or just
+ * hang up. Not a file that is gone, nor one this TV cannot play.
+ */
+export function maybeRefused(e: PlayerError): boolean {
+  if (e.kind === 'http') return e.status !== 404 && e.status !== 416
+  return e.kind === 'network' || e.kind === 'timeout' || e.kind === 'unknown'
+}
+
 /** LiveSession.undecodable: errors after which the next copy is tried at once instead of retrying. */
 export function undecodable(e: PlayerError | null): boolean {
   return e !== null && (e.kind === 'decoder' || e.kind === 'format')

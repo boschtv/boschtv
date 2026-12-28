@@ -517,9 +517,10 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   const replay = useFlow(session.state.replay)
   const buffering = useFlow(session.state.buffering)
   const started = useFlow(session.state.started)
+  const elsewhere = useFlow(session.state.elsewhere)
   const sport = useSport(p.activity)
   const problem = useFlow(session.state.problem)
-  const busy = (buffering || !started) && problem === null && !paused
+  const busy = (buffering || !started) && problem === null && !paused && elsewhere === null
   const versions = useFlow(session.state.versions)
   const setBig = p.setBig
   // Which of the phone's subjects is open. The TV player's settings panel is the flag, so that the phone's
@@ -554,6 +555,11 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   useEffect(() => {
     if (otherPanel) setBig(true)
   }, [otherPanel, setBig])
+  // The question about the other device needs the whole screen too.
+  const asked = elsewhere !== null
+  useEffect(() => {
+    if (asked) setBig(true)
+  }, [asked, setBig])
   const now = Date.now()
   const on = replay ?? programmes.find((it) => it.start <= now && it.stop > now) ?? null
   const press = (action: () => void) => () => {
@@ -567,7 +573,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
       <SkipTaps seconds={30} big={big} skip={(forward) => { if (!forward || !live) session.skip(forward ? 30_000 : -30_000) }} />
       <Overlay
         busy={busy}
-        shown={(bar || banner || paused) && tvPanel === LivePanel.NONE}
+        shown={(bar || banner || paused) && tvPanel === LivePanel.NONE && elsewhere === null}
         big={big}
         left={<CloseButton big={big} onClose={p.onClose} />}
         title={big ? <Heading title={current?.name ?? ''} subtitle={on?.title ?? null} /> : undefined}
