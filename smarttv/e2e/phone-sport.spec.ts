@@ -70,9 +70,10 @@ test('a race weekend: channels first, the standings on a page of their own', asy
   expect(errors).toEqual([])
 })
 
-test('a film series: its films, under its name', async ({ page }) => {
+test('a film series: its films in order, and one Play that goes on where you are', async ({ page }) => {
   await page.goto('/#bench/phone-film-series')
-  await expect(page.getByRole('heading', { name: 'Open Movie Collection' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Open Movie', exact: true }).last()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible()
   const films = page.locator('[data-key^="m:"]')
   await expect(films).toHaveCount(4)
   await page.waitForTimeout(800)

@@ -150,7 +150,7 @@ function PageView(p: { page: Page }): JSX.Element {
     case 'detail':
       return <DetailPage titleKey={page.key} />
     case 'browse':
-      return page.args.calendar ? <CalendarPage /> : <BrowsePage args={page.args} />
+      return page.args.calendar ? <CalendarPage /> : <BrowsePage args={page.args} photo={page.photo} />
     case 'genres':
       return <GenresPage />
     case 'service':

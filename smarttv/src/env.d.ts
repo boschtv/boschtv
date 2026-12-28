@@ -6,3 +6,5 @@ declare const __TMDB_TOKEN__: string
 declare const __OPENSUBTITLES_KEY__: string
 declare const __UPDATE_LIST__: string
 declare const __TEXT_GRID__: boolean
+/** The owner's own service logos in this build (the phone's only), as file names: netflix.png. Empty in every other build. */
+declare const __OWN_LOGOS__: readonly string[]

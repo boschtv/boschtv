@@ -17,14 +17,16 @@
 }
 
 .tile {
-  min-height: 56px;
+  position: relative;
+  overflow: hidden;
+  min-height: 72px;
   padding: 8px 12px;
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--ink-surface);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
   color: var(--ink-text);
 }
@@ -37,5 +39,52 @@
   margin: 20px var(--phone-edge) 4px;
   font-size: 16px;
   font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* The picture runs out of the tile's own colour, from the name to the right. */
+.tileArt {
+  position: absolute;
+  inset: 0 0 0 28%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.5) 45%, #000);
+  mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.5) 45%, #000);
+  opacity: 0.8;
+}
+
+.tileName {
+  position: relative;
+  max-width: 78%;
+  text-shadow: 0 1px 6px rgba(10, 10, 36, 0.8);
+}
+
+/* An actor's page: their portrait in the middle, their name, and how much there is to see with them. */
+.person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 var(--phone-edge) 22px;
+  text-align: center;
+}
+
+.portrait {
+  position: relative;
+  width: 128px;
+  height: 160px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--ink-surface);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+.personName {
+  margin: 16px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.personFacts {
+  margin: 4px 0 0;
+  font-size: 14px;
   color: var(--ink-soft);
 }

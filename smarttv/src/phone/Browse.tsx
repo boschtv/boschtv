@@ -1,13 +1,15 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Genre, Mix } from '../core/Taxonomy'
 import { TitleQuery, Sort, type Card } from '../data/Catalog'
 import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
 import { useFlow, useLaunched } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { BrowseArgs } from '../ui/Home'
-import { genreTitle, mixTitle, sortTitle, t } from '../ui/Texts'
+import { genreTitle, mixTitle, plural, sortTitle, t } from '../ui/Texts'
+import { useHomeCards } from './Home'
 import { useNav } from './nav'
-import { Chip, Empty, Grid, Loading, PageBar, Scroller } from './parts'
+import { FilmSeriesPage } from './FilmSeries'
+import { Chip, Empty, firstPicture, Grid, Loading, PageBar, Picture, Scroller, Tint } from './parts'
 import css from './Browse.module.css'
 
 /** Titles asked for at a time, as on the TV. */
@@ -17,12 +19,13 @@ const PAGE = 60
  * See all, a service, a genre, or (with a person) what the catalog has with one actor. Sixty titles at a time,
  * the next sixty when the end comes on screen. [BrowseArgs.filters] adds the choices of kind and order.
  */
-export function BrowsePage(p: { args: BrowseArgs }): JSX.Element {
+export function BrowsePage(p: { args: BrowseArgs; photo?: string }): JSX.Element {
+  if (p.args.series != null) return <FilmSeriesPage key={p.args.series} id={p.args.series} />
   // Another set of arguments starts the page over, as on the TV.
-  return <Browse key={p.args.title + '/' + (p.args.person ?? '') + '/' + (p.args.series ?? '')} args={p.args} />
+  return <Browse key={p.args.title + '/' + (p.args.person ?? '')} args={p.args} photo={p.photo} />
 }
 
-function Browse(p: { args: BrowseArgs }): JSX.Element {
+function Browse(p: { args: BrowseArgs; photo?: string }): JSX.Element {
   const { args } = p
   const c = useContainer()
   const [query, setQuery] = useState<TitleQuery>(() => args.query.copy({ limit: PAGE, offset: 0 }))
@@ -30,10 +33,9 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
   const [exhausted, setExhausted] = useState(false)
   const latest = useRef({ query, items })
   latest.current = { query, items }
+  const [scrolled, setScrolled] = useState(false)
   // A person's page is a fixed list of titles; the others are paged from the catalog.
   const person = args.person
-  const series = args.series
-  const [name, setName] = useState(args.title)
 
   useLaunched(
     async (s) => {
@@ -54,20 +56,13 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
         setExhausted(true)
         return
       }
-      if (series != null) {
-        const [title, films] = await s.guard(c.recommender.seriesFilms(series))
-        setName(title)
-        setItems(films)
-        setExhausted(true)
-        return
-      }
       const page = await s.guard(c.catalog.cards(query))
       const base = query.offset === 0 ? [] : (latest.current.items ?? [])
       const known = new Set(base.map((it) => it.key))
       setItems(base.concat(page.filter((it) => !known.has(it.key))))
       setExhausted(page.length < PAGE)
     },
-    [query, person, series],
+    [query, person],
   )
 
   const more = () => {
@@ -82,8 +77,22 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
   }
 
   return (
-    <Scroller>
-      <PageBar title={name} />
+    <Scroller onScroll={(top) => setScrolled(top > 120)}>
+      {p.photo ? (
+        <>
+          <Tint src={p.photo} />
+          <PageBar clear={!scrolled} title={scrolled ? args.title : undefined} />
+          <div className={css.person}>
+            <span className={css.portrait}>
+              <Picture src={p.photo} />
+            </span>
+            <h1 className={css.personName}>{args.title}</h1>
+            <p className={css.personFacts}>{items === null ? '\u00a0' : plural('n_titles', items.length)}</p>
+          </div>
+        </>
+      ) : (
+        <PageBar title={args.title} />
+      )}
       {args.filters ? (
         <>
           <div className={css.chips}>
@@ -121,6 +130,7 @@ export function GenreTiles(): JSX.Element {
   const c = useContainer()
   const nav = useNav()
   const kids = useFlow(c.profiles.active)?.kids ?? false
+  const art = useGenreArt()
   const open = (title: string, bits: number) =>
     nav.open({
       kind: 'browse',
@@ -132,7 +142,8 @@ export function GenreTiles(): JSX.Element {
       <div className={css.genres}>
         {Genre.entries.map((g) => (
           <button key={g.name} className={css.tile} onClick={() => open(genreTitle(g.name), g.bit)}>
-            {genreTitle(g.name)}
+            <TileArt src={art.get(g.bit)} />
+            <span className={css.tileName}>{genreTitle(g.name)}</span>
           </button>
         ))}
       </div>
@@ -140,10 +151,43 @@ export function GenreTiles(): JSX.Element {
       <div className={css.genres}>
         {Mix.entries.map((m) => (
           <button key={m.name} className={css.tile} onClick={() => open(mixTitle(m.name), m.bits)}>
-            {mixTitle(m.name)}
+            <TileArt src={art.get(m.bits)} />
+            <span className={css.tileName}>{mixTitle(m.name)}</span>
           </button>
         ))}
       </div>
     </>
   )
 }
+
+/** The picture on a genre's tile, dark enough at the left for its name; without one the tile is plain. */
+function TileArt(p: { src: string | undefined }): JSX.Element | null {
+  return p.src === undefined ? null : (
+    <span className={css.tileArt}>
+      <Picture src={p.src} />
+    </span>
+  )
+}
+
+/**
+ * A picture for each genre and mix ([Genre.bit], [Mix.bits]), each of another title: of what Home shows already,
+ * so nothing is asked for it. The mixes choose first: fewer titles are both.
+ */
+function useGenreArt(): ReadonlyMap<number, string> {
+  const cards = useHomeCards()
+  return useMemo(() => {
+    const art = new Map<number, string>()
+    const used = new Set<string>()
+    const pick = (bits: number) => {
+      const card = cards.find((x) => maskHasAll(x.genres, bits) && !used.has(x.key) && firstPicture(x.backdrop) !== null)
+      if (card === undefined) return
+      used.add(card.key)
+      art.set(bits, firstPicture(card.backdrop)!)
+    }
+    Mix.entries.forEach((m) => pick(m.bits))
+    Genre.entries.forEach((g) => pick(g.bit))
+    return art
+  }, [cards])
+}
+
+const maskHasAll = (genres: number, bits: number): boolean => (genres & bits) === bits

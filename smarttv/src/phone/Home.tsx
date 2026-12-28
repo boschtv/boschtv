@@ -49,6 +49,7 @@ export function ServicePage(p: { service: Service }): JSX.Element {
       <PageBar
         clear={picks && !scrolled}
         title={p.service.label}
+        icon={<ServiceIcon service={p.service} small />}
         right={
           <span className={css.pageWords} role="group">
             <KindWords kind={kind} setKind={setKind} />
@@ -101,20 +102,31 @@ function HomeFeed(p: { rows: readonly HomeRow[] | null }): JSX.Element {
  * gets them: the ones of the last visit at once (HomeCache), then fresh ones, again whenever the catalog or
  * what was watched changes.
  */
-/** What is popular, as Home shows it now: nothing is worked out for it. */
-export function usePopular(): readonly Card[] {
+/** Home's rows as they are now (or as last kept): nothing is worked out for whoever asks. */
+function useKeptRows(): readonly HomeRow[] {
   const c = useContainer()
   const kids = useFlow(c.profiles.active)?.kids ?? false
-  const [cards, setCards] = useState<readonly Card[]>([])
+  const [rows, setRows] = useState<readonly HomeRow[]>([])
   useLaunched(
     async (s) => {
       const name = pageName(c.subscription, await s.guard(c.profiles.id()), null, null, kids)
-      const rows = c.homeRows.get(name) ?? (await s.guard(c.homeCache.load(name))) ?? []
-      setCards((rows.find((r) => r.id === 'top') ?? rows.find((r) => r.id === 'top10-films'))?.cards ?? [])
+      setRows(c.homeRows.get(name) ?? (await s.guard(c.homeCache.load(name))) ?? [])
     },
     [kids],
   )
-  return cards
+  return rows
+}
+
+/** What is popular, for the Search tab. */
+export function usePopular(): readonly Card[] {
+  const rows = useKeptRows()
+  return useMemo(() => (rows.find((r) => r.id === 'top') ?? rows.find((r) => r.id === 'top10-films'))?.cards ?? [], [rows])
+}
+
+/** Every title Home shows, for the genres' pictures. */
+export function useHomeCards(): readonly Card[] {
+  const rows = useKeptRows()
+  return useMemo(() => rows.flatMap((r) => r.cards), [rows])
 }
 
 const pageName = (subscription: number, profile: number | string, kind: number | null, service: Service | null, kids: boolean) =>
@@ -221,7 +233,27 @@ function HomeSlide(p: { card: Card }): JSX.Element {
   )
 }
 
-function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
+/**
+ * A streaming service as its app's icon: the owner's own logo when this build has one, else TMDB's, else its name
+ * on its colour (as the TV's ServiceCard). A drawing (svg) is a word, not an icon: it stands whole on a dark tile.
+ */
+export function ServiceIcon(p: { service: Service; small?: boolean }): JSX.Element {
+  const c = useContainer()
+  useFlow(c.trends.logos)
+  const { service } = p
+  const [failed, setFailed] = useState(false)
+  const own = __OWN_LOGOS__.find((f) => f.slice(0, f.indexOf('.')) === service.name.toLowerCase())
+  const logo = own !== undefined ? 'logos/' + own : serviceLogoOf(c, service)
+  const word = own !== undefined && own.endsWith('.svg')
+  const colour = word ? '#111' : '#' + (service.color & 0xffffff).toString(16).padStart(6, '0')
+  return (
+    <span className={css.serviceIcon + (p.small ? ' ' + css.serviceSmall : '')} style={{ backgroundColor: colour }}>
+      {logo !== null && !failed ? <img className={word ? css.serviceWord : css.serviceLogo} src={logo} alt="" onError={() => setFailed(true)} /> : <span className={css.serviceText}>{service.label}</span>}
+    </span>
+  )
+}
+
+export function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
   const c = useContainer()
   const nav = useNav()
   const row = p.row
@@ -231,14 +263,12 @@ function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
     if (row.services.length === 0) return null
     return (
       <Row title={row.title}>
-        {row.services.map((service) => {
-          const logo = serviceLogoOf(c, service)
-          return (
-            <button key={service.name} className={css.service} onClick={() => nav.open({ kind: 'service', service })}>
-              {logo ? <img className={css.serviceLogo} src={logo} alt={service.label} /> : <span>{service.label}</span>}
-            </button>
-          )
-        })}
+        {row.services.map((service) => (
+          <button key={service.name} className={css.service} onClick={() => nav.open({ kind: 'service', service })} aria-label={service.label}>
+            <ServiceIcon service={service} />
+            <span className={css.serviceName}>{service.label}</span>
+          </button>
+        ))}
       </Row>
     )
   }

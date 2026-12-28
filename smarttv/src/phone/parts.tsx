@@ -204,14 +204,20 @@ function EndSensor(p: { onEnd: () => void }): JSX.Element {
   return <div className={css.endSensor} ref={el} />
 }
 
-/** The top of a page that opens over the tabs: back, and its title. [clear]: over the page's own picture, nothing behind it yet. */
-export function PageBar(p: { title?: string; clear?: boolean; right?: ReactNode }): JSX.Element {
+/** A picture's own colours behind the top of a page. */
+export function Tint(p: { src: string }): JSX.Element {
+  return <img className={css.pictureTint} src={p.src} alt="" aria-hidden />
+}
+
+/** The top of a page that opens over the tabs: back, [icon] and its title. [clear]: over the page's own picture, nothing behind it yet. */
+export function PageBar(p: { title?: string; icon?: ReactNode; clear?: boolean; right?: ReactNode }): JSX.Element {
   const nav = useNav()
   return (
     <header className={css.pageBar + (p.clear ? ' ' + css.pageBarClear : '')}>
       <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
         <PhoneIcon name="back" />
       </button>
+      {p.icon ?? null}
       {p.title ? <h1 className={css.pageTitle}>{p.title}</h1> : <span className={css.pageTitleSpace} />}
       {p.right ?? null}
     </header>

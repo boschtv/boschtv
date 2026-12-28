@@ -16,7 +16,7 @@ import { duration } from '../ui/Format'
 import { BrowseArgs } from '../ui/Home'
 import { format, genreLine, t, Texts, versionLabel } from '../ui/Texts'
 import { useNav } from './nav'
-import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller } from './parts'
+import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller, Sheet, SheetLine } from './parts'
 import { usePlayingHere } from './Player'
 import css from './Detail.module.css'
 
@@ -144,10 +144,9 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
     setLiked(next)
     scope.launch(async () => c.library.rate(t0.key, next))
   }
-  const toggleCast = () => {
-    const on = !showCast
-    setShowCast(on)
-    if (on && cast === null) scope.launch(async () => setCast(await orDefault<Person[]>([], () => c.trends.cast(key))))
+  const openCast = () => {
+    setShowCast(true)
+    if (cast === null) scope.launch(async () => setCast(await orDefault<Person[]>([], () => c.trends.cast(key))))
   }
 
   const shown = episodes.filter((it) => it.season === season)
@@ -189,30 +188,9 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
           <IconButton icon="ThumbUp" label={t('like')} on={liked === true} onTap={() => rate(true)} />
           <IconButton icon="ThumbDown" label={t('dislike')} on={liked === false} onTap={() => rate(false)} />
           {trailer !== null ? <IconButton icon="Movie" label={t('trailer')} onTap={() => Playback.trailer(trailer, t0.name, backdrop ?? '')} /> : null}
-          {c.trends.knowsCast(key) ? <IconButton icon="Group" label={t('cast')} on={showCast} onTap={toggleCast} /> : null}
-          {versions.length > 0 ? <IconButton icon="Hd" label={t('version')} on={showVersions} onTap={() => setShowVersions(!showVersions)} /> : null}
+          {c.trends.knowsCast(key) ? <IconButton icon="Group" label={t('cast')} onTap={openCast} /> : null}
+          {versions.length > 0 ? <IconButton icon="Hd" label={t('version')} onTap={() => setShowVersions(true)} /> : null}
         </div>
-
-        {showVersions ? (
-          <div className={css.versions}>
-            {versions.map((v) => {
-              const on = picked === v.streamId
-              return (
-                <button
-                  key={v.streamId}
-                  className={css.version}
-                  onClick={() => {
-                    if (isMovie) Playback.title(t0.key, null, v.streamId, v.container)
-                    else Playback.Quality.choose(t0.key, on ? Playback.Quality.REGULAR : v.streamId)
-                  }}
-                >
-                  <span>{versionLabel(v.label)}</span>
-                  {!isMovie && on ? <Icon sym="Check" size={20} /> : isMovie ? <Icon sym="PlayArrow" size={20} /> : null}
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
 
         {plot ? (
           <button className={css.plotButton} onClick={() => setPlotOpen(!plotOpen)}>
@@ -221,24 +199,6 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
         ) : null}
         {people.length > 0 ? <p className={css.people}>{people.join(' · ')}</p> : null}
       </div>
-
-      {showCast && cast !== null ? (
-        cast.length === 0 ? (
-          <p className={css.none}>{t('no_cast')}</p>
-        ) : (
-          <Row title={t('cast')}>
-            {cast.map((person) => (
-              <button key={person.id} className={css.person} onClick={() => nav.open({ kind: 'browse', args: new BrowseArgs(person.name, new TitleQuery(), false, person.id) })}>
-                <span className={css.photo}>
-                  <Picture src={person.photo} />
-                </span>
-                <span className={css.personName}>{person.name}</span>
-                {person.role ? <span className={css.personRole}>{person.role}</span> : null}
-              </button>
-            ))}
-          </Row>
-        )
-      ) : null}
 
       {episodes.length > 0 ? (
         <section className={css.seasons}>
@@ -278,6 +238,47 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
             <Poster key={card.key} card={card} />
           ))}
         </Row>
+      ) : null}
+      {showVersions ? (
+        <Sheet title={t('version')} subtitle={t0.name} onClose={() => setShowVersions(false)}>
+          {versions.map((v) => (
+            <SheetLine
+              key={v.streamId}
+              icon={isMovie ? 'PlayArrow' : 'Hd'}
+              label={versionLabel(v.label)}
+              on={picked === v.streamId}
+              onTap={() => {
+                if (isMovie) {
+                  setShowVersions(false)
+                  Playback.title(t0.key, null, v.streamId, v.container)
+                } else Playback.Quality.choose(t0.key, picked === v.streamId ? Playback.Quality.REGULAR : v.streamId)
+              }}
+            />
+          ))}
+        </Sheet>
+      ) : null}
+      {showCast ? (
+        <Sheet title={t('cast')} subtitle={t0.name} onClose={() => setShowCast(false)}>
+          {cast === null ? <Loading /> : cast.length === 0 ? <p className={css.none}>{t('no_cast')}</p> : (
+            <div className={css.cast} data-testid="cast">
+              {cast.map((person) => (
+                <button
+                  key={person.id}
+                  className={css.person}
+                  onClick={() => {
+                    setShowCast(false)
+                    // The sheet's place in the phone's Back goes first, then the page takes its own.
+                    setTimeout(() => nav.open({ kind: 'browse', args: new BrowseArgs(person.name, new TitleQuery(), false, person.id), photo: person.photo }), 60)
+                  }}
+                >
+                  <span className={css.photo}>{person.photo ? <Picture src={person.photo} /> : <span className={css.initials}>{person.name.slice(0, 1)}</span>}</span>
+                  <span className={css.personName}>{person.name}</span>
+                  {person.role ? <span className={css.personRole}>{person.role}</span> : null}
+                </button>
+              ))}
+            </div>
+          )}
+        </Sheet>
       ) : null}
     </Scroller>
   )

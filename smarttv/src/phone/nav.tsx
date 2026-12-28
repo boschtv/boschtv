@@ -15,7 +15,7 @@ export type Tab = 'home' | 'search' | 'live' | 'mylist'
  */
 export type Page =
   | { readonly kind: 'detail'; readonly key: string }
-  | { readonly kind: 'browse'; readonly args: BrowseArgs }
+  | { readonly kind: 'browse'; readonly args: BrowseArgs; /** A person's portrait. */ readonly photo?: string }
   | { readonly kind: 'genres' }
   /** Live TV's guide and its list of channels, as pages (nothing plays until a tap). */
   | { readonly kind: 'guide' }

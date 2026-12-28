@@ -1,5 +1,7 @@
 /** Benches of the phone's own pages, in the phone's build: #bench/phone-film-series, #bench/phone-calendar. */
 import type { AppContainer } from '../App'
+import { Service } from '../core/Taxonomy'
+import { HomeRow, RowStyle } from '../data/Recommender'
 import { TitleQuery } from '../data/Catalog'
 import { today, type DatedEpisode } from '../data/EpisodeDates'
 import { SeriesList } from '../data/SeriesList'
@@ -16,6 +18,13 @@ export const benches: Benches = {
     await c.db.trends().saveCollections([{ titleKey: SeriesList.KEY + 4242, id: 4242, name: 'Open Movie Collection', parts: keys.join(','), at: Date.now() }])
     const { BrowsePage } = await import('../phone/Browse')
     return phoneFrame(c, <BrowsePage args={new BrowseArgs('', new TitleQuery(), false, null, 4242)} />)
+  },
+  /** Every streaming service's icon, as the services' row on Home. */
+  'phone-services': async (_params, c) => {
+    if (__PLATFORM__ !== 'phone') return null
+    const { HomeRowView } = await import('../phone/Home')
+    const rows = [0, 4, 8, 12, 16, 20].map((i) => new HomeRow('services', 'Services', [], RowStyle.SERVICES, Service.entries.slice(i, i + 4)))
+    return phoneFrame(c, <div style={{ paddingTop: 60 }}>{rows.map((row, i) => <HomeRowView key={i} row={row} />)}</div>)
   },
   /** The episode calendar with made-up dates: some days back, today and to come. */
   'phone-calendar': async (_params, c) => {

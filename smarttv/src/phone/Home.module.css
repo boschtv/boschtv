@@ -1,24 +1,79 @@
 /* The Home tab (Home.tsx). */
 
-/* A streaming service's logo, in a row of them. */
+/* The streaming services: a shelf of app icons with their names, as on the phone's own screen. */
 .service {
   flex: 0 0 auto;
-  width: 120px;
-  height: 64px;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: transform 140ms;
+}
+
+.service:active {
+  transform: scale(0.94);
+}
+
+/* A squircle: a quarter of the side, like the icons around the app's own. */
+.serviceIcon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 84px;
+  height: 84px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* A thin light edge, so a black icon does not fall away into the page. */
+.serviceIcon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.serviceSmall {
+  width: 30px;
+  height: 30px;
+  margin-right: 10px;
   border-radius: 8px;
-  background: var(--ink-surface);
-  font-size: 14px;
-  font-weight: 600;
+}
+
+.serviceSmall .serviceText {
+  display: none;
 }
 
 .serviceLogo {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.serviceWord {
+  width: 84%;
+  height: 84%;
   object-fit: contain;
+}
+
+.serviceText {
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.serviceName {
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Movies and Series on a service's page, in its top bar after the name. */
