@@ -121,6 +121,13 @@ export async function joinState(env: Env, body: Body, now: number) {
   return { state: row.state, device: `${row.shard}.${row.device}`, publicKey: row.approver_key, wrapped: row.wrapped }
 }
 
+/** The new TV goes back, or uses the recovery code: the others need not answer any more. */
+export async function cancelJoin(env: Env, body: Body) {
+  await env.DB1.prepare(`DELETE FROM joins WHERE id = ? AND secret = ? AND state = 'waiting'`)
+    .bind(b64(body.join, 16), await sha256(b64(body.secret, 32))).run()
+  return {}
+}
+
 /** TVs asking to be let into this household; with a `code`, also the one showing that code. */
 export async function joins(env: Env, me: Device, body: Body, now: number) {
   const code = body.code === undefined ? null : str(body.code, 8)

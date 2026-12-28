@@ -11,10 +11,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import nl.boschtv.tv.data.db.HouseholdDatabase
+import nl.boschtv.tv.data.household.CatalogTitles
+import nl.boschtv.tv.data.household.Did
+import nl.boschtv.tv.data.household.Household
+import nl.boschtv.tv.data.household.HouseholdApi
+import nl.boschtv.tv.data.household.HouseholdOptions
+import nl.boschtv.tv.data.household.RoomHouseholdStore
+import nl.boschtv.tv.data.household.RoomTables
+import nl.boschtv.tv.data.household.lineOver
 import nl.boschtv.tv.data.Catalog
 import nl.boschtv.tv.data.CatalogUpdate
 import nl.boschtv.tv.data.Enricher
@@ -86,7 +97,30 @@ class AppContainer(private val app: Application) {
     val reminders = nl.boschtv.tv.data.Reminders(liveLibrary, live, scope, notices)
     /** The live TV player, shared by the Live TV page and the full screen. */
     val liveSession by lazy { nl.boschtv.tv.player.LiveSession(this) }
-    val sync = SyncManager(db, client, prefs) { catalog.invalidate(); live.invalidate() }
+    /** The other devices this one shares profiles and history with. */
+    val household = Household(
+        HouseholdApi(lineOver(http), BuildConfig.SYNC_URL, BuildConfig.SYNC_APP_KEY),
+        if (BuildConfig.SYNC_URL.isEmpty()) null else RoomHouseholdStore(HouseholdDatabase.create(app)), scope,
+        HouseholdOptions(
+            tables = RoomTables(user, library::alone),
+            titles = CatalogTitles(db),
+            deviceName = { nl.boschtv.tv.data.household.deviceName(android.os.Build.MODEL.orEmpty(), "Google TV") },
+            logins = { prefs.subscriptions.first().map { it.source } },
+            isUntouched = { it.name == nl.boschtv.tv.ui.Texts.get(R.string.profile_default) && !it.kids },
+            onChanged = library::changed,
+            onSeries = library::watchedElsewhere,
+            report = { android.util.Log.w("BoschTV", "sync", it) },
+        ),
+    )
+    /** What the app asks about them by itself. */
+    val devicesWindows = nl.boschtv.tv.data.household.DevicesWindows(
+        household, scope + kotlinx.coroutines.Dispatchers.Main.immediate, prefs::source, prefs::devicesAsked, prefs::saveDevicesAsked,
+    )
+    val sync = SyncManager(db, client, prefs) {
+        catalog.invalidate(); live.invalidate()
+        // Films other devices know of may be in this catalog under another number.
+        household.catalogChanged()
+    }
     val enricher = Enricher(db, catalog)
     val prefetch = nl.boschtv.tv.data.Prefetch(scope, db, catalog, trends)
     val watchNext = WatchNext(app, catalog, library)
@@ -103,9 +137,14 @@ class AppContainer(private val app: Application) {
         scope.launch {
             profiles.active.filterNotNull().map { it.id }.distinctUntilChanged().drop(1).collect {
                 library.changed()
+                household.look()
                 runCatching { watchNext.publish() }
             }
         }
+        library.did = household::changed
+        profiles.did = { household.changed(Did.OTHER) }
+        // What was watched is passed on once the player is left, not only at the next quarter of an hour.
+        scope.launch { nl.boschtv.tv.data.Watching.left.collect { household.rested() } }
     }
 
     /**
@@ -272,6 +311,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         nl.boschtv.tv.ui.Texts.init(resources)
+        nl.boschtv.tv.data.Clock.running = android.os.SystemClock::elapsedRealtime
         container = AppContainer(this)
         // The database of versions before 2.0: gone on nearly every TV, so not something to wait for at start.
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
@@ -295,9 +335,10 @@ class App : Application(), ImageLoaderFactory {
         nl.boschtv.tv.system.UpdateWorker.schedule(this)
         // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(a: android.app.Activity) { shown++ }
+            override fun onActivityStarted(a: android.app.Activity) { if (shown++ == 0) container.household.look() }
             override fun onActivityStopped(a: android.app.Activity) {
                 shown = (shown - 1).coerceAtLeast(0)
+                if (shown == 0) container.household.rested()
                 if (shown == 0) container.scope.launch {
                     delay(30_000)   // not for a moment between two screens, or a quick look at the home screen
                     runCatching { container.updater.autoUpdate { onScreen } }

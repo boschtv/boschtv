@@ -16,6 +16,7 @@ import { t } from '../ui/Texts'
 import { duration } from '../ui/Format'
 import { Genre, Service } from '../core/Taxonomy'
 import { f32, maskHas } from '../core/Kt'
+import { Clock } from '../kit/clock'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
 import { coerceAtLeast, coerceIn, distinctBy, firstOrNull, groupBy, maxByOrNull, minByOrNull, sortedByDescending, sortedWith, distinct } from '../kit/collections'
 import { isBlank } from '../kit/strings'
@@ -179,7 +180,7 @@ export class Library {
     const seen = before?.finished === true
     const rewatch = before !== null && rewatching(before)
     if (seen && !rewatch && !end && glimpsed(p.positionMs, dur)) return
-    const now = Date.now()
+    const now = Clock.after(before?.changedAt)
     await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: now, changedAt: now })
     if (end && episode !== null) await this.queueNext(p.profileId, episode, rewatch)
     this.changed()
@@ -196,7 +197,7 @@ export class Library {
     const before = await this.dao.progress(profile, ContentIds.of(next))
     if (before?.finished === true && !rewatch) return
     const row = before !== null && before.finished && !rewatching(before) ? { ...before, positionMs: 0 } : before
-    const now = Date.now()
+    const now = Clock.after(row?.changedAt)
     await this.dao.saveProgress({
       ...(row ?? this.episodeRow(profile, next, 0, next.durationSecs * 1000)),
       updatedAt: now, changedAt: row === null || row.changedAt === SUGGESTED ? SUGGESTED : now,
@@ -213,7 +214,7 @@ export class Library {
       const rows = await this.dao.progressOf(profile, e.titleKey)
       const before = firstOrNull(rows, (p) => p.contentId === ContentIds.of(e))
       if (before?.finished === true) return
-      const now = Date.now()
+      const now = Clock.after(before?.changedAt)
       const later = rows.filter((p) => rowAt(p) > episodeAt(e.season, e.number) && (p.finished || p.positionMs > 0))
       const dur = before !== null && before.durationMs > 0 ? before.durationMs : e.durationSecs * 1000
       await this.dao.saveProgress({
@@ -232,7 +233,7 @@ export class Library {
     return this.writing.withLock(async () => {
       const before = await this.dao.progress(await this.pid(), ContentIds.of(e))
       if (before === null || !before.finished) return
-      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false, changedAt: Date.now() })
+      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false, changedAt: Clock.after(before.changedAt) })
       this.changed()
     })
   }
@@ -263,10 +264,35 @@ export class Library {
     if (added) this.changed()
   }
 
-  private async refreshNextUpOf(profile: number): Promise<boolean> {
+  /**
+   * Another device saved progress in these series: what comes next is put ready as if it was watched here, and
+   * the episodes get the names they have in this catalog.
+   */
+  async watchedElsewhere(series: ReadonlyArray<readonly [number, string]>): Promise<void> {
+    let added = false
+    for (const [profile, key] of series) {
+      if ((await this.catalog.detail(key, 3600_000)) === null) continue
+      const eps = await this.catalog.episodes(key)
+      await this.writing.withLock(async () => {
+        for (const p of await this.dao.progressOf(profile, key)) {
+          if (p.label !== null || !isEpisode(p)) continue
+          const e = firstOrNull(eps, (it) => it.season === p.season && it.number === p.number)
+          if (e === null) continue
+          // In place: it stays where it was, and nobody has to hear about it.
+          this.user.progressTable.set({ ...p, label: t('episode_line', e.season, e.number, e.name), image: p.image ?? e.image })
+          added = true
+        }
+      })
+      added = (await this.refreshNextUpOf(profile, [key])) || added
+    }
+    if (added) this.changed()
+  }
+
+  /** [only]: just these series, as a next episode and not as a new one. */
+  private async refreshNextUpOf(profile: number, only: readonly string[] | null = null): Promise<boolean> {
     const bySeries = groupBy((await this.dao.recentProgress(profile, 400)).filter((p) => isEpisode(p)), (p) => p.titleKey)
     let added = false
-    for (const key of Array.from(bySeries.keys()).slice(0, 40)) {
+    for (const key of only ?? Array.from(bySeries.keys()).slice(0, 40)) {
       const rows = await this.dao.progressOf(profile, key)
       const last = furthestSeen(rows)
       if (last === null) continue
@@ -280,8 +306,8 @@ export class Library {
         if ((await this.dao.progress(profile, ContentIds.of(next))) !== null) return
         await this.dao.saveProgress({
           ...this.episodeRow(profile, next, 0, next.durationSecs * 1000),
-          label: next.season > (last.season ?? 0) ? t('new_season_n', next.season) : t('new_episode', next.season, next.number),
-          updatedAt: Date.now(), changedAt: SUGGESTED,
+          label: only !== null ? t('episode_line', next.season, next.number, next.name) : next.season > (last.season ?? 0) ? t('new_season_n', next.season) : t('new_episode', next.season, next.number),
+          updatedAt: only !== null ? last.updatedAt : Clock.now(), changedAt: SUGGESTED,
         })
         added = true
       })
@@ -379,7 +405,7 @@ export class Library {
    * is kept for when it is played again from its page.
    */
   async removeFromContinue(titleKey: string): Promise<void> {
-    await this.dao.hide({ profileId: await this.pid(), titleKey, at: Date.now() })
+    await this.dao.hide({ profileId: await this.pid(), titleKey, at: Clock.now() })
     this.changed()
   }
 
@@ -397,7 +423,7 @@ export class Library {
   private async shown(rows: ProgressEntity[]): Promise<ProgressEntity[]> {
     const hidden = new Map<string, number>()
     for (const h of await this.dao.hidden(await this.pid())) hidden.set(h.titleKey, h.at)
-    return freshInContinue(shownInContinue(rows, hidden), Date.now())
+    return freshInContinue(shownInContinue(rows, hidden), Clock.now())
   }
 
   clearHistory(): Promise<void> {
@@ -414,18 +440,23 @@ export class Library {
     return this.dao.inList(await this.pid(), key)
   }
 
-  /** Remembers that something was taken away (see RemovedEntity). */
-  private noteRemoved(profile: number, kind: RemovedKind, what = ''): Promise<void> {
-    return this.dao.noteRemoved({ profileId: profile, kind, what, at: Date.now() })
+  /** Remembers that something was taken away (see RemovedEntity), which was put there at [before]. */
+  private noteRemoved(profile: number, kind: RemovedKind, what = '', before = 0): Promise<void> {
+    return this.dao.noteRemoved({ profileId: profile, kind, what, at: Clock.after(before) })
+  }
+
+  /** When [what] was last taken away; 0 when it was not. */
+  private removedAt(profile: number, kind: RemovedKind, what: string): number {
+    return this.user.removedTable.get([profile, kind, what].join('\u0000'))?.at ?? 0
   }
 
   private async star(profile: number, ch: ChannelEntity): Promise<void> {
-    await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Date.now() })
+    await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Clock.after(this.removedAt(profile, 'favorite', ch.search)) })
     await this.dao.forgetRemoved(profile, 'favorite', ch.search)
   }
 
   private async unstar(profile: number, f: FavoriteEntity): Promise<void> {
-    await this.noteRemoved(profile, 'favorite', f.channel)
+    await this.noteRemoved(profile, 'favorite', f.channel, f.addedAt)
     await this.dao.removeFavorite(profile, f.channel)
   }
 
@@ -433,10 +464,10 @@ export class Library {
     const profile = await this.pid()
     const now = !(await this.dao.inList(profile, key))
     if (now) {
-      await this.dao.addToList({ profileId: profile, titleKey: key, addedAt: Date.now() })
+      await this.dao.addToList({ profileId: profile, titleKey: key, addedAt: Clock.after(this.removedAt(profile, 'list', key)) })
       await this.dao.forgetRemoved(profile, 'list', key)
     } else {
-      await this.noteRemoved(profile, 'list', key)
+      await this.noteRemoved(profile, 'list', key, this.user.myListTable.get(profile + '\u0000' + key)?.addedAt)
       await this.dao.removeFromList(profile, key)
     }
     this.changed()
@@ -462,10 +493,10 @@ export class Library {
   async rate(key: string, liked: boolean | null): Promise<void> {
     const profile = await this.pid()
     if (liked === null) {
-      await this.noteRemoved(profile, 'rating', key)
+      await this.noteRemoved(profile, 'rating', key, (await this.dao.rating(profile, key))?.at)
       await this.dao.unrate(profile, key)
     } else {
-      await this.dao.rate({ profileId: profile, titleKey: key, liked, at: Date.now() })
+      await this.dao.rate({ profileId: profile, titleKey: key, liked, at: Clock.after((await this.dao.rating(profile, key))?.at ?? this.removedAt(profile, 'rating', key)) })
       await this.dao.forgetRemoved(profile, 'rating', key)
     }
     this.changed()

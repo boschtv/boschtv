@@ -68,7 +68,8 @@ fun SettingsScreen(focus: FocusRequester) {
 
     // A list of subjects on the left, the chosen one on the right: one thing at a time instead of a wall of options.
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Section.SUBSCRIPTION) }
-    val items = remember { Section.entries.associateWith { FocusRequester() } }
+    val sections = remember { Section.entries.filter { it != Section.DEVICES || c.household.available } }
+    val items = remember { sections.associateWith { FocusRequester() } }
     Row(Modifier.fillMaxSize().padding(start = EDGE, end = EDGE, top = 84.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
         Column(
             // Coming back from the right (or down from the menu bar) lands on the subject that is open.
@@ -76,7 +77,7 @@ fun SettingsScreen(focus: FocusRequester) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineLarge, color = Ink.Text, modifier = Modifier.padding(bottom = 12.dp))
-            for (it in Section.entries) {
+            for (it in sections) {
                 Tile({ section = it }, Modifier.fillMaxWidth().height(38.dp).focusRequester(items.getValue(it)), onFocus = { section = it }, scale = 1.02f,
                     color = if (it == section) Ink.SurfaceHi else Color.Transparent, focusedColor = Ink.Text, ring = false, focusedContent = Ink.Bg) {
                     Box(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
@@ -106,6 +107,7 @@ fun SettingsScreen(focus: FocusRequester) {
                         Pill(stringResource(R.string.add_subscription), { c.adding.value = true }, selected = true, icon = Sym.Add)
                     }
                 }
+                Section.DEVICES -> DevicesSection(time, date)
                 Section.CATALOG -> {
                     val status = when (val st = sync) {
                         is SyncState.Running -> "${st.message} (${(st.progress * 100).toInt()}%)"
@@ -188,7 +190,7 @@ fun SettingsScreen(focus: FocusRequester) {
 
 /** The subjects of the settings page, in the order of the list. */
 private enum class Section(@androidx.annotation.StringRes val title: Int) {
-    SUBSCRIPTION(R.string.subscription), CATALOG(R.string.catalog), CONTENT(R.string.what_to_see),
+    SUBSCRIPTION(R.string.subscription), DEVICES(R.string.devices_title), CATALOG(R.string.catalog), CONTENT(R.string.what_to_see),
     PLAYBACK(R.string.playback), SUBTITLES(R.string.os_section), DATA(R.string.data), APP(R.string.app),
 }
 

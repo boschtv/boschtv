@@ -1,3 +1,4 @@
+import { Clock } from '../kit/clock'
 import { combineFlows, type StateFlow } from '../kit/flow'
 import { orNull, type Scope } from '../kit/scope'
 import { t } from '../ui/Texts'
@@ -67,7 +68,7 @@ export class Profiles {
 
   /** Saves [p] (a new one when its id is 0) and returns its id. */
   async save(p: ProfileEntity): Promise<number> {
-    const clean = { ...p, name: p.name.trim().slice(0, Profiles.MAX_NAME), changedAt: Date.now() }
+    const clean = { ...p, name: p.name.trim().slice(0, Profiles.MAX_NAME), changedAt: Clock.after(p.changedAt) }
     if (clean.id === 0) return this.dao.insert(clean)
     await this.dao.update(clean)
     return clean.id
@@ -79,7 +80,7 @@ export class Profiles {
     await this.db.withTransaction(async () => {
       const lib = this.db.library()
       const who = await this.dao.syncId(id)
-      if (who !== null) await lib.noteRemoved({ profileId: 0, kind: 'profile', what: who, at: Date.now() })
+      if (who !== null) await lib.noteRemoved({ profileId: 0, kind: 'profile', what: who, at: Clock.now() })
       await lib.clearRemoved(id)
       await lib.clearAllProgress(id)
       await lib.clearHidden(id)

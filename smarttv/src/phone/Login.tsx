@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { ContentPrefs } from '../core/Taxonomy'
+import { HouseholdSetup } from '../data/household/Setup'
 import { SyncRunning } from '../data/Sync'
 import { Source } from '../data/xtream/Xtream'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
 import { CountryChoices, LanguageChoices } from './Choices'
+import { SetupSteps } from './Devices'
 import { Button, Logo, PhoneIcon, Progress } from './parts'
 import css from './Login.module.css'
 
@@ -31,6 +33,9 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
   const [busy, setBusy] = useState(false)
   // The provider took the login: now the viewer's language, before the catalog is loaded in it.
   const [accepted, setAccepted] = useState<Source | null>(null)
+  // After the language: whether this phone goes on with the profiles of the other devices.
+  const [setup, setSetup] = useState<HouseholdSetup | null>(null)
+  const [languageDone, setLanguageDone] = useState(false)
   const sync = useFlow(c.sync.state)
 
   const load = (src: Source) => {
@@ -44,6 +49,7 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
       } else {
         setStatus(t('login_failed', messageOf(result.error) ?? t('unknown_error')))
         setAccepted(null)
+        setLanguageDone(false)
       }
       setBusy(false)
     })
@@ -80,13 +86,20 @@ export function LoginScreen(p: { add?: boolean }): JSX.Element {
       if (account !== null && account.active) {
         setStatus(null)
         setAccepted(src)
+        // Looked up while the language is chosen, so nobody has to wait for it.
+        const s = new HouseholdSetup(c.household, src, scope, false)
+        s.begin()
+        setSetup(s)
       } else {
         setStatus(t('login_failed', account?.message ?? messageOf(failure) ?? t('unknown_error')))
       }
     })
   }
 
-  if (accepted !== null && !busy && status === null) return <LanguageStep onDone={() => load(accepted)} />
+  if (accepted !== null && !busy && status === null) {
+    if (!languageDone || setup === null) return <LanguageStep onDone={() => setLanguageDone(true)} />
+    return <DevicesStep setup={setup} onDone={() => load(accepted)} />
+  }
 
   const running = busy && sync instanceof SyncRunning ? sync : null
   return (
@@ -160,6 +173,30 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         <Button kind="main" wide label={t('language_continue')} onTap={p.onDone} />
         <p className={css.note}>{t('language_later')}</p>
       </div>
+    </div>
+  )
+}
+
+/** The last question before the catalog: the same profiles as on the other devices? Nothing to see when there is nothing to ask. */
+function DevicesStep(p: { setup: HouseholdSetup; onDone: () => void }): JSX.Element {
+  const c = useContainer()
+  const view = useFlow(p.setup.view)
+  useLaunched(() => {
+    if (view.at !== 'done') return
+    if (p.setup.wasAsked) void c.prefs.saveDevicesAsked()
+    p.onDone()
+  }, [view.at])
+  return (
+    <div className={css.screen}>
+      {view.at !== 'done' ? (
+        <div className={css.form}>
+          <div className={css.brand}>
+            <Logo size={44} />
+            <span className={css.brandName}>boschtv</span>
+          </div>
+          <SetupSteps setup={p.setup} />
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -26,7 +26,9 @@
 import type { ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { App, type AppContainer } from './App'
+import { HouseholdApi } from './data/household/HouseholdApi'
 import { Source } from './data/xtream/Xtream'
+import { Http } from './kit/http'
 import { Activity, ActivityHost, startActivity } from './kit/activity'
 import { sorted } from './kit/collections'
 import { MutableStateFlow, type StateFlow } from './kit/flow'
@@ -87,7 +89,9 @@ async function benchNames(): Promise<string[]> {
 /** The container, logged in and with a catalog. */
 async function benchContainer(params: URLSearchParams): Promise<AppContainer> {
   const unknown: Device = { model: '', os: '', uhd: false, hdr: false }
-  const c = await App.onCreate({ device: await orDefault(unknown, () => platform.device()) })
+  // Never the real sync server: `sync=1` is one the test answers for (e2e/devices.spec.ts), else there is none.
+  const householdApi = new HouseholdApi(new Http(), params.get('sync') === '1' ? 'https://sync.test' : '', 'bench')
+  const c = await App.onCreate({ device: await orDefault(unknown, () => platform.device()), householdApi })
   if (params.get('login') === 'no') return c
   const saved = await c.prefs.sourceNow()
   // The login screen's own order: read the catalog first, and keep the login only when that worked.
