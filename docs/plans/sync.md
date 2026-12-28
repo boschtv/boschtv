@@ -28,6 +28,20 @@ smart TV, phone and desktop). Step 4 is still to do.
 Settings gets a subject "Your TVs": the linked TVs and subscriptions, approve or remove a TV, show the
 recovery code, stop syncing, and delete everything on the server.
 
+### Watching on another device
+
+Nothing is asked as long as the provider gives every device its stream. Only when it refuses one, or cuts one off, while
+another device of the household watches:
+
+| Where | What happens |
+| --- | --- |
+| The device that wants to watch | "Living room TV is watching. Watch here instead?" Yes or Not now |
+| The other device, after Yes | It stops, and shows "Now watching on iPhone" with a button to take it back |
+| The device that asked | Goes on at the exact place the other one was |
+| A silent picture (Live TV page, preview on Home) | Makes way without a question |
+
+Only devices that are linked and have the app open take part. It is a message in the app, not a push notification.
+
 ## What is synced
 
 - Profiles (name, avatar, colour, kids).
@@ -131,6 +145,7 @@ For 800 households, about 3 hours a day, about 16 saves a day each. Measured wit
 | --- | --- | --- |
 | Requests a day | about 13,000 saves, plus fetching | 100,000 |
 | Rows written a day | about 40,000 (item, its index and the counter) | 100,000 |
+| Connections for "Watch here instead" | 2 requests each time a device starts to play | the same 100,000 requests |
 | Storage | about 80 MB a year | 500 MB per database, 5 GB in total |
 
 One database would last about six years; there are ten (see "More than one database"). Households that have not synced for 12 months are deleted from the

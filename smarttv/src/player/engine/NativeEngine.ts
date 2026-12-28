@@ -397,6 +397,7 @@ export class NativeEngine implements Engine {
   readonly videoFormat = this.f.videoFormat
   readonly cues = this.f.cues
   readonly renderedFirstFrame = this.f.renderedFirstFrame
+  readonly loadFailed = this.f.loadFailed
 
   stats(): EngineStats {
     const t = this.last
@@ -543,6 +544,7 @@ export class NativeEngine implements Engine {
       this.retryTimer = null
       this.open(false)
     }, wait)
+    this.f.loadFailed.emit(e)
   }
 
   private cancelRetry(): void {

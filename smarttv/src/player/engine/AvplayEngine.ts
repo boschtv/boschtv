@@ -576,6 +576,7 @@ export class AvplayEngine implements Engine {
   readonly videoFormat = this.f.videoFormat
   readonly cues = this.f.cues
   readonly renderedFirstFrame = this.f.renderedFirstFrame
+  readonly loadFailed = this.f.loadFailed
 
   stats(): EngineStats {
     const pos = this.currentPosition
@@ -727,6 +728,7 @@ export class AvplayEngine implements Engine {
       this.retryTimer = null
       this.open(false)
     }, wait)
+    this.f.loadFailed.emit(e)
   }
 
   private cancelRetry(): void {

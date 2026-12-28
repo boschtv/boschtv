@@ -1,9 +1,13 @@
+import type { Room } from './room'
+
 export interface RateLimiter { limit(o: { key: string }): Promise<{ success: boolean }> }
 
 export interface Env {
   DB1: D1Database
   /** DB2 to DB10, when there are. */
   [db: `DB${number}`]: D1Database | undefined
+  /** One for every household: see room.ts. */
+  ROOMS: DurableObjectNamespace<Room>
   STRANGERS?: RateLimiter
   DEVICES?: RateLimiter
   /** What our own apps send along, separated by commas: an old key keeps working until its app versions are gone.

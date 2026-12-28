@@ -19,6 +19,7 @@ import { pictureSubs, splitByAudio, spokenIn, versionParts, type PictureSubs } f
 import { backdrop, dubbedIn, soundOf, type Version } from '../data/Catalog'
 import { DownloadResult, SubtitleWanted, type SavedSubtitles } from '../data/OnlineSubtitles'
 import type { Segments } from '../data/SkipTimes'
+import type { Given, Room } from '../data/household/Room'
 import { FileInfos, KnownFile } from '../data/FileInfos'
 import { resumeMs } from '../data/Library'
 import { Copies, EpisodeCopy } from '../core/Copies'
@@ -49,13 +50,15 @@ import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Pill, flo
 import { TitleOrLogo } from '../ui/HeroArt'
 import { SymIcon } from '../ui/Sym'
 import { t, Texts, versionLabel, versionNames, type StringKey } from '../ui/Texts'
-import { TIME_UNSET, language as trackLanguage, type Cue, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
+import { TIME_UNSET, language as trackLanguage, maybeRefused, type Cue, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
 import { VideoSurface } from './engine/VideoSurface'
+import { Elsewhere, type ElsewhereWindow } from './Elsewhere'
 import { NextGuard, seenToCredits } from './EpisodeRules'
 import { LiveSession } from './LiveSession'
 import { Playback, clock, countAsWatching, keepScreenOnWhilePlaying } from './Playback'
 import { Replays } from './Replays'
 import { OnlineSubs, Subtitles } from './Subtitles'
+import { WatchingElsewhere } from './WatchingElsewhere'
 import css from './PlayerActivity.module.css'
 
 /**
@@ -230,6 +233,8 @@ export class VodUi {
   readonly episodes = new MutableStateFlow(false)
   /** Several episodes went by without anyone touching the remote: ask before starting another. */
   readonly stillWatching = new MutableStateFlow(false)
+  /** The stream is on another device, or wanted there. [stillWatching] is on as well: a question, and nothing else on screen. */
+  readonly elsewhere = new MutableStateFlow<ElsewhereWindow | null>(null)
   /** Subtitles downloaded from OpenSubtitles for this file (the file had none in the viewer's language). */
   readonly online = new MutableStateFlow<OnlineSubs | null>(null)
   /** The downloaded subtitles are the ones on screen (not a track of the file, not off). */
@@ -424,11 +429,18 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private textPreferredFor = -1
   private lastState: PlaybackState = 'idle'
   private stops: Array<() => void> = []
+  /** Other devices with the same subscription (one stream). Null without them (tests). */
+  private elsewhere: Elsewhere | null = null
+  /** This film or episode has been on screen here: its place here counts, not the one on another device. */
+  private playedHere = false
+  /** The stream was given up for another device and the place kept: from there on that device knows better. */
+  private handed = false
 
   override onCreate(): void {
     countAsWatching(this)
     const player = Playback.player(false)
     this.player = player
+    this.shareStream()
     keepScreenOnWhilePlaying(this, player)
     // FrameRateMatch and the MediaSession ("pause the TV" by voice) are Android's: left out.
     const ui = this.ui
@@ -449,6 +461,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         else if (f !== null && f.width > 0 && this.title !== null && this.inFile === this.playingListing(this.title) && this.fileOf(this.title, this.inFile)?.resolution !== fileInfoOf(f, 0).resolution) this.showVersions()
       }),
       player.cues.subscribe((cues) => this.hear(cues)),
+      player.loadFailed.collect((e) => {
+        if (maybeRefused(e)) this.elsewhere?.loadFailed()
+      }),
       player.renderedFirstFrame.collect(() => {
         this.awaitingFrame = false
         ui.curtain.value = false
@@ -467,7 +482,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         onRestart={() => this.restart()}
         onNext={() => this.nextPressed()}
         onSeek={(it) => this.scrub(it > 0, 0)}
-        actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s))}
+        actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s), () => this.watchHere())}
         onClose={() => this.finish()}
       />
     ))
@@ -536,6 +551,11 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private onPlaybackStateChanged(state: PlaybackState): void {
     if (state === this.lastState) return
     this.lastState = state
+    if (state === 'ready') {
+      this.playedHere = true
+      this.handed = false
+    }
+    this.elsewhere?.playback(state)
     const ui = this.ui
     ui.buffering.value = state === 'buffering'
     if (state === 'buffering' && this.settled && this.player.playWhenReady) this.stalled()
@@ -589,7 +609,17 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   private onPlayerError(error: PlayerError): void {
-    void error
+    if (!this.onScreen || this.released) return
+    const others = this.elsewhere
+    if (others === null || !maybeRefused(error)) return this.failed()
+    const gen = this.fileGen
+    void others.refusal().then((theirs) => {
+      if (!theirs && gen === this.fileGen) this.failed()
+    })
+  }
+
+  /** The file does not play, and not because another device has the stream. */
+  private failed(): void {
     // Network hiccups are common on IPTV lines: retry from where we were a few times before giving up.
     if (!this.onScreen || this.released) return
     const player = this.player
@@ -627,7 +657,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       const wait = 1200 * this.retries
       this.lifecycleScope.launch(async (s) => {
         await s.delay(wait)
-        if (this.onScreen && !this.released) {
+        if (this.onScreen && !this.released && this.ui.elsewhere.value === null) {
           player.prepare()
           player.seekTo(at)
           player.play()
@@ -1137,6 +1167,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    */
   private stalled(): void {
     const player = this.player
+    this.elsewhere?.stalled()
+    if (this.ui.elsewhere.value !== null) return
     // A film started on its sharper file by the player itself: the regular one, at the same moment.
     if (this.episode === null && this.filmSharp()) {
       this.countStall()
@@ -1636,6 +1668,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
 
   private start(url: string, positionMs: number): void {
     const ui = this.ui
+    this.playedHere = false
+    this.handed = false
     this.retries = 0
     ui.error.value = null
     this.settled = false
@@ -1647,12 +1681,114 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.inFile = this.title === null ? null : this.playingListing(this.title)
     const player = this.player
     player.setMediaItem({ ...Playback.item(url, ui.title.value, ui.subtitle.value), startPositionMs: Math.max(positionMs, 0) })
-    player.prepare()
+    // The stream went to another device while this file was being looked up: it waits behind the question.
+    const here = ui.elsewhere.value === null
+    if (here) player.prepare()
     ui.position.value = Math.max(positionMs, 0)
     ui.duration.value = 0
     ui.switching.value = false
     player.playWhenReady = true
+    if (here) this.show()
+  }
+
+  /* ---------- one stream, several devices ---------- */
+
+  private shareStream(): void {
+    const room = this.c.room as Room | undefined
+    if (room === undefined) return
+    const ui = this.ui
+    const others = new Elsewhere(room, {
+      quiet: () => false,
+      stop: () => {
+        const at = this.place()
+        if (at !== null) ui.position.value = at.at ?? 0
+        if (this.playedHere) this.save()
+        this.handed = true
+        this.scrubJob?.cancel()
+        this.longStall?.cancel()
+        ui.scrubTo.value = null
+        ui.notice.value = null
+        ui.error.value = null
+        ui.visible.value = false
+        ui.tracksOpen.value = false
+        ui.speedOpen.value = false
+        this.player.stop()
+        return at
+      },
+      go: (given, back) => {
+        this.lifecycleScope.launch((s) => this.goOn(s, given, back))
+      },
+    })
+    this.elsewhere = others
+    this.stops.push(
+      others.shown.subscribe((it) => {
+        ui.elsewhere.value = it
+        ui.stillWatching.value = it !== null
+        if (it !== null) this.stillJob?.cancel()
+      }),
+    )
+  }
+
+  watchHere(): void {
+    void this.elsewhere?.here()
+  }
+
+  /** What is on, for the device that takes over. */
+  private place(): Given | null {
+    const what = this.contentId()
+    if (what === null) return null
+    const now = this.playedHere ? this.player.currentPosition : 0
+    // The next episode is on its way, and the player still holds the one before.
+    const at = this.episode?.id !== this.inPlayer?.id ? 0 : now > 0 ? now : this.ui.position.value
+    return { what, who: this.c.profiles.active.value?.syncId ?? null, at: Math.max(0, Math.round(at)) }
+  }
+
+  private contentId(): string | null {
+    if (this.episode !== null) return ContentIds.of(this.episode)
+    return this.title === null ? null : ContentIds.movie(this.title.key)
+  }
+
+  /** The stream is this device's (again): on from where the other one was, when that was the same title and person. */
+  private async goOn(s: Scope, given: Given | null, back: boolean): Promise<void> {
+    const c = this.c
+    const ti = this.title
+    if (ti === null) return
+    const mine = given !== null && given.at !== null && given.who === (c.profiles.active.value?.syncId ?? null) ? given : null
+    const own = this.ui.position.value
+    let ep = this.episode
+    let at = own
+    if (mine !== null && mine.what === this.contentId()) {
+      if (back || (!this.playedHere && !(this.intent.restart ?? false))) at = mine.at as number
+    } else if (back && ep !== null) {
+      // They went on to another episode, or have closed it by now.
+      const there = mine === null ? undefined : (await s.guard(c.catalog.episodes(ti.key))).find((it) => ContentIds.of(it) === mine.what)
+      const next = there === undefined && mine === null ? await s.guard(this.later(() => c.library.resumePoint(ti.key))) : null
+      if (there !== undefined) {
+        ep = there
+        at = (mine as Given).at as number
+      } else if (next !== null) {
+        ep = next[0]
+        at = next[1]
+      }
+    } else if (back && mine === null) {
+      const saved = await s.guard(this.later(() => c.library.progress(ContentIds.movie(ti.key))))
+      if (saved !== null && saved.positionMs > own) at = resumeMs(saved)
+    }
+    if (this.released) return
+    if (ep !== null && ep.id !== this.episode?.id) return this.startEpisode(ep, at)
+    this.ui.position.value = at
+    this.retries = 0
+    this.settled = false
+    this.player.prepare()
+    this.player.seekTo(at)
+    this.player.play()
     this.show()
+  }
+
+  /** [read] once what the other devices watched has come in, or without it when that takes long. */
+  private async later<T>(read: () => Promise<T>): Promise<T> {
+    await Promise.race([this.c.household.sync().catch(() => {}), new Promise((done) => setTimeout(done, 2500))])
+    return read()
   }
 
   private onEnded(): void {
@@ -1804,7 +1940,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.frameWatch?.cancel()
     const player = this.player
     this.frameWatch = this.lifecycleScope.launch(async (s) => {
-      const stuck = () => this.awaitingFrame && this.onScreen && !this.released && !this.ui.scrubbing
+      const stuck = () => this.awaitingFrame && this.onScreen && !this.released && !this.ui.scrubbing && this.ui.elsewhere.value === null
       await s.delay(5000)
       if (!stuck()) return
       // Decoder came back without a picture: rebuild it. Still loading: give the stream a little longer.
@@ -1826,7 +1962,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   private save(ended: boolean = false): void {
-    if (this.released) return
+    if (this.released || this.handed || (this.ui.elsewhere.value !== null && !this.playedHere)) return
     const ti = this.title
     if (ti === null) return
     const ep = this.inPlayer
@@ -2144,6 +2280,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (this.released) return
     this.save()
     this.released = true
+    this.elsewhere?.leave()
     this.scrubJob?.cancel()
     this.stops.forEach((s) => s())
     this.stops = []
@@ -2161,7 +2298,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     },
     release: () => {
       const state = this.player.playbackState.value
-      if (!this.released && (state === 'idle' || state === 'error')) {
+      if (!this.released && this.ui.elsewhere.value === null && (state === 'idle' || state === 'error')) {
         this.player.playWhenReady = this.wasPlaying
         this.player.prepare()
       }
@@ -2172,10 +2309,11 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   override onStart(): void {
     super.onStart()
     this.onScreen = true
+    if (!this.released) this.elsewhere?.enter()
     Replays.holder = this.replayHolder
     // Coming back to a player that was stopped in the background: pick the stream up again.
     const state = this.player.playbackState.value
-    if (!this.released && this.title !== null && (state === 'idle' || state === 'error') && this.player.mediaItem !== null) {
+    if (!this.released && this.ui.elsewhere.value === null && this.title !== null && (state === 'idle' || state === 'error') && this.player.mediaItem !== null) {
       // Paused when the screensaver came on: back on the same frame, still paused.
       this.player.playWhenReady = this.wasPlaying
       this.player.prepare()
@@ -2197,6 +2335,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       this.wasPlaying = this.player.playWhenReady
       this.save()
       this.player.stop()
+      this.elsewhere?.leave()
     }
     // c.watchNext.publish(): Google TV's "Continue watching" row, Android only.
   }
@@ -2211,6 +2350,7 @@ export class VodActions {
   constructor(
     readonly keepWatching: () => void,
     readonly speed: (speed: number) => void,
+    readonly watchHere: () => void = () => {},
   ) {}
 }
 
@@ -2350,6 +2490,7 @@ function VodScreen(p: {
   const visible = useFlow(ui.visible)
   const tracksOpen = useFlow(ui.tracksOpen)
   const speedOpen = useFlow(ui.speedOpen)
+  const elsewhere = useFlow(ui.elsewhere)
   const stillWatching = useFlow(ui.stillWatching)
   // A file without a picture (sound only) never shows a first one: the curtain goes once it plays.
   useEffect(() => {
@@ -2393,7 +2534,8 @@ function VodScreen(p: {
       <FloatingLayer ui={ui} player={player} onNext={p.onNext} floatFocus={floatFocus} />
       {tracksOpen && <TrackPanel ui={ui} />}
       {speedOpen && <SpeedPanel ui={ui} onPick={p.actions.speed} speeds={player.capabilities.speeds} />}
-      {stillWatching && <StillWatching ui={ui} onContinue={p.actions.keepWatching} onStop={p.onClose} />}
+      {stillWatching && elsewhere === null && <StillWatching ui={ui} onContinue={p.actions.keepWatching} onStop={p.onClose} />}
+      {elsewhere !== null && <WatchingElsewhere shown={elsewhere} title={ui.title.value} onHere={p.actions.watchHere} onStop={p.onClose} />}
       {/* A match you asked alerts for: a goal, the score, also while a film plays. At the top: over a film
           or series the subtitles are at the bottom. */}
       <AlertToast top />

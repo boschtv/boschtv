@@ -719,6 +719,10 @@
     <string name="devices_first">Utiliser vos profils et votre historique sur vos autres appareils aussi ?</string>
     <string name="devices_yes">Oui</string>
     <string name="devices_not_now">Pas maintenant</string>
+    <string name="elsewhere_watching">%1$s est en cours de lecture</string>
+    <string name="elsewhere_here">Regarder plutôt ici ? La lecture s\'arrête là-bas et continue ici.</string>
+    <string name="elsewhere_now">Lecture en cours sur %1$s</string>
+    <string name="elsewhere_here_again">Regarder à nouveau ici</string>
     <string name="devices_later">Vous pourrez changer cela dans Paramètres, sous Vos appareils.</string>
     <string name="devices_used">Cet abonnement est déjà utilisé sur un autre appareil. Continuer avec ces profils ?</string>
     <string name="devices_separate">Commencer séparément</string>

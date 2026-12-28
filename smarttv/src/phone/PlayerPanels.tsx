@@ -5,6 +5,7 @@ import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
 import { newEpisodes } from '../data/NewEpisodes'
 import { distinct, sorted } from '../kit/collections'
 import { useFlow, useLaunched } from '../kit/hooks'
+import type { ElsewhereWindow } from '../player/Elsewhere'
 import { Playback } from '../player/Playback'
 import type { PlayerActivity, TrackOption } from '../player/PlayerActivity'
 import { useContainer } from '../ui/Components'
@@ -53,6 +54,23 @@ export function PanelFrame(p: { big: boolean; title: string; wide?: boolean; onC
     <div className={p.wide ? css.panel : css.side} data-panel-open data-testid={p.testId} onClick={beside}>
       {p.wide ? inside : <div className={css.card}>{inside}</div>}
     </div>
+  )
+}
+
+/**
+ * Another device has the one stream the subscription allows (WatchingElsewhere, which full screen shows): held
+ * upright, a sheet under the small player. Closing it is "Not now".
+ */
+export function ElsewhereSheet(p: { shown: ElsewhereWindow; onHere: () => void; onStop: () => void }): JSX.Element {
+  const { kind, name, busy } = p.shown
+  const ask = kind === 'ask'
+  return (
+    <SheetView title={t(ask ? 'elsewhere_watching' : 'elsewhere_now', name)} subtitle={ask ? t('elsewhere_here') : null} onClose={p.onStop} testId="phone-elsewhere">
+      <div style={busy ? { opacity: 0.5 } : undefined}>
+        <SheetLine label={t(ask ? 'devices_yes' : 'elsewhere_here_again')} onTap={p.onHere} testId="elsewhere-here" />
+        <SheetLine label={t(ask ? 'devices_not_now' : 'stop_watching')} onTap={p.onStop} testId="elsewhere-stop" />
+      </div>
+    </SheetView>
   )
 }
 

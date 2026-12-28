@@ -85,6 +85,15 @@ export interface PlayerError {
   code?: string
 }
 
+/**
+ * Whether [e] can be a provider that gives no second stream: they answer with all kinds of statuses, or just
+ * hang up. Not a file that is gone, nor one this TV cannot play.
+ */
+export function maybeRefused(e: PlayerError): boolean {
+  if (e.kind === 'http') return e.status !== 404 && e.status !== 416
+  return e.kind === 'network' || e.kind === 'timeout' || e.kind === 'unknown'
+}
+
 /** LiveSession.undecodable: errors after which the next copy is tried at once instead of retrying. */
 export function undecodable(e: PlayerError | null): boolean {
   return e !== null && (e.kind === 'decoder' || e.kind === 'format')
@@ -304,6 +313,8 @@ export interface Engine {
   readonly cues: StateFlow<Cue[]>
   /** Emits when the first picture after a prepare or a seek is on screen (onRenderedFirstFrame). */
   readonly renderedFirstFrame: SharedFlow<void>
+  /** A load failed and is tried again (Media3's AnalyticsListener.onLoadError): the player is still buffering. */
+  readonly loadFailed: SharedFlow<PlayerError>
 
   /** Chooses a track ([id] from [tracks]); null for 'text' turns subtitles off. */
   selectTrack(type: TrackType, id: string | null): void
@@ -330,6 +341,7 @@ export class EngineFlows {
   readonly videoFormat = new MutableStateFlow<VideoFormat | null>(null)
   readonly cues = new MutableStateFlow<Cue[]>([])
   readonly renderedFirstFrame = new SharedFlow<void>()
+  readonly loadFailed = new SharedFlow<PlayerError>()
 
   fail(e: PlayerError): void {
     this.error.value = e
