@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import { defineConfig } from '@playwright/test'
 
 // The tests drive the built app (dist/web) with the keyboard as the remote, on a 1080p screen.
-// `npm run build -- web` first.
+// `npm run build -- web` first. With a sync server in local.properties: `SYNC_URL= npm run build -- web phone`, or the
+// whole-app tests log in on the real one (devices.spec.ts has its own, and says how its phone app is built).
 // PORT (and OUT_DIR for the build) let two test runs go side by side: see vite.config.ts.
 const port = Number(process.env.PORT ?? 5184)
 // The phone app (e2e/phone.spec.ts) is a build of its own, served beside the web app when it has been built

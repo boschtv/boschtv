@@ -25,6 +25,10 @@ import { UserDatabase } from './data/db/UserDatabase'
 import { Epg } from './data/Epg'
 import { ExtraGuide } from './data/ExtraGuide'
 import { HomeCache } from './data/HomeCache'
+import { Household } from './data/household/Household'
+import { HouseholdApi } from './data/household/HouseholdApi'
+import { nameOf } from './data/household/deviceName'
+import { DevicesWindows } from './data/household/Windows'
 import { IdbKeyValue, type KeyValue } from './data/KeyValue'
 import { Library } from './data/Library'
 import { LiveArt } from './data/LiveArt'
@@ -60,6 +64,7 @@ import { dayTime } from './player/TimelineClock'
 import { platform } from './platform'
 import type { Device, SelfUpdate } from './platform/Platform'
 import { Updater } from './system/Updater'
+import { t } from './ui/Texts'
 
 /** What a test (or main.tsx) hands in instead of the real thing. Everything left out is made here. */
 export interface ContainerOptions {
@@ -77,6 +82,8 @@ export interface ContainerOptions {
   reload?: () => void
   /** How this TV takes a new version (the platform's by default; null: the app does not look). */
   selfUpdate?: SelfUpdate | null
+  /** The sync server (the build's own by default). */
+  householdApi?: HouseholdApi
 }
 
 const HOUR = 3600_000
@@ -115,6 +122,10 @@ export class AppContainer {
   readonly skips: SkipTimes
   readonly onlineSubs: OnlineSubtitles
   readonly sleep = new SleepTimer()
+  /** The other devices this one shares profiles and history with. Set by [create]. */
+  household!: Household
+  /** What the app asks about them by itself. */
+  devicesWindows!: DevicesWindows
 
   private search: LiveSearch | null = null
 
@@ -161,6 +172,8 @@ export class AppContainer {
     this.sync = new SyncManager(db, this.client, prefs, () => {
       this.catalog.invalidate()
       this.live.invalidate()
+      // Films other devices know of may be in this catalog under another number.
+      this.household.catalogChanged()
     })
     this.enricher = new Enricher(db, this.catalog)
     this.prefetch = new Prefetch(this.scope, db, this.catalog, this.trends)
@@ -193,7 +206,22 @@ export class AppContainer {
     const device = opts.device ?? { model: '', os: '', uhd: false, hdr: false }
     const reload = opts.reload ?? (() => window.location.reload())
     const selfUpdate = opts.selfUpdate !== undefined ? opts.selfUpdate : (platform.selfUpdate ?? null)
-    return new AppContainer(prefs, subscription, db, user, http, device, store, subtitleFiles, reload, selfUpdate)
+    const c = new AppContainer(prefs, subscription, db, user, http, device, store, subtitleFiles, reload, selfUpdate)
+    c.household = await Household.open(
+      opts.householdApi ?? new HouseholdApi(http.withTimeout(20_000), BuildConfig.SYNC_URL, BuildConfig.SYNC_APP_KEY),
+      c.scope,
+      {
+        user,
+        titles: { get: (key) => db.titleTable.get(key), all: () => db.titleTable.values() },
+        deviceName: () => nameOf(BuildConfig.PLATFORM, device),
+        logins: () => prefs.subscriptions.value.map((s) => s.source),
+        isUntouched: (p) => p.name === t('profile_default') && !p.kids,
+        onChanged: () => c.library.changed(),
+        onSeries: (series) => c.library.watchedElsewhere(series),
+      },
+    )
+    c.devicesWindows = new DevicesWindows(c.household, c.scope, () => prefs.source.value, () => prefs.devicesAsked(), () => prefs.saveDevicesAsked())
+    return c
   }
 
   get liveSearch(): LiveSearch {
@@ -447,6 +475,15 @@ export const App = {
     const c = await AppContainer.create(opts)
     App.container = c
     c.scheduleSync()
+    // What was watched is passed on once the player is left, not only at the next quarter of an hour.
+    c.scope.invokeOnCancel(Watching.open.subscribe((n) => { if (n === 0) c.household.rested() }))
+    let watching = c.profiles.active.value?.id
+    c.scope.invokeOnCancel(c.profiles.active.subscribe((p) => {
+      if (!p || p.id === watching) return
+      watching = p.id
+      c.household.look()
+    }))
+    c.household.look()
     Scores.hide.value = c.prefs.hideScores.value
     c.scope.invokeOnCancel(c.prefs.hideScores.subscribe((it) => { Scores.hide.value = it }))
     c.follows.start()

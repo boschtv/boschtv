@@ -35,6 +35,8 @@ import { BrowseScreen } from './ui/Browse'
 import { EpisodeCalendarScreen } from './ui/EpisodeCalendar'
 import { CardMenuHost } from './ui/CardMenu'
 import { EpisodePanelHost } from './ui/EpisodePanel'
+import { DevicesPrompt } from './ui/household/DevicesPrompt'
+import { useDevicesWindow } from './ui/household/useDevicesWindow'
 import { HoldPacer, NavItem, Pill, ServiceCard, Tile, useContainer } from './ui/Components'
 import { DetailScreen } from './ui/Detail'
 import { BrowseArgs, HomeScreen, Nav, serviceLogoOf } from './ui/Home'
@@ -290,6 +292,10 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     (update instanceof UpdaterRefused && update.versionName !== skipped) ||
     (offered != null && promptAllowed && offered !== skipped && offered !== snoozed)
   const updatingRef = useLatest(updating)
+  const devices = useDevicesWindow(layers.length === 0 && tab !== Tab.SETTINGS && !picker && !notices && !updating && !covered && !kids, promptAllowed)
+  const devicesRef = useLatest(devices)
+  /** A window the app opened by itself has the remote. */
+  const asking = updating || devices !== null
   const later = () => {
     if (update instanceof UpdaterDownloading || update instanceof UpdaterInstalling) return setHideRunning(true)
     const v = offered ?? (update instanceof UpdaterRefused ? update.versionName : null)
@@ -354,8 +360,9 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     if (closing) activities.back(activity)
     else setClosing(true)
   })
-  useBackHandler(!covered && !notices && (updating || picker || layers.length > 0 || tab !== Tab.HOME || scope != null), () => {
+  useBackHandler(!covered && !notices && (asking || picker || layers.length > 0 || tab !== Tab.HOME || scope != null), () => {
     if (updatingRef.current) later()
+    else if (devicesRef.current !== null) c.devicesWindows.close()
     else if (picker) setPicker(false)
     else if (layersRef.current.length > 0) {
       if (leavingRef.current == null) setLeaving(layersRef.current[layersRef.current.length - 1])
@@ -364,12 +371,12 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   })
   useLaunched(
     async (s) => {
-      if (!picker && !notices && !covered && layersRef.current.length === 0) {
+      if (!picker && !notices && !covered && !asking && layersRef.current.length === 0) {
         await s.delay(60)
         content.requestFocus()
       }
     },
-    [picker, notices, covered],
+    [picker, notices, covered, asking],
   )
   // Coming back from a detail page lands on the tile you left from.
   const depth = layers.length
@@ -384,7 +391,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   )
   // Returning from the player or live TV: put the remote back where it was.
   useLifecycleEventEffect('ON_RESUME', () => {
-    if (layersRef.current.length === 0 && !covered) content.requestFocus()
+    if (layersRef.current.length === 0 && !covered && !asking) content.requestFocus()
   })
 
   // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
@@ -400,14 +407,14 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
       }),
   )
   useEffect(() => () => pacer.stop(), [pacer])
-  const keys = useLatest({ picker, notices, updating })
+  const keys = useLatest({ picker, notices, asking })
   const rootFocus = useMemo<FocusProps>(
     () => ({
       onPreviewKey: (e: KeyEvent) => {
         const k = keys.current
         // A reminder in the corner: OK watches it, Back puts it away.
-        if (!k.picker && !k.notices && !k.updating && reminderKey(c, e, (ch) => Playback.live(ch.main.id))) return true
-        if (!k.picker && !k.notices && !k.updating && alertKey(e)) return true
+        if (!k.picker && !k.notices && !k.asking && reminderKey(c, e, (ch) => Playback.live(ch.main.id))) return true
+        if (!k.picker && !k.notices && !k.asking && alertKey(e)) return true
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         return pacer.onPreviewKey(e)
       },
@@ -418,7 +425,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // The tab stays drawn underneath so its scroll position and focus survive. Once a page has fully
   // come in over it, it is no longer drawn: a whole screen of pictures, fades (and a playing preview)
   // painted every frame under a page that hides it, on a TV's small graphics chip.
-  const front = layers.length === 0 && !picker && !notices && !updating && !covered
+  const front = layers.length === 0 && !picker && !notices && !asking && !covered
   // The pages that have finished coming in (and are not going): everything under them is hidden.
   const [opaque, setOpaque] = useState<Layer[]>([])
   const hiddenBelow = (i: number) => opaque.some((o) => layers.indexOf(o) > i)
@@ -482,7 +489,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
           key={layerId(layer)}
           layer={layer}
           // The page in front: on Back the one underneath is in front at once, while the closed one fades out.
-          top={i === topAt && !picker && !notices && !updating && !covered}
+          top={i === topAt && !picker && !notices && !asking && !covered}
           leaving={leaving === layer}
           hidden={hiddenBelow(i)}
           onOpaque={(on) => setOpaque((o) => (on ? (o.indexOf(layer) < 0 ? o.concat([layer]) : o) : o.filter((x) => x !== layer)))}
@@ -528,7 +535,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
           }}
         />
       ) : null}
-      {updating ? <UpdatePrompt state={update} onLater={later} /> : null}
+      {updating ? <UpdatePrompt state={update} onLater={later} /> : devices !== null ? <DevicesPrompt window={devices} /> : null}
       <SyncBadge />
       <AnimatedVisibility visible={closing} className={css.closingAt}>
         <div className={'text-titleMedium ' + css.closing}>{t('back_again')}</div>

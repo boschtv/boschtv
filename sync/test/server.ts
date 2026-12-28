@@ -6,7 +6,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { toBase64 } from '../format/bytes'
 import { random } from '../format/crypto'
 
-const here = fileURLToPath(import.meta.resolve('..'))
+const here = fileURLToPath(import.meta.resolve('..')).replace(/\/?$/, '/')
 
 export async function startServer(databases = 1, vars: Record<string, string> = {}, limits = false) {
   const bundle = await build({

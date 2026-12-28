@@ -25,7 +25,7 @@ describe('the app key', () => {
     const secret = bytes(32), made = await own.call('create', { secret, app: now })
     expect(made.status).toBe(200)
     for (const app of [undefined, '', ',', bytes(32), now + ' ', `${now},${old}`, 5, null]) {
-      for (const name of ['lookup', 'create', 'join', 'joinState', 'recover', 'pull', 'push', 'household', 'erase']) {
+      for (const name of ['lookup', 'create', 'join', 'joinState', 'cancelJoin', 'recover', 'pull', 'push', 'household', 'erase']) {
         expect(await own.call(name, { device: made.device, secret, after: '', app })).toMatchObject({ status: 403, error: 'app_unknown' })
       }
     }
@@ -151,6 +151,17 @@ describe('getting in', () => {
     expect((await s.call('joinState', { join, secret })).state).toBe('waiting')
     await a.call('refuse', { join })
     expect((await s.call('joinState', { join, secret })).state).toBe('refused')
+  })
+
+  it('forgets a request the new TV takes back, and only that TV can', async () => {
+    const l = login(), a = await newTv(s, { login: l }), secret = bytes(32), me = c.keyPair()
+    const { join } = await s.call('join', { publicKey: toBase64(me.publicKey), code: c.joinCode(me.publicKey), secret, name: 'LG', login: l })
+    await s.call('cancelJoin', { join, secret: bytes(32) })
+    expect((await a.call('joins')).joins).toHaveLength(1)
+    expect((await s.call('cancelJoin', { join, secret })).status).toBe(200)
+    expect((await a.call('joins')).joins).toEqual([])
+    expect((await s.call('joinState', { join, secret })).state).toBe('expired')
+    expect((await a.call('approve', { join, publicKey: bytes(32), wrapped: bytes(60) })).error).toBe('join_unknown')
   })
 
   it('lets a TV in once, however often it is approved', async () => {

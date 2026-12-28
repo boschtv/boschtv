@@ -98,6 +98,7 @@ dependencies {
 
     implementation(libs.okhttp)
     implementation(libs.moshi)
+    implementation(libs.tink)
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
     implementation(libs.palette.ktx)

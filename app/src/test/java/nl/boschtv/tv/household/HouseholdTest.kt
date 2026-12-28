@@ -1,0 +1,664 @@
+package nl.boschtv.tv.household
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import nl.boschtv.tv.data.Clock
+import nl.boschtv.tv.data.db.ContentIds
+import nl.boschtv.tv.data.db.FavoriteEntity
+import nl.boschtv.tv.data.db.MyListEntity
+import nl.boschtv.tv.data.db.ProfileEntity
+import nl.boschtv.tv.data.db.ProgressEntity
+import nl.boschtv.tv.data.db.RatingEntity
+import nl.boschtv.tv.data.db.RemovedEntity
+import nl.boschtv.tv.data.household.Asking
+import nl.boschtv.tv.data.household.Created
+import nl.boschtv.tv.data.household.Did
+import nl.boschtv.tv.data.household.Household
+import nl.boschtv.tv.data.household.HouseholdApi
+import nl.boschtv.tv.data.household.HouseholdOptions
+import nl.boschtv.tv.data.household.HouseholdSetup
+import nl.boschtv.tv.data.household.HouseholdState
+import nl.boschtv.tv.data.household.HouseholdStore
+import nl.boschtv.tv.data.household.JoinStep
+import nl.boschtv.tv.data.household.KnownTitle
+import nl.boschtv.tv.data.household.Line
+import nl.boschtv.tv.data.household.Me
+import nl.boschtv.tv.data.household.NotedAt
+import nl.boschtv.tv.data.household.Other
+import nl.boschtv.tv.data.household.Problem
+import nl.boschtv.tv.data.household.Reconciler
+import nl.boschtv.tv.data.household.Recovering
+import nl.boschtv.tv.data.household.Refused
+import nl.boschtv.tv.data.household.SetupView
+import nl.boschtv.tv.data.household.Tables
+import nl.boschtv.tv.data.household.TablesStore
+import nl.boschtv.tv.data.household.TitleAt
+import nl.boschtv.tv.data.household.TitleLook
+import nl.boschtv.tv.data.household.lineOver
+import nl.boschtv.tv.data.xtream.Source
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.IOException
+import java.util.Collections
+
+/**
+ * Several made-up TVs and a server, as in the smart TV app's Household.test.ts. The server is an imitation; with
+ * SYNC_TEST_URL set (sync/test/serve.test.ts) the same tests use the real one.
+ */
+class HouseholdTest {
+    private val real = System.getenv("SYNC_TEST_URL")?.takeIf { it.isNotEmpty() }?.let { it to lineOver(OkHttpClient()) }
+    private val server = FakeServer(APP)
+    private val calls: MutableList<String> = Collections.synchronizedList(ArrayList())
+    @Volatile private var down = false
+    private val scopes = ArrayList<CoroutineScope>()
+    private val reported: MutableList<Throwable> = Collections.synchronizedList(ArrayList())
+
+    private val line = Line { url, body ->
+        val name = url.substringAfterLast('/')
+        calls += name
+        if (down) throw IOException("no connection")
+        real?.second?.post(url, body) ?: server.answer(name, body)
+    }
+
+    @After fun clean() {
+        scopes.forEach { it.cancel() }
+        Clock.reset()
+        assertEquals(emptyList<Throwable>(), reported)
+    }
+
+    /** What stays when the TV is turned off. */
+    private class Disk : TablesStore, HouseholdStore {
+        private val mutex = Mutex()
+        var rows = Tables(listOf(ProfileEntity(id = 1, name = "Me", avatar = "x", color = 0)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 1)
+        private var me: Me? = null
+        private val items = LinkedHashMap<String, Reconciler.Known>()
+        private val codes = HashMap<String, String>()
+
+        override suspend fun <T> alone(block: (Tables) -> T): T = mutex.withLock {
+            val t = with(rows) { Tables(profiles.all, progress.all, list.all, ratings.all, favorites.all, hidden.all, removed.all, 50) }
+            block(t).also { rows = t }
+        }
+
+        override suspend fun me() = me
+        override suspend fun items() = items.values.toList()
+        override suspend fun codes() = codes.toMap()
+        override suspend fun saveCode(name: String, code: String) { codes[name] = code }
+        override suspend fun begin(me: Me) { items.clear(); this.me = me }
+        override suspend fun end() { items.clear(); me = null }
+        override suspend fun save(me: Me?, items: List<Reconciler.Known>, gone: List<String>) {
+            items.forEach { this.items[it.id] = it }
+            gone.forEach(this.items::remove)
+            me?.let { this.me = it }
+        }
+    }
+
+    private inner class Tv(val name: String, val catalog: MutableMap<String, KnownTitle>, var logins: List<Source>, val disk: Disk = Disk()) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
+        val series: MutableList<TitleAt> = Collections.synchronizedList(ArrayList())
+        val h = Household(
+            HouseholdApi(line, real?.first ?: "https://sync.test/", APP), disk, scope,
+            HouseholdOptions(
+                tables = disk,
+                titles = object : TitleLook {
+                    override suspend fun byKeys(keys: Collection<String>) = keys.mapNotNull(catalog::get)
+                    override suspend fun byNames(names: Collection<String>) = catalog.values.filter { it.search in names }
+                },
+                deviceName = { name }, logins = { logins }, isUntouched = { it.name == "Me" }, onChanged = {}, onSeries = { series += it }, report = { reported += it }, askEvery = 40,
+            ),
+        )
+
+        val names get() = disk.rows.profiles.all.map { it.name }.sorted()
+        fun first() = disk.rows.profiles.all.minOf { it.id }
+
+        suspend fun profile(p: ProfileEntity) = disk.alone { t -> t.profiles.put(if (p.id == 0L) p.copy(id = t.nextProfileId()) else p) }
+        suspend fun rename(to: String) = profile(disk.rows.profiles.all.first().let { it.copy(name = to, changedAt = Clock.after(it.changedAt)) })
+
+        suspend fun watch(key: String, minutes: Int) = disk.alone { t ->
+            val at = Clock.after(t.progress[TitleAt(first(), ContentIds.movie(key))]?.changedAt)
+            t.progress.put(ProgressEntity(first(), ContentIds.movie(key), key, null, null, null, null, 1, "mkv", minutes * 60_000L, 6_000_000, false, at))
+        }
+
+        fun minutes(key: String) = (disk.rows.progress[TitleAt(first(), ContentIds.movie(key))]?.positionMs ?: 0) / 60_000
+
+        suspend fun list(key: String, on: Boolean) = disk.alone { t ->
+            val at = TitleAt(first(), key)
+            val note = NotedAt(first(), RemovedEntity.LIST, key)
+            if (on) t.list.put(MyListEntity(first(), key, Clock.after(t.removed[note]?.at)))
+            else { t.removed.put(RemovedEntity(first(), RemovedEntity.LIST, key, Clock.after(t.list[at]?.addedAt))); t.list.remove(at) }
+        }
+
+        suspend fun rate(key: String, liked: Boolean?) = disk.alone { t ->
+            val at = TitleAt(first(), key)
+            if (liked != null) t.ratings.put(RatingEntity(first(), key, liked, Clock.after(t.ratings[at]?.at)))
+            else { t.removed.put(RemovedEntity(first(), RemovedEntity.RATING, key, Clock.after(t.ratings[at]?.at))); t.ratings.remove(at) }
+        }
+
+        fun listed(key: String) = disk.rows.list[TitleAt(first(), key)] != null
+        fun liked(key: String) = disk.rows.ratings[TitleAt(first(), key)]?.liked
+
+        fun restart(): Tv { scope.cancel(); return Tv(name, catalog, logins, disk) }
+    }
+
+    private fun tv(name: String, vararg catalog: KnownTitle, logins: List<Source> = listOf(PROVIDER)) = Tv(name, catalog.associateByTo(HashMap()) { it.key }, logins)
+
+    private suspend fun <T : Any> until(what: String = "it", get: suspend () -> T?): T {
+        repeat(400) {
+            get()?.let { return it }
+            delay(25)
+        }
+        throw AssertionError("$what did not happen")
+    }
+
+    private suspend fun untilTrue(what: String = "it", get: suspend () -> Boolean) { until(what) { true.takeIf { get() } } }
+
+    private suspend fun letIn(old: Tv, fresh: Tv, login: Source?) {
+        val j = fresh.h.join(login)
+        val waiting = until("waiting") { j.state.value as? JoinStep.Waiting }
+        val a: Asking = old.h.lookForAsking(if (login != null) null else waiting.code.replace("-", "")).first()
+        assertEquals(waiting.code, a.code)
+        assertEquals(fresh.name, a.name)
+        old.h.approve(a)
+        untilTrue("coming in") { j.state.value == JoinStep.Done }
+    }
+
+    /** Two TVs of one household. */
+    private suspend fun pair(catalogA: List<KnownTitle> = emptyList(), catalogB: List<KnownTitle> = catalogA): Triple<Tv, Tv, Source> {
+        val login = provider()
+        val a = tv("Living room", *catalogA.toTypedArray(), logins = listOf(login))
+        a.rename("Floris")
+        assertEquals(Created.DONE, a.h.create(login))
+        val b = tv("Bedroom", *catalogB.toTypedArray(), logins = listOf(login))
+        letIn(a, b, login)
+        return Triple(a, b, login)
+    }
+
+    private fun test(block: suspend CoroutineScope.() -> Unit) = runBlocking { block() }
+
+    @Test fun `a second TV takes over the profiles instead of adding its own empty one`() = test {
+        val login = provider()
+        val a = tv("Living room", logins = listOf(login))
+        a.rename("Floris")
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2, kids = true))
+        a.watch("m:t1", 20)
+        assertEquals(false, a.h.isUsed(login))
+        assertEquals(Created.DONE, a.h.create(login))
+        assertEquals(true, a.h.isUsed(login))
+        val b = tv("Bedroom", logins = listOf(login))
+        assertEquals(Created.USED, b.h.create(login))
+        letIn(a, b, login)
+        assertEquals(listOf("Floris", "Kid"), b.names)
+        assertTrue(b.disk.rows.profiles.all.first { it.name == "Kid" }.kids)
+        assertEquals(20, b.minutes("m:t1"))
+        a.h.sync()
+        assertEquals(listOf("Floris", "Kid"), a.names)
+        val d = a.h.details()
+        assertEquals(listOf("Living room" to true, "Bedroom" to false), d.devices.map { it.name to it.me })
+        assertEquals(listOf("tv.example:8080"), d.logins.map { it.label })
+    }
+
+    /** A TV somebody used already, let into the household of Floris and Kid: it has to ask who that was. */
+    private suspend fun met(): Pair<Tv, Tv> {
+        val login = provider()
+        val a = tv("A", logins = listOf(login))
+        a.rename("Floris")
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2, kids = true))
+        a.watch("m:t1", 20); a.watch("m:t2", 50); a.list("m:t7", true)
+        a.h.create(login)
+        val b = tv("B", logins = listOf(login))
+        b.rename("floris ")
+        b.watch("m:t5", 30); b.list("m:t6", true)
+        b.watch("m:t2", 5)
+        // Taken away here, but not on the other TV.
+        b.list("m:t7", true); b.list("m:t7", false)
+        b.disk.alone { t -> t.removed.put(RemovedEntity(b.first(), RemovedEntity.HISTORY, "", 1)) }
+        letIn(a, b, login)
+        return a to b
+    }
+
+    @Test fun `the same person on both TVs becomes one, called what the household calls them`() = test {
+        val (a, b) = met()
+        val who = b.h.unsure.value!!
+        assertEquals("floris ", who.name)
+        assertEquals(listOf("Floris", "Kid"), who.others.map { it.name })
+        // Nothing is shared or changed before the answer.
+        b.h.sync(); a.h.sync()
+        assertEquals(listOf("Floris", "Kid"), a.names)
+        assertEquals(listOf("floris "), b.names)
+        assertEquals(0, a.minutes("m:t5"))
+
+        b.h.answer(who, who.others.first().profile)
+        assertEquals(null, b.h.unsure.value)
+        a.h.sync()
+        for (tv in listOf(a, b)) {
+            assertEquals(listOf("Floris", "Kid"), tv.names)
+            assertEquals(listOf(20L, 5L, 30L), listOf("m:t1", "m:t2", "m:t5").map(tv::minutes))
+            assertTrue(tv.listed("m:t6"))
+            assertTrue(tv.listed("m:t7"))
+        }
+    }
+
+    @Test fun `somebody else keeps their own profile`() = test {
+        val (a, b) = met()
+        b.h.answer(b.h.unsure.value!!, null)
+        assertEquals(null, b.h.unsure.value)
+        a.h.sync()
+        assertEquals(listOf("Floris", "Kid", "floris "), a.names)
+        assertEquals(a.names, b.names)
+        assertEquals(0, a.minutes("m:t5"))
+        assertEquals(30, b.minutes("m:t5"))
+    }
+
+    @Test fun `who is who is asked for everybody, and again after a restart`() = test {
+        val login = provider()
+        val a = tv("A", logins = listOf(login))
+        a.rename("Floris")
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2))
+        a.h.create(login)
+        val old = tv("B", logins = listOf(login))
+        old.rename("Kid")
+        old.profile(ProfileEntity(name = "Guest", avatar = "x", color = 3))
+        letIn(a, old, login)
+        // The same name is the first answer.
+        assertEquals(listOf("Kid", "Floris"), old.h.unsure.value!!.others.map { it.name })
+        old.h.answer(old.h.unsure.value!!, old.h.unsure.value!!.others.first().profile)
+        assertEquals("Guest" to listOf("Floris"), old.h.unsure.value!!.let { it.name to it.others.map(Other::name) })
+        val b = old.restart()
+        b.h.sync()
+        val setup = HouseholdSetup(b.h, login, this, true)
+        setup.begin()
+        val first = until("the first question") { setup.view.value as? SetupView.Who }
+        assertEquals("Kid", first.who.name)
+        setup.answer(first.who.others.first().profile)
+        val second = until("the second question") { (setup.view.value as? SetupView.Who)?.takeIf { it != first } }
+        assertEquals("Guest", second.who.name)
+        // Answered without internet: passed on later.
+        down = true
+        setup.answer(null)
+        untilTrue("done") { setup.view.value == SetupView.Done }
+        down = false
+        b.h.sync(); a.h.sync()
+        assertEquals(null, b.h.unsure.value)
+        assertEquals(listOf("Floris", "Guest", "Kid"), a.names)
+        assertEquals(a.names, b.names)
+        setup.close()
+    }
+
+    @Test fun `a TV that comes back is not asked, and what it deleted meanwhile stays on the others`() = test {
+        val (a, b, login) = pair()
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2))
+        a.h.sync(); b.h.sync()
+        b.h.stop()
+        b.disk.alone { t ->
+            val kid = t.profiles.all.first { it.name == "Kid" }
+            t.profiles.remove(kid.id)
+            t.removed.put(RemovedEntity(0, RemovedEntity.PROFILE, kid.syncId, Clock.now()))
+        }
+        letIn(a, b, login)
+        assertEquals(null, b.h.unsure.value)
+        a.h.sync()
+        assertEquals(listOf("Floris", "Kid"), a.names)
+        assertEquals(a.names, b.names)
+    }
+
+    @Test fun `it goes on where the other TV was, and the last one to watch wins`() = test {
+        val (a, b) = pair()
+        a.watch("m:t1", 10)
+        a.h.sync(); b.h.sync()
+        assertEquals(10, b.minutes("m:t1"))
+        b.watch("m:t1", 40)
+        b.h.sync(); a.h.sync()
+        assertEquals(40, a.minutes("m:t1"))
+        // Back to the start on purpose: that is the last thing somebody did.
+        a.watch("m:t1", 2)
+        a.h.sync(); b.h.sync()
+        assertEquals(2, b.minutes("m:t1"))
+    }
+
+    @Test fun `what both did while they could not reach each other is merged`() = test {
+        val (a, b) = pair()
+        down = true
+        a.watch("m:t1", 10)
+        a.list("m:t2", true)
+        a.rate("m:t3", true)
+        delay(5)
+        b.watch("m:t4", 20)
+        b.watch("m:t1", 30)
+        a.h.sync(); b.h.sync()
+        assertEquals(Problem.OFFLINE, (a.h.state.value as HouseholdState.On).problem)
+        down = false
+        a.h.sync(); b.h.sync(); a.h.sync()
+        for (x in listOf(a, b)) {
+            assertEquals(30, x.minutes("m:t1"))
+            assertEquals(20, x.minutes("m:t4"))
+            assertTrue(x.listed("m:t2"))
+            assertEquals(true, x.liked("m:t3"))
+            assertNull((x.h.state.value as HouseholdState.On).problem)
+        }
+    }
+
+    @Test fun `nobody loses their place when the server is gone, also after a restart`() = test {
+        val (a, b) = pair()
+        a.watch("m:t1", 10)
+        a.h.sync()
+        down = true
+        a.watch("m:t1", 50)
+        a.h.sync()
+        val again = a.restart()
+        again.h.ready()
+        assertTrue(again.h.on)
+        again.h.sync()
+        assertEquals(50, again.minutes("m:t1"))
+        down = false
+        again.h.sync(); b.h.sync()
+        assertEquals(50, b.minutes("m:t1"))
+    }
+
+    @Test fun `what was taken away stays away`() = test {
+        val (a, b) = pair()
+        a.list("m:t1", true)
+        a.rate("m:t1", false)
+        a.h.sync(); b.h.sync()
+        assertTrue(b.listed("m:t1"))
+        b.list("m:t1", false)
+        b.rate("m:t1", null)
+        b.h.sync(); a.h.sync(); b.h.sync()
+        for (x in listOf(a, b)) {
+            assertFalse(x.listed("m:t1"))
+            assertNull(x.liked("m:t1"))
+        }
+    }
+
+    @Test fun `the history is cleared everywhere, but not what was watched since`() = test {
+        val (a, b) = pair()
+        a.watch("m:t1", 10); a.watch("m:t2", 10)
+        a.h.sync(); b.h.sync()
+        b.disk.alone { t ->
+            t.progress.all.forEach { t.progress.remove(TitleAt(it.profileId, it.contentId)) }
+            t.removed.put(RemovedEntity(b.first(), RemovedEntity.HISTORY, "", Clock.now()))
+        }
+        delay(5)
+        a.watch("m:t2", 25)
+        b.h.sync(); a.h.sync(); b.h.sync()
+        for (x in listOf(a, b)) {
+            assertEquals(0, x.minutes("m:t1"))
+            assertEquals(25, x.minutes("m:t2"))
+        }
+    }
+
+    @Test fun `a profile is removed everywhere, and never the last one`() = test {
+        val (a, b) = pair()
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2))
+        a.h.sync(); b.h.sync()
+        assertEquals(listOf("Floris", "Kid"), b.names)
+        suspend fun Tv.delete(name: String) = disk.alone { t ->
+            val p = t.profiles.all.first { it.name == name }
+            t.profiles.remove(p.id)
+            t.removed.put(RemovedEntity(0, RemovedEntity.PROFILE, p.syncId, Clock.now()))
+        }
+        a.delete("Kid")
+        b.delete("Floris")
+        a.h.sync(); b.h.sync(); a.h.sync(); b.h.sync()
+        assertEquals(1, a.names.size)
+        assertEquals(a.names, b.names)
+    }
+
+    @Test fun `the same film is found at a provider with other numbers`() = test {
+        val (a, b) = pair(listOf(title("m:t27205", "inception")), listOf(title("m:n:inception:2010", "inception")))
+        a.watch("m:t27205", 45)
+        a.h.sync(); b.h.sync()
+        assertEquals(45, b.minutes("m:n:inception:2010"))
+        assertEquals(0, b.minutes("m:t27205"))
+        b.watch("m:n:inception:2010", 60)
+        b.h.sync(); a.h.sync()
+        assertEquals(60, a.minutes("m:t27205"))
+        // And it stays quiet after that.
+        calls.clear()
+        a.h.sync(); b.h.sync(); a.h.sync()
+        assertEquals(0, calls.count { it == "push" })
+    }
+
+    @Test fun `an episode finished on the other TV asks for the next one`() = test {
+        val (a, b) = pair(listOf(title("s:t9", "some series")))
+        val row = ProgressEntity(a.first(), ContentIds.episode("s:t9", 1, 1), "s:t9", 1, 1, "S1 · E1 · Name 1", null, null, null, 2_350_000, 2_400_000, true, Clock.now())
+        a.disk.alone { it.progress.put(row) }
+        a.h.sync(); b.h.sync()
+        untilTrue("the next episode") { TitleAt(b.first(), "s:t9") in b.series }
+        assertTrue(b.disk.rows.progress.all.single().finished)
+    }
+
+    @Test fun `favourite channels are shared`() = test {
+        val (a, b) = pair()
+        a.disk.alone { it.favorites.put(FavoriteEntity(a.first(), "npo 1", "npo1.nl", Clock.now())) }
+        a.h.sync(); b.h.sync()
+        val f = b.disk.rows.favorites.all.single()
+        assertEquals("npo 1" to "npo1.nl", f.channel to f.epgId)
+        b.disk.alone { t ->
+            t.removed.put(RemovedEntity(f.profileId, RemovedEntity.FAVORITE, "npo 1", Clock.after(f.addedAt)))
+            t.favorites.remove(t.favorites.keyOf(f))
+        }
+        b.h.sync(); a.h.sync()
+        assertEquals(0, a.disk.rows.favorites.size)
+    }
+
+    @Test fun `a history of a thousand films is sent in parts, once`() = test {
+        val login = provider()
+        val a = tv("A", logins = listOf(login))
+        for (i in 0 until 1000) a.watch("m:t$i", 5)
+        a.h.create(login)
+        assertEquals(11, calls.count { it == "push" })
+        val b = tv("B", logins = listOf(login))
+        letIn(a, b, login)
+        assertEquals(1000, b.disk.rows.progress.size)
+        calls.clear()
+        a.watch("m:t3", 9)
+        a.h.sync()
+        assertEquals(1, calls.count { it == "push" })
+    }
+
+    @Test fun `the newest recovery code is a way in`() = test {
+        val (a) = pair()
+        a.watch("m:t1", 33)
+        a.h.sync()
+        val old = a.h.newRecoveryCode()
+        val code = a.h.newRecoveryCode()
+        val c = tv("Kitchen")
+        assertEquals(Recovering.UNKNOWN, c.h.recover(old))
+        assertEquals(Recovering.DONE, c.h.recover(code.lowercase().replace('-', ' ')))
+        assertEquals(33, c.minutes("m:t1"))
+        assertTrue("Kitchen" in c.h.details().devices.map { it.name })
+    }
+
+    @Test fun `a device with another subscription comes in with a code, and links that`() = test {
+        val (a) = pair()
+        val other = provider()
+        val c = tv("Phone", logins = listOf(other))
+        letIn(a, c, null)
+        assertTrue(c.h.link(other))
+        assertEquals(true, tv("Tablet", logins = listOf(other)).h.isUsed(other))
+    }
+
+    @Test fun `a device that was taken out goes on by itself and keeps everything`() = test {
+        val (a, b) = pair()
+        a.watch("m:t1", 12)
+        a.h.sync(); b.h.sync()
+        a.h.remove(a.h.details().devices.first { !it.me }.id)
+        b.h.sync()
+        assertEquals(HouseholdState.Off(true), b.h.state.value)
+        assertEquals(12, b.minutes("m:t1"))
+        val again = b.restart()
+        again.h.ready()
+        assertFalse(again.h.on)
+    }
+
+    @Test fun `the last one out leaves nothing behind`() = test {
+        val (a, b, login) = pair()
+        down = true
+        try {
+            b.h.stop()
+            fail("the server was not told")
+        } catch (_: IOException) {
+        }
+        assertTrue(b.h.on)
+        down = false
+        b.h.stop()
+        assertEquals(HouseholdState.Off(false), b.h.state.value)
+        assertEquals(true, a.h.isUsed(login))
+        a.h.stop()
+        assertEquals(false, a.h.isUsed(login))
+    }
+
+    @Test fun `the place a film was left at is passed on shortly after it was left`() = test {
+        val (a, b) = pair()
+        a.watch("m:t1", 10)
+        a.h.changed(Did.PROGRESS)
+        calls.clear()
+        delay(1500)
+        assertEquals(emptyList<String>(), calls.toList())
+        a.h.rested()
+        a.watch("m:t1", 11)
+        a.h.changed(Did.PROGRESS)
+        untilTrue("saving") { "push" in calls }
+        a.h.sync(); b.h.sync()
+        assertEquals(11, b.minutes("m:t1"))
+    }
+
+    @Test fun `films are found when the catalog only comes after the profiles`() = test {
+        val (a, _, login) = pair(listOf(title("m:t27205", "inception")))
+        a.watch("m:t27205", 45)
+        a.h.sync()
+        val c = tv("New", logins = listOf(login))
+        letIn(a, c, login)
+        c.catalog["m:n:inception:2010"] = title("m:n:inception:2010", "inception")
+        c.h.catalogChanged()
+        c.h.sync()
+        assertEquals(45, c.minutes("m:n:inception:2010"))
+    }
+
+    @Test fun `logging in asks the right question`() = test {
+        val login = provider()
+        val a = tv("A", logins = listOf(login))
+        val b = tv("B", logins = listOf(login))
+        val first = HouseholdSetup(a.h, login, this, false)
+        first.begin()
+        untilTrue("first") { first.view.value == SetupView.First }
+        first.yes()
+        untilTrue("done") { first.view.value == SetupView.Done }
+        assertTrue(a.h.on)
+
+        val second = HouseholdSetup(b.h, login, this, false)
+        second.begin()
+        untilTrue("used") { second.view.value == SetupView.Used }
+        second.yes()
+        val v = until("waiting") { second.view.value as? SetupView.Waiting }
+        assertEquals(v.code, a.h.lookForAsking().first().code)
+        // The other TV is not at hand after all.
+        second.useCode()
+        second.enter("WRONG")
+        untilTrue("wrong") { second.view.value == SetupView.Recovery(Recovering.UNKNOWN) }
+        second.enter(a.h.newRecoveryCode())
+        untilTrue("in") { second.view.value == SetupView.Done }
+        assertTrue(b.h.on)
+
+        // Already in: nothing to ask.
+        val third = HouseholdSetup(b.h, login, this, false)
+        third.begin()
+        assertEquals(SetupView.Done, third.view.value)
+        listOf(first, second, third).forEach { it.close() }
+    }
+
+    @Test fun `logging in never waits for the server`() = test {
+        down = true
+        val a = tv("A")
+        val quiet = HouseholdSetup(a.h, PROVIDER, this, false, 500)
+        quiet.begin()
+        untilTrue("quiet") { quiet.view.value == SetupView.Done }
+        val asked = HouseholdSetup(a.h, PROVIDER, this, true, 500)
+        asked.begin()
+        untilTrue("asked") { asked.view.value == SetupView.Failed(JoinStep.Offline) }
+        // A server that takes forever.
+        val forever = Household(HouseholdApi({ _, _ -> awaitCancellation() }, "https://sync.test", APP), Disk(), a.scope, options(a))
+        val screen = CoroutineScope(Dispatchers.Default.limitedParallelism(1)).also { scopes += it }
+        val waiting = HouseholdSetup(forever, PROVIDER, screen, false, 50)
+        waiting.begin()
+        untilTrue("waiting") { waiting.view.value == SetupView.Done }
+        assertFalse(a.h.on)
+    }
+
+    private fun options(tv: Tv) = HouseholdOptions(
+        tv.disk, object : TitleLook {
+            override suspend fun byKeys(keys: Collection<String>) = emptyList<KnownTitle>()
+            override suspend fun byNames(names: Collection<String>) = emptyList<KnownTitle>()
+        }, { tv.name }, { emptyList() }, { true }, {}, {}, { reported += it },
+    )
+
+    @Test fun `a new password is followed`() = test {
+        val (a, _, login) = pair()
+        val new = login.copy(password = "two")
+        a.logins = listOf(new)
+        a.h.sync()
+        assertEquals(true, a.h.isUsed(new))
+        assertEquals(false, a.h.isUsed(login))
+    }
+
+    @Test fun `a TV that is refused stays out, and one that goes back stops asking`() = test {
+        val (a, _, login) = pair()
+        val c = tv("Stranger", logins = listOf(login))
+        val j = c.h.join(login)
+        untilTrue("waiting") { j.state.value is JoinStep.Waiting }
+        a.h.refuse(a.h.lookForAsking().first())
+        untilTrue("refused") { j.state.value == JoinStep.Refused }
+        assertFalse(c.h.on)
+        val again = c.h.join(login)
+        untilTrue("waiting") { again.state.value is JoinStep.Waiting }
+        assertEquals(1, a.h.lookForAsking().size)
+        again.cancel()
+        untilTrue("taken back") { a.h.lookForAsking().isEmpty() }
+        calls.clear()
+        // Gone back before the server had even answered: taken back all the same.
+        c.h.join(login).cancel()
+        delay(400)
+        assertEquals(0, calls.count { it == "joinState" })
+        assertEquals(0, a.h.lookForAsking().size)
+    }
+
+    @Test fun `another app is not let in`() = test {
+        if (real != null) return@test
+        val api = HouseholdApi(line, "https://sync.test", "something else")
+        try {
+            api.lookup("x")
+            fail("it was let in")
+        } catch (e: Refused) {
+            assertEquals("app_unknown" to 403, e.code to e.status)
+        }
+    }
+
+    @Test fun `a clock that is far off is corrected by the server's, a little difference is not`() {
+        Clock.heard(System.currentTimeMillis() + 5000)
+        assertEquals(0, Clock.offset)
+        Clock.heard(System.currentTimeMillis() + 86_400_000)
+        assertTrue(Clock.offset > 86_300_000)
+        assertTrue(Clock.after(Clock.now() + 1000) > Clock.now() + 900)
+    }
+
+    private companion object {
+        const val APP = "app-key-for-tests"
+        val PROVIDER = Source("http://tv.example:8080", "floris", "one")
+        val run = System.nanoTime()
+        var count = 0
+        @Synchronized fun provider() = PROVIDER.copy(username = "u$run-${count++}")
+        fun title(key: String, name: String, year: Int? = 2010) = KnownTitle(key, name, name, year)
+    }
+}

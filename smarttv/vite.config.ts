@@ -84,6 +84,9 @@ export default defineConfig({
     platform === 'phone' ? null : legacy({ targets: ['chrome >= 53'], renderModernChunks: false }),
     devProxy(),
   ],
+  // What the household's devices share is written once, for the server's tests and every app (sync/format). Its
+  // libraries are this app's own.
+  resolve: { dedupe: ['fflate', '@stablelib/aes', '@stablelib/gcm', '@stablelib/hmac', '@stablelib/pbkdf2', '@stablelib/sha256', '@stablelib/x25519'] },
   css: {
     modules: {
       // Home.module.css + .tile -> Home_tile_x1Yz: readable in the inspector, unique per file.
@@ -105,7 +108,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 4000,
   },
   // The list of film series is the Android app's own file (App.ts).
-  server: { host: '127.0.0.1', port: 5183, allowedHosts, fs: { allow: [here, repo + 'app/src/main/assets'] } },
+  server: { host: '127.0.0.1', port: 5183, allowedHosts, fs: { allow: [here, repo + 'app/src/main/assets', repo + 'sync/format'] } },
   preview: { host: '127.0.0.1', port: previewPort, allowedHosts },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'platforms/desktop/*.test.mjs'],

@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.SyncState
+import nl.boschtv.tv.data.household.HouseholdSetup
 import nl.boschtv.tv.data.xtream.Source
 import nl.boschtv.tv.setup.SetupServer
 
@@ -79,13 +80,18 @@ fun LoginScreen(add: Boolean = false) {
     val first = remember { FocusRequester() }
     /** The provider took the login: now the viewer's language, before the catalog is loaded in it. */
     var accepted by remember { mutableStateOf<Source?>(null) }
+    var languageChosen by remember { mutableStateOf(false) }
+    /** Whether to go on with the profiles of the viewer's other devices: looked up while they choose the language. */
+    var setup by remember { mutableStateOf<HouseholdSetup?>(null) }
+    val leaving = setup
+    DisposableEffect(leaving) { onDispose { leaving?.close() } }
 
     fun load(src: Source) {
         busy = true; status = Texts.get(R.string.logging_in)
         scope.launch {
             val result = c.sync.sync(src)
             if (result.isSuccess) { c.prefs.saveSource(src); c.refreshIfStale() }
-            else { status = Texts.get(R.string.login_failed, result.exceptionOrNull()?.message ?: Texts.get(R.string.unknown_error)); accepted = null }
+            else { status = Texts.get(R.string.login_failed, result.exceptionOrNull()?.message ?: Texts.get(R.string.unknown_error)); accepted = null; languageChosen = false; setup = null }
             busy = false
         }
     }
@@ -106,7 +112,7 @@ fun LoginScreen(add: Boolean = false) {
             val account = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.client.account(src) } }
             val ok = account.getOrNull()
             busy = false
-            if (ok != null && ok.active) { status = null; accepted = src }
+            if (ok != null && ok.active) { status = null; setup = HouseholdSetup(c.household, src, scope, asked = false).also { it.begin() }; accepted = src }
             else status = Texts.get(R.string.login_failed, ok?.message ?: account.exceptionOrNull()?.message ?: Texts.get(R.string.unknown_error))
         }
     }
@@ -118,7 +124,15 @@ fun LoginScreen(add: Boolean = false) {
     androidx.activity.compose.BackHandler(add) { c.adding.value = false }
 
     val asking = accepted
-    if (asking != null && !busy) { LanguageStep { load(asking) }; return }
+    if (asking != null && !busy) {
+        val sharing = setup
+        if (!languageChosen) LanguageStep { languageChosen = true }
+        else if (sharing != null) DevicesStep(sharing) {
+            if (sharing.wasAsked) c.scope.launch { c.prefs.saveDevicesAsked() }
+            load(asking)
+        }
+        return
+    }
 
     Row(Modifier.fillMaxSize().background(Ink.Bg).padding(horizontal = 72.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(72.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {

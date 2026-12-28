@@ -56,6 +56,7 @@ class Prefs(private val context: Context) {
         val LIVE_EXT = stringPreferencesKey("live_format")
         /** The channel last watched, by its name ([nl.boschtv.tv.data.db.ChannelEntity.family]): kept with another provider too. */
         val LAST_FAMILY = stringPreferencesKey("last_family")
+        val DEVICES_ASKED = booleanPreferencesKey("devices_asked")
         /** The app was last left on the Live TV page: it opens there again. */
         val START_LIVE = booleanPreferencesKey("start_live")
         val EXPIRES = longPreferencesKey("expires")
@@ -296,6 +297,9 @@ class Prefs(private val context: Context) {
     suspend fun lastFamily(): String? = context.store.data.first()[K.LAST_FAMILY]
     suspend fun saveLastFamily(family: String, group: String) = context.store.edit { it[K.LAST_FAMILY] = family; it[K.LAST_GROUP] = group }
 
+    /** Whether to share profiles with other devices was asked, or turned on: it is not asked by itself again. */
+    suspend fun devicesAsked(): Boolean = context.store.data.first()[K.DEVICES_ASKED] ?: false
+    suspend fun saveDevicesAsked() { context.store.edit { it[K.DEVICES_ASKED] = true } }
     /** Whether the app opens on the Live TV page: where it was when it was last left. */
     suspend fun startOnLive(): Boolean = context.store.data.first()[K.START_LIVE] ?: false
     suspend fun saveStartOnLive(live: Boolean) = context.store.edit { it[K.START_LIVE] = live }

@@ -18,6 +18,7 @@ import { VerticalScroll } from '../kit/scroll'
 import { CountryChoices, LanguageChoices } from './Choices'
 import { Pill, Tile, useContainer } from './Components'
 import { Field } from './Login'
+import { DevicesSection } from './household/DevicesSection'
 import { Sym } from './Sym'
 import { plural, t, type StringKey } from './Texts'
 import { Ink } from './Theme'
@@ -30,6 +31,7 @@ import css from './Settings.module.css'
 /** The subjects of the settings page, in the order of the list. */
 const SECTIONS: ReadonlyArray<{ id: string; title: StringKey }> = [
   { id: 'SUBSCRIPTION', title: 'subscription' },
+  { id: 'DEVICES', title: 'devices_title' },
   { id: 'CATALOG', title: 'catalog' },
   { id: 'CONTENT', title: 'what_to_see' },
   { id: 'PLAYBACK', title: 'playback' },
@@ -83,7 +85,7 @@ export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
         focus={{ requester: p.focus, enter: () => requesters[section] }}
       >
         <span className={'text-headlineLarge ' + css.heading1}>{t('settings')}</span>
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => s.id !== 'DEVICES' || c.household.available).map((s) => (
           <Tile
             key={s.id}
             onClick={() => setSection(s.id)}
@@ -105,6 +107,7 @@ export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
       <VerticalScroll className={css.content} margin={8}>
         <div className={css.stack}>
           {section === 'SUBSCRIPTION' ? <SubscriptionSection /> : null}
+          {section === 'DEVICES' ? <DevicesSection time={timeText} date={dateText} /> : null}
           {section === 'CATALOG' ? <CatalogSection /> : null}
           {section === 'CONTENT' ? <ContentSection setContent={setContent} /> : null}
           {section === 'PLAYBACK' ? <PlaybackSection /> : null}
