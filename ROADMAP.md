@@ -54,8 +54,9 @@ with VLCKit: see [its README](smarttv/platforms/phone/README.md). It is not in a
 which is easy to test and needs no store. Apple's platforms come last: they need a paid developer
 account and their own review.
 
-**4. Sync between devices (optional).** Watch history and My List shared across devices once there is
-more than one. Privacy-first: off by default, and a self-hostable backend rather than a required account.
+**4. Sync between devices (optional).** The same profiles, watch history and My List on every TV, recognised
+by the provider login instead of an account. Asked once at login, encrypted on the TV, with a server anyone
+can host. The plan is in [docs/plans/sync.md](docs/plans/sync.md).
 
 Help with any of these steps is welcome: open an issue first, so the work can be split up.
 

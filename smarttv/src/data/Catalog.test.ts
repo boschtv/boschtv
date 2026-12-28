@@ -241,7 +241,7 @@ describe('detail', () => {
     expect(await catalog.previewUrl('nope')).toBeNull()
     const progress = (o: Partial<ProgressEntity>): ProgressEntity => ({
       profileId: 1, contentId: 'x', titleKey: 'm:t1', season: null, number: null, label: null, image: null, streamId: null, container: null,
-      positionMs: 1, durationMs: 2, finished: false, updatedAt: 1, ...o,
+      positionMs: 1, durationMs: 2, finished: false, updatedAt: 1, changedAt: 1, ...o,
     })
     expect(await catalog.resumeUrl(progress({ streamId: 6, container: 'mp4' }))).toBe('http://p.example/movie/ann/secret/6.mp4')
     expect(await catalog.resumeUrl(progress({ streamId: 99 }))).toBe('http://p.example/movie/ann/secret/5.mkv')

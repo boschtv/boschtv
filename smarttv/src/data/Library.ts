@@ -23,7 +23,7 @@ import { Mutex, orNull } from '../kit/scope'
 import type { ChannelDao } from './db/Daos'
 import { KIND_MOVIE, type ChannelEntity, type EpisodeEntity, type TitleEntity } from './db/Entities'
 import {
-  ContentIds, isEpisode, type FavoriteEntity, type ProgressEntity, type UserDatabase,
+  ContentIds, isEpisode, SUGGESTED, type FavoriteEntity, type ProgressEntity, type RemovedKind, type UserDatabase,
 } from './db/UserDatabase'
 import { Card, backdrop, type Catalog } from './Catalog'
 import type { Profiles } from './Profiles'
@@ -143,7 +143,7 @@ export class Library {
   async saveMovie(t: TitleEntity, streamId: number, container: string | null, positionMs: number, durationMs: number): Promise<void> {
     await this.save({
       profileId: await this.pid(), contentId: ContentIds.movie(t.key), titleKey: t.key, season: null, number: null, label: null,
-      image: backdrop(t), streamId, container, positionMs, durationMs, finished: false, updatedAt: 0,
+      image: backdrop(t), streamId, container, positionMs, durationMs, finished: false, updatedAt: 0, changedAt: 0,
     }, null, t.durationSecs * 1000)
   }
 
@@ -155,7 +155,7 @@ export class Library {
     return {
       profileId: profile, contentId: ContentIds.of(e), titleKey: e.titleKey, season: e.season, number: e.number,
       label: t('episode_line', e.season, e.number, e.name), image: e.image, streamId: null, container: null,
-      positionMs, durationMs, finished: false, updatedAt: 0,
+      positionMs, durationMs, finished: false, updatedAt: 0, changedAt: 0,
     }
   }
 
@@ -179,7 +179,8 @@ export class Library {
     const seen = before?.finished === true
     const rewatch = before !== null && rewatching(before)
     if (seen && !rewatch && !end && glimpsed(p.positionMs, dur)) return
-    await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: Date.now() })
+    const now = Date.now()
+    await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: now, changedAt: now })
     if (end && episode !== null) await this.queueNext(p.profileId, episode, rewatch)
     this.changed()
   }
@@ -195,7 +196,11 @@ export class Library {
     const before = await this.dao.progress(profile, ContentIds.of(next))
     if (before?.finished === true && !rewatch) return
     const row = before !== null && before.finished && !rewatching(before) ? { ...before, positionMs: 0 } : before
-    await this.dao.saveProgress({ ...(row ?? this.episodeRow(profile, next, 0, next.durationSecs * 1000)), updatedAt: Date.now() })
+    const now = Date.now()
+    await this.dao.saveProgress({
+      ...(row ?? this.episodeRow(profile, next, 0, next.durationSecs * 1000)),
+      updatedAt: now, changedAt: row === null || row.changedAt === SUGGESTED ? SUGGESTED : now,
+    })
   }
 
   /**
@@ -215,6 +220,7 @@ export class Library {
         ...(before ?? this.episodeRow(profile, e, 0, 0)),
         positionMs: dur, durationMs: dur, finished: true,
         updatedAt: later.length > 0 ? Math.min(before?.updatedAt ?? now, ...later.map((p) => p.updatedAt)) : now,
+        changedAt: now,
       })
       if (later.length === 0) await this.queueNext(profile, e)
       this.changed()
@@ -226,7 +232,7 @@ export class Library {
     return this.writing.withLock(async () => {
       const before = await this.dao.progress(await this.pid(), ContentIds.of(e))
       if (before === null || !before.finished) return
-      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false })
+      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false, changedAt: Date.now() })
       this.changed()
     })
   }
@@ -275,7 +281,7 @@ export class Library {
         await this.dao.saveProgress({
           ...this.episodeRow(profile, next, 0, next.durationSecs * 1000),
           label: next.season > (last.season ?? 0) ? t('new_season_n', next.season) : t('new_episode', next.season, next.number),
-          updatedAt: Date.now(),
+          updatedAt: Date.now(), changedAt: SUGGESTED,
         })
         added = true
       })
@@ -397,6 +403,7 @@ export class Library {
   clearHistory(): Promise<void> {
     return this.writing.withLock(async () => {
       const profile = await this.pid()
+      await this.noteRemoved(profile, 'history')
       await this.dao.clearAllProgress(profile)
       await this.dao.clearHidden(profile)
       this.changed()
@@ -407,11 +414,31 @@ export class Library {
     return this.dao.inList(await this.pid(), key)
   }
 
+  /** Remembers that something was taken away (see RemovedEntity). */
+  private noteRemoved(profile: number, kind: RemovedKind, what = ''): Promise<void> {
+    return this.dao.noteRemoved({ profileId: profile, kind, what, at: Date.now() })
+  }
+
+  private async star(profile: number, ch: ChannelEntity): Promise<void> {
+    await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Date.now() })
+    await this.dao.forgetRemoved(profile, 'favorite', ch.search)
+  }
+
+  private async unstar(profile: number, f: FavoriteEntity): Promise<void> {
+    await this.noteRemoved(profile, 'favorite', f.channel)
+    await this.dao.removeFavorite(profile, f.channel)
+  }
+
   async toggleList(key: string): Promise<boolean> {
     const profile = await this.pid()
     const now = !(await this.dao.inList(profile, key))
-    if (now) await this.dao.addToList({ profileId: profile, titleKey: key, addedAt: Date.now() })
-    else await this.dao.removeFromList(profile, key)
+    if (now) {
+      await this.dao.addToList({ profileId: profile, titleKey: key, addedAt: Date.now() })
+      await this.dao.forgetRemoved(profile, 'list', key)
+    } else {
+      await this.noteRemoved(profile, 'list', key)
+      await this.dao.removeFromList(profile, key)
+    }
     this.changed()
     return now
   }
@@ -434,8 +461,13 @@ export class Library {
 
   async rate(key: string, liked: boolean | null): Promise<void> {
     const profile = await this.pid()
-    if (liked === null) await this.dao.unrate(profile, key)
-    else await this.dao.rate({ profileId: profile, titleKey: key, liked, at: Date.now() })
+    if (liked === null) {
+      await this.noteRemoved(profile, 'rating', key)
+      await this.dao.unrate(profile, key)
+    } else {
+      await this.dao.rate({ profileId: profile, titleKey: key, liked, at: Date.now() })
+      await this.dao.forgetRemoved(profile, 'rating', key)
+    }
     this.changed()
   }
 
@@ -499,8 +531,8 @@ export class Library {
       for (const [f, list] of await this.found(await this.dao.favorites(profile))) {
         if (list.some((c) => c.id === ch.id)) { starred = f; break }
       }
-      if (starred !== null) await this.dao.removeFavorite(profile, starred.channel)
-      else if (!isBlank(ch.search)) await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Date.now() })
+      if (starred !== null) await this.unstar(profile, starred)
+      else if (!isBlank(ch.search)) await this.star(profile, ch)
       return
     }
     const list = copies as readonly ChannelEntity[]
@@ -508,10 +540,10 @@ export class Library {
     const starred: FavoriteEntity[] = []
     for (const [f, found] of await this.found(await this.dao.favorites(profile))) if (found.some((c) => ids.has(c.id))) starred.push(f)
     if (starred.length > 0) {
-      for (const f of starred) await this.dao.removeFavorite(profile, f.channel)
+      for (const f of starred) await this.unstar(profile, f)
     } else {
       const ch = firstOrNull(list, (c) => !isBlank(c.search))
-      if (ch !== null) await this.dao.addFavorite({ profileId: profile, channel: ch.search, epgId: ch.epgId !== null && !isBlank(ch.epgId) ? ch.epgId : null, addedAt: Date.now() })
+      if (ch !== null) await this.star(profile, ch)
     }
   }
 

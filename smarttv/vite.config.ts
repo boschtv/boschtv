@@ -70,6 +70,8 @@ export default defineConfig({
     __VERSION_CODE__: JSON.stringify(Number(version.versionCode ?? 0)),
     __TMDB_TOKEN__: JSON.stringify(secret('TMDB_TOKEN', 'tmdb.token')),
     __OPENSUBTITLES_KEY__: JSON.stringify(secret('OPENSUBTITLES_API_KEY', 'opensubtitles.apiKey')),
+    __SYNC_URL__: JSON.stringify(secret('SYNC_URL', 'sync.url')),
+    __SYNC_APP_KEY__: JSON.stringify(secret('SYNC_APP_KEY', 'sync.appKey')),
     __UPDATE_LIST__: JSON.stringify(updateList()),
     __TEXT_GRID__: JSON.stringify(textGrid),
     __OWN_LOGOS__: JSON.stringify(ownLogos),

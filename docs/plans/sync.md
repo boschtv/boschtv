@@ -1,0 +1,148 @@
+# Plan: the same profiles and Continue watching on every TV
+
+Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is
+online since 28 December 2026, with its ten databases, but no app talks to it yet.
+
+## Goal
+
+- Stop on one TV, go on on another, with the same profiles.
+- No BoschTV account: the provider login recognises the household.
+- More than one provider can belong to one household. A new provider asks to be linked.
+- Free to run for years. Expected size: fewer than 800 households.
+
+## What the viewer sees
+
+| Situation | What happens |
+| --- | --- |
+| Login on the first TV | One question: "Use your profiles and history on your other TVs too?" Yes makes a household; "Not now" keeps everything on this TV. It can be changed in Settings |
+| Login on a second TV, same provider | "This subscription is already used on another TV. Continue with those profiles?" After yes, it is approved once on the first TV (or with the recovery code) |
+| Adding provider B on a TV that syncs | "Link this subscription to your profiles and history?" After yes, B is recognised on other TVs as well |
+| New TV with only provider B, not linked | "Already using BoschTV on another TV?" Yes shows a code to approve on that TV; no starts fresh |
+| Both TVs already have profiles | Choose per profile: join it with one from the household, or keep it as a separate profile |
+| Subscription shared with another family | "Start separately" at the question. That household links its TVs with a code, not by login |
+
+Settings gets a subject "Your TVs": the linked TVs and subscriptions, approve or remove a TV, show the
+recovery code, stop syncing, and delete everything on the server.
+
+## What is synced
+
+- Profiles (name, avatar, colour, kids).
+- Per profile: progress and history, titles hidden from Continue watching, My List, thumbs, favourite channels.
+- Not synced: provider logins, languages, playback settings, channel settings, reminders, Live TV history.
+
+## Parts
+
+- **Server:** one Cloudflare Worker with a D1 database, in a new `sync/` folder. Its address is a build
+  setting; a build without it does not show the feature. Anyone can run it on their own Cloudflare account.
+- **Apps:** a sync client in the Android app and in the smart TV app, with the same format. Shared test
+  vectors go in `contracts/`, as for the catalog rules.
+
+**The TV always saves locally first.** Sync runs behind it, so a server that is down, full or gone never
+costs anyone their place, and every TV can fill a new server from its own copy.
+
+## Recognition and privacy
+
+- A household has a random id and a random 256-bit key. The key is made on the TV and never sent readable.
+- From the login (server address, username and password) the TV derives a lookup code with a slow hash. Only
+  that code goes to the server. It finds the household, but **gives no access**: the provider, and anyone else
+  with the login, could derive the same code.
+- Access is given by a TV that is already in: both screens show the same short code, and on approval the
+  household key is encrypted for the new TV's public key. The recovery code does the same without another TV.
+- Each TV has its own random access token (the server keeps only its hash), so one TV can be removed.
+- Titles, profiles and progress are encrypted on the TV. The server sees ids, sizes and times.
+- Every call carries an app key that is built into our apps (from Infisical), so whoever only finds the address
+  gets nothing. It can be dug out of an app, so nothing else depends on it.
+- Join requests expire after 10 minutes, and lookups and joins are rate limited.
+
+A removed TV cannot fetch anything new, but it still has what it already had. Replacing the household key is
+not in the first version.
+
+## Data on the server
+
+| Table | Holds |
+| --- | --- |
+| `households` | id, revision counter, last used |
+| `logins` | lookup code, household |
+| `devices` | id, household, token hash, encrypted name, last used |
+| `items` | household, item id, revision, encrypted block |
+| `joins` | short-lived requests of new TVs |
+
+- One item per profile and title. A series is **one** item with all its episodes packed inside. No pictures or
+  episode names: the TV has those in its own catalog. The item id is a keyed hash, so it does not give the title away.
+- A TV asks for "everything after revision N". It saves with the revision it last saw; if another TV was first,
+  it gets that version back, merges, and saves again.
+- Every block starts with a format number. A newer format is left alone by an older app, never overwritten.
+
+### More than one database
+
+The free plan allows 500 MB per database, 10 databases and 5 GB in total. The Worker picks the right one:
+
+- Database 1 is also the directory: it holds `logins` and `joins`, which are small. The other tables are in
+  every database.
+- A new household gets a database number, which never changes. It is stored with its logins and is part of
+  each TV's access token, so a normal save goes straight to the right database without a look-up first.
+- All ten are there from the start (`npm run online` in `sync/` makes them). A new household goes to the emptiest
+  one, by itself. Nobody has to be moved, and the apps notice nothing.
+
+This adds storage only. The daily limits count for the whole Cloudflare account, not per database.
+
+## Merging
+
+- Per episode or film, the newest update wins. The same goes for My List, thumbs, hidden titles, favourites and profiles.
+- Removing something has to be saved as "removed at", otherwise another TV brings it back. A removal
+  still deletes the row; the `removed` table keeps what it was and when.
+- "Clear watch history" is saved as a moment too: everything older is gone on all TVs.
+- TV clocks can be wrong, so times are corrected with the server's time.
+
+## Changes needed in the apps
+
+1, 2 and 4 are built (`UserDatabase` version 5 on Android, version 2 of the smart TV's). 3 and 5 come with step 3.
+
+1. **A profile id that is the same on every TV.** Profiles are numbered per TV; `syncId` is an extra random id.
+2. **"Removed at" times**, as above.
+3. **Matching titles between providers.** A title's key holds the TMDB number when the provider gives one
+   (`m:t123`) and otherwise the name and year (`m:n:name:2025`). The same film can therefore have two keys. Items
+   carry kind, name, year and TMDB number, and a TV tries both. If nothing matches, the item is kept, not dropped.
+4. **Two times per film or episode.** `updatedAt` is not always when something changed: "mark as seen" keeps an old
+   time on purpose, and "mark as not seen" keeps the time as it was. `changedAt` is the real moment.
+   An episode the app only put ready as the next one has `changedAt` 1: whatever another TV knows of it wins.
+5. **A changed password or server address.** A TV that already syncs links the new login by itself when it is
+   the same subscription with a new password; a new address asks the link question.
+
+## When it syncs
+
+- Fetch: when the app opens, when a profile is chosen, and when coming back from standby.
+- Save: on pause, on stop, when an episode ends, and every 15 minutes while playing. Changes to lists are bundled.
+- When the server refuses or cannot be reached: wait longer each time, and keep the changes for later.
+
+## Free limits
+
+For 800 households, about 3 hours a day, about 16 saves a day each. Measured with made-up households
+(`npm run measure` in `sync/`): 3 rows per save, and about 104 kB for a year of 1,500 films and episodes.
+
+| | Needed | Free plan |
+| --- | --- | --- |
+| Requests a day | about 13,000 saves, plus fetching | 100,000 |
+| Rows written a day | about 40,000 (item, its index and the counter) | 100,000 |
+| Storage | about 80 MB a year | 500 MB per database, 5 GB in total |
+
+One database would last about six years; there are ten (see "More than one database"). Households that have not synced for 12 months are deleted from the
+server; their TVs keep their own copy and can upload it again.
+
+## Steps
+
+1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
+2. **Groundwork in both apps (built).** Shared profile ids, "removed at", the moment of a change. Nothing visible changes.
+3. **Same provider on two TVs.** Matching titles between providers, the question at login, approval, recovery code, sync, "Your TVs". First release.
+4. **Linking a second provider**, and a new TV that only has that provider.
+5. **Joining profiles** of two TVs that both already had history.
+
+Until step 5, a second TV that already has profiles keeps them next to the household's.
+
+## Still to find out
+
+- The speed on a real 2018 TV: recognising a login takes about 0.1 second on a computer. The encryption itself needs
+  nothing those browsers lack.
+- Android before version 13 has no X25519 of its own (used once, for letting a TV in), so the app brings a small one.
+- Whether the LG, Samsung and VIDAA apps can call the server directly. It allows calls from any page.
+- What the privacy text must say, and who answers requests to delete data.

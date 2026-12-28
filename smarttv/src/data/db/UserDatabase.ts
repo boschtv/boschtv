@@ -28,10 +28,23 @@ export interface ProfileEntity {
   createdAt: number
   /** A child's profile: Home, Films, Series and Genres only show titles from children's categories. */
   kids: boolean
+  /** Who this is on every TV of the household; [id] only counts on this one. Never changes. */
+  syncId: string
+  /** When the name, avatar, colour or kids switch was last changed. */
+  changedAt: number
+}
+
+/** 32 hexadecimal characters, as on Android. */
+export function newSyncId(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  let s = ''
+  for (let i = 0; i < b.length; i++) s += (b[i] + 256).toString(16).slice(1)
+  return s
 }
 
 export function ProfileEntity(init: Pick<ProfileEntity, 'name' | 'avatar' | 'color'> & Partial<ProfileEntity>): ProfileEntity {
-  return { id: 0, createdAt: Date.now(), kids: false, ...init }
+  const createdAt = init.createdAt ?? Date.now()
+  return { id: 0, createdAt, kids: false, syncId: init.syncId ?? newSyncId(), changedAt: createdAt, ...init }
 }
 
 /**
@@ -58,6 +71,30 @@ export interface ProgressEntity {
   durationMs: number
   finished: boolean
   updatedAt: number
+  /**
+   * When somebody did this. [updatedAt] is what the app shows and sorts by, and differs on purpose: an
+   * earlier episode ticked off keeps an old one. Two TVs compare this one. [SUGGESTED]: nobody did
+   * anything, the app put the next episode ready, so whatever another TV knows of it wins.
+   */
+  changedAt: number
+}
+
+/** `ProgressEntity.SUGGESTED`. */
+export const SUGGESTED = 1
+
+/** `RemovedEntity.LIST` and so on. */
+export type RemovedKind = 'list' | 'rating' | 'favorite' | 'history' | 'profile'
+
+/**
+ * Something one profile took away, and when: without it another TV that still has it would bring it back.
+ * Gone again as soon as the same thing is added again. [what] is a title key (list, rating), a channel
+ * (favorite), "" for the whole watch history (history), or a ProfileEntity.syncId (profile, under profile 0).
+ */
+export interface RemovedEntity {
+  profileId: number
+  kind: RemovedKind
+  what: string
+  at: number
 }
 
 /** `ProgressEntity.isEpisode`. */
@@ -258,6 +295,26 @@ export class LibraryDao {
   async clearFavorites(profile: number): Promise<void> {
     this.db.favoriteTable.removeWhere((f) => f.profileId === profile)
   }
+
+  // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun noteRemoved(e: RemovedEntity)
+  async noteRemoved(e: RemovedEntity): Promise<void> {
+    this.db.removedTable.replace(e)
+  }
+
+  // DELETE FROM removed WHERE profileId = :profile AND kind = :kind AND what = :what
+  async forgetRemoved(profile: number, kind: RemovedKind, what: string): Promise<void> {
+    this.db.removedTable.remove(profile + NUL + kind + NUL + what)
+  }
+
+  // SELECT * FROM removed WHERE profileId = :profile
+  async removed(profile: number): Promise<RemovedEntity[]> {
+    return this.of(this.db.removedTable, profile)
+  }
+
+  // DELETE FROM removed WHERE profileId = :profile
+  async clearRemoved(profile: number): Promise<void> {
+    this.db.removedTable.removeWhere((r) => r.profileId === profile)
+  }
 }
 
 /** Room's SQLiteConstraintException: a profile with this id is already there. */
@@ -278,6 +335,11 @@ export class ProfileDao {
   // SELECT * FROM profiles ORDER BY createdAt, id
   observe(): StateFlow<ProfileEntity[]> {
     return observe([this.db.profileTable], () => this.all())
+  }
+
+  // SELECT syncId FROM profiles WHERE id = :id
+  async syncId(id: number): Promise<string | null> {
+    return this.db.profileTable.get(String(id))?.syncId ?? null
   }
 
   // SELECT id FROM profiles
@@ -318,8 +380,11 @@ export interface UserDatabaseOptions extends StoreOptions {
 
 export class UserDatabase {
   static readonly NAME = 'boschtv-user'
-  /** The layout of the IndexedDB database. Android's UserDatabase ended at version 4; a web install starts with all of it. */
-  static readonly IDB_VERSION = 1
+  /**
+   * The layout of the IndexedDB database. 1: Android's UserDatabase version 4. 2: its version 5 (the `removed`
+   * store; the new fields of older rows are filled in by [upgrade]).
+   */
+  static readonly IDB_VERSION = 2
 
   readonly profileTable = new Table<ProfileEntity>('profiles', (p) => String(p.id), { idbKey: (p) => p.id })
   readonly progressTable = new Table<ProgressEntity>('progress', (p) => p.profileId + NUL + p.contentId, { idbKey: (p) => [p.profileId, p.contentId] })
@@ -327,6 +392,7 @@ export class UserDatabase {
   readonly ratingTable = new Table<RatingEntity>('ratings', (p) => p.profileId + NUL + p.titleKey, { idbKey: (p) => [p.profileId, p.titleKey] })
   readonly favoriteTable = new Table<FavoriteEntity>('favorites', (p) => p.profileId + NUL + p.channel, { idbKey: (p) => [p.profileId, p.channel] })
   readonly hiddenTable = new Table<HiddenEntity>('hidden', (p) => p.profileId + NUL + p.titleKey, { idbKey: (p) => [p.profileId, p.titleKey] })
+  readonly removedTable = new Table<RemovedEntity>('removed', (r) => r.profileId + NUL + r.kind + NUL + r.what, { idbKey: (r) => [r.profileId, r.kind, r.what] })
   readonly channelSettingTable = new Table<ChannelSettingEntity>('channel_settings', (s) => s.family, { idbKey: (s) => s.family })
   readonly liveHistoryTable = new Table<LiveHistoryEntity>('live_history', (h) => h.profileId + NUL + h.family + NUL + h.start, { idbKey: (h) => [h.profileId, h.family, h.start] })
   readonly reminderTable = new Table<ReminderEntity>('reminders', (r) => r.profileId + NUL + r.family + NUL + r.start, { idbKey: (r) => [r.profileId, r.family, r.start] })
@@ -407,7 +473,7 @@ export class UserDatabase {
     const db = new UserDatabase(idb, store, opts.onError)
     holder.db = db
     const tables = [
-      db.profileTable, db.progressTable, db.myListTable, db.ratingTable, db.favoriteTable, db.hiddenTable,
+      db.profileTable, db.progressTable, db.myListTable, db.ratingTable, db.favoriteTable, db.hiddenTable, db.removedTable,
       db.channelSettingTable, db.liveHistoryTable, db.reminderTable, db.liveSavedTable,
     ]
     ;(store as unknown as { tables: unknown }).tables = tables
@@ -421,7 +487,18 @@ export class UserDatabase {
     }
     db.profileSeq = Math.max(seq, ...db.profileTable.values().map((p) => p.id))
     store.attach()
+    db.upgrade()
     return db
+  }
+
+  /** What Android's migration 4 to 5 does. Goes by the rows, not the version: what is missing is filled in once and saved. */
+  private upgrade(): void {
+    for (const p of this.profileTable.values()) {
+      if (!p.syncId) this.profileTable.set({ ...p, syncId: newSyncId(), changedAt: p.createdAt })
+    }
+    for (const p of this.progressTable.values()) {
+      if (p.changedAt === undefined) this.progressTable.set({ ...p, changedAt: p.positionMs === 0 && !p.finished ? SUGGESTED : p.updatedAt })
+    }
   }
 
   /** Waits until everything changed so far is on disk. */
@@ -444,6 +521,7 @@ export const USER_STORES = [
   { name: 'ratings', keyPath: ['profileId', 'titleKey'] },
   { name: 'favorites', keyPath: ['profileId', 'channel'] },
   { name: 'hidden', keyPath: ['profileId', 'titleKey'] },
+  { name: 'removed', keyPath: ['profileId', 'kind', 'what'] },
   { name: 'channel_settings', keyPath: 'family' },
   { name: 'live_history', keyPath: ['profileId', 'family', 'start'] },
   { name: 'reminders', keyPath: ['profileId', 'family', 'start'] },
