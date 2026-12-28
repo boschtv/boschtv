@@ -218,7 +218,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
             ))}
           </div>
           <SeasonDownload title={t0} episodes={shown} />
-          <ul className={css.episodes}>
+          <ul key={season} className={css.episodes}>
             {shown.map((e) => (
               <Episode key={e.id} e={e} progress={progress.get(ContentIds.of(e))} fallback={backdrop} isNew={fresh.has(e.id) && !progress.has(ContentIds.of(e))} onTap={() => Playback.title(t0.key, e.id)} end={<EpisodeDownload title={t0} e={e} />} />
             ))}

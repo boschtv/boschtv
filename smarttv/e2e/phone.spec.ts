@@ -178,7 +178,15 @@ test.describe('phone app', () => {
   test('Live TV has the TV\u2019s rows; a tap plays a channel, holding one opens its menu', async ({ page }) => {
     test.setTimeout(180_000)
     await logIn(page)
+    // The light in the bar slides to the tab that was tapped, and that tab comes in from its side.
+    const under = async (name: string) => {
+      const tab = (await page.locator('nav').getByRole('button', { name }).boundingBox())!
+      await expect.poll(async () => Math.round((await page.getByTestId('bar-on').boundingBox())!.x - tab.x)).toBe(0)
+    }
+    await under('Home')
     await page.getByRole('button', { name: 'Live TV' }).tap()
+    await under('Live TV')
+    await expect(page.locator('[data-tab="live"]')).toHaveAttribute('data-from', 'right')
     const live = page.locator('[data-tab="live"]')
     // The TV's rows (useLiveRows): Browse first, then the channel groups, with the first one big on top.
     await expect(live.getByTestId('live-row-browse')).toBeVisible({ timeout: 30_000 })
@@ -197,6 +205,8 @@ test.describe('phone app', () => {
     await page.goBack()
     await expect(page.getByTestId('menu-line')).toHaveCount(0)
     await expect(live).toBeVisible()
+    // What slides out is a copy, gone a moment later.
+    await expect(page.locator('.phone-screens > [aria-hidden="true"]')).toHaveCount(0)
 
     await channel.tap()
     await expect(player(page)).toBeVisible()

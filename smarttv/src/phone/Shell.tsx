@@ -36,6 +36,8 @@ import css from './Shell.module.css'
  */
 export function Shell(): JSX.Element {
   const [tab, setTabState] = useState<Tab>('home')
+  // Where the tab that is shown came in from: the side it is on in the bar. None for the first one.
+  const [from, setFrom] = useState<'left' | 'right' | undefined>(undefined)
   // Tabs are made the first time they are opened and kept after that, with where they were scrolled to.
   const [seen, setSeen] = useState<ReadonlySet<Tab>>(() => new Set<Tab>(['home']))
   const [pages, setPages] = useState<readonly Page[]>([])
@@ -68,6 +70,7 @@ export function Shell(): JSX.Element {
       setTab(next) {
         closeAll()
         if (next === latest.current.tab) setTop((n) => n + 1)
+        else setFrom(TABS.indexOf(next) > TABS.indexOf(latest.current.tab) ? 'right' : 'left')
         setSeen((s) => (s.has(next) ? s : new Set(s).add(next)))
         setTabState(next)
       },
@@ -110,7 +113,7 @@ export function Shell(): JSX.Element {
         ) : null}
         {TABS.map((id) =>
           seen.has(id) ? (
-            <div key={id} className={css.tab} hidden={id !== tab} data-tab={id}>
+            <div key={id} className={css.tab} hidden={id !== tab} data-tab={id} data-from={id === tab ? from : undefined}>
               <TabView id={id} toTop={id === tab ? top : 0} />
             </div>
           ) : null,
@@ -192,13 +195,17 @@ function PageView(p: { page: Page }): JSX.Element {
 function TabBar(p: { tab: Tab; onTab: (tab: Tab) => void }): JSX.Element {
   const item = (id: Tab, label: string, icon: JSX.Element) => (
     <button key={id} className={css.barItem + (p.tab === id ? ' ' + css.barItemOn : '')} onClick={() => p.onTab(id)} aria-current={p.tab === id ? 'page' : undefined}>
-      {icon}
+      <span className={css.barIcon}>{icon}</span>
       <span className={css.barLabel}>{label}</span>
     </button>
   )
   return (
     <nav className={css.bar}>
       <div className={css.barGlass}>
+      {/* The light behind the tab that is on: it slides to the next one. */}
+      <span className={css.barOn} style={{ transform: `translateX(${TABS.indexOf(p.tab) * 100}%)` }} data-testid="bar-on">
+        <span key={p.tab} className={css.barOnGlass} />
+      </span>
       {item('home', t('tab_home'), <PhoneIcon name="home" size={24} />)}
       {item('search', t('search'), <Icon sym="Search" size={24} filled={p.tab === 'search'} />)}
       {item('live', t('tab_live'), <Icon sym="LiveTv" size={24} filled={p.tab === 'live'} />)}

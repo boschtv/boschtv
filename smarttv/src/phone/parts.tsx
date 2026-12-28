@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { soonWord, today } from '../data/EpisodeDates'
 import type { Card } from '../data/Catalog'
@@ -380,8 +380,10 @@ export function Sheet(p: { title: string; subtitle?: string | null; onClose: () 
  * player's options: Back there is the player's own, which closes them).
  */
 export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
+  const el = useRef<HTMLDivElement>(null)
+  useSlideOut(el)
   return (
-    <div className={css.sheetBackdrop} onClick={p.onClose}>
+    <div ref={el} className={css.sheetBackdrop} onClick={p.onClose}>
       <div className={css.sheet} data-sheet role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
         <div className={css.sheetGrip} />
         <h2 className={css.sheetTitle}>{p.title}</h2>
@@ -390,6 +392,34 @@ export function SheetView(p: { title: string; subtitle?: string | null; onClose:
       </div>
     </div>
   )
+}
+
+const SHEET_OUT_MS = 220
+
+/**
+ * A sheet slides down as it closes, whoever closed it: React takes the sheet itself away at once, so a copy that
+ * can't be tapped goes out in its place.
+ */
+function useSlideOut(ref: { readonly current: HTMLElement | null }): void {
+  useLayoutEffect(() => {
+    const el = ref.current
+    return () => {
+      const parent = el?.parentElement
+      const scrolled = el?.querySelector('[data-sheet]')?.scrollTop ?? 0
+      if (!el || !parent) return
+      const copy = el.cloneNode(true) as HTMLElement
+      const sheet = copy.querySelector('[data-sheet]')
+      copy.classList.add(css.sheetOut)
+      copy.setAttribute('aria-hidden', 'true')
+      // No sheet any more, for the gestures and whoever looks for one.
+      sheet?.removeAttribute('data-sheet')
+      sheet?.removeAttribute('role')
+      copy.querySelectorAll('[data-testid]').forEach((it) => it.removeAttribute('data-testid'))
+      parent.appendChild(copy)
+      if (sheet) sheet.scrollTop = scrolled
+      setTimeout(() => copy.remove(), SHEET_OUT_MS)
+    }
+  }, [ref])
 }
 
 /** A heading between the lines of a sheet (Subtitles, Audio, Speed). */
