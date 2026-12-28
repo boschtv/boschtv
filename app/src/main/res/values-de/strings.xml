@@ -720,7 +720,7 @@
     <string name="devices_used">Dieses Abo wird schon auf einem anderen Gerät genutzt. Mit diesen Profilen weitermachen?</string>
     <string name="devices_separate">Getrennt anfangen</string>
     <string name="devices_wait_title">Erlaube dieses Gerät</string>
-    <string name="devices_wait_text">Öffne boschtv auf einem Gerät, das du schon nutzt, und geh zu Einstellungen, Deine Geräte. Erlaube dieses hier, wenn dort derselbe Code steht.</string>
+    <string name="devices_wait_text">Öffne boschtv auf einem Gerät, das du schon nutzt. Dort wird gefragt, ob dieses Gerät dazukommen darf; sonst schau in Einstellungen, Deine Geräte. Erlaube es, wenn dort derselbe Code steht.</string>
     <string name="devices_use_code">Wiederherstellungscode nutzen</string>
     <string name="devices_code">Wiederherstellungscode</string>
     <string name="devices_code_wrong">Dieser Code funktioniert nicht. Prüf ihn und versuch es noch einmal.</string>
@@ -747,4 +747,10 @@
     <string name="devices_erase">Auf allen Geräten beenden</string>
     <string name="devices_keep">Jedes Gerät behält seine eigenen Profile und seinen Verlauf.</string>
     <string name="devices_removed">Dieses Gerät wurde auf einem anderen entfernt. Profile und Verlauf sind noch da.</string>
+    <string name="devices_who">Wer ist „%1$s“ auf diesem Gerät?</string>
+    <string name="devices_who_text">Wähle dieselbe Person, um Meine Liste und das Gesehene zusammenzulegen. Wurde derselbe Film auf beiden gesehen, zählt die letzte Stelle.</string>
+    <string name="devices_same">Dieselbe Person wie „%1$s“</string>
+    <string name="devices_someone_else">Jemand anderes</string>
+    <string name="devices_who_later">Bis du wählst, wird nichts geteilt. Das geht auch später in den Einstellungen unter Deine Geräte.</string>
+    <string name="devices_asks_same">Erlaube es nur, wenn der andere Bildschirm diesen Code zeigt:</string>
 </resources>

@@ -57,6 +57,12 @@ class Joining(val state: StateFlow<JoinStep>, val cancel: () -> Unit)
 /** A device that wants to come in. */
 class Asking(val join: String, val code: String, val name: String, val publicKey: ByteArray)
 
+/** A person of the household. */
+data class Other(val profile: String, val name: String)
+
+/** A profile of this device, with [id], that may be one of [others]. */
+data class Someone(val id: Long, val name: String, val others: List<Other>)
+
 data class OwnDevice(val id: String, val name: String?, val used: Long, val me: Boolean)
 data class OwnLogin(val login: String, val label: String?)
 data class Details(val devices: List<OwnDevice>, val logins: List<OwnLogin>, val recovery: Boolean)
@@ -102,6 +108,18 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
 
     /** Devices waiting to be allowed in; kept up to date by [watchAsking]. */
     val asking: StateFlow<List<Asking>> = _asking
+
+    private val _unsure = MutableStateFlow<Someone?>(null)
+
+    /**
+     * Just come in, with somebody who may be in the household already. Nothing is shared until [answer] was given for
+     * everybody; after a restart it is asked again.
+     */
+    val unsure: StateFlow<Someone?> = _unsure
+    private val answers = LinkedHashMap<Long, String?>()
+
+    /** "Not now" to who is who: not asked again by itself while the app is open. */
+    val unsureLater = MutableStateFlow(false)
 
     @Volatile private var me: Me? = null
     private var lock = ByteArray(0)
@@ -191,7 +209,7 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
                 val found = login?.let { code(it) }
                 // Not given up on halfway: what was asked has to be known to take it back.
                 withContext(NonCancellable) {
-                    open = api.join(toBase64(pair.publicKey), code, secret, o.deviceName().take(MAX_NAME), found)
+                    open = api.join(toBase64(pair.publicKey), code, secret, o.deviceName().take(MAX_DEVICE_NAME), found)
                 }
                 if (!currentCoroutineContext().isActive) return@later takeBack()
                 step.value = JoinStep.Waiting(showCode(code))
@@ -259,8 +277,34 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         }
     }
 
+    /** [who] is the household's [other], or null for somebody else. */
+    suspend fun answer(who: Someone, other: String?) = here {
+        val clear = busy.withLock {
+            val rec = rec
+            if (rec == null || _unsure.value != who) return@withLock false
+            answers[who.id] = other
+            settle(rec)
+        }
+        if (clear) syncNow()
+    }
+
+    /** Who is who, before anything is put together. False: that has to be asked first. */
+    private suspend fun settle(rec: Reconciler): Boolean {
+        rec.becomeFirst(o.isUntouched)
+        val who = rec.unsure(answers)
+        if (who == null) {
+            rec.unite(answers)
+            saveMe { it.copy(joining = false) }
+            answers.clear()
+            o.onChanged()
+        }
+        _unsure.value = who
+        return who == null
+    }
+
     private suspend fun enter(device: String, secret: String, key: ByteArray, linked: List<Linked>, joined: Boolean) {
         if (me != null) leave(false)
+        unsureLater.value = false
         val new = Me(device, secret, toBase64(key), joining = joined, linked = linked)
         // First of all kept: without its key this device would be a stranger again after a restart.
         store!!.begin(new)
@@ -311,6 +355,8 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         timer?.cancel()
         timer = null
         _asking.value = emptyList()
+        _unsure.value = null
+        answers.clear()
         _state.value = HouseholdState.Off(removed)
         store!!.end()
     }
@@ -343,18 +389,18 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         out
     }
 
-    /** Keeps looking until it is cancelled: "Your devices" is open. */
-    suspend fun watchAsking() {
+    /** Keeps looking until it is cancelled. [near]: "Your devices" is open, so somebody is waiting for it. */
+    suspend fun watchAsking(near: Boolean = true) {
         val since = Clock.running()
         while (true) {
             try {
-                lookForAsking()
+                if (on) lookForAsking()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // The page says itself that there is no connection.
             }
-            delay(o.askEvery ?: if (Clock.running() - since < ASK_BRISKLY) ASK_EVERY else ASK_SELDOM)
+            delay(o.askEvery ?: if (Clock.running() - since < ASK_BRISKLY) (if (near) ASK_EVERY else ASK_NOW_AND_THEN) else ASK_SELDOM)
         }
     }
 
@@ -466,12 +512,17 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         val rec = rec ?: return@withLock
         try {
             pull(rec)
-            if (me?.joining == true) rec.becomeFirst(o.isUntouched)
+            if (this.rec !== rec) return@withLock
+            if (me?.joining == true && !settle(rec)) {
+                failures = 0
+                _state.value = HouseholdState.On(me!!.syncedAt, null)
+                return@withLock
+            }
             reconcile(rec)
             if (this.rec !== rec) return@withLock
             followPasswords()
             failures = 0
-            saveMe { it.copy(syncedAt = Clock.now(), joining = false) }
+            saveMe { it.copy(syncedAt = Clock.now()) }
             _state.value = HouseholdState.On(me!!.syncedAt, null)
         } catch (e: CancellationException) {
             throw e
@@ -600,15 +651,16 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         const val WHILE_PLAYING = 15 * MINUTE
         const val ASK_EVERY = 3_000L
 
+        const val ASK_NOW_AND_THEN = 15_000L
+
         /** A page left open asks less often after a while: the server's free requests are for everybody. */
         const val ASK_BRISKLY = 5 * MINUTE
         const val ASK_SELDOM = MINUTE
         const val MAX_ITEMS = 100
         const val MAX_BYTES = 900_000
-        const val MAX_NAME = 40
 
         val Refused.isGone get() = code == "unknown_device"
-        fun sealName(lock: ByteArray, name: String) = toBase64(seal(lock, name.take(MAX_NAME).toByteArray(), "label"))
+        fun sealName(lock: ByteArray, name: String) = toBase64(seal(lock, name.take(MAX_DEVICE_NAME).toByteArray(), "label"))
         fun labelOf(login: Source) = serverName(login.host)
         fun linkOf(login: Source, code: String) = Linked(serverName(login.host), login.username.trim(), code)
     }

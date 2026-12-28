@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -103,13 +104,17 @@ class AppContainer(private val app: Application) {
         HouseholdOptions(
             tables = RoomTables(user, library::alone),
             titles = CatalogTitles(db),
-            deviceName = { android.os.Build.MODEL.orEmpty().ifBlank { "BoschTV" } },
+            deviceName = { nl.boschtv.tv.data.household.deviceName(android.os.Build.MODEL.orEmpty(), "Google TV") },
             logins = { prefs.subscriptions.first().map { it.source } },
             isUntouched = { it.name == nl.boschtv.tv.ui.Texts.get(R.string.profile_default) && !it.kids },
             onChanged = library::changed,
             onSeries = library::watchedElsewhere,
             report = { android.util.Log.w("BoschTV", "sync", it) },
         ),
+    )
+    /** What the app asks about them by itself. */
+    val devicesWindows = nl.boschtv.tv.data.household.DevicesWindows(
+        household, scope + kotlinx.coroutines.Dispatchers.Main.immediate, prefs::source, prefs::devicesAsked, prefs::saveDevicesAsked,
     )
     val sync = SyncManager(db, client, prefs) {
         catalog.invalidate(); live.invalidate()

@@ -720,7 +720,7 @@
     <string name="devices_used">Bu abonelik zaten başka bir cihazda kullanılıyor. O profillerle devam edilsin mi?</string>
     <string name="devices_separate">Ayrı başla</string>
     <string name="devices_wait_title">Bu cihaza izin verin</string>
-    <string name="devices_wait_text">Zaten kullandığınız bir cihazda boschtv\'yi açıp Ayarlar, Cihazlarınız bölümüne gidin. Aynı kodu gösteriyorsa bu cihaza izin verin.</string>
+    <string name="devices_wait_text">Zaten kullandığınız bir cihazda boschtv\'yi açın. Orada bu cihazın katılıp katılamayacağı sorulur; sorulmazsa Ayarlar, Cihazlarınız bölümüne bakın. Aynı kodu gösteriyorsa izin verin.</string>
     <string name="devices_use_code">Kurtarma kodunu kullan</string>
     <string name="devices_code">Kurtarma kodu</string>
     <string name="devices_code_wrong">Bu kod çalışmıyor. Kontrol edip yeniden deneyin.</string>
@@ -747,4 +747,10 @@
     <string name="devices_erase">Tüm cihazlarda durdur</string>
     <string name="devices_keep">Her cihaz kendi profillerini ve geçmişini korur.</string>
     <string name="devices_removed">Bu cihaz başka bir cihazdan kaldırıldı. Profiller ve geçmiş hâlâ burada.</string>
+    <string name="devices_who">Bu cihazda “%1$s” kim?</string>
+    <string name="devices_who_text">Listemi ve izlenenleri birleştirmek için aynı kişiyi seçin. İkisinde de aynı film izlendiyse son kalınan yer geçerli olur.</string>
+    <string name="devices_same">“%1$s” ile aynı kişi</string>
+    <string name="devices_someone_else">Başka biri</string>
+    <string name="devices_who_later">Siz seçene kadar hiçbir şey paylaşılmaz. Bunu daha sonra Ayarlar\'da, Cihazlarınız bölümünde de yapabilirsiniz.</string>
+    <string name="devices_asks_same">Yalnızca diğer ekranda bu kod görünüyorsa izin verin:</string>
 </resources>

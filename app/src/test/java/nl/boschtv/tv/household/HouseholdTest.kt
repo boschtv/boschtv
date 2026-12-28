@@ -31,6 +31,7 @@ import nl.boschtv.tv.data.household.KnownTitle
 import nl.boschtv.tv.data.household.Line
 import nl.boschtv.tv.data.household.Me
 import nl.boschtv.tv.data.household.NotedAt
+import nl.boschtv.tv.data.household.Other
 import nl.boschtv.tv.data.household.Problem
 import nl.boschtv.tv.data.household.Reconciler
 import nl.boschtv.tv.data.household.Recovering
@@ -208,16 +209,107 @@ class HouseholdTest {
         assertEquals(listOf("tv.example:8080"), d.logins.map { it.label })
     }
 
-    @Test fun `a new TV keeps its own profile when somebody already used it`() = test {
+    /** A TV somebody used already, let into the household of Floris and Kid: it has to ask who that was. */
+    private suspend fun met(): Pair<Tv, Tv> {
         val login = provider()
         val a = tv("A", logins = listOf(login))
         a.rename("Floris")
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2, kids = true))
+        a.watch("m:t1", 20); a.watch("m:t2", 50); a.list("m:t7", true)
         a.h.create(login)
         val b = tv("B", logins = listOf(login))
-        b.watch("m:t5", 30)
+        b.rename("floris ")
+        b.watch("m:t5", 30); b.list("m:t6", true)
+        b.watch("m:t2", 5)
+        // Taken away here, but not on the other TV.
+        b.list("m:t7", true); b.list("m:t7", false)
+        b.disk.alone { t -> t.removed.put(RemovedEntity(b.first(), RemovedEntity.HISTORY, "", 1)) }
         letIn(a, b, login)
+        return a to b
+    }
+
+    @Test fun `the same person on both TVs becomes one, called what the household calls them`() = test {
+        val (a, b) = met()
+        val who = b.h.unsure.value!!
+        assertEquals("floris ", who.name)
+        assertEquals(listOf("Floris", "Kid"), who.others.map { it.name })
+        // Nothing is shared or changed before the answer.
+        b.h.sync(); a.h.sync()
+        assertEquals(listOf("Floris", "Kid"), a.names)
+        assertEquals(listOf("floris "), b.names)
+        assertEquals(0, a.minutes("m:t5"))
+
+        b.h.answer(who, who.others.first().profile)
+        assertEquals(null, b.h.unsure.value)
         a.h.sync()
-        assertEquals(listOf("Floris", "Me"), a.names)
+        for (tv in listOf(a, b)) {
+            assertEquals(listOf("Floris", "Kid"), tv.names)
+            assertEquals(listOf(20L, 5L, 30L), listOf("m:t1", "m:t2", "m:t5").map(tv::minutes))
+            assertTrue(tv.listed("m:t6"))
+            assertTrue(tv.listed("m:t7"))
+        }
+    }
+
+    @Test fun `somebody else keeps their own profile`() = test {
+        val (a, b) = met()
+        b.h.answer(b.h.unsure.value!!, null)
+        assertEquals(null, b.h.unsure.value)
+        a.h.sync()
+        assertEquals(listOf("Floris", "Kid", "floris "), a.names)
+        assertEquals(a.names, b.names)
+        assertEquals(0, a.minutes("m:t5"))
+        assertEquals(30, b.minutes("m:t5"))
+    }
+
+    @Test fun `who is who is asked for everybody, and again after a restart`() = test {
+        val login = provider()
+        val a = tv("A", logins = listOf(login))
+        a.rename("Floris")
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2))
+        a.h.create(login)
+        val old = tv("B", logins = listOf(login))
+        old.rename("Kid")
+        old.profile(ProfileEntity(name = "Guest", avatar = "x", color = 3))
+        letIn(a, old, login)
+        // The same name is the first answer.
+        assertEquals(listOf("Kid", "Floris"), old.h.unsure.value!!.others.map { it.name })
+        old.h.answer(old.h.unsure.value!!, old.h.unsure.value!!.others.first().profile)
+        assertEquals("Guest" to listOf("Floris"), old.h.unsure.value!!.let { it.name to it.others.map(Other::name) })
+        val b = old.restart()
+        b.h.sync()
+        val setup = HouseholdSetup(b.h, login, this, true)
+        setup.begin()
+        val first = until("the first question") { setup.view.value as? SetupView.Who }
+        assertEquals("Kid", first.who.name)
+        setup.answer(first.who.others.first().profile)
+        val second = until("the second question") { (setup.view.value as? SetupView.Who)?.takeIf { it != first } }
+        assertEquals("Guest", second.who.name)
+        // Answered without internet: passed on later.
+        down = true
+        setup.answer(null)
+        untilTrue("done") { setup.view.value == SetupView.Done }
+        down = false
+        b.h.sync(); a.h.sync()
+        assertEquals(null, b.h.unsure.value)
+        assertEquals(listOf("Floris", "Guest", "Kid"), a.names)
+        assertEquals(a.names, b.names)
+        setup.close()
+    }
+
+    @Test fun `a TV that comes back is not asked, and what it deleted meanwhile stays on the others`() = test {
+        val (a, b, login) = pair()
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2))
+        a.h.sync(); b.h.sync()
+        b.h.stop()
+        b.disk.alone { t ->
+            val kid = t.profiles.all.first { it.name == "Kid" }
+            t.profiles.remove(kid.id)
+            t.removed.put(RemovedEntity(0, RemovedEntity.PROFILE, kid.syncId, Clock.now()))
+        }
+        letIn(a, b, login)
+        assertEquals(null, b.h.unsure.value)
+        a.h.sync()
+        assertEquals(listOf("Floris", "Kid"), a.names)
         assertEquals(a.names, b.names)
     }
 

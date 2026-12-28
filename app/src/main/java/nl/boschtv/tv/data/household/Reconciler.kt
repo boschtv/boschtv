@@ -70,6 +70,46 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
         }
     }
 
+    private val people get() = known.values.mapNotNull { it.item as? ProfileItem }.filter { !it.deleted }.sortedBy { it.createdAt }
+
+    /**
+     * The next person of this TV who may be somebody the household has already; null: that is clear for everybody.
+     * [answers]: what was said before, by profile id: who of the household it is, or null for somebody else.
+     */
+    suspend fun unsure(answers: Map<Long, String?>): Someone? {
+        val people = people
+        val said = answers.filterValues { who -> who == null || people.any { it.profile == who } }
+        return tables.alone { t ->
+            val here = t.profiles.all
+            val others = people.filter { p -> here.none { it.syncId == p.profile } && p.profile !in said.values }
+            here.firstOrNull { p -> p.id !in said && people.none { it.profile == p.syncId } }?.takeIf { others.isNotEmpty() }?.let { me ->
+                // Most likely the one with the same name.
+                Someone(me.id, me.name, others.sortedBy { !it.name.trim().equals(me.name.trim(), ignoreCase = true) }.map { Other(it.profile, it.name) })
+            }
+        }
+    }
+
+    /**
+     * Does what was answered to [unsure]. Somebody of the household gets its name and settings here as well; the rows
+     * of both come together in [run].
+     */
+    suspend fun unite(answers: Map<Long, String?>) = tables.alone { t ->
+        // Deleted here while it was not in the household: no reason to delete it there.
+        t.removed.removeIf { it.kind == RemovedEntity.PROFILE }
+        for ((id, who) in answers) {
+            val me = t.profiles[id] ?: continue
+            if (who == null) {
+                // Deleted on the other devices, but wanted here.
+                if (known.values.any { (it.item as? ProfileItem)?.profile == me.syncId }) t.profiles.put(me.copy(syncId = ProfileEntity.newSyncId()))
+                continue
+            }
+            val same = people.firstOrNull { it.profile == who } ?: continue
+            // What was taken away or erased here was about this TV's own copy, not about what the others have.
+            t.removed.removeIf { it.profileId == id }
+            t.profiles.put(same.asRow(id))
+        }
+    }
+
     /**
      * Times from before this TV knew what time it is. Everything moves along when its clock turns out wrong
      * ([offset]), unless that would put something in the future: then the clock was right when it was made.

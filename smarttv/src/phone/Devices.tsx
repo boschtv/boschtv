@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Asking } from '../data/household/Household'
 import { HouseholdSetup, type SetupView } from '../data/household/Setup'
 import { MutableStateFlow } from '../kit/flow'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
@@ -6,7 +7,8 @@ import { useContainer } from '../ui/Components'
 import { setupPage } from '../ui/household/setupPage'
 import { stateText, useDevices } from '../ui/household/useDevices'
 import { t } from '../ui/Texts'
-import { Button, Icon, PhoneIcon } from './parts'
+import { useDevicesWindow } from '../ui/household/useDevicesWindow'
+import { Button, Icon, PhoneIcon, Sheet } from './parts'
 import { Confirm } from './Profiles'
 import { Row, Section } from './rows'
 import css from './Devices.module.css'
@@ -15,7 +17,7 @@ import login from './Login.module.css'
 const NONE = new MutableStateFlow<SetupView>({ at: 'checking' })
 
 /** The question at login and in Settings, for a finger. */
-export function SetupSteps(p: { setup: HouseholdSetup }): JSX.Element | null {
+export function SetupSteps(p: { setup: HouseholdSetup; sheet?: boolean }): JSX.Element | null {
   const view = useFlow(p.setup.view)
   const page = setupPage(view, p.setup)
   const [typed, setTyped] = useState('')
@@ -31,7 +33,7 @@ export function SetupSteps(p: { setup: HouseholdSetup }): JSX.Element | null {
         send()
       }}
     >
-      <h1 className={login.title}>{page.title}</h1>
+      {p.sheet ? null : <h1 className={login.title}>{page.title}</h1>}
       {page.text ? <p className={login.text}>{page.text}</p> : null}
       {page.code ? <p className={css.code}>{page.code}</p> : null}
       {page.ask ? (
@@ -41,10 +43,53 @@ export function SetupSteps(p: { setup: HouseholdSetup }): JSX.Element | null {
         </>
       ) : null}
       {page.choices.map((it, i) => (
-        <Button key={it.text} kind={i === 0 ? 'main' : 'plain'} wide label={it.text} onTap={page.ask && i === 0 ? send : it.run} />
+        <Button key={i + it.text} kind={i === 0 ? 'main' : 'plain'} wide label={it.text} onTap={page.ask && i === 0 ? send : it.run} />
       ))}
       {page.note ? <p className={login.note}>{page.note}</p> : null}
     </form>
+  )
+}
+
+/** The windows the app opens by itself (ui/household/DevicesPrompt.tsx), as a sheet over the tabs. */
+export function DevicesSheet(p: { quiet: boolean }): JSX.Element | null {
+  const c = useContainer()
+  const kids = useFlow(c.profiles.active)?.kids ?? false
+  const [fresh, setFresh] = useState(true)
+  useLaunched(async (s) => {
+    await s.delay(45_000)
+    setFresh(false)
+  }, [])
+  const window = useDevicesWindow(p.quiet && !kids, fresh)
+  if (window === null) return null
+  return window.kind === 'setup' ? <SetupSheet setup={window.setup} /> : <JoinSheet key={window.who.join} who={window.who} failed={window.failed} />
+}
+
+function SetupSheet(p: { setup: HouseholdSetup }): JSX.Element | null {
+  const windows = useContainer().devicesWindows
+  const page = setupPage(useFlow(p.setup.view), p.setup)
+  if (page === null) return null
+  return (
+    <Sheet title={page.title} onClose={() => windows.close()}>
+      <div className={css.inSheet} data-testid="devices-window">
+        <SetupSteps setup={p.setup} sheet />
+      </div>
+    </Sheet>
+  )
+}
+
+function JoinSheet(p: { who: Asking; failed: boolean }): JSX.Element {
+  const windows = useContainer().devicesWindows
+  return (
+    <Sheet title={t('devices_asks', p.who.name)} onClose={() => windows.close()}>
+      <div className={css.inSheet} data-testid="devices-window">
+        <p className={login.text}>{t('devices_asks_same')}</p>
+        <p className={css.code}>{p.who.code}</p>
+        {p.failed ? <p className={login.status}>{t('devices_offline')}</p> : null}
+        <Button kind="main" wide label={t('devices_allow')} onTap={() => windows.answer(p.who, true)} />
+        <Button wide label={t('devices_refuse')} onTap={() => windows.answer(p.who, false)} />
+        <Button wide label={t('devices_not_now')} onTap={() => windows.close()} />
+      </div>
+    </Sheet>
   )
 }
 
@@ -60,6 +105,16 @@ export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number
   useLaunched(() => {
     if (view.at === 'done') setSetup(null)
   }, [view.at])
+  const start = () => {
+    const s = new HouseholdSetup(c.household, c.prefs.source.value, scope, true)
+    setSetup(s)
+    s.begin()
+  }
+  // Who is who was not answered yet: that comes before anything else here.
+  const unsure = useFlow(c.household.unsure) !== null
+  useLaunched(() => {
+    if (m.state.on && unsure && setup === null) start()
+  }, [m.state.on, unsure])
 
   if (setup !== null)
     return (
@@ -77,11 +132,7 @@ export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number
           kind="main"
           wide
           label={t('devices_turn_on')}
-          onTap={() => {
-            const s = new HouseholdSetup(c.household, c.prefs.source.value, scope, true)
-            setSetup(s)
-            s.begin()
-          }}
+          onTap={start}
         />
       </div>
     )

@@ -4,8 +4,8 @@
 any other, with the same question at login, and can let each other in.
 
 Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is
-online since 28 December 2026, with its ten databases. Step 3 works in every app (Google TV,
-smart TV, phone and desktop) and is not released.
+online since 28 December 2026, with its ten databases. Steps 3 and 5 work in every app (Google TV,
+smart TV, phone and desktop). Step 4 is still to do.
 
 ## Goal
 
@@ -137,12 +137,15 @@ server; their TVs keep their own copy and can upload it again.
 
 1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
 2. **Groundwork in both apps (built).** Shared profile ids, "removed at", the moment of a change. Nothing visible changes.
-3. **Same provider on two TVs (built, not released).** Matching titles between providers, the question at login, approval, recovery code, sync, "Your devices", on TV, phone and computer. First release.
+3. **Same provider on two TVs (built).** Matching titles between providers, the question at login, approval, recovery code, sync, "Your devices", on TV, phone and computer. First release.
    Tried on 28 December 2026 with the Google TV app and the phone app against the online server.
 4. **Linking a second provider**, and a new TV that only has that provider.
-5. **Joining profiles** of two TVs that both already had history.
-
-Until step 5, a second TV that already has profiles keeps them next to the household's.
+5. **Joining profiles (built)** of two devices that both already had history. A device that was logged in before asks once,
+   in a window over Home, whether to share; a device that is on shows a window when another one wants to join. After that
+   the new device asks for each of its used profiles who it is: the same person as one in the household (My List and history
+   are put together, the newest place counts, and the household's name and settings stay) or someone else (a profile of its
+   own). Until that is answered nothing of that profile is shared; "Not now" keeps the question in Settings, Your devices.
+   Two profiles that both are in the household already cannot be put together afterwards.
 
 ## Still to find out
 

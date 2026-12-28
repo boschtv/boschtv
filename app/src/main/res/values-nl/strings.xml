@@ -720,7 +720,7 @@
     <string name="devices_used">Dit abonnement wordt al op een ander apparaat gebruikt. Verdergaan met die profielen?</string>
     <string name="devices_separate">Apart beginnen</string>
     <string name="devices_wait_title">Sta dit apparaat toe</string>
-    <string name="devices_wait_text">Open boschtv op een apparaat dat je al gebruikt en ga naar Instellingen, Je apparaten. Sta dit apparaat toe als daar dezelfde code staat.</string>
+    <string name="devices_wait_text">Open boschtv op een apparaat dat je al gebruikt. Daar wordt gevraagd of dit apparaat mee mag doen; kijk anders bij Instellingen, Je apparaten. Sta het toe als daar dezelfde code staat.</string>
     <string name="devices_use_code">Herstelcode gebruiken</string>
     <string name="devices_code">Herstelcode</string>
     <string name="devices_code_wrong">Deze code werkt niet. Controleer hem en probeer het opnieuw.</string>
@@ -747,4 +747,10 @@
     <string name="devices_erase">Stoppen op alle apparaten</string>
     <string name="devices_keep">Elk apparaat houdt zijn eigen profielen en geschiedenis.</string>
     <string name="devices_removed">Dit apparaat is op een ander apparaat verwijderd. De profielen en geschiedenis staan er nog.</string>
+    <string name="devices_who">Wie is “%1$s” op dit apparaat?</string>
+    <string name="devices_who_text">Kies dezelfde persoon om Mijn lijst en wat er gekeken is samen te voegen. Is dezelfde film op allebei gekeken, dan telt de laatste plek.</string>
+    <string name="devices_same">Dezelfde persoon als “%1$s”</string>
+    <string name="devices_someone_else">Iemand anders</string>
+    <string name="devices_who_later">Er wordt niets gedeeld tot je kiest. Het kan ook later bij Instellingen, onder Je apparaten.</string>
+    <string name="devices_asks_same">Sta het alleen toe als het andere scherm deze code laat zien:</string>
 </resources>

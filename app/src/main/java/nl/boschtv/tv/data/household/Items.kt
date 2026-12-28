@@ -231,3 +231,13 @@ fun merge(a: Item, b: Item): Item = when {
     a is ChannelsItem && b is ChannelsItem -> merge(a, b)
     else -> error("not the same item")
 }
+
+/** What a device is called in "Your devices": [model], with [kind] of device it is always readable. */
+fun deviceName(model: String, kind: String): String {
+    val name = model.trim()
+    if (name.isEmpty() || name.equals(kind, ignoreCase = true)) return kind
+    return name.take(MAX_DEVICE_NAME - kind.length - 3).trim() + " (" + kind + ")"
+}
+
+/** As much as the server takes. */
+const val MAX_DEVICE_NAME = 40

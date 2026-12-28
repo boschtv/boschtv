@@ -27,6 +27,9 @@ sealed interface SetupView {
     data class Recovery(val problem: Recovering?) : SetupView
     data object Loading : SetupView
 
+    /** In. Is this profile of this device somebody the household has already? */
+    data class Who(val who: Someone) : SetupView
+
     /** [why]: Refused, Expired or Offline. */
     data class Failed(val why: JoinStep) : SetupView
 
@@ -49,13 +52,17 @@ class HouseholdSetup(
     private var joining: Joining? = null
     private var watching: Job? = null
 
+    /** Somebody was asked something; not when that could not be done now. */
+    var wasAsked = false
+        private set
+
     /** Counts the steps: an answer to an earlier one is not shown any more. */
     private var step = 0
 
     /** Looks which question to ask, if any. */
     fun begin() {
         val step = show(SetupView.Checking)
-        if (!household.available || household.on) { show(SetupView.Done); return }
+        if (!household.available || household.on) { finish(); return }
         scope.launch {
             delay(patience)
             if (step == this@HouseholdSetup.step) unknown()
@@ -63,7 +70,7 @@ class HouseholdSetup(
         scope.launch {
             household.ready()
             if (step != this@HouseholdSetup.step) return@launch
-            if (household.on) { show(SetupView.Done); return@launch }
+            if (household.on) { finish(); return@launch }
             val used = household.isUsed(login)
             if (step != this@HouseholdSetup.step) return@launch
             when {
@@ -73,6 +80,19 @@ class HouseholdSetup(
                 asked -> yes()
                 else -> show(SetupView.First)
             }
+        }
+    }
+
+    /** Nothing more to ask, but perhaps who is who. */
+    private fun finish() { show(household.unsure.value?.let(SetupView::Who) ?: SetupView.Done) }
+
+    /** The profile that was asked about is the household's [other], or null for somebody else. */
+    fun answer(other: String?) {
+        val who = (shown.value as? SetupView.Who)?.who ?: return
+        val step = show(SetupView.Loading)
+        scope.launch {
+            household.answer(who, other)
+            if (step == this@HouseholdSetup.step) finish()
         }
     }
 
@@ -106,7 +126,7 @@ class HouseholdSetup(
                     JoinStep.Asking -> Unit
                     is JoinStep.Waiting -> shown.value = SetupView.Waiting(it.code)
                     JoinStep.Loading -> shown.value = SetupView.Loading
-                    JoinStep.Done -> show(SetupView.Done)
+                    JoinStep.Done -> finish()
                     // Gone since the question was asked: then this is the first one.
                     JoinStep.Unknown -> show(SetupView.First)
                     JoinStep.Refused, JoinStep.Expired, JoinStep.Offline -> show(SetupView.Failed(it))
@@ -125,12 +145,18 @@ class HouseholdSetup(
         val step = show(SetupView.Loading)
         scope.launch {
             val r = household.recover(code)
-            if (step == this@HouseholdSetup.step) show(if (r == Recovering.DONE) SetupView.Done else SetupView.Recovery(r))
+            if (step == this@HouseholdSetup.step) if (r == Recovering.DONE) finish() else show(SetupView.Recovery(r))
         }
     }
 
-    /** "Not now", "Start separately": this device goes on by itself. It can be turned on later in Settings. */
-    fun skip() { show(SetupView.Done) }
+    /**
+     * "Not now", "Start separately": this device goes on by itself. It can be turned on later in Settings. Without an
+     * answer to who is who nothing is shared yet, and it is asked again the next time.
+     */
+    fun skip() {
+        if (shown.value is SetupView.Who) household.unsureLater.value = true
+        show(SetupView.Done)
+    }
 
     /** The screen was left. */
     fun close() {
@@ -142,6 +168,7 @@ class HouseholdSetup(
     private fun show(view: SetupView): Int {
         drop()
         step++
+        if (view == SetupView.First || view == SetupView.Used || view is SetupView.Who) wasAsked = true
         shown.value = view
         return step
     }

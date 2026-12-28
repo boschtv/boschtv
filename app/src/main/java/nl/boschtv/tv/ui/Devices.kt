@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +37,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.CancellationException
@@ -46,12 +52,14 @@ import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.household.Asking
 import nl.boschtv.tv.data.household.Details
+import nl.boschtv.tv.data.household.DevicesWindow
 import nl.boschtv.tv.data.household.HouseholdSetup
 import nl.boschtv.tv.data.household.HouseholdState
 import nl.boschtv.tv.data.household.JoinStep
 import nl.boschtv.tv.data.household.Problem
 import nl.boschtv.tv.data.household.Recovering
 import nl.boschtv.tv.data.household.SetupView
+import nl.boschtv.tv.data.xtream.Source
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -104,13 +112,18 @@ internal fun DevicesStep(setup: HouseholdSetup, onDone: () -> Unit) {
 /** One step of [HouseholdSetup]: what it asks or waits for, and the answers. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SetupSteps(setup: HouseholdSetup, large: Boolean) {
+private fun SetupSteps(setup: HouseholdSetup, large: Boolean, window: Boolean = false) {
     val keeper = remember { FocusKeeper().apply { inside = true } }
+    val scope = rememberCoroutineScope()
+    // Back from another app: nothing else on screen can take the remote.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (window) scope.launch { keeper.settle() } }
     var view by remember { mutableStateOf(setup.view.value) }
     LaunchedEffect(setup) { setup.view.collectLatest { keeper.during { view = it } } }
     BackHandler(view is SetupView.Recovery) { setup.again() }
 
-    class Choice(val text: Int, val run: () -> Unit)
+    class Choice(val text: String, val run: () -> Unit) {
+        constructor(text: Int, run: () -> Unit) : this(Texts.get(text), run)
+    }
     val notNow = Choice(R.string.devices_not_now, setup::skip)
     val separate = Choice(R.string.devices_separate, setup::skip)
     val useCode = Choice(R.string.devices_use_code, setup::useCode)
@@ -119,17 +132,17 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean) {
 
     var text: String? = null
     var code: String? = null
-    var note = false
+    var note: Int? = null
     var problem: String? = null
     var choices = emptyList<Choice>()
     val title = when (val v = view) {
         SetupView.Checking -> { choices = listOf(notNow); R.string.devices_checking }
         SetupView.First -> {
-            text = stringResource(R.string.devices_about); note = true
+            text = stringResource(R.string.devices_about); note = R.string.devices_later
             choices = listOf(Choice(R.string.devices_yes, setup::yes), notNow); R.string.devices_first
         }
         SetupView.Used -> {
-            text = stringResource(R.string.devices_about); note = true
+            text = stringResource(R.string.devices_about); note = R.string.devices_later
             choices = listOf(Choice(R.string.devices_yes, setup::yes), separate); R.string.devices_used
         }
         SetupView.Busy -> R.string.busy
@@ -142,6 +155,12 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean) {
             choices = listOf(Choice(R.string.language_continue, enter), Choice(R.string.back, setup::again)); R.string.devices_code
         }
         SetupView.Loading -> R.string.devices_loading
+        is SetupView.Who -> {
+            text = stringResource(R.string.devices_who_text); note = R.string.devices_who_later
+            choices = v.who.others.map { Choice(Texts.get(R.string.devices_same, it.name)) { setup.answer(it.profile) } } +
+                Choice(R.string.devices_someone_else) { setup.answer(null) } + notNow
+            R.string.devices_who
+        }
         is SetupView.Failed -> {
             choices = listOfNotNull(Choice(R.string.devices_try_again, setup::again), useCode.takeIf { v.why != JoinStep.Offline }, notNow)
             when (v.why) { JoinStep.Refused -> R.string.devices_refused; JoinStep.Expired -> R.string.devices_expired; else -> R.string.devices_offline }
@@ -150,19 +169,22 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean) {
     }
     Column(Modifier.widthIn(max = TEXT_WIDTH), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(keeper.modifier) {
-            if (title != null) Text(stringResource(title), style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Ink.Text)
+            if (title != null) Text(stringResource(title, (view as? SetupView.Who)?.who?.name.orEmpty()), style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Ink.Text)
         }
         text?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft) }
         code?.let { Text(it, style = MaterialTheme.typography.displayMedium.copy(letterSpacing = 3.sp), color = Ink.Text) }
         val field = view is SetupView.Recovery
         if (field) Field(typed, { typed = it }, stringResource(R.string.devices_code), Modifier.widthIn(max = 480.dp).focusRequester(keeper.next), last = true, onDone = enter)
         problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft) }
-        if (choices.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val pills = @Composable {
             choices.forEachIndexed { i, it ->
-                Pill(stringResource(it.text), it.run, if (i == 0 && !field) Modifier.focusRequester(keeper.next) else Modifier, selected = true, primary = i == 0, height = 40.dp)
+                Pill(it.text, it.run, if (i == 0 && !field) Modifier.focusRequester(keeper.next) else Modifier, selected = true, primary = i == 0, height = 40.dp)
             }
         }
-        if (note) Text(stringResource(R.string.devices_later), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        // Answers with names in them go under each other, unless there are so many that they would not fit.
+        if ((view as? SetupView.Who)?.let { it.who.others.size < 3 } == true) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { pills() }
+        else if (choices.isNotEmpty()) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { pills() }
+        note?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted) }
     }
 }
 
@@ -181,6 +203,9 @@ internal fun DevicesSection(time: SimpleDateFormat, date: SimpleDateFormat) {
     LaunchedEffect(Unit) {
         household.state.map { it is HouseholdState.On }.distinctUntilChanged().collectLatest { new -> if (new != on) keeper.during { on = new } }
     }
+    // Who is who was not answered yet: that comes before anything else here.
+    val unsure by household.unsure.collectAsState()
+    LaunchedEffect(on, unsure != null) { if (on && unsure != null && setup == null) keeper.during { setup = HouseholdSetup(household, Source("", "", ""), scope, asked = true).also { it.begin() } } }
     val turning = setup
     DisposableEffect(turning) { onDispose { turning?.close() } }
 
@@ -214,6 +239,55 @@ internal fun DevicesSection(time: SimpleDateFormat, date: SimpleDateFormat) {
                         if (setup == null) setup = HouseholdSetup(household, source, scope, asked = true).also { it.begin() }
                     }
                 }, Modifier.focusRequester(keeper.next), selected = true)
+            }
+        }
+    }
+}
+
+/**
+ * The window the app opens by itself about other devices; null when there is none, or it has to wait. [quiet]: nothing
+ * else is going on. [fresh]: the app was only just opened; later the question whether to share would interrupt.
+ */
+@Composable
+internal fun rememberDevicesWindow(quiet: Boolean, fresh: Boolean): DevicesWindow? {
+    val c = rememberContainer()
+    val window by c.devicesWindows.window.collectAsState()
+    var open by remember { mutableStateOf<DevicesWindow?>(null) }
+    LaunchedEffect(Unit) { c.devicesWindows.start() }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { c.household.watchAsking(near = false) } }
+    // Once it is open it stays, whatever step it is at.
+    val same = open.let { o -> o != null && ((o as? DevicesWindow.Join)?.who?.join == (window as? DevicesWindow.Join)?.who?.join) && window != null }
+    val may = quiet && (fresh || (window as? DevicesWindow.Setup)?.setup?.view?.value.let { it != SetupView.First && it != SetupView.Used })
+    LaunchedEffect(window, may) { open = if (same || may) window else null }
+    return open.takeIf { window != null }
+}
+
+/** [DevicesWindow] over the home screen, as the one about a new version. */
+@Composable
+internal fun DevicesPrompt(window: DevicesWindow) {
+    val windows = rememberContainer().devicesWindows
+    Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(620.dp).background(Ink.Surface, RoundedCornerShape(24.dp)).padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(48.dp))
+            when (window) {
+                is DevicesWindow.Setup -> key(window.setup) { SetupSteps(window.setup, large = false, window = true) }
+                is DevicesWindow.Join -> key(window.who.join) {
+                    val calm = remember { FocusRequester() }
+                    val owner = LocalLifecycleOwner.current
+                    // Not at once: a button that gets the focus while it is being made does not light up.
+                    LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { delay(80); runCatching { calm.requestFocus() } } }
+                    Text(stringResource(R.string.devices_asks, window.who.name), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                    Text(stringResource(R.string.devices_asks_same), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft)
+                    Text(window.who.code, style = MaterialTheme.typography.displayMedium.copy(letterSpacing = 3.sp), color = Ink.Text)
+                    if (window.failed) Text(stringResource(R.string.devices_offline), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft)
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(stringResource(R.string.devices_allow), { windows.answer(window.who, true) }, selected = true, primary = true, height = 40.dp)
+                        Pill(stringResource(R.string.devices_refuse), { windows.answer(window.who, false) }, selected = true, height = 40.dp)
+                        // The remote starts here: it may open just when somebody presses OK, and that must not let anybody in.
+                        Pill(stringResource(R.string.devices_not_now), windows::close, Modifier.focusRequester(calm), selected = true, height = 40.dp)
+                    }
+                }
             }
         }
     }
