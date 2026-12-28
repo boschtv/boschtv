@@ -74,6 +74,8 @@ export interface Idb {
   /** Why it is memory only; null when it is not. */
   readonly fallbackReason: string | null
   get<T>(store: string, key: IDBValidKey): Promise<T | undefined>
+  /** Several rows in one transaction, in the order of [keys]; undefined where there is none. */
+  getMany<T>(store: string, keys: readonly IDBValidKey[]): Promise<Array<T | undefined>>
   /** Every row of [store] in key order. */
   getAll<T>(store: string): Promise<T[]>
   /** Rows whose key is between [lower] and [upper] (both included), in key order. */
@@ -84,6 +86,8 @@ export interface Idb {
   putMany(store: string, values: readonly unknown[]): Promise<void>
   delete(store: string, key: IDBValidKey): Promise<void>
   deleteMany(store: string, keys: readonly IDBValidKey[]): Promise<void>
+  /** Every row whose key is between [lower] and [upper], both included. */
+  deleteRange(store: string, lower: IDBValidKey, upper: IDBValidKey): Promise<void>
   clear(store: string): Promise<void>
   /**
    * Several stores in one transaction, for changes that must stay together (clear a table and write its
@@ -206,6 +210,20 @@ class RealIdb implements Idb {
     })
   }
 
+  getMany<T>(store: string, keys: readonly IDBValidKey[]): Promise<Array<T | undefined>> {
+    if (keys.length === 0) return Promise.resolve([])
+    return this.run<Array<T | undefined>>([store], false, (tx, done) => {
+      const os = tx.objectStore(store)
+      const out: Array<T | undefined> = new Array(keys.length)
+      keys.forEach((k, i) => {
+        os.get(k).onsuccess = (e) => {
+          out[i] = (e.target as IDBRequest).result as T | undefined
+        }
+      })
+      done(out)
+    })
+  }
+
   getAll<T>(store: string): Promise<T[]> {
     return this.run<T[]>([store], false, (tx, done) => {
       tx.objectStore(store).getAll().onsuccess = (e) => done((e.target as IDBRequest).result as T[])
@@ -249,6 +267,12 @@ class RealIdb implements Idb {
     return this.run<void>([store], true, (tx) => {
       const os = tx.objectStore(store)
       for (let i = 0; i < keys.length; i++) os.delete(keys[i])
+    })
+  }
+
+  deleteRange(store: string, lower: IDBValidKey, upper: IDBValidKey): Promise<void> {
+    return this.run<void>([store], true, (tx) => {
+      tx.objectStore(store).delete(IDBKeyRange.bound(lower, upper))
     })
   }
 
@@ -348,6 +372,10 @@ class MemoryIdb implements Idb {
     return r ? this.clone(r.value as T) : undefined
   }
 
+  async getMany<T>(store: string, keys: readonly IDBValidKey[]): Promise<Array<T | undefined>> {
+    return Promise.all(keys.map((k) => this.get<T>(store, k)))
+  }
+
   async getAll<T>(store: string): Promise<T[]> {
     return this.sorted(store).map((r) => this.clone(r.value as T))
   }
@@ -377,6 +405,10 @@ class MemoryIdb implements Idb {
 
   async deleteMany(store: string, keys: readonly IDBValidKey[]): Promise<void> {
     for (const k of keys) await this.delete(store, k)
+  }
+
+  async deleteRange(store: string, lower: IDBValidKey, upper: IDBValidKey): Promise<void> {
+    await this.deleteMany(store, this.sorted(store).map((r) => r.key).filter((k) => compareKeys(k, lower) >= 0 && compareKeys(k, upper) <= 0))
   }
 
   async clear(store: string): Promise<void> {

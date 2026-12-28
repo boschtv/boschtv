@@ -3,7 +3,9 @@ package nl.boschtv.tv.data
 import android.util.Base64
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.data.db.AppDatabase
@@ -21,22 +23,50 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
 
     /** Programmes still running at [from] and after it (current one first when [from] is now). */
     suspend fun upcoming(channel: ChannelEntity, limit: Int = 12, from: Long = System.currentTimeMillis()): List<ProgrammeEntity> = withContext(Dispatchers.IO) {
-        // The 4K / cable / other-quality copies of a channel come without a guide id: borrow the guide
-        // from the copy of the same channel that has one (NPO 2 4K -> NPO 2 HD). Without such a twin, ask
+        // The guide is kept once per channel, on its first copy (see ChannelDao.gatherProgrammes), whichever
+        // copy the provider has it under: the 4K / cable / other-quality ones often come without a guide id.
+        val copies = copiesOf(channel)
+        val home = copies.first().id
+        val withId = (listOf(channel) + copies).filter { !it.epgId.isNullOrBlank() }.distinctBy { it.epgId!!.lowercase() }
+        // No copy has a guide id: borrow from a channel of the same name that has one. Without such a twin, ask
         // for the channel's own listings anyway: some providers have them under the stream itself.
-        if (channel.epgId.isNullOrBlank() && !db.channels().hasSource(channel.id, ExtraGuide.SOURCE)) twinWithGuide(channel)?.takeIf { it.id != channel.id }?.let { return@withContext upcoming(it, limit, from) }
+        if (withId.isEmpty() && !db.channels().hasSource(home, ExtraGuide.SOURCE)) twinWithGuide(channel)?.let { return@withContext upcoming(it, limit, from) }
         val now = System.currentTimeMillis()
-        var list = db.channels().programmes(channel.id, from, limit)
-        val last = fetchedAt[channel.id] ?: 0L
+        var list = db.channels().programmes(home, from, limit)
+        val last = fetchedAt[home] ?: 0L
         val stale = list.isEmpty() || list.last().stop < now + 3 * 3600_000L
         if (stale && now - last > 30 * 60_000L || now - last > 6 * 3600_000L && last != 0L) {
-            fetchedAt[channel.id] = now
+            fetchedAt[home] = now
             // Listings from the free guide are fuller than the provider's: not replaced by them.
-            if (list.isNotEmpty() && db.channels().hasSource(channel.id, ExtraGuide.SOURCE)) return@withContext list
-            runCatching { gate.withPermit { fetch(channel.id) } }
-            list = db.channels().programmes(channel.id, from, limit)
+            if (list.isNotEmpty() && db.channels().hasSource(home, ExtraGuide.SOURCE)) return@withContext list
+            runCatching { gatherOnce() }
+            // A copy can have a guide id and still no listings: then the next one is asked.
+            for (copy in if (withId.isNotEmpty()) withId.take(3) else listOf(channel)) {
+                if (runCatching { gate.withPermit { fetch(copy.id, home) } }.getOrDefault(false)) break
+            }
+            list = db.channels().programmes(home, from, limit)
         }
         list
+    }
+
+    /** Every copy of [channel] in channel order: its guide is kept on the first. */
+    private suspend fun copiesOf(channel: ChannelEntity): List<ChannelEntity> =
+        (if (channel.family.isBlank()) emptyList() else db.channels().family(channel.family)).ifEmpty { listOf(channel) }
+
+    private val gathering = Mutex()
+    private var gathered = false
+
+    /** Listings an older version kept on every copy, brought together before the first one is fetched on its own. */
+    private suspend fun gatherOnce() = gathering.withLock {
+        if (!gathered) db.channels().gatherProgrammes()
+        gathered = true
+    }
+
+    /** The copy a channel's guide is kept on: the first of its family in channel order ([all] is in that order), else the channel itself. */
+    private fun homes(all: List<ChannelEntity>): (ChannelEntity) -> Long {
+        val first = HashMap<String, Long>()
+        for (it in all) if (it.family.isNotBlank() && it.family !in first) first[it.family] = it.id
+        return { first[it.family] ?: it.id }
     }
 
     /**
@@ -48,12 +78,13 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
     suspend fun fillAll(interruptible: Boolean = false): Int = withContext(Dispatchers.IO) {
         val src = prefs.source()
         if (!src.isConfigured) return@withContext 0
-        // Several copies of a channel (HD, 4K) share one guide id: each gets the programmes.
-        // Copies of the channel without a guide id of their own (the 4K one) get them too.
+        db.channels().gatherProgrammes()
+        // Several copies of a channel (HD, 4K) share one guide: it is stored once, on the first copy, whichever
+        // of them has the guide id.
         val all = db.channels().all()
-        val family = all.groupBy({ it.family.ifBlank { "#${it.id}" } }, { it.id })
+        val homeOf = homes(all)
         val byGuideId = all.filter { !it.epgId.isNullOrBlank() }.groupBy { it.epgId!!.lowercase() }
-            .mapValues { (_, chs) -> chs.flatMap { ch -> family[ch.family.ifBlank { "#${ch.id}" }] ?: listOf(ch.id) }.distinct() }
+            .mapValues { (_, chs) -> chs.map(homeOf).distinct() }
         // Channels the free guide covers keep its listings: the provider's are not written over them. Only while
         // those still reach well ahead: when the free guide stops coming, the provider's take over again.
         val covered = db.channels().withSource(ExtraGuide.SOURCE, System.currentTimeMillis() + 12 * 3600_000L).toHashSet()
@@ -61,7 +92,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val from = System.currentTimeMillis() - 3600_000L
         val to = from + 37 * 3600_000L
         // Channels the provider keeps an archive of also keep what already aired: to watch back what was missed.
-        val archived = all.filter { it.archive }.mapTo(HashSet()) { it.id }
+        val archived = all.filter { it.archive }.mapTo(HashSet(), homeOf)
         val past = from - 7 * 86_400_000L
         val batch = ArrayList<ProgrammeEntity>(2000)
         val cleared = HashSet<Long>()
@@ -116,11 +147,13 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val guide = extra ?: return@withContext 0
         val all = db.channels().all()
         if (all.isEmpty()) return@withContext 0
-        // Our channels by language group and name: "0/npo1" -> every copy of NPO 1.
-        val byFamily = all.groupBy({ it.family.ifBlank { nl.boschtv.tv.core.ChannelCopies.family("0", it.name) } }, { it.id })
+        db.channels().gatherProgrammes()
+        val homeOf = homes(all)
+        // Our channels by language group and name: "0/npo1" -> the copy of NPO 1 its guide is kept on.
+        val byFamily = all.groupBy({ it.family.ifBlank { nl.boschtv.tv.core.ChannelCopies.family("0", it.name) } }, homeOf).mapValues { (_, ids) -> ids.distinct() }
         val from = System.currentTimeMillis() - 3600_000L
         val to = from + 4 * 86_400_000L
-        val archived = all.filter { it.archive }.mapTo(HashSet()) { it.id }
+        val archived = all.filter { it.archive }.mapTo(HashSet(), homeOf)
         val past = from - 7 * 86_400_000L
         var stored = 0
         for (source in guide.files(content)) {
@@ -189,16 +222,17 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
     private val spaces = Regex("""\s+""")
     private fun baseName(search: String) = spaces.replace(quality.replace(search, " "), " ").trim()
 
+    /** A channel of the same name with a guide id, kept apart from [channel]'s own copies by its language group. */
     private suspend fun twinWithGuide(channel: ChannelEntity): ChannelEntity? {
-        if (channel.family.isNotBlank()) db.channels().family(channel.family).firstOrNull { !it.epgId.isNullOrBlank() || db.channels().hasSource(it.id, ExtraGuide.SOURCE) }?.let { return it }
         val base = baseName(channel.search)
         if (base.length < 3) return null
         return db.channels().search(base, 40).firstOrNull { !it.epgId.isNullOrBlank() && baseName(it.search) == base }
     }
 
-    private suspend fun fetch(channelId: Long) {
+    /** Asks the provider for the listings of the copy [streamId] and stores them on [channelId]. False when it has none. */
+    private suspend fun fetch(streamId: Long, channelId: Long): Boolean {
         val src = prefs.source()
-        val root = client.obj(src, "get_simple_data_table", "stream_id" to channelId.toString()) ?: return
+        val root = client.obj(src, "get_simple_data_table", "stream_id" to streamId.toString()) ?: return false
         val cutoff = System.currentTimeMillis() - 3600_000L
         val items = root.list("epg_listings").mapNotNull { raw ->
             val o = (raw as? Map<*, *>)?.let { @Suppress("UNCHECKED_CAST") nl.boschtv.tv.core.JsonObj(it as Map<String, Any?>) } ?: return@mapNotNull null
@@ -211,11 +245,12 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
             val (title, subtitle) = nl.boschtv.tv.core.SportTitles.of(raw, null, genres, description)
             ProgrammeEntity(channelId, start, stop, title.take(160), description?.take(400), subtitle = subtitle?.take(160), genres = genres)
         }
-        if (items.isEmpty()) return
+        if (items.isEmpty()) return false
         db.withTransaction {
             db.channels().clearProgrammesAfter(listOf(channelId), cutoff)
             items.chunked(300).forEach { db.channels().insertProgrammes(it) }
         }
+        return true
     }
 
     /** Xtream sends EPG text base64-encoded; some panels send it plain. */
