@@ -14,7 +14,7 @@ export type Tab = 'home' | 'search' | 'live' | 'mylist'
  * gesture, Android's back button, the browser's) closes the top one, as does the arrow at its top.
  */
 export type Page =
-  | { readonly kind: 'detail'; readonly key: string }
+  | { readonly kind: 'detail'; readonly key: string; /** The tile it grows out of (Grow.ts). */ readonly from?: HTMLElement }
   | { readonly kind: 'browse'; readonly args: BrowseArgs; /** A person's portrait. */ readonly photo?: string }
   | { readonly kind: 'genres' }
   /** What is kept on the phone. */
@@ -44,8 +44,8 @@ export interface PhoneNav {
   back(): void
   /** Closes every page: back on the tabs. */
   closeAll(): void
-  /** A film's or series' page. */
-  openTitle(key: string): void
+  /** A film's or series' page; [from]: the tile that was tapped, which grows into it. */
+  openTitle(key: string, from?: HTMLElement): void
   /**
    * Something over the page (a sheet) that the phone's Back closes first: [onBack] closes it. Returns what to
    * call when it closes by itself (a choice in it, a tap beside it).

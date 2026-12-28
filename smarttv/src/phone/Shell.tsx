@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { activities } from '../kit/activity'
 import { pressForPointer } from '../kit/focus/react'
 import { useFlow, useLatest } from '../kit/hooks'
@@ -20,6 +20,7 @@ import { ClubsPage } from './Clubs'
 import { LiveTab, SportsPage } from './Live'
 import { MyListTab } from './MyList'
 import { dragArea } from './gestures'
+import { growIn, shrinkOut } from './grow'
 import { NavContext, type Page, type PhoneNav, type Tab } from './nav'
 import { Icon, PhoneIcon } from './parts'
 import { ProfilesPage } from './Profiles'
@@ -27,6 +28,7 @@ import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
 import { SportPage } from './Sport'
 import { SettingsPage, SettingsPart } from './Settings'
+import { TitleMenu } from './TitleMenu'
 import css from './Shell.module.css'
 
 /**
@@ -80,10 +82,10 @@ export function Shell(): JSX.Element {
         if (latest.current.pages.length > 0) window.history.back()
       },
       closeAll,
-      openTitle: (key) => {
+      openTitle: (key, from) => {
         // A film series is no title: its films, as on the TV (MainActivity's nav).
         const series = SeriesList.idOf(key)
-        open(series === null ? { kind: 'detail', key } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), false, null, series) })
+        open(series === null ? { kind: 'detail', key, from } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), false, null, series) })
       },
       overlay(onBack) {
         history.push()
@@ -106,6 +108,9 @@ export function Shell(): JSX.Element {
   // Only while there is something to go back from: the tabs scroll without waiting for the gestures.
   const root = useRef<HTMLDivElement | null>(null)
   const playing = useFlow(activities.stack).length > 0
+  useEffect(() => {
+    if (!playing) downloads.closed()
+  }, [playing])
   const canGoBack = pages.length > 0 || playing
   useEffect(() => (canGoBack && root.current ? dragArea(root.current) : undefined), [canGoBack])
 
@@ -129,16 +134,13 @@ export function Shell(): JSX.Element {
           nav.setTab(id)
         }} />
         {pages.map((page, i) => (
-          <div key={keyOf(page)} className={css.page} style={{ zIndex: 10 + i }} data-page={page.kind}>
-            <PageView page={page} />
-          </div>
+          <PageFrame key={keyOf(page)} page={page} z={10 + i} />
         )).concat(
           leaving === null || pages.indexOf(leaving) >= 0 ? [] : (
-            <div key={keyOf(leaving)} className={css.page + ' ' + css.leaving} style={{ zIndex: 11 + pages.length }} aria-hidden onAnimationEnd={(e) => { if (e.target === e.currentTarget) setLeaving(null) }}>
-              <PageView page={leaving} />
-            </div>
+            <PageFrame key={keyOf(leaving)} page={leaving} z={11 + pages.length} onGone={() => setLeaving((it) => (it === leaving ? null : it))} />
           ),
         )}
+        <TitleMenu />
       </div>
     </NavContext.Provider>
   )
@@ -151,6 +153,32 @@ function keyOf(page: Page): number {
   let k = pageKeys.get(page)
   if (k === undefined) pageKeys.set(page, (k = ++lastPage))
   return k
+}
+
+/** A page over the tabs: it grows out of the tile that was tapped, or slides in. [onGone]: it closed, and is out. */
+function PageFrame(p: { page: Page; z: number; onGone?: () => void }): JSX.Element {
+  const el = useRef<HTMLDivElement | null>(null)
+  const from = p.page.kind === 'detail' ? p.page.from : undefined
+  const gone = useLatest(p.onGone)
+  const leaves = p.onGone !== undefined
+  useLayoutEffect(() => {
+    if (el.current && from) return growIn(el.current, from)
+  }, [from])
+  useLayoutEffect(() => {
+    if (leaves && el.current && from) return shrinkOut(el.current, from, () => gone.current?.())
+  }, [leaves, from, gone])
+  return (
+    <div
+      ref={el}
+      className={css.page + (leaves ? ' ' + css.leaving : '')}
+      style={{ zIndex: p.z }}
+      data-page={leaves ? undefined : p.page.kind}
+      aria-hidden={leaves || undefined}
+      onAnimationEnd={leaves ? (e) => { if (e.target === e.currentTarget) p.onGone?.() } : undefined}
+    >
+      <PageView page={p.page} />
+    </div>
+  )
 }
 
 const TABS: readonly Tab[] = ['home', 'search', 'live', 'mylist']

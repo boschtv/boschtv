@@ -11,6 +11,10 @@
     <string name="download">Download</string>
     <string name="downloads">Downloads</string>
     <string name="download_season">Download season</string>
+    <string name="download_choose">Choose a version</string>
+    <string name="download_no_subs">No subtitles in the file</string>
+    <string name="download_each">%1$s per episode</string>
+    <string name="download_subs_along">%1$s subtitles from OpenSubtitles come along</string>
     <string name="downloaded">Downloaded</string>
     <string name="download_waiting">Waiting to download</string>
     <string name="download_held">Continues when you stop watching</string>

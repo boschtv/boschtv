@@ -31,9 +31,14 @@ describe('Downloads', () => {
     expect((await open([{ key: 'movie-3-7.mkv', info: info(), state: 'done' }])).d.fileFor(film, true)).toBe('movie-3-7.mkv')
   })
 
-  it('plays another file of the same film only without internet', async () => {
-    const { d } = await open([{ key: 'movie-3-9.mkv', info: info({ streamId: 9, same: ['movie-3-7.mkv', 'movie-3-9.mkv'] }), state: 'done' }])
-    expect(d.fileFor(film, true)).toBeNull()
+  it('plays the kept file for another of the same film, until the viewer picks one', async () => {
+    const { d } = await open([{ key: 'movie-3-9.mkv', info: info({ streamId: 9, same: ['movie-3-7.mkv', 'movie-3-8.mkv', 'movie-3-9.mkv'] }), state: 'done' }])
+    expect(d.fileFor(film, true)).toBe('movie-3-9.mkv')
+    expect(d.fileFor(film, true)).toBe('movie-3-9.mkv')
+    const picked = film.replace('7.mkv', '8.mkv')
+    expect(d.fileFor(picked, true)).toBeNull()
+    d.closed()
+    expect(d.fileFor(film, true)).toBe('movie-3-9.mkv')
     expect(d.fileFor(film, false)).toBe('movie-3-9.mkv')
   })
 

@@ -5,6 +5,7 @@ import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
 import { useNav } from './nav'
 import { Empty, Loading, PageBar, Row, Scroller, WideTile } from './parts'
+import css from './parts.module.css'
 
 /**
  * The episode calendar, as on the TV (ui/EpisodeCalendar.tsx): a row per day with something new. It opens on
@@ -28,29 +29,27 @@ export function CalendarPage(): JSX.Element {
   useEffect(() => start.current?.scrollIntoView({ block: 'start' }), [loaded])
   const from = days?.findIndex((d) => d[0] >= today) ?? -1
   return (
-    <>
+    <Scroller>
       <PageBar title={t('episode_calendar')} />
-      <Scroller>
-        {days === null ? (
-          <Loading />
-        ) : days.length === 0 ? (
-          <Empty text={t('nothing_yet')} />
-        ) : (
-          days.map(([day, tiles], i) => {
-            const near = dayWord(day, today)
-            const full = fullDay(day)
-            return (
-              <div key={day} ref={i === from ? start : undefined} data-testid="calendar-day">
-                <Row title={Math.abs(day - today) <= 1 ? near + ' \u00b7 ' + full : full}>
-                  {tiles.map((tile) => (
-                    <WideTile key={tile.series.key} card={episodeCard(tile, today)} onTap={() => nav.openTitle(tile.series.key)} />
-                  ))}
-                </Row>
-              </div>
-            )
-          })
-        )}
-      </Scroller>
-    </>
+      {days === null ? (
+        <Loading />
+      ) : days.length === 0 ? (
+        <Empty text={t('nothing_yet')} />
+      ) : (
+        days.map(([day, tiles], i) => {
+          const near = dayWord(day, today)
+          const full = fullDay(day)
+          return (
+            <div key={day} ref={i === from ? start : undefined} className={css.underBar} data-testid="calendar-day">
+              <Row title={Math.abs(day - today) <= 1 ? near + ' \u00b7 ' + full : full}>
+                {tiles.map((tile) => (
+                  <WideTile key={tile.series.key} card={episodeCard(tile, today)} onTap={(from) => nav.openTitle(tile.series.key, from)} />
+                ))}
+              </Row>
+            </div>
+          )
+        })
+      )}
+    </Scroller>
   )
 }

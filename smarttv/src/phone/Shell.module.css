@@ -50,6 +50,11 @@
   animation: phone-page-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Grown out of its tile, and back into it (grow.ts): that does the moving. */
+.page[data-grows] {
+  animation: none;
+}
+
 /* Closed by Back: out the way it came. One a finger already slid out (gestures.ts) is just gone. */
 .leaving {
   pointer-events: none;

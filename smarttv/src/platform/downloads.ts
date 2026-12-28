@@ -19,8 +19,10 @@ export interface DownloadInfo {
   /** Pictures, in the text itself (data:). */
   readonly poster: string | null
   readonly still: string | null
-  /** The other files of the same film or episode, by key: without internet this one plays for them. */
+  /** The other files of the same film or episode, by key: this one plays for them. */
   readonly same: readonly string[]
+  /** Which of its files this is, in words ("1080p"). */
+  readonly quality?: string
 }
 
 export interface Download {
@@ -30,6 +32,8 @@ export interface Download {
   readonly bytes: number
   /** 0: the provider did not say. */
   readonly total: number
+  /** Bytes a second, while it comes in; 0: not known yet. */
+  readonly speed: number
 }
 
 export interface DownloadList {
@@ -86,13 +90,31 @@ export class Downloads {
     return m === null ? null : m[1] + '-' + this.subscription + '-' + m[2] + '.' + m[3]!.toLowerCase()
   }
 
-  /** The kept file to play for [address]: itself, or without internet another file of the same film or episode. */
+  /** What was asked for last that a kept file stood in for, and that file. */
+  private stood: { asked: string; key: string } | null = null
+  private readonly pace = new Map<string, { at: number; bytes: number; speed: number }>()
+
+  /**
+   * The kept file to play for [address]: itself, or another file of the same film or episode, as what is on the
+   * phone is there at once. With internet not when another of its files is asked for right after: then the viewer
+   * chose that version in the player.
+   */
   fileFor(address: string, online: boolean): string | null {
     const key = this.keyOf(address)
     if (key === null) return null
     const done = this._list.value.items.filter((d) => d.state === 'done')
     if (done.some((d) => d.key === key)) return key
-    return online ? null : (done.find((d) => d.info.same.indexOf(key) >= 0)?.key ?? null)
+    const other = done.find((d) => d.info.same.indexOf(key) >= 0)?.key ?? null
+    if (other === null || !online) return other
+    const had = this.stood
+    if (had !== null && had.key === other && had.asked !== key) return null
+    this.stood = { asked: key, key: other }
+    return other
+  }
+
+  /** Nothing plays any more: the next film or episode starts from the phone again. */
+  closed(): void {
+    this.stood = null
   }
 
   add(address: string, userAgent: string, info: DownloadInfo): void {
@@ -113,6 +135,22 @@ export class Downloads {
     this.shell?.ask('mobileData', { on })
   }
 
+  /** Measured over two seconds or more, and evened out: it says how fast it goes, not every hiccup. */
+  private speedOf(key: string, bytes: number): number {
+    const now = Date.now()
+    const had = this.pace.get(key)
+    if (had === undefined || bytes < had.bytes || now - had.at > 15_000) {
+      this.pace.set(key, { at: now, bytes, speed: 0 })
+      return 0
+    }
+    const ms = now - had.at
+    if (ms < 2000) return had.speed
+    const speed = ((bytes - had.bytes) * 1000) / ms
+    const even = had.speed === 0 ? speed : 0.6 * had.speed + 0.4 * speed
+    this.pace.set(key, { at: now, bytes, speed: even })
+    return even
+  }
+
   private read(list: unknown): void {
     const l = list as { items?: ReadonlyArray<{ key: string; info: string; state: Download['state']; bytes: number; total: number }>; free?: number; mobileData?: boolean; held?: boolean }
     const known = new Map(this._list.value.items.map((d) => [d.key, d.info]))
@@ -125,7 +163,7 @@ export class Downloads {
       } catch (_e) {
         continue
       }
-      items.push({ key: x.key, info, state: x.state, bytes: x.bytes, total: x.total })
+      items.push({ key: x.key, info, state: x.state, bytes: x.bytes, total: x.total, speed: x.state === 'loading' ? this.speedOf(x.key, x.bytes) : 0 })
     }
     this._list.value = { items, free: l.free ?? 0, mobileData: l.mobileData === true, held: l.held === true }
   }

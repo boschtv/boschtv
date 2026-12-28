@@ -57,7 +57,7 @@
   gap: 10px;
   width: calc(100% - 2 * var(--phone-edge));
   min-height: 46px;
-  margin: 0 var(--phone-edge) 14px;
+  margin: 14px var(--phone-edge) 10px;
   padding: 0 14px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.07);
@@ -65,10 +65,6 @@
   font-weight: 600;
   color: var(--ink-text);
   transition: transform 140ms;
-}
-
-.season:disabled {
-  opacity: 0.5;
 }
 
 .seasonCount {
@@ -277,4 +273,25 @@
 
 .switchOn::after {
   transform: translateX(20px);
+}
+
+/* One of a title's files, to keep (ChooseSheet). */
+.choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: start;
+  color: var(--ink-text);
+}
+
+.choice:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.along {
+  color: var(--ink-accent-soft);
 }

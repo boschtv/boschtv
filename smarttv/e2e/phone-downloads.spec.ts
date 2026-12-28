@@ -67,6 +67,7 @@ test.describe('phone downloads', () => {
     await open('Sintel')
     const film = page.getByTestId('download-film')
     await film.tap()
+    await page.getByTestId('download-choice').tap()
     await expect.poll(() => fake(page, (x) => x.items.length)).toBe(1)
     expect(await fake(page, (x) => x.items[0]!.key)).toMatch(/^movie-\d+-\d+\.\w+$/)
     await fake(page, (x) => x.set(0, 'loading', 0.9e9))
@@ -79,6 +80,7 @@ test.describe('phone downloads', () => {
     // A season, in order.
     await open('Pioneer One')
     await page.getByRole('button', { name: /Download season/ }).tap()
+    await page.getByTestId('download-choice').tap()
     await expect.poll(() => fake(page, (x) => x.items.length)).toBe(7)
     expect(await fake(page, (x) => x.items.slice(1).map((i) => JSON.parse(i.info).number))).toEqual([1, 2, 3, 4, 5, 6])
     await fake(page, (x) => x.set(1, 'done', 0.4e9))

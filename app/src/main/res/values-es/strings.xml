@@ -10,6 +10,10 @@
     <string name="download">Descargar</string>
     <string name="downloads">Descargas</string>
     <string name="download_season">Descargar temporada</string>
+    <string name="download_choose">Elige una versión</string>
+    <string name="download_no_subs">Sin subtítulos en el archivo</string>
+    <string name="download_each">%1$s por episodio</string>
+    <string name="download_subs_along">Incluye subtítulos (%1$s) de OpenSubtitles</string>
     <string name="downloaded">Descargado</string>
     <string name="download_waiting">En espera de descarga</string>
     <string name="download_held">Sigue cuando dejes de ver</string>

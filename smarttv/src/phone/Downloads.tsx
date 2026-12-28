@@ -10,12 +10,15 @@ import { useFlow, useLaunched } from '../kit/hooks'
 import { orNull } from '../kit/scope'
 import { downloads, type Download, type DownloadInfo } from '../platform/downloads'
 import { Playback } from '../player/Playback'
-import { copiesOf } from '../player/PlayerActivity'
+import { copiesOf, languageName } from '../player/PlayerActivity'
+import { versionParts } from '../data/AudioSplit'
+import { haptic } from '../platform/phone'
 import { useContainer } from '../ui/Components'
 import { duration } from '../ui/Format'
-import { format, plural, t, Texts } from '../ui/Texts'
+import { format, plural, t, Texts, versionLabel, versionNames } from '../ui/Texts'
 import { useNav } from './nav'
-import { Empty, firstPicture, PageBar, PhoneIcon, Picture, Progress, Scroller, Sheet, SheetLine, TabTop } from './parts'
+import { fileChoices, has, inOrder, keepSubtitles, wantedLanguages, type FileChoice } from './versions'
+import { Empty, firstPicture, Loading, PageBar, PhoneIcon, Picture, Progress, Scroller, Sheet, SheetLine, TabTop } from './parts'
 import css from './Downloads.module.css'
 
 /* ---------- keeping ---------- */
@@ -38,35 +41,111 @@ async function kept(url: string | null, width: number): Promise<string | null> {
   })
 }
 
-/** Keeps a film: the file Play would play. */
-async function keepFilm(c: AppContainer, x: TitleEntity): Promise<void> {
+/** Keeps a film: the file that was chosen. */
+async function keepFilm(c: AppContainer, x: TitleEntity, pick: Pick): Promise<void> {
   const src = c.prefs.source.value
   const all = c.catalog.allVersions(x)
-  const saved = await c.library.progress(ContentIds.movie(x.key))
-  const id = [saved?.streamId ?? null, Playback.startVersion(c.catalog, x)].find((it) => it !== null && all.some((v) => v.streamId === it)) ?? x.sourceId
-  const container = all.find((v) => v.streamId === id)?.container ?? x.container
-  const same = all.map((v) => downloads.keyOf(src.movie(v.streamId, v.container))).filter((k): k is string => k !== null)
-  downloads.add(src.movie(id, container), USER_AGENT, {
+  const v = all.find((it) => it.streamId === pick.id) ?? all[0]!
+  const same = all.map((it) => downloads.keyOf(src.movie(it.streamId, it.container))).filter((k): k is string => k !== null)
+  downloads.add(src.movie(v.streamId, v.container), USER_AGENT, {
     subscription: c.subscription, titleKey: x.key, name: x.name, line: x.year?.toString() ?? '', genres: x.genres,
-    streamId: id, container, episodeId: null, season: 0, number: 0, durationSecs: x.durationSecs,
-    poster: await kept(firstPicture(x.poster), 342), still: await kept(firstPicture(backdrop(x)), 780), same,
+    streamId: v.streamId, container: v.container, episodeId: null, season: 0, number: 0, durationSecs: x.durationSecs,
+    poster: await kept(firstPicture(x.poster), 342), still: await kept(firstPicture(backdrop(x)), 780), same, quality: pick.name,
   })
+  if (pick.subs !== null) await keepSubtitles(c, x, null, pick.subs)
 }
 
-/** Keeps episodes, in their order: of each the file Play would play. */
-async function keepEpisodes(c: AppContainer, x: TitleEntity, episodes: readonly EpisodeEntity[]): Promise<void> {
+/** Keeps episodes, in their order: of each the file from the listing that was chosen, or its own when that lacks it. */
+async function keepEpisodes(c: AppContainer, x: TitleEntity, episodes: readonly EpisodeEntity[], pick: Pick): Promise<void> {
   const src = c.prefs.source.value
-  const pick = Playback.startVersion(c.catalog, x)
   const poster = await kept(firstPicture(x.poster), 342)
+  const asked = new Map()
   for (const e of episodes) {
-    const copies = pick === null ? null : await copiesOf(c, e)
-    const file = copies?.find((it) => it.listing === pick) ?? e
+    const copies = c.catalog.allVersions(x).length > 1 ? await copiesOf(c, e, asked) : null
+    const file = copies?.find((it) => it.listing === pick.id) ?? e
     const same = [e, ...(copies ?? [])].map((it) => downloads.keyOf(src.episode(it.id, it.container))).filter((k): k is string => k !== null)
     downloads.add(src.episode(file.id, file.container), USER_AGENT, {
       subscription: c.subscription, titleKey: x.key, name: x.name, line: e.name, genres: x.genres,
       streamId: null, container: null, episodeId: e.id, season: e.season, number: e.number, durationSecs: e.durationSecs,
-      poster, still: await kept(firstPicture(e.image, backdrop(x)), 500), same,
+      poster, still: await kept(firstPicture(e.image, backdrop(x)), 500), same, quality: pick.name,
     })
+  }
+  // After the files: those do not wait for it.
+  if (pick.subs !== null) for (const e of episodes) if (!(await keepSubtitles(c, x, e, pick.subs))) return
+}
+
+/** The file that was chosen: a film's stream or a series' listing. [subs]: the language to get subtitles in, as it has none. */
+interface Pick {
+  readonly id: number
+  readonly name?: string
+  readonly subs: string | null
+}
+
+/** Which of the files of [title] (of [episodes], or the film itself) to keep: how sharp each is, how large, and its subtitles. */
+function ChooseSheet(p: { title: TitleEntity; episodes: readonly EpisodeEntity[] | null; onClose: () => void; onPick: (pick: Pick) => void }): JSX.Element {
+  const c = useContainer()
+  const { title, episodes } = p
+  const first = episodes?.[0] ?? null
+  const [files, setFiles] = useState<readonly FileChoice[]>([])
+  const [busy, setBusy] = useState(true)
+  const [languages, setLanguages] = useState<readonly string[]>([])
+  useLaunched(
+    async (s) => {
+      setLanguages(await s.guard(wantedLanguages(c)))
+      await s.guard(fileChoices(c, title, first, (all) => s.active && setFiles(all), s.signal))
+      setBusy(false)
+    },
+    [title.key, first?.id],
+  )
+  const all = c.catalog.allVersions(title)
+  const names = versionNames(all, files.map((f) => f.at), (at) => files.find((f) => f.at === at)?.file ?? null, () => busy)
+  const own = languages[0] ?? 'en'
+  const several = episodes !== null && episodes.length > 1
+  return (
+    <Sheet title={t(all.length > 1 ? 'download_choose' : 'download')} subtitle={first === null ? title.name : title.name + ' · ' + (several ? t('season_n', first.season) : t('episode_line', first.season, first.number, first.name))} onClose={p.onClose}>
+      {files.length === 0 ? <Loading /> : null}
+      {files.map((f, i) => {
+        const what = versionParts(all, f.at)[0]
+        const name = (what.startsWith('dub') ? versionLabel(what) + ' · ' : '') + names[i]!
+        // Its picture may have them in it; or it is spoken in the viewer's own language.
+        const none = f.texts !== null && !has(f.texts, own) && !has(f.sounds ?? [], own) && !what.startsWith('sub:')
+        const along = none && c.onlineSubs.enabled && c.onlineSubs.downloadsLeft()
+        const weight = f.bytes === 0 ? null : (f.about ? '± ' : '') + (several ? t('download_each', size(f.bytes)) : size(f.bytes))
+        const said = [weight, f.file?.resolution ?? null, f.file?.codec ?? null].filter((x): x is string => x !== null && name.indexOf(x) < 0).join(' · ')
+        const subs = f.texts === null ? null : f.texts.length > 0 ? t('subtitles') + ': ' + inOrder(f.texts, languages) : t('download_no_subs')
+        return (
+          <button
+            key={f.id}
+            className={css.choice}
+            data-testid="download-choice"
+            onClick={() => {
+              haptic('tick')
+              p.onClose()
+              p.onPick({ id: f.id, name, subs: along ? own : null })
+            }}
+          >
+            <PhoneIcon name="download" size={22} />
+            <span className={css.itemText}>
+              <span className={css.itemName}>{name}</span>
+              <span className={css.itemLine}>{said || (busy ? t('loading') : '')}</span>
+              {subs !== null ? <span className={css.itemLine}>{subs}</span> : null}
+              {along ? <span className={css.itemLine + ' ' + css.along}>{t('download_subs_along', languageName(own))}</span> : null}
+            </span>
+          </button>
+        )
+      })}
+    </Sheet>
+  )
+}
+
+/** Asks which file: also when there is one, as that says how large it is. */
+function useKeep(title: TitleEntity, episodes: readonly EpisodeEntity[] | null): { ask: () => void; sheet: JSX.Element | null } {
+  const c = useContainer()
+  const [open, setOpen] = useState(false)
+  const keep = (pick: Pick) => void orNull(() => (episodes === null ? keepFilm(c, title, pick) : keepEpisodes(c, title, episodes, pick)))
+  return {
+    ask: () => setOpen(true),
+    sheet: open ? <ChooseSheet title={title} episodes={episodes} onClose={() => setOpen(false)} onPick={keep} /> : null,
   }
 }
 
@@ -95,7 +174,8 @@ function status(d: Download, held: boolean): string {
   if (d.state === 'failed') return t('download_failed')
   if (held) return t('download_held')
   if (d.state === 'waiting') return t('download_waiting')
-  return d.total > 0 ? t('downloading_pct', Math.floor(share(d) * 100)) + ' · ' + size(d.total) : size(d.bytes)
+  const pace = d.speed > 0 ? format(Texts.language, '%.1f MB/s', [d.speed / 1e6]) : null
+  return [d.total > 0 ? t('downloading_pct', Math.floor(share(d) * 100)) : null, size(d.total > 0 ? d.total : d.bytes), pace].filter((x) => x !== null).join(' · ')
 }
 
 /* ---------- on a title's page ---------- */
@@ -137,29 +217,23 @@ function DownloadSheet(p: { d: Download; onClose: () => void }): JSX.Element {
 
 /** Under Play on a film's page. */
 export function FilmDownload(p: { title: TitleEntity }): JSX.Element | null {
-  const c = useContainer()
   const [open, setOpen] = useState(false)
-  const [asked, setAsked] = useState(false)
+  const keep = useKeep(p.title, null)
   const { held } = useFlow(downloads.list)
   const d = useDownloads().find((it) => it.info.titleKey === p.title.key)
-  useEffect(() => setAsked(false), [d === undefined])
   if (!downloads.available || p.title.kind !== KIND_MOVIE) return null
-  const label = d === undefined ? t(asked ? 'download_waiting' : 'download') : d.state === 'done' ? t('downloaded') : status(d, held)
+  const label = d === undefined ? t('download') : d.state === 'done' ? t('downloaded') : status(d, held)
   return (
     <>
       <button
         className={css.film}
         data-testid="download-film"
-        onClick={() => {
-          if (d !== undefined) return setOpen(true)
-          if (asked) return
-          setAsked(true)
-          void orNull(() => keepFilm(c, p.title))
-        }}
+        onClick={() => (d !== undefined ? setOpen(true) : keep.ask())}
       >
         <Sign d={d} size={22} />
         <span>{label}</span>
       </button>
+      {keep.sheet}
       {open && d !== undefined ? <DownloadSheet d={d} onClose={() => setOpen(false)} /> : null}
     </>
   )
@@ -167,15 +241,16 @@ export function FilmDownload(p: { title: TitleEntity }): JSX.Element | null {
 
 /** At the end of an episode's line. */
 export function EpisodeDownload(p: { title: TitleEntity; e: EpisodeEntity }): JSX.Element | null {
-  const c = useContainer()
   const [open, setOpen] = useState(false)
+  const keep = useKeep(p.title, [p.e])
   const d = useDownloads().find((it) => it.info.episodeId === p.e.id)
   if (!downloads.available) return null
   return (
     <>
-      <button className={css.episode} aria-label={t(d === undefined ? 'download' : d.state === 'done' ? 'downloaded' : 'download_waiting') + ' · ' + p.e.number} onClick={() => (d !== undefined ? setOpen(true) : void orNull(() => keepEpisodes(c, p.title, [p.e])))}>
+      <button className={css.episode} aria-label={t(d === undefined ? 'download' : d.state === 'done' ? 'downloaded' : 'download_waiting') + ' · ' + p.e.number} onClick={() => (d !== undefined ? setOpen(true) : keep.ask())}>
         <Sign d={d} />
       </button>
+      {keep.sheet}
       {open && d !== undefined ? <DownloadSheet d={d} onClose={() => setOpen(false)} /> : null}
     </>
   )
@@ -183,24 +258,19 @@ export function EpisodeDownload(p: { title: TitleEntity; e: EpisodeEntity }): JS
 
 /** Above a season's episodes: all of them that are not here yet. */
 export function SeasonDownload(p: { title: TitleEntity; episodes: readonly EpisodeEntity[] }): JSX.Element | null {
-  const c = useContainer()
-  const [busy, setBusy] = useState(false)
   const have = new Set(useDownloads().map((d) => d.info.episodeId))
   const missing = p.episodes.filter((e) => !have.has(e.id))
+  const keep = useKeep(p.title, missing)
   if (!downloads.available || missing.length < 2) return null
   return (
-    <button
-      className={css.season}
-      disabled={busy}
-      onClick={() => {
-        setBusy(true)
-        void orNull(() => keepEpisodes(c, p.title, missing)).then(() => setBusy(false))
-      }}
-    >
-      <PhoneIcon name="download" size={20} />
-      <span>{t('download_season')}</span>
-      <span className={css.seasonCount}>{plural('n_episodes', missing.length)}</span>
-    </button>
+    <>
+      <button className={css.season} onClick={keep.ask}>
+        <PhoneIcon name="download" size={20} />
+        <span>{t('download_season')}</span>
+        <span className={css.seasonCount}>{plural('n_episodes', missing.length)}</span>
+      </button>
+      {keep.sheet}
+    </>
   )
 }
 
@@ -276,7 +346,7 @@ function DownloadedList(): JSX.Element {
           </span>
           <span className={css.itemText}>
             <span className={css.itemName}>{episode ? i.number + '. ' + i.line : i.name}</span>
-            <span className={css.itemLine}>{[episode ? null : i.line, duration(i.durationSecs), status(d, held)].filter((x) => !!x).join(' · ')}</span>
+            <span className={css.itemLine}>{[episode ? null : i.line, duration(i.durationSecs), i.quality, status(d, held)].filter((x) => !!x).join(' · ')}</span>
           </span>
         </button>
         <button className={css.episode} onClick={() => setSheet(d.key)} aria-label={t('download_delete')}>

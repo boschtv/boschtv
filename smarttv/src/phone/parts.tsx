@@ -11,6 +11,7 @@ import { t } from '../ui/Texts'
 import { haptic } from '../platform/phone'
 import { dragArea } from './gestures'
 import { useNav } from './nav'
+import { titleMenu } from './heldTitle'
 import css from './parts.module.css'
 
 /**
@@ -45,6 +46,7 @@ const PHONE_ICONS = {
   downloaded: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
   warning: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
   offline: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
+  more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
 } as const
 
@@ -71,6 +73,11 @@ export function firstPicture(...urls: ReadonlyArray<string | null | undefined>):
   return null
 }
 
+/** One that is not here yet fades in when it is; one that is, is there at once. */
+const fadesIn = (img: HTMLImageElement | null) => {
+  if (img !== null && !img.complete) img.setAttribute('data-loads', '')
+}
+
 /** A picture that loads when it comes near the screen, and leaves its place empty when it does not load. */
 export function Picture(p: { src: string | null | undefined; className?: string; alt?: string }): JSX.Element | null {
   if (!p.src) return null
@@ -82,6 +89,8 @@ export function Picture(p: { src: string | null | undefined; className?: string;
       loading="lazy"
       decoding="async"
       draggable={false}
+      ref={fadesIn}
+      onLoad={(e) => (e.target as HTMLImageElement).removeAttribute('data-loads')}
       onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')}
     />
   )
@@ -103,17 +112,19 @@ function usePoster(card: Card): string | null {
   return firstPicture(card.poster, found)
 }
 
-/** A film's or series' poster; a tap opens its page. [width]: a CSS length, the row's poster width by default. */
+/** A film's or series' poster; a tap opens its page, holding it its menu. [width]: a CSS length, the row's poster width by default. */
 export const Poster = memo(function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
   const nav = useNav()
   const poster = usePoster(p.card)
+  const hold = useHold(() => titleMenu.open(p.card))
   return (
     <button
       className={css.poster}
       style={p.width ? { width: p.width } : undefined}
       data-key={p.card.key}
       aria-label={p.card.title}
-      onClick={p.onTap ?? (() => nav.openTitle(p.card.key))}
+      {...hold}
+      onClick={p.onTap ?? ((e) => nav.openTitle(p.card.key, e.currentTarget))}
     >
       {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
       {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} className={css.posterProgress} /> : null}
@@ -121,20 +132,32 @@ export const Poster = memo(function Poster(p: { card: Card; width?: string; onTa
   )
 })
 
-/** A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is. */
-export function WideTile(p: { card: Card; onTap: () => void }): JSX.Element {
+/**
+ * A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is.
+ * Holding it opens its menu; [row] 'continue' shows that there is one.
+ */
+export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; row?: string }): JSX.Element {
   const card = p.card
+  const menu = () => titleMenu.open(card, p.row)
+  const hold = useHold(menu)
   const image = firstPicture(card.wideImage, card.backdrop, card.poster)
   return (
-    <button className={css.wide} data-key={card.key} onClick={p.onTap}>
-      <div className={css.wideImage}>
-        <Picture src={image} />
-        {card.soon ? <span className={css.wideSoon}>{soonWord(card.soon, today())}</span> : null}
-        {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
-      </div>
-      <span className={css.wideTitle}>{card.title}</span>
-      {card.label ? <span className={css.wideLabel}>{card.label}</span> : null}
-    </button>
+    <div className={css.wideBox} data-tile={card.key}>
+      <button className={css.wide + (p.row ? ' ' + css.wideMenu : '')} data-key={card.key} {...hold} onClick={(e) => p.onTap(e.currentTarget)}>
+        <div className={css.wideImage}>
+          <Picture src={image} />
+          {card.soon ? <span className={css.wideSoon}>{soonWord(card.soon, today())}</span> : null}
+          {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
+        </div>
+        <span className={css.wideTitle}>{card.title}</span>
+        {card.label ? <span className={css.wideLabel}>{card.label}</span> : null}
+      </button>
+      {p.row ? (
+        <button className={css.wideMore} onClick={menu} aria-label={t('more_info') + ' · ' + card.title} data-testid="tile-more">
+          <PhoneIcon name="more" size={20} />
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -322,8 +345,12 @@ export function IconButton(p: { icon: SymName; label: string; on?: boolean; onTa
   return (
     <button
       className={css.iconButton}
-      onClick={() => {
-        if (p.on !== undefined) haptic('tick')
+      onClick={(e) => {
+        if (p.on !== undefined) {
+          haptic('tick')
+          // Its sign jumps, only when tapped: not when the page opens with it on.
+          e.currentTarget.setAttribute('data-tapped', '')
+        }
         p.onTap()
       }}
       aria-pressed={p.on}

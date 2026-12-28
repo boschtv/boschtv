@@ -283,8 +283,10 @@ export const HomeRowView = memo(function HomeRowView(p: { row: HomeRow }): JSX.E
           <WideTile
             key={card.key}
             card={card}
-            onTap={() => {
-              nav.openTitle(card.key)
+            row={resume ? row.id : undefined}
+            onTap={(tile) => {
+              // The film comes up over it at once: then the page has no time to grow.
+              nav.openTitle(card.key, resume ? undefined : tile)
               // Continue watching plays on at once, over the title's page, as on the TV.
               if (resume) Playback.title(card.key)
             }}
