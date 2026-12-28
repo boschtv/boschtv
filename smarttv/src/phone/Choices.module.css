@@ -2,12 +2,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 14px 4px;
+  padding: 12px var(--choices-edge, 14px) 4px;
 }
 
 /* What belongs to the chip that was tapped, or what can be added. */
 .under {
-  margin: 8px 14px 4px;
+  margin: 8px var(--choices-edge, 14px) 4px;
   padding: 10px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.06);

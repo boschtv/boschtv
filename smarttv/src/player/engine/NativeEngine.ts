@@ -87,6 +87,9 @@ export interface NativeOptions {
 const STALL_MS = 1200
 const SEEK_GUARD_MS = 10_000
 
+/** Told (with a duration in ms) when the film's box has its new place and the page moves it there from the old one. */
+export const FILM_MOVES = 'film-moves'
+
 let ids = 0
 
 /** How many players a page element is over: it is see-through while there is one. */
@@ -149,6 +152,9 @@ export class NativeEngine implements Engine {
   private host: HTMLElement | null = null
   private follow = 0
   private placed = ''
+  /** Until then the film is on its way, and the page's own movement is not followed. */
+  private movesUntil = 0
+  private readonly moves = (e: Event) => this.relayout((e as CustomEvent<number>).detail)
   private mode: PictureMode = 'fit'
   private item: MediaItem | null = null
   private opened = false
@@ -160,6 +166,8 @@ export class NativeEngine implements Engine {
   private videoOn = true
   /** The subtitles chosen; null: off. VLC would turn some on by itself. */
   private textOn: string | null = null
+  /** What VLC told of the tracks and is not read yet. */
+  private pendingTracks: readonly NativeTrack[] | null = null
   private audioOn: string | null = null
   private last: NativeTick | null = null
   private lastTime = 0
@@ -195,6 +203,7 @@ export class NativeEngine implements Engine {
     if (this.host === host) return
     if (this.host) lookThrough(this.host, -1)
     cancelAnimationFrame(this.follow)
+    window.removeEventListener(FILM_MOVES, this.moves)
     this.host = host
     if (!host) {
       this.placed = ''
@@ -202,6 +211,7 @@ export class NativeEngine implements Engine {
       return
     }
     lookThrough(host, 1)
+    window.addEventListener(FILM_MOVES, this.moves)
     // The box moves with a finger, an animation or a turned phone, without anybody saying so.
     const step = () => {
       this.relayout()
@@ -210,9 +220,10 @@ export class NativeEngine implements Engine {
     step()
   }
 
-  relayout(): void {
+  /** [ms]: how long the film takes to get there; 0: at once. */
+  relayout(ms = 0): void {
     const host = this.host
-    if (!host) return
+    if (!host || (ms === 0 && performance.now() < this.movesUntil)) return
     const r = host.getBoundingClientRect()
     // Full screen on a phone held upright is a quarter turn (phone.css).
     const turn = host.closest('.phone-player-turned') !== null ? 90 : 0
@@ -226,7 +237,8 @@ export class NativeEngine implements Engine {
     const key = JSON.stringify(at)
     if (key === this.placed) return
     this.placed = key
-    this.call('place', at)
+    if (ms > 0) this.movesUntil = performance.now() + ms
+    this.call('place', ms > 0 ? { ...at, ms } : at)
   }
 
   setPictureSize(mode: PictureMode): void {
@@ -245,6 +257,7 @@ export class NativeEngine implements Engine {
     this.item = item
     this.audioOn = null
     this.textOn = null
+    this.pendingTracks = null
     this.lastTime = item.live ? 0 : (item.startPositionMs ?? 0)
   }
 
@@ -422,6 +435,8 @@ export class NativeEngine implements Engine {
     const before = this.last
     const now = this.now()
     const running = t.time > 0 || t.shown > 0
+    // They come once, when they change: also before the first picture.
+    if (t.tracks) this.pendingTracks = t.tracks
     if (!running) {
       // VLC keeps trying without a word: after this long it counts as no answer.
       if (now - this.openedAt > (this.item?.live ? 20_000 : 30_000)) this.fail({ kind: 'timeout', message: 'VLC did not start' })
@@ -429,7 +444,8 @@ export class NativeEngine implements Engine {
     }
     this.last = t
     if (before === null) this.started()
-    if (t.tracks) this.readTracks(t.tracks)
+    if (this.pendingTracks !== null) this.readTracks(this.pendingTracks)
+    this.pendingTracks = null
     if (t.length > 0) this.f.duration.value = this.duration
     const moved = before === null || t.time !== before.time || t.shown !== before.shown
     if (this.seekTarget !== null) {

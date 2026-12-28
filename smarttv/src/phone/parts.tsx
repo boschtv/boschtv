@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { soonWord, today } from '../data/EpisodeDates'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
 import { useFlow, useLatest } from '../kit/hooks'
@@ -121,6 +122,7 @@ export function WideTile(p: { card: Card; onTap: () => void }): JSX.Element {
     <button className={css.wide} data-key={card.key} onClick={p.onTap}>
       <div className={css.wideImage}>
         <Picture src={image} />
+        {card.soon ? <span className={css.wideSoon}>{soonWord(card.soon, today())}</span> : null}
         {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
       </div>
       <span className={css.wideTitle}>{card.title}</span>
@@ -202,14 +204,11 @@ function EndSensor(p: { onEnd: () => void }): JSX.Element {
   return <div className={css.endSensor} ref={el} />
 }
 
-/**
- * The top of a page that opens over the tabs: back, and its title. [over]: drawn over the page's picture,
- * transparent until the page scrolls.
- */
-export function PageBar(p: { title?: string; over?: boolean; right?: ReactNode }): JSX.Element {
+/** The top of a page that opens over the tabs: back, and its title. [clear]: over the page's own picture, nothing behind it yet. */
+export function PageBar(p: { title?: string; clear?: boolean; right?: ReactNode }): JSX.Element {
   const nav = useNav()
   return (
-    <header className={css.pageBar + (p.over ? ' ' + css.pageBarOver : '')}>
+    <header className={css.pageBar + (p.clear ? ' ' + css.pageBarClear : '')}>
       <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
         <PhoneIcon name="back" />
       </button>
@@ -220,16 +219,16 @@ export function PageBar(p: { title?: string; over?: boolean; right?: ReactNode }
 }
 
 /**
- * The top of a page that starts with a picture (a title, a programme): the back arrow over the picture; as the
- * page scrolls, the picture slides up until a slim strip of it is left under the arrow, with the name (its logo
- * when there is one), and that
- * strip stays while the rest scrolls under it. [picture]: null leaves the picture out (a film playing there
- * takes its place, and closing it brings the picture back).
+ * The top of a page that starts with a picture (a title, a programme), up to the phone's own edge, the way out
+ * over it. The page goes over the picture, which moves slower, fades and is gone; then the bar takes over the
+ * name (its logo when there is one). [tint]: the picture whose colours lie behind the page. [picture]: null
+ * leaves it out: its film plays small at the top, with a way out of its own.
  */
-export function PictureTop(p: { title: string; logo?: string | null; picture: ReactNode | null; testId?: string }): JSX.Element {
+export function PictureTop(p: { title: string; logo?: string | null; picture: ReactNode | null; tint?: string | null; testId?: string }): JSX.Element {
   const nav = useNav()
   const bar = useRef<HTMLElement | null>(null)
   const pic = useRef<HTMLDivElement | null>(null)
+  const moves = useRef<HTMLDivElement | null>(null)
   const [solid, setSolid] = useState(false)
   const shown = p.picture != null
   useEffect(() => {
@@ -238,7 +237,14 @@ export function PictureTop(p: { title: string; logo?: string | null; picture: Re
     const check = () => {
       const h = pic.current?.offsetHeight ?? 0
       const b = bar.current?.offsetHeight ?? 0
-      setSolid(!shown || scroller.scrollTop > h - b - 2)
+      const at = scroller.scrollTop
+      // The name lies over the lower part of the picture: the bar takes it over as it goes under.
+      setSolid(!shown || at > h - b - 24)
+      const el = moves.current
+      if (el === null || h === 0 || at > h * 1.2) return
+      // Pulled down past the top, it grows with the finger.
+      el.style.transform = at < 0 ? `translateY(${at}px) scale(${1 - at / h})` : `translateY(${at * 0.35}px)`
+      el.style.opacity = String(Math.max(0, Math.min(1, 1.15 - at / (h * 0.75))))
     }
     check()
     scroller.addEventListener('scroll', check, { passive: true })
@@ -257,7 +263,8 @@ export function PictureTop(p: { title: string; logo?: string | null; picture: Re
         </h1>
       </header>
       <div ref={pic} className={css.pictureTop} data-testid={p.testId}>
-        {p.picture}
+        {p.tint ? <img className={css.pictureTint} src={p.tint} alt="" aria-hidden /> : null}
+        <div ref={moves} className={css.pictureMoves}>{p.picture}</div>
       </div>
     </>
   )
@@ -325,8 +332,17 @@ export function Loading(): JSX.Element {
 }
 
 /** A quiet line in the middle of an empty page ("Nothing found for …"). */
-export function Empty(p: { text: string }): JSX.Element {
-  return <p className={css.empty}>{p.text}</p>
+export function Empty(p: { text: string; icon?: SymName }): JSX.Element {
+  return (
+    <>
+      {p.icon ? (
+        <span className={css.emptyIcon}>
+          <Icon sym={p.icon} size={44} />
+        </span>
+      ) : null}
+      <p className={css.empty}>{p.text}</p>
+    </>
+  )
 }
 
 /** The round ✕ before the chips while one is chosen: back to everything (as Netflix's phone app). */

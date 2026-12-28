@@ -15,15 +15,18 @@ import css from './PlayerPanels.module.css'
 
 /*
  * The player's choices on a phone, one subject at a time, as the big video services' phone apps have them.
- * Full screen each is a large panel over the film (subtitles and audio side by side); held upright, where the
+ * Full screen each is a card beside the film (PanelFrame); held upright, where the
  * film is small, a sheet from the bottom. The lines are the TV's side panel's (TrackOption), made for a finger.
  */
 
 /** A subject of the player's choices. 'menu': the list of subjects (only small, where there is no row of buttons). */
 export type VodPanel = 'menu' | 'tracks' | 'speed' | 'versions' | 'episodes'
 
-/** Big: a panel over the whole film, its title at the top and a cross; a tap beside its content closes it. Small: a sheet. */
-export function PanelFrame(p: { big: boolean; title: string; onClose: () => void; testId?: string; children: ReactNode }): JSX.Element {
+/**
+ * Big: a card on the right with the film still in sight beside it; [wide], for what needs the room (the guide,
+ * the episodes, a match), a panel over the whole film. A tap beside it closes it. Small: a sheet.
+ */
+export function PanelFrame(p: { big: boolean; title: string; wide?: boolean; onClose: () => void; testId?: string; children: ReactNode }): JSX.Element {
   if (!p.big) {
     return (
       <SheetView title={p.title} onClose={p.onClose} testId={p.testId}>
@@ -31,23 +34,43 @@ export function PanelFrame(p: { big: boolean; title: string; onClose: () => void
       </SheetView>
     )
   }
-  return (
-    <div
-      className={css.panel}
-      data-panel-open
-      data-testid={p.testId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) p.onClose()
-      }}
-    >
+  const beside = (e: { target: EventTarget; currentTarget: EventTarget }) => {
+    if (e.target === e.currentTarget) p.onClose()
+  }
+  const inside = (
+    <>
       <header className={css.head}>
         <h2 className={css.title}>{p.title}</h2>
         <button className={css.close} onClick={p.onClose} aria-label={t('back')} data-testid="panel-close">
-          <PhoneIcon name="close" size={30} />
+          <PhoneIcon name="close" size={22} />
         </button>
       </header>
       <div className={css.body}>{p.children}</div>
+    </>
+  )
+  return (
+    <div className={p.wide ? css.panel : css.side} data-panel-open data-testid={p.testId} onClick={beside}>
+      {p.wide ? inside : <div className={css.card}>{inside}</div>}
     </div>
+  )
+}
+
+/** Big: subtitles or the sound, one at a time, behind two tabs at the top of the card. */
+export function TrackTabs(p: { subtitles: ReactNode; sound: ReactNode }): JSX.Element {
+  const [sound, setSound] = useState(false)
+  const tab = (label: string, on: boolean, to: boolean, testId: string) => (
+    <button className={css.tab + (on ? ' ' + css.tabOn : '')} role="tab" aria-selected={on} onClick={() => setSound(to)} data-testid={testId}>
+      {label}
+    </button>
+  )
+  return (
+    <>
+      <div className={css.tabs} role="tablist">
+        {tab(t('subtitles'), !sound, false, 'tab-subtitles')}
+        {tab(t('audio'), sound, true, 'tab-audio')}
+      </div>
+      {sound ? p.sound : p.subtitles}
+    </>
   )
 }
 
@@ -56,11 +79,11 @@ export function Line(p: { big: boolean; label: string; detail?: string | null; o
   if (!p.big) return <SheetLine label={p.label} detail={p.detail} on={p.on} onTap={p.onTap} testId={p.testId} />
   return (
     <button className={css.line + (p.on ? ' ' + css.lineOn : '')} onClick={p.onTap} aria-pressed={p.on ?? undefined} data-testid={p.testId}>
-      <span className={css.lineCheck}>{p.on ? <CheckMark /> : null}</span>
       <span className={css.lineText}>
         <span className={css.lineLabel}>{p.label}</span>
         {p.detail ? <span className={css.lineDetail}>{p.detail}</span> : null}
       </span>
+      {p.on ? <span className={css.lineCheck}><CheckMark /></span> : null}
       {p.on === null ? <PhoneIcon name="chevron" size={22} /> : null}
     </button>
   )
@@ -96,10 +119,10 @@ export function VodMenu(p: { activity: PlayerActivity; show: (panel: VodPanel) =
 }
 
 /**
- * Subtitles and audio. Big: two columns side by side, subtitles left and the sound right, and a choice keeps
- * the panel open (the other column may be next). Small: one list, and a choice closes it.
+ * Subtitles and audio. Big: a tab each, and a choice keeps the panel open (the other may be next). Small: one list, and a choice closes it.
  */
 export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose: () => void }): JSX.Element {
+  const c = useContainer()
   const { ui } = p.activity
   const big = p.big
   const text = useFlow(ui.text)
@@ -132,7 +155,10 @@ export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose
   }
   const subtitles = (
     <>
-      <Section big={big} title={t('subtitles')} />
+      {big ? null : <Section big={big} title={t('subtitles')} />}
+      {text.length === 0 ? <Line big={big} label={t('off')} on={otherSubs.length === 0} onTap={p.onClose} testId="option-subtitles" /> : null}
+      {/* The file has none, and this build cannot look for them: say so. */}
+      {text.length === 0 && !c.onlineSubs.available ? <p className={css.note}>{t('os_not_in_build')}</p> : null}
       {lines(text, allText, () => setAllText(true), 'option-subtitles')}
       {useRegular !== null ? <Line big={big} label={useRegular.label} on={false} onTap={pick(useRegular)} /> : null}
       {otherSubs.length > 0 ? (
@@ -174,17 +200,14 @@ export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose
   )
   const sound = audio.length > 0 ? (
     <>
-      <Section big={big} title={t('audio')} />
+      {big ? null : <Section big={big} title={t('audio')} />}
       {lines(audio, allAudio, () => setAllAudio(true), 'option-audio')}
     </>
   ) : null
   return (
     <PanelFrame big={big} title={t('subs_audio')} onClose={p.onClose} testId="phone-tracks">
       {big ? (
-        <div className={css.columns}>
-          <div className={css.column}>{subtitles}</div>
-          <div className={css.column}>{sound}</div>
-        </div>
+        <TrackTabs subtitles={subtitles} sound={sound} />
       ) : (
         <>
           {subtitles}
@@ -204,7 +227,7 @@ function speedName(s: number): string {
   return s === 1 ? t('speed_normal') : Playback.speedLabel(s)
 }
 
-/** How fast it plays. Big: the speeds side by side as large buttons; small: a list. */
+/** How fast it plays. */
 export function SpeedPanel(p: { activity: PlayerActivity; big: boolean; onClose: () => void }): JSX.Element {
   const speed = useFlow(p.activity.ui.speed)
   const speeds = useSpeeds(p.activity)
@@ -214,17 +237,9 @@ export function SpeedPanel(p: { activity: PlayerActivity; big: boolean; onClose:
   }
   return (
     <PanelFrame big={p.big} title={t('speed')} onClose={p.onClose} testId="phone-speed">
-      {p.big ? (
-        <div className={css.speeds}>
-          {speeds.map((s) => (
-            <button key={s} className={css.speed + (s === speed ? ' ' + css.speedOn : '')} onClick={choose(s)} aria-pressed={s === speed}>
-              {speedName(s)}
-            </button>
-          ))}
-        </div>
-      ) : (
-        speeds.map((s) => <SheetLine key={s} label={speedName(s)} on={s === speed} onTap={choose(s)} />)
-      )}
+      {speeds.map((s) => (
+        <Line key={s} big={p.big} label={speedName(s)} on={s === speed} onTap={choose(s)} testId="option-speed" />
+      ))}
     </PanelFrame>
   )
 }
@@ -282,7 +297,7 @@ export function EpisodesPanel(p: { activity: PlayerActivity; big: boolean; onClo
   }, [episodes, seasons, season])
   const fresh = useMemo(() => newEpisodes(episodes ?? []), [episodes])
   return (
-    <PanelFrame big={p.big} title={t('episodes')} onClose={p.onClose} testId="phone-episodes">
+    <PanelFrame big={p.big} title={t('episodes')} wide onClose={p.onClose} testId="phone-episodes">
       {episodes === null ? (
         <Loading />
       ) : (

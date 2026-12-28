@@ -19,6 +19,8 @@ export function LanguageChoices(p: { content: ContentPrefs; counts?: Map<Languag
       choices={rest(Language.choices, p.counts, content.languages, languageTitle)}
       id={(it) => it.name}
       name={languageTitle}
+      count={(it) => p.counts?.get(it)}
+      more={t('other_languages')}
       onChange={(languages) => p.onChange(content.copy({ languages }))}
     />
   )
@@ -34,6 +36,8 @@ export function CountryChoices(p: { content: ContentPrefs; counts?: Map<Country,
       choices={rest(Country.entries, p.counts, chosen, countryTitle).map((it) => new TvCountry(it))}
       id={(it) => it.country.code}
       name={(it) => countryTitle(it.country) + (it.sportOnly ? ' · ' + t('sport_only') : '')}
+      count={(it) => p.counts?.get(it.country)}
+      more={t('more_countries')}
       onChange={(tv) => p.onChange(content.copy({ tv }))}
       option={{ label: t('sport_only'), on: (it) => it.sportOnly, change: (it) => new TvCountry(it.country, !it.sportOnly) }}
     />
@@ -54,12 +58,19 @@ function Ordered<T>(p: {
   choices: readonly T[]
   id: (it: T) => string
   name: (it: T) => string
+  /** How much the provider has of it, when known: behind its name, and what it has none of behind [more]. */
+  count: (it: T) => number | undefined
+  more: string
   onChange: (list: T[]) => void
   option?: { label: string; on: (it: T) => boolean; change: (it: T) => T }
 }): JSX.Element {
   const { chosen, id, name, onChange, option } = p
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [all, setAll] = useState(false)
+  const own = p.choices.filter((it) => p.count(it) !== undefined)
+  const shown = all || own.length === 0 ? p.choices : own
+  const counted = (it: T) => name(it) + (p.count(it) === undefined ? '' : ' · ' + p.count(it))
   const i = chosen.findIndex((it) => id(it) === open)
   const picked = i >= 0 ? (chosen[i] as T) : null
   const without = chosen.filter((_, n) => n !== i)
@@ -70,7 +81,7 @@ function Ordered<T>(p: {
         {chosen.map((it, n) => (
           <Chip
             key={id(it)}
-            label={n + 1 + '  ' + name(it)}
+            label={n + 1 + '  ' + counted(it)}
             on={open === id(it)}
             onTap={() => {
               setAdding(false)
@@ -106,16 +117,17 @@ function Ordered<T>(p: {
       ) : null}
       {adding ? (
         <div className={css.chips + ' ' + css.under}>
-          {p.choices.map((it) => (
+          {shown.map((it) => (
             <Chip
               key={id(it)}
-              label={name(it)}
+              label={counted(it)}
               onTap={() => {
                 setAdding(false)
                 onChange([...chosen, it])
               }}
             />
           ))}
+          {shown.length < p.choices.length ? <Chip label={p.more} onTap={() => setAll(true)} /> : null}
         </div>
       ) : null}
     </div>

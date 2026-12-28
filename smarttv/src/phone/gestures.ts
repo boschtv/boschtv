@@ -26,6 +26,12 @@ interface Drag {
   readonly done: () => void
 }
 
+/** A second tap at the left or right side of the player: back (false) or on (true). */
+export const SKIPPED = 'phone-skipped'
+
+/** Two fingers moved apart (true) or together (false) on the player that fills the screen. */
+export const PINCHED = 'phone-pinched'
+
 /** Starts listening; returns what stops it. */
 export function phoneGestures(): () => void {
   let drags: Drag[] = []
@@ -37,9 +43,16 @@ export function phoneGestures(): () => void {
   let lastAt = 0
   let speed = 0
 
+  // Two fingers on the player: apart fills the screen, together shows the whole film again.
+  let pinch = 0
+  const apart = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY)
+
   const start = (e: TouchEvent) => {
+    if (on !== null) stop(false)
     drags = []
     on = null
+    const big = e.target instanceof Element && e.target.closest('.phone-player-big') !== null && e.target.closest('[data-panel-open]') === null
+    pinch = e.touches.length === 2 && big ? apart(e) : 0
     if (e.touches.length !== 1 || !(e.target instanceof Element)) return
     x = e.touches[0]!.clientX
     y = e.touches[0]!.clientY
@@ -48,6 +61,15 @@ export function phoneGestures(): () => void {
     drags = dragsFrom(e.target, x)
   }
   const move = (e: TouchEvent) => {
+    if (pinch > 0 && e.touches.length === 2) {
+      if (e.cancelable) e.preventDefault()
+      const by = apart(e) / pinch
+      if (by > 1.15 || by < 0.87) {
+        pinch = 0
+        window.dispatchEvent(new CustomEvent<boolean>(PINCHED, { detail: by > 1 }))
+      }
+      return
+    }
     if (drags.length === 0) return
     if (e.touches.length !== 1) return stop(false)
     const dx = e.touches[0]!.clientX - x
@@ -89,15 +111,45 @@ export function phoneGestures(): () => void {
     el.style.transition = `transform ${SETTLE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`
     el.style.transform = drag.place(go ? drag.out : 0)
     setTimeout(() => {
+      // Slid out by the finger: the page does not slide out once more (Shell).
+      if (go && el.dataset.page !== undefined) el.setAttribute('data-out', '')
       if (go) drag.done()
       // What closed is gone by now; what stays (the player, or a page that did not close) stands right again.
       setTimeout(() => {
         el.style.transition = ''
         el.style.transform = ''
+        if (el.dataset.page !== undefined) el.removeAttribute('data-out')
       }, go ? 60 : 0)
     }, SETTLE_MS)
   }
+  // Tapped twice (or more) at a side of the player: back or on, a little further with every tap.
+  let tapped: { at: number; on: boolean; skips: boolean } | null = null
+  const tap = (e: TouchEvent) => {
+    const t = e.changedTouches[0]
+    const target = e.target instanceof Element ? e.target : null
+    const player = target?.closest('.phone-player')
+    if (!t || !player || !target || e.touches.length > 0 || Math.hypot(t.clientX - x, t.clientY - y) > SLOP || target.closest('button, input, [data-panel-open]')) {
+      tapped = null
+      return
+    }
+    const small = player.classList.contains('phone-player-small')
+    // Drawn a quarter turn, the film's left is the top of the phone.
+    const place = player.classList.contains('phone-player-turned') ? t.clientY / window.innerHeight : t.clientX / window.innerWidth
+    if (place > 0.38 && place < 0.62) {
+      tapped = null
+      return
+    }
+    const forward = place > 0.5
+    const again = tapped !== null && tapped.on === forward && e.timeStamp - tapped.at < (tapped.skips ? 700 : 300)
+    tapped = { at: e.timeStamp, on: forward, skips: again }
+    if (!again) return
+    // Not also a tap that shows or hides the controls.
+    if (e.cancelable) e.preventDefault()
+    window.dispatchEvent(new CustomEvent<{ forward: boolean; small: boolean }>(SKIPPED, { detail: { forward, small } }))
+  }
   const end = (e: TouchEvent) => {
+    if (on === null) tap(e)
+    else tapped = null
     // Held still before letting go is no flick.
     if (e.timeStamp - lastAt > 80) speed = 0
     stop(true)
@@ -105,7 +157,7 @@ export function phoneGestures(): () => void {
   const cancel = () => stop(false)
   document.addEventListener('touchstart', start, { passive: true })
   document.addEventListener('touchmove', move, { passive: false })
-  document.addEventListener('touchend', end)
+  document.addEventListener('touchend', end, { passive: false })
   document.addEventListener('touchcancel', cancel)
   return () => {
     document.removeEventListener('touchstart', start)

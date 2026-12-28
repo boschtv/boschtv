@@ -52,10 +52,10 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
     <Scroller>
       <PictureTop
         title={a.title}
+        tint={g.art?.backdrop ?? g.picture}
         picture={
           <>
             {g.art?.backdrop ? <img className={css.fill} src={g.art.backdrop} alt="" /> : <GuidePicture url={g.picture} wide width={1280} />}
-            <div className={css.fade} />
           </>
         }
       />

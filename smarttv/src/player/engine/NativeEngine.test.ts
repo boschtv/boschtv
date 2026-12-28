@@ -86,6 +86,16 @@ describe('NativeEngine', () => {
     expect(t.engine.currentPosition).toBe(298_000)
   })
 
+  it('the tracks VLC tells before the first picture are not lost', () => {
+    const t = make()
+    t.engine.setMediaItem(FILM)
+    t.engine.prepare()
+    t.engine.play()
+    t.tick({ tracks: [{ type: 'audio', id: 1, on: true }, { type: 'text', id: 2, on: false, language: 'dut' }] })
+    t.tick({ time: 200, shown: 3 })
+    expect(t.engine.tracks.value.text.map((x) => x.language)).toEqual(['dut'])
+  })
+
   it('subtitles VLC turns on by itself go off; a chosen one stays', () => {
     const t = make()
     const text = (on: number) => [3, 4].map((id) => ({ type: 'text' as const, id, on: id === on, language: 'nld' }))

@@ -180,7 +180,8 @@ button.row:active {
   color: var(--ink-accent-soft);
 }
 
-/* A row's icon: white on a small tile in a colour of its own, as in a phone's own settings. */
+/* A row's icon, in the app's own colours: the TV's chosen button (Components.module.css) with its light blue.
+   Red only for what takes something away. */
 .tile {
   flex: 0 0 auto;
   width: 30px;
@@ -188,6 +189,12 @@ button.row:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  color: #fff;
+  border-radius: 9px;
+  background: #1f1e5a;
+  color: var(--ink-accent-soft);
+}
+
+.tileDanger {
+  background: rgba(229, 72, 77, 0.16);
+  color: #ff8589;
 }

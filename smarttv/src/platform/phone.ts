@@ -73,6 +73,7 @@ const create = (): Platform => ({
   async init() {
     // A page that loads again: the players of the one before it are still there.
     await native()?.nativePromise(PLUGIN, 'reset').catch(() => {})
+    void native()?.nativePromise(PLUGIN, 'fullScreen', { on: false }).catch(() => {})
   },
 
   url(url) {
@@ -108,7 +109,10 @@ const create = (): Platform => ({
   holdSideways(on) {
     // In the app shell the page fills the screen already. Asking for more moves the web view to a window of
     // WebKit's own, and iOS ends the app over it (UIViewControllerHierarchyInconsistency): never ask there.
-    if (inShell()) return
+    if (inShell()) {
+      void native()?.nativePromise(PLUGIN, 'fullScreen', { on }).catch(() => {})
+      return
+    }
     // A page may only lock the screen's turn while it fills the screen (Android's Chrome, as YouTube's site
     // does). An iPhone's browser can do neither: there the phone is turned by hand.
     const doc = document.documentElement

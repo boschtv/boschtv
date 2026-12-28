@@ -50,6 +50,7 @@ export function SettingsPage(): JSX.Element {
   const source = useFlow(c.prefs.source)
   const account = useFlow(c.prefs.account)
   const sleepCheck = useFlow(c.prefs.sleepCheck)
+  const hideScores = useFlow(c.prefs.hideScores)
   const [historyNote, setHistoryNote] = useState<string | null>(null)
   const sync = useFlow(c.sync.state)
   const [ask, setAsk] = useState<Ask | null>(null)
@@ -80,10 +81,10 @@ export function SettingsPage(): JSX.Element {
       </Section>
 
       <Section title={t('what_to_see')}>
-        <Row icon={<PhoneIcon name="globe" size={20} />} tint="#2979ff" label={t('languages_title')} hint={content.languages.map(languageTitle).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'languages' })} />
-        <Row icon={<Icon sym="LiveTv" size={20} filled />} tint="#e5484d" label={t('countries_title')} hint={content.tv.map((it) => countryTitle(it.country)).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'countries' })} />
-        <Row icon={<Icon sym="Trophy" size={20} filled />} tint="#f5a524" label={t('clubs')} chevron onTap={() => nav.open({ kind: 'clubs' })} />
-        <Row icon={<Icon sym="Subtitles" size={20} filled />} tint="#8e4ec6" label={t('os_section')} chevron onTap={() => nav.open({ kind: 'settings', part: 'subtitles' })} />
+        <Row icon={<PhoneIcon name="globe" size={20} />} label={t('languages_title')} hint={content.languages.map(languageTitle).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'languages' })} />
+        <Row icon={<Icon sym="LiveTv" size={20} filled />} label={t('countries_title')} hint={content.tv.map((it) => countryTitle(it.country)).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'countries' })} />
+        <Row icon={<Icon sym="Trophy" size={20} filled />} label={t('clubs')} chevron onTap={() => nav.open({ kind: 'clubs' })} />
+        <Row icon={<Icon sym="Subtitles" size={20} filled />} label={t('os_section')} chevron onTap={() => nav.open({ kind: 'settings', part: 'subtitles' })} />
       </Section>
 
       <Section title={t('subscription')}>
@@ -97,29 +98,35 @@ export function SettingsPage(): JSX.Element {
             <Row key={sub.id} label={sub.label} value={t('active')} />
           ) : (
             <div key={sub.id} className={css.group}>
-              <Row icon={<Icon sym="SwapHoriz" size={20} filled />} tint="#2979ff" label={t('switch_to', sub.label)} chevron onTap={() => scope.launch(async () => c.switchTo(sub.id))} />
+              <Row icon={<Icon sym="SwapHoriz" size={20} filled />} label={t('switch_to', sub.label)} chevron onTap={() => scope.launch(async () => c.switchTo(sub.id))} />
               <Row
-                icon={<Icon sym="Delete" size={20} filled />} tint="#5b6080" label={t('forget') + ' ' + sub.label}
+                icon={<Icon sym="Delete" size={20} filled />} danger label={t('forget') + ' ' + sub.label}
                 muted
                 onTap={() => setAsk({ title: t('forget') + ' ' + sub.label, yes: t('forget'), run: async () => c.forget(sub.id) })}
               />
             </div>
           ),
         )}
-        <Row icon={<Icon sym="Add" size={20} filled />} tint="#30a46c" label={t('add_subscription')} chevron onTap={() => (c.adding.value = true)} />
+        <Row icon={<Icon sym="Add" size={20} filled />} label={t('add_subscription')} chevron onTap={() => (c.adding.value = true)} />
       </Section>
 
       <Section title={t('playback')}>
         <Row
-          icon={<Icon sym="Bedtime" size={20} filled />} tint="#6e56cf" label={t('still_watching_setting')}
+          icon={<Icon sym="Bedtime" size={20} filled />} label={t('still_watching_setting')}
           hint={t('still_watching_hint')}
           on={sleepCheck}
           onTap={() => scope.launch(async () => c.prefs.setSleepCheck(!sleepCheck))}
         />
+        <Row
+          icon={<Icon sym="Trophy" size={20} filled />} label={t('scores_hide')}
+          hint={t('scores_hide_hint')}
+          on={hideScores}
+          onTap={() => scope.launch(async () => c.prefs.setHideScores(!hideScores))}
+        />
       </Section>
 
       <Section title={t('catalog')}>
-        <Row icon={<Icon sym="Replay" size={20} filled />} tint="#30a46c" label={t('update_catalog')} onTap={running ? undefined : () => c.refreshIfStale(true)} />
+        <Row icon={<Icon sym="Replay" size={20} filled />} label={t('update_catalog')} onTap={running ? undefined : () => c.refreshIfStale(true)} />
         <p className={css.hint}>{status}</p>
         {running ? (
           <div className={css.progress}>
@@ -131,7 +138,7 @@ export function SettingsPage(): JSX.Element {
 
       <Section title={t('data')}>
         <Row
-          icon={<Icon sym="History" size={20} filled />} tint="#f76b15" label={t('clear_history')}
+          icon={<Icon sym="History" size={20} filled />} danger label={t('clear_history')}
           onTap={() =>
             setAsk({
               title: t('clear_history'),
@@ -144,12 +151,12 @@ export function SettingsPage(): JSX.Element {
             })
           }
         />
-        <Row icon={<PhoneIcon name="logout" size={20} />} tint="#e5484d" label={t('log_out')} onTap={() => setAsk({ title: t('log_out'), yes: t('log_out'), run: async () => c.logout() })} />
+        <Row icon={<PhoneIcon name="logout" size={20} />} danger label={t('log_out')} onTap={() => setAsk({ title: t('log_out'), yes: t('log_out'), run: async () => c.logout() })} />
         {historyNote !== null ? <p className={css.note}>{historyNote}</p> : null}
       </Section>
 
       <Section title={t('app')}>
-        <Row icon={<Icon sym="Info" size={20} filled />} tint="#5b6080" label={t('version')} value={BuildConfig.VERSION_NAME} />
+        <Row icon={<Icon sym="Info" size={20} filled />} label={t('version')} value={BuildConfig.VERSION_NAME} />
         {/* Required by TMDB's API terms. */}
         <p className={css.hint}>{t('open_source')}</p>
         <p className={css.hint}>{t('tmdb_credit')}</p>
@@ -331,11 +338,11 @@ function Section(p: { title: string; children: ReactNode }): JSX.Element {
  * One 52px row: label on the left; a value, a switch ([on] given) or a chevron on the right. A row without
  * [onTap] is only information.
  */
-function Row(p: { icon?: ReactNode; tint?: string; label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; chevron?: boolean; muted?: boolean; onTap?: () => void }): JSX.Element {
+function Row(p: { icon?: ReactNode; danger?: boolean; label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; chevron?: boolean; muted?: boolean; onTap?: () => void }): JSX.Element {
   const inner = (
     <>
       {p.icon ? (
-        <span className={css.tile} style={{ background: p.tint }}>
+        <span className={css.tile + (p.danger ? ' ' + css.tileDanger : '')}>
           {p.icon}
         </span>
       ) : null}

@@ -6,9 +6,7 @@
   top: 0;
   z-index: 4;
   padding: var(--phone-top) var(--phone-edge) 10px;
-  background: rgba(10, 10, 36, 0.94);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: linear-gradient(var(--ink-bg) 82%, rgba(10, 10, 36, 0));
 }
 
 .field {
@@ -18,7 +16,7 @@
   margin-top: 8px;
   padding: 0 4px 0 12px;
   gap: 8px;
-  border-radius: 10px;
+  border-radius: var(--phone-corner);
   background: var(--ink-surface-hi);
   color: var(--ink-muted);
 }
@@ -57,18 +55,18 @@
   color: var(--ink-soft);
 }
 
-.prompt {
-  margin: 72px var(--phone-edge) 0;
-  text-align: center;
-  font-size: 15px;
-  color: var(--ink-muted);
-}
-
 .section {
   margin: 8px var(--phone-edge) 8px;
   font-size: 16px;
   font-weight: 600;
   color: var(--ink-text);
+}
+
+.sectionGenres {
+  margin-top: 26px;
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 /* Matching channels, side by side. */

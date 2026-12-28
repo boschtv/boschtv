@@ -1,40 +1,41 @@
 /* A film's or series' page (Detail.tsx). */
 
-/* The backdrop (parts' PictureTop); its bottom melts into the page colour. */
-.fade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(rgba(10, 10, 36, 0) 45%, var(--ink-bg) 100%);
-  pointer-events: none;
-}
-
+/* Over the lower part of the picture, which fades out under it (parts' PictureTop). */
 .body {
   position: relative;
-  margin-top: 4px;
+  margin-top: calc(-1 * min(34vw, 17vh));
   padding: 0 var(--phone-edge);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
 
+/* Its film plays small at the top: that has no room for the name. */
+.bodyUnderFilm {
+  margin-top: 4px;
+}
+
 .logo {
-  max-width: 60%;
-  max-height: 84px;
+  max-width: 72%;
+  max-height: min(24vw, 110px);
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45));
   object-fit: contain;
   object-position: left bottom;
 }
 
 .name {
   margin: 0;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 800;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   line-height: 1.12;
 }
 
 .meta {
-  margin: 10px 0 14px;
+  margin: 10px 0 16px;
   font-size: 14px;
-  color: var(--ink-muted);
+  color: var(--ink-soft);
 }
 
 .play {
@@ -47,8 +48,7 @@
 .actions {
   width: 100%;
   display: flex;
-  justify-content: space-around;
-  flex-wrap: wrap;
+  justify-content: space-between;
   margin-top: 12px;
 }
 

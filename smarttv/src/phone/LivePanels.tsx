@@ -13,7 +13,7 @@ import { t } from '../ui/Texts'
 import { ChannelList, GuideGrid } from './Guide'
 import { useNav } from './nav'
 import { PageBar, Scroller, SheetLine, SheetView } from './parts'
-import { Line, PanelFrame, Section } from './PlayerPanels'
+import { Line, PanelFrame, Section, TrackTabs } from './PlayerPanels'
 import { CamerasBody, MatchBody, RaceBody, TournamentBody } from './Sport'
 import css from './LivePanels.module.css'
 
@@ -89,7 +89,7 @@ export function LiveGuidePanel(p: { activity: LiveActivity; big: boolean; onClos
     p.onClose()
   }
   return (
-    <PanelFrame big={p.big} title={t('tv_guide')} onClose={p.onClose} testId="phone-guide">
+    <PanelFrame big={p.big} title={t('tv_guide')} wide onClose={p.onClose} testId="phone-guide">
       <div className={p.big ? css.fill : css.tall}>
         <GuideGrid
           playing={current?.family ?? null}
@@ -113,7 +113,7 @@ export function LiveChannelsPanel(p: { activity: LiveActivity; big: boolean; onC
   const session = c.liveSession
   const current = useFlow(session.state.current)
   return (
-    <PanelFrame big={p.big} title={t('all_channels')} onClose={p.onClose} testId="phone-channels">
+    <PanelFrame big={p.big} title={t('all_channels')} wide onClose={p.onClose} testId="phone-channels">
       <ChannelList
         playing={current?.family ?? null}
         onChannel={(ch) => {
@@ -148,23 +148,20 @@ export function LiveTracksPanel(p: { big: boolean; onClose: () => void }): JSX.E
     ))
   const subtitles = (
     <>
-      <Section big={big} title={t('subtitles')} />
+      {big ? null : <Section big={big} title={t('subtitles')} />}
       {text.length > 0 ? lines(text, 'option-subtitles') : <Line big={big} label={t('no_subtitles')} on={false} onTap={() => {}} />}
     </>
   )
   const sound = (
     <>
-      <Section big={big} title={t('audio')} />
+      {big ? null : <Section big={big} title={t('audio')} />}
       {lines(audio, 'option-audio')}
     </>
   )
   return (
     <PanelFrame big={big} title={t('subs_audio')} onClose={p.onClose} testId="phone-tracks">
       {big ? (
-        <div className={css.columns}>
-          <div className={css.column}>{subtitles}</div>
-          <div className={css.column}>{sound}</div>
-        </div>
+        <TrackTabs subtitles={subtitles} sound={sound} />
       ) : (
         <>
           {subtitles}
@@ -281,7 +278,7 @@ export function LiveSportPanel(p: { activity: LiveActivity; big: boolean; onClos
   const { match, race, tournament, cameras, label } = useSport(p.activity)
   if (label === null) return null
   return (
-    <PanelFrame big={p.big} title={label} onClose={p.onClose} testId="phone-sport">
+    <PanelFrame big={p.big} title={label} wide onClose={p.onClose} testId="phone-sport">
       <div className={css.sport}>
         {match !== null ? (
           <MatchBody

@@ -323,6 +323,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     hide: (): void => this.pointerHides(),
     speeds: (): readonly number[] => (this.released ? [] : this.player.capabilities.speeds),
     setSpeed: (speed: number): void => this.setSpeed(speed),
+    /** The film over the whole screen, cutting off what sticks out; else all of it. */
+    fill: (on: boolean): void => {
+      if (!this.released) this.player.setPictureSize(on ? 'zoom' : 'fit')
+    },
     /** The episode playing (null for a film): its season opens in the phone's episode list. */
     episode: (): EpisodeEntity | null => this.episode,
     /** The next episode now, as the remote's next button. */

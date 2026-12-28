@@ -19,6 +19,7 @@
 }
 
 .form {
+  --choices-edge: 0px;
   display: flex;
   flex-direction: column;
   gap: 14px;

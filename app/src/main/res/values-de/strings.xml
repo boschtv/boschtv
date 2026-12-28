@@ -6,6 +6,7 @@
     <string name="tab_series">Serien</string>
     <string name="tab_genres">Genres</string>
     <string name="tab_my_list">Meine Liste</string>
+    <string name="my_list_empty">Filme und Serien, die du zu deiner Liste hinzufügst, findest du hier.</string>
     <string name="tab_live">Live-TV</string>
     <string name="search">Suchen</string>
     <string name="settings">Einstellungen</string>

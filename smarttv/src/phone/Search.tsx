@@ -8,7 +8,9 @@ import { hm } from '../player/TimelineClock'
 import { useContainer } from '../ui/Components'
 import { useLiveHits } from '../ui/LiveSearch'
 import { t } from '../ui/Texts'
-import { Empty, Grid, Icon, PhoneIcon, Scroller } from './parts'
+import { GenreTiles } from './Browse'
+import { usePopular } from './Home'
+import { Empty, Grid, Icon, PhoneIcon, Poster, Row, Scroller } from './parts'
 import css from './Search.module.css'
 
 /** Under two letters the TV's search finds nothing either (Catalog.search), so the field waits for a second one. */
@@ -87,7 +89,7 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
           ) : null}
         </form>
       </header>
-      {!long ? <p className={css.prompt}>{t('search_prompt')}</p> : null}
+      {!long ? <Start /> : null}
       {nothing ? <Empty text={t('nothing_found_for', text)} /> : null}
       {live && !live.isEmpty ? <LiveResults channels={live.channels} onNow={live.onNow} /> : null}
       {cards && cards.length > 0 ? (
@@ -99,6 +101,24 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
         </>
       ) : null}
     </Scroller>
+  )
+}
+
+/** Before anything is typed: what is popular, and every genre. */
+function Start(): JSX.Element {
+  const popular = usePopular()
+  return (
+    <>
+      {popular.length > 0 ? (
+        <Row title={t('row_popular')} cards={popular}>
+          {popular.map((card) => (
+            <Poster key={card.key} card={card} />
+          ))}
+        </Row>
+      ) : null}
+      <h2 className={css.section + ' ' + css.sectionGenres}>{t('tab_genres')}</h2>
+      <GenreTiles />
+    </>
   )
 }
 

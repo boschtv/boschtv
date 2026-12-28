@@ -152,7 +152,7 @@ export function HeroSlide(p: {
   return (
     <section className={css.slide + (bare ? ' ' + css.bare : '')} data-testid="hero-slide">
       <button className={css.picture} onClick={p.onTap} aria-label={p.name}>
-        {url != null ? <img className={css.image} src={url} alt="" draggable={false} onError={() => setTried((n) => n + 1)} /> : null}
+        {url != null ? <img className={css.image + (pic?.named ? ' ' + css.imageNamed : '')} src={url} alt="" draggable={false} onError={() => setTried((n) => n + 1)} /> : null}
         {p.corner ? <img className={bare ? css.mark : css.corner} src={p.corner} alt="" /> : null}
         <span className={css.shade} />
       </button>

@@ -69,3 +69,23 @@ test('a race weekend: channels first, the standings on a page of their own', asy
   await page.screenshot({ path: SHOTS + 'standings.png' })
   expect(errors).toEqual([])
 })
+
+test('a film series: its films, under its name', async ({ page }) => {
+  await page.goto('/#bench/phone-film-series')
+  await expect(page.getByRole('heading', { name: 'Open Movie Collection' })).toBeVisible({ timeout: 20_000 })
+  const films = page.locator('[data-key^="m:"]')
+  await expect(films).toHaveCount(4)
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: SHOTS + 'film-series.png' })
+  await films.first().click()
+  expect((await page.evaluate(() => window.__alerts?.log ?? []))[0]).toContain('title m:')
+})
+
+test('the episode calendar opens on today', async ({ page }) => {
+  await page.goto('/#bench/phone-calendar')
+  await expect(page.getByTestId('calendar-day')).toHaveCount(7, { timeout: 20_000 })
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: SHOTS + 'calendar.png' })
+  await expect(page.getByRole('heading', { name: /^Today/ })).toBeInViewport()
+  await expect(page.getByTestId('calendar-day').first()).not.toBeInViewport()
+})

@@ -8,8 +8,10 @@ import { PictureSize } from '../player/LiveSession'
 import { clock, Playback } from '../player/Playback'
 import { PlayerActivity, type TrackOption } from '../player/PlayerActivity'
 import { platform } from '../platform'
+import { FILM_MOVES } from '../player/engine/NativeEngine'
 import { useContainer } from '../ui/Components'
 import { t, type StringKey } from '../ui/Texts'
+import { PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
 import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
 import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
@@ -75,6 +77,9 @@ export function PlayerLayer(): JSX.Element {
   const sideways = useSideways()
   const box = useRef<HTMLDivElement | null>(null)
   const stage = useRef<HTMLDivElement | null>(null)
+  const session = useContainer().liveSession
+  const wasFilled = useRef(false)
+  const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
     if (!big) return
     platform.holdSideways?.(true)
@@ -86,7 +91,44 @@ export function PlayerLayer(): JSX.Element {
     if (!open || !el || !area) return
     // Big, the stage takes the screen's shape (turned or not) instead of leaving bars around a 16:9 picture.
     return fitStage(el, big, () => ({ w: area.clientWidth, h: area.clientHeight }))
+  }, [open, big, sideways, big && zoomed])
+  // Between small and big the film and its controls grow and turn from the one place to the other. A turned
+  // phone turns the screen itself, with a movement of its own.
+  const player = useRef<HTMLDivElement | null>(null)
+  const turn = useRef<HTMLDivElement | null>(null)
+  const was = useRef<{ place: FilmPlace; big: boolean; sideways: boolean } | null>(null)
+  const moved = useRef(false)
+  if (!open) moved.current = false
+  useLayoutEffect(() => {
+    const area = box.current
+    const el = turn.current
+    if (!open || !area || !el || !player.current) {
+      was.current = null
+      return
+    }
+    const before = was.current
+    const dragged = new DOMMatrix(getComputedStyle(player.current).transform)
+    const place = filmPlace(el, area, big && !sideways)
+    was.current = { place, big, sideways }
+    if (before === null || before.big === big || before.sideways !== sideways) return
+    // Where a finger left it is where it starts.
+    player.current.style.transition = ''
+    player.current.style.transform = ''
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    window.dispatchEvent(new CustomEvent<number>(FILM_MOVES, { detail: MOVE_MS }))
+    const from = { ...before.place, x: before.place.x + dragged.e, y: before.place.y + dragged.f }
+    const at = (p: FilmPlace) => `translate(${p.x}px, ${p.y}px) rotate(${p.angle}deg) scale(${p.width / place.width}) translate(${-place.boxX}px, ${-place.boxY}px)`
+    const run = el.animate([{ transformOrigin: '0 0', transform: at(from) }, { transformOrigin: '0 0', transform: at(place) }], { duration: MOVE_MS, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
+    // The pages wait: the film passes under them (phone.css).
+    document.body.setAttribute('data-film-moves', '')
+    const done = () => document.body.removeAttribute('data-film-moves')
+    run.onfinish = done
+    return () => {
+      run.cancel()
+      done()
+    }
   }, [open, big, sideways])
+  if (big) moved.current = true
   // A player started from the page under it (or an episode from the player's list) takes the place of the one
   // playing: never two, and Back does not come back to the one before.
   // (A match's clip opens over live TV and goes back to it: that one stays.)
@@ -94,17 +136,32 @@ export function PlayerLayer(): JSX.Element {
     if (stack.length < 2 || stack[stack.length - 1] instanceof ClipActivity) return
     for (const a of stack.slice(0, -1)) a.finish()
   }, [stack])
+  // Pinched out, the film fills the screen to its edges, cutting off what sticks out; the next film too.
+  useEffect(() => {
+    const pinched = (e: Event) => setZoomed((e as CustomEvent<boolean>).detail)
+    window.addEventListener(PINCHED, pinched)
+    return () => window.removeEventListener(PINCHED, pinched)
+  }, [])
+  const filled = big && zoomed
+  useEffect(() => {
+    if (top instanceof PlayerActivity) top.touch.fill(filled)
+    else if (top instanceof LiveActivity && filled !== (session.state.size.value === PictureSize.ZOOM)) {
+      // Only what the pinch did is taken back: another size chosen in the menu stays.
+      if (filled || wasFilled.current) session.setSize(filled ? PictureSize.ZOOM : PictureSize.ORIGINAL)
+    }
+    wasFilled.current = filled
+  }, [top, filled, session])
   const close = () => top?.finish()
   let controls: ReactNode = null
   if (top instanceof PlayerActivity) controls = <VodControls key={keyOf(top)} activity={top} big={big} setBig={setBig} onClose={close} />
   else if (top instanceof LiveActivity) controls = <LiveControls key={keyOf(top)} activity={top} big={big} setBig={setBig} onClose={close} />
-  else if (top != null) controls = <Overlay shown big={big} left={<CloseButton big={big} onClose={close} />} right={<SizeButton big={big} setBig={setBig} />} />
+  else if (top != null) controls = <Overlay shown big={big} left={<CloseButton big={big} onClose={close} />} right={big ? <SizeButton big={big} setBig={setBig} /> : null} bottom={big ? undefined : <SizeAtEnd setBig={setBig} />} />
   // Big on a phone held upright (an iPhone's browser cannot turn the screen itself): the film and its controls
   // a quarter turn, as if the screen had turned, so turning the phone is all that is left to do.
   const turned = big && !sideways
   return (
-    <div className={'phone-player' + (small ? ' phone-player-small' : ' phone-player-big') + (turned ? ' phone-player-turned' : '')} hidden={!open}>
-      <div className="phone-player-turn">
+    <div className={'phone-player' + (small ? ' phone-player-small' : ' phone-player-big') + (turned ? ' phone-player-turned' : '') + (filled ? ' phone-player-zoomed' : '') + (moved.current ? ' phone-player-moved' : '')} hidden={!open} ref={player}>
+      <div className="phone-player-turn" ref={turn}>
         <div className="phone-player-box" ref={box}>
           <div id="stage" ref={stage}>
             <ActivityHost />
@@ -114,6 +171,28 @@ export function PlayerLayer(): JSX.Element {
       </div>
     </div>
   )
+}
+
+/** How long the film takes from small to big and back. */
+const MOVE_MS = 380
+
+/** Where the film is on the screen (its middle, how wide, how far turned), and its box' middle inside what turns. */
+interface FilmPlace {
+  x: number
+  y: number
+  width: number
+  angle: number
+  boxX: number
+  boxY: number
+}
+
+function filmPlace(turn: HTMLElement, box: HTMLElement, turned: boolean): FilmPlace {
+  const w = box.clientWidth
+  const h = box.clientHeight
+  const boxX = box.offsetLeft + w / 2
+  const boxY = box.offsetTop + h / 2
+  // A quarter turn clockwise (phone.css): what was up is right.
+  return { x: turned ? turn.offsetHeight - boxY : boxX, y: turned ? boxX : boxY, width: Math.max(1, Math.min(w, (h * 16) / 9)), angle: turned ? 90 : 0, boxX, boxY }
 }
 
 /** A number of its own for each player that opens: its controls start afresh. */
@@ -195,6 +274,47 @@ function SizeButton(p: { big: boolean; setBig: (big: boolean) => void }): JSX.El
   )
 }
 
+/** A double tap at a side of the picture skips ([skip]); the side says how far, adding up while the taps go on. */
+function SkipTaps(p: { seconds: number; big: boolean; skip: (forward: boolean) => void }): JSX.Element | null {
+  const skip = useRef(p.skip)
+  skip.current = p.skip
+  const [shown, setShown] = useState<{ forward: boolean; times: number } | null>(null)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const skipped = (e: Event) => {
+      const { forward } = (e as CustomEvent<{ forward: boolean }>).detail
+      skip.current(forward)
+      setShown((s) => ({ forward, times: s?.forward === forward ? s.times + 1 : 1 }))
+      clearTimeout(timer)
+      timer = setTimeout(() => setShown(null), 750)
+    }
+    window.addEventListener(SKIPPED, skipped)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener(SKIPPED, skipped)
+    }
+  }, [])
+  if (shown === null) return null
+  return (
+    <div className={css.skipped + (p.big ? ' ' + css.skippedBig : '') + (shown.forward ? ' ' + css.skippedOn : '')} data-testid="phone-skipped">
+      <span key={shown.times} className={css.skippedMark}>
+        <PhoneIcon name={shown.forward ? 'forward' : 'rewind'} size={p.big ? 40 : 28} />
+        <span>{(shown.forward ? '+' : '−') + shown.times * p.seconds + ' s'}</span>
+      </span>
+    </div>
+  )
+}
+
+/** Small, the full screen button is at the bottom right, as in the phone apps of the big video services. */
+function SizeAtEnd(p: { setBig: (big: boolean) => void }): JSX.Element {
+  return (
+    <>
+      <span className={css.space} />
+      <SizeButton big={false} setBig={p.setBig} />
+    </>
+  )
+}
+
 function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: boolean) => void; onClose: () => void }): JSX.Element {
   const { ui, touch } = p.activity
   const big = p.big
@@ -256,6 +376,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   const speeds = Playback.SPEEDS.filter((it) => touch.speeds().indexOf(it) >= 0)
   return (
     <>
+      <SkipTaps seconds={10} big={big} skip={(forward) => touch.skip(forward)} />
       <Overlay
         shown={shown}
         busy={busy}
@@ -270,7 +391,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
                 <Icon sym="Settings" size={24} />
               </button>
             )}
-            <SizeButton big={big} setBig={setBig} />
+            {big ? <SizeButton big={big} setBig={setBig} /> : null}
           </>
         }
         center={
@@ -307,8 +428,11 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
                 data-testid="phone-seek"
               />
               <span className={css.time}>{clock(duration)}</span>
+              {big ? null : <SizeButton big={big} setBig={setBig} />}
             </>
-          ) : null
+          ) : big ? null : (
+            <SizeAtEnd setBig={setBig} />
+          )
         }
         actions={
           big ? (
@@ -403,6 +527,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   const what = [current?.name ?? null, on?.title ?? null].filter((x): x is string => x != null)
   return (
     <>
+      <SkipTaps seconds={30} big={big} skip={(forward) => { if (!forward || !live) session.skip(forward ? 30_000 : -30_000) }} />
       <Overlay
         busy={busy}
         shown={(bar || banner || paused) && tvPanel === LivePanel.NONE}
@@ -416,7 +541,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
                 <Icon sym="Settings" size={24} />
               </button>
             )}
-            <SizeButton big={big} setBig={setBig} />
+            {big ? <SizeButton big={big} setBig={setBig} /> : null}
           </>
         }
         center={
@@ -443,6 +568,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
               </button>
             )}
             {big ? null : <span className={css.liveName}>{what.join(' · ')}</span>}
+            {big ? null : <SizeAtEnd setBig={setBig} />}
           </span>
         }
         actions={

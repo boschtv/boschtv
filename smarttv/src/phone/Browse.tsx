@@ -19,7 +19,7 @@ const PAGE = 60
  */
 export function BrowsePage(p: { args: BrowseArgs }): JSX.Element {
   // Another set of arguments starts the page over, as on the TV.
-  return <Browse key={p.args.title + '/' + (p.args.person ?? '')} args={p.args} />
+  return <Browse key={p.args.title + '/' + (p.args.person ?? '') + '/' + (p.args.series ?? '')} args={p.args} />
 }
 
 function Browse(p: { args: BrowseArgs }): JSX.Element {
@@ -32,6 +32,8 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
   latest.current = { query, items }
   // A person's page is a fixed list of titles; the others are paged from the catalog.
   const person = args.person
+  const series = args.series
+  const [name, setName] = useState(args.title)
 
   useLaunched(
     async (s) => {
@@ -52,13 +54,20 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
         setExhausted(true)
         return
       }
+      if (series != null) {
+        const [title, films] = await s.guard(c.recommender.seriesFilms(series))
+        setName(title)
+        setItems(films)
+        setExhausted(true)
+        return
+      }
       const page = await s.guard(c.catalog.cards(query))
       const base = query.offset === 0 ? [] : (latest.current.items ?? [])
       const known = new Set(base.map((it) => it.key))
       setItems(base.concat(page.filter((it) => !known.has(it.key))))
       setExhausted(page.length < PAGE)
     },
-    [query, person],
+    [query, person, series],
   )
 
   const more = () => {
@@ -74,7 +83,7 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
 
   return (
     <Scroller>
-      <PageBar title={args.title} />
+      <PageBar title={name} />
       {args.filters ? (
         <>
           <div className={css.chips}>
@@ -99,6 +108,16 @@ function Browse(p: { args: BrowseArgs }): JSX.Element {
  * choices; a kids profile only ever sees children's titles, as on the TV.
  */
 export function GenresPage(): JSX.Element {
+  return (
+    <Scroller>
+      <PageBar title={t('tab_genres')} />
+      <GenreTiles />
+    </Scroller>
+  )
+}
+
+/** Every genre, and the mixes under them: also what the Search tab offers before anything is typed. */
+export function GenreTiles(): JSX.Element {
   const c = useContainer()
   const nav = useNav()
   const kids = useFlow(c.profiles.active)?.kids ?? false
@@ -109,8 +128,7 @@ export function GenresPage(): JSX.Element {
       args: new BrowseArgs(title, new TitleQuery({ services: 0, genresAll: bits, genresAny: kids ? Genre.KIDS.bit : 0 }), true),
     })
   return (
-    <Scroller>
-      <PageBar title={t('tab_genres')} />
+    <>
       <div className={css.genres}>
         {Genre.entries.map((g) => (
           <button key={g.name} className={css.tile} onClick={() => open(genreTitle(g.name), g.bit)}>
@@ -126,6 +144,6 @@ export function GenresPage(): JSX.Element {
           </button>
         ))}
       </div>
-    </Scroller>
+    </>
   )
 }

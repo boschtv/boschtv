@@ -7,8 +7,10 @@
   --phone-edge: 16px;
   /* Between the tiles of a row. */
   --phone-gap: 8px;
-  /* The tab bar's own height; the phone's home indicator comes below it. */
-  --phone-bar: 56px;
+  /* The tab bar's height with the room under it, over the phone's home indicator. */
+  --phone-bar: 64px;
+  /* A button's corners, as the TV's (Components.module.css): rounded, no pill. Round is for icons alone. */
+  --phone-corner: 14px;
   --phone-top: env(safe-area-inset-top, 0px);
   --phone-bottom: env(safe-area-inset-bottom, 0px);
   /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */
@@ -86,12 +88,34 @@ body {
   overflow: hidden;
 }
 
+/* Big, the film keeps clear of the camera and the rounded corners; pinched out (.phone-player-zoomed) it fills
+   the screen to its edges (gestures.ts, Player.tsx). */
+.phone-player-big .phone-player-box {
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+}
+
+.phone-player-turned .phone-player-box {
+  left: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-top, 0px);
+}
+
+.phone-player-zoomed .phone-player-box {
+  left: 0;
+  right: 0;
+}
+
 /* Small: a box at the top (under the phone's own top edge), the page under it. */
 .phone-player-small {
   bottom: auto;
   height: calc(var(--phone-top) + var(--phone-small));
   background: var(--ink-bg);
   animation: phone-player-in 320ms ease-out;
+}
+
+/* Back from the whole screen it does not come in anew. */
+.phone-player-small.phone-player-moved {
+  animation: none;
 }
 
 @keyframes phone-player-in {
@@ -188,4 +212,13 @@ input {
 
 [data-see-through] .phone-screens:not(.under-player) {
   visibility: hidden;
+}
+
+/* While the film goes from small to big or back (Player.tsx) it passes under the pages: they come back after. */
+[data-film-moves] .phone-screens {
+  visibility: hidden;
+}
+
+[data-film-moves] .phone-player-box::after {
+  opacity: 0;
 }

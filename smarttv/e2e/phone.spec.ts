@@ -75,6 +75,8 @@ test.describe('phone app', () => {
     // brings them, a tap beside the buttons puts them away; neither pauses it. The play button does.
     const controls = page.getByTestId('phone-controls')
     const tapFilm = async () => {
+      // Two taps at once at a side are a skip.
+      await page.waitForTimeout(350)
       const b = (await page.locator('.phone-player-box').boundingBox())!
       await page.touchscreen.tap(b.x + 24, b.y + b.height / 2)
     }
@@ -113,9 +115,32 @@ test.describe('phone app', () => {
     if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await expect(page.getByTestId('phone-play')).toBeVisible()
     await expect(page.getByTestId('vod-controls')).toBeHidden()
+    // Every button fits: none is cut off at the edge.
+    const row = page.getByTestId('action-tracks').locator('..')
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // Two fingers apart fill the screen, together shows the whole film again.
+    const pinch = (from: number, to: number) =>
+      page.locator('.phone-player-box').evaluate((el, [a, b]) => {
+        const touch = (d: number) => [-d, d].map((x, identifier) => new Touch({ identifier, target: el, clientX: 195 + x, clientY: 420 }))
+        const send = (type: string, d: number) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: touch(d) }))
+        send('touchstart', a)
+        send('touchmove', b)
+        el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }))
+      }, [from, to])
+    await pinch(40, 90)
+    await expect(page.locator('.phone-player-zoomed')).toHaveCount(1)
+    expect(await video.evaluate((v) => getComputedStyle(v).objectFit)).toBe('cover')
+    await pinch(90, 40)
+    await expect(page.locator('.phone-player-zoomed')).toHaveCount(0)
+    expect(await video.evaluate((v) => getComputedStyle(v).objectFit)).toBe('contain')
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await page.getByTestId('action-tracks').tap()
     const tracks = page.getByTestId('phone-tracks')
     await expect(tracks).toBeVisible()
+    await tracks.getByTestId('tab-audio').tap()
+    await expect(tracks.getByTestId('option-audio').first()).toBeVisible()
+    await tracks.getByTestId('tab-subtitles').tap()
+    await expect(tracks.getByTestId('option-subtitles').first()).toBeVisible()
     await tracks.getByTestId('panel-close').tap()
     await expect(tracks).toBeHidden()
     if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
@@ -130,6 +155,15 @@ test.describe('phone app', () => {
     if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
     await page.getByTestId('phone-play').tap()
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
+
+    // Tapped twice at the right side: ten seconds on, and it says so.
+    const from = await video.evaluate((v: HTMLVideoElement) => v.currentTime)
+    const side = (await page.locator('.phone-player-box').boundingBox())!
+    await page.waitForTimeout(350)
+    await page.touchscreen.tap(side.x + side.width - 24, side.y + side.height / 3)
+    await page.touchscreen.tap(side.x + side.width - 24, side.y + side.height / 3)
+    await expect(page.getByTestId('phone-skipped')).toContainText('+10 s')
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 }).toBeGreaterThan(from + 8)
 
     // Back (the phone's gesture): the player goes, and the title page is still there.
     await page.goBack()
@@ -189,6 +223,8 @@ test.describe('phone app', () => {
     await page.goBack()
     await expect(guide).toBeHidden()
     await expect(player(page)).toBeVisible()
+    // As fast as a finger can.
+    await page.waitForTimeout(250)
     await page.goBack()
     await expect(player(page)).toBeHidden()
     await page.setViewportSize(upright)

@@ -94,11 +94,20 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
     }
 
     /// [middle] and [size] of the box on the page, turned by [turn] degrees; [inner]: the picture's place in it.
-    func place(middle: CGPoint, size: CGSize, turn: Double, inner: CGRect, fit: String) {
+    /// [ms]: how long it takes to get there (small to full screen and back); 0: at once.
+    func place(middle: CGPoint, size: CGSize, turn: Double, inner: CGRect, fit: String, ms: Double) {
+        guard ms > 0, !box.isHidden else { return put(middle, size, turn, inner, fit) }
+        // The curve of the page's own (Player.tsx).
+        let curve = UICubicTimingParameters(controlPoint1: CGPoint(x: 0.3, y: 0), controlPoint2: CGPoint(x: 0.1, y: 1))
+        let move = UIViewPropertyAnimator(duration: ms / 1000, timingParameters: curve)
+        move.addAnimations { self.put(middle, size, turn, inner, fit) }
+        move.startAnimation()
+    }
+
+    private func put(_ middle: CGPoint, _ size: CGSize, _ turn: Double, _ inner: CGRect, _ fit: String) {
         box.isHidden = size.width < 1 || size.height < 1
         small = turn == 0 && size.width < size.height * 2 && size.height < 400 && (box.superview?.bounds.height ?? 0) > size.height * 1.5
         letters(small: small)
-        box.transform = .identity
         box.bounds = CGRect(origin: .zero, size: size)
         box.center = middle
         box.transform = CGAffineTransform(rotationAngle: turn * .pi / 180)

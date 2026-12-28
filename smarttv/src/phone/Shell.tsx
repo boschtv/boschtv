@@ -4,7 +4,11 @@ import { pressForPointer } from '../kit/focus/react'
 import { useFlow, useLatest } from '../kit/hooks'
 import { Key } from '../kit/keys'
 import { t } from '../ui/Texts'
+import { SeriesList } from '../data/SeriesList'
+import { TitleQuery } from '../data/Catalog'
+import { BrowseArgs } from '../ui/Home'
 import { BrowsePage, GenresPage } from './Browse'
+import { CalendarPage } from './EpisodeCalendar'
 import { DetailPage } from './Detail'
 import { HomeTab, ServicePage } from './Home'
 import { ChannelsPage, GuidePage } from './LivePanels'
@@ -36,7 +40,13 @@ export function Shell(): JSX.Element {
   const latest = useLatest({ pages, tab })
   // Sheets over the page (Sheet), the last one on top: Back closes them before the page.
   const overlays = useRef<Array<() => void>>([])
-  const history = usePhoneHistory(() => setPages((list) => list.slice(0, -1)), overlays)
+  // The page Back closed: it slides out first.
+  const [leaving, setLeaving] = useState<Page | null>(null)
+  const history = usePhoneHistory(() => {
+    const list = latest.current.pages
+    setLeaving(list[list.length - 1] ?? null)
+    setPages(list.slice(0, -1))
+  }, overlays)
 
   const nav = useMemo<PhoneNav>(() => {
     const closeAll = () => {
@@ -44,6 +54,7 @@ export function Shell(): JSX.Element {
       if (n === 0) return
       history.drop(n)
       setPages([])
+      setLeaving(null)
     }
     const open = (page: Page) => {
       history.push()
@@ -62,7 +73,11 @@ export function Shell(): JSX.Element {
         if (latest.current.pages.length > 0) window.history.back()
       },
       closeAll,
-      openTitle: (key) => open({ kind: 'detail', key }),
+      openTitle: (key) => {
+        // A film series is no title: its films, as on the TV (MainActivity's nav).
+        const series = SeriesList.idOf(key)
+        open(series === null ? { kind: 'detail', key } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), false, null, series) })
+      },
       overlay(onBack) {
         history.push()
         const entry = () => onBack()
@@ -89,13 +104,28 @@ export function Shell(): JSX.Element {
         )}
         <TabBar tab={tab} onTab={(id) => nav.setTab(id)} />
         {pages.map((page, i) => (
-          <div key={i} className={css.page} style={{ zIndex: 10 + i }} data-page={page.kind}>
+          <div key={keyOf(page)} className={css.page} style={{ zIndex: 10 + i }} data-page={page.kind}>
             <PageView page={page} />
           </div>
-        ))}
+        )).concat(
+          leaving === null || pages.indexOf(leaving) >= 0 ? [] : (
+            <div key={keyOf(leaving)} className={css.page + ' ' + css.leaving} style={{ zIndex: 11 + pages.length }} aria-hidden onAnimationEnd={(e) => { if (e.target === e.currentTarget) setLeaving(null) }}>
+              <PageView page={leaving} />
+            </div>
+          ),
+        )}
       </div>
     </NavContext.Provider>
   )
+}
+
+/** A page keeps its number while it is open and slides out, so it stays the same one. */
+const pageKeys = new WeakMap<Page, number>()
+let lastPage = 0
+function keyOf(page: Page): number {
+  let k = pageKeys.get(page)
+  if (k === undefined) pageKeys.set(page, (k = ++lastPage))
+  return k
 }
 
 const TABS: readonly Tab[] = ['home', 'search', 'live', 'mylist']
@@ -120,7 +150,7 @@ function PageView(p: { page: Page }): JSX.Element {
     case 'detail':
       return <DetailPage titleKey={page.key} />
     case 'browse':
-      return <BrowsePage args={page.args} />
+      return page.args.calendar ? <CalendarPage /> : <BrowsePage args={page.args} />
     case 'genres':
       return <GenresPage />
     case 'service':
@@ -153,10 +183,12 @@ function TabBar(p: { tab: Tab; onTab: (tab: Tab) => void }): JSX.Element {
   )
   return (
     <nav className={css.bar}>
-      {item('home', t('tab_home'), <PhoneIcon name="home" size={26} />)}
-      {item('search', t('search'), <Icon sym="Search" size={26} filled={p.tab === 'search'} />)}
-      {item('live', t('tab_live'), <Icon sym="LiveTv" size={26} filled={p.tab === 'live'} />)}
-      {item('mylist', t('tab_my_list'), <Icon sym="BookmarkAdded" size={26} filled={p.tab === 'mylist'} />)}
+      <div className={css.barGlass}>
+      {item('home', t('tab_home'), <PhoneIcon name="home" size={24} />)}
+      {item('search', t('search'), <Icon sym="Search" size={24} filled={p.tab === 'search'} />)}
+      {item('live', t('tab_live'), <Icon sym="LiveTv" size={24} filled={p.tab === 'live'} />)}
+      {item('mylist', t('tab_my_list'), <Icon sym="BookmarkAdded" size={24} filled={p.tab === 'mylist'} />)}
+      </div>
     </nav>
   )
 }
@@ -204,13 +236,11 @@ function usePhoneHistory(onPageBack: () => void, overlays: { current: Array<() =
       if (activities.stack.value.length > 0) {
         playerEntry.current = false
         pressForPointer(Key.BACK)
-        // Back only closed a panel: the player keeps an entry for the next Back.
-        setTimeout(() => {
-          if (activities.stack.value.length > 0 && !playerEntry.current) {
-            history.push()
-            playerEntry.current = true
-          }
-        }, 0)
+        // Back only closed a panel: the player keeps an entry for the next Back, which may come right after.
+        if (activities.stack.value.length > 0) {
+          history.push()
+          playerEntry.current = true
+        }
         return
       }
       onBack.current()

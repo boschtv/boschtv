@@ -7,6 +7,7 @@
     <string name="tab_series">Series</string>
     <string name="tab_genres">Genres</string>
     <string name="tab_my_list">My List</string>
+    <string name="my_list_empty">Films and series you add to My List are kept here.</string>
     <string name="tab_live">Live TV</string>
     <string name="search">Search</string>
     <string name="settings">Settings</string>

@@ -157,17 +157,15 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
       <PictureTop
         title={t0.name}
         logo={t0.tLogo}
+        tint={backdrop}
         picture={
           here ? null : (
-            <>
-              <Picture src={backdrop} />
-              <div className={css.fade} />
-            </>
+            <Picture src={backdrop} />
           )
         }
       />
 
-      <div className={css.body}>
+      <div className={css.body + (here ? ' ' + css.bodyUnderFilm : '')}>
         {t0.tLogo ? <img className={css.logo} src={t0.tLogo} alt={t0.name} /> : <h1 className={css.name}>{t0.name}</h1>}
         <p className={css.meta}>
           {[

@@ -1,4 +1,4 @@
-/* The player's choices on a phone (PlayerPanels.tsx). Full screen: a large dark panel over the film. */
+/* The player's choices on a phone (PlayerPanels.tsx). Full screen: a card beside the film, or a panel over all of it. */
 
 .panel {
   position: absolute;
@@ -61,63 +61,133 @@
   overscroll-behavior: contain;
 }
 
-/* Subtitles and audio side by side; each column scrolls on its own. */
-.columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  height: 100%;
-}
-
-.column {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-bottom: 12px;
-}
-
 .list {
   max-width: 640px;
 }
 
-.section {
-  margin: 14px 0 4px 44px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.column > .section:first-child {
-  margin-top: 4px;
-}
-
-/* A line to choose: as large as a thumb needs, a check before the one chosen. */
-.line {
-  width: 100%;
-  min-height: 52px;
+/* A card on the right: the film stays in sight beside it. */
+.side {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 6px 0;
-  border-radius: 10px;
-  color: var(--ink-soft);
-  text-align: start;
+  justify-content: flex-end;
+  padding: 12px max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) 12px;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.15));
+  color: var(--ink-text);
+  animation: panel-in 160ms ease-out;
 }
 
-.line:active {
+:global(.phone-player-turned) .side {
+  padding: 12px max(12px, env(safe-area-inset-bottom, 0px)) 12px 12px;
+}
+
+.card {
+  width: min(400px, 56%);
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 0;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(24, 24, 58, 0.94);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  animation: card-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes card-in {
+  from {
+    transform: translateX(32px);
+  }
+}
+
+.card .head {
+  padding: 0 0 8px 10px;
+}
+
+.card .title {
+  font-size: 18px;
+}
+
+.card .close {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.1);
 }
 
-.lineOn {
+.card .body {
+  padding-bottom: 10px;
+  scrollbar-width: none;
+}
+
+.card .body::-webkit-scrollbar {
+  display: none;
+}
+
+/* Two tabs in one bar, the chosen one filled. */
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  margin-bottom: 8px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #101030;
+}
+
+.tab {
+  flex: 1 1 0;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tabOn {
+  background: rgba(255, 255, 255, 0.16);
   color: var(--ink-text);
 }
 
-.lineCheck {
-  flex: 0 0 36px;
+.section {
+  margin: 14px 0 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.note {
+  margin: 8px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+/* A line to choose: as large as a thumb needs, the chosen one filled with a check after it. */
+.line {
+  width: 100%;
+  min-height: 48px;
   display: flex;
-  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  color: var(--ink-text);
+  text-align: start;
+}
+
+.line:active,
+.lineOn {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.lineCheck {
+  flex: none;
+  display: flex;
+  color: var(--ink-accent);
 }
 
 .lineText {
@@ -129,12 +199,13 @@
 }
 
 .lineLabel {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .lineDetail {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--ink-muted);
 }
 
@@ -142,7 +213,7 @@
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 6px 0 6px 44px;
+  padding: 6px 12px;
 }
 
 .step {
@@ -161,31 +232,6 @@
   font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-/* The speeds side by side, the one playing filled. */
-.speeds {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 14px;
-  padding-top: 8vh;
-}
-
-.speed {
-  min-width: 96px;
-  height: 56px;
-  padding: 0 18px;
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--ink-text);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.speedOn {
-  background: var(--ink-text);
-  color: var(--ink-bg);
 }
 
 /* The episodes: the seasons as chips, the list under them. */

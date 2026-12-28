@@ -8,8 +8,6 @@
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
  */
-import { createPortal } from 'react-dom'
-import type { PhoneNav } from '../phone/nav'
 import type { ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import type { LiveChannel } from '../data/LiveChannels'
@@ -23,6 +21,7 @@ import { RaceBoard } from '../data/sport/RaceBoard'
 import type { Benches } from '../workbench'
 import { ClubsPanel } from './ClubsPanel'
 import { LocalContainer } from './Components'
+import { phoneFrame } from './phoneFrame'
 import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
 import { TournamentPanel } from './TournamentPanel'
@@ -49,24 +48,11 @@ const right = (node: ReactNode): JSX.Element => (
   <div style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>{node}</div>
 )
 
-/** The phone's page of the same match (`?phone=1`, in the phone's build), at a phone's size over the bench. */
+/** The phone's page of the same match (`?phone=1`, in the phone's build). */
 async function onPhone(c: AppContainer, m: LiveSport.Match): Promise<ReactNode> {
-  // Only in the phone's build: no TV carries the phone's screens.
   if (__PLATFORM__ !== 'phone') return null
   const { SportPage } = await import('../phone/Sport')
-  const { NavContext } = await import('../phone/nav')
-  const nav: PhoneNav = { tab: 'live', setTab() {}, open: (page) => log('open ' + page.kind), back: () => log('back'), closeAll() {}, openTitle() {}, overlay: () => () => {} }
-  return createPortal(
-    over(
-      c,
-      <NavContext.Provider value={nav}>
-        <div style={{ position: 'fixed', left: 0, top: 0, width: 390, height: 844, zIndex: 999, background: 'var(--ink-bg)', color: 'var(--ink-text)', overflow: 'hidden' }}>
-          <SportPage m={m} />
-        </div>
-      </NavContext.Provider>,
-    ),
-    document.body,
-  )
+  return phoneFrame(c, <SportPage m={m} />)
 }
 
 const versions = (chs: LiveChannel[], e: SportEvent, n: number) => chs.slice(0, n).map((ch) => new LiveSport.Version(ch, null, e.start, e.end))

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Card } from '../data/Catalog'
+import { TitleQuery, type Card } from '../data/Catalog'
 import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
-import { RowStyle, type HomeRow } from '../data/Recommender'
+import { CALENDAR_ROW, RowStyle, SERIES_ROW, type HomeRow } from '../data/Recommender'
 import { Genre, type Service } from '../core/Taxonomy'
 import { useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { Playback } from '../player/Playback'
@@ -42,9 +42,12 @@ export function HomeTab(p: { toTop: number }): JSX.Element {
 export function ServicePage(p: { service: Service }): JSX.Element {
   const [kind, setKind] = useState<number | null>(null)
   const rows = useHomeRows(kind, p.service)
+  const [scrolled, setScrolled] = useState(false)
+  const picks = useMemo(() => heroCards(rows ?? []).length > 0, [rows])
   return (
-    <Scroller>
+    <Scroller onScroll={(top) => setScrolled(top > 8)}>
       <PageBar
+        clear={picks && !scrolled}
         title={p.service.label}
         right={
           <span className={css.pageWords} role="group">
@@ -98,6 +101,25 @@ function HomeFeed(p: { rows: readonly HomeRow[] | null }): JSX.Element {
  * gets them: the ones of the last visit at once (HomeCache), then fresh ones, again whenever the catalog or
  * what was watched changes.
  */
+/** What is popular, as Home shows it now: nothing is worked out for it. */
+export function usePopular(): readonly Card[] {
+  const c = useContainer()
+  const kids = useFlow(c.profiles.active)?.kids ?? false
+  const [cards, setCards] = useState<readonly Card[]>([])
+  useLaunched(
+    async (s) => {
+      const name = pageName(c.subscription, await s.guard(c.profiles.id()), null, null, kids)
+      const rows = c.homeRows.get(name) ?? (await s.guard(c.homeCache.load(name))) ?? []
+      setCards((rows.find((r) => r.id === 'top') ?? rows.find((r) => r.id === 'top10-films'))?.cards ?? [])
+    },
+    [kids],
+  )
+  return cards
+}
+
+const pageName = (subscription: number, profile: number | string, kind: number | null, service: Service | null, kids: boolean) =>
+  's' + subscription + '-p' + profile + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+
 function useHomeRows(kind: number | null, service: Service | null): readonly HomeRow[] | null {
   const c = useContainer()
   const catalogVersion = useFlow(c.sync.version)
@@ -107,7 +129,7 @@ function useHomeRows(kind: number | null, service: Service | null): readonly Hom
   const [rows, setRows] = useState<{ page: string; rows: readonly HomeRow[] } | null>(null)
   useLaunched(
     async (s) => {
-      const name = 's' + c.subscription + '-p' + (await s.guard(c.profiles.id())) + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+      const name = pageName(c.subscription, await s.guard(c.profiles.id()), kind, service, kids)
       const kept = c.homeRows.get(name) ?? (await s.guard(c.homeCache.load(name)))
       if (kept && kept.length > 0) setRows((o) => (o && o.page === page ? o : { page, rows: kept }))
       const built = await s.guard(c.recommender.home(kind, service?.bit ?? 0, kids))
@@ -156,7 +178,7 @@ export function heroCards(rows: readonly HomeRow[], max = 6): Card[] {
     take(fresh[i])
   }
   if (out.length < 3) {
-    const row = rows.find((r) => r.id !== 'continue' && r.id !== 'mylist' && (r.style === RowStyle.POSTER || r.style === RowStyle.TOP) && r.cards.length > 0)
+    const row = rows.find((r) => r.id !== 'continue' && r.id !== 'mylist' && r.id !== SERIES_ROW && (r.style === RowStyle.POSTER || r.style === RowStyle.TOP) && r.cards.length > 0)
     for (const c of row?.cards ?? []) take(c)
   }
   return out
@@ -179,12 +201,12 @@ function HomeSlide(p: { card: Card }): JSX.Element {
   const card = filled.get(key) ?? p.card
   const inList = useProduce(false, () => c.library.inList(key), [key, libraryVersion])
   const logo = firstPicture(card.logo)
-  // A clean picture with the logo written over it; key art (the name is in it) when there is no logo, or none
-  // of the clean ones loads; the poster last.
+  // A clean picture with the logo or the name written over it: it fills a phone held upright. Key art (wide, the
+  // name in it) only when none of those loads; the poster last.
   const clean = [card.backdrop, card.altBackdrop].filter((u): u is string => !!u).map((url) => ({ url, named: false }))
   const art = card.keyArt ? [{ url: card.keyArt, named: true }] : []
   const poster = firstPicture(card.poster, posters.get(key))
-  const pictures: HeroPicture[] = [...(logo ? [...clean, ...art] : [...art, ...clean]), ...(poster ? [{ url: poster, named: false }] : [])]
+  const pictures: HeroPicture[] = [...clean, ...art, ...(poster ? [{ url: poster, named: false }] : [])]
   return (
     <HeroSlide pictures={pictures} logo={logo} name={card.title} meta={genreLine(Genre.of(card.genres).map((g) => g.name))} onTap={() => nav.openTitle(key)}>
       <HeroButton main icon={<Icon sym="PlayArrow" size={20} />} label={t('play')} onTap={() => Playback.title(key)} />
@@ -204,7 +226,7 @@ function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
   const nav = useNav()
   const row = p.row
   const more = row.more
-  const onMore = more ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, more.copy({ limit: 60 })) }) : null
+  const onMore = row.id === CALENDAR_ROW ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, new TitleQuery(), false, null, null, true) }) : more ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, more.copy({ limit: 60 })) }) : null
   if (row.style === RowStyle.SERVICES) {
     if (row.services.length === 0) return null
     return (
