@@ -2201,7 +2201,7 @@ export function fileInfoOf(f: VideoFormat, kbps: number): FileInfo {
 }
 
 /** The provider's files for an episode; null when it cannot be asked (runCatching { }.getOrNull()). */
-async function copiesOf(c: AppContainer, ep: EpisodeEntity): Promise<EpisodeCopy[] | null> {
+export async function copiesOf(c: AppContainer, ep: EpisodeEntity): Promise<EpisodeCopy[] | null> {
   try {
     return await c.catalog.episodeCopies(ep)
   } catch (_e) {

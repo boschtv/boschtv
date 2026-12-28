@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Genre } from '../core/Taxonomy'
 import { backdrop as backdropOf, Card, filmLength, TitleQuery, toCard } from '../data/Catalog'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
@@ -15,6 +15,7 @@ import { useContainer } from '../ui/Components'
 import { duration } from '../ui/Format'
 import { BrowseArgs } from '../ui/Home'
 import { format, genreLine, t, Texts, versionLabel } from '../ui/Texts'
+import { EpisodeDownload, FilmDownload, SeasonDownload } from './Downloads'
 import { useNav } from './nav'
 import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller, Sheet, SheetLine } from './parts'
 import { usePlayingHere } from './Player'
@@ -181,6 +182,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
           {here ? <PauseButton activity={here} /> : <Button kind="main" wide icon="PlayArrow" label={playLabel} onTap={onPlay} />}
           {restart ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, null, null, null, true)} /> : null}
           {!isMovie && progress.size > 0 && resume !== null ? <Button kind="plain" wide label={t('from_start')} onTap={() => Playback.title(t0.key, episodes[0]?.id ?? null)} /> : null}
+          <FilmDownload title={t0} />
         </div>
 
         <div className={css.actions}>
@@ -215,9 +217,10 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
               />
             ))}
           </div>
+          <SeasonDownload title={t0} episodes={shown} />
           <ul className={css.episodes}>
             {shown.map((e) => (
-              <Episode key={e.id} e={e} progress={progress.get(ContentIds.of(e))} fallback={backdrop} isNew={fresh.has(e.id) && !progress.has(ContentIds.of(e))} onTap={() => Playback.title(t0.key, e.id)} />
+              <Episode key={e.id} e={e} progress={progress.get(ContentIds.of(e))} fallback={backdrop} isNew={fresh.has(e.id) && !progress.has(ContentIds.of(e))} onTap={() => Playback.title(t0.key, e.id)} end={<EpisodeDownload title={t0} e={e} />} />
             ))}
           </ul>
         </section>
@@ -286,12 +289,12 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 
 /** One episode: its still (with how far it got), "number. name", its length and two lines of plot. */
 /** One episode in a season's list: its still with how far it was watched, its name and length, its plot. Also the player's episode list (PlayerPanels). */
-export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fallback: string | null; isNew: boolean; on?: boolean; onTap: () => void }): JSX.Element {
+export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fallback: string | null; isNew: boolean; on?: boolean; onTap: () => void; /** At the end of its line. */ end?: ReactNode }): JSX.Element {
   const { e, progress: pr } = p
   const frac = pr ? (pr.finished ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : 0
   const line = [duration(e.durationSecs) || null, pr?.finished === true ? t('watched') : p.isNew ? t('new_episodes') : null].filter((x): x is string => x != null).join(' · ')
   return (
-    <li>
+    <li className={css.episodeItem}>
       <button className={css.episode + (p.on ? ' ' + css.episodeOn : '')} onClick={p.onTap} aria-current={p.on ? 'true' : undefined}>
         <span className={css.still}>
           <Picture src={firstPicture(e.image, p.fallback)} />
@@ -303,6 +306,7 @@ export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefi
           {e.plot ? <span className={css.episodePlot}>{e.plot}</span> : null}
         </span>
       </button>
+      {p.end ?? null}
     </li>
   )
 }

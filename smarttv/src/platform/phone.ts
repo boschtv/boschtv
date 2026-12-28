@@ -1,6 +1,7 @@
 import { USER_AGENT } from '../data/xtream/Xtream'
 import { NativeEngine, type NativeFailure, type NativePlayers, type NativeTick } from '../player/engine/NativeEngine'
 import { directFirst } from './directFirst'
+import { downloads } from './downloads'
 import type { Platform } from './Platform'
 import { web } from './web'
 
@@ -50,7 +51,11 @@ function nativePlayers(it: Shell): NativePlayers {
   it.addListener(PLUGIN, 'ended', (e: { id: number; gen: number }) => ears.get(e.id)?.ended(e.gen))
   it.addListener(PLUGIN, 'failed', (e: NativeFailure) => ears.get(e.id)?.failed(e))
   players = {
-    call: (id, what, more) => void it.nativePromise(PLUGIN, 'call', { ...more, id, do: what }).catch(() => {}),
+    call(id, what, more) {
+      // A film or episode kept on the phone plays from there.
+      const file = what === 'open' ? downloads.fileFor(String(more?.url), navigator.onLine !== false) : null
+      void it.nativePromise(PLUGIN, 'call', { ...more, ...(file !== null ? { file } : {}), id, do: what }).catch(() => {})
+    },
     listen(id, to) {
       ears.set(id, to)
       return () => void ears.delete(id)
@@ -74,6 +79,13 @@ const create = (): Platform => ({
     // A page that loads again: the players of the one before it are still there.
     await native()?.nativePromise(PLUGIN, 'reset').catch(() => {})
     void native()?.nativePromise(PLUGIN, 'fullScreen', { on: false }).catch(() => {})
+    const it = native()
+    if (it === null) return
+    await downloads.start({
+      list: () => it.nativePromise(PLUGIN, 'downloads'),
+      listen: (changed) => void it.addListener(PLUGIN, 'downloads', changed),
+      ask: (what, more) => void it.nativePromise(PLUGIN, 'download', { ...more, do: what }).catch(() => {}),
+    })
   },
 
   url(url) {

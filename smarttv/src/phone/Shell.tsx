@@ -3,6 +3,8 @@ import { activities } from '../kit/activity'
 import { pressForPointer } from '../kit/focus/react'
 import { useFlow, useLatest } from '../kit/hooks'
 import { Key } from '../kit/keys'
+import { downloads } from '../platform/downloads'
+import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
 import { SeriesList } from '../data/SeriesList'
 import { TitleQuery } from '../data/Catalog'
@@ -10,6 +12,7 @@ import { BrowseArgs } from '../ui/Home'
 import { BrowsePage, GenresPage } from './Browse'
 import { CalendarPage } from './EpisodeCalendar'
 import { DetailPage } from './Detail'
+import { DownloadsPage, OfflineScreen, useOffline } from './Downloads'
 import { HomeTab, ServicePage } from './Home'
 import { ChannelsPage, GuidePage } from './LivePanels'
 import { ClubsPage } from './Clubs'
@@ -92,9 +95,19 @@ export function Shell(): JSX.Element {
     }
   }, [tab, latest, history])
 
+  const c = useContainer()
+  const subscriptions = useFlow(c.prefs.subscriptions)
+  useEffect(() => downloads.use(c.subscription, subscriptions.map((it) => it.id)), [c, subscriptions])
+  const offline = useOffline() && downloads.available
+
   return (
     <NavContext.Provider value={nav}>
       <div className={css.shell}>
+        {offline ? (
+          <div className={css.page + ' ' + css.offline} data-page="offline">
+            <OfflineScreen />
+          </div>
+        ) : null}
         {TABS.map((id) =>
           seen.has(id) ? (
             <div key={id} className={css.tab} hidden={id !== tab} data-tab={id}>
@@ -151,6 +164,8 @@ function PageView(p: { page: Page }): JSX.Element {
       return <DetailPage titleKey={page.key} />
     case 'browse':
       return page.args.calendar ? <CalendarPage /> : <BrowsePage args={page.args} photo={page.photo} />
+    case 'downloads':
+      return <DownloadsPage />
     case 'genres':
       return <GenresPage />
     case 'service':

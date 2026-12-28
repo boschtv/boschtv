@@ -39,6 +39,10 @@ const PHONE_ICONS = {
   fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
   logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
   globe: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z',
+  download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  downloaded: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  warning: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
+  offline: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
 } as const
 
@@ -338,12 +342,12 @@ export function Loading(): JSX.Element {
 }
 
 /** A quiet line in the middle of an empty page ("Nothing found for …"). */
-export function Empty(p: { text: string; icon?: SymName }): JSX.Element {
+export function Empty(p: { text: string; icon?: SymName; phoneIcon?: keyof typeof PHONE_ICONS }): JSX.Element {
   return (
     <>
-      {p.icon ? (
+      {p.icon || p.phoneIcon ? (
         <span className={css.emptyIcon}>
-          <Icon sym={p.icon} size={44} />
+          {p.icon ? <Icon sym={p.icon} size={44} /> : <PhoneIcon name={p.phoneIcon!} size={44} />}
         </span>
       ) : null}
       <p className={css.empty}>{p.text}</p>
@@ -502,7 +506,7 @@ export function useHold(onHold: () => void): {
  * The top of a tab: the logo (or the tab's [title]), settings and who is watching; under it [children] (the
  * chips). Over the page's glow at first, solid once the page is [scrolled] under it.
  */
-export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactNode }): JSX.Element {
+export function TabTop(p: { title?: string; scrolled: boolean; plain?: boolean; children?: ReactNode }): JSX.Element {
   const c = useContainer()
   const nav = useNav()
   const me = useFlow(c.profiles.active)
@@ -512,10 +516,12 @@ export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactN
         {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
         {/* What the tab can narrow to (Movies, Series, Genres) as words on the same line: no row of their own. */}
         {p.children ? <div className={css.tabTopTabs} role="group">{p.children}</div> : <span className={css.tabTopSpace} />}
-        <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
-          <Icon sym="Settings" size={22} />
-        </button>
-        {me ? (
+        {p.plain ? null : (
+          <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
+            <Icon sym="Settings" size={22} />
+          </button>
+        )}
+        {me && !p.plain ? (
           <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'profiles' })} aria-label={t('switch_profile')}>
             {/* Avatar counts in dp: 13 is 26 CSS pixels. */}
             <Avatar avatar={me.avatar} color={me.color} size={13} name={me.name} />

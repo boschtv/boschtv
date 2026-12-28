@@ -17,6 +17,8 @@ export type Page =
   | { readonly kind: 'detail'; readonly key: string }
   | { readonly kind: 'browse'; readonly args: BrowseArgs; /** A person's portrait. */ readonly photo?: string }
   | { readonly kind: 'genres' }
+  /** What is kept on the phone. */
+  | { readonly kind: 'downloads' }
   /** Live TV's guide and its list of channels, as pages (nothing plays until a tap). */
   | { readonly kind: 'guide' }
   | { readonly kind: 'channels' }

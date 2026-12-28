@@ -12,15 +12,21 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "call", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "fullScreen", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "fullScreen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "downloads", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "download", returnType: CAPPluginReturnPromise)
     ]
     private var players: [Int: Player] = [:]
+    /// The opening each player waits with until the download has let go of the provider's connection.
+    private var waiting: [Int: Int] = [:]
 
     /// A page that loads (again) starts without players: those of the page before it are gone.
     @objc func reset(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.players.values.forEach { $0.release() }
+            self.players.keys.forEach { Downloads.shared.streamed($0) }
             self.players = [:]
+            self.waiting = [:]
             UIApplication.shared.isIdleTimerDisabled = false
             call.resolve()
         }
@@ -43,6 +49,27 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// What is kept on the phone, and how far each is; from now on `downloads` tells of every change.
+    @objc func downloads(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            Downloads.shared.changed = { [weak self] whole in self?.notifyListeners("downloads", data: Downloads.shared.list(whole: whole)) }
+            call.resolve(Downloads.shared.list())
+        }
+    }
+
+    @objc func download(_ call: CAPPluginCall) {
+        let key = call.getString("key") ?? ""
+        DispatchQueue.main.async {
+            switch call.getString("do") {
+            case "add": Downloads.shared.add(key: key, url: call.getString("url") ?? "", userAgent: call.getString("userAgent") ?? "", info: call.getString("info") ?? "{}")
+            case "remove": Downloads.shared.remove(key)
+            case "mobileData": Downloads.shared.mobileData = call.getBool("on") ?? false
+            default: break
+            }
+            call.resolve()
+        }
+    }
+
     @objc func call(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.run(call)
@@ -54,6 +81,8 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let id = call.getInt("id"), let what = call.getString("do") else { return }
         if what == "release" {
             players.removeValue(forKey: id)?.release()
+            waiting[id] = nil
+            Downloads.shared.streamed(id)
             return
         }
         let player = players[id] ?? make(id)
@@ -64,10 +93,27 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 notifyListeners("failed", data: ["id": id, "gen": call.getInt("gen") ?? 0, "status": 0, "badAddress": true])
                 return
             }
-            player.open(url: url, gen: call.getInt("gen") ?? 0, startMs: value, live: call.getBool("live") ?? false, userAgent: call.getString("userAgent") ?? "")
+            let gen = call.getInt("gen") ?? 0
+            let live = call.getBool("live") ?? false
+            let userAgent = call.getString("userAgent") ?? ""
+            // Kept on the phone: from there, with or without internet.
+            if let key = call.getString("file"), let here = Downloads.shared.whole(key) {
+                waiting[id] = nil
+                Downloads.shared.streamed(id)
+                return player.open(url: here, gen: gen, startMs: value, live: false, userAgent: userAgent)
+            }
+            waiting[id] = gen
+            Downloads.shared.streaming(id) { [weak self, weak player] in
+                guard let self, self.waiting[id] == gen else { return }
+                self.waiting[id] = nil
+                player?.open(url: url, gen: gen, startMs: value, live: live, userAgent: userAgent)
+            }
         case "play": player.play()
         case "pause": player.pause()
-        case "stop": player.stop()
+        case "stop":
+            waiting[id] = nil
+            player.stop()
+            Downloads.shared.streamed(id)
         case "seek": player.seek(value)
         case "rate": player.rate(Float(value))
         case "volume": player.volume(value)
