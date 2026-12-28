@@ -33,6 +33,17 @@ node scripts/proof-chrome.mjs         # stand-in run of hello/ in headless Chrom
 - `ares-launch -s <version> -sp <folder with the .app> <app dir>` is what `sim.sh` runs. `-sp` must point at the version's own folder, not the parent (checked here: the parent gives "No existing simulator executable file").
 - `ares-launch -H <dir>` (hosted app, needs a real TV) and `ares-inspect` talk to a TV, not the Simulator.
 
+### Patched versions under `@webos-tools/cli`
+
+`@webos-tools/cli` ships a lock file of its own (`npm-shrinkwrap.json`) with versions that have known security
+holes, and npm lets that file win from the `overrides` in our `package.json`. So our `package-lock.json` leaves
+out its `"hasShrinkwrap": true`: npm then picks the versions itself, `overrides` included. `npm ci` keeps it that
+way. Updating `@webos-tools/cli` brings the line back, and the old versions with it. Then:
+
+1. In `package-lock.json`, delete that line and every `node_modules/@webos-tools/cli/node_modules/...` entry.
+2. Run `npm install --package-lock-only`, `npm ci` and `npm audit`. Leave out overrides that are no longer needed.
+3. Make a package (`npm run package -- webos` in `smarttv/`) and compare what is inside with the last release.
+
 ## How provider calls are made
 
 A provider's API is plain HTTP on another host and sends no CORS headers. A packaged app is a `file://` page, so LG's engine is expected to block the answer (not settled: only a TV can show it). The shell (`src/platform/webos.ts`) therefore tries the direct call first. If it fails the way a blocked call fails (a `TypeError` while the TV is online), it goes through the **relay** and remembers, per host, to keep doing so for the session. Streams (`<video>`) never use the relay: a media element needs no CORS.
