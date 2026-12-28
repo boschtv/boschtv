@@ -98,6 +98,10 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
     var showCast by remember(key) { mutableStateOf(false) }
     val rowsState = androidx.compose.foundation.lazy.rememberLazyListState()
     var season by remember(key) { mutableIntStateOf(-1) }
+    /** Every episode seen: the last one. The page opens there, and Play offers to start over. */
+    var allSeen by remember(key) { mutableStateOf<nl.boschtv.tv.data.db.EpisodeEntity?>(null) }
+    /** The episode and season the row of episodes was last put on, so that scrolling back to the row leaves it where it was. */
+    var rowPut by remember(key) { mutableStateOf<Pair<String?, Int>?>(null) }
     /** A season chosen with the remote stays; until then the page follows the episode list as it comes in. */
     var seasonPicked by remember(key) { mutableStateOf(false) }
     /** All seasons as a list, for a series with many of them. */
@@ -144,11 +148,13 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
     LaunchedEffect(key, libraryVersion, episodes.size) {
         progress = c.library.progressOf(key).associateBy { it.contentId }
         resume = c.library.resumePoint(key)
+        allSeen = c.library.seenAllOf(key)
         if (!seasonPicked || episodes.none { it.season == season }) {
             // Not watched here yet but a new season is in: open on that, not on season 1. Watching it
-            // already: the season of the episode you are at (that is the new one once you are caught up).
+            // already: the season of the episode you are at (that is the new one once you are caught up); all of it
+            // seen: the last season, not back to the first.
             val newSeason = episodes.filter { it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)] == null }.minOfOrNull { it.season }
-            season = (if (progress.isEmpty()) newSeason else null) ?: resume?.first?.season ?: newSeason ?: episodes.firstOrNull()?.season ?: -1
+            season = (if (progress.isEmpty()) newSeason else null) ?: (allSeen ?: resume?.first)?.season ?: newSeason ?: episodes.firstOrNull()?.season ?: -1
         }
     }
 
@@ -156,6 +162,7 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
     // (and it is a series), otherwise on the play button.
     val landOnEpisode = atEpisode && episodes.isNotEmpty()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        held = null   // back from the player: the row may go to the episode you are at now
         if (!landOnEpisode || !runCatching { episodeFocus.requestFocus() }.getOrDefault(false)) runCatching { playFocus.requestFocus() }
     }
     val t = title
@@ -226,12 +233,13 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                             val label = when {
                                 // Nothing came back: the provider did not answer. Offer another try rather than claim there is nothing.
                                 r == null -> if (loading || episodes.isNotEmpty()) stringResource(R.string.loading) else stringResource(R.string.play)
+                                allSeen != null -> stringResource(R.string.from_start)
                                 r.second > 0 -> stringResource(R.string.continue_ep, r.first.season, r.first.number)
                                 progress.isNotEmpty() -> stringResource(R.string.next_ep, r.first.season, r.first.number)
                                 else -> stringResource(R.string.play_ep, r.first.season, r.first.number)
                             }
                             MainButton(label, { if (r != null) Playback.title(ctx, t.key, episodeId = r.first.id) else if (!loading) attempt++ }, Modifier.focusRequester(playFocus),
-                                icon = Sym.PlayArrow)
+                                icon = if (allSeen != null) Sym.Replay else Sym.PlayArrow)
                             // A sharper listing in the same language ("4K"): a choice for the whole series, on or off,
                             // remembered. With it on, Play, every episode below and the next episodes all play from there.
                             // Without a choice, the sharpest this TV shows is on by itself; turning it off sticks.
@@ -350,16 +358,23 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                 }
                 item("episodes") {
                     val shown = episodes.filter { it.season == season }
-                    val current = resume?.first?.id
-                    // Opened from "Continue watching": the row starts at the episode being watched.
+                    val current = (allSeen ?: resume?.first)?.id
+                    // However the page was opened, the row starts at the episode you are at, not at the first one.
                     val rowState = androidx.compose.foundation.lazy.rememberLazyListState(
-                        if (atEpisode) shown.indexOfFirst { it.id == current }.coerceAtLeast(0) else 0)
-                    LaunchedEffect(current, season) {
-                        val i = shown.indexOfFirst { it.id == current }
-                        if (atEpisode && i >= 0) rowState.scrollToItem(i)
-                    }
+                        shown.indexOfFirst { it.id == current }.coerceAtLeast(0))
                     // The same fixed ring as the rows on the home screen: the episodes slide under it.
                     RingRow(shown.size, loops = false, tileW = WIDE_W, tileH = WIDE_H, top = 12.dp) { ring ->
+                    LaunchedEffect(current, season) {
+                        val put = current to season
+                        if (rowPut == put) return@LaunchedEffect
+                        // An episode ticked off in its menu: the row does not slide away under the remote.
+                        val ticked = held != null && rowPut?.second == season
+                        rowPut = put
+                        if (ring.focused || ticked) return@LaunchedEffect
+                        val i = shown.indexOfFirst { it.id == current }.coerceAtLeast(0)
+                        ring.pos = i   // coming down from the buttons lands on it too
+                        rowState.scrollToItem(i)
+                    }
                     WithPivot(EDGE) {
                         LazyRow(state = rowState, contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {

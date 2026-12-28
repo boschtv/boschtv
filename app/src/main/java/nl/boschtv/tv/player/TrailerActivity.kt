@@ -124,6 +124,7 @@ class TrailerActivity : ComponentActivity() {
 
     @SuppressLint("RestrictedApi")   // false positive: overriding the Activity method, as in PlayerActivity
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (BackGuard.skips(event)) return true
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
         val w = web ?: return super.dispatchKeyEvent(event)
         when (event.keyCode) {

@@ -141,6 +141,35 @@ describe('MatchAlerts watching', () => {
     scope.cancel()
   })
 
+  it('tells by itself when a match left at half time goes on, and no goals of it', async () => {
+    let now = match(EventState.LIVE, "40'", 0, 0)
+    const today = vi.fn(() => [shown(now, NOW, NOW + 7_200_000)])
+    const { alerts, scope } = setup(today)
+    const told: string[] = []
+    alerts.alerts.collect((a) => told.push(a.change.name + ' ' + (a.channel?.family ?? '')))
+    for (let i = 0; i < 12; i++) {
+      alerts.watching(now, channel)
+      await vi.advanceTimersByTimeAsync(60_000)
+    }
+    now = match(EventState.LIVE, 'HT', 0, 0)
+    alerts.watching(now, channel)
+    expect(today).not.toHaveBeenCalled()
+    alerts.left()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(told).toEqual([])
+    now = match(EventState.LIVE, "47'", 1, 0, [new Moment(MomentKind.GOAL, "46'", 'Taylor', true, null)])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(told).toEqual(['Resumed ' + channel.family])
+    expect(alerts.on.value.size).toBe(0)
+    // Once, and then the scoreboard is left alone.
+    const reads = today.mock.calls.length
+    now = match(EventState.LIVE, "60'", 2, 0, [])
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(told.length).toBe(1)
+    expect(today.mock.calls.length).toBeLessThanOrEqual(reads + 1)
+    scope.cancel()
+  })
+
   it('does not read the scoreboard for a match that is more than half an hour away', async () => {
     const today = vi.fn(() => [] as LiveSport.Match[])
     const { alerts, scope } = setup(today)

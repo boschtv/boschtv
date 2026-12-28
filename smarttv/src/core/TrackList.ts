@@ -35,6 +35,8 @@ function code(language: string | null): string | null {
  * languages is normal): the viewer's languages come first, the rest goes behind "More languages".
  */
 export const TrackList = {
+  /** The same for the sound a film was made with, once the line says "(original)" itself: "English (original) · Original". */
+  ORIGINAL: ['original', 'originale', 'originales', 'originals', 'origineel', 'originele', 'originalton', 'originalfassung', 'orijinal', 'version', 'versie', 'versión', 'ov', 'vo'] as string[],
   /**
    * What a track's [name] says on top of its language: "Commentary" in "English Commentary (Full)". Null when
    * that is nothing: the language once more ([own]: its names and codes, "Dutch", "Nederlands", "nld"), a word

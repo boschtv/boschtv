@@ -275,6 +275,8 @@ test('settings and info panels on the right, Back closes them one level at a tim
   await page.screenshot({ path: `${SHOTS}settings-size.png` })
   await page.keyboard.press('Escape')
   await expect(settings).toBeVisible()
+  // A Back counts once the screen shows what the one before it did (kit/BackGuard.ts).
+  await page.waitForTimeout(300)
   await page.keyboard.press('Escape')
   await expect(settings).toHaveCount(0)
   // Info (i): what is on and the stream.
@@ -369,6 +371,7 @@ test('the guide: another list of channels with the arrows and OK only, and with 
   await page.keyboard.press('Escape')
   await expect(strip).toHaveCount(0)
   await expect(guide).toBeVisible()
+  await page.waitForTimeout(300)
   await page.keyboard.press('Escape')
   await expect(guide).toHaveCount(0, { timeout: 2_000 })
   expect(real(errors)).toEqual([])

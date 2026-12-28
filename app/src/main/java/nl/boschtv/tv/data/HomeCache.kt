@@ -65,6 +65,7 @@ class HomeCache(context: Context) {
         put("lang", c.lang); put("addedTs", c.addedTs); c.plot?.let { put("plot", it) }
         c.progress?.let { put("progress", it.toDouble()) }; c.label?.let { put("label", it) }
         c.wideImage?.let { put("wideImage", it) }; c.logo?.let { put("logo", it) }
+        c.soon?.let { put("soon", JSONObject().put("day", it.day).put("code", it.code).put("name", it.name)) }
     }
 
     private fun row(o: JSONObject): HomeRow {
@@ -82,5 +83,6 @@ class HomeCache(context: Context) {
         plot = o.optString("plot").ifEmpty { null }, progress = if (o.has("progress")) o.getDouble("progress").toFloat() else null,
         label = o.optString("label").ifEmpty { null }, wideImage = o.optString("wideImage").ifEmpty { null },
         logo = if (o.has("logo")) o.getString("logo") else null,
+        soon = o.optJSONObject("soon")?.let { Soon(it.getLong("day"), it.getString("code"), it.getString("name")) },
     )
 }

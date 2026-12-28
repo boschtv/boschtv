@@ -13,7 +13,9 @@ import { useFocusRequester } from '../../kit/focus/react'
 import { Lines } from '../../kit/Lines'
 import { DP } from '../../kit/stage'
 import { Ahead, hurryPicture, queuePicture } from '../../kit/pictureQueue'
+import { soonWord, today } from '../../data/EpisodeDates'
 import { CardMenu } from '../CardMenu'
+import { EpisodePanel } from '../EpisodePanel'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import { argb } from '../Theme'
@@ -437,10 +439,12 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
     )
   }
   const menuRow = p.menuRow
+  const soon = card.soon
   return (
     <div className={css.wideCard}>
       <Tile
-        onClick={p.onClick}
+        // An episode that is not here yet: nothing to open, so OK says when it comes.
+        onClick={soon ? () => EpisodePanel.open(card, soon, me, p.onClick) : p.onClick}
         onFocus={p.onFocus}
         scale={1}
         ring={false}
@@ -451,6 +455,9 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
         data={{ 'data-key': card.key }}
       >
         <Art url={card.wideImage ?? card.backdrop ?? card.poster} title={card.title} size="w500" />
+        {/* Not to be watched yet: the picture steps back, and says when it comes. */}
+        {soon ? <div className={css.soonShade} /> : null}
+        {soon ? <span className={'text-labelLarge ' + css.soonWord}>{soonWord(soon, today())}</span> : null}
         {overlay}
       </Tile>
       <div className={'text-titleMedium wrap ' + css.wideTitle + ' ' + css.oneLine}>{card.title}</div>

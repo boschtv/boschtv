@@ -407,6 +407,8 @@
     <string name="live_missed">Manqué ? Regarde-le en replay</string>
     <string name="live_popular">Chaînes populaires</string>
     <string name="live_sport">Sport aujourd\'hui</string>
+    <string name="all_sports">Tous les sports</string>
+    <string name="all_sports_line">Tout ce qui passe, sport par sport</string>
     <string name="now_films">Films en ce moment</string>
     <string name="now_sport">Sport en ce moment</string>
     <string name="now_series">Séries en ce moment</string>
@@ -504,11 +506,14 @@
     <string name="episode_code">S%1$d E%2$d</string>
     <string name="episode_ready">Disponible</string>
     <string name="episode_not_here">Pas encore disponible</string>
+    <plurals name="in_n_days"><item quantity="one">Dans %d jour</item><item quantity="other">Dans %d jours</item><item quantity="many">Dans %d jours</item></plurals>
+    <string name="episode_came_out">Sorti le %1$s, mais votre fournisseur ne l’a pas encore.</string>
+    <string name="go_to_series">Voir la série</string>
     <string name="row_film_series">Sagas de films</string>
     <string name="kind_film_series">Saga</string>
     <string name="clubs">Vos sports</string>
-    <string name="clubs_line">Sports, clubs et pilotes en premier</string>
-    <string name="clubs_detail">Ce que vous choisissez passe en premier sur la TV en direct.</string>
+    <string name="clubs_line">Seulement vos sports, clubs et pilotes</string>
+    <string name="clubs_detail">La TV en direct montre ce que vous choisissez. Le reste est dans Tous les sports.</string>
     <string name="clubs_choose">Suivre un club ou un pilote</string>
     <string name="clubs_alerts">Alertes pour leurs matchs</string>
     <string name="clubs_alerts_detail">Coup d’envoi, buts et score final</string>
@@ -516,7 +521,7 @@
     <string name="clubs_none">Impossible à charger pour le moment</string>
     <string name="clubs_sports">Sports</string>
     <string name="clubs_sports_all">Tous</string>
-    <string name="clubs_sports_detail">Les sports que vous choisissez passent en premier sur la TV en direct.</string>
+    <string name="clubs_sports_detail">La TV en direct ne montre que les sports choisis. Les autres sont dans Tous les sports.</string>
     <string name="sport_football">Football</string>
     <string name="sport_motorsport">Sports mécaniques</string>
     <string name="sport_tennis">Tennis</string>
@@ -532,6 +537,7 @@
     <string name="sport_fighting">Boxe et sports de combat</string>
     <string name="sport_winter">Sports d’hiver</string>
     <string name="sport_athletics">Athlétisme</string>
+    <string name="sport_other">Autres sports</string>
     <string name="follow_club">Suivre %1$s</string>
     <string name="scores_hide">Masquer les scores</string>
     <string name="scores_hide_hint">Pas de spoilers : pour chaque match, vous choisissez quand voir le score</string>
@@ -573,6 +579,7 @@
     <string name="at_show_end">À la fin de ce que vous regardez</string>
     <string name="moment_added">Ajouté aux Moments · à regarder quand vous voulez</string>
     <string name="break_half_time">Mi-temps</string>
+    <string name="alert_second_half">La seconde période a commencé</string>
     <string name="show_ended">%1$s est terminé</string>
     <string name="break_ready">Vos moments gardés sont prêts (%1$d) · les regarder</string>
     <string name="n_moments">%1$d moments</string>

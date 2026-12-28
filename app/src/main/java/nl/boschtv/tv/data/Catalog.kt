@@ -36,6 +36,8 @@ data class Card(
     val keyArt: String? = null,
     /** A second backdrop without text, so a wide tile does not show the same picture as the big one above. */
     val altBackdrop: String? = null,
+    /** An episode you cannot watch yet: its tile says so, and OK on it tells when it comes. */
+    val soon: Soon? = null,
 ) {
     /**
      * The word on the tile, if there is something new: a new season or new episodes of a series you know,

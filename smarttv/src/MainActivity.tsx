@@ -34,6 +34,7 @@ import { alertKey, AlertToast, openNotice, ReminderCard, reminderKey, ReplayCard
 import { BrowseScreen } from './ui/Browse'
 import { EpisodeCalendarScreen } from './ui/EpisodeCalendar'
 import { CardMenuHost } from './ui/CardMenu'
+import { EpisodePanelHost } from './ui/EpisodePanel'
 import { HoldPacer, NavItem, Pill, ServiceCard, Tile, useContainer } from './ui/Components'
 import { DetailScreen } from './ui/Detail'
 import { BrowseArgs, HomeScreen, Nav, serviceLogoOf } from './ui/Home'
@@ -512,6 +513,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
         </LayerView>
       ))}
       <CardMenuHost nav={nav} library={c.library} />
+      <EpisodePanelHost />
       <ReminderCard />
       <AlertToast />
       <ReplayCard />

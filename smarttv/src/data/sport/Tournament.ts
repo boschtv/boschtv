@@ -71,14 +71,19 @@ export class Bout {
   }
 }
 
+/** How long after its estimated end a session can still be on: a match nobody filled in the end of doesn't stay all night. */
+const OVERRUN = 3 * 3_600_000
+
 /** What is played one after another with one ticket: an evening of darts, a day of tennis, a fight night. */
 export class Session {
   constructor(readonly start: number, readonly end: number, readonly bouts: Bout[]) {}
 
+  /** [end] is an estimate: begun and not all played yet is still going on, however long the matches take. */
   state(now: number): EventState {
-    if (now < this.start && !this.bouts.some((it) => it.state !== EventState.PRE)) return EventState.PRE
-    if ((this.bouts.length > 0 && this.bouts.every((it) => it.state === EventState.DONE)) || now >= this.end) return EventState.DONE
-    return EventState.LIVE
+    const begun = this.bouts.some((it) => it.state !== EventState.PRE)
+    if (now < this.start && !begun) return EventState.PRE
+    if (this.bouts.length > 0 && this.bouts.every((it) => it.state === EventState.DONE)) return EventState.DONE
+    return now < this.end || (now < this.end + OVERRUN && begun) ? EventState.LIVE : EventState.DONE
   }
 }
 
@@ -104,9 +109,14 @@ export class Tournament {
     readonly credit: string | null = null,
   ) {}
 
+  /** How far [s] is: one that runs late is over at the latest when the next begins. */
+  private state(s: Session, now: number): EventState {
+    return now >= s.end && this.sessions.some((it) => it.start > s.start && it.start <= now) ? EventState.DONE : s.state(now)
+  }
+
   /** The session it is about at [now]: the one that is on, else the next, else the last one. */
   session(now: number): Session | null {
-    return this.sessions.find((it) => it.state(now) !== EventState.DONE) ?? this.sessions[this.sessions.length - 1] ?? null
+    return this.sessions.find((it) => this.state(it, now) !== EventState.DONE) ?? this.sessions[this.sessions.length - 1] ?? null
   }
 
   /**
@@ -114,15 +124,15 @@ export class Tournament {
    * has begun or is close.
    */
   event(now: number): SportEvent | null {
-    const next = this.sessions.find((it) => it.state(now) !== EventState.DONE) ?? null
-    const done = this.sessions.filter((it) => it.state(now) === EventState.DONE)
+    const next = this.sessions.find((it) => this.state(it, now) !== EventState.DONE) ?? null
+    const done = this.sessions.filter((it) => this.state(it, now) === EventState.DONE)
     const last = done[done.length - 1] ?? null
     let s: Session | null
     if (next === null) s = last
-    else if (last !== null && next.state(now) === EventState.PRE && now - last.end < 2 * HOUR && next.start - now > 2 * HOUR) s = last
+    else if (last !== null && this.state(next, now) === EventState.PRE && now - last.end < 2 * HOUR && next.start - now > 2 * HOUR) s = last
     else s = next
     if (s === null) return null
-    return new SportEvent(this.id, Sport.TOURNAMENT, this.id, this.name, s.start, s.end, s.state(now), '', null, null, null, this)
+    return new SportEvent(this.id, Sport.TOURNAMENT, this.id, this.name, s.start, s.end, this.state(s, now), '', null, null, null, this)
   }
 
   /** What is being played, else what comes next: what the tile has room for. */

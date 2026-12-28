@@ -1,7 +1,7 @@
 /** A film series the app knows by itself: TMDB's number, its English name, and its films, oldest first. */
 import { isBlank, lines, toLongOrNull } from '../kit/strings'
 import { trim } from '../core/Kt'
-import { mapNotNull } from '../kit/collections'
+import { distinct, mapNotNull } from '../kit/collections'
 
 export class KnownSeries {
   constructor(readonly id: number, readonly name: string, readonly keys: readonly string[]) {}
@@ -33,5 +33,15 @@ export const SeriesList = {
   /** Those with at least [min] films in the catalog: [has] says which films it has. */
   inCatalog(all: readonly KnownSeries[], has: { has(key: string): boolean }, min: number = 2): KnownSeries[] {
     return all.filter((s) => s.keys.filter((k) => has.has(k)).length >= min)
+  },
+
+  /**
+   * TMDB's film series [id] with [keys] as the app shows it: with the films of our own list, which has together what
+   * TMDB splits in two ("The Hunger Games" and "The Hunger Games Prequel"). Gives the number of the whole and its
+   * films, oldest first; films only TMDB knows came out since, and go last.
+   */
+  whole(all: readonly KnownSeries[], id: number, keys: readonly string[]): [number, string[]] {
+    const ours = all.find((s) => s.id === id) ?? all.find((s) => keys.some((k) => s.keys.indexOf(k) >= 0))
+    return ours === undefined ? [id, keys.slice()] : [ours.id, distinct([...ours.keys, ...keys])]
   },
 }

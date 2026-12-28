@@ -24,6 +24,8 @@ object TrackList {
         "full", "sub", "subs", "subtitle", "subtitles", "ondertitel", "ondertitels", "ondertiteling", "untertitel", "titres", "subtítulos", "altyazı",
         "default", "normal", "regular", "text", "track", "audio", "srt", "subrip", "pgs", "ass", "ssa", "vobsub", "utf", "utf8", "und",
     )
+    /** The same for the sound a film was made with, once the line says "(original)" itself: "English (original) · Original". */
+    val ORIGINAL = listOf("original", "originale", "originales", "originals", "origineel", "originele", "originalton", "originalfassung", "orijinal", "version", "versie", "versión", "ov", "vo")
     private val WORD = Regex("""[\p{L}\p{N}'’]+""")
     private val ADDRESS = Regex("""https?:|www\.|\w\.(com|net|org|info|tv|to|me|cc|io)\b""", RegexOption.IGNORE_CASE)
     private const val EXTRA = 28

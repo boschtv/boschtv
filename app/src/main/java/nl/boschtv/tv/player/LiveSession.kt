@@ -113,7 +113,7 @@ class LiveState {
 class LiveSession(private val c: AppContainer) {
     val state = LiveState()
     private val main = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + nl.boschtv.tv.keepRunning)
     private var made: ExoPlayer? = null
     private var tuneJob: Job? = null
     private var attempt = 0

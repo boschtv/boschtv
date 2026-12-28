@@ -17,22 +17,24 @@ import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
 import { FightNight } from '../data/sport/FightNight'
 import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
-import { Follows } from '../data/sport/Follows'
+import { Follows, type Follow } from '../data/sport/Follows'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { Scores } from '../data/sport/Scores'
+import { SportTile } from '../data/sport/SportTile'
 import { Stage } from '../data/sport/Tournament'
 import { EventState, Sport, SportKind, type Goal, type SportEvent, type Team } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
 import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
 import { useLifecycle, useLifecycleEventEffect } from '../kit/activity'
-import { compareBy, distinctBy, firstOrNull, mapNotNull, sortedBy, sortedWith, take, thenBy, thenByDescending } from '../kit/collections'
+import { compareBy, distinctBy, firstOrNull, groupBy, mapNotNull, sortedBy, sortedWith, take, thenBy, thenByDescending } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { TimeSlicer } from '../kit/scope'
 import { useBackHandler } from '../kit/focus/back'
 import { Cancel, FocusRequester, type FocusProps } from '../kit/focus/engine'
 import { FocusGroup, focusRestorerAroundList, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useFlowAfterStep, useLatest, useLaunched, useProduce, useScope } from '../kit/hooks'
+import { Cancelled, reportError } from '../kit/scope'
 import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
 import { Lines } from '../kit/Lines'
@@ -66,7 +68,7 @@ import {
 import { GuideImage, GuideImages } from './GuideImage'
 import { Warm } from './components/Cards'
 import { LiveSearchPanel } from './LiveSearch'
-import { ClubsPanel } from './ClubsPanel'
+import { ClubsPanel, nameOf, SPORTS } from './ClubsPanel'
 import { PanelBack } from './LineUps'
 import { goalText, MatchPanel } from './MatchStats'
 import { PanelOver, panelNote, SidePanel } from './Notifications'
@@ -104,17 +106,23 @@ export class MatchTile {
   }
 }
 
-/** The way into the TV guide ([guide]), all channels, or ([search]) a search of live TV. */
+/** The way into the TV guide ([guide]), all channels, ([search]) a search of live TV, or ([sports]) every sport there is. */
 export class ShortcutTile {
-  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false) {}
+  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false, readonly sports: boolean = false) {}
   get key(): string {
-    return this.clubs ? 's/clubs' : this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
+    return this.sports ? 's/sports' : this.clubs ? 's/clubs' : this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
   }
 }
 
 /** [posters]: a row of films, shown as posters as on the film pages. */
 export class LiveRowData {
   constructor(readonly id: string, readonly title: string, readonly items: LiveItem[], readonly posters: boolean = false) {}
+
+  /** Every tile once: a guide can have the same programme twice, and two tiles with one key confuse the row. */
+  once(): LiveRowData {
+    const items = distinctBy(this.items, (it) => it.key)
+    return items.length === this.items.length ? this : new LiveRowData(this.id, this.title, items, this.posters)
+  }
 }
 
 export function programme(a: Airing): ProgrammeEntity {
@@ -193,7 +201,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>,
   const content = await c.prefs.contentNow()
   const country = content.country
   const home = content.prefix(country) + '/'
-  const events = mapNotNull(take(LiveRowsCache.sport.filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.stop > now)?.channel)
+  const events = mapNotNull(take(mySport(LiveRowsCache.sport, c.follows.mine.value).filter((it) => it.onAir(now) && !it.unsure), 3), (m) => firstOrNull(m.versions, (it) => it.start <= now && it.until > now)?.channel)
   const reach = sortedBy(
     mapNotNull(
       snap.listed.filter((it) => it.family.startsWith(home) && onNow.has(it.family)),
@@ -215,7 +223,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>,
     if (g.id === Category.EVENTS.id) tiles = tiles.filter((it) => it.now != null)
     if (tiles.length > 0) rows.push(new LiveRowData('g/' + g.id, t('channels_in', g.name), take(tiles, 60)))
   }
-  if (first) await first(sortedBy(rows, (it) => rowRank(it.id)))
+  if (first) await first(sortedBy(rows, (it) => rowRank(it.id)).map((it) => it.once()))
   // The guide is read in this same thread: the picture and the remote get their turn in between.
   const slice = new TimeSlicer()
   const breath = async () => {
@@ -345,7 +353,7 @@ export async function buildRows(c: AppContainer, favorites: ReadonlySet<string>,
     const list = take(distinctBy((await dao.airings(from, tomorrowOver, sportMask, maskOr(clean, GuideGenre.NEWS), 300)).filter((it) => it.start >= from), (it) => lower(it.title)), 90)
     if (list.length >= 3) rows.push(new LiveRowData('tomorrow/sport', t('tomorrow_sport'), list.map((it) => prog(it))))
   }
-  return sortedBy(rows, (it) => rowRank(it.id))
+  return sortedBy(rows, (it) => rowRank(it.id)).map((it) => it.once())
 }
 
 /**
@@ -360,14 +368,48 @@ export const ROW_ORDER: readonly string[] = [
 
 /**
  * A row of sport programmes without the matches: those have their own tile in Today's sport, once each, with all
- * their channels. The sports you chose come first.
+ * their channels. With sports chosen only those: the others are under All sports.
  */
 export function sportRow(items: readonly LiveItem[], matches: readonly LiveSport.Match[], chosen: Set<SportKind>): LiveItem[] {
   const list = items.filter((it): it is ProgrammeTile => it instanceof ProgrammeTile).filter((it) => matchOn(matches, it.ch?.family, it.a.start, it.a.stop) === null)
-  return take(sortedBy(list, (it) => {
+  return take(list.filter((it) => {
     const kind = sportOf(it.a)
-    return chosen.size === 0 || (kind !== null && chosen.has(kind)) ? 0 : 1
+    return chosen.size === 0 || (kind !== null && chosen.has(kind))
   }), 30)
+}
+
+/** The matches for you: with sports chosen only those, and whatever your clubs and drivers play in. The others are under All sports. */
+export function mySport(sport: LiveSport.Match[], follows: Follow[]): LiveSport.Match[] {
+  const chosen = Follows.sports(follows)
+  return chosen.size === 0 ? sport : sport.filter((it) => chosen.has(SportTile.kindOfEvent(it.event)) || Follows.concerns(it.event, follows))
+}
+
+/** The rows of sport from the guide. */
+const SPORT_ROWS: ReadonlySet<string> = new Set(['now/sport', 'tomorrow/sport'])
+
+/** A match there is still something to watch of: not over, or to be seen again. */
+const watchable = (m: LiveSport.Match): boolean => !m.over || m.again != null
+
+/** Today's sport on the page, and at its end the way to all the others: there too when nothing of your own is on. [more]: the guide has sport as well. */
+export function todayRow(sport: LiveSport.Match[], follows: Follow[], more: boolean = false): LiveRowData | null {
+  if (!more && !sport.some(watchable)) return null
+  const mine: LiveItem[] = take(mySport(sport, follows).filter(watchable), 20).map((m) => new MatchTile(m))
+  return new LiveRowData('sport', t('live_sport'), mine.concat(new ShortcutTile(false, false, false, true)))
+}
+
+/** Every sport there is, a row for each: its matches, then what else of it is on now and tomorrow. */
+export function allSports(rows: readonly LiveRowData[], sport: LiveSport.Match[]): LiveRowData[] {
+  const matches = groupBy(sport.filter(watchable), (it) => SportTile.kindOfEvent(it.event))
+  const programmes: ProgrammeTile[] = []
+  for (const r of rows) {
+    if (!SPORT_ROWS.has(r.id)) continue
+    for (const it of r.items) if (it instanceof ProgrammeTile && matchOn(sport, it.ch?.family, it.a.start, it.a.stop) === null) programmes.push(it)
+  }
+  const others = groupBy(programmes, (it) => sportOf(it.a) ?? SportKind.OTHER)
+  return mapNotNull(SPORTS.concat(SportKind.OTHER), (k) => {
+    const items = (matches.get(k) ?? []).map((m): LiveItem => new MatchTile(m)).concat(others.get(k) ?? [])
+    return items.length > 0 ? new LiveRowData('all/' + k.name, t(nameOf(k)), items).once() : null
+  })
 }
 
 export function rowRank(id: string): number {
@@ -431,22 +473,27 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   // Made again only when the rows or today's sport change: new row objects would redraw every row.
   const follows = useFlow(c.follows.mine)
   const chosen = useMemo(() => Follows.sports(follows), [follows])
-  const list = useMemo(() => {
+  // The page with every sport, in the place of the rows (see [allSports]); Back closes it.
+  const [sportsOpen, setSportsOpen] = useState(false)
+  const everySport = useMemo(() => (sportsOpen ? allSports(rows ?? [], sport) : []), [rows, sport, sportsOpen])
+  const inSports = everySport.length > 0
+  const page = useMemo(() => {
     const out: LiveRowData[] = []
     for (const r of rows ?? []) {
-      if (r.id !== 'now/sport' && r.id !== 'tomorrow/sport') out.push(r)
+      if (!SPORT_ROWS.has(r.id)) out.push(r)
       else {
         const items = sportRow(r.items, sport, chosen)
         if (items.length > 0) out.push(new LiveRowData(r.id, r.title, items))
       }
     }
     // Today's sport goes right under Continue watching, when there is any.
-    const shown = sport.filter((it) => !it.over || it.again != null)
-    if (shown.length > 0) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('sport', t('live_sport'), take(shown, 20).map((m) => new MatchTile(m))))
+    const today = todayRow(sport, follows, (rows ?? []).some((it) => SPORT_ROWS.has(it.id)))
+    if (today !== null) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, today)
     // The whole guide and every channel, near the top: the rows only show a selection.
     out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true), new ShortcutTile(false, false, true)]))
     return out
-  }, [rows, sport, chosen])
+  }, [rows, sport, follows]) // eslint-disable-line react-hooks/exhaustive-deps
+  const list = inSports ? everySport : page
   const listRef = useLatest(list)
   // Read only by the big picture: a move of the remote redraws it and the two tiles, not the page.
   const focused = useConst(() => new MutableStateFlow<LiveItem | null>(null))
@@ -565,7 +612,17 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       const early = async (list: LiveRowData[]) => {
         if (list.length > 0) await sc.guard(show(list))
       }
-      const built = await sc.guard(buildRows(c, favorites, waiting ? early : null))
+      let built: LiveRowData[]
+      try {
+        built = await sc.guard(buildRows(c, favorites, waiting ? early : null))
+      } catch (e) {
+        if (e instanceof Cancelled) throw e
+        // The guide being written, a full disk: the rows there are stay, and it is tried again.
+        reportError(e)
+        await sc.delay(10_000)
+        setTick((t) => t + 1)
+        return
+      }
       LiveRowsCache.rows = built
       LiveRowsCache.profile = profile
       WarmPages.start(c, c.profiles.active.value?.kids === true)
@@ -673,7 +730,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       else if (it.m.versions.length > 1 || it.m.unsure) setVersionsOf(it.m)
       else watch(it.m.best.channel)
     } else if (it instanceof ShortcutTile) {
-      if (it.search) setSearching(true)
+      if (it.sports) sportsPage(true)
+      else if (it.search) setSearching(true)
       else if (it.clubs) setClubsOpen(true)
       else Playback.live(s.current.value?.main.id ?? null, it.guide ? 'guide' : 'channels')
     } else {
@@ -685,6 +743,24 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       else if (it.a.stop <= now && ch.archive) Playback.liveReplay(ch.main.id, it.a.start)
       else setActions([ch, it.a])
     }
+  }
+  /** To the page with every sport, and back to the tile it was opened from. */
+  const sportsPage = (opening: boolean) => {
+    setSportsOpen(opening)
+    scope.launch(async (sc) => {
+      if (opening) {
+        await listState.scrollToItem(0)
+        await sc.delay(60)
+        first.requestFocus()
+        return
+      }
+      setRestoreTo(['sport', 's/sports'])
+      await listState.scrollToItem(Math.max(page.findIndex((it) => it.id === 'sport'), 0))
+      await sc.delay(100)
+      restore.requestFocus()
+      await sc.delay(200)
+      setRestoreTo(null)
+    })
   }
   const openRef = useLatest(open)
   // A channel picked for a match: what is over comes back from catch-up, what is not on yet opens its page.
@@ -785,10 +861,12 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       first.requestFocus()
     })
   })
+  // At the top of every sport: back to the page itself.
+  useBackHandler(active && inSports && firstVisible === 0, () => sportsPage(false))
   const deep = firstVisible > 0
   const onDeep = useLatest(p.onDeep)
   // Under a panel as well: a tall one reaches up to where the menu bar stands.
-  useEffect(() => onDeep.current(deep || covering), [deep, covering, onDeep])
+  useEffect(() => onDeep.current(deep || covering || inSports), [deep, covering, inSports, onDeep])
   useEffect(() => () => onDeep.current(false), [onDeep])
 
   const keys = useMemo<FocusProps>(
@@ -870,6 +948,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       <LocalMatches.Provider value={sport}>
         <LocalRepeats.Provider value={repeats}>
           <LiveHero focused={focused} fallback={rows?.[0]?.items[0] ?? null} playing={playing} compact={deep} bind={bind} />
+          {/* Where the menu bar is on the page itself. */}
+          {inSports && !deep ? <div className={'text-headlineMedium ' + css.sportsTitle} data-testid="all-sports">{t('all_sports')}</div> : null}
           <div className={css.rails + (deep ? ' ' + css.deep : '')} data-testid="live-rails">
             {rows == null ? <WaitingRows wide /> : list.length === 0 ? (
               <div className={'text-titleLarge ' + css.nothing}>{t('no_channels')}</div>
@@ -1054,6 +1134,11 @@ export function matchOn(matches: readonly LiveSport.Match[], family: string | nu
   return firstOrNull(matches, (m) => m.versions.some((v) => v.channel.family === family && v.start < stop && v.stop > start))
 }
 
+/** The match on [family] at [now]: also one that runs late, when the guide already has the next programme there. */
+export function matchNow(matches: readonly LiveSport.Match[], family: string, now: number): LiveSport.Match | null {
+  return firstOrNull(matches, (m) => m.versions.some((v) => v.channel.family === family && v.stop <= now && v.until > now))
+}
+
 /** The match behind a tile, if any: a channel's for what is on now, a programme's for its own times. */
 function useMatchOf(item: LiveItem | null): LiveSport.Match | null {
   const matches = useContext(LocalMatches)
@@ -1063,7 +1148,7 @@ function useMatchOf(item: LiveItem | null): LiveSport.Match | null {
 function matchOfIn(matches: readonly LiveSport.Match[], item: LiveItem | null): LiveSport.Match | null {
   if (matches.length === 0) return null
   const now = Date.now()
-  if (item instanceof ChannelTile) return matchOn(matches, item.ch.family, item.now?.start ?? now, item.now?.stop ?? now + 1)
+  if (item instanceof ChannelTile) return matchNow(matches, item.ch.family, now) ?? matchOn(matches, item.ch.family, item.now?.start ?? now, item.now?.stop ?? now + 1)
   if (item instanceof ProgrammeTile) return GuideGenre.any(item.a.genres, GuideGenre.FILM) ? null : matchOn(matches, item.ch?.family, item.a.start, item.a.stop)
   return null
 }
@@ -1649,13 +1734,13 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
       </>
     )
   } else if (item instanceof ShortcutTile) {
-    const sym: Sym = item.search ? 'Search' : item.clubs ? 'Star' : item.guide ? 'Calendar' : 'List'
+    const sym: Sym = item.sports ? 'Trophy' : item.search ? 'Search' : item.clubs ? 'Star' : item.guide ? 'Calendar' : 'List'
     content = (
       <>
         <div className={css.fill + ' ' + css.shortcutBg} />
         <div className={css.shortcut}>
           <SymIcon sym={sym} filled size={44} />
-          <span className={'text-titleLarge ' + css.text + ' ' + css.shortcutName}>{t(item.search ? 'search' : item.clubs ? 'clubs' : item.guide ? 'tv_guide' : 'all_channels')}</span>
+          <span className={'text-titleLarge ' + css.text + ' ' + css.shortcutName}>{t(item.sports ? 'all_sports' : item.search ? 'search' : item.clubs ? 'clubs' : item.guide ? 'tv_guide' : 'all_channels')}</span>
         </div>
       </>
     )
@@ -1711,6 +1796,9 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
           ? [take(item.m.versions, 3).map((it) => it.name).join(' / ') + '?']
           : [item.m.best.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
     ).join(' · ')
+  } else if (item.sports) {
+    title = t('all_sports')
+    line = t('all_sports_line')
   } else if (item.search) {
     title = t('search_live_title')
     line = t('search_live_explain')

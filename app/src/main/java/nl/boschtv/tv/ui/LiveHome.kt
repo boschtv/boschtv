@@ -78,10 +78,12 @@ import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.data.sport.FightNight
 import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.Follow
 import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.data.sport.SportKind
+import nl.boschtv.tv.data.sport.SportTile
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
 import nl.boschtv.tv.player.Playback
@@ -97,10 +99,13 @@ data class ChannelTile(val ch: LiveChannel, val now: Airing?) : LiveItem { overr
 data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolean = false, val art: LiveArt.Art? = null) : LiveItem { override val key get() = "p/${a.family}/${a.start}/${a.title}" }
 data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
 /** The way into the whole TV guide, or the full channel list: the page itself only shows a selection. */
-/** The way into the TV guide ([guide]), all channels, or ([search]) a search of live TV. */
-data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false) : LiveItem { override val key get() = when { clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
+/** The way into the TV guide ([guide]), all channels, ([search]) a search of live TV, or ([sports]) every sport there is. */
+data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false, val sports: Boolean = false) : LiveItem { override val key get() = when { sports -> "s/sports"; clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
 /** [posters]: a row of films, shown as posters as on the film pages. */
-data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false)
+data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false) {
+    /** Every tile once: a guide can have the same programme twice, and two tiles with one key end the app. */
+    fun once(): LiveRowData = items.distinctBy { it.key }.let { if (it.size == items.size) this else copy(items = it) }
+}
 
 fun Airing.programme() = ProgrammeEntity(channelId = channelId, start = start, stop = stop, title = title, description = description,
     subtitle = subtitle, categories = categories, genres = genres, episode = episode, image = image, year = year)
@@ -151,7 +156,7 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
     // (yearly viewing shares) that have something on; for a country not on that list, its first channels.
     val country = c.prefs.content().country
     val home = c.prefs.content().prefix(country) + "/"
-    val events = LiveRowsCache.sport.filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.stop > now }?.channel }
+    val events = mySport(LiveRowsCache.sport, c.follows.mine.value).filter { it.onAir(now) && !it.unsure }.take(3).mapNotNull { m -> m.versions.firstOrNull { it.start <= now && it.until > now }?.channel }
     val reach = snap.listed.filter { it.family.startsWith(home) && it.family in onNow }
         .mapNotNull { ch -> nl.boschtv.tv.core.ChannelReach.rank(country, ch.family.substringAfter('/'))?.let { ch to it } }
         .sortedBy { it.second }.map { it.first }
@@ -165,7 +170,7 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
         val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
         if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", Texts.get(R.string.channels_in, g.name), tiles.take(60))
     }
-    first?.invoke(rows.sortedBy { rowRank(it.id) })
+    first?.invoke(rows.sortedBy { rowRank(it.id) }.map { it.once() })
 
     val saved = c.liveLibrary.savedNow()
     val later = saved.filter { it.start > 0 }.sortedBy { it.start }.mapNotNull { s ->
@@ -258,7 +263,7 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
             .filter { it.start >= from }.distinctBy { it.title.lowercase() }.take(90)
         if (list.size >= 3) rows += LiveRowData("tomorrow/sport", Texts.get(R.string.tomorrow_sport), list.map { prog(it) })
     }
-    rows.sortedBy { rowRank(it.id) }
+    rows.sortedBy { rowRank(it.id) }.map { it.once() }
 }
 
 /**
@@ -280,11 +285,38 @@ internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(when {
 
 /**
  * A row of sport programmes without the matches: those have their own tile in Today's sport, once each, with all
- * their channels. The sports you chose come first.
+ * their channels. With sports chosen only those: the others are under All sports.
  */
 internal fun sportRow(items: List<LiveItem>, matches: List<LiveSport.Match>, chosen: Set<SportKind>): List<LiveItem> =
     items.filterIsInstance<ProgrammeTile>().filter { matchOn(matches, it.ch?.family, it.a.start, it.a.stop) == null }
-        .sortedBy { if (chosen.isEmpty() || sportOf(it.a) in chosen) 0 else 1 }.take(30)
+        .filter { chosen.isEmpty() || sportOf(it.a) in chosen }.take(30)
+
+/** The matches for you: with sports chosen only those, and whatever your clubs and drivers play in. The others are under All sports. */
+internal fun mySport(sport: List<LiveSport.Match>, follows: List<Follow>): List<LiveSport.Match> {
+    val chosen = Follows.sports(follows)
+    return if (chosen.isEmpty()) sport else sport.filter { SportTile.kindOf(it.event) in chosen || Follows.concerns(it.event, follows) }
+}
+
+/** The rows of sport from the guide. */
+private val SPORT_ROWS = setOf("now/sport", "tomorrow/sport")
+
+/** A match there is still something to watch of: not over, or to be seen again. */
+private fun watchable(m: LiveSport.Match) = !m.over || m.again != null
+
+/** Today's sport on the page, and at its end the way to all the others: there too when nothing of your own is on. [more]: the guide has sport as well. */
+internal fun todayRow(sport: List<LiveSport.Match>, follows: List<Follow>, more: Boolean = false, text: (Int) -> String = { Texts.get(it) }): LiveRowData? =
+    if (!more && sport.none(::watchable)) null
+    else LiveRowData("sport", text(R.string.live_sport), mySport(sport, follows).filter(::watchable).take(20).map(::MatchTile) + ShortcutTile(false, sports = true))
+
+/** Every sport there is, a row for each: its matches, then what else of it is on now and tomorrow. */
+internal fun allSports(rows: List<LiveRowData>, sport: List<LiveSport.Match>, text: (Int) -> String = { Texts.get(it) }): List<LiveRowData> {
+    val matches = sport.filter(::watchable).groupBy { SportTile.kindOf(it.event) }
+    val others = rows.filter { it.id in SPORT_ROWS }.flatMap { it.items }.filterIsInstance<ProgrammeTile>()
+        .filter { matchOn(sport, it.ch?.family, it.a.start, it.a.stop) == null }.groupBy { sportOf(it.a) ?: SportKind.OTHER }
+    return (SPORTS + SportKind.OTHER).mapNotNull { k ->
+        (matches[k].orEmpty().map(::MatchTile) + others[k].orEmpty()).takeIf { it.isNotEmpty() }?.let { LiveRowData("all/${k.name}", text(nameOf(k)), it).once() }
+    }
+}
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. [rows] are those of [profile]. */
 private object LiveRowsCache { @Volatile var rows: List<LiveRowData>? = null; @Volatile var profile: Long? = null; var sport: List<LiveSport.Match> = emptyList(); var repeats: List<LiveSport.Repeat> = emptyList() }
@@ -320,14 +352,19 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     // Made again only when the rows or today's sport change: new row objects would redraw every row.
     val follows by c.follows.mine.collectAsState()
     val chosen = remember(follows) { Follows.sports(follows) }
-    val list = remember(rows, sport, chosen) { rows.orEmpty().mapNotNull { r ->
+    // The page with every sport, in the place of the rows (see [allSports]); Back closes it.
+    var sportsOpen by remember { mutableStateOf(false) }
+    val everySport = remember(rows, sport, sportsOpen) { if (sportsOpen) allSports(rows.orEmpty(), sport) else emptyList() }
+    val inSports = everySport.isNotEmpty()
+    val page = remember(rows, sport, follows) { rows.orEmpty().mapNotNull { r ->
         if (r.id != "now/sport" && r.id != "tomorrow/sport") r else sportRow(r.items, sport, chosen).takeIf { it.isNotEmpty() }?.let { r.copy(items = it) }
     }.toMutableList().apply {
         // Today's sport goes right under Continue watching, when there is any.
-        sport.filter { !it.over || it.again != null }.takeIf { it.isNotEmpty() }?.let { shown -> add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("sport", Texts.get(R.string.live_sport), shown.take(20).map(::MatchTile))) }
+        todayRow(sport, follows, rows.orEmpty().any { it.id in SPORT_ROWS })?.let { add(if (firstOrNull()?.id == "continue") 1 else 0, it) }
         // The whole guide and every channel, near the top: the rows only show a selection.
         add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true), ShortcutTile(false, clubs = true))))
     } }
+    val list = if (inSports) everySport else page
     val focused = remember { mutableStateOf<LiveItem?>(null) }
     var actions by remember { mutableStateOf<Pair<LiveChannel, Airing>?>(null) }
     // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
@@ -355,7 +392,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 // Right of the tile you are on, and left of it: going back left needs them just the same.
                 val reach = if (r.posters) 10 else 6
                 r.items.drop(at + 1).take(reach).forEach { warmTile(ctx, r, it) }
-                r.items.subList((at - reach).coerceAtLeast(0), at.coerceIn(0, r.items.size)).forEach { warmTile(ctx, r, it) }
+                // Counted from the tile, not by its place: the row can have become shorter than where you were in it.
+                r.items.take(at.coerceAtLeast(0)).takeLast(reach).forEach { warmTile(ctx, r, it) }
             }
             for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(list.size - 1)) if (j != i) {
                 val r = list[j]
@@ -396,16 +434,24 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         val was = rows == null
         WarmPages.pause()   // this page first: the others wait for it
         // Nothing on screen yet: the channels first, the rest joins below and between them.
-        val built = buildRows(c, s.favorites, if (!was) null else { early -> withContext(Dispatchers.Main) {
-            if (early.isNotEmpty()) { rows = early; if (active) { delay(60); runCatching { first.requestFocus() } } }
-        } })
+        val built = try {
+            buildRows(c, s.favorites, if (!was) null else { early -> withContext(Dispatchers.Main) {
+                if (early.isNotEmpty()) { rows = early; if (active) { delay(60); runCatching { first.requestFocus() } } }
+            } })
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            // The guide being written, a full disk: the rows there are stay, and it is tried again. No reason to end the app.
+            android.util.Log.w("BoschTV", "live rows: ${e.message}")
+            delay(10_000); tick++
+            return@LaunchedEffect
+        }
         val waited = rows == null
         rows = built; LiveRowsCache.rows = built; LiveRowsCache.profile = profile
         WarmPages.start(c, c.profiles.active.value?.kids == true)
         if (waited && active) { delay(60); runCatching { first.requestFocus() } }
         // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
         // And the official picture of a fight night the guide has none for.
-        c.liveArt.fetch(built.flatMap { r -> r.items.mapNotNull { val a = airingOf(it); a?.takeIf { _ -> (r.posters && it is ProgrammeTile) || (a.image == null && FightNight.isOne(a)) } } })
+        val films = built.flatMap { r -> r.items.mapNotNull { val a = airingOf(it); a?.takeIf { _ -> (r.posters && it is ProgrammeTile) || (a.image == null && FightNight.isOne(a)) } } }
+        try { c.liveArt.fetch(films) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("BoschTV", "live art: ${e.message}") }
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -459,6 +505,17 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     fun watch(ch: LiveChannel) = Playback.live(ctx, ch.main.id)
     fun airing(m: LiveSport.Match, v: LiveSport.Version) = Airing(v.channel.main.id, v.name, v.channel.logo, v.channel.family,
         v.start, v.stop, m.event.title, null, m.event.leagueName, null, GuideGenre.SPORT, null, null, null)
+    /** To the page with every sport, and back to the tile it was opened from. */
+    fun sportsPage(open: Boolean) {
+        sportsOpen = open
+        scope.launch {
+            if (open) { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() }; return@launch }
+            restoreTo = "sport" to "s/sports"
+            listState.scrollToItem(page.indexOfFirst { it.id == "sport" }.coerceAtLeast(0))
+            delay(100); runCatching { restore.requestFocus() }
+            delay(200); restoreTo = null
+        }
+    }
     fun open(it: LiveItem) {
         val now = System.currentTimeMillis()
         when (it) {
@@ -478,7 +535,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     else -> watch(it.m.best.channel)
                 }
             }
-            is ShortcutTile -> if (it.search) searching = true else if (it.clubs) clubsOpen = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
+            is ShortcutTile -> if (it.sports) sportsPage(true) else if (it.search) searching = true else if (it.clubs) clubsOpen = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
             is ProgrammeTile -> {
                 val ch = it.ch ?: return
                 when {
@@ -554,9 +611,11 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     androidx.activity.compose.BackHandler(enabled = active && listState.firstVisibleItemIndex > 0) {
         scope.launch { listState.scrollToItem(0); delay(60); runCatching { first.requestFocus() } }
     }
+    // At the top of every sport: back to the page itself.
+    androidx.activity.compose.BackHandler(enabled = active && inSports && listState.firstVisibleItemIndex == 0) { sportsPage(false) }
     val deep by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     // Under a panel as well: a tall one reaches up to where the menu bar stands.
-    LaunchedEffect(deep, covering) { onDeep(deep || covering) }
+    LaunchedEffect(deep, covering, inSports) { onDeep(deep || covering || inSports) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onDeep(false) } }
     val share by androidx.compose.animation.core.animateFloatAsState(if (deep) 0.585f else 0.485f, tween(250), label = "rows")
 
@@ -572,6 +631,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         }
     }) { androidx.compose.runtime.CompositionLocalProvider(LocalMatches provides sport, LocalRepeats provides repeats) {
         LiveHero(focused, rows?.firstOrNull()?.items?.firstOrNull(), s, playing, compact = deep, bind = bind, room = maxHeight * (1f - share))
+        // Where the menu bar is on the page itself.
+        if (inSports && !deep) Text(stringResource(R.string.all_sports), style = MaterialTheme.typography.headlineMedium, color = Ink.Text, modifier = Modifier.padding(start = EDGE, top = 30.dp))
         val railsHeight = maxHeight * 0.485f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) {
             when {
@@ -669,6 +730,11 @@ internal fun matchOn(matches: List<LiveSport.Match>, family: String?, start: Lon
         m.versions.any { v -> v.channel.family == family && v.start < stop && v.stop > start }
     }
 
+/** The match on [family] at [now]: also one that runs late, when the guide already has the next programme there. */
+internal fun matchNow(matches: List<LiveSport.Match>, family: String, now: Long): LiveSport.Match? = matches.firstOrNull { m ->
+    m.versions.any { v -> v.channel.family == family && v.stop <= now && v.until > now }
+}
+
 /** The match behind a tile, if any: a channel's for what is on now, a programme's for its own times. */
 @Composable
 private fun matchOf(item: LiveItem?): LiveSport.Match? {
@@ -676,7 +742,7 @@ private fun matchOf(item: LiveItem?): LiveSport.Match? {
     if (matches.isEmpty()) return null
     val now = System.currentTimeMillis()
     return when (item) {
-        is ChannelTile -> matchOn(matches, item.ch.family, item.now?.start ?: now, item.now?.stop ?: (now + 1))
+        is ChannelTile -> matchNow(matches, item.ch.family, now) ?: matchOn(matches, item.ch.family, item.now?.start ?: now, item.now?.stop ?: (now + 1))
         is ProgrammeTile -> if (GuideGenre.any(item.a.genres, GuideGenre.FILM)) null else matchOn(matches, item.ch?.family, item.a.start, item.a.stop)
         else -> null
     }
@@ -1054,8 +1120,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     is ShortcutTile -> {
                         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.tv.material3.Icon(when { item.search -> Sym.Search; item.clubs -> Sym.Star; item.guide -> Sym.Calendar; else -> Sym.List }.vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
-                            Text(Texts.get(when { item.search -> R.string.search; item.clubs -> R.string.clubs; item.guide -> R.string.tv_guide; else -> R.string.all_channels }), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                            androidx.tv.material3.Icon(when { item.sports -> Sym.Trophy; item.search -> Sym.Search; item.clubs -> Sym.Star; item.guide -> Sym.Calendar; else -> Sym.List }.vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
+                            Text(Texts.get(when { item.sports -> R.string.all_sports; item.search -> R.string.search; item.clubs -> R.string.clubs; item.guide -> R.string.tv_guide; else -> R.string.all_channels }), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                         }
                     }
                     is MatchTile -> {
@@ -1085,7 +1151,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.name, Texts.get(R.string.row_watch_again)) }
                 ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.name } + "?")
                 else listOfNotNull(item.m.best.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
-            is ShortcutTile -> if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
+            is ShortcutTile -> if (item.sports) Texts.get(R.string.all_sports) to Texts.get(R.string.all_sports_line)
+                else if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
                 else if (item.clubs) Texts.get(R.string.clubs) to Texts.get(R.string.clubs_line)
                 else Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
         }

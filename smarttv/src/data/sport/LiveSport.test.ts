@@ -68,6 +68,30 @@ describe('LiveSport', () => {
     expect(espn.events).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps a match that runs late, past the guide', () => {
+    const min = 60_000
+    const v = (family: string, stop: number, guess: boolean = false) => new LiveSport.Version(channel(family, family), 'nl', 0, stop * min, guess)
+    const until = (now: number, ...list: LiveSport.Version[]) => LiveSport.runningLate(list, now * min).map((it) => it.until / min)
+    // Both channels stay; one that stopped long before the others had another part of it, and a guess is no promise.
+    expect(until(250, v('a', 240), v('b', 225))).toEqual([265, 265])
+    expect(until(250, v('a', 240), v('b', 100), v('c', 240, true))).toEqual([265, 100, 240])
+    expect(until(200, v('a', 240))).toEqual([240])
+    // Not for ever.
+    expect(until(240 + 4 * 60 + 1, v('a', 240))).toEqual([240])
+    const match = new LiveSport.Match(arsenal, LiveSport.runningLate([v('a', 240), v('b', 240)], 250 * min))
+    expect(match.channelsNow('a', 250 * min).map((it) => it.channel.family)).toEqual(['a', 'b'])
+  })
+
+  it('reads yesterday too in the small hours only', async () => {
+    const day = new Date(NOW)
+    const night = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 1).getTime()
+    const { sport, espn } = make()
+    await sport.today(night)
+    expect(espn.events).toHaveBeenCalledTimes(2)
+    await sport.today(night + 4 * 3_600_000)
+    expect(espn.events).toHaveBeenCalledTimes(3)
+  })
+
   it('offers the other channels of the match being watched, not one that is off the air or a guess', async () => {
     const { sport } = make()
     const m = (await sport.today(NOW))[0]!
@@ -94,6 +118,33 @@ describe('LiveSport', () => {
     expect((await sport.today(NOW + 61_000)).length).toBe(1)
     fail = true
     expect((await sport.today(NOW + 122_000)).length).toBe(1)
+  })
+
+  it('knows what a channel can switch to at once, while the list is being made again', async () => {
+    let wait: Promise<void> | null = null
+    const { sport } = make({ espn: { events: async () => { await wait; return events } } })
+    const family = '0/ziggo-sport-2'
+    expect(sport.knownOn(family, NOW)).toBeNull()
+    expect(sport.settled).toBe(false)
+    await sport.today(NOW)
+    expect(sport.settled).toBe(true)
+    let go = () => {}
+    wait = new Promise((r) => { go = () => r() })
+    const next = sport.today(NOW + 61_000)
+    expect(sport.knownOn(family, NOW + 61_000)?.channelsNow(family, NOW + 61_000).length).toBe(2)
+    go()
+    expect((await next).length).toBe(1)
+  })
+
+  it('tries again soon after a failed read, not a minute later', async () => {
+    let fail = true
+    const { sport } = make({ espn: { events: async () => { if (fail) throw new Error('down'); return events } } })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await sport.today(NOW)).toEqual([])
+    expect(sport.settled).toBe(false)
+    fail = false
+    expect((await sport.today(NOW + 11_000)).length).toBe(1)
+    expect(sport.settled).toBe(true)
   })
 
   it('tells which match is on a channel now, and its moments when the channel has catch-up', async () => {

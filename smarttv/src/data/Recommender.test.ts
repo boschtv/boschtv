@@ -11,7 +11,7 @@ import { KIND_MOVIE, KIND_SERIES } from './db/Entities'
 import { Card, type Catalog, type TitleQuery } from './Catalog'
 import type { EpisodeCalendar } from './EpisodeDates'
 import { Seed, Taste, type Library } from './Library'
-import { FILM_SERIES, HomeRow, ROW_IN_VIEW, Recommender, RowStyle, spreadOut, withoutTaken } from './Recommender'
+import { FILM_SERIES, HomeRow, ROW_IN_VIEW, Recommender, RowStyle, spreadOut, withoutTaken, SERIES_ROW } from './Recommender'
 import { FilmSeries, type Trends } from './Trends'
 
 Texts.init('en')
@@ -160,6 +160,7 @@ function fakeTrends(trend: string[] = [], rec: Record<string, string[]> = {}, kn
       askedFor.push(k)
       return k in known ? known[k] : tmdb[k] ?? null
     },
+    knownLooks: async () => new Map(),
   } as unknown as Trends
 }
 
@@ -235,6 +236,17 @@ describe('Recommender.home', () => {
     expect(kidsRows.map((x) => x.id)).not.toContain('mylist')
     const grown = await r.home(null, 0, false, WEDNESDAY)
     expect(grown.find((x) => x.id === 'top10-films')!.cards.some((c) => maskHas(c.genres, Genre.KIDS.bit))).toBe(false)
+  })
+
+  it('starts the Christmas row with recent films, not with old ones added last week', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const old = Array.from({ length: 20 }, (_, i) => card(`m:old${i}`, { flags: Flags.CHRISTMAS, rating: 6, year: 1950 + i, addedTs: now }))
+    const recent = Array.from({ length: 8 }, (_, i) => card(`m:new${i}`, { flags: Flags.CHRISTMAS, rating: 6, year: 2025 + (i % 2), addedTs: now - 300 * 86_400 }))
+    const { catalog } = fakeCatalog([...films, ...old, ...recent])
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), noCalendar, new Scope(), () => [])
+    const row = (await r.home(null, 0, false, new Date(2026, 11, 20, 10, 0))).find((x) => x.id === 'kerst')!
+    expect(row.cards.slice(0, 8).every((c) => c.key.startsWith('m:new'))).toBe(true)
+    expect(row.cards.length).toBe(28)
   })
 
   it('puts the season row in its season only', async () => {
@@ -330,7 +342,8 @@ describe('Recommender.similar', () => {
 // Kotlin has no test for the film series rows (2.32.0): these check the rules of its comments.
 describe('Recommender film series', () => {
   const zeros = (n: number) => new Array<number>(n).fill(0)
-  const watchedTaste = (watched: string[], disliked: string[] = []) => new Taste(zeros(Genre.entries.length), zeros(Service.entries.length), new Set(watched), new Set(disliked))
+  const watchedTaste = (watched: string[], disliked: string[] = [], lately: string[] = watched) =>
+    new Taste(zeros(Genre.entries.length), zeros(Service.entries.length), new Set(watched), new Set(disliked), [], [], 0, null, undefined, [], new Set(lately))
   // Two film series and a film that stands alone; parts in order of release.
   const potter = new FilmSeries(1241, 'Harry Potter Collection', ['m:t1', 'm:t2', 'm:t3', 'm:t99'])
   const wick = new FilmSeries(404609, 'John Wick Collection', ['m:t10', 'm:t11'])
@@ -348,10 +361,41 @@ describe('Recommender film series', () => {
     expect(series[0].style).toBe(RowStyle.POSTER)
     // A part this line does not have (m:t99) is left out; the order of release stays, though m:t1 was in view above.
     expect(series[1].cards.map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
-    // The first one high up (before the new rows), the others further down, after the best of the year.
-    const got = ids(rows)
-    expect(got.indexOf('col-404609')).toBeLessThan(got.indexOf('new-movies'))
-    expect(got.indexOf('col-1241')).toBeGreaterThan(got.indexOf('year'))
+    // Further down, after the best of the year: the high place is for the row with all film series.
+    expect(ids(rows).indexOf('col-404609')).toBeGreaterThan(ids(rows).indexOf('year'))
+  })
+
+  it('a film seen long ago no longer keeps its series on the page', async () => {
+    const { catalog } = fakeCatalog(films)
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t10', 'm:t1'], [], ['m:t1'])), fakeTrends([], {}, known), noCalendar, new Scope(), () => [])
+    expect(ids(await r.home(null, 0, false, WEDNESDAY)).filter((x) => x.startsWith(FILM_SERIES))).toEqual(['col-1241'])
+  })
+
+  it('has all film series in one row high up: the one you are busy with, then the others, those seen whole last', async () => {
+    const all = Array.from({ length: 5 }, (_, i) => ({ id: 100 + i, name: `S${i}`, keys: [`m:t7${2 * i}`, `m:t7${2 * i + 1}`] }))
+    const { catalog } = fakeCatalog(films)
+    const taste = watchedTaste(['m:t70', 'm:t71', 'm:t78'], [], ['m:t78'])
+    const r = new Recommender(catalog, fakeLibrary(taste), fakeTrends(), noCalendar, new Scope(), () => all as never)
+    const rows = await r.home(null, 0, false, WEDNESDAY)
+    const tiles = rows.find((x) => x.id === SERIES_ROW)!.cards.map((c) => c.title)
+    expect(tiles.length).toBe(5)
+    expect(tiles[0]).toBe('S4')
+    expect(tiles[4]).toBe('S0')
+    expect(ids(rows).indexOf(SERIES_ROW)).toBeLessThan(ids(rows).indexOf('new-movies'))
+  })
+
+  it('has what TMDB splits in two as one series: in its row, on its page and at a film', async () => {
+    const split = new FilmSeries(200, 'Games Prequel Collection', ['m:t3', 'm:t99'])
+    const all = [{ id: 100, name: 'Games Collection', keys: ['m:t1', 'm:t2', 'm:t3'] }]
+    const { catalog } = fakeCatalog(films)
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t3'])), fakeTrends([], {}, { 'm:t3': split }), noCalendar, new Scope(), () => all as never)
+    const row = (await r.home(null, 0, false, WEDNESDAY)).find((x) => x.id === 'col-100')!
+    expect(row.title).toBe('Games Collection')
+    expect(row.cards.map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
+    expect((await r.seriesFilms(100))[1].map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
+    const [name, others] = (await r.filmSeries('m:t3'))!
+    expect(name).toBe('Games Collection')
+    expect(others.map((c) => c.key)).toEqual(['m:t1', 'm:t2'])
   })
 
   it('leaves out a series seen whole, with fewer than two parts here, without a name, and thumbed-down parts', async () => {

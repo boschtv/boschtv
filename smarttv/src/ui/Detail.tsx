@@ -85,6 +85,8 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
   const [episodes, setEpisodes] = useState<EpisodeEntity[]>([])
   const [progress, setProgress] = useState<Map<string, ProgressEntity>>(new Map())
   const [resume, setResume] = useState<[EpisodeEntity, number] | null>(null)
+  /** Every episode seen: the last one. The page opens there, and Play offers to start over. */
+  const [allSeen, setAllSeen] = useState<EpisodeEntity | null>(null)
   const [inList, setInList] = useState(false)
   const [liked, setLiked] = useState<boolean | null>(null)
   const [similar, setSimilar] = useState<Card[]>([])
@@ -162,12 +164,15 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
     const prog = new Map((await s.guard(c.library.progressOf(key))).map((it) => [it.contentId, it] as [string, ProgressEntity]))
     setProgress(prog)
     const r = await s.guard(c.library.resumePoint(key))
+    const all = await s.guard(c.library.seenAllOf(key))
     setResume(r)
+    setAllSeen(all)
     if (!seasonPicked.current || episodes.every((it) => it.season !== season)) {
       // Not watched here yet but a new season is in: open on that, not on season 1. Watching it
-      // already: the season of the episode you are at (that is the new one once you are caught up).
+      // already: the season of the episode you are at (that is the new one once you are caught up); all of it
+      // seen: the last season, not back to the first.
       const newSeasonNo = minOfOrNull(episodes.filter((it) => fresh.has(it.id) && !prog.has(ContentIds.of(it))), (it) => it.season)
-      setSeason((prog.size === 0 ? newSeasonNo : null) ?? r?.[0].season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
+      setSeason((prog.size === 0 ? newSeasonNo : null) ?? (all ?? r?.[0])?.season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
     }
   }, [key, libraryVersion, episodes.length])
 
@@ -175,6 +180,7 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
   // (and it is a series), otherwise on the play button.
   const landOnEpisode = atEpisode && episodes.length > 0
   useLifecycleEventEffect('ON_RESUME', () => {
+    setHeld(null) // back from the player: the row may go to the episode you are at now
     if (!landOnEpisode || !episodeFocus.requestFocus()) playFocus.requestFocus()
   })
   const t0 = title
@@ -229,7 +235,7 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
     const r = resume
     const label =
       // Nothing came back: the provider did not answer. Offer another try rather than claim there is nothing.
-      r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
+      r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : allSeen !== null ? t('from_start') : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
     buttons.push(
       <MainButton
         key="play"
@@ -239,7 +245,7 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           else if (!loading) setAttempt(attempt + 1)
         }}
         focus={{ requester: playFocus }}
-        icon="PlayArrow"
+        icon={allSeen !== null ? 'Replay' : 'PlayArrow'}
       />,
     )
     // A sharper listing in the same language ("4K"): a choice for the whole series, on or off,
@@ -355,8 +361,7 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           titleKey={t0.key}
           episodes={episodes}
           season={season}
-          current={resume ? resume[0].id : null}
-          atEpisode={atEpisode}
+          current={allSeen !== null ? allSeen.id : resume ? resume[0].id : null}
           progress={progress}
           fresh={fresh}
           backdrop={backdrop}
@@ -698,7 +703,6 @@ function EpisodesRow(p: {
   episodes: EpisodeEntity[]
   season: number
   current: string | null
-  atEpisode: boolean
   progress: ReadonlyMap<string, ProgressEntity>
   fresh: ReadonlySet<string>
   backdrop: string | null
@@ -711,14 +715,21 @@ function EpisodesRow(p: {
   void c
   const shown = useMemo(() => p.episodes.filter((it) => it.season === p.season), [p.episodes, p.season])
   const { current } = p
-  // Opened from "Continue watching": the row starts at the episode being watched.
-  const rowState = useConst(() => new LazyListState(p.atEpisode ? Math.max(0, shown.findIndex((it) => it.id === current)) : 0))
-  useLaunched(() => {
-    const i = shown.findIndex((it) => it.id === current)
-    if (p.atEpisode && i >= 0) void rowState.scrollToItem(i)
-  }, [current, p.season])
+  // However the page was opened, the row starts at the episode you are at, not at the first one.
+  const at = Math.max(0, shown.findIndex((it) => it.id === current))
+  const rowState = useConst(() => new LazyListState(at))
   // The same fixed ring as the rows on the home screen: the episodes slide under it.
   const ring = useConst(() => new RingRowState())
+  const put = useRef(false)
+  useLaunched(() => {
+    // An episode ticked off in its menu: the row does not slide away under the remote.
+    const ticked = p.held !== null && put.current
+    put.current = true
+    if (ring.focused || ticked) return
+    ring.pos = at // coming down from the buttons lands on it too
+    updateRing(ring)
+    void rowState.scrollToItem(at)
+  }, [current, p.season])
   const count = shown.length
   const focus = useMemo<FocusProps>(() => ({ enter: () => (ring.enterHeld ? ring.requesterFor(ring.pos) : undefined) }), [ring])
   const onFocusItem = (pos: number, _node: FocusNode) => {
