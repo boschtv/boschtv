@@ -49,7 +49,7 @@ const MUTED = '#9096b5'
 const STAY_MS = 5_000
 
 /** The commentary of a broadcast, in the viewer's own words: "Nederlands", "International", "Olav Mol". */
-function voiceTitle(voice: Voice): string {
+export function voiceTitle(voice: Voice): string {
   switch (voice.kind) {
     case VoiceKind.LANGUAGE:
       return (languageName(voice.said) ?? voice.said).replace(/[()]/g, '')

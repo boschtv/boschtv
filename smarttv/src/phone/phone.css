@@ -1,0 +1,224 @@
+/* The phone app's page (src/phone/), over the TV app's page rules (global.css), which its players still use.
+   Sizes here and in the phone's screens are CSS pixels, never dp or sp: a phone is laid out for its own
+   screen, not for a 1920 x 1080 stage. The colours are the TV app's (gen/theme.css). */
+
+:root {
+  /* Space between the screen's left and right edge and what is on it. */
+  --phone-edge: 16px;
+  /* Between the tiles of a row. */
+  --phone-gap: 8px;
+  /* The tab bar's height with the room under it, over the phone's home indicator. */
+  --phone-bar: 64px;
+  /* A button's corners, as the TV's (Components.module.css): rounded, no pill. Round is for icons alone. */
+  --phone-corner: 14px;
+  --phone-top: env(safe-area-inset-top, 0px);
+  --phone-bottom: env(safe-area-inset-bottom, 0px);
+  /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */
+  --phone-poster: min(28vw, 150px);
+  /* The small player at the top (Player.tsx): 16:9 across the phone, at most most of a sideways screen. */
+  --phone-small: min(56.25vw, 62vh);
+}
+
+/* No zooming, as in an app: a double tap is two taps, and two fingers do not zoom the page (iPhone's Safari
+   leaves out user-scalable=no). A slider takes the finger itself. */
+html,
+body,
+#app,
+#app * {
+  touch-action: pan-x pan-y;
+}
+
+#app input[type='range'] {
+  touch-action: none;
+}
+
+body {
+  font-size: 15px;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink-bg);
+}
+
+/* Only the players use the stage on a phone (PhoneApp.tsx): it covers the phone's screens while one plays,
+   on black where a picture held upright leaves room. */
+.phone-player {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+}
+
+.phone-player[hidden] {
+  display: none;
+}
+
+/* What turns with the player (the film and the phone's controls over it). */
+.phone-player-turn {
+  position: absolute;
+  inset: 0;
+}
+
+/* Big while the phone is held upright: a quarter turn clockwise, the width and height swapped, as the
+   screen of a phone turned to the left would show it. */
+.phone-player-turned .phone-player-turn {
+  inset: auto;
+  left: 0;
+  top: 0;
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  -webkit-transform-origin: 0 0;
+  transform-origin: 0 0;
+  -webkit-transform: rotate(90deg) translateY(-100%);
+  transform: rotate(90deg) translateY(-100%);
+}
+
+/* The stage's box: the whole screen, or the small player's place at the top. */
+.phone-player-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Big, the film keeps clear of the camera and the rounded corners; pinched out (.phone-player-zoomed) it fills
+   the screen to its edges (gestures.ts, Player.tsx). */
+.phone-player-big .phone-player-box {
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+}
+
+.phone-player-turned .phone-player-box {
+  left: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-top, 0px);
+}
+
+.phone-player-zoomed .phone-player-box {
+  left: 0;
+  right: 0;
+}
+
+/* Small: a box at the top (under the phone's own top edge), the page under it. */
+.phone-player-small {
+  bottom: auto;
+  height: calc(var(--phone-top) + var(--phone-small));
+  background: var(--ink-bg);
+  animation: phone-player-in 320ms ease-out;
+}
+
+/* Back from the whole screen it does not come in anew. */
+.phone-player-small.phone-player-moved {
+  animation: none;
+}
+
+@keyframes phone-player-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The picture runs into the page, as the big picture at the top of the TV's pages does: it fades into the
+   page's colour at the bottom, and a little under the phone's own top edge. Under the controls, over the film. */
+.phone-player-small .phone-player-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, var(--ink-bg) 0, rgba(10, 10, 36, 0.62) 6%, rgba(10, 10, 36, 0.22) 13%, rgba(10, 10, 36, 0) 26%),
+    linear-gradient(to bottom, var(--ink-bg) 0, rgba(10, 10, 36, 0.4) 7%, rgba(10, 10, 36, 0) 18%);
+}
+
+/* The phone shows its own (Player.tsx), at a size for a phone. */
+.phone-player [data-testid='spinner'] {
+  visibility: hidden;
+}
+
+.phone-player-small .phone-player-box {
+  top: var(--phone-top);
+}
+
+/* A film's controls and its side panels are the phone's own (phone/Player.tsx), small or big: the TV's,
+   made for a remote, stay away. */
+.phone-player [data-testid='vod-controls'],
+.phone-player [data-testid='live-bar'],
+.phone-player [data-testid='live-banner'],
+.phone-player [data-testid='live-settings'],
+.phone-player [data-testid='live-channels'],
+.phone-player [data-testid='timeline'],
+.phone-player [data-testid='vod-tracks'],
+.phone-player [data-testid='vod-speed'] {
+  visibility: hidden;
+}
+
+/* Small, the rest of the TV's controls stay away too. The subtitles a bit larger, so they read at this
+   size (zoom wraps them within the picture, as a larger letter would). */
+.phone-player-small [data-testid='vod-over'],
+.phone-player-small [data-testid='vod-next-card'],
+.phone-player-small [data-testid='vod-notice'],
+.phone-player-small [data-testid='live-note'] {
+  visibility: hidden;
+}
+
+/* Subtitles larger than on a TV, which fills more of what the viewer sees (Player.swift has the same sizes). */
+[data-testid='subtitles'] {
+  zoom: 1.36;
+}
+
+.phone-player-small [data-testid='subtitles'] {
+  zoom: 1.68;
+  /* Clear of where the picture fades out. */
+  transform: translateY(-9%);
+}
+
+/* What the phone shows besides the players; with a small player open, it starts under it. */
+.phone-screens {
+  position: absolute;
+  inset: 0;
+}
+
+.phone-screens.under-player {
+  top: calc(env(safe-area-inset-top, 0px) + var(--phone-small));
+  /* The phone's top edge is the player's now. */
+  --phone-top: 0px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}
+
+/* In the app, VLC draws under the page (player/engine/NativeEngine.ts): all there is around and behind the film
+   is see-through, over the app's own colour. Full screen, the phone's screens would show through too. */
+[data-see-through] {
+  background: none !important;
+}
+
+[data-see-through] .phone-screens:not(.under-player) {
+  visibility: hidden;
+}
+
+/* While the film goes from small to big or back (Player.tsx) it passes under the pages: they come back after. */
+[data-film-moves] .phone-screens {
+  visibility: hidden;
+}
+
+[data-film-moves] .phone-player-box::after {
+  opacity: 0;
+}

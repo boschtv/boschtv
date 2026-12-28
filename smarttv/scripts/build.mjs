@@ -7,11 +7,11 @@
 // app from its own storage, not from a web server).
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
-const ALL = ['web', 'webos', 'tizen', 'vidaa', 'desktop']
+const ALL = ['web', 'webos', 'tizen', 'vidaa', 'desktop', 'phone']
 const wanted = process.argv.slice(2)
 const platforms = wanted.length > 0 ? wanted : ALL
 for (const p of platforms) {
@@ -41,6 +41,11 @@ for (const platform of platforms) {
   // From file:// a script or stylesheet marked `crossorigin` is refused: the page has no origin to
   // compare with. The marks are of no use to an app that only loads its own files.
   const out = process.env.OUT_DIR ?? `dist/${platform}`
+  // The phone app's page is phone.html (vite.config.ts); its shell opens index.html.
+  if (platform === 'phone') renameSync(`${here}${out}/phone.html`, `${here}${out}/index.html`)
+  // The owner's own service logos, never in git (vite.config.ts tells the page which there are).
+  const icons = fileURLToPath(new URL('../../app/src/main/assets/icons', import.meta.url))
+  if (platform === 'phone' && existsSync(icons)) cpSync(icons, `${here}${out}/logos`, { recursive: true, filter: (f) => !f.endsWith('.DS_Store') })
   const index = `${here}${out}/index.html`
   const html = readFileSync(index, 'utf8')
   const fixed = html.replace(/\s+crossorigin(="[^"]*")?/g, '')

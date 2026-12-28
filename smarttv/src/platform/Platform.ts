@@ -5,10 +5,11 @@ import type { Engine } from '../player/engine/Engine'
  * What differs between TVs. Everything else in the app is the same code on every platform.
  *
  * One implementation per platform lives next to this file (web.ts for a desktop browser, webos.ts,
- * tizen.ts, vidaa.ts, desktop.ts for the desktop app); index.ts picks the one this build is for.
+ * tizen.ts, vidaa.ts, desktop.ts for the desktop app, phone.ts for the phone app); index.ts picks the one this
+ * build is for.
  */
 export interface Platform {
-  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa' | 'desktop'
+  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa' | 'desktop' | 'phone'
 
   /** The remote's own key numbers, laid over the ones every TV shares (kit/keys.ts). */
   readonly keys: Record<number, Key>
@@ -53,6 +54,13 @@ export interface Platform {
    * Missing on a TV, whose app always fills the screen.
    */
   toggleFullScreen?(): void
+
+  /**
+   * A phone: hold the screen sideways and filled while a player is open ([on]), and give it back after.
+   * As the phone apps of the streaming services do: the players are drawn for a wide screen. Missing on a
+   * TV and a computer.
+   */
+  holdSideways?(on: boolean): void
 
   /** What this TV is and can show. */
   device(): Promise<Device>

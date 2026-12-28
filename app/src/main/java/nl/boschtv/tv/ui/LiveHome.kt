@@ -168,7 +168,7 @@ private suspend fun buildRows(c: AppContainer, favorites: Set<String>, first: (s
     // event is on: the rest of the time they are empty placeholders.
     snap.groups.forEach { g ->
         val tiles = g.channels.map(::tile).let { t -> if (g.id == LiveChannels.Category.EVENTS.id) t.filter { it.now != null } else t }
-        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", Texts.get(R.string.channels_in, g.name), tiles.take(60))
+        if (tiles.isNotEmpty()) rows += LiveRowData("g/${g.id}", g.name, tiles.take(60))
     }
     first?.invoke(rows.sortedBy { rowRank(it.id) }.map { it.once() })
 
