@@ -391,6 +391,7 @@ class HouseholdRoom(private val household: Household, private val scope: Corouti
     }
 
     private companion object {
-        const val LINGER_MS = 10_000L
+        /** Between two screens, or two previews on Home, there is a while without a player. Staying costs less than coming back. */
+        const val LINGER_MS = 60_000L
     }
 }

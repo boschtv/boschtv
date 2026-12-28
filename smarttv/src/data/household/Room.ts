@@ -42,8 +42,8 @@ interface Play { name: string; login: string; quiet: boolean }
 interface Taken { given: Given | null }
 
 const PING_MS = 45_000
-/** Between two screens there is a moment without a player. */
-const LINGER_MS = 10_000
+/** Between two screens, or two previews on Home, there is a while without a player. Staying costs less than coming back. */
+const LINGER_MS = 60_000
 /** How long somebody who waits for a film waits for the server. */
 const WAIT_MS = 2_500
 /** And for the other device, which has to stop its stream first. */
