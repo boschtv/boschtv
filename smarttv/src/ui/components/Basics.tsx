@@ -5,7 +5,7 @@
  * Focus is styled in CSS (`[data-focused]`), so a step of the remote re-renders none of these.
  */
 import { withEmoji } from '../../kit/Emoji'
-import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, type CSSProperties, type ReactNode, useState } from 'react'
 import { App, type AppContainer } from '../../App'
 import { Cancel, type FocusProps, type FocusRequester } from '../../kit/focus/engine'
 import { Focusable } from '../../kit/focus/react'
@@ -453,11 +453,32 @@ export function sized(url: string | null | undefined, size: string): string | nu
 }
 
 /** A picture, or the title in text on SurfaceHi when there is none. Sized by its parent. */
-export function Art(p: { url: string | null | undefined; title: string; scale?: ContentScale; size?: string; className?: string }): JSX.Element {
-  if (!p.url || p.url.trim() === '') return <ArtText title={p.title} className={p.className} />
+export function Art(p: {
+  url: string | null | undefined
+  title: string
+  scale?: ContentScale
+  size?: string
+  className?: string
+  /** Shown when [url] does not load. */
+  instead?: string | null
+  onMissing?: () => void
+}): JSX.Element {
+  const [missing, setMissing] = useState<string | null>(null)
+  const url = missing !== null && missing === p.url && p.instead && p.instead !== p.url ? p.instead : p.url
+  if (!url || url.trim() === '') return <ArtText title={p.title} className={p.className} />
   return (
     <div className={css.art + (p.className ? ' ' + p.className : '')}>
-      <Image src={sized(p.url, p.size ?? 'w342')} alt={p.title} scale={p.scale ?? 'crop'} fallback={<ArtText title={p.title} />} />
+      <Image
+        src={sized(url, p.size ?? 'w342')}
+        alt={p.title}
+        scale={p.scale ?? 'crop'}
+        fallback={<ArtText title={p.title} />}
+        onError={() => {
+          if (url !== p.url) return
+          setMissing(url)
+          p.onMissing?.()
+        }}
+      />
     </div>
   )
 }

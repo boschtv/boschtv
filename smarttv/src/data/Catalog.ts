@@ -617,6 +617,11 @@ export class Catalog {
     return this.dao.episodes(key)
   }
 
+  /** Episodes with something found for them since their list was read (a photo). */
+  saveEpisodes(eps: EpisodeEntity[]): Promise<void> {
+    return this.dao.insertEpisodes(eps)
+  }
+
   /** Works out again which series have a new season or new episodes in ([WhatsNew]). */
   async refreshWhatsNew(): Promise<void> {
     await orNull(async () => {

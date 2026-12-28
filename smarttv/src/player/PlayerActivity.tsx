@@ -2639,7 +2639,7 @@ function FloatingLayer(p: { ui: VodUi; player: Engine; onNext: () => void; float
       <div className={css.nextColumn}>
         {left !== null && <div className={'text-labelLarge ' + css.leftPill}>{t(left)}</div>}
         {next !== null ? (
-          <NextCard next={next} image={next.image ?? seriesImage} seconds={floating.inSeconds} onClick={p.onNext} focus={{ requester: p.floatFocus }} />
+          <NextCard next={next} image={next.image} seriesImage={seriesImage} seconds={floating.inSeconds} onClick={p.onNext} focus={{ requester: p.floatFocus }} />
         ) : (
           <OverPicture text={t('next_episode')} seconds={floating.inSeconds} onClick={p.onNext} focus={{ requester: p.floatFocus }} />
         )}
@@ -2897,13 +2897,13 @@ function OverPicture(p: { text: string; seconds: number | null; onClick: () => v
  * which one it is. A countdown ([seconds] until it starts) runs along the bottom of the picture. Dark glass
  * while the control bar has the remote, white once it has it itself.
  */
-function NextCard(p: { next: EpisodeEntity; image: string | null; seconds: number | null; onClick: () => void; focus?: { requester: FocusRequester } }): JSX.Element {
+function NextCard(p: { next: EpisodeEntity; image: string | null; seriesImage: string | null; seconds: number | null; onClick: () => void; focus?: { requester: FocusRequester } }): JSX.Element {
   const filled = p.seconds === null ? 0 : Math.min(Math.max(1 - (p.seconds * 1000) / AUTO_NEXT_MS, 0), 1)
   return (
     <Focusable className={css.nextCard} onClick={p.onClick} focus={p.focus} data-testid="vod-next-card">
       <div className={css.still}>
         {/* As sharp as the card is wide on a 4K screen; w300 looked soft. */}
-        <Art url={p.image} title={p.next.name} size="w780" className={css.fill} />
+        <Art url={p.image || p.seriesImage} title={p.next.name} size="w780" className={css.fill} instead={p.seriesImage} />
         {p.seconds !== null && (
           <div className={css.stillBar}>
             <div className={css.stillFill} style={{ transform: 'scaleX(' + filled + ')' }} />
