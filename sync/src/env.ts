@@ -6,6 +6,9 @@ export interface Env {
   [db: `DB${number}`]: D1Database | undefined
   STRANGERS?: RateLimiter
   DEVICES?: RateLimiter
+  /** What our own apps send along, separated by commas: an old key keeps working until its app versions are gone.
+   *  Without it anyone may call, for a server on your own computer. */
+  APP_KEYS?: string
   NEW_HOUSEHOLDS_PER_DAY?: string
   MAX_HOUSEHOLD_BYTES?: string
 }

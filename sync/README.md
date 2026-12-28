@@ -32,6 +32,8 @@ with AES-256-GCM and a household key the server never gets. That does not depend
 | A provider login (the provider too) | See that it is known, and ask to be let in. A TV of the household has to say yes |
 | The recovery code | Get in. That is what it is for: 120 random bits, so it cannot be guessed |
 | A TV that was removed | Nothing new, but it still has what it had |
+| Only the address | Nothing: every call needs the app key |
+| The app key (it can be dug out of an app) | Make empty households, up to the limit of the day, and ask to be let in. No way into a household |
 
 The code on both screens is made from the new TV's public key, so a server that swaps the key shows another code.
 **The app must compute the code itself from `publicKey`** and never show the one the server sends.
@@ -40,7 +42,8 @@ The code on both screens is made from the new TV's public key, so a server that 
 
 `POST /v1/<call>` with JSON, sent as `text/plain` (another content type or an `Authorization` header makes a
 browser send an extra request first). Bytes are base64url without padding. Every answer has `now`, the server's time;
-an error has `error`. `secret` is 32 random bytes the TV makes once and keeps.
+an error has `error`. `secret` is 32 random bytes the TV makes once and keeps. Every call also sends `app`, the app key;
+without a right one the answer is 403 `app_unknown`, before any database is touched.
 
 | Call | Sends | Gets |
 | --- | --- | --- |
@@ -77,11 +80,27 @@ again, keep the local copy), `login_taken`, `login_unknown`, `join_unknown`, `re
 
 It fits a free Cloudflare account. The free limits count per account, so give it an account of its own.
 
-1. `npm ci`, then `npx wrangler login`.
-2. `cp wrangler.jsonc wrangler.local.jsonc` (never committed).
-3. `npx wrangler d1 create boschtv-sync-1 --location weur`, and put the id it prints in `wrangler.local.jsonc`.
-4. `npx wrangler d1 migrations apply DB1 --remote -c wrangler.local.jsonc`
-5. `npx wrangler deploy -c wrangler.local.jsonc`
+```bash
+npm ci
+export CLOUDFLARE_ACCOUNT_ID=…     # the account's number, in the address of its dashboard
+export CLOUDFLARE_API_TOKEN=…      # a token for that account only, with D1: Edit and Workers Scripts: Edit
+export SYNC_APP_KEY=…              # openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
+npm run online
+```
 
-**A next database**, at about 400 MB: make `boschtv-sync-2`, add it to `d1_databases` as `DB2`, apply the migrations to
-it, deploy. New households go there. Never take a database away or change its number: a TV's id holds it.
+`npm run online` can be run again at any time and from any computer. It finds the databases `boschtv-sync-1` to
+`boschtv-sync-10` by their name and makes the ones that are missing, brings their tables up to date, and puts the
+server online. It writes `wrangler.local.jsonc` (never committed). The first time, it takes a few minutes before the
+address accepts secure connections.
+
+The builds need the same `SYNC_APP_KEY`, and the server's address. To change the key, set `new,old` here and only the
+new one in the builds; drop the old one when no app uses it any more.
+
+The owner's values are in Infisical, so there it is:
+
+```bash
+infisical run --env prod --path /cloudflare -- npm run online
+```
+
+**Ten databases** is all the free plan has: 500 MB each, 5 GB together. A new household goes to the emptiest one and
+never moves. Never take a database away or change its number: a TV's id holds it.

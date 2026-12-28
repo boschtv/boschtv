@@ -19,6 +19,22 @@ async function letIn(old: ReturnType<typeof tv>, extra: object = {}) {
   return { ok, state, tv: tv(s, state.device, secret) }
 }
 
+describe('the app key', () => {
+  it('is asked for on every call, before anything else', async () => {
+    const [now, old] = [bytes(32), bytes(32)], own = await startServer(1, { APP_KEYS: `${now},${old}` })
+    const secret = bytes(32), made = await own.call('create', { secret, app: now })
+    expect(made.status).toBe(200)
+    for (const app of [undefined, '', ',', bytes(32), now + ' ', `${now},${old}`, 5, null]) {
+      for (const name of ['lookup', 'create', 'join', 'joinState', 'recover', 'pull', 'push', 'household', 'erase']) {
+        expect(await own.call(name, { device: made.device, secret, after: '', app })).toMatchObject({ status: 403, error: 'app_unknown' })
+      }
+    }
+    for (const app of [now, old]) expect((await own.call('pull', { device: made.device, secret, after: '', app })).status).toBe(200)
+    expect((await own.call('pull', { device: made.device, secret: bytes(32), after: '', app: now })).status).toBe(401)
+    await own.stop()
+  })
+})
+
 describe('saving and fetching', () => {
   it('gives another TV what the first one saved, once', async () => {
     const a = await newTv(s), b = (await letIn(a)).tv
@@ -217,9 +233,34 @@ describe('getting out', () => {
 })
 
 describe('more databases', () => {
-  it('puts new households in the last one, with the directory in the first', async () => {
-    const own = await startServer(2), l = bytes(16), a = await newTv(own, { login: l })
+  it('fills all ten by itself: a new household goes to the emptiest', async () => {
+    const own = await startServer(10), at = (t: { device: string }) => Number(t.device.split('.')[0])
+    // Nine that hold something: the tenth is the only empty one left.
+    for (let n = 1; n <= 9; n++) await (await own.db(n)).prepare('INSERT INTO items VALUES (0, ?, 1, zeroblob(100000))').bind(new Uint8Array(16)).run()
+    const a = await newTv(own)
+    expect(at(a)).toBe(10)
+    for (let i = 0; i < 4; i++) expect((await a.call('push', { items: [item(bytes(16), 0, bytes(60_000))] })).status).toBe(200)
+    const next = await newTv(own)
+    expect(at(next)).not.toBe(10)
+    // Who is in, stays where they are.
+    expect((await a.call('pull', { after: '' })).items).toHaveLength(4)
+    await own.stop()
+  })
+
+  it('takes another one when the emptiest had its share of the day, and stops at the limit of all together', async () => {
+    const own = await startServer(2, { NEW_HOUSEHOLDS_PER_DAY: '4' }), used: string[] = []
+    for (let i = 0; i < 4; i++) used.push((await newTv(own)).device.split('.')[0]!)
+    expect(used.sort()).toEqual(['1', '1', '2', '2'])
+    expect((await own.call('create', { secret: bytes(32) })).error).toBe('busy')
+    await own.stop()
+  })
+
+  it('keeps the directory in the first, wherever the household is', async () => {
+    const own = await startServer(2), l = bytes(16)
+    await (await own.db(1)).prepare('INSERT INTO items VALUES (0, ?, 1, zeroblob(100000))').bind(new Uint8Array(16)).run()
+    const a = await newTv(own, { login: l })
     expect(a.device.startsWith('2.')).toBe(true)
+    await (await own.db(1)).prepare('DELETE FROM items').run()
     await a.call('push', { items: [item(bytes(16), 0)] })
     const count = async (n: number, t: string) => (await (await own.db(n)).prepare(`SELECT count(*) AS n FROM ${t}`).first<{ n: number }>())!.n
     expect([await count(1, 'items'), await count(2, 'items'), await count(1, 'logins'), await count(2, 'logins')]).toEqual([0, 1, 1, 0])
@@ -267,6 +308,20 @@ describe('at night', () => {
     await (worker as any).scheduled({ cron: '17 3 * * *' })
     expect((await old.call('pull', { after: '' })).error).toBe('unknown_device')
     expect((await fresh.call('pull', { after: '' })).status).toBe(200)
+    await own.stop()
+  })
+})
+
+describe('at night, with ten databases', () => {
+  it('erases a few of all together', async () => {
+    const own = await startServer(10)
+    for (let n = 1; n <= 10; n++) await (await own.db(n)).prepare('INSERT INTO households (created, used) VALUES (1, 1)').run()
+    const left = async () => { let c = 0; for (let n = 1; n <= 10; n++) c += (await (await own.db(n)).prepare('SELECT count(*) AS c FROM households').first<{ c: number }>())!.c; return c }
+    const worker = await own.mf.getWorker()
+    await (worker as any).scheduled({ cron: '17 3 * * *' })
+    expect(await left()).toBe(5)
+    await (worker as any).scheduled({ cron: '17 3 * * *' })
+    expect(await left()).toBe(0)
     await own.stop()
   })
 })

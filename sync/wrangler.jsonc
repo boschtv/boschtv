@@ -1,13 +1,13 @@
 {
   // The sync server. See README.md for putting it on your own (free) Cloudflare account.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "boschtv-sync",
+  "name": "sync",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "d1_databases": [
-    // A next database is DB2, then DB3, up to DB10. New households go to the last one; nobody moves.
+    // Enough for `npm run dev`. `npm run online` makes DB1 to DB10 on your account; new households go to the emptiest.
     { "binding": "DB1", "database_name": "boschtv-sync-1", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
   "ratelimits": [

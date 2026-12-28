@@ -1,7 +1,7 @@
 # Plan: the same profiles and Continue watching on every TV
 
-Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is not
-online yet, and no app talks to it.
+Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is
+online since 28 December 2026, with its ten databases, but no app talks to it yet.
 
 ## Goal
 
@@ -50,6 +50,8 @@ costs anyone their place, and every TV can fill a new server from its own copy.
   household key is encrypted for the new TV's public key. The recovery code does the same without another TV.
 - Each TV has its own random access token (the server keeps only its hash), so one TV can be removed.
 - Titles, profiles and progress are encrypted on the TV. The server sees ids, sizes and times.
+- Every call carries an app key that is built into our apps (from Infisical), so whoever only finds the address
+  gets nothing. It can be dug out of an app, so nothing else depends on it.
 - Join requests expire after 10 minutes, and lookups and joins are rate limited.
 
 A removed TV cannot fetch anything new, but it still has what it already had. Replacing the household key is
@@ -79,8 +81,8 @@ The free plan allows 500 MB per database, 10 databases and 5 GB in total. The Wo
   every database.
 - A new household gets a database number, which never changes. It is stored with its logins and is part of
   each TV's access token, so a normal save goes straight to the right database without a look-up first.
-- We start with one database. When it reaches about 400 MB, we add the next one to the Worker's settings and
-  new households go there. Nobody has to be moved, and the apps notice nothing.
+- All ten are there from the start (`npm run online` in `sync/` makes them). A new household goes to the emptiest
+  one, by itself. Nobody has to be moved, and the apps notice nothing.
 
 This adds storage only. The daily limits count for the whole Cloudflare account, not per database.
 
@@ -124,7 +126,7 @@ For 800 households, about 3 hours a day, about 16 saves a day each. Measured wit
 | Rows written a day | about 40,000 (item, its index and the counter) | 100,000 |
 | Storage | about 80 MB a year | 500 MB per database, 5 GB in total |
 
-One database lasts about six years, and more can be added (see "More than one database"). Households that have not synced for 12 months are deleted from the
+One database would last about six years; there are ten (see "More than one database"). Households that have not synced for 12 months are deleted from the
 server; their TVs keep their own copy and can upload it again.
 
 ## Steps

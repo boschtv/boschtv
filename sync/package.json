@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler d1 migrations apply DB1 --local && wrangler dev",
+    "online": "node scripts/online.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "vectors": "VECTORS_OUT=1 vitest run test/vectors.test.ts",

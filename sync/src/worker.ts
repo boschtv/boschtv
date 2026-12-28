@@ -8,7 +8,7 @@
  */
 import * as d from './devices'
 import { Refusal, type Env, type RateLimiter } from './env'
-import type { Body } from './input'
+import { same, sha256, type Body } from './input'
 import { pull, push } from './items'
 
 const MAX_BODY = 1_000_000
@@ -29,6 +29,17 @@ const members: Record<string, (env: Env, me: d.Device, body: Body, now: number) 
 
 async function allow(limiter: RateLimiter | undefined, key: string) {
   if (limiter && !(await limiter.limit({ key })).success) throw new Refusal(429, 'slow_down')
+}
+
+/**
+ * Keeps out whoever finds the address. It is in every copy of the app, so it is no more than that: what protects a
+ * household is the secret of each TV and the key the server never gets.
+ */
+async function fromOurApp(env: Env, body: Body) {
+  if (!env.APP_KEYS) return
+  const sent = await sha256(typeof body.app === 'string' ? body.app.slice(0, 100) : '')
+  for (const key of env.APP_KEYS.split(',')) if (key && same(sent, await sha256(key))) return
+  throw new Refusal(403, 'app_unknown')
 }
 
 /** The body, given up on as soon as it is too long. */
@@ -55,9 +66,12 @@ async function answer(request: Request, env: Env, now: number): Promise<object> 
   if (request.method !== 'POST') throw new Refusal(405, 'post_only')
   if (open) {
     await allow(env.STRANGERS, request.headers.get('CF-Connecting-IP') ?? '')
-    return open(env, await read(request), now)
+    const body = await read(request)
+    await fromOurApp(env, body)
+    return open(env, body, now)
   }
   const body = await read(request)
+  await fromOurApp(env, body)
   await allow(env.DEVICES, String(body.device).slice(0, 20))
   return member!(env, await d.signIn(env, body, now), body, now)
 }

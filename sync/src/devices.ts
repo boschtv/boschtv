@@ -48,21 +48,38 @@ export async function lookup(env: Env, body: Body) {
   return { known: (await env.DB1.prepare('SELECT 1 FROM logins WHERE code = ?').bind(loginOf(body)).first()) !== null }
 }
 
+/** The databases, emptiest first; equally empty ones in any order. One that does not answer is left out. */
+async function emptiest(env: Env): Promise<[number, D1Database][]> {
+  const sizes = await Promise.all(shards(env).map(async ([n, db]) => {
+    try { return { n, db, size: (await db.prepare('SELECT 1').run()).meta.size_after, tie: Math.random() } } catch { return null }
+  }))
+  return sizes.filter((s) => s !== null).sort((a, b) => a.size - b.size || a.tie - b.tie).map((s) => [s.n, s.db])
+}
+
+/** Adds a household to the emptiest database that may still take one today. It stays there for good. */
+async function addHousehold(env: Env, now: number): Promise<{ n: number; db: D1Database; household: number } | null> {
+  // Every database takes its share of the day's limit, so that none has to know what the others did.
+  const share = Math.max(1, Math.floor(Number(env.NEW_HOUSEHOLDS_PER_DAY ?? 200) / shards(env).length))
+  for (const [n, db] of await emptiest(env)) {
+    const made = await db.prepare(
+      `INSERT INTO households (created, used) SELECT ?1, ?1
+       WHERE coalesce((SELECT created FROM households ORDER BY id DESC LIMIT 1 OFFSET ?2), 0) <= ?1 - ${DAY} RETURNING id`,
+    ).bind(now, share - 1).first<{ id: number }>()
+    if (made) return { n, db, household: made.id }
+  }
+  return null
+}
+
 /** A new household with this TV in it. Without a `login` nobody is recognised by it ("start separately"). */
 export async function create(env: Env, body: Body, now: number) {
   const secret = await sha256(b64(body.secret, 32))
   const name = blob(body.name), login = body.login === undefined ? null : loginOf(body), label = blob(body.label)
-  const [n, db] = shards(env).pop()!
-  const perDay = Number(env.NEW_HOUSEHOLDS_PER_DAY ?? 200)
-  const made = await db.prepare(
-    `INSERT INTO households (created, used) SELECT ?1, ?1
-     WHERE coalesce((SELECT created FROM households ORDER BY id DESC LIMIT 1 OFFSET ?2), 0) <= ?1 - ${DAY} RETURNING id`,
-  ).bind(now, Math.max(0, perDay - 1)).first<{ id: number }>()
+  const made = await addHousehold(env, now)
   if (!made) throw new Refusal(503, 'busy')
-  const id = newId(9)
-  await addDevice(db, id, made.id, secret, name, now).run()
-  if (login !== null && (await addLogin(env, { shard: n, household: made.id }, login, label, now).run()).meta.changes === 0) {
-    await erase(env, n, db, made.id)
+  const { n, db, household } = made, id = newId(9)
+  await addDevice(db, id, household, secret, name, now).run()
+  if (login !== null && (await addLogin(env, { shard: n, household }, login, label, now).run()).meta.changes === 0) {
+    await erase(env, n, db, household)
     throw new Refusal(409, 'login_taken')
   }
   return { device: `${n}.${id}` }
@@ -213,14 +230,17 @@ export async function erase(env: Env, n: number, db: D1Database, id: number) {
 }
 
 const KEEP = 365 * DAY
-/** A few a night: deleting counts as writing. */
-const PER_NIGHT = 10
+/** A few a night, of all databases together: deleting counts as writing, and a run may ask 50 things at most. */
+const PER_NIGHT = 5
 
 /** Every night: requests nobody answered, and households no TV of which has called for a year. */
 export async function tidy(env: Env, now: number) {
   await env.DB1.prepare('DELETE FROM joins WHERE expires <= ?').bind(now).run()
+  let left = PER_NIGHT
   for (const [n, db] of shards(env)) {
-    const { results } = await db.prepare(`SELECT id FROM households WHERE used < ? LIMIT ${PER_NIGHT}`).bind(now - KEEP).all<{ id: number }>()
+    if (left <= 0) return
+    const { results } = await db.prepare('SELECT id FROM households WHERE used < ? LIMIT ?').bind(now - KEEP, left).all<{ id: number }>()
     for (const h of results) await erase(env, n, db, h.id)
+    left -= results.length
   }
 }
