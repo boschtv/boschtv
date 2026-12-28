@@ -5,7 +5,7 @@
  *
  * What a device sends: `{play}` (what it plays, or null), `{who: true}` (who plays now?), `{to, data}` (for one other
  * device) and "ping". What it gets: `{here: [{id, play}]}` when it comes in and as the answer to `who`, `{from, play}`
- * when another one starts or stops, `{from, data}` and "pong".
+ * when another one starts or stops, `{from, data}`, `{out: true}` when it no longer belongs here, and "pong".
  *
  * The sockets hibernate: a room where nothing is said costs nothing.
  */
@@ -84,7 +84,11 @@ export class Room extends DurableObject<Env> {
   /** Device [id] was taken out of the household; without one, the household is gone. */
   putOut(id?: string): void {
     for (const [t, v] of this.tickets) if (id === undefined || v.id === id) this.tickets.delete(t)
-    for (const ws of this.ctx.getWebSockets(id)) this.end(ws, 'removed')
+    for (const ws of this.ctx.getWebSockets(id)) {
+      // Said as well: a close from outside the socket's own messages can reach the device late.
+      send(ws, { out: true })
+      this.end(ws, 'removed')
+    }
   }
 
   private here(me: string): string {

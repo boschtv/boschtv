@@ -114,10 +114,10 @@ describe('the room of a household', () => {
   it('puts out who was removed, and everybody when the household is erased', async () => {
     const { a, b, inA, inB } = await two()
     await a.call('removeDevice', { id: idOf(b) })
-    expect(await inB.closed).toBe('removed')
+    expect(await inB.next()).toEqual({ out: true })
     expect((await b.call('live')).status).toBe(401)
     await a.call('erase')
-    expect(await inA.closed).toBe('removed')
+    expect(await inA.next()).toEqual({ out: true })
   })
 
   it('ends the connection of a device that sends nonsense or never stops', async () => {
