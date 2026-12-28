@@ -105,7 +105,7 @@ export function Section(p: { big: boolean; title: string }): JSX.Element {
 /** Small: the subjects, each opening its own sheet. */
 export function VodMenu(p: { activity: PlayerActivity; show: (panel: VodPanel) => void; onClose: () => void }): JSX.Element {
   const { ui } = p.activity
-  const versions = useFlow(ui.versions)
+  const versions = useFlow(ui.allVersions)
   const episodes = useFlow(ui.episodes)
   const speed = useFlow(ui.speed)
   const speeds = useSpeeds(p.activity)
@@ -127,7 +127,10 @@ export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose
   const { ui } = p.activity
   const big = p.big
   const text = useFlow(ui.text)
-  const audio = useFlow(ui.audio)
+  const own = useFlow(ui.audio)
+  // A sound only another version has is a line here too, as on the TV.
+  const otherAudio = useFlow(ui.otherAudio)
+  const audio = own.concat(otherAudio)
   const useRegular = useFlow(ui.useRegular)
   const otherSubs = useFlow(ui.otherSubs)
   const searchOnline = useFlow(ui.searchOnline)
@@ -245,9 +248,9 @@ export function SpeedPanel(p: { activity: PlayerActivity; big: boolean; onClose:
   )
 }
 
-/** The title's versions (a sharper copy, another language's): switched to on the spot. */
+/** All of the title's versions, also those with another sound: switched to on the spot, and back. */
 export function VersionsPanel(p: { activity: PlayerActivity; big: boolean; onClose: () => void }): JSX.Element {
-  const versions = useFlow(p.activity.ui.versions)
+  const versions = useFlow(p.activity.ui.allVersions)
   return (
     <PanelFrame big={p.big} title={t('version')} onClose={p.onClose} testId="phone-versions">
       <div className={p.big ? css.list : undefined}>
