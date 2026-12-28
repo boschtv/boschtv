@@ -180,6 +180,46 @@
   white-space: nowrap;
 }
 
+/* A club on the scoreboard at the top: crest, name and goals, the score at the end. */
+.clubLine {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 400dp;
+}
+
+.clubNames {
+  flex: 1;
+  min-width: 0;
+  margin-left: 14dp;
+}
+
+.clubScore {
+  flex-shrink: 0;
+  margin-left: 14dp;
+  white-space: nowrap;
+}
+
+/* Who meets in a tournament: flag and name, twice. */
+.meets {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.meet + .meet {
+  margin-left: 10dp;
+}
+
+.flag {
+  position: relative;
+  flex-shrink: 0;
+  width: 30dp;
+  height: 20dp;
+  border-radius: 3dp;
+  overflow: hidden;
+}
+
 /* ---- the rows ------------------------------------------------------------------------------------ */
 
 /*
@@ -457,28 +497,6 @@
   margin-top: 10dp;
 }
 
-/* MatchTile: linearGradient(0xFF14354F, 0xFF1B1446); crests 48 dp around the score, spacedBy(14). */
-.matchBg {
-  background: linear-gradient(135deg, #14354f, #1b1446);
-}
-
-.matchCenter {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-}
-
-.matchScore {
-  margin: 0 14dp;
-  white-space: nowrap;
-}
-
 /* OverTag: labelLarge white on 0xD90A0A24, 6 dp corners, 8 x 3 dp. */
 .overTag {
   display: inline-block;
@@ -498,4 +516,31 @@
   border-radius: 16dp;
   background: rgba(10, 10, 36, 0.85);
   padding: 8dp 24dp;
+}
+
+/* The first three of a race: 18 dp apart, each a round 44 dp photo with 8 dp to the name. */
+.podium,
+.podiumDriver {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.podiumDriver + .podiumDriver {
+  margin-left: 18dp;
+}
+
+.podiumPhoto {
+  flex-shrink: 0;
+  width: 44dp;
+  height: 44dp;
+  margin-right: 8dp;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ink-surface-hi);
+}
+
+.podiumPicture {
+  width: 44dp;
+  height: 44dp;
 }

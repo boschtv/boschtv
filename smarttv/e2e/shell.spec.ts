@@ -210,6 +210,11 @@ test('the scope picker opens from the logo and narrows Home; Back leaves the app
   await page.screenshot({ path: SHOTS + 'back-again.png' })
   await page.keyboard.press('Escape')
   await expect.poll(() => page.evaluate(() => window.__shellLeft === true)).toBe(true)
+  // An LG TV asks first. After "cancel" the app is still there, and the remote still moves.
+  const stayed = await focusedKey(page)
+  expect(stayed).not.toBe(null)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedKey(page)).not.toBe(stayed)
   expect(errors).toEqual([])
 })
 
@@ -255,6 +260,14 @@ test('pictures are fetched ahead: the row below before it is reached, and none t
   page.on('request', (r) => {
     if (r.resourceType() === 'image' && r.url().indexOf('image.tmdb.org') >= 0) asked.push(r.url())
   })
+  // Chrome lets go of a picture it no longer shows and reads it from its own disk when it comes back: a request
+  // as well, but not one of the network.
+  const fetched: string[] = []
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('Network.enable')
+  devtools.on('Network.responseReceived', ({ response }) => {
+    if (response.url.indexOf('image.tmdb.org') >= 0 && !response.fromDiskCache) fetched.push(response.url)
+  })
   await openMain(page)
   await page.waitForTimeout(1500)
   // The posters of the second row (w342), as many as fit across, were asked for before the remote went there.
@@ -273,7 +286,8 @@ test('pictures are fetched ahead: the row below before it is reached, and none t
     await page.waitForTimeout(400)
   }
   await page.waitForTimeout(1500)
-  const twice = asked.filter((u, i) => asked.indexOf(u) !== i)
+  const twice = fetched.filter((u, i) => fetched.indexOf(u) !== i)
+  expect(fetched.length).toBeGreaterThan(0)
   expect(twice).toEqual([])
   expect(errors).toEqual([])
 })

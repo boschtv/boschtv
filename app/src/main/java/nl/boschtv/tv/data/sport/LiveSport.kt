@@ -1,5 +1,7 @@
 package nl.boschtv.tv.data.sport
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.core.GuideGenre
@@ -14,18 +16,30 @@ import nl.boschtv.tv.data.db.AppDatabase
  * versions, the viewer's own language first. What the Live TV page's sport row and the score in the
  * channel banner come from.
  */
-class LiveSport(private val espn: Espn, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs) {
+class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts: Darts, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs, private val follows: () -> List<Follow> = { emptyList() }) {
     /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
-    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false)
-    data class Match(val event: SportEvent, val versions: List<Version>) {
+    data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false) {
+        /** The channel's name as it is shown: a pay-per-view channel without the event it carries. */
+        val name: String get() = EventChannels.channelName(channel.name)
+    }
+    data class Match(val event: SportEvent, val versions: List<Version>,
+                     /** A Grand Prix: the sessions of the weekend that were on before this one and can be watched again. */
+                     val earlier: List<Match> = emptyList()) {
         /** Which channel shows it is not known for sure: the tile says so, and OK offers them all. */
         val unsure: Boolean get() = versions.any { it.guess }
         /** The channel to watch it on: the first in the viewer's language that is on air. */
         val best: Version get() = versions.first()
         /** Over: what its channels show now is something else. */
         val over: Boolean get() = event.state == EventState.DONE
+        /** A tournament or a Grand Prix: more than one thing to watch, so its tile opens all of it. */
+        val whole: Boolean get() = event.tournament != null || event.f1 != null
         /** On the channel now: live, or its channel has begun the build-up. */
         fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && (event.state == EventState.LIVE || best.start <= now)
+        /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
+        fun channelsNow(family: String?, now: Long = System.currentTimeMillis()): List<Version> {
+            val on = versions.filter { it.start <= now && it.stop > now && (!it.guess || it.channel.family == family) }
+            return if (on.size > 1 && on.any { it.channel.family == family }) on else emptyList()
+        }
         /** Where a finished match can be watched from the start: the first of its channels with catch-up. */
         val again: Version? get() = versions.firstOrNull { it.channel.archive }
     }
@@ -33,8 +47,10 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
     private val lock = Mutex()
     private var cached: Pair<Long, List<Match>>? = null
 
-    /** The day's events worth showing, best first, each with the channels that carry it. Never throws. */
-    suspend fun today(now: Long = System.currentTimeMillis()): List<Match> = lock.withLock {
+    /** The day's events worth showing, best first (the clubs and drivers you follow before all else), each with the channels that carry it. Never throws. */
+    suspend fun today(now: Long = System.currentTimeMillis()): List<Match> = Follows.first(day(now), follows()) { it.event }
+
+    private suspend fun day(now: Long): List<Match> = lock.withLock {
         cached?.takeIf { now - it.first < 60_000 }?.let { return it.second }
         val found = runCatching { find(now) }.getOrElse { e ->
             android.util.Log.w("BoschTV", "sport: ${e.message}")
@@ -42,6 +58,18 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
         }
         cached = now to found
         found
+    }
+
+    /**
+     * Where the Formula 1 season stands: the sessions of this weekend, and the championship. Straight from the
+     * scoreboard, not from what a channel shows: Formula 1's own channels have no guide to find a session in.
+     */
+    suspend fun race(now: Long = System.currentTimeMillis()): RaceBoard = coroutineScope {
+        val weekend = async { runCatching { espn.events().filter { it.sport == Sport.F1 } }.getOrDefault(emptyList()) }
+        val standings = async { runCatching { espn.f1Standings() }.getOrNull() }
+        val last = async { runCatching { f1.lastRace() }.getOrNull() }
+        val season = async { runCatching { f1.season() }.getOrDefault(emptyList()) }
+        RaceBoard(weekend.await(), standings.await(), now, last.await(), season.await())
     }
 
     /** A match shown again after it was played: the guide says only "UEFA Europa League". */
@@ -111,29 +139,61 @@ class LiveSport(private val espn: Espn, private val db: AppDatabase, private val
     /** The match again with its latest score and clock (today's list is refreshed once a minute). */
     suspend fun fresh(m: Match): Match = today().firstOrNull { it.event.id == m.event.id } ?: m
 
-    private suspend fun find(now: Long): List<Match> {
-        val events = SportRanking.rank(espn.events(), now)
-        if (events.isEmpty()) { android.util.Log.i("BoschTV", "sport: no events"); return emptyList() }
+    /** The clubs of [league], to follow one. */
+    suspend fun teams(league: League): List<Team> = runCatching { espn.teams(league) }.getOrDefault(emptyList())
+
+    private suspend fun find(now: Long): List<Match> = coroutineScope {
+        val other = async { runCatching { espn.tournaments(now) }.getOrDefault(emptyList()) }
+        val worlds = async { runCatching { darts.worlds(now) }.getOrNull() }
+        val today = espn.events()
+        val tournaments = other.await() + listOfNotNull(worlds.await())
         val content = prefs.content()
         val snap = live.snapshot()
-        val from = events.minOf { it.start } - 60 * 60_000L
-        val to = events.maxOf { it.start } + 60 * 60_000L
-        // Every programme in that window, not only those marked as sport: a provider's guide often has no categories.
-        val guide = db.channels().airings(from, to, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
-            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
-        }
+        val scoreboard = SportRanking.rank(today + tournaments.mapNotNull { it.event(now) }, now)
+        val from = minOf(now, scoreboard.minOfOrNull { it.start } ?: now) - 60 * 60_000L
+        val to = maxOf(now + 12 * 3_600_000L, scoreboard.maxOfOrNull { if (it.sport == Sport.TOURNAMENT) it.end else it.start } ?: now) + 60 * 60_000L
+        // What pay-per-view channels say in their names, and every programme in that window, not only those marked
+        // as sport: a provider's guide often has no categories.
+        val guide = snap.all.mapNotNull { EventChannels.read(it.family, it.main.name, content.countryOf(it.family)?.code, now) } + guide(from, to, content)
+        val nights = FightNight.nights(guide, tournaments.filter { it.kind == SportKind.FIGHTING }, now)
+        val events = if (nights.isEmpty()) scoreboard else SportRanking.rank(scoreboard + nights.mapNotNull { it.event(now) }, now)
+        if (events.isEmpty()) { android.util.Log.i("BoschTV", "sport: no events"); return@coroutineScope emptyList() }
         val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.iso
         val then = content.steps.drop(1).map { it.iso }
         val named = MatchFinder.find(events, guide, viewer, then)
         // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
         val versions = named + MatchFinder.round(events, guide, named, viewer, then)
         android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
-        return events.mapNotNull { e ->
-            val list = versions[e.id].orEmpty().mapNotNull { v ->
-                val ch = snap.byFamily[v.channelKey] ?: v.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
-                Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
-            }.distinctBy { it.channel.family }
-            if (list.isEmpty()) null else Match(e, list)
+        val found = events.mapNotNull { e -> onChannels(versions[e.id].orEmpty(), snap).ifEmpty { null }?.let { Match(e, it) } }
+        weekend(found, today, now, snap, content, viewer, then)
+    }
+
+    private suspend fun guide(from: Long, to: Long, content: nl.boschtv.tv.core.ContentPrefs): List<GuideItem> =
+        db.channels().airings(from, to, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
+            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
         }
+
+    private fun onChannels(list: List<EventVersion>, snap: LiveChannels.Snapshot): List<Version> = list.mapNotNull { v ->
+        val ch = snap.byFamily[v.channelKey] ?: v.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
+        Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
+    }.distinctBy { it.channel.family }
+
+    /** The channels of a session that is over don't change: looked up once. */
+    private val sessionsOver = java.util.concurrent.ConcurrentHashMap<String, List<Version>>()
+
+    /**
+     * A Grand Prix is one tile: the session that is on, else the next, else the last. The ones before it are in the
+     * tile to watch again, as far as a channel has them.
+     */
+    private suspend fun weekend(found: List<Match>, today: List<SportEvent>, now: Long, snap: LiveChannels.Snapshot, content: nl.boschtv.tv.core.ContentPrefs, viewer: String, then: List<String>): List<Match> {
+        val sessions = found.filter { it.event.sport == Sport.F1 }
+        if (sessions.isEmpty()) return found
+        val shown = sessions.filter { !it.over }.minByOrNull { it.event.start } ?: sessions.maxBy { it.event.start }
+        val before = today.filter { it.sport == Sport.F1 && it.state == EventState.DONE && it.id != shown.event.id && now - it.start < 3 * 86_400_000L }.sortedByDescending { it.start }
+        val earlier = before.mapNotNull { e ->
+            val list = sessionsOver[e.id] ?: onChannels(MatchFinder.find(listOf(e), guide(e.start - 60 * 60_000L, e.start + 60 * 60_000L, content), viewer, then)[e.id].orEmpty(), snap).also { sessionsOver[e.id] = it }
+            Match(e, list).takeIf { it.again != null }
+        }
+        return found.filter { it.event.sport != Sport.F1 || it === shown }.map { if (it === shown) it.copy(earlier = earlier) else it }
     }
 }

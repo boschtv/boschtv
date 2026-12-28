@@ -92,8 +92,8 @@ function fingerprint(): string {
   return fnvHex(out)
 }
 
-const FORMAT = 5
-const FINGERPRINT = '8efcc0cd9a073b87'
+const FORMAT = 6
+const FINGERPRINT = 'b5024bac4fc44a1b'
 const SAMPLES: string[] = [
   "(NL) Kids",
   "4K",
@@ -151,6 +151,7 @@ const SAMPLES: string[] = [
   "NL┃ Landman [NL]",
   "NL┃ NPO 1",
   "NL┃ UFC ┃ WWE",
+  "VO|STFR┃ Sirāt (2025)",
   "NL┃ [NL] Landman",
   "NL┃ [REC]",
   "NL┃ ┃NL┃ Cooper & Fry (2025)",

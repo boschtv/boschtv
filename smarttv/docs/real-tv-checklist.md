@@ -38,7 +38,9 @@ To get the app on the TV, follow the install guide first:
   Decides: whether IndexedDB holds the catalog (quota, speed) and the app opens at once afterwards.
 - [ ] **6. Video and sound.** Do: play a film in MP4, one in MKV, a 4K one, one with Dolby (AC3, EAC3) and
   one with DTS sound. Look at: picture, sound, seeking by 10 seconds and by holding the arrow, the
-  subtitle and audio panel (are the file's tracks listed, can you switch). Decides: which formats and
+  subtitle and audio panel (are the file's tracks listed, can you switch). For an MKV with several subtitle
+  tracks: are they listed with their languages, does each one show the right language, does it come back after
+  Off, after a jump and after switching version (`src/platform/webosText.ts`). Decides: which formats and
   sound the `<video>` engine plays, and whether embedded tracks reach the page. Embedded subtitles and the
   track lists are what the web app cannot get from some TVs.
 - [ ] **7. Live TV.** Do: open Live TV, play a channel (MPEG-TS and HLS if the provider has both), zap

@@ -6,11 +6,12 @@
  * the screen in physical pixels (default: the page's screen size times its pixel ratio; a shell that knows
  * better, e.g. from `platform.device().uhd`, passes its own). `Dispatchers.Default` is just the body.
  */
+import { CameraKind, CameraSet, Cameras } from '../core/Cameras'
 import { ChannelCopies } from '../core/ChannelCopies'
 import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
 import type { Country } from '../core/Country'
 import { ContentPrefs } from '../core/Taxonomy'
-import { compareBy, sortedBy, sortedByDescending, sortedWith, maxByOrNull } from '../kit/collections'
+import { compareBy, distinctBy, sortedBy, sortedByDescending, sortedWith, maxByOrNull } from '../kit/collections'
 import { Mutex, orDefault } from '../kit/scope'
 import { ifBlank, substringAfter, substringBefore } from '../kit/strings'
 import { Texts, countryTitle } from '../ui/Texts'
@@ -118,6 +119,9 @@ function defaultDisplay(): number {
 export const FIRST_COUNTRY = 'k/GENERAL'
 export const COUNTRY = 'k/c/'
 
+/** The most broadcasts of one race to choose from. */
+const FEEDS = 8
+
 /** Channels by family; one saved when all English channels were counted as one country is still found ("2/cnn"). */
 export class Families {
   private byKey: Map<string, LiveChannel[]> | null = null
@@ -147,10 +151,20 @@ export class Families {
 /** Kotlin's nested `LiveChannels.Snapshot`: a nested class has no type name in TypeScript, so it is a top-level `Snapshot`. */
 export class Snapshot {
   readonly byFamily: Families
+  /** The channels to go through: without the cameras of a race, which are chosen from the race itself. Search has them all. */
+  readonly listed: LiveChannel[]
   private readonly byId = new Map<number, LiveChannel>()
 
   /** [main]: the ordinary channels (of everything, or of series) in number order. [content]: whose countries these are. */
-  constructor(readonly all: LiveChannel[], readonly groups: LiveGroup[], readonly main: LiveChannel[] = [], content: ContentPrefs = new ContentPrefs()) {
+  constructor(
+    readonly all: LiveChannel[],
+    readonly groups: LiveGroup[],
+    readonly main: LiveChannel[] = [],
+    content: ContentPrefs = new ContentPrefs(),
+    /** The families of the cameras of a race: see [listed]. */
+    cameras: ReadonlySet<string> = new Set<string>(),
+  ) {
+    this.listed = cameras.size === 0 ? all : all.filter((it) => !cameras.has(it.family))
     this.byFamily = new Families(new Map(all.map((it) => [it.family, it] as [string, LiveChannel])), content)
     all.forEach((ch) => ch.copies.forEach((it) => this.byId.set(it.id, ch)))
   }
@@ -161,6 +175,31 @@ export class Snapshot {
 
   group(id: string): LiveGroup | null {
     return this.groups.find((it) => it.id === id) ?? null
+  }
+
+  private sets: Map<string, CameraSet<LiveChannel>> | null = null
+
+  /** The provider groups that hold the cameras of a race, in channel order. Read once, when a race is watched. */
+  get cameraSets(): Map<string, CameraSet<LiveChannel>> {
+    if (this.sets !== null) return this.sets
+    const byGroup = new Map<string, Array<[number, LiveChannel]>>()
+    for (const ch of this.all) {
+      const seen = new Set<string>()
+      for (const it of ch.copies) {
+        if (seen.has(it.groupId)) continue
+        seen.add(it.groupId)
+        const list = byGroup.get(it.groupId)
+        if (list) list.push([it.sort, ch])
+        else byGroup.set(it.groupId, [[it.sort, ch]])
+      }
+    }
+    const sets = new Map<string, CameraSet<LiveChannel>>()
+    byGroup.forEach((list, group) => {
+      const set = Cameras.set(sortedBy(list, (it) => it[0]).map((it) => it[1]), (it) => it.name)
+      if (set !== null) sets.set(group, set)
+    })
+    this.sets = sets
+    return sets
   }
 }
 
@@ -193,6 +232,42 @@ export class LiveChannels {
       this.cached = built
       return built
     })
+  }
+
+  /**
+   * The cameras to choose from while [ch] is on: those of its own group first, with the drivers of another
+   * when its own has none. [race]: the sport data says a race is on this channel, whatever it is called.
+   * [broadcast]: the channel the cameras were opened from, while one of them is on. [showing]: the channels the
+   * sport data finds the same race on, to choose from next to the group's own. Null without cameras.
+   */
+  async cameras(ch: LiveChannel, race: boolean = false, broadcast: LiveChannel | null = null, showing: LiveChannel[] = []): Promise<CameraSet<LiveChannel> | null> {
+    const camera = Cameras.read(ch.name)
+    if (camera === null && !race) return null
+    const sets = (await this.snapshot()).cameraSets
+    let own: CameraSet<LiveChannel> | null = null
+    for (const it of ch.copies) if (own === null) own = sets.get(it.groupId) ?? null
+    // "Data channel", or a name that ends in "Williams", means nothing outside such a group.
+    if (own === null && !race && camera?.kind !== CameraKind.MAIN) return null
+    const all = Array.from(sets.values())
+    const riders = own !== null && own.drivers.length > 0 ? own : (all.find((it) => it.drivers.length > 0) ?? null)
+    const set = own ?? riders ?? all[0] ?? null
+    if (set === null) return null
+    const main = broadcast ?? (camera === null || camera.kind === CameraKind.MAIN ? ch : (set.broadcast ?? riders?.broadcast ?? null))
+    const others = showing.filter((it) => {
+      const r = Cameras.read(it.name)
+      return r === null || r.kind === CameraKind.MAIN
+    })
+    // In channel order, whichever of them is on: the one just chosen stays where it was in the list.
+    const feeds = distinctBy((main !== null ? [main] : []).concat(set.feeds, riders?.feeds ?? [], others), (it) => it.family)
+    return new CameraSet(main, set.extras, riders?.drivers ?? [], sortedBy(feeds.slice(0, FEEDS), (it) => it.number))
+  }
+
+  /** The broadcast [ch] is a camera of, also when it was not opened from there (search, an address). Null for any other channel. */
+  async broadcastOf(ch: LiveChannel): Promise<LiveChannel | null> {
+    const camera = Cameras.read(ch.name)
+    if (camera === null || camera.kind === CameraKind.MAIN) return null
+    const main = (await this.cameras(ch))?.broadcast ?? null
+    return main !== null && main.family !== ch.family ? main : null
   }
 
   private async build(): Promise<Snapshot> {
@@ -237,9 +312,24 @@ export class LiveChannels {
     const content = await orDefault(new ContentPrefs(), () => this.prefs.contentNow())
     const countryOf = new Map(all.map((it) => [it.family, content.countryOf(it.family) ?? content.country] as [string, Country]))
     const place = new Map(content.tv.map((it, i) => [it.country, i] as [Country, number]))
+    // The cameras of a race are chosen from its broadcast, not zapped past one by one (a driver each, twenty
+    // of them): out of the lists, and numbered after everything else so no other channel's number moves.
+    // Only looked for in groups named after the sport, and left where they were when no broadcast leads there.
+    const aside = new Set<string>()
+    groupNames.forEach((groupName, id) => {
+      if (!Cameras.isRace(groupName)) return
+      const own = all.filter((ch) => ch.copies.some((it) => it.groupId === id))
+      const set = Cameras.set(own, (it) => it.name)
+      if (set === null || set.broadcast === null) return
+      own.forEach((ch) => {
+        const camera = Cameras.read(ch.name)
+        if (camera !== null && camera.kind !== CameraKind.MAIN) aside.add(ch.family)
+      })
+    })
     const byCategory = new Map<Category, LiveChannel[]>()
     Category.entries.forEach((it) => byCategory.set(it, []))
     for (const ch of all) {
+      if (aside.has(ch.family)) continue
       const country = countryOf.get(ch.family) as Country
       const own = kinds.get(ch.family) as ChannelKind
       const kind = own === ChannelKind.GENERAL && content.tvOf(country)?.sportOnly === true ? ChannelKind.SPORT : own
@@ -254,6 +344,7 @@ export class LiveChannels {
         (it) => place.get(countryOf.get(it.family) as Country) ?? content.tv.length,
       )).forEach((it) => ordered.push(it))
     })
+    all.forEach((it) => { if (aside.has(it.family)) ordered.push(it) })
     const byNumber = new Map<string, LiveChannel>()
     ordered.forEach((ch, i) => byNumber.set(ch.family, ch.copy({ number: i + 1 })))
     const numbered = (list: LiveChannel[]): LiveChannel[] => sortedBy(list.map((it) => byNumber.get(it.family) as LiveChannel), (it) => it.number)
@@ -264,14 +355,14 @@ export class LiveChannels {
     const groups: LiveGroup[] = []
     for (const { country, sportOnly } of content.tv) {
       if (sportOnly) continue
-      const own = sortedBy(numbered(all.filter((it) => countryOf.get(it.family) === country)), (it) => (ordinary.has(it.family) ? 0 : 1))
+      const own = sortedBy(numbered(all.filter((it) => countryOf.get(it.family) === country && !aside.has(it.family))), (it) => (ordinary.has(it.family) ? 0 : 1))
       if (own.length > 0) groups.push(new LiveGroup(country === content.country ? FIRST_COUNTRY : COUNTRY + country.code, countryTitle(country), own))
     }
     byCategory.forEach((list, cat) => {
       if (cat.label !== null && list.length > 0) groups.push(new LiveGroup(cat.id, Texts.get(cat.label), numbered(list)))
     })
     const main = sortedBy(general.concat(numbered(of(Category.SERIES))), (it) => it.number)
-    return new Snapshot(ordered.map((it) => byNumber.get(it.family) as LiveChannel), groups, main, content)
+    return new Snapshot(ordered.map((it) => byNumber.get(it.family) as LiveChannel), groups, main, content, aside)
   }
 
   /** What the catalog says, or for one from before families were kept, worked out from the name. */

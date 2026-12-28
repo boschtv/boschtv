@@ -1594,15 +1594,6 @@
   {
     "fn": "GuideGenre.of",
     "args": [
-      ["NL┃ [NL] Landman"],
-      null,
-      null
-    ],
-    "result": 0
-  },
-  {
-    "fn": "GuideGenre.of",
-    "args": [
       ["News/Weather"],
       "NOS Journaal",
       "plain"
@@ -9627,6 +9618,15 @@
       null
     ],
     "result": 8
+  },
+  {
+    "fn": "GuideGenre.of",
+    "args": [
+      ["VO|STFR┃ Sirāt (2025)"],
+      null,
+      null
+    ],
+    "result": 0
   },
   {
     "fn": "GuideGenre.of",

@@ -1,5 +1,6 @@
 import { Key } from '../kit/keys'
 import { Html5Engine } from '../player/engine/Html5Engine'
+import { createTvText } from './webosText'
 import { directFirst, type Fetcher } from './directFirst'
 import { UpdateRefused, type Device, type PhoneRequest, type PhoneResponse, type PhoneSetup, type Platform, type SelfUpdate } from './Platform'
 
@@ -112,7 +113,7 @@ function realEnv(): WebosEnv {
 }
 
 /** One Luna call that is answered once; null when there is no answer (refused, unreadable, too late). */
-function callOnce<T>(env: WebosEnv, uri: string, payload: object, timeoutMs: number): Promise<T | null> {
+export function callOnce<T>(env: WebosEnv, uri: string, payload: object, timeoutMs: number): Promise<T | null> {
   return new Promise((resolve) => {
     const bridge = env.newBridge()
     if (!bridge) return resolve(null)
@@ -416,7 +417,7 @@ export function createWebos(env: WebosEnv): Platform {
     },
 
     createEngine() {
-      return new Html5Engine({ resolve: (u) => platform.url(u) })
+      return new Html5Engine({ resolve: (u) => platform.url(u), tvText: (video) => createTvText(env, video) })
     },
 
     phoneSetup: createPhoneSetup(env),

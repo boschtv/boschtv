@@ -156,6 +156,22 @@ class MatchFinderTest {
         no(quali, item("Formule 1", "GP van Abu Dhabi: Race", "13:30", "15:30", day = "2026-12-05"))
         no(race, item("Formula 1 Sprint", null, "12:30", "14:00", country = "UK", day = "2026-12-06"))
         no(session(SessionKind.PRACTICE, 3), item("F1 Practice 2", null, "10:25", "11:35", country = "UK", day = "2026-12-05"))
+        // What the guides of other countries call it, and the races it is not: another Grand Prix again, another year.
+        fun f1(title: String, subtitle: String?, category: String, to: String = "15:15") = item(title, subtitle, "12:55", to, country = null, category = category, day = "2026-12-06")
+        yes(race, f1("Formel 1: Großer Preis von Abu Dhabi", "Rennen", "Formel 1"))
+        yes(race, f1("GP Abu Dhabi: Gara", null, "Sport, Motori"))
+        yes(race, f1("Fórmula 1 2026 - Etihad Airways Abu Dhabi GP - Corrida", "Fia F1 World Championship 2026", "Automobilismo"))
+        yes(race, f1("Formule 1", "Grand Prix d’Abou Dhabi : la course", "Sport"))
+        no(race, f1("GP Canada: Gara", null, "Sport, Motori"))
+        no(race, f1("F1 - GP de Austria", "Carrera", "Deportes"))
+        no(race, f1("Formel 1: Großer Preis von Mexiko", "Rennen", "Formel 1"))
+        no(race, f1("Formel 2: Großer Preis von Abu Dhabi", "Rennen", "Motorsport"))
+        no(race, f1("Formula 1 2019: Abu Dhabi GP", "Race", "Motorsport"))
+        no(race, f1("F1 Front Row", "Abu Dhabi GP", "Motorsport"))
+        no(race, f1("MotoGP: Race", null, "Motorsport"))
+        // A race takes more than an hour, and the talk before it ends when it starts.
+        no(race, f1("Formule 1", "GP van Abu Dhabi: Race", "Sport", to = "13:50"))
+        no(race, item("Formule 1", "GP van Abu Dhabi: Voorbeschouwing", "12:00", "13:00", day = "2026-12-06"))
         // Shows around F1, and the replay days later.
         no(race, item("F1 Academy Highlights", "GP van Nederland", "12:30", "14:00", day = "2026-12-06"))
         no(race, item("Formule 1 - In de Slipstream", "GP van Abu Dhabi", "12:30", "14:00", category = "Sporttalkshow", day = "2026-12-06"))

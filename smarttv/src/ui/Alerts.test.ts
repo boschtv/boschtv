@@ -9,7 +9,7 @@ const { Change } = MatchAlerts
 
 const team = (name: string, short: string, score: number | null) => new Team(name, name, short, short, [], null, score)
 const event = (h: number | null, a: number | null, moments: Moment[] = []) =>
-  new SportEvent('7', Sport.SOCCER, 'ned.1', 'Eredivisie', 0, 0, EventState.LIVE, "24'", team('Ajax', 'AJA', h), team('PSV', 'PSV', a), null, moments)
+  new SportEvent('7', Sport.SOCCER, 'ned.1', 'Eredivisie', 0, 0, EventState.LIVE, "24'", team('Ajax', 'AJA', h), team('PSV', 'PSV', a), null, null, moments)
 const channel = new LiveChannel('ziggo2', 'Ziggo Sport 2', null, [], 2, [])
 const alert = (e: SportEvent, c: MatchAlerts.Change, sure = true, ch: LiveChannel | null = channel) => new MatchAlerts.Alert(e, c, ch, sure)
 

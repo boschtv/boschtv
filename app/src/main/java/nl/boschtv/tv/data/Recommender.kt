@@ -24,8 +24,19 @@ enum class RowStyle { POSTER, WIDE, SERVICES, TOP }
 /** How the id of a film series row starts ("col-1241"). */
 const val FILM_SERIES = "col-"
 
+/** The row with a tile for every film series, and how many tiles it has at most. */
+const val SERIES_ROW = "filmseries"
+private const val SERIES_TILES = 60
+private const val CALENDAR_TILES = 20
+
+/** The row with the next episode of each of your series; its last tile opens the whole calendar. */
+const val CALENDAR_ROW = "calendar"
+
 /** About this many tiles of a row are on screen before you scroll it. */
 const val ROW_IN_VIEW = 7
+
+/** After the first few, a page that is still being made gets its rows this many at a time. */
+private const val EARLY_ROWS = 4
 
 /**
  * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
@@ -36,7 +47,7 @@ const val ROW_IN_VIEW = 7
 fun spreadOut(rows: List<HomeRow>, inView: Int = ROW_IN_VIEW): List<HomeRow> {
     val shown = HashSet<String>()
     return rows.map { r ->
-        val fixed = r.style != RowStyle.POSTER || r.id == "mylist" || r.id.startsWith(FILM_SERIES)
+        val fixed = r.style != RowStyle.POSTER || r.id == "mylist" || r.id == SERIES_ROW || r.id.startsWith(FILM_SERIES)
         val out = if (fixed) r else {
             val (seen, fresh) = r.cards.partition { it.key in shown }
             if (seen.isEmpty()) r else r.copy(cards = fresh.take(inView) + seen + fresh.drop(inView))
@@ -70,7 +81,8 @@ private data class Season(val id: String, @androidx.annotation.StringRes val tit
  * Decides what the home screen shows and in which order. Signals: what was watched, liked and saved;
  * the time of year; day and hour; what is new, in cinemas and in the provider's top list.
  */
-class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends, private val scope: kotlinx.coroutines.CoroutineScope) {
+class Recommender(private val catalog: Catalog, private val library: Library, private val trends: Trends, private val calendar: EpisodeCalendar, private val scope: kotlinx.coroutines.CoroutineScope,
+                  /** The film series the app knows by itself, best known first. */ private val knownSeries: () -> List<KnownSeries>) {
 
     /** Everything a title is scored against: the profile's taste, what its favourites point to, and the moment. */
     private class Ctx(val taste: Taste, val near: Map<String, Float>, val part: Int, val now: LocalDateTime)
@@ -137,8 +149,12 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         Genre.WESTERN to .05f, Genre.SPORT to .05f,
     )
 
-    /** @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only. */
-    suspend fun home(kind: Int?, service: Long, kids: Boolean = false, now: LocalDateTime = LocalDateTime.now()): List<HomeRow> =
+    /**
+     * @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only.
+     * @param early gets the rows from the top as they become ready, for a page with nothing on it yet: with a large
+     * catalogue all of them take a TV seconds. Each time the same rows as before with more below them.
+     */
+    suspend fun home(kind: Int?, service: Long, kids: Boolean = false, now: LocalDateTime = LocalDateTime.now(), early: (suspend (List<HomeRow>) -> Unit)? = null): List<HomeRow> =
         withContext(Dispatchers.Default) {
             val taste = library.taste()
             val x = Ctx(taste, near(taste), daypart(now), now)
@@ -148,6 +164,13 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             val hub = service != 0L || kids
             val svcName = Service.of(service).firstOrNull()?.label
             val rows = ArrayList<HomeRow>()
+            var given = 0
+            // The first row at once, what fills the screen under it, then a few at a time: every time costs a redraw.
+            suspend fun show() {
+                if (early == null || rows.size - given < (if (given < 3) 1 else EARLY_ROWS)) return
+                given = rows.size
+                early(spreadOut(rows.distinctBy { it.id }))
+            }
             // Category rows (new, in cinemas, popular, genres) show everything they hold, also what you
             // already saw; only the recommendation rows ("For you", "Because you watched", "More like
             // this") leave that out.
@@ -157,14 +180,17 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 val cards = (if (personal) rank(pool, x) else pool)
                     .filter { it.key !in taste.disliked }.take(q.limit)
                 if (cards.size >= min) rows += HomeRow(id, title, cards, style, more = q.copy(limit = 60))
+                show()
             }
 
             // Inside a streaming service: only what you were watching from that service.
             if (!kids) {
                 val cont = library.continueWatching().filter { (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) }
                 if (cont.isNotEmpty()) rows += HomeRow("continue", Texts.get(R.string.row_continue), cont, RowStyle.WIDE)
+                if (!hub && kind != KIND_MOVIE) episodes()?.let { rows += it }
             }
 
+            show()
             // ---- what is hot right now (TMDB), matched against what this line actually has
             val trending = trends.keys("trend")
             hot = trending.withIndex().associate { (i, k) -> k to i }
@@ -186,7 +212,9 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
                 }
             }
 
+            show()
             recommended(x, base)?.let { rows += it }
+            show()
 
             // "Because you watched …": the title liked most lately always, two more that change from day to
             // day among the other favourites, so these rows are not the same three for weeks.
@@ -201,6 +229,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             }
             // The first one right under the recommendations; the others further down, between the general rows.
             because.firstOrNull()?.let { rows += it }
+            show()
 
             // Film series you are in the middle of. Not inside a streaming service or the kids tab: a
             // series is rarely whole there.
@@ -244,6 +273,8 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             if (popular.size >= 6) rows += HomeRow("top", popularTitle, popular)
             else add("top", popularTitle, base.copy(sort = Sort.TOP, dutchFirst = false, limit = 30), min = 6)
             add("year", Texts.get(R.string.row_best_of, now.year), base.copy(year = now.year, sort = Sort.RATING, minRating = 6.5, limit = 40))
+
+            if (!hub && kind != KIND_SERIES) seriesTiles(taste)?.let { rows += it }
 
             rows += because.drop(1)
             rows += collections.drop(1)
@@ -361,6 +392,51 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             .sortedByDescending { it.second }.take(90)
         val picks = spread(scored, 36, { it.genres }, { it.kind })
         return if (picks.size >= 6) HomeRow("foryou", Texts.get(R.string.row_for_you), picks) else null
+    }
+
+    private val allKnown by lazy { runCatching { knownSeries() }.getOrDefault(emptyList()) }
+
+    /**
+     * One tile for every film series this line has two films of or more: the ones you watched a film of first, then
+     * the best known. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
+     * first ones in the row are asked for first, for the next time the rows are built.
+     */
+    private suspend fun seriesTiles(taste: Taste): HomeRow? {
+        val has = catalog.byKeys(allKnown.flatMap { it.keys }.distinct())
+        val list = SeriesList.inCatalog(allKnown, has.keys)
+        if (list.size < 4) return null
+        val (started, rest) = list.partition { s -> s.keys.any { it in taste.watched } }
+        val shown = (started + rest).take(SERIES_TILES)
+        val looks = trends.knownLooks(shown.map { it.id })
+        scope.launch {
+            // Those never asked for first; then the few whose month is over.
+            for (s in shown.sortedBy { it.id in looks }) { Watching.awaitIdle(); runCatching { trends.fetchLook(s.id) } }
+        }
+        return HomeRow(SERIES_ROW, Texts.get(R.string.row_film_series), shown.map { s ->
+            val look = looks[s.id]
+            val films = s.keys.mapNotNull { has[it] }
+            val face = films.firstOrNull { it.poster != null } ?: films.first()
+            Card(SeriesList.KEY + s.id, KIND_MOVIE, look?.name?.ifBlank { null } ?: s.name, null, look?.poster ?: face.poster, look?.backdrop ?: face.backdrop,
+                0.0, films.fold(-1L) { a, f -> a and f.genres }, 0, 0, face.lang, 0, look?.plot, label = Texts.plural(R.plurals.n_films, films.size))
+        })
+    }
+
+    /** The next episode of each of your series, or one of the last days you did not see yet. */
+    private suspend fun episodes(): HomeRow? {
+        val today = LocalDate.now()
+        val next = EpisodeDates.next(calendar.list(), today)
+        if (next.isEmpty()) return null
+        return HomeRow(CALENDAR_ROW, Texts.get(R.string.row_calendar), next.take(CALENDAR_TILES).map { (day, t) -> episodeCard(t, today, dayWord(day, today)) }, RowStyle.WIDE)
+    }
+
+    /** The name of film series [id] and the films of it this line has, oldest first. */
+    suspend fun seriesFilms(id: Long): Pair<String, List<Card>> {
+        val look = trends.knownLooks(listOf(id))[id]
+        val known = allKnown.firstOrNull { it.id == id }
+        // TMDB's list has the films that came out since; ours stands in until it was asked.
+        val keys = (look?.keys ?: known?.keys).orEmpty()
+        val cards = catalog.byKeys(keys)
+        return (look?.name?.ifBlank { null } ?: known?.name.orEmpty()) to keys.mapNotNull { cards[it] }
     }
 
     /** The other films of the film series [key] is part of that this line has, in order of release, with the series' name. */

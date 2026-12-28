@@ -105,8 +105,8 @@ describe('CatalogDao', () => {
     expect(await dao.withoutTmdb(10)).toEqual(['m:t2', 'm:t3', 'm:t4', 'm:t1'])
     expect(await dao.withoutTmdb(2)).toEqual(['m:t2', 'm:t3'])
     expect((await dao.withTmdbKey()).length).toBe(4)
-    expect(await dao.missingPosterPercent(0)).toBe(40)
-    expect(await dao.missingPosterPercent(1)).toBeNull()
+    expect((await dao.withoutPoster(0)).sort()).toEqual(['m:n:x:2000', 'm:t2'])
+    expect(await dao.withoutPoster(1)).toEqual([])
   })
 
   it('knows moved titles, carries over, and manages episodes', async () => {

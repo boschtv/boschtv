@@ -52,6 +52,22 @@ describe('LiveChannels.snapshot', () => {
     expect(snap.all[0]!.copies.length).toBe(2)
   })
 
+  it('leaves the cameras of a race out of the list, keeps them for search, and knows their broadcast', async () => {
+    const { live, db } = await make([
+      ch(1, 'NPO 1 HD', '0/npo1'), ch(10, 'F1 TV PRO', '/f1tvpro', { groupId: 'f' }),
+      ch(11, 'VER VERSTAPPEN RED BULL RACING', '/ver', { groupId: 'f' }), ch(12, 'NOR NORRIS MCLAREN', '/nor', { groupId: 'f' }),
+      ch(13, 'LEC LECLERC FERRARI', '/lec', { groupId: 'f' }), ch(14, 'TRACK MAP', '/map', { groupId: 'f' }),
+    ])
+    await db.channels().insertGroups([{ id: 'f', name: 'Formula 1', sort: 3 }])
+    const snap = await live.snapshot()
+    expect(snap.listed.map((c) => c.family)).toEqual(['0/npo1', '/f1tvpro'])
+    const ver = snap.byFamily.get('/ver')!
+    expect(snap.all).toContain(ver)
+    expect((await live.broadcastOf(ver))?.family).toBe('/f1tvpro')
+    expect(await live.broadcastOf(snap.byFamily.get('/f1tvpro')!)).toBeNull()
+    expect(await live.broadcastOf(snap.byFamily.get('0/npo1')!)).toBeNull()
+  })
+
   it('is kept until the catalog changes, and not built twice at once', async () => {
     const { live, db } = await make([ch(1, 'NPO 1 HD', '0/npo1')])
     const [a, b] = await Promise.all([live.snapshot(), live.snapshot()])

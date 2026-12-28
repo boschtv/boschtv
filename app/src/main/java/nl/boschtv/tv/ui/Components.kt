@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,12 +35,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -87,6 +90,7 @@ import nl.boschtv.tv.App
 import nl.boschtv.tv.AppContainer
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
+import nl.boschtv.tv.data.CALENDAR_ROW
 import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.RowStyle
 import kotlin.math.abs
@@ -906,6 +910,29 @@ fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = 
     }
 }
 
+/**
+ * The places of the first rows while they are being made: names and tiles in a quiet grey, so a page that takes a
+ * moment reads as on its way and not as empty. Not at once: a page that is there within a blink shows its rows only.
+ */
+@Composable
+fun WaitingRows(wide: Boolean) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(200); shown = true }
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "waiting")
+    val grey = Ink.Text.copy(alpha = 0.07f)
+    Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { this.alpha = alpha }) {
+        repeat(2) { row ->
+            Box(Modifier.height(ROW_TITLE_H.dp).padding(start = EDGE), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.size(if (row == 0) 150.dp else 110.dp, 12.dp).clip(RoundedCornerShape(4.dp)).background(grey))
+            }
+            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(start = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 12.dp)) {
+                repeat(if (wide) 4 else 7) { Box(Modifier.size(if (wide) WIDE_W else POSTER_W, if (wide) WIDE_H else POSTER_H).clip(Shape).background(grey)) }
+            }
+        }
+    }
+}
+
 const val ROW_TITLE_H = 26
 /** Row names a little smaller than other titles: they label the row, the pictures are what counts. */
 const val ROW_TITLE_SP = 15
@@ -1152,7 +1179,9 @@ fun CardRow(
         val (awW, awH) = allWideSize(look.wideSize)
         val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
             row.cards.size >= if (row.style == RowStyle.WIDE || allWide) 5 else 8
-        val cycle = row.cards.size + if (onMore != null && row.cards.size >= 12) 1 else 0
+        // The row of new episodes ends in the calendar however short it is: there is no other way in.
+        val hasMore = onMore != null && (row.cards.size >= 12 || row.id == CALENDAR_ROW)
+        val cycle = row.cards.size + if (hasMore) 1 else 0
         val framed = row.style != RowStyle.SERVICES
         val wide = row.style == RowStyle.WIDE
         val top = row.style == RowStyle.TOP
@@ -1182,20 +1211,19 @@ fun CardRow(
                                 .ringEntry(ring, i, restore).railEdge(i, row.services.size))
                     }
                 } else {
-                    val more = onMore != null && row.cards.size >= 12
-                    val n = row.cards.size + if (more) 1 else 0
+                    val n = cycle
                     @Composable
                     fun Slot(i: Int, m: Modifier, pos: Int = i) {
                         val entry = m.ringEntry(ring, pos, restore)
                         if (i == row.cards.size) {
                             var on by remember { mutableStateOf(false) }
-                            val w = if (allWide) awW else POSTER_W
-                            Tile(onMore ?: {}, entry.size(w, if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged {
+                            val w = if (wide) WIDE_W else if (allWide) awW else POSTER_W
+                            Tile(onMore ?: {}, entry.size(w, if (wide) WIDE_H else if (allWide) awH else POSTER_H).focusRing(false).onFocusChanged {
                                     on = it.isFocused || it.hasFocus
                                     if (on) { ring.selW = w; GlowTint.select(Ink.Accent) }
                                 }, onFocus = { ring.pos = pos; onFocus(null) }, scale = 1f, ring = false) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                    Text(stringResource(if (row.id == CALENDAR_ROW) R.string.episode_calendar else R.string.see_all), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                                 }
                             }
                             return

@@ -342,12 +342,16 @@
   border-radius: 2dp;
 }
 
-/* ---- DayStrip: under the grid, padding(start = 40.dp, top = 2.dp, bottom = 12.dp) */
+/* ---- DayStrip and ListStrip: under the grid, padding(start = 40.dp, top = 2.dp, bottom = 12.dp), spacedBy(6.dp) */
 .stripBox {
   flex-shrink: 0;
-  display: flex;
   padding: 2dp 0 12dp 40dp;
   background: var(--ink-bg);
+}
+
+.stripLine {
+  display: flex;
+  align-items: center;
 }
 
 /* clip(50 %), Surface 95 %, padding(horizontal = 6.dp, vertical = 4.dp), spacedBy(2.dp) */
@@ -363,9 +367,45 @@
   margin-left: 2dp;
 }
 
-.skip {
-  padding: 0 8dp;
+/* As wide as its lists, at most the screen less the grid's padding. */
+.lists {
+  display: inline-flex;
+  vertical-align: top;
+  margin-top: 6dp;
+  max-width: 892dp;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.listsView {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 999dp;
+}
+
+.listsLine {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.listsLine > * {
+  flex-shrink: 0;
+}
+
+.listsLine > * + * {
+  margin-left: 2dp;
+}
+
+.stripOn {
+  background: var(--ink-surface-hi);
+}
+
+.stripHint {
+  margin-left: 14dp;
   color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 .day {
@@ -373,6 +413,11 @@
   border-radius: 999dp;
   color: var(--ink-soft);
   white-space: nowrap;
+}
+
+.dayShown {
+  background: var(--ink-line);
+  color: var(--ink-text);
 }
 
 .dayOn {

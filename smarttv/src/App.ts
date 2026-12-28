@@ -38,12 +38,19 @@ import { FileInfos } from './data/FileInfos'
 import { Prefs, defaultStorage } from './data/Prefs'
 import { Profiles } from './data/Profiles'
 import { Recommender, type HomeRow } from './data/Recommender'
+import { EpisodeCalendar } from './data/EpisodeDates'
+import { SeriesList } from './data/SeriesList'
+import filmSeries from '../../app/src/main/assets/filmseries.txt?raw'
 import { Reminders } from './data/Reminders'
 import { SkipTimes } from './data/SkipTimes'
 import { SleepTimer } from './data/SleepTimer'
 import { Espn } from './data/sport/Espn'
+import { F1Api } from './data/sport/F1Api'
 import { LiveSport } from './data/sport/LiveSport'
 import { MatchAlerts } from './data/sport/MatchAlerts'
+import { Darts } from './data/sport/Darts'
+import { Follows } from './data/sport/Follows'
+import { Scores } from './data/sport/Scores'
 import { CATALOG_FORMAT, SyncFailed, SyncManager } from './data/Sync'
 import { Trends } from './data/Trends'
 import { catalogUpdate, CatalogUpdate, Watching } from './data/Watching'
@@ -86,6 +93,7 @@ export class AppContainer {
   readonly profiles: Profiles
   readonly library: Library
   readonly trends: Trends
+  readonly calendar: EpisodeCalendar
   readonly recommender: Recommender
   readonly homeCache: HomeCache
   /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
@@ -94,6 +102,7 @@ export class AppContainer {
   readonly live: LiveChannels
   readonly liveLibrary: LiveLibrary
   readonly liveArt: LiveArt
+  readonly follows: Follows
   readonly sport: LiveSport
   readonly alerts: MatchAlerts
   readonly notices: Notices
@@ -130,7 +139,8 @@ export class AppContainer {
     this.profiles = new Profiles(user, prefs, this.scope)
     this.library = new Library(user, db.channels(), this.catalog, this.profiles)
     this.trends = new Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    this.recommender = new Recommender(this.catalog, this.library, this.trends, this.scope)
+    this.calendar = new EpisodeCalendar(this.library, this.catalog, this.trends, this.profiles, this.scope)
+    this.recommender = new Recommender(this.catalog, this.library, this.trends, this.calendar, this.scope, () => SeriesList.parse(filmSeries))
     this.homeCache = new HomeCache(store)
     this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(episodes)
     this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store))
@@ -138,8 +148,9 @@ export class AppContainer {
     this.live = new LiveChannels(db, user, prefs, () => (device.uhd ? 3840 : 1920))
     this.liveLibrary = new LiveLibrary(user, this.profiles)
     this.liveArt = new LiveArt(this.catalog, this.trends)
-    this.sport = new LiveSport(new Espn(http), db, this.live, prefs)
-    this.alerts = new MatchAlerts(this.sport, prefs, this.scope)
+    this.follows = new Follows(prefs, this.profiles)
+    this.sport = new LiveSport(new Espn(http), new F1Api(http), new Darts(http), db, this.live, prefs, () => this.follows.mine.value)
+    this.alerts = new MatchAlerts(this.sport, prefs, this.scope, this.follows.mine)
     this.alerts.airingName = async (family, start) => {
       const airings = await db.channels().airings(start, start + 1, 0, 0, 4000)
       const it = airings.find((a) => a.family === family && a.start === start)
@@ -205,6 +216,8 @@ export class AppContainer {
     const next = await this.prefs.logout()
     await orNull(() => this.db.clearAllTables())
     this.catalog.files.clear()
+    this.homeRows.clear()
+    await this.homeCache.forget(this.subscription)
     this.catalog.invalidate()
     this.live.invalidate()
     this.sync.version.value++
@@ -216,6 +229,7 @@ export class AppContainer {
   async forget(id: number): Promise<void> {
     if (id === this.subscription) return
     await this.prefs.removeSubscription(id)
+    await this.homeCache.forget(id)
     await orNull(() => AppDatabase.deleteDatabase(id))
     new FileInfos(defaultStorage(), id).clear()
   }
@@ -343,6 +357,9 @@ export class AppContainer {
       s.launch(async () => {
         await orNull(() => this.enricher.run(200))
       })
+      s.launch(async () => {
+        await orNull(() => this.calendar.refresh())
+      })
       // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
       s.launch(async () => {
         let batches = 0
@@ -430,6 +447,9 @@ export const App = {
     const c = await AppContainer.create(opts)
     App.container = c
     c.scheduleSync()
+    Scores.hide.value = c.prefs.hideScores.value
+    c.scope.invokeOnCancel(c.prefs.hideScores.subscribe((it) => { Scores.hide.value = it }))
+    c.follows.start()
     c.alerts.start()
     c.reminders.start()
     c.notices.start()

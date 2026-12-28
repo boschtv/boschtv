@@ -142,6 +142,30 @@
 | The bar sits over a vertical dark gradient (top 0x99 black, clear from 25% to 60%, bottom 0xE6 black) | PlaybackBar | same |
 | The bar and banner fade in and out; panels slide in from the side with a fade | LiveActivity Screen AnimatedVisibility | same |
 
+### The cameras of a race (ui/Cameras.kt, core/Cameras.kt)
+| Feature | Where | Port |
+| --- | --- | --- |
+| A provider group with a Formula 1 broadcast and the drivers' own channels counts as one race: the broadcast, the track map, the live timing and a camera per driver, found by the names of the channels | core/Cameras.kt; LiveChannels.cameras | same; contracts/vectors/Cameras.json |
+| The playback bar gets a Cameras button (video camera) only when the channel on screen belongs to such a race | PlaybackBar | same |
+| The Cameras panel (right side, 388 dp) has the race, session and lap with the outline of the circuit on top, then Broadcast (every broadcast of the race, by language or broadcaster), Track map and Live timing, then the drivers two by two in running order: place, three-letter code, name, points and the photo on the team colour; a tick marks the one on screen and gets the focus | CamerasPanel | same |
+| OK switches the camera and leaves the panel open, so you can go on to the next; it closes 5 s after the last key | CamerasPanel: STAY_MS | same |
+| Only one stream plays at a time: the camera takes the place of the broadcast | LiveSession.tune | player |
+| On a camera, Down and Up go to the next and previous camera; Channel up and down still zap, counted from the broadcast | LiveActivity.nextCamera; zap | same |
+| Back on a camera returns to the main broadcast | LiveActivity: KEYCODE_BACK | same |
+| The banner and the bar name the driver, with place, points and team, in place of the channel number and the programme title; the banner has the driver's photo | Banner; PlaybackBar | same |
+| A camera is not saved as the last channel; one that does not start says so and points back to the broadcast | LiveSession | same |
+| Once each time the player opens, a note says that the race on screen has cameras; OK opens them | LiveActivity: camerasSaid | same |
+| The cameras, track map and timing are left out of the channel lists and numbered after all other channels; search still finds them | LiveChannels | same |
+
+### The standings of a race (ui/RacePanel.kt, data/sport/RaceBoard.kt)
+| Feature | Where | Port |
+| --- | --- | --- |
+| The playback bar gets a Standings button when the channel on screen shows a Formula 1 race | PlaybackBar | same |
+| The panel (right side) has the session and lap, the circuit outline, a podium with photos, the rest of the order in two columns and both championships with a bar for the points | RacePanel | same |
+| Order and lap come from the free scoreboard about once a minute, results after the race from f1api.dev; without them the panel shows what there is | RaceBoard; F1Api | same |
+| After the race the times switch between the gap to the winner and the gap to the car ahead, with OK or a click; a lapped car keeps its laps. During a session there is no switch: the free source has no gaps then | RacePanel; RaceBoard | same |
+| Driver photos are fetched while running and are not in the app; without one the card stays without a photo | DriverPhoto | same |
+
 ### The info banner (LiveActivity.kt Banner)
 | Feature | Where | Port |
 | --- | --- | --- |
@@ -187,7 +211,9 @@
 | Left and Right (and rewind/fast-forward) move to the previous or next programme; with no programme they move half an hour | TimelineUi.move | same |
 | Left stops 2 days back (what catch-up still has); right stops 4 days ahead | TimelineUi.open: earliest, latest | same |
 | Media next / previous jump a day later or earlier at the same time of day; going back from a future time past now lands on now | TimelineUi.day | same |
-| The day strip shows Yesterday-1.. Today, Tomorrow and the days ahead (7 chips), the viewed day lit | DayStrip | same |
+| The day strip shows Yesterday-1.. Today, Tomorrow and the days ahead (7 chips), the viewed day lit, with the keys beside it | DayStrip | same |
+| Holding OK goes to the day strip, and so does Down on the last channel: there Left and Right go a day back or on (same time of day, today is now), OK, Up or Back return to the channels; a click picks a day | LiveActivity guide keys; TimelineUi.pickDay | same |
+| Down again from the days goes to the lists of channels (countries, Sport, Films, ... All channels), a line that only shows while the remote is on the strips: Left and Right put another list in the guide, OK or Back returns to the channels, and a click on a list or on the list's name above the channels works too; the channel being watched stays selected when it is in the list | ListStrip; TimelineUi.toLists | same |
 | The time window scrolls half an hour at a time as the cursor nears the end (keeps half an hour of room) | TimelineUi.follow | same |
 | Time header labels every half hour; the first label and each midnight include the day name | Timeline | same |
 | The guide for each row loads only when the row is on screen; until then a plain placeholder; "Loading guide..." and "No guide for this moment" texts for the selection; rows with nothing show "No guide" | ChannelRow; Timeline | same |
@@ -206,12 +232,13 @@
 | Feature | Where | Port |
 | --- | --- | --- |
 | Hold OK or Menu opens the settings: a floating glass panel at the right, 360 dp wide, sliding in from the right | LiveActivity SettingsPanel; floatingPanel | same |
-| Main page lines (each shows its current value): Version (only with more than one copy), Sound, Subtitles, Picture size, Sleep timer, Favorite channel (switch), Alerts for this match (switch; only for an unfinished match on the channel), Show and stream info, Notifications | SettingsPanel MAIN | same |
+| Main page lines (each shows its current value): Channel (only when the match, race or tournament is on more channels), Version (only with more than one copy), Sound, Subtitles, Picture size, Sleep timer, Favorite channel (switch), Alerts for this match (switch; only for an unfinished match on the channel), Show and stream info, Notifications | SettingsPanel MAIN | same |
 | Header shows the channel and what is on | PanelHeader(about) | same |
 | First line takes focus 80 ms after a page opens | SettingsPanel | same |
 | Back inside a sub-page returns to the main page; Back on the main page closes the panel | LiveActivity: panel BACK | same |
 | Version page: lists each copy with its label (e.g. 4K, Full HD), channel name when different and "best for this screen" on the first; picking one closes the panel, plays it now and remembers it | SettingsPage.VERSION | same |
 | Sound page: lists the tracks with the codec and layout; picking one closes the panel; "Nothing to choose on this channel" when none | SettingsPage.SOUND | player: audio track switching |
+| Channel page: the other channels with the same match, race or tournament, each with its language; picking one closes the panel and switches to it. The same channels are listed on the Sound page, under the tracks of this channel | SettingsPage.CHANNEL | same |
 | Subtitles page: Off plus the tracks; "No subtitles to switch on..." line when the stream has none (OK returns to main) | SettingsPage.SUBTITLES | player: text track switching |
 | Picture size page: Original ("As the channel sends it"), 16:9, 4:3 ("Black bars left and right"), Stretch ("Fills the screen, distorts"), Zoom ("Fills the screen, crops the edges"); stays open so you can compare | SettingsPage.SIZE | same |
 | Picture size: 16:9 and 4:3 fill a box of that ratio; Stretch fills; Zoom crops; Original fits | LiveActivity.Picture | player: object-fit contain/fill/cover |

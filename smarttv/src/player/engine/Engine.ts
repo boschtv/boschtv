@@ -171,6 +171,8 @@ export interface Tracks {
   audio: Track[]
   video: Track[]
   text: Track[]
+  /** The TV has not said yet which subtitles the file has: an empty [text] means nothing until this is gone. */
+  textPending?: true
 }
 
 export const NO_TRACKS: Tracks = { audio: [], video: [], text: [] }

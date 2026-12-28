@@ -54,7 +54,10 @@ class AppContainer(private val app: Application) {
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    val recommender = Recommender(catalog, library, trends, scope)
+    val calendar = nl.boschtv.tv.data.EpisodeCalendar(library, catalog, trends, profiles, scope)
+    val recommender = Recommender(catalog, library, trends, calendar, scope) {
+        nl.boschtv.tv.data.SeriesList.parse(context.assets.open("filmseries.txt").bufferedReader().use { it.readText() })
+    }
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
@@ -64,8 +67,9 @@ class AppContainer(private val app: Application) {
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
     val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
-    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
-    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope).apply {
+    val follows = nl.boschtv.tv.data.sport.Follows(prefs, profiles, scope)
+    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), db, live, prefs) { follows.mine.value }
+    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope, follows.mine).apply {
         airingName = { family, start ->
             db.channels().airings(start, start + 1, 0L, 0L, 4000).firstOrNull { it.family == family && it.start == start }
                 ?.let { "${it.title} · ${it.channelName} · ${nl.boschtv.tv.player.dayTime(start)}" }
@@ -106,6 +110,7 @@ class AppContainer(private val app: Application) {
         val next = prefs.logout()
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { db.clearAllTables() } }
         catalog.files.clear()
+        homeRows.clear(); homeCache.forget(subscription)
         catalog.invalidate(); live.invalidate()
         sync.version.value++
         runCatching { watchNext.publish() }
@@ -117,6 +122,7 @@ class AppContainer(private val app: Application) {
     suspend fun forget(id: Int) {
         if (id == subscription) return
         prefs.removeSubscription(id)
+        homeCache.forget(id)
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)); app.deleteSharedPreferences(nl.boschtv.tv.data.FileInfos.nameFor(id)) } }
     }
 
@@ -228,6 +234,7 @@ class AppContainer(private val app: Application) {
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
         launch { runCatching { refreshGuide() } }   // a large download: nothing else waits for it
         launch { runCatching { enricher.run(maxItems = 200) } }
+        launch { runCatching { calendar.refresh() } }
         // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
         launch {
             var batches = 0
@@ -262,6 +269,8 @@ class App : Application(), ImageLoaderFactory {
         // The database of versions before 2.0: gone on nearly every TV, so not something to wait for at start.
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
+        container.scope.launch { container.prefs.hideScores.collect { nl.boschtv.tv.data.sport.Scores.hide.value = it } }
+        container.follows.start()
         container.alerts.start()
         container.reminders.start()
         container.notices.start()

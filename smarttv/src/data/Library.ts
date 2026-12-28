@@ -11,12 +11,13 @@
  *  - [Library.taste] goes over its titles in the order a JVM `HashMap` of their keys would (see [javaHashOrder]):
  *    sums of Float are not the same in another order, and equal scores keep the order they come in.
  */
+import { SeriesList } from './SeriesList'
 import { t } from '../ui/Texts'
 import { duration } from '../ui/Format'
 import { Genre, Service } from '../core/Taxonomy'
 import { f32, maskHas } from '../core/Kt'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
-import { coerceAtLeast, coerceIn, distinctBy, firstOrNull, groupBy, maxByOrNull, minByOrNull, sortedByDescending, sortedWith } from '../kit/collections'
+import { coerceAtLeast, coerceIn, distinctBy, firstOrNull, groupBy, maxByOrNull, minByOrNull, sortedByDescending, sortedWith, distinct } from '../kit/collections'
 import { isBlank } from '../kit/strings'
 import { Mutex, orNull } from '../kit/scope'
 import type { ChannelDao } from './db/Daos'
@@ -98,7 +99,7 @@ export class Taste {
 
 /** Kind of title as shown ("Film", "Series"): `Card.kindLabel`. */
 export function kindLabel(card: Card): string {
-  return t(card.kind === KIND_MOVIE ? 'kind_movie' : 'kind_series')
+  return t(SeriesList.idOf(card.key) !== null ? 'kind_film_series' : card.kind === KIND_MOVIE ? 'kind_movie' : 'kind_series')
 }
 
 export class Library {
@@ -278,6 +279,23 @@ export class Library {
       })
     }
     return added
+  }
+
+  /** The series the episode calendar follows for [profile]: watched in the last half year, or on My List; not one with a thumbs down. */
+  async calendarSeries(profile: number | null = null): Promise<string[]> {
+    const of = profile ?? (await this.pid())
+    const since = Date.now() - 183 * 86_400_000
+    const watched = (await this.dao.recentProgress(of, 400)).filter((p) => isEpisode(p) && p.updatedAt > since).map((p) => p.titleKey)
+    const keys = distinct([...watched, ...(await this.dao.myList(of)).filter((k) => k.startsWith('s:'))]).slice(0, 60)
+    const out: string[] = []
+    for (const k of keys) if ((await this.dao.rating(of, k))?.liked !== false) out.push(k)
+    return out
+  }
+
+  /** How far the active profile is in series [key]: an episode at or before this place ([episodeAt]) was seen; 0 = none. */
+  async seenUpTo(key: string): Promise<number> {
+    const far = furthestSeen(await this.dao.progressOf(await this.pid(), key))
+    return far === null ? 0 : rowAt(far)
   }
 
   /** One tile per title: the film, or the episode of a series, the viewer is in the middle of ([inProgress]). */

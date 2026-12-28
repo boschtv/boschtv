@@ -4,6 +4,7 @@ import { JsonObj } from '../../core/Json'
 import { sortedBy } from '../../kit/collections'
 import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
+import { Formation } from './Formation'
 import { EventState, Leagues, MomentKind, SessionKind, Sport } from './Model'
 
 const cl = EspnParser.soccer(fixture('champions-league.json'), Leagues.soccer.find((it) => it.code === 'uefa.champions')!)
@@ -86,6 +87,32 @@ describe('EspnParserTest', () => {
     expect(s.goals[s.goals.length - 1]!.minute).toBe("45'+3'")
     expect(s.goals[s.goals.length - 1]!.scorer).toBe('Jude Bellingham')
     expect(s.redCards.length).toBe(0)
+  })
+
+  it('lineUps', () => {
+    const s = EspnParser.summary(fixture('summary-lineups.json'))!
+    const away = s.awayLineUp!
+    expect(away.formation).toBe('5-4-1')
+    // From the goalkeeper forward, each row from left to right.
+    expect(away.rows.map((r) => r.map((it) => it.shortName).join(', ')))
+      .toEqual(['K. De Leeuw', 'N. Tjoe-A-On, K. Boogaard, M. Dekker, M. Lemmens, H. ter Avest', 'V. van Crooij, T. Vilhena, C. Twigt, E. Gürbüz', 'D. Haen'])
+    expect(away.rows[2]![away.rows[2]!.length - 1]!.off).toBe("59'")
+    const on = away.bench.find((it) => it.name === 'Jaden Slory')!
+    expect([on.on, on.forName]).toEqual(["59'", 'Eser Gürbüz'])
+    expect(s.homeLineUp!.color).toBe('ffffff')
+    // Not known yet: no line-up, the rest of the summary as before.
+    expect(EspnParser.summary(fixture('summary-arsenal-real.json'))!.homeLineUp).toBe(null)
+  })
+
+  it('formations', () => {
+    const rows = (formation: string | null, ...p: string[]) =>
+      Formation.rows(formation, p.map((it) => [it, it] as const)).slice(1).map((it) => it.join(' ')).join(' | ')
+    expect(rows('4-2-3-1', 'G', 'RB', 'LB', 'LM', 'CD-R', 'CD-L', 'AM-R', 'RM', 'F', 'AM', 'AM-L')).toBe('LB CD-L CD-R RB | LM RM | AM-L AM AM-R | F')
+    expect(rows('3-1-4-2', 'G', 'RM', 'LM', 'CD', 'CD-R', 'CD-L', 'CM-R', 'SW', 'CF-R', 'CF-L', 'CM-L')).toBe('CD-L CD CD-R | SW | LM CM-L CM-R RM | CF-L CF-R')
+    // The one in the middle is the striker, the two behind him are a row of their own.
+    expect(rows('3-4-2-1', 'G', 'RM', 'LM', 'CD-L', 'CD', 'CD-R', 'CM-R', 'CM-L', 'F', 'CF-R', 'CF-L')).toBe('CD-L CD CD-R | LM CM-L CM-R RM | CF-L CF-R | F')
+    // A formation that does not add up: by position.
+    expect(rows('4-3', 'G', 'RB', 'LB', 'CM', 'CD-R', 'CD-L', 'RM', 'LM', 'F', 'RF', 'LF')).toBe('LB CD-L CD-R RB | LM CM RM | LF F RF')
   })
 
   it('momentsHaveTheirClockTime', () => {

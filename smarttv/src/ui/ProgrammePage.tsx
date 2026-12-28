@@ -14,6 +14,7 @@ import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { EventState, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
+import { FightNight } from '../data/sport/FightNight'
 import { distinctBy, take } from '../kit/collections'
 import { useBackHandler } from '../kit/focus/back'
 import { Cancel, type FocusProps } from '../kit/focus/engine'
@@ -29,6 +30,7 @@ import { dayTime, hm } from '../player/TimelineClock'
 import { AlertBell } from './Alerts'
 import { CORNER, duration, EDGE, IconAction, MainButton, MetaLine, pictureFades, Tile, useContainer, WIDE_W } from './Components'
 import { GuideImage } from './GuideImage'
+import { SportWide } from './SportArt'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
 import css from './ProgrammePage.module.css'
@@ -56,7 +58,7 @@ export function ProgrammePage(p: {
       // Another programme chosen on this page: its own picture, not the one before.
       let value = a.title !== airing.title ? c.liveArt.of(a) : p.art ?? c.liveArt.of(a)
       set(value)
-      if (value == null && GuideGenre.any(a.genres, GuideGenre.FILM)) {
+      if (value == null && (GuideGenre.any(a.genres, GuideGenre.FILM) || FightNight.isOne(a))) {
         await c.liveArt.fetch([a])
         value = c.liveArt.of(a)
       }
@@ -153,7 +155,8 @@ export function ProgrammePage(p: {
   return (
     // The remote stays on this page: nothing of the page under it can be reached past an edge.
     <FocusGroup className={css.page} focus={{ exit: () => Cancel }} data={{ 'data-testid': 'programme-page' }}>
-      <div className={css.picture}>{picture != null ? <GuideImage url={picture} wide width={1280} className={css.fill} /> : null}</div>
+      {/* A match, race or tournament has its own picture, as on the Live TV page. */}
+      <div className={css.picture}>{match != null ? <SportWide event={match} /> : picture != null ? <GuideImage url={picture} wide width={1280} className={css.fill} /> : null}</div>
       <div style={fades} />
 
       <div className={css.column}>

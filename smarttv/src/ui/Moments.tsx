@@ -4,10 +4,11 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LiveSport } from '../data/sport/LiveSport'
+import { Scores } from '../data/sport/Scores'
 import { groupBy, sortedByDescending } from '../kit/collections'
 import type { FocusRequester } from '../kit/focus/engine'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
-import { useConst, useLaunched } from '../kit/hooks'
+import { useConst, useFlow, useLaunched } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { DP } from '../kit/stage'
@@ -35,6 +36,8 @@ export function MomentsPanel(p: {
   /** The moment whose row takes the focus back once its choice is made. */
   const [refocus, setRefocus] = useState<string | null>(null)
   const any = p.moments.length > 0
+  const hide = useFlow(Scores.hide)
+  const asked = useFlow(Scores.shown)
   useLaunched(async (s) => {
     await s.delay(80)
     ;(any ? firstRow : first).requestFocus()
@@ -58,7 +61,9 @@ export function MomentsPanel(p: {
       <div className={css.matchHead}>
         <Crest logo={e.home?.logo ?? null} />
         <div className={'text-titleMedium ' + css.score}>
-          {`${e.home?.shortName ?? ''}  ${e.home?.score ?? 0} – ${e.away?.score ?? 0}  ${e.away?.shortName ?? ''}`}
+          {Scores.visible(e, hide, asked)
+            ? `${e.home?.shortName ?? ''}  ${e.home?.score ?? 0} – ${e.away?.score ?? 0}  ${e.away?.shortName ?? ''}`
+            : `${e.home?.shortName ?? ''}  –  ${e.away?.shortName ?? ''}`}
         </div>
         <Crest logo={e.away?.logo ?? null} />
       </div>,
@@ -70,6 +75,27 @@ export function MomentsPanel(p: {
         {[g[0].channel.name, e.clock].filter((x) => x.trim() !== '').join(' · ')}
       </div>,
     )
+    // Hidden until asked for: what happened in it is the spoiler.
+    if (!Scores.visible(e, hide, asked)) {
+      const isFirst = !firstDone
+      firstDone = true
+      add(
+        'r' + e.id,
+        42,
+        <ChoiceRow
+          text={t('scores_show')}
+          selected={false}
+          onClick={() => {
+            setRefocus(g[0].key)
+            Scores.toggle(e)
+          }}
+          focus={isFirst ? { requester: firstRow } : undefined}
+          icon="Trophy"
+          detail={t('results_hidden')}
+        />,
+      )
+      return
+    }
     g.forEach((mm) => {
       const isFirst = !firstDone
       firstDone = true
@@ -174,6 +200,6 @@ function MomentRow(p: {
   )
 }
 
-function Crest(p: { logo: string | null }): JSX.Element {
+export function Crest(p: { logo: string | null }): JSX.Element {
   return p.logo !== null ? <Image src={p.logo} scale="fit" className={css.crest} /> : <div className={css.crest} />
 }

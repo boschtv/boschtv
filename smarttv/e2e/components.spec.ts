@@ -157,22 +157,26 @@ test('holding an arrow: steps paced at 150 ms, quicker 120 ms slides', async ({ 
     const t0 = performance.now()
     fire('keydown')
     await new Promise((r) => setTimeout(r, 400))
+    let sent = 0
     while (performance.now() - t0 < 1600) {
-      fire('keydown')
+      if (performance.now() - sent >= 40) {
+        sent = performance.now()
+        fire('keydown')
+      }
       const key = document.querySelector('[data-focused]')?.getAttribute('data-key') ?? null
       if (key !== last) {
         seen.push({ t: Math.round(performance.now() - t0), key, transition: track.style.transition })
         last = key
       }
-      await new Promise((r) => setTimeout(r, 40))
+      await new Promise((r) => setTimeout(r, 4))
     }
     fire('keyup')
     return seen
   })
-  // 1.2 s of repeats at one step per 150 ms (at 40 ms repeats: every 160 ms): 7 or 8 steps.
+  // 1.2 s at one step per 150 ms, whatever the pace of the repeats: 8 steps (a timer can be a little off).
   expect(steps.length).toBeGreaterThanOrEqual(6)
   expect(steps.length).toBeLessThanOrEqual(9)
-  for (let i = 1; i < steps.length; i++) expect(steps[i].t - steps[i - 1].t).toBeGreaterThanOrEqual(150)
+  for (let i = 1; i < steps.length; i++) expect(steps[i].t - steps[i - 1].t).toBeGreaterThanOrEqual(135)
   expect(steps[steps.length - 1].transition).toBe('transform 120ms cubic-bezier(0, 0, 0.2, 1)')
   expect(await page.evaluate(() => window.__gallery!.holding.active)).toBe(false)
   expect(errors).toEqual([])

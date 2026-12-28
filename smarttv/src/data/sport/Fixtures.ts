@@ -6,9 +6,15 @@ import eredivisieTable from './fixtures/eredivisie-table.json'
 import f1AbuDhabi from './fixtures/f1-abu-dhabi.json'
 import f1SaoPauloSprint from './fixtures/f1-sao-paulo-sprint.json'
 import f1Standings from './fixtures/f1-standings.json'
+import nba from './fixtures/nba.json'
+import nhl from './fixtures/nhl.json'
+import rugbyPrem from './fixtures/rugby-prem.json'
 import scoreboardEuropaHalftime from './fixtures/scoreboard-europa-halftime.json'
 import summaryArsenalRealFinal from './fixtures/summary-arsenal-real-final.json'
 import summaryArsenalReal from './fixtures/summary-arsenal-real.json'
+import summaryLineups from './fixtures/summary-lineups.json'
+import tennis from './fixtures/tennis.json'
+import ufc from './fixtures/ufc.json'
 
 const files: { [name: string]: unknown } = {
   'champions-league.json': championsLeague,
@@ -17,9 +23,15 @@ const files: { [name: string]: unknown } = {
   'f1-abu-dhabi.json': f1AbuDhabi,
   'f1-sao-paulo-sprint.json': f1SaoPauloSprint,
   'f1-standings.json': f1Standings,
+  'nba.json': nba,
+  'nhl.json': nhl,
+  'rugby-prem.json': rugbyPrem,
   'scoreboard-europa-halftime.json': scoreboardEuropaHalftime,
   'summary-arsenal-real-final.json': summaryArsenalRealFinal,
   'summary-arsenal-real.json': summaryArsenalReal,
+  'summary-lineups.json': summaryLineups,
+  'tennis.json': tennis,
+  'ufc.json': ufc,
 }
 
 /** `fixture("champions-league.json")` of the Kotlin tests. */

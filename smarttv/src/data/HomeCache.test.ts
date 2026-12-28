@@ -55,4 +55,17 @@ describe('HomeCache', () => {
     await kv.set('home:x', JSON.stringify([{ id: 'a', title: 't', style: 'GRID', services: [], cards: [] }]))
     expect(await cache.load('x')).toBeNull()
   })
+
+  it('knows how long ago a page was kept, and forgets those of one subscription', async () => {
+    const cache = new HomeCache(new MemoryKeyValue())
+    await cache.save('s0-p1-all-any-main', [])
+    await cache.save('s1-p1-all-any-main', [])
+    expect(await cache.kept('s0-p1-all-any-main', 1000)).toBe(true)
+    expect(await cache.kept('s0-p1-all-any-main', 1000, Date.now() + 5000)).toBe(false)
+    expect(await cache.kept('s0-p1-1-any-main', 1000)).toBe(false)
+    await cache.forget(0)
+    expect(await cache.kept('s0-p1-all-any-main', 1000)).toBe(false)
+    expect(await cache.load('s0-p1-all-any-main')).toBeNull()
+    expect(await cache.load('s1-p1-all-any-main')).toEqual([])
+  })
 })

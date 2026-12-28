@@ -13,14 +13,15 @@ import { KIND_MOVIE, KIND_SERIES, type Airing } from './data/db/Entities'
 import type { ProfileEntity } from './data/db/UserDatabase'
 import type { LiveChannel } from './data/LiveChannels'
 import { Look } from './data/Prefs'
+import { SeriesList } from './data/SeriesList'
 import { SyncState } from './data/Sync'
 import { Watching } from './data/Watching'
 import { UpdaterAvailable, UpdaterDownloading, UpdaterInstalling, UpdaterRefused, type UpdaterState } from './system/Updater'
 import { KEnum } from './core/Kt'
-import { Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
+import { activities, Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
 import { AnimatedVisibility } from './kit/anim'
 import { useBackHandler } from './kit/focus/back'
-import { Cancel, type FocusProps, type FocusRequester } from './kit/focus/engine'
+import { Cancel, focusEngine, type FocusProps, type FocusRequester } from './kit/focus/engine'
 import { Focusable, FocusGroup, useFocusRequester } from './kit/focus/react'
 import { MutableStateFlow } from './kit/flow'
 import { useConst, useFlow, useLatest, useLaunched, useProduce } from './kit/hooks'
@@ -31,6 +32,7 @@ import { Playback } from './player/Playback'
 import { Replays } from './player/Replays'
 import { alertKey, AlertToast, openNotice, ReminderCard, reminderKey, ReplayCard } from './ui/Alerts'
 import { BrowseScreen } from './ui/Browse'
+import { EpisodeCalendarScreen } from './ui/EpisodeCalendar'
 import { CardMenuHost } from './ui/CardMenu'
 import { HoldPacer, NavItem, Pill, ServiceCard, Tile, useContainer } from './ui/Components'
 import { DetailScreen } from './ui/Detail'
@@ -298,7 +300,10 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   const nav = useConst(
     () =>
       new Nav(
-        (key) => setLayers((l) => l.concat([new Layer.Detail(key)])),
+        (key) => {
+          const series = SeriesList.idOf(key)
+          setLayers((l) => l.concat([series !== null ? new Layer.Browse(new BrowseArgs('', new TitleQuery(), false, null, series)) : new Layer.Detail(key)]))
+        },
         // "Continue watching" plays right away, with the title's page underneath: Back from the player lands there.
         (key) => {
           setLayers((l) => l.concat([new Layer.Detail(key, true)]))
@@ -345,7 +350,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     [closing],
   )
   useBackHandler(!covered, () => {
-    if (closing) activity.finish()
+    if (closing) activities.back(activity)
     else setClosing(true)
   })
   useBackHandler(!covered && !notices && (updating || picker || layers.length > 0 || tab !== Tab.HOME || scope != null), () => {
@@ -384,9 +389,16 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
   const [barHidden, setBarHidden] = useState(false)
   useEffect(() => setBarHidden(false), [tab])
-  // A held arrow button repeats far faster than a list can show; steps beyond a steady pace are dropped, so
-  // the list moves tile by tile, quicker than pressing yourself, instead of racing past in a blur.
-  const pacer = useConst(() => new HoldPacer())
+  // A held arrow button moves the list tile by tile at a steady pace, quicker than pressing yourself, instead
+  // of racing past in a blur. Its steps are for this screen only, not for a player that opened over it.
+  const pacer = useConst(
+    () =>
+      new HoldPacer((e) => {
+        if (activities.top instanceof MainActivity) focusEngine.handleKey(e)
+        else pacer.stop()
+      }),
+  )
+  useEffect(() => () => pacer.stop(), [pacer])
   const keys = useLatest({ picker, notices, updating })
   const rootFocus = useMemo<FocusProps>(
     () => ({
@@ -480,6 +492,10 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
             ) : layer.kind === 'browse' ? (
               layer.args.person != null ? (
                 <PersonTitles args={layer.args} nav={nav} focus={own} back={back} />
+              ) : layer.args.series != null ? (
+                <SeriesFilms args={layer.args} nav={nav} focus={own} back={back} />
+              ) : layer.args.calendar ? (
+                <EpisodeCalendarScreen nav={nav} focus={own} back={back} />
               ) : (
                 <BrowseScreen args={layer.args} nav={nav} focus={own} back={back} />
               )
@@ -865,6 +881,21 @@ function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; ba
     [p.args],
   )
   return cards != null ? <BrowseScreen args={p.args} nav={p.nav} focus={p.focus} fixed={cards} back={p.back} /> : null
+}
+
+/** The films of one film series, in the order they came out. */
+function SeriesFilms(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; back: FocusRequester }): JSX.Element | null {
+  const c = useContainer()
+  const [found, setFound] = useState<[string, Card[]] | null>(null)
+  useLaunched(
+    async (s) => {
+      setFound(await s.guard(c.recommender.seriesFilms(p.args.series ?? 0)))
+    },
+    [p.args],
+  )
+  const name = found?.[0]
+  const args = useMemo(() => new BrowseArgs(name ?? '', p.args.query, p.args.filters, p.args.person, p.args.series, p.args.calendar), [name]) // eslint-disable-line react-hooks/exhaustive-deps
+  return found != null ? <BrowseScreen args={args} nav={p.nav} focus={p.focus} fixed={found[1]} back={p.back} /> : null
 }
 
 function MyList(p: { nav: Nav; focus: FocusRequester }): JSX.Element | null {
