@@ -43,8 +43,9 @@ export interface Platform {
   /**
    * Tells [listener] when the app goes to the background and when it comes back
    * (Android: onStop / onStart). Returns the function that stops it.
+   * [playsOn]: what plays goes on in a small window meanwhile (the phone app), so nothing has to stop or start.
    */
-  onVisibility(listener: (visible: boolean) => void): () => void
+  onVisibility(listener: (visible: boolean, playsOn?: boolean) => void): () => void
 
   /** Keeps the TV's screensaver away while a video plays. */
   keepAwake(on: boolean): void
@@ -74,8 +75,9 @@ export interface Platform {
   /**
    * A new video player for this TV (player/engine): Html5Engine on webOS and VIDAA, AvplayEngine on
    * Tizen, MseEngine in a desktop browser. Each screen that plays makes its own and releases it.
+   * [smallWindow]: its picture may go to a small window over other apps, where there is one.
    */
-  createEngine(): Engine
+  createEngine(smallWindow?: boolean): Engine
 
   /**
    * The small web server on the home network that lets a phone type the login (setup/SetupServer):

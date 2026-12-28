@@ -183,7 +183,7 @@ export class LiveSession {
   /** [makePlayer]: the engine to play in; a test gives a FakeEngine. */
   constructor(
     private readonly c: AppContainer,
-    private readonly makePlayer: () => Engine = () => Playback.player(true),
+    private readonly makePlayer: () => Engine = () => Playback.player(true, true),
   ) {
     this.scope.launch(async (s) => {
       for (;;) {
@@ -259,6 +259,8 @@ export class LiveSession {
         else this.readTracks(tracks)
       }),
     ]
+    // Paused in the small window over other apps is paused as with the button here.
+    if (p.askedOutside) stops.push(p.askedOutside.collect((on) => (on ? this.resume() : this.pause())))
     this.scope.invokeOnCancel(() => stops.forEach((s) => s()))
     return p
   }

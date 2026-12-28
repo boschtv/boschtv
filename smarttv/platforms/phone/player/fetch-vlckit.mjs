@@ -1,13 +1,15 @@
 // Puts VideoLAN's build of VLCKit (LGPL 2.1, linked as a framework of its own) in vendor/. Checked against the
-// checksum VideoLAN publishes with it (the MobileVLCKit podspec), so nothing else can take its place.
+// checksum VideoLAN publishes with it (Package.swift of its tag 4.0.0-b1), so nothing else can take its place.
+// 4.0 is a beta: 3.7, the last finished version, has no picture in picture.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const FILE = 'MobileVLCKit-3.7.3-319ed2c0-79128878.tar.xz'
-const SHA256 = '0d04059906962ddc9a7bd1ebaa12e1f9ae85eb2466116a97a2f46886dd27a0a9'
+const FILE = 'VLCKit-4.0-20261217-1231.zip'
+const SHA256 = 'e591ce378ebcb8ee3f8d1317b880cfd9aa40d52a5572a1cf322c8b90de681270'
+const PARTS = ['ios-arm64', 'ios-arm64_x86_64-simulator']
 const here = dirname(fileURLToPath(import.meta.url))
 const vendor = join(here, 'vendor')
 const stamp = join(vendor, 'version')
@@ -30,18 +32,19 @@ try {
   const hash = createHash('sha256')
   for await (const piece of createReadStream(archive)) hash.update(piece)
   if (hash.digest('hex') !== SHA256) throw new Error('VLCKit: the download is not the file VideoLAN published')
-  execFileSync('tar', ['-xJf', archive, '-C', work])
-  const from = join(work, 'MobileVLCKit-binary', 'MobileVLCKit.xcframework')
-  // The debug symbols are four times the size of the player and only help VideoLAN's own debugging.
-  for (const [i, part] of ['ios-arm64_armv7_armv7s', 'ios-arm64_i386_x86_64-simulator'].entries()) {
-    rmSync(join(from, part, 'dSYMs'), { recursive: true, force: true })
-    try {
-      execFileSync('/usr/libexec/PlistBuddy', ['-c', `Delete :AvailableLibraries:${i}:DebugSymbolsPath`, join(from, 'Info.plist')], { stdio: 'ignore' })
-    } catch {
-      // It named none.
-    }
-  }
-  const to = join(vendor, 'MobileVLCKit.xcframework')
+  // Only the iPhone's parts of it, without the debug symbols: those are far larger than the player.
+  execFileSync('unzip', ['-q', archive, 'VLCKit.xcframework/Info.plist', ...PARTS.map((part) => `VLCKit.xcframework/${part}/*`), '-x', '*/dSYMs/*', '-d', work])
+  const from = join(work, 'VLCKit.xcframework')
+  // Its list names the other parts too (Mac, Apple TV, watch).
+  const list = join(from, 'Info.plist')
+  const plist = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', list], { encoding: 'utf8' }))
+  plist.AvailableLibraries = plist.AvailableLibraries.filter((it) => PARTS.includes(it.LibraryIdentifier))
+  if (plist.AvailableLibraries.length !== PARTS.length) throw new Error('VLCKit: the iPhone parts are not in it')
+  for (const it of plist.AvailableLibraries) delete it.DebugSymbolsPath
+  writeFileSync(list, JSON.stringify(plist))
+  execFileSync('plutil', ['-convert', 'xml1', list])
+  const to = join(vendor, 'VLCKit.xcframework')
+  rmSync(join(vendor, 'MobileVLCKit.xcframework'), { recursive: true, force: true })
   rmSync(to, { recursive: true, force: true })
   renameSync(from, to)
   writeFileSync(stamp, SHA256)

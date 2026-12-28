@@ -40,8 +40,9 @@ async function main(): Promise<void> {
   alertsToNotices(c)
   // Back on the last player closes it: under it are the phone's screens, not the end of the app.
   activities.onLeave = () => activities.top?.finish()
-  platform.onVisibility((visible) => {
-    activities.setVisible(visible)
+  platform.onVisibility((visible, playsOn) => {
+    if (!playsOn) activities.setVisible(visible)
+    else if (!visible) activities.top?.onUserLeaveHint()
     if (visible) App.container.household.look()
     else App.container.household.rested()
   })

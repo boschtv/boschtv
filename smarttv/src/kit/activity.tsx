@@ -155,6 +155,8 @@ export abstract class Activity<I = void> {
   onResume(): void {}
   onPause(): void {}
   onStop(): void {}
+  /** The app goes off screen, but what plays here goes on in a small window: not stopped. */
+  onUserLeaveHint(): void {}
   onDestroy(): void {}
   onNewIntent(_intent: I): void {}
 
