@@ -123,6 +123,12 @@ const create = (): Platform => ({
     return { model: 'Phone', os: navigator.userAgent, uhd: false, hdr: false }
   },
 
+  turnScreen(to) {
+    const it = native()
+    void it?.nativePromise(PLUGIN, 'turn', { to }).catch(() => {})
+    return it !== null
+  },
+
   holdSideways(on) {
     // In the app shell the page fills the screen already. Asking for more moves the web view to a window of
     // WebKit's own, and iOS ends the app over it (UIViewControllerHierarchyInconsistency): never ask there.
