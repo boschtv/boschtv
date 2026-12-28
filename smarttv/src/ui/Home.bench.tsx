@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Service } from '../core/Taxonomy'
 import type { AppContainer } from '../App'
 import { TitleQuery } from '../data/Catalog'
+import { today, type DatedEpisode } from '../data/EpisodeDates'
 import { useFocusRequester } from '../kit/focus/react'
 import type { Benches } from '../workbench'
 import { HomeScreen, Nav, Splash } from './Home'
@@ -55,6 +56,13 @@ export const benches: Benches = {
   /** #bench/home-series: Home with a film series row (made-up data: [madeUpFilmSeries]). */
   'home-series': async (_params, c) => {
     await madeUpFilmSeries(c)
+    return <HomeBench kind={null} service={null} />
+  },
+  /** #bench/home-calendar: Home with the row of new episodes (made-up dates; films stand in for series), which ends in the episode calendar. */
+  'home-calendar': async (_params, c) => {
+    const cards = await c.catalog.cards(new TitleQuery({ kind: 0, limit: 4 }))
+    const list = cards.map((series, i): DatedEpisode => ({ series, airs: { season: 2, number: 3, day: today() + i, name: 'Part 3', still: '' }, here: i === 0, seen: false }))
+    c.calendar.list = async () => list
     return <HomeBench kind={null} service={null} />
   },
   /** #bench/home?kind=0|1&service=NAME: one home page (all, films 0, series 1; one streaming service). */

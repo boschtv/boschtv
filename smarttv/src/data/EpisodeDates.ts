@@ -128,6 +128,11 @@ export const EpisodeDates = {
     for (const [day, tiles] of days) for (const tile of tiles) flat.push([day, tile])
     return distinctBy(flat, (x) => x[1].series.key)
   },
+
+  /** How many tiles the calendar has from [today] up to and including six days on. */
+  thisWeek(all: readonly DatedEpisode[], today: number): number {
+    return EpisodeDates.days(all, today).filter(([day]) => day >= today && day <= today + 6).reduce((n, [, tiles]) => n + tiles.length, 0)
+  },
 }
 
 const names: { [key: string]: Intl.DateTimeFormat } = {}

@@ -204,6 +204,20 @@ fun KindArt(kind: SportKind) {
     }
 }
 
+/** One of the cards on the tile of all sports ([FanTile]): the sport's colours and its sign. */
+@Composable
+internal fun SportCard(kind: SportKind) {
+    Box(Modifier.fillMaxSize().background(look(kind)), contentAlignment = Alignment.Center) {
+        Icon(signOf(kind).vector(true), null, Modifier.size(39.dp), tint = Color(0xE6FFFFFF))
+    }
+}
+
+/** Behind those cards: the colours of the sports on them, much darker. */
+internal fun sportsLook(kinds: List<SportKind>): Brush {
+    val dark = kinds.map { androidx.compose.ui.graphics.lerp(colourOf(SportTile.look(it).first), Color(0xFF08081A), 0.55f) }
+    return Brush.linearGradient(if (dark.size == 1) dark + Color(0xFF14142A) else dark)
+}
+
 internal fun signOf(kind: SportKind): Sym = when (kind) {
     SportKind.FOOTBALL -> Sym.SportFootball
     SportKind.MOTORSPORT -> Sym.SportMotor

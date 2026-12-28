@@ -49,9 +49,13 @@ import { Playback } from '../player/Playback'
 import { VideoSurface } from '../player/engine/VideoSurface'
 import { dayTime, hm } from '../player/TimelineClock'
 import {
+  CALM_TILE,
+  CALM_TILE_HI,
   ChoiceRow,
   CORNER,
   EDGE,
+  FAN,
+  Fan,
   MetaLine,
   pictureFades,
   POSTER_H,
@@ -78,7 +82,7 @@ import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
 import { DriverPhoto } from './Cameras'
-import { KindArt, SportArt, sportLabel, SportScore, sportOf, SportWide } from './SportArt'
+import { KindArt, SportArt, SportCard, sportsLook, sportLabel, SportScore, sportOf, SportWide } from './SportArt'
 import { stageName, TournamentPanel } from './TournamentPanel'
 import { WeekendPanel } from './WeekendPanel'
 import css from './LiveHome.module.css'
@@ -109,7 +113,9 @@ export class MatchTile {
 
 /** The way into the TV guide ([guide]), all channels, ([search]) a search of live TV, or ([sports]) every sport there is. */
 export class ShortcutTile {
-  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false, readonly sports: boolean = false) {}
+  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false, readonly sports: boolean = false,
+    /** On the tile of all sports: the first few sports of today, and how many matches there are. */
+    readonly kinds: readonly SportKind[] = [], readonly count: number = 0) {}
   get key(): string {
     return this.sports ? 's/sports' : this.clubs ? 's/clubs' : this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
   }
@@ -418,7 +424,16 @@ const watchable = (m: LiveSport.Match): boolean => !m.over || m.again != null
 export function todayRow(sport: LiveSport.Match[], follows: Follow[], more: boolean = false): LiveRowData | null {
   if (!more && !sport.some(watchable)) return null
   const mine: LiveItem[] = take(mySport(sport, follows).filter(watchable), 20).map((m) => new MatchTile(m))
-  return new LiveRowData('sport', t('live_sport'), mine.concat(new ShortcutTile(false, false, false, true)))
+  return new LiveRowData('sport', t('live_sport'), mine.concat(sportsTile(sport)))
+}
+
+/** The sports on the tile of all sports while the scores have no match at all. */
+const USUAL_SPORTS = [SportKind.FOOTBALL, SportKind.DARTS, SportKind.TENNIS]
+
+function sportsTile(sport: LiveSport.Match[]): ShortcutTile {
+  const on = sport.filter(watchable)
+  const kinds = distinctBy(on.map((m) => SportTile.kindOfEvent(m.event)), (k) => k.name).slice(0, FAN)
+  return new ShortcutTile(false, false, false, true, kinds.length > 0 ? kinds : USUAL_SPORTS, on.length)
 }
 
 /** Every sport there is, a row for each: its matches, then what else of it is on now and tomorrow. */
@@ -1157,10 +1172,14 @@ function withTimeoutOrNull<T>(ms: number, work: Promise<T>): Promise<T | null> {
 /** `maxHeight * 0.485f`: the rows' share of the screen while the bar shows (540 dp high). */
 const RAILS_H = 540 * 0.485
 
+/** Slim buttons, four across the screen: (960 - 2 x EDGE - 3 x 16) / 4. */
+const SLIM_W = 204
+const SLIM_H = 56
+
 /** A first guess of a row's height, dp (the list measures the real one). */
 function rowHeight(row: LiveRowData): number {
-  // The tile, then its title (10 dp under it) and a line under that.
-  const tile = row.posters ? POSTER_H + 8 + 20 + 16 : WIDE_H + 10 + 21 + 18
+  // The tile, then its title (10 dp under it) and a line under that; the slim buttons have those inside.
+  const tile = row.id === 'browse' ? SLIM_H : row.posters ? POSTER_H + 8 + 20 + 16 : WIDE_H + 10 + 21 + 18
   return ROW_TITLE_H + ROW_PAD_TOP + tile + ROW_PAD_BOTTOM
 }
 
@@ -1600,6 +1619,8 @@ const LiveRow = memo(function LiveRow(p: {
   // tile, as on Android (kit: focusRestorerAroundList).
   const focus = useMemo<FocusProps>(() => focusRestorerAroundList(inner), [inner])
   const n = row.items.length
+  // Nothing under the slim buttons: the row's own space is inside the list, which cuts off what sticks out (the ring).
+  const slim = row.id === 'browse'
   const render = (i: number) => {
     const it = row.items[i]
     const reqs: FocusRequester[] = []
@@ -1611,6 +1632,7 @@ const LiveRow = memo(function LiveRow(p: {
     if (row.posters && it instanceof ProgrammeTile) {
       return <FilmPoster item={it} focus={f} onFocus={() => h.onFocus(row, it)} onClick={() => h.onClick(it)} onLongClick={() => h.onLongClick(it)} />
     }
+    if (it instanceof ShortcutTile) return <Shortcut item={it} focus={f} onFocus={() => h.onFocus(row, it)} onClick={() => h.onClick(it)} />
     return (
       <LiveTile
         item={it}
@@ -1624,7 +1646,7 @@ const LiveRow = memo(function LiveRow(p: {
     )
   }
   return (
-    <div className={css.row} data-testid={'live-row-' + row.id} data-row={row.id}>
+    <div className={css.row} style={slim ? { paddingBottom: 0 } : undefined} data-testid={'live-row-' + row.id} data-row={row.id}>
       <div className={css.rowTitle}>
         <span className={'text-titleLarge ' + css.rowTitleText}>{row.title}</span>
       </div>
@@ -1632,9 +1654,9 @@ const LiveRow = memo(function LiveRow(p: {
         state={rowState}
         count={n}
         itemKey={(i) => row.items[i].key}
-        itemSize={row.posters ? POSTER_W : WIDE_W}
+        itemSize={slim ? SLIM_W : row.posters ? POSTER_W : WIDE_W}
         spacing={16}
-        contentPadding={{ start: EDGE, end: EDGE, top: ROW_PAD_TOP }}
+        contentPadding={{ start: EDGE, end: EDGE, top: ROW_PAD_TOP, bottom: slim ? ROW_PAD_BOTTOM : 0 }}
         focus={focus}
       >
         {render}
@@ -1708,7 +1730,45 @@ function NameInTile(p: { name: string }): JSX.Element {
   )
 }
 
-function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focus: FocusProps; onFocus: () => void; onClick: () => void; onLongClick: () => void }): JSX.Element {
+/** What a shortcut is drawn with: its icon, its name and (not at the end of a row) a short line. */
+export function shortcutOf(item: ShortcutTile): { sym: Sym; name: string; line: string | null } {
+  if (item.sports) return { sym: 'Trophy', name: t('all_sports'), line: null }
+  if (item.search) return { sym: 'Search', name: t('search_live_title'), line: t('search_shortcut_line') }
+  if (item.clubs) return { sym: 'StarOutline', name: t('clubs'), line: t('clubs_shortcut_line') }
+  if (item.guide) return { sym: 'Calendar', name: t('tv_guide'), line: t('guide_shortcut_line') }
+  return { sym: 'List', name: t('all_channels'), line: t('channels_shortcut_line') }
+}
+
+/** What is on the tile of all sports, on the TV and on the phone. */
+export function SportsFan({ item }: { item: ShortcutTile }): JSX.Element {
+  return <Fan name={t('all_sports')} line={item.count > 0 ? t('count_today', item.count) : null} look={sportsLook(item.kinds)} cards={item.kinds.map((k) => <SportCard key={k.name} kind={k} />)} />
+}
+
+/** A way into the guide, all channels, a search or your sports: a slim button with an icon, its name and a short line. All sports: the tile at the end of its row, with the sports of today. */
+function Shortcut(p: { item: ShortcutTile; focus: FocusProps; onFocus: () => void; onClick: () => void }): JSX.Element {
+  const { sym, name, line } = shortcutOf(p.item)
+  const data = { 'data-key': p.item.key }
+  if (line == null) {
+    return (
+      <Tile onClick={p.onClick} onFocus={p.onFocus} scale={1} ring={false} focusRing={CORNER} focus={p.focus} className={css.wideTile} data={data}>
+        <SportsFan item={p.item} />
+      </Tile>
+    )
+  }
+  return (
+    <Tile onClick={p.onClick} onFocus={p.onFocus} scale={1} ring={false} color={CALM_TILE} focusedColor={CALM_TILE_HI} focusRing={CORNER} focus={p.focus} className={css.slim} data={data}>
+      <div className={css.slimIn}>
+        <SymIcon sym={sym} size={22} />
+        <div className={css.slimText}>
+          <div className={'text-titleMedium ' + css.text + ' ' + css.oneLine}>{name}</div>
+          <div className={'text-bodyMedium ' + css.muted + ' ' + css.oneLine + ' ' + css.slimLine}>{line}</div>
+        </div>
+      </div>
+    </Tile>
+  )
+}
+
+function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; favorite: boolean; focus: FocusProps; onFocus: () => void; onClick: () => void; onLongClick: () => void }): JSX.Element {
   const { item } = p
   const c = useContainer()
   const now = Date.now()
@@ -1803,17 +1863,6 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
         ) : null}
       </>
     )
-  } else if (item instanceof ShortcutTile) {
-    const sym: Sym = item.sports ? 'Trophy' : item.search ? 'Search' : item.clubs ? 'Star' : item.guide ? 'Calendar' : 'List'
-    content = (
-      <>
-        <div className={css.fill + ' ' + css.shortcutBg} />
-        <div className={css.shortcut}>
-          <SymIcon sym={sym} filled size={44} />
-          <span className={'text-titleLarge ' + css.text + ' ' + css.shortcutName}>{t(item.sports ? 'all_sports' : item.search ? 'search' : item.clubs ? 'clubs' : item.guide ? 'tv_guide' : 'all_channels')}</span>
-        </div>
-      </>
-    )
   } else {
     const e = item.m.event
     // Alerts on for this match: a bell in the corner.
@@ -1855,7 +1904,7 @@ function LiveTile(p: { item: LiveItem; playing: boolean; favorite: boolean; focu
 }
 
 /** The title under a tile and the line under that; [match] and [repeat]: the match behind the tile (matchOfIn, repeatOfIn). */
-export function tileText(item: LiveItem, match: LiveSport.Match | null, repeat: LiveSport.Repeat | null): { title: string; line: string | null } {
+export function tileText(item: Exclude<LiveItem, ShortcutTile>, match: LiveSport.Match | null, repeat: LiveSport.Repeat | null): { title: string; line: string | null } {
   if (repeat != null && match == null) return { title: repeat.event.title, line: [repeat.channel.name, t('repeat')].join(' · ') }
   if (match != null && match.event.home != null) {
     const name = item instanceof ChannelTile ? item.ch.name : item instanceof ProgrammeTile ? item.ch?.name ?? item.a.channelName : null
@@ -1865,21 +1914,15 @@ export function tileText(item: LiveItem, match: LiveSport.Match | null, repeat: 
   if (item instanceof ProgrammeTile) {
     return { title: item.a.title, line: [item.ch?.name ?? item.a.channelName, item.a.episode ?? item.a.subtitle].filter((x): x is string => x != null).join(' · ') }
   }
-  if (item instanceof MatchTile) {
-    const again = item.m.over ? item.m.again : null
-    const line = (
-      again != null
-        ? [again.name, t('row_watch_again')]
-        : item.m.unsure
-          ? [take(item.m.versions, 3).map((it) => it.name).join(' / ') + '?']
-          : [item.m.best.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
-    ).join(' · ')
-    return { title: item.m.event.title, line }
-  }
-  if (item.sports) return { title: t('all_sports'), line: t('all_sports_line') }
-  if (item.clubs) return { title: t('clubs'), line: t('clubs_line') }
-  if (item.search) return { title: t('search_live_title'), line: t('search_live_explain') }
-  return { title: t(item.guide ? 'tv_guide' : 'all_channels'), line: t(item.guide ? 'guide_shortcut_line' : 'channels_shortcut_line') }
+  const again = item.m.over ? item.m.again : null
+  const line = (
+    again != null
+      ? [again.name, t('row_watch_again')]
+      : item.m.unsure
+        ? [take(item.m.versions, 3).map((it) => it.name).join(' / ') + '?']
+        : [item.m.best.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
+  ).join(' · ')
+  return { title: item.m.event.title, line }
 }
 
 function Progress(p: { a: Airing }): JSX.Element {

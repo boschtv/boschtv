@@ -62,6 +62,8 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     SportSkiing(R.drawable.sym_downhill_skiing, R.drawable.sym_downhill_skiing_fill),
     SportTennis(R.drawable.sym_sports_tennis, R.drawable.sym_sports_tennis_fill),
     Star(R.drawable.sym_star, R.drawable.sym_star_fill),
+    /** [Star] is solid everywhere (a favourite); this one is outlined at rest. */
+    StarOutline(R.drawable.sym_star, R.drawable.sym_star_fill),
     Subtitles(R.drawable.sym_subtitles, R.drawable.sym_subtitles_fill),
     SwapHoriz(R.drawable.sym_swap_horiz, R.drawable.sym_swap_horiz_fill),
     ThumbDown(R.drawable.sym_thumb_down, R.drawable.sym_thumb_down_fill),

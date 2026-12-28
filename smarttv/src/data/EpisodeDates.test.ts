@@ -38,6 +38,14 @@ describe('EpisodeDatesTest', () => {
       .toEqual(['2026-12-26 A 1', '2026-12-28 B 2', '2026-12-29 C 2'])
   })
 
+  /** On the calendar's own tile: today and the six days after it, a series twice on a day once. */
+  it('thisWeek', () => {
+    const on = (days: string[]) => EpisodeDates.thisWeek(days.map((d, i) => ep('A', 1, i + 1, d)), today)
+    const day = (ahead: number) => isoDay(today + ahead)
+    expect(on([day(-1), day(7)])).toBe(0)
+    expect(on([day(-1), day(0), day(0), day(6), day(7)])).toBe(2)
+  })
+
   /** Not out, or not on this line: that is what the tile says, and OK does not open the series. */
   it('waits', () => {
     const tile = (first: DatedEpisode, last: DatedEpisode = first) => ({ series: first.series, first, last })

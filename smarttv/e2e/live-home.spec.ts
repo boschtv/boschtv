@@ -72,12 +72,15 @@ test('the page shows rows of programmes, the hero follows the remote', async ({ 
 
 test('sizes follow the Kotlin layout', async ({ page }) => {
   await openLive(page)
-  // Tiles 236 x 133 dp, 16 dp apart.
-  const tiles = page.getByTestId('live-row-browse').locator('[data-key]')
-  const a = (await tiles.nth(0).boundingBox())!
-  const b = (await tiles.nth(1).boundingBox())!
-  expect([Math.round(a.width), Math.round(a.height)]).toEqual([472, 266])
-  expect(b.x - (a.x + a.width)).toBeCloseTo(32, 0)
+  // Measured at one instant: the page may still be sliding.
+  const measured = (row: string) => page.getByTestId('live-row-' + row).evaluate((el) =>
+    [...el.querySelectorAll('[data-key]')].slice(0, 2).map((it) => it.getBoundingClientRect()).map((r) => ({ x: r.x, width: r.width, height: r.height })))
+  // The slim buttons 204 x 56 dp, tiles 236 x 133 dp, 16 dp apart.
+  for (const [row, width, height] of [['browse', 408, 112], ['popular', 472, 266]] as const) {
+    const [a, b] = await measured(row)
+    expect([Math.round(a.width), Math.round(a.height)]).toEqual([width, height])
+    expect(b.x - (a.x + a.width)).toBeCloseTo(32, 0)
+  }
   // The picture: 66 % of the width, 66.5 % of the height, top right.
   const pic = await box(page, '[data-testid="live-hero"] > div')
   expect([Math.round(pic.x + pic.width), Math.round(pic.y), Math.round(pic.width), Math.round(pic.height)]).toEqual([1920, 0, 1267, 718])
@@ -130,10 +133,12 @@ test('the search shortcut opens live search over the page, Back closes it', asyn
   await page.keyboard.press('ArrowRight')
   expect(await focusedKey(page)).toBe('s/search')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('Channel, match, show')).toBeVisible()
+  // The button has the same words below its name.
+  const field = page.locator('[class*="Search_hint"]')
+  await expect(field).toHaveText('Channel, match, show')
   await page.screenshot({ path: `${SHOTS}search.png` })
   await page.keyboard.press('Escape')
-  await expect(page.getByText('Channel, match, show')).toHaveCount(0)
+  await expect(field).toHaveCount(0)
   await expect.poll(() => focusedKey(page)).toBe('s/search')
 })
 

@@ -17,6 +17,7 @@ import nl.boschtv.tv.data.sport.Tournament
 import nl.boschtv.tv.ui.LiveRowData
 import nl.boschtv.tv.ui.MatchTile
 import nl.boschtv.tv.ui.ProgrammeTile
+import nl.boschtv.tv.ui.ShortcutTile
 import nl.boschtv.tv.ui.allSports
 import nl.boschtv.tv.ui.goalText
 import nl.boschtv.tv.ui.matchNow
@@ -142,6 +143,13 @@ class LiveRowsAndStatsTest {
         assertEquals(listOf("s/sports"), todayRow(listOf(football), darts) { "" }!!.items.map { it.key })
         assertEquals(listOf("s/sports"), todayRow(emptyList(), darts, more = true) { "" }!!.items.map { it.key })
         assertNull(todayRow(emptyList(), darts) { "" })
+    }
+
+    @Test fun `the tile of all sports has the sports of today, or the usual ones without a count`() {
+        val football = onChannel(1, 5, 115)
+        fun tile(vararg sport: LiveSport.Match) = todayRow(sport.toList(), darts, more = true) { "" }!!.items.single() as ShortcutTile
+        assertEquals(listOf(SportKind.FOOTBALL) to 2, tile(football, football).let { it.kinds to it.count })
+        assertEquals(listOf(SportKind.FOOTBALL, SportKind.DARTS, SportKind.TENNIS) to 0, tile().let { it.kinds to it.count })
     }
 
     @Test fun `all sports has a row for each, with a match once and a tile once`() {

@@ -46,6 +46,13 @@ class EpisodeDatesTest {
             EpisodeDates.next(all, today).map { (day, t) -> "$day ${t.series.key} ${t.first.airs.number}" })
     }
 
+    /** On the calendar's own tile: today and the six days after it, a series twice on a day once. */
+    @Test fun thisWeek() {
+        fun on(vararg ahead: Long) = EpisodeDates.thisWeek(ahead.mapIndexed { i, d -> ep("A", 1, i + 1, today.plusDays(d).toString()) }, today)
+        assertEquals(0, on(-1, 7))
+        assertEquals(2, on(-1, 0, 0, 6, 7))
+    }
+
     /** Not out, or not on this line: that is what the tile says, and OK does not open the series. */
     @Test fun waits() {
         fun tile(first: DatedEpisode, last: DatedEpisode = first) = DayTile(first.series, first, last)

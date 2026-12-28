@@ -433,7 +433,7 @@
     <string name="live_popular">Populaire zenders</string>
     <string name="live_sport">Sport vandaag</string>
     <string name="all_sports">Alle sporten</string>
-    <string name="all_sports_line">Alles wat er is, per sport</string>
+    <string name="count_today">%1$d vandaag</string>
     <string name="now_films">Films nu op tv</string>
     <string name="now_sport">Sport nu op tv</string>
     <string name="now_series">Series nu op tv</string>
@@ -476,8 +476,10 @@
     <string name="about_programme">Over dit programma</string>
     <string name="keep_watching_this">Deze aflevering verder kijken</string>
     <string name="live_browse">Alles op tv</string>
-    <string name="guide_shortcut_line">Elke zender, uur voor uur</string>
-    <string name="channels_shortcut_line">Per categorie, met favorieten</string>
+    <string name="guide_shortcut_line">Uur voor uur</string>
+    <string name="channels_shortcut_line">Per categorie</string>
+    <string name="search_shortcut_line">Zenders en programma\'s</string>
+    <string name="clubs_shortcut_line">Clubs en coureurs</string>
     <string name="films_now">Films die nu op tv zijn</string>
     <string name="now_on_tv">Nu op tv</string>
     <string name="tonight_on_tv">Vanavond om 20:30</string>
@@ -526,7 +528,8 @@
     <string name="other_channels">Ook op deze zenders</string>
     <string name="fight_night">Vechtsportavond</string>
     <string name="row_calendar">Nieuwe afleveringen van je series</string>
-    <string name="episode_calendar">Afleveringenkalender</string>
+    <string name="episode_calendar">Afleveringen\u00ADkalender</string>
+    <string name="count_this_week">%1$d deze week</string>
     <string name="episode_code">S%1$d A%2$d</string>
     <string name="episode_ready">Klaar om te kijken</string>
     <string name="episode_not_here">Nog niet beschikbaar</string>
@@ -536,7 +539,6 @@
     <string name="row_film_series">Filmreeksen</string>
     <string name="kind_film_series">Filmreeks</string>
     <string name="clubs">Jouw sporten</string>
-    <string name="clubs_line">Alleen jouw sporten, clubs en coureurs</string>
     <string name="clubs_detail">Live TV toont wat je kiest. De rest staat onder Alle sporten.</string>
     <string name="clubs_choose">Volg een club of coureur</string>
     <string name="clubs_alerts">Meldingen bij hun wedstrijden</string>
