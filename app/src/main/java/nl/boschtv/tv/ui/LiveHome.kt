@@ -101,7 +101,9 @@ data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolea
 data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
 /** The way into the whole TV guide, or the full channel list: the page itself only shows a selection. */
 /** The way into the TV guide ([guide]), all channels, ([search]) a search of live TV, or ([sports]) every sport there is. */
-data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false, val sports: Boolean = false) : LiveItem { override val key get() = when { sports -> "s/sports"; clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
+data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false, val sports: Boolean = false,
+    /** On the tile of all sports: the first few sports of today, and how many matches there are. */
+    val kinds: List<SportKind> = emptyList(), val count: Int = 0) : LiveItem { override val key get() = when { sports -> "s/sports"; clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
 /** [posters]: a row of films, shown as posters as on the film pages. */
 data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false) {
     /** Every tile once: a guide can have the same programme twice, and two tiles with one key end the app. */
@@ -325,7 +327,15 @@ private fun watchable(m: LiveSport.Match) = !m.over || m.again != null
 /** Today's sport on the page, and at its end the way to all the others: there too when nothing of your own is on. [more]: the guide has sport as well. */
 internal fun todayRow(sport: List<LiveSport.Match>, follows: List<Follow>, more: Boolean = false, text: (Int) -> String = { Texts.get(it) }): LiveRowData? =
     if (!more && sport.none(::watchable)) null
-    else LiveRowData("sport", text(R.string.live_sport), mySport(sport, follows).filter(::watchable).take(20).map(::MatchTile) + ShortcutTile(false, sports = true))
+    else LiveRowData("sport", text(R.string.live_sport), mySport(sport, follows).filter(::watchable).take(20).map(::MatchTile) + sportsTile(sport))
+
+/** The sports on the tile of all sports while the scores have no match at all. */
+private val USUAL_SPORTS = listOf(SportKind.FOOTBALL, SportKind.DARTS, SportKind.TENNIS)
+
+private fun sportsTile(sport: List<LiveSport.Match>): ShortcutTile {
+    val on = sport.filter(::watchable)
+    return ShortcutTile(false, sports = true, kinds = on.map { SportTile.kindOf(it.event) }.distinct().take(FAN).ifEmpty { USUAL_SPORTS }, count = on.size)
+}
 
 /** Every sport there is, a row for each: its matches, then what else of it is on now and tomorrow. */
 internal fun allSports(rows: List<LiveRowData>, sport: List<LiveSport.Match>, text: (Int) -> String = { Texts.get(it) }): List<LiveRowData> {
@@ -1027,6 +1037,7 @@ private fun LiveRow(row: LiveRowData, playing: String?, favorites: Set<String>, 
                 val m = Modifier.then(if (i == 0) Modifier.focusRequester(inner) else Modifier).then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                     .then(if (it.key == restoreKey) Modifier.focusRequester(restore) else Modifier)
                 if (row.posters && it is ProgrammeTile) FilmPoster(it, m, { onFocus(it) }, { onClick(it) }, { onLongClick(it) })
+                else if (it is ShortcutTile) Shortcut(it, m, { onFocus(it) }, { onClick(it) })
                 else LiveTile(it, playing, favorites, m, { onFocus(it) }, { onClick(it) }, { onLongClick(it) })
             }
         }
@@ -1063,6 +1074,32 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
         }
         Text(item.ch?.name ?: a.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         item.art?.rating?.takeIf { it > 0 }?.let { Text("★ %.1f".format(AppLanguage.locale, it), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, maxLines = 1) }
+    }
+}
+
+/** Slim buttons, four across the screen: (960 - 2 x EDGE - 3 x 16) / 4. */
+private val SLIM_W = 204.dp
+private val SLIM_H = 56.dp
+
+/** A way into the guide, all channels, a search or your sports: a slim button with an icon, its name and a short line. All sports: the calm tile at the end of its row. */
+@Composable
+private fun Shortcut(item: ShortcutTile, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+    if (item.sports) return FanTile(Texts.get(R.string.all_sports), if (item.count > 0) Texts.get(R.string.count_today, item.count) else null, item.kinds.size,
+        sportsLook(item.kinds), onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onFocus) { SportCard(item.kinds[it]) }
+    val (icon, name, line) = when {
+        item.search -> Triple(Sym.Search, R.string.search_live_title, R.string.search_shortcut_line)
+        item.clubs -> Triple(Sym.StarOutline, R.string.clubs, R.string.clubs_shortcut_line)
+        item.guide -> Triple(Sym.Calendar, R.string.tv_guide, R.string.guide_shortcut_line)
+        else -> Triple(Sym.List, R.string.all_channels, R.string.channels_shortcut_line)
+    }
+    Tile(onClick, modifier.size(SLIM_W, SLIM_H).focusRing(true), onFocus = onFocus, scale = 1f, ring = false, color = CalmTile, focusedColor = CalmTileHi) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.tv.material3.Icon(icon.vector(), null, Modifier.size(22.dp), tint = Ink.Text)
+            Column {
+                Text(Texts.get(name), style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Texts.get(line), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -1136,13 +1173,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                             else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
                         }
                     }
-                    is ShortcutTile -> {
-                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2A2370), Color(0xFF14123A)))))
-                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.tv.material3.Icon(when { item.sports -> Sym.Trophy; item.search -> Sym.Search; item.clubs -> Sym.Star; item.guide -> Sym.Calendar; else -> Sym.List }.vector(true), null, Modifier.size(44.dp), tint = Ink.Text)
-                            Text(Texts.get(when { item.sports -> R.string.all_sports; item.search -> R.string.search; item.clubs -> R.string.clubs; item.guide -> R.string.tv_guide; else -> R.string.all_channels }), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
-                        }
-                    }
+                    is ShortcutTile -> Unit
                     is MatchTile -> {
                         val e = item.m.event
                         SportArt(e)
@@ -1170,10 +1201,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.name, Texts.get(R.string.row_watch_again)) }
                 ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.name } + "?")
                 else listOfNotNull(item.m.best.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
-            is ShortcutTile -> if (item.sports) Texts.get(R.string.all_sports) to Texts.get(R.string.all_sports_line)
-                else if (item.search) Texts.get(R.string.search_live_title) to Texts.get(R.string.search_live_explain)
-                else if (item.clubs) Texts.get(R.string.clubs) to Texts.get(R.string.clubs_line)
-                else Texts.get(if (item.guide) R.string.tv_guide else R.string.all_channels) to Texts.get(if (item.guide) R.string.guide_shortcut_line else R.string.channels_shortcut_line)
+            is ShortcutTile -> "" to null
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         if (!line.isNullOrBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

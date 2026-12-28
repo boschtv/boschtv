@@ -84,10 +84,12 @@ export class HomeRow {
     readonly services: readonly Service[] = [],
     /** Opens the full grid for this row ("See all"). */
     readonly more: TitleQuery | null = null,
+    /** A few words on the tile at the end ("3 this week"). */
+    readonly note: string | null = null,
   ) {}
 
-  copy(c: Partial<{ id: string; title: string; cards: readonly Card[]; style: RowStyle; services: readonly Service[]; more: TitleQuery | null }>): HomeRow {
-    return new HomeRow(c.id ?? this.id, c.title ?? this.title, c.cards ?? this.cards, c.style ?? this.style, c.services ?? this.services, c.more !== undefined ? c.more : this.more)
+  copy(c: Partial<{ id: string; title: string; cards: readonly Card[]; style: RowStyle; services: readonly Service[]; more: TitleQuery | null; note: string | null }>): HomeRow {
+    return new HomeRow(c.id ?? this.id, c.title ?? this.title, c.cards ?? this.cards, c.style ?? this.style, c.services ?? this.services, c.more !== undefined ? c.more : this.more, c.note !== undefined ? c.note : this.note)
   }
 }
 
@@ -568,10 +570,12 @@ export class Recommender {
   /** The next episode of each of your series, or one of the last days you did not see yet. */
   private async episodes(): Promise<HomeRow | null> {
     const day = today()
-    const next = EpisodeDates.next(await this.calendar.list(), day)
+    const all = await this.calendar.list()
+    const next = EpisodeDates.next(all, day)
     if (next.length === 0) return null
+    const week = EpisodeDates.thisWeek(all, day)
     const cards = next.slice(0, CALENDAR_TILES).map(([, tile]) => episodeCard(tile, day, true))
-    return new HomeRow(CALENDAR_ROW, t('row_calendar'), cards, RowStyle.WIDE)
+    return new HomeRow(CALENDAR_ROW, t('row_calendar'), cards, RowStyle.WIDE, [], null, week > 0 ? t('count_this_week', week) : null)
   }
 
   /** [s] with what TMDB keeps apart from it ([SeriesList.whole]), under the name of the whole. */

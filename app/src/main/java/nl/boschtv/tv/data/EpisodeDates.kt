@@ -68,6 +68,10 @@ object EpisodeDates {
     fun next(all: List<DatedEpisode>, today: LocalDate): List<Pair<LocalDate, DayTile>> =
         days(all.filter { !it.seen && it.airs.day >= today.minusDays(RECENT) }, today)
             .flatMap { (day, tiles) -> tiles.map { day to it } }.distinctBy { it.second.series.key }
+
+    /** How many tiles the calendar has from [today] up to and including six days on. */
+    fun thisWeek(all: List<DatedEpisode>, today: LocalDate): Int =
+        days(all, today).filter { (day, _) -> day >= today && day <= today.plusDays(6) }.sumOf { it.second.size }
 }
 
 /** "Today", "Tomorrow", "Yesterday", "Thursday"; further away the date: "14 January". */

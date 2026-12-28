@@ -278,7 +278,7 @@ export const HomeRowView = memo(function HomeRowView(p: { row: HomeRow }): JSX.E
   if (row.id === 'continue' || row.style === RowStyle.WIDE) {
     const resume = row.id === 'continue'
     return (
-      <Row title={row.title} cards={row.cards} onMore={onMore}>
+      <Row title={row.title} cards={row.cards} onMore={onMore} calendar={row.id === CALENDAR_ROW}>
         {row.cards.map((card) => (
           <WideTile
             key={card.key}

@@ -21,7 +21,7 @@ import { Ahead } from '../../kit/pictureQueue'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
-import { EDGE, railEdge, rememberAheadListState, sized, Tile, useContainer, WithPivot } from './Basics'
+import { Art, CALENDAR_LOOK, EDGE, EndTile, Fan, fanFaces, railEdge, rememberAheadListState, sized, Tile, useContainer, WithPivot } from './Basics'
 import type { AppContainer } from '../../App'
 import {
   FOCUS_WIDE_W,
@@ -518,9 +518,11 @@ const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: Row
     return <ServiceCard service={s} logo={props.serviceLogo?.(s) ?? null} onClick={() => ctx.current.props.onService?.(s)} focus={focus} />
   }
   if (i === row.cards.length) {
+    const more = { onClick: () => ctx.current.props.onMore?.(), focus, className: css.seeAll, style: style === RowStyle.WIDE ? { width: px(WIDE_W), height: px(WIDE_H) } : undefined }
+    if (row.id !== CALENDAR_ROW) return <EndTile icon="ExpandMore" turn={-90} name={t('see_all')} {...more} />
     return (
-      <Tile onClick={() => ctx.current.props.onMore?.()} scale={1} ring={false} focus={focus} className={css.seeAll} style={style === RowStyle.WIDE ? { width: px(WIDE_W), height: px(WIDE_H) } : undefined}>
-        <div className={css.seeAllText + ' text-titleMedium'}>{t(row.id === CALENDAR_ROW ? 'episode_calendar' : 'see_all')}</div>
+      <Tile {...more} scale={1} ring={false}>
+        <Fan name={t('episode_calendar')} line={row.note} look={CALENDAR_LOOK} cards={fanFaces(row.cards).map((c) => <Art key={c.key} url={c.poster} title={c.title} className={css.posterArt} />)} />
       </Tile>
     )
   }

@@ -433,7 +433,7 @@
     <string name="live_popular">Popüler kanallar</string>
     <string name="live_sport">Bugün spor</string>
     <string name="all_sports">Tüm sporlar</string>
-    <string name="all_sports_line">Yayındaki her şey, spor spor</string>
+    <string name="count_today">Bugün %1$d</string>
     <string name="now_films">Şimdi yayında filmler</string>
     <string name="now_sport">Şimdi yayında spor</string>
     <string name="now_series">Şimdi yayında diziler</string>
@@ -476,8 +476,10 @@
     <string name="about_programme">Bu program hakkında</string>
     <string name="keep_watching_this">Bu bölümü izlemeye devam et</string>
     <string name="live_browse">Televizyondaki her şey</string>
-    <string name="guide_shortcut_line">Her kanal, saat saat</string>
-    <string name="channels_shortcut_line">Kategoriye göre, favorilerle</string>
+    <string name="guide_shortcut_line">Saat saat</string>
+    <string name="channels_shortcut_line">Kategoriye göre</string>
+    <string name="search_shortcut_line">Kanal, maç, program</string>
+    <string name="clubs_shortcut_line">Takımlar ve pilotlar</string>
     <string name="films_now">Şu an yayındaki filmler</string>
     <string name="now_on_tv">Şimdi televizyonda</string>
     <string name="tonight_on_tv">Bu akşam 20:30\'da</string>
@@ -527,6 +529,7 @@
     <string name="fight_night">Dövüş gecesi</string>
     <string name="row_calendar">Dizilerinizin yeni bölümleri</string>
     <string name="episode_calendar">Bölüm takvimi</string>
+    <string name="count_this_week">Bu hafta %1$d</string>
     <string name="episode_code">S%1$d B%2$d</string>
     <string name="episode_ready">İzlemeye hazır</string>
     <string name="episode_not_here">Henüz yok</string>
@@ -536,7 +539,6 @@
     <string name="row_film_series">Film serileri</string>
     <string name="kind_film_series">Film serisi</string>
     <string name="clubs">Sporlarınız</string>
-    <string name="clubs_line">Yalnızca sporlarınız, takımlar ve pilotlar</string>
     <string name="clubs_detail">Canlı TV seçtiklerinizi gösterir. Diğerleri Tüm sporlar altındadır.</string>
     <string name="clubs_choose">Bir takımı veya pilotu takip edin</string>
     <string name="clubs_alerts">Maçları için bildirimler</string>

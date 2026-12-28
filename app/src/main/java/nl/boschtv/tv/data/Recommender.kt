@@ -66,6 +66,8 @@ data class HomeRow(
     val services: List<Service> = emptyList(),
     /** Opens the full grid for this row ("See all"). */
     val more: TitleQuery? = null,
+    /** A few words on the tile at the end ("3 this week"). */
+    val note: String? = null,
 )
 
 /** The rows without the titles just taken out of "Continue watching"; the very same list when none of them is in it. */
@@ -437,9 +439,12 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
     /** The next episode of each of your series, or one of the last days you did not see yet. */
     private suspend fun episodes(): HomeRow? {
         val today = LocalDate.now()
-        val next = EpisodeDates.next(calendar.list(), today)
+        val all = calendar.list()
+        val next = EpisodeDates.next(all, today)
         if (next.isEmpty()) return null
-        return HomeRow(CALENDAR_ROW, Texts.get(R.string.row_calendar), next.take(CALENDAR_TILES).map { (_, t) -> episodeCard(t, today, dated = true) }, RowStyle.WIDE)
+        val week = EpisodeDates.thisWeek(all, today)
+        return HomeRow(CALENDAR_ROW, Texts.get(R.string.row_calendar), next.take(CALENDAR_TILES).map { (_, t) -> episodeCard(t, today, dated = true) }, RowStyle.WIDE,
+            note = if (week > 0) Texts.get(R.string.count_this_week, week) else null)
     }
 
     /** [s] with what TMDB keeps apart from it ([SeriesList.whole]), under the name of the whole. */

@@ -39,6 +39,17 @@
   background: var(--ink-surface);
 }
 
+/* The TV's tile, drawn at the TV's size and shown at half of it. */
+.fan {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200%;
+  height: 200%;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+
 .shade {
   position: absolute;
   inset: 0;
@@ -176,21 +187,27 @@
   color: #ffc94d;
 }
 
-/* The way into the guide, all channels, search. */
-.shortcutBg {
-  background: linear-gradient(135deg, var(--ink-surface-hi), var(--ink-surface));
+/* The ways into the guide, all channels, search and your sports: slim buttons, as on the TV. */
+.slimRow {
+  contain-intrinsic-size: auto 96px;
 }
 
-.shortcut {
-  position: absolute;
-  inset: 0;
+.slim {
+  flex: 0 0 auto;
+  height: 56px;
+  padding: 0 18px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  background: rgba(242, 245, 252, 0.07);
+  text-align: start;
+  scroll-snap-align: start;
+}
+
+.slimText {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 700;
 }
 
 /* A match: the crests and the score. */
