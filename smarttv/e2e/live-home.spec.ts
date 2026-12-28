@@ -133,10 +133,12 @@ test('the search shortcut opens live search over the page, Back closes it', asyn
   await page.keyboard.press('ArrowRight')
   expect(await focusedKey(page)).toBe('s/search')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('Channel, match, show')).toBeVisible()
+  // The button has the same words below its name.
+  const field = page.locator('[class*="Search_hint"]')
+  await expect(field).toHaveText('Channel, match, show')
   await page.screenshot({ path: `${SHOTS}search.png` })
   await page.keyboard.press('Escape')
-  await expect(page.getByText('Channel, match, show')).toHaveCount(0)
+  await expect(field).toHaveCount(0)
   await expect.poll(() => focusedKey(page)).toBe('s/search')
 })
 
