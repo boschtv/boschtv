@@ -82,20 +82,31 @@ const fadesIn = (img: HTMLImageElement | null) => {
   if (img !== null && !img.complete) img.setAttribute('data-loads', '')
 }
 
-/** A picture that loads when it comes near the screen, and leaves its place empty when it does not load. */
-export function Picture(p: { src: string | null | undefined; className?: string; alt?: string }): JSX.Element | null {
-  if (!p.src) return null
+/**
+ * A picture that loads when it comes near the screen. When it does not load: [instead], or else its place stays
+ * empty.
+ */
+export function Picture(p: { src: string | null | undefined; className?: string; alt?: string; instead?: string | null; onMissing?: () => void }): JSX.Element | null {
+  const [missing, setMissing] = useState<string | null>(null)
+  const src = missing !== null && missing === p.src && p.instead ? p.instead : p.src
+  if (!src) return null
   return (
     <img
+      key={src}
       className={css.picture + (p.className ? ' ' + p.className : '')}
-      src={p.src}
+      src={src}
       alt={p.alt ?? ''}
       loading="lazy"
       decoding="async"
       draggable={false}
       ref={fadesIn}
       onLoad={(e) => (e.target as HTMLImageElement).removeAttribute('data-loads')}
-      onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')}
+      onError={(e) => {
+        ;(e.target as HTMLImageElement).style.visibility = 'hidden'
+        if (src !== p.src) return
+        setMissing(src)
+        p.onMissing?.()
+      }}
     />
   )
 }
@@ -150,7 +161,7 @@ export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; ro
     <div className={css.wideBox} data-tile={card.key}>
       <button className={css.wide + (p.row ? ' ' + css.wideMenu : '')} data-key={card.key} {...hold} onClick={(e) => (soon ? episodeSheet.open(card, soon) : p.onTap(e.currentTarget))}>
         <div className={css.wideImage}>
-          <Picture src={image} />
+          <Picture src={image} instead={firstPicture(card.backdrop, card.poster)} />
           {soon ? <span className={css.wideSoon}>{soonWord(soon, today())}</span> : null}
           {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
         </div>

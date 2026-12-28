@@ -350,6 +350,7 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
         // The screen can be left while the lines above wait (Home button, another app): starting now
         // would play sound behind whatever is on screen, with nothing left to stop it.
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@LaunchedEffect
+        if (nl.boschtv.tv.player.Elsewhere.full(c.room)) return@LaunchedEffect
         url = resumeUrl ?: runCatching { c.catalog.previewUrl(key) }.getOrNull()
         delay(30_000)   // a taste, not the whole film: then back to the artwork
         url = null
@@ -359,7 +360,10 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
     // The player itself is kept from one preview to the next (making one takes a moment); between previews
     // it is stopped, which closes its connection. It is let go when the previews leave the screen.
     val holder = remember { arrayOfNulls<androidx.media3.exoplayer.ExoPlayer>(1) }
-    fun kill() { holder[0]?.release(); holder[0] = null; url = null }
+    // On a line with one stream a preview makes way for a device that watches, without a word.
+    val others = remember { arrayOfNulls<nl.boschtv.tv.player.Elsewhere>(1) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun kill() { others[0]?.leave(); others[0] = null; holder[0]?.release(); holder[0] = null; url = null }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { kill() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { holder[0]?.release(); holder[0] = null } }
     val stream = url ?: return
@@ -374,13 +378,27 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
         }
     }
     androidx.compose.runtime.DisposableEffect(stream) {
+        val seat = nl.boschtv.tv.player.Elsewhere(c.room, scope, object : nl.boschtv.tv.player.ElsewherePlayer {
+            override fun quiet() = true
+            override fun stop(): nl.boschtv.tv.data.household.Given? {
+                if (holder[0] === player) player.stop()
+                url = null
+                return null
+            }
+            override fun go(given: nl.boschtv.tv.data.household.Given?, back: Boolean) {}
+            override fun shown(window: nl.boschtv.tv.player.ElsewhereWindow?) {}
+        })
+        others[0] = seat
+        seat.playback(player.playbackState)
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) = seat.playback(state)
             override fun onRenderedFirstFrame() { showing = true }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) { url = null }
         }
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
+            seat.leave()
             // Stop, not pause: stopping closes the connection, and the line allows only one.
             if (holder[0] === player) { player.stop(); player.clearMediaItems() }
         }

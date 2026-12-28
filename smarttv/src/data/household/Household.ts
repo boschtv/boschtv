@@ -7,7 +7,7 @@ import { concat, fromBase64, text, toBase64, utf8 } from '../../../../sync/forma
 import {
   householdKeys, joinCode, keyPair, LOGIN_ROUNDS, loginCode, loginInput, newRecoveryCode, open, random, recovery, seal, serverName, showCode, unwrapJoin, wrapForJoin,
 } from '../../../../sync/format/crypto'
-import { decode, encode } from '../../../../sync/format/items'
+import { decode, encode, withMarks } from '../../../../sync/format/items'
 import { hash } from '@stablelib/sha256'
 import { Clock } from '../../kit/clock'
 import { MutableStateFlow, type StateFlow } from '../../kit/flow'
@@ -283,7 +283,7 @@ export class Household {
       const playing = what === 'progress' && running() - this.restedAt > SOON
       this.soon(playing ? WHILE_PLAYING : what === 'progress' ? REST : SOON)
     })
-    for (const k of items) this.rec.known.set(k.id, k)
+    for (const k of items) this.rec.known.set(k.id, k.item && k.item.kind === 'title' ? { ...k, item: withMarks(k.item) } : k)
     this.state.value = { on: true, syncedAt: me.syncedAt, problem: null }
   }
 
@@ -426,6 +426,36 @@ export class Household {
       this.idb.put('meta', { key: name, code }).catch(() => {})
     }
     return code
+  }
+
+  // ---- The household's room (Room.ts)
+
+  /** What this device is called on the others. */
+  get name(): string {
+    return this.o.deviceName().slice(0, MAX_DEVICE_NAME)
+  }
+
+  /** The way in, and what this device is called there. Null when there is no other device. */
+  async room(): Promise<{ me: string; address: string } | null> {
+    const me = this.me
+    if (!me) return null
+    const { ticket } = await this.asked(() => this.api.live(me))
+    return ticket === null ? null : { me: idOfDevice(me.device), address: this.api.liveAddress(ticket) }
+  }
+
+  /** [about] says who tells it to whom: the server cannot pass it off as something else. */
+  lockFor(about: string, value: unknown): string {
+    return toBase64(seal(this.lock, utf8(JSON.stringify(value)), about))
+  }
+
+  openFrom(about: string, locked: string): unknown {
+    const data = fromBase64(locked)
+    const plain = data && this.me ? open(this.lock, data, about) : null
+    try {
+      return plain ? JSON.parse(text(plain)) : null
+    } catch {
+      return null
+    }
   }
 
   // ---- Keeping up

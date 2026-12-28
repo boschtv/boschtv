@@ -720,6 +720,10 @@
     <string name="devices_first">Profilleriniz ve geçmişiniz diğer cihazlarınızda da kullanılsın mı?</string>
     <string name="devices_yes">Evet</string>
     <string name="devices_not_now">Şimdi değil</string>
+    <string name="elsewhere_watching">%1$s şu anda izliyor</string>
+    <string name="elsewhere_here">Bunun yerine burada izlensin mi? Orada durur, burada devam eder.</string>
+    <string name="elsewhere_now">Şimdi %1$s cihazında izleniyor</string>
+    <string name="elsewhere_here_again">Yeniden burada izle</string>
     <string name="devices_later">Bunu daha sonra Ayarlar içindeki Cihazlarınız bölümünden değiştirebilirsiniz.</string>
     <string name="devices_used">Bu abonelik zaten başka bir cihazda kullanılıyor. O profillerle devam edilsin mi?</string>
     <string name="devices_separate">Ayrı başla</string>

@@ -7,6 +7,7 @@ import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { follow, Follows } from '../data/sport/Follows'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
+import { Tournament } from '../data/sport/Tournament'
 import { sortedBy } from '../kit/collections'
 import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow, allSports, LiveRowData, matchNow, mySport, todayRow } from './LiveHome'
 import { airingKind } from './ProgrammePage'
@@ -51,6 +52,31 @@ describe('sport on now', () => {
     const titles = (chosen: SportKind[]) => sportRow(rows, matches, new Set(chosen)).map((it) => (it as ProgrammeTile).a.title)
     expect(titles([])).toEqual(['Tennis: ATP', 'NFL Total Access', 'Darts: Premier League'])
     expect(titles([SportKind.DARTS, SportKind.FOOTBALL])).toEqual(['Darts: Premier League'])
+  })
+})
+
+describe('the same evening of darts', () => {
+  const H = 3_600_000
+  const worlds = 'PDC World Darts Championship'
+  const on = (n: number, name: string, title: string = worlds, from = 0, to = 4) =>
+    new ProgrammeTile(airing({ title, family: `0/c${n}`, genres: GuideGenre.SPORT, start: from * H, stop: to * H }), ch(`0/c${n}`, name))
+  const events = [1, 2, 3, 4].map((n) => on(n, `SKY SPORTS+ EVENT ${n}`))
+  const names = (items: ProgrammeTile[], matches: LiveSport.Match[] = []) => sportRow(items, matches, new Set()).map((it) => (it as ProgrammeTile).ch!.name)
+
+  it('is one tile', () => {
+    expect(names(events)).toEqual(['SKY SPORTS+ EVENT 1'])
+    expect(names([...events, on(9, 'Sky Sports Darts')])).toEqual(['Sky Sports Darts'])
+    // Another evening, and other darts.
+    expect(names([...events, on(8, 'A', worlds, 4, 7), on(9, 'B', 'Darts: Premier League')])).toEqual(['SKY SPORTS+ EVENT 1', 'A', 'B'])
+    // Football under one title is several matches.
+    expect(names([1, 2, 3, 4].map((n) => on(n, `SKY SPORTS+ EVENT ${n}`, 'EFL Championship'))).length).toBe(4)
+  })
+
+  it('is no tile when the evening has its own', () => {
+    const e = new SportEvent('pdc', Sport.TOURNAMENT, 'pdc', worlds, 0, 4 * H, EventState.LIVE, '', null, null, null, new Tournament('pdc', worlds, SportKind.DARTS, null, [], []))
+    const evening = new LiveSport.Match(e, [new LiveSport.Version(ch('0/c20'), 'nl', 0, 4 * H)])
+    expect(names(events, [evening])).toEqual([])
+    expect(allSports([new LiveRowData('now/sport', '', events)], [evening]).map((r) => r.items.map((it) => it.key))).toEqual([['m/pdc']])
   })
 })
 

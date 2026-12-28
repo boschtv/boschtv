@@ -19,12 +19,14 @@ import { TrackInfo, TrackList } from '../core/TrackList'
 import type { ChannelVersion, LiveChannel } from '../data/LiveChannels'
 import type { ProgrammeEntity } from '../data/db/Entities'
 import { Watching } from '../data/Watching'
+import type { Given, Room } from '../data/household/Room'
 import { coerceAtLeast, coerceIn, distinct, distinctBy, firstOrNull, maxByOrNull } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { Scope } from '../kit/scope'
 import { substringAfter } from '../kit/strings'
 import { t, Texts, type StringKey } from '../ui/Texts'
-import { TIME_UNSET, can, language, undecodable, type Engine, type PlaybackState, type Track, type Tracks } from './engine/Engine'
+import { TIME_UNSET, can, language, maybeRefused, undecodable, type Engine, type PlaybackState, type Track, type Tracks } from './engine/Engine'
+import { Elsewhere, type ElsewhereWindow } from './Elsewhere'
 import { Playback } from './Playback'
 import { TrackOption } from './PlayerActivity'
 
@@ -104,6 +106,8 @@ export class LiveState {
    */
   readonly started = new MutableStateFlow(false)
   readonly problem = new MutableStateFlow<string | null>(null)
+  /** The stream is on another device, or wanted there: a question, and nothing else on screen. */
+  readonly elsewhere = new MutableStateFlow<ElsewhereWindow | null>(null)
   /** Set while watching a programme from its beginning instead of live. */
   readonly replay = new MutableStateFlow<ProgrammeEntity | null>(null)
   /** Paused or rewound: no longer at the live moment until Back, To live or another channel. */
@@ -173,6 +177,8 @@ export class LiveSession {
   /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
   private stalls: number[] = []
   private wasReady = false
+  /** Other devices with the same subscription (one stream), while live TV is shown. */
+  private others: Elsewhere | null = null
 
   /** [makePlayer]: the engine to play in; a test gives a FakeEngine. */
   constructor(
@@ -222,6 +228,7 @@ export class LiveSession {
     const stops = [
       p.playbackState.subscribe((s) => {
         state.buffering.value = s === 'buffering'
+        this.others?.playback(s)
         if (s === 'ready') {
           this.attempt = 0
           state.problem.value = null
@@ -235,7 +242,16 @@ export class LiveSession {
       p.error.subscribe((e) => {
         if (e === null) return
         if (undecodable(e)) this.beyondBox()
-        else this.retry()
+        else if (this.others === null || !maybeRefused(e)) this.retry()
+        else {
+          const ch = state.current.value
+          void this.others.refusal().then((theirs) => {
+            if (!theirs && idle(p) && state.current.value === ch) this.retry()
+          })
+        }
+      }),
+      p.loadFailed.collect((e) => {
+        if (maybeRefused(e)) this.others?.loadFailed()
       }),
       p.tracks.subscribe((tracks) => {
         // A picture this box can't decode (a real 8K copy): the next copy at once, not after three tries.
@@ -262,7 +278,11 @@ export class LiveSession {
     const first = this.hosts.size === 0
     this.hosts.add(host)
     if (watching) this.watchers.add(host)
+    this.shareStream()
     this.count()
+    this.others?.seen()
+    if (watching && this.others !== null && this.others.wanted()) return
+    if (this.state.elsewhere.value !== null) return
     const ch = this.state.current.value
     if (first && this.made !== null && idle(this.made) && ch !== null && this.state.replay.value === null) {
       this.attempt = 0
@@ -277,7 +297,9 @@ export class LiveSession {
     setTimeout(() => {
       if (!this.scope.active) return
       this.count()
+      this.others?.seen()
       if (this.hosts.size > 0) return
+      this.others?.leave()
       this.tuneJob?.cancel()
       this.made?.stop() // closes the connection; pausing would keep the stream slot occupied
     }, 0)
@@ -355,6 +377,7 @@ export class LiveSession {
     const cur = state.current.value
     if (cur !== null && cur.family !== ch.family) state.previous.value = cur
     state.replay.value = null
+    this.others?.dismiss()
     this.toLive()
     state.broadcast.value = broadcast
     state.current.value = ch
@@ -404,7 +427,7 @@ export class LiveSession {
   }
 
   private open(ch: LiveChannel): void {
-    if (!this.shown) return
+    if (!this.shown || this.state.elsewhere.value !== null || this.others?.makesWay()) return
     const copy = this.state.version.value?.copy ?? ch.main
     this.toLive()
     this.state.started.value = false
@@ -457,6 +480,7 @@ export class LiveSession {
     const state = this.state
     const ch = state.current.value
     if (ch === null) return
+    if (state.elsewhere.value !== null || this.others?.yielded) return
     if (!this.shown) return // never reconnect from the background: it would steal the single stream
     if (state.replay.value !== null) {
       state.problem.value = t('replay_failed')
@@ -496,6 +520,8 @@ export class LiveSession {
   private stalled(): void {
     const state = this.state
     const now = Date.now()
+    this.others?.stalled()
+    if (state.elsewhere.value !== null) return
     this.stalls.push(now)
     while (this.stalls.length > 0 && now - (this.stalls[0] as number) > 120_000) this.stalls.shift()
     const cur = state.version.value
@@ -670,6 +696,77 @@ export class LiveSession {
     return copies.map((it) => new ClipSource(it.id, source.timeshift(it.id, start, minutes, zone), from - start, onTv + after - start))
   }
 
+  /* ---------- one stream, several devices ---------- */
+
+  private shareStream(): void {
+    const room = this.c.room as Room | undefined
+    if (room === undefined) return
+    if (this.others !== null) return this.others.enter()
+    let back: (() => void) | null = null
+    const others = new Elsewhere(room, {
+      quiet: () => this.watchers.size === 0,
+      stop: () => {
+        const ch = this.state.current.value
+        const at = this.place()
+        back = ch === null ? null : this.sameAgain(ch)
+        this.tuneJob?.cancel()
+        this.attempt = 0
+        this.state.problem.value = null
+        this.state.started.value = false
+        this.made?.stop()
+        return at
+      },
+      go: (given) => {
+        const ch = this.state.current.value
+        const what = given === null ? null : given.what
+        if (ch !== null && given !== null && given.at !== null && what === 'c:' + ch.family && ch.archive) this.openShift(ch, given.at)
+        else if (back !== null) back()
+        else this.goLive()
+      },
+    })
+    this.others = others
+    others.shown.subscribe((it) => {
+      this.state.elsewhere.value = it
+    })
+  }
+
+  watchHere(): void {
+    void this.others?.here()
+  }
+
+  /** The full screen was closed with the question still there. */
+  notHere(): void {
+    this.others?.notHere()
+  }
+
+  /** What is on, for the device that takes over. */
+  private place(): Given | null {
+    const { current, replay, behind } = this.state
+    const ch = current.value
+    if (ch === null) return null
+    const programme = replay.value
+    const at = programme !== null ? programme.start + this.player.currentPosition : behind.value ? this.position() : null
+    return { what: 'c:' + ch.family, who: this.c.profiles.active.value?.syncId ?? null, at }
+  }
+
+  /** Opens the stream again where it was: live at the live moment, behind it or in a replay from the same place. */
+  private sameAgain(ch: LiveChannel): () => void {
+    const p = this.player
+    const pos = p.currentPosition
+    if (this.state.replay.value !== null) {
+      return () => {
+        p.prepare()
+        p.seekTo(pos)
+        p.play()
+      }
+    }
+    if (this.shiftStart !== null) {
+      const at = this.position()
+      return () => this.openShift(ch, at)
+    }
+    return () => this.goLive()
+  }
+
   private held: (() => void) | null = null
 
   /**
@@ -682,17 +779,7 @@ export class LiveSession {
     if (p === null) return
     const ch = this.state.current.value
     if (ch === null) return
-    const pos = p.currentPosition
-    if (this.state.replay.value !== null) {
-      this.held = () => {
-        p.prepare()
-        p.seekTo(pos)
-        p.play()
-      }
-    } else if (this.shiftStart !== null) {
-      const at = this.position()
-      this.held = () => this.openShift(ch, at)
-    } else this.held = () => this.goLive()
+    this.held = this.sameAgain(ch)
     this.tuneJob?.cancel()
     p.stop()
   }

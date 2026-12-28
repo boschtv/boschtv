@@ -1,0 +1,199 @@
+
+==Schedule==
+{{hidden begin|expanded=yes|titlestyle=text-align:center;background:#FFFFFF; border-top:#CE1126 2px solid; border-bottom:#CE1126 2px solid;|title=Monday, 28 December 2026}}
+{| class="wikitable" style="text-align: center;"
+|+ '''Afternoon session (12:30 [[Greenwich Mean Time|GMT]])'''
+! width="2%" | Match no.
+! width="2%" | Round
+! width="15%" | Player 1
+! width="5%" | Score
+! width="15%" | Player 2
+! width="3%" | Set 1
+! width="3%" | Set 2
+! width="3%" | Set 3
+! width="3%" | Set 4
+! width="3%" | Set 5
+! width="3%" | Set 6
+! width="3%" | Set 7
+|-
+| '''103''' || rowspan="3" | 3 || {{PDCFlag|Alan Soutar|avg=}} ||  || {{PDCFlag|Niko Springer|avg=}} ||  ||  ||  ||  ||  ||  || 
+|-
+| '''104''' || {{PDCFlag|Archie Self|avg=}} ||  || {{PDCFlag|Andrew Gilding|avg=}} ||  ||  ||  ||  ||  ||  || 
+|-
+| '''105''' || {{PDCFlag|Justin Hood|avg=}} ||  || {{PDCFlag|Gary Anderson|avg=}} ||  ||  ||  ||  ||  ||  || 
+|}
+{| class="wikitable" style="text-align: center;"
+|+ '''Evening session (19:00 [[Greenwich Mean Time|GMT]])'''
+! width="2%" | Match no.
+! width="2%" | Round
+! width="15%" | Player 1
+! width="5%" | Score
+! width="15%" | Player 2
+! width="3%" | Set 1
+! width="3%" | Set 2
+! width="3%" | Set 3
+! width="3%" | Set 4
+! width="3%" | Set 5
+! width="3%" | Set 6
+! width="3%" | Set 7
+|-
+| '''106''' || rowspan="3" | 3 || {{PDCFlag|Ross Smith|avg=}} ||  || {{PDCFlag|Niels Zonneveld|avg=}} ||  ||  ||  ||  ||  ||  || 
+|-
+| '''107''' || {{PDCFlag|Luke Humphries|avg=}} ||  || {{PDCFlag|Ritchie Edhouse|avg=}} ||  ||  ||  ||  ||  ||  || 
+|-
+| '''108''' || {{PDCFlag|Gian van Veen|avg=}} ||  || {{PDCFlag|Daryl Gurney|avg=}} ||  ||  ||  ||  ||  ||  || 
+|}
+{{hidden end}}
+
+==Draw==
+===Finals===
+{{8TeamBracket
+| RD1-team1  = {{PDCFlag||avg=}}
+| RD1-score1 = 
+| RD1-team2  = {{PDCFlag|flag=ENG|avg=}}
+| RD1-score2 = 
+| RD1-team3  = {{PDCFlag||avg=}}
+| RD1-score3 = 
+| RD1-team4  = {{PDCFlag||avg=}}
+| RD1-score4 = 
+}}
+
+====Section 4====
+{{#invoke:bracket|16TeamBracket
+| RD2-seed01 = &nbsp;
+| RD2-team01 = {{PDCFlag|Joe Hunt|avg=96.13}}
+| RD2-score01= 2
+| RD2-seed02 = Q
+| RD2-team02 = {{PDCFlag|Archie Self|avg=96.00}}
+| RD2-score02= 3
+| RD2-seed03 = 28
+| RD2-team03 = {{PDCFlag|Andrew Gilding|avg=92.60}}
+| RD2-score03= 3
+| RD2-seed04 = Q
+| RD2-team04 = {{PDCFlag|Haruki Muramatsu|avg=90.11}}
+| RD2-score04= 1
+| RD2-seed05 = 12
+| RD2-team05 = {{PDCFlag|Martin Schindler|avg=94.88}}
+| RD2-score05= 3
+| RD2-seed06 = &nbsp;
+| RD2-team06 = {{PDCFlag|Karel Sedláček|avg=94.88}}
+| RD2-score06= 0
+| RD2-seed07 = 21
+| RD2-team07 = {{PDCFlag|Krzysztof Ratajski|avg=93.76}}
+| RD2-score07= 3
+| RD2-seed08 = Q
+| RD2-team08 = {{PDCFlag|Christian Perez|avg=84.28}}
+| RD2-score08= 1
+| RD3-seed01 = Q
+| RD3-team01 = {{PDCFlag|Archie Self|avg=92.19}}
+| RD3-score01= 2
+| RD3-seed02 = 28
+| RD3-team02 = {{PDCFlag|Andrew Gilding|avg=96.64}}
+| RD3-score02= 4
+| RD3-seed03 = 12
+| RD3-team03 = {{PDCFlag|Martin Schindler|avg=98.98}}
+| RD3-score03= 4
+| RD3-seed04 = 21
+| RD3-team04 = {{PDCFlag|Krzysztof Ratajski|avg=101.96}}
+| RD3-score04= 2
+| RD4-seed01 = 28
+| RD4-team01 = {{PDCFlag|Andrew Gilding|avg=}}
+| RD4-score01=
+| RD4-seed02 = 12
+| RD4-team02 = {{PDCFlag|Martin Schindler|avg=}}
+| RD4-score02=
+}}
+
+====Section 5====
+{{#invoke:bracket|16TeamBracket
+| RD2-seed01 = 2
+| RD2-team01 = {{PDCFlag|Gian van Veen|avg=103.64}}
+| RD2-score01= 3
+| RD2-seed02 = &nbsp;
+| RD2-team02 = {{PDCFlag|Henry Coates|avg=92.78}}
+| RD2-score02= 0
+| RD2-seed03 = 31
+| RD2-team03 = {{PDCFlag|Daryl Gurney|avg=96.40}}
+| RD2-score03= 3
+| RD2-seed04 = &nbsp;
+| RD2-team04 = {{PDCFlag|Mensur Suljović|avg=96.33}}
+| RD2-score04= 2
+| RD2-seed05 = 15
+| RD2-team05 = {{PDCFlag|Danny Noppert|avg=94.35}}
+| RD2-score05= 1
+| RD2-seed06 = &nbsp;
+| RD2-team06 = {{PDCFlag|Justin Hood|avg=97.18}}
+| RD2-score06= 3
+| RD2-seed07 = 18
+| RD2-team07 = {{PDCFlag|Gary Anderson|avg=98.18}}
+| RD2-score07= 3
+| RD2-seed08 = &nbsp;
+| RD2-team08 = {{PDCFlag|Michael Smith|avg=89.25}}
+| RD2-score08= 0
+| RD3-seed01 = 2
+| RD3-team01 = {{PDCFlag|Gian van Veen|avg=}}
+| RD3-score01=
+| RD3-seed02 = 31
+| RD3-team02 = {{PDCFlag|Daryl Gurney|avg=}}
+| RD3-score02=
+| RD3-seed03 = &nbsp;
+| RD3-team03 = {{PDCFlag|Justin Hood|avg=}}
+| RD3-score03=
+| RD3-seed04 = 18
+| RD3-team04 = {{PDCFlag|Gary Anderson|avg=}}
+| RD3-score04=
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag||avg=}}
+| RD4-score01=
+| RD4-seed02 =
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+====Section 7====
+{{#invoke:bracket|16TeamBracket
+| RD2-seed01 = Q
+| RD2-team01 = {{PDCFlag|Raymond Smith|avg=88.70}}
+| RD2-score01= 2
+| RD2-seed02 = &nbsp;
+| RD2-team02 = {{PDCFlag|Alan Soutar|avg=89.35}}
+| RD2-score02= 3
+| RD2-seed03 = 30
+| RD2-team03 = {{PDCFlag|Niko Springer|avg=92.99}}
+| RD2-score03= 3
+| RD2-seed04 = Q
+| RD2-team04 = {{PDCFlag|Ryuta Arihara|avg=88.75}}
+| RD2-score04= 1
+| RD2-seed05 = 14
+| RD2-team05 = {{PDCFlag|Ryan Searle|avg=93.88}}
+| RD2-score05= 1
+| RD2-seed06 = Q
+| RD2-team06 = {{PDCFlag|Cam Crabtree|avg=91.23}}
+| RD2-score06= 3
+| RD2-seed07 = 19
+| RD2-team07 = {{PDCFlag|Luke Woodhouse|avg=93.35}}
+| RD2-score07= 2
+| RD2-seed08 = Q
+| RD2-team08 = {{PDCFlag|Man Lok Leung|avg=92.84}}
+| RD2-score08= 3
+| RD3-seed01 =
+| RD3-team01 = {{PDCFlag|Alan Soutar|avg=99.41}}
+| RD3-score01= 4
+| RD3-seed02 = 30
+| RD3-team02 = {{PDCFlag|Niko Springer|avg=87.54}}
+| RD3-score02= 1
+| RD3-seed03 = Q
+| RD3-team03 = {{PDCFlag|Cam Crabtree|avg=}}
+| RD3-score03=
+| RD3-seed04 = Q
+| RD3-team04 = {{PDCFlag|Man Lok Leung|avg=}}
+| RD3-score04=
+| RD4-seed01 =
+| RD4-team01 = {{PDCFlag|Alan Soutar|avg=}}
+| RD4-score01=
+| RD4-seed02 = Q
+| RD4-team02 = {{PDCFlag||avg=}}
+| RD4-score02=
+}}
+
+== Tournament statistics ==

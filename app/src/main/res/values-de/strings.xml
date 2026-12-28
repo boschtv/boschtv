@@ -720,6 +720,10 @@
     <string name="devices_first">Deine Profile und deinen Verlauf auch auf deinen anderen Geräten nutzen?</string>
     <string name="devices_yes">Ja</string>
     <string name="devices_not_now">Nicht jetzt</string>
+    <string name="elsewhere_watching">%1$s schaut gerade</string>
+    <string name="elsewhere_here">Stattdessen hier schauen? Dort stoppt es, und hier geht es weiter.</string>
+    <string name="elsewhere_now">Läuft jetzt auf %1$s</string>
+    <string name="elsewhere_here_again">Wieder hier schauen</string>
     <string name="devices_later">Du kannst das später in den Einstellungen unter Deine Geräte ändern.</string>
     <string name="devices_used">Dieses Abo wird schon auf einem anderen Gerät genutzt. Mit diesen Profilen weitermachen?</string>
     <string name="devices_separate">Getrennt anfangen</string>

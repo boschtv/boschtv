@@ -28,6 +28,8 @@ import { HomeCache } from './data/HomeCache'
 import { Household } from './data/household/Household'
 import { HouseholdApi } from './data/household/HouseholdApi'
 import { nameOf } from './data/household/deviceName'
+import { Room } from './data/household/Room'
+import { serverName } from '../../sync/format/crypto'
 import { DevicesWindows } from './data/household/Windows'
 import { IdbKeyValue, type KeyValue } from './data/KeyValue'
 import { Library } from './data/Library'
@@ -42,6 +44,7 @@ import { FileInfos } from './data/FileInfos'
 import { Prefs, defaultStorage } from './data/Prefs'
 import { Profiles } from './data/Profiles'
 import { Recommender, type HomeRow } from './data/Recommender'
+import { EpisodePhotos } from './data/EpisodePhotos'
 import { EpisodeCalendar } from './data/EpisodeDates'
 import { SeriesList } from './data/SeriesList'
 import filmSeries from '../../app/src/main/assets/filmseries.txt?raw'
@@ -101,6 +104,7 @@ export class AppContainer {
   readonly profiles: Profiles
   readonly library: Library
   readonly trends: Trends
+  readonly episodePhotos: EpisodePhotos
   readonly calendar: EpisodeCalendar
   readonly recommender: Recommender
   readonly homeCache: HomeCache
@@ -125,6 +129,8 @@ export class AppContainer {
   readonly sleep = new SleepTimer()
   /** The other devices this one shares profiles and history with. Set by [create]. */
   household!: Household
+  /** Which of them plays something now. Set by [create]. */
+  room!: Room
   /** What the app asks about them by itself. */
   devicesWindows!: DevicesWindows
 
@@ -154,7 +160,8 @@ export class AppContainer {
     this.calendar = new EpisodeCalendar(this.library, this.catalog, this.trends, this.profiles, this.scope)
     this.recommender = new Recommender(this.catalog, this.library, this.trends, this.calendar, this.scope, () => SeriesList.parse(filmSeries))
     this.homeCache = new HomeCache(store)
-    this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(episodes)
+    this.episodePhotos = new EpisodePhotos((eps) => this.trends.completeEpisodes(eps), (eps) => this.catalog.saveEpisodes(eps))
+    this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(this.episodePhotos.without(episodes))
     this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store))
     // A TV app is drawn at 1080p also on a 4K panel, so the page cannot see what the panel can show: the TV says.
     this.live = new LiveChannels(db, user, prefs, () => (device.uhd ? 3840 : 1920))
@@ -221,6 +228,13 @@ export class AppContainer {
         onSeries: (series) => c.library.watchedElsewhere(series),
       },
     )
+    c.room = new Room(c.household, {
+      login: () => {
+        const s = prefs.source.value
+        return serverName(s.host) + ' ' + s.username.trim()
+      },
+      streams: () => prefs.account.value.maxConnections,
+    })
     c.devicesWindows = new DevicesWindows(c.household, c.scope, () => prefs.source.value, () => prefs.devicesAsked(), () => prefs.saveDevicesAsked())
     return c
   }

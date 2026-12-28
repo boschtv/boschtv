@@ -77,6 +77,7 @@ import nl.boschtv.tv.data.on
 import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.data.sport.FightNight
+import nl.boschtv.tv.data.sport.EventChannels
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Follow
 import nl.boschtv.tv.data.sport.Follows
@@ -288,8 +289,26 @@ internal fun rowRank(id: String): Int = ROW_ORDER.indexOf(when {
  * their channels. With sports chosen only those: the others are under All sports.
  */
 internal fun sportRow(items: List<LiveItem>, matches: List<LiveSport.Match>, chosen: Set<SportKind>): List<LiveItem> =
-    items.filterIsInstance<ProgrammeTile>().filter { matchOn(matches, it.ch?.family, it.a.start, it.a.stop) == null }
+    oneStage(items.filterIsInstance<ProgrammeTile>().filter { matchOn(matches, it.ch?.family, it.a.start, it.a.stop) == null }, matches)
         .filter { chosen.isEmpty() || sportOf(it.a) in chosen }.take(30)
+
+/**
+ * [items] with every evening of darts once: there is one stage, so the same programme on several channels is the same
+ * darts. Gone are the numbered event channels when a match in [matches] is that evening, and of the rest an ordinary
+ * channel is kept before one of those. Other sports play several matches at a time under one title: those all stay.
+ */
+internal fun oneStage(items: List<ProgrammeTile>, matches: List<LiveSport.Match>): List<ProgrammeTile> {
+    fun numbered(t: ProgrammeTile) = EventChannels.isNumbered(t.ch?.name ?: t.a.channelName.orEmpty())
+    val evenings = matches.map { it.event }.filter { SportTile.kindOf(it) == SportKind.DARTS }
+    val kept = ArrayList<ProgrammeTile>()
+    for (t in items) {
+        if (sportOf(t.a) != SportKind.DARTS) { kept += t; continue }
+        if (numbered(t) && evenings.any { it.start < t.a.stop && it.end > t.a.start }) continue
+        val same = kept.indexOfFirst { it.a.title.equals(t.a.title, ignoreCase = true) && it.a.start < t.a.stop && it.a.stop > t.a.start && sportOf(it.a) == SportKind.DARTS }
+        if (same < 0) kept += t else if (numbered(kept[same]) && !numbered(t)) kept[same] = t
+    }
+    return kept
+}
 
 /** The matches for you: with sports chosen only those, and whatever your clubs and drivers play in. The others are under All sports. */
 internal fun mySport(sport: List<LiveSport.Match>, follows: List<Follow>): List<LiveSport.Match> {
@@ -311,8 +330,8 @@ internal fun todayRow(sport: List<LiveSport.Match>, follows: List<Follow>, more:
 /** Every sport there is, a row for each: its matches, then what else of it is on now and tomorrow. */
 internal fun allSports(rows: List<LiveRowData>, sport: List<LiveSport.Match>, text: (Int) -> String = { Texts.get(it) }): List<LiveRowData> {
     val matches = sport.filter(::watchable).groupBy { SportTile.kindOf(it.event) }
-    val others = rows.filter { it.id in SPORT_ROWS }.flatMap { it.items }.filterIsInstance<ProgrammeTile>()
-        .filter { matchOn(sport, it.ch?.family, it.a.start, it.a.stop) == null }.groupBy { sportOf(it.a) ?: SportKind.OTHER }
+    val others = oneStage(rows.filter { it.id in SPORT_ROWS }.flatMap { it.items }.filterIsInstance<ProgrammeTile>()
+        .filter { matchOn(sport, it.ch?.family, it.a.start, it.a.stop) == null }, sport).groupBy { sportOf(it.a) ?: SportKind.OTHER }
     return (SPORTS + SportKind.OTHER).mapNotNull { k ->
         (matches[k].orEmpty().map(::MatchTile) + others[k].orEmpty()).takeIf { it.isNotEmpty() }?.let { LiveRowData("all/${k.name}", text(nameOf(k)), it).once() }
     }

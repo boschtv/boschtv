@@ -17,7 +17,7 @@ import { dragArea, PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
 import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
 import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
-import { EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
+import { ElsewhereSheet, EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
 import css from './Player.module.css'
 
 type AnyActivity = Activity<unknown>
@@ -379,6 +379,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   const duration = useFlow(ui.duration)
   const scrubTo = useFlow(ui.scrubTo)
   const stillWatching = useFlow(ui.stillWatching)
+  const elsewhere = useFlow(ui.elsewhere)
   const open = useFlow(ui.tracksOpen)
   const speedOpen = useFlow(ui.speedOpen)
   const title = useFlow(ui.title)
@@ -404,8 +405,8 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   }, [open])
   // "Still watching?" asks for an answer the small player has no room for: the whole screen.
   useEffect(() => {
-    if (stillWatching) setBig(true)
-  }, [stillWatching, setBig])
+    if (stillWatching && elsewhere === null) setBig(true)
+  }, [stillWatching, elsewhere, setBig])
   // The TV's speed panel is not drawn on a phone: speed is one of the phone's own subjects.
   useEffect(() => {
     if (speedOpen) {
@@ -504,6 +505,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
       {panel === 'speed' ? <SpeedPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'versions' ? <VersionsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'episodes' ? <EpisodesPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
+      {elsewhere !== null && !big ? <ElsewhereSheet shown={elsewhere} onHere={() => p.activity.watchHere()} onStop={p.onClose} /> : null}
     </>
   )
 }
@@ -533,9 +535,10 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   const replay = useFlow(session.state.replay)
   const buffering = useFlow(session.state.buffering)
   const started = useFlow(session.state.started)
+  const elsewhere = useFlow(session.state.elsewhere)
   const sport = useSport(p.activity)
   const problem = useFlow(session.state.problem)
-  const busy = (buffering || !started) && problem === null && !paused
+  const busy = (buffering || !started) && problem === null && !paused && elsewhere === null
   const versions = useFlow(session.state.versions)
   const setBig = p.setBig
   // Which of the phone's subjects is open. The TV player's settings panel is the flag, so that the phone's
@@ -583,7 +586,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
       <SkipTaps seconds={30} big={big} skip={(forward) => { if (!forward || !live) session.skip(forward ? 30_000 : -30_000) }} />
       <Overlay
         busy={busy}
-        shown={(bar || banner || paused) && tvPanel === LivePanel.NONE}
+        shown={(bar || banner || paused) && tvPanel === LivePanel.NONE && elsewhere === null}
         big={big}
         left={<CloseButton big={big} onClose={p.onClose} />}
         title={big ? <Heading title={current?.name ?? ''} subtitle={on?.title ?? null} /> : undefined}
@@ -649,6 +652,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
       {panel === 'moments' ? <LiveMomentsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'picture' ? <PicturePanel big={big} onClose={closePanel} /> : null}
       {panel === 'versions' ? <LiveVersionsPanel big={big} onClose={closePanel} /> : null}
+      {elsewhere !== null && !big ? <ElsewhereSheet shown={elsewhere} onHere={() => p.activity.watchHere()} onStop={p.onClose} /> : null}
       {otherPanel ? (
         <button className={css.panelClose} onClick={() => p.activity.close()} aria-label={t('back')} data-testid="phone-panel-close">
           <PhoneIcon name="close" size={28} />

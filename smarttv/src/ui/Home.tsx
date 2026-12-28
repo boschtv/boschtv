@@ -25,6 +25,7 @@ import { LazyColumn } from '../kit/lazy/LazyList'
 import type { LazyListState } from '../kit/lazy/LazyListState'
 import { orNull, type Scope } from '../kit/scope'
 import { Ahead, queuePicture } from '../kit/pictureQueue'
+import { Elsewhere } from '../player/Elsewhere'
 import { Playback } from '../player/Playback'
 import type { Engine } from '../player/engine/Engine'
 import { VideoSurface } from '../player/engine/VideoSurface'
@@ -557,7 +558,7 @@ function Preview(p: { card: Card | null; sound: boolean; className: string }): J
       startMs.current = resumeUrl != null && resume != null && resume.positionMs > 0 ? Math.max(resume.positionMs - 3_000, 0) : INTRO_SKIP_MS
       // The screen can be left while the lines above wait (Home button, another app): starting now
       // would play sound behind whatever is on screen, with nothing left to stop it.
-      if (lifecycle.currentState !== 'RESUMED') return
+      if (lifecycle.currentState !== 'RESUMED' || Elsewhere.full(c.room)) return
       setUrl(resumeUrl ?? (await s.guard(orNull(() => c.catalog.previewUrl(key)))))
       await s.delay(30_000) // a taste, not the whole film: then back to the artwork
       setUrl(null)
@@ -588,6 +589,7 @@ function Preview(p: { card: Card | null; sound: boolean; className: string }): J
 
 function PreviewPlayer(p: { stream: string; startMs: number; sound: boolean; holder: { current: Engine | null }; onFail: () => void; className: string }): JSX.Element {
   const { stream, holder } = p
+  const { room } = useContainer()
   const [showing, setShowing] = useState(false)
   const onFail = useLatest(p.onFail)
   const player = useMemo(() => {
@@ -606,13 +608,26 @@ function PreviewPlayer(p: { stream: string; startMs: number; sound: boolean; hol
     const failed = player.error.subscribe((e) => {
       if (e != null) onFail.current()
     })
+    // On a line with one stream a preview makes way for a device that watches, without a word.
+    const others = room === undefined ? null : new Elsewhere(room, {
+      quiet: () => true,
+      stop: () => {
+        if (holder.current === player) player.stop()
+        onFail.current()
+        return null
+      },
+      go: () => {},
+    })
+    const state = player.playbackState.subscribe((s) => others?.playback(s))
     return () => {
       first()
       failed()
+      state()
+      others?.leave()
       // Stop, not pause: stopping closes the connection, and the line allows only one.
       if (holder.current === player) player.stop()
     }
-  }, [player, holder, onFail])
+  }, [player, holder, onFail, room])
 
   // Many films carry black bars in the picture itself (a wide cinema image inside a 16:9 frame), and those
   // are zoomed out of view like the backdrops fill the area. The picture always fills the area, cropping

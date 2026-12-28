@@ -442,6 +442,9 @@ class Catalog(
 
     suspend fun episodes(key: String): List<EpisodeEntity> = withContext(Dispatchers.IO) { dao.episodes(key) }
 
+    /** Episodes with something found for them since their list was read (a photo). */
+    suspend fun saveEpisodes(eps: List<EpisodeEntity>) = withContext(Dispatchers.IO) { dao.insertEpisodes(eps) }
+
     /** Works out again which series have a new season or new episodes in ([WhatsNew]). */
     suspend fun refreshWhatsNew() = withContext(Dispatchers.IO) {
         runCatching { WhatsNew.update(dao.episodesOfSeriesAddedTo(System.currentTimeMillis() / 1000 - 15 * 86_400L).groupBy { it.titleKey }) }

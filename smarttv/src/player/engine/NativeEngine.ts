@@ -423,6 +423,7 @@ export class NativeEngine implements Engine {
   readonly videoFormat = this.f.videoFormat
   readonly cues = this.f.cues
   readonly renderedFirstFrame = this.f.renderedFirstFrame
+  readonly loadFailed = this.f.loadFailed
   readonly smallWindow = new MutableStateFlow<SmallWindow>('no')
   readonly askedOutside = new SharedFlow<boolean>()
 
@@ -598,6 +599,7 @@ export class NativeEngine implements Engine {
       this.retryTimer = null
       this.open(false)
     }, wait)
+    this.f.loadFailed.emit(e)
   }
 
   private cancelRetry(): void {

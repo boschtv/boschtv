@@ -720,6 +720,10 @@
     <string name="devices_first">Je profielen en geschiedenis ook op je andere apparaten gebruiken?</string>
     <string name="devices_yes">Ja</string>
     <string name="devices_not_now">Niet nu</string>
+    <string name="elsewhere_watching">%1$s kijkt nu</string>
+    <string name="elsewhere_here">Hier verder kijken? Daar stopt het, en hier gaat het verder.</string>
+    <string name="elsewhere_now">Je kijkt nu op %1$s</string>
+    <string name="elsewhere_here_again">Hier weer kijken</string>
     <string name="devices_later">Je kunt dit later aanpassen bij Instellingen, onder Je apparaten.</string>
     <string name="devices_used">Dit abonnement wordt al op een ander apparaat gebruikt. Verdergaan met die profielen?</string>
     <string name="devices_separate">Apart beginnen</string>
