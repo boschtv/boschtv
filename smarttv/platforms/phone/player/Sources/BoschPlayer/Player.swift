@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreText
-import MobileVLCKit
 import UIKit
+import VLCKit
 
 /// One player of the page's (player/engine/NativeEngine.ts): VLC, drawing in a box under the page. It decides
 /// nothing itself; a few times a second it tells the page how it stands.
@@ -9,9 +9,11 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
     let id: Int
     /// The box on the page (black, as the TV's), and the picture in it.
     let box = UIView()
-    private let picture = UIView()
+    private let picture = Screen()
     private let vlc: VLCMediaPlayer
     private let tell: (String, [String: Any]) -> Void
+    /// Whether the page takes in what it is told: iOS puts it to sleep while the app is away.
+    private let awake: () -> Bool
     private var timer: Timer?
     private var url: URL?
     private var userAgent = ""
@@ -22,10 +24,26 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
     private var letterSize = SubtitleStyle.full
     private var small = false
     private var lastTracks = ""
-    private var videoTrack: Int32 = -1
+    private var videoTrack = -1
+    /// The page knows a track by a number, VLC by a name.
+    private var numbers: [String: Int] = [:]
+    /// Where it was when last asked: once it has stopped, VLC no longer says.
+    private var time = 0
+    private var length = 0
+    /// Whether VLC began on this address: what it still says of the one before it does not count.
+    private var begun = false
+    /// Where it has to start, until it is there.
+    private var from: Int?
+    private var fromTries = 0
+    private var asked = false
+    private var late = false
+    /// The small window over other apps; VLC lets go of it with the picture.
+    private weak var window: VLCPictureInPictureWindowControlling?
+    private(set) var inWindow = false
 
-    init(id: Int, tell: @escaping (String, [String: Any]) -> Void) {
+    init(id: Int, awake: @escaping () -> Bool, tell: @escaping (String, [String: Any]) -> Void) {
         self.id = id
+        self.awake = awake
         self.tell = tell
         vlc = VLCMediaPlayer(options: ["--no-video-title-show"] + SubtitleStyle.options)
         super.init()
@@ -35,23 +53,42 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
         box.isHidden = true
         picture.clipsToBounds = true
         box.addSubview(picture)
+        picture.remote.player = self
+        picture.ready = { [weak self] window in self?.has(window) }
         vlc.drawable = picture
+        // VLC tells the time once a second by itself: too coarse for the seek bar and for subtitles the page draws.
+        vlc.timeChangeUpdateInterval = 0.2
+        vlc.minimalTimePeriod = 100_000
         vlc.delegate = self
     }
 
-    func open(url: URL, gen: Int, startMs: Double, live: Bool, userAgent: String) {
+    func open(url: URL, gen: Int, startMs: Double, live: Bool, smallWindow: Bool, userAgent: String) {
+        picture.mayShrink = smallWindow
+        if url != self.url { numbers = [:] }
         self.url = url
         self.gen = gen
         self.live = live
         self.userAgent = userAgent
         over = false
+        begun = false
+        // Not VLC's option start-time: VLC 4 then counts from there, as if the film began at that place.
+        from = startMs >= 1000 ? Int(startMs) : nil
+        fromTries = 0
+        asked = false
+        late = false
+        time = Int(startMs)
+        length = 0
         lastTracks = ""
-        let media = VLCMedia(url: url)
+        guard let media = VLCMedia(url: url) else {
+            over = true
+            return tell("failed", ["id": id, "gen": gen, "status": 0, "badAddress": true])
+        }
         media.addOption(":http-user-agent=\(userAgent)")
         media.addOption(":http-reconnect")
         media.addOption(":network-caching=\(live ? 1500 : 3000)")
-        if startMs >= 1000 { media.addOption(":start-time=\(startMs / 1000)") }
         vlc.media = media
+        // VLC keeps the speed of the one before; the page only tells a speed that is not the normal one.
+        vlc.rate = 1
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         vlc.play()
@@ -64,19 +101,91 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
 
     func play() { if !over { vlc.play() } }
     func pause() { if vlc.isPlaying { vlc.pause() } }
-    func seek(_ ms: Double) { vlc.time = VLCTime(int: Int32(clamping: Int(ms))) }
+    func seek(_ ms: Double) {
+        vlc.time = VLCTime(int: Int32(clamping: Int(ms)))
+        window?.invalidatePlaybackState()
+    }
     func rate(_ rate: Float) { vlc.rate = rate }
     func volume(_ volume: Double) { vlc.audio?.volume = Int32(max(0, min(1, volume)) * 100) }
-    func audio(_ track: Int32) { vlc.currentAudioTrackIndex = track }
-    func text(_ track: Int32) { vlc.currentVideoSubTitleIndex = track }
+
+    func audio(_ track: Int) {
+        if let it = vlc.audioTracks.first(where: { number($0) == track }) { it.isSelectedExclusively = true } else if track < 0 { vlc.deselectAllAudioTracks() }
+    }
+
+    func text(_ track: Int) {
+        if let it = vlc.textTracks.first(where: { number($0) == track }) { it.isSelectedExclusively = true } else if track < 0 { vlc.deselectAllTextTracks() }
+    }
 
     func video(_ on: Bool) {
         if on {
-            if videoTrack >= 0 { vlc.currentVideoTrackIndex = videoTrack }
-        } else if vlc.currentVideoTrackIndex >= 0 {
-            videoTrack = vlc.currentVideoTrackIndex
-            vlc.currentVideoTrackIndex = -1
+            vlc.videoTracks.first { number($0) == videoTrack }?.isSelectedExclusively = true
+        } else if let it = vlc.videoTracks.first(where: { $0.isSelected }) {
+            videoTrack = number(it)
+            vlc.deselectAllVideoTracks()
         }
+    }
+
+    private func number(_ track: VLCMediaPlayer.Track) -> Int {
+        if let known = numbers[track.trackId] { return known }
+        numbers[track.trackId] = numbers.count
+        return numbers.count - 1
+    }
+
+    // MARK: the small window
+
+    private func has(_ window: VLCPictureInPictureWindowControlling) {
+        // Only a film or a channel that is watched: not a preview or a clip.
+        guard picture.mayShrink else { return }
+        self.window = window
+        window.stateChangeEventHandler = { [weak self] on in
+            DispatchQueue.main.async { self?.window(on) }
+        }
+    }
+
+    func window(open: Bool) {
+        if open { window?.startPictureInPicture() } else { window?.stopPictureInPicture() }
+    }
+
+    private func window(_ on: Bool) {
+        inWindow = on
+        tick()
+        guard !on else { return }
+        // Back to the app, or closed? The app is on screen again by then, or it is not.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, !self.inWindow, UIApplication.shared.applicationState == .background else { return }
+            self.asked(false)
+            self.leave()
+        }
+    }
+
+    /// Play or pause in the small window: the page has to know what the viewer wants.
+    fileprivate func asked(_ on: Bool) {
+        guard gen >= 0, !over else { return }
+        if on { play() } else { pause() }
+        tell("wanted", ["id": id, "gen": gen, "on": on])
+    }
+
+    fileprivate var standing: (time: Int, length: Int, seekable: Bool, playing: Bool) {
+        (gen >= 0 ? Int(vlc.time.intValue) : time, live ? 0 : length, !live && vlc.isSeekable, vlc.isPlaying)
+    }
+
+    fileprivate func jump(_ ms: Int64, _ done: @escaping () -> Void) {
+        let there = { [weak self] in
+            done()
+            self?.window?.invalidatePlaybackState()
+        }
+        if !vlc.jump(withOffset: Int32(clamping: ms), completion: there) { done() }
+    }
+
+    /// The app is away and no small window shows it: stopped, not paused, which would keep the provider's
+    /// connection. The page opens it again when the viewer is back.
+    func leave() {
+        guard gen >= 0, !over else { return }
+        over = true
+        timer?.invalidate()
+        timer = nil
+        vlc.stop()
+        tell("left", ["id": id, "gen": gen, "time": time])
     }
 
     func stop() {
@@ -121,24 +230,17 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
     /// Small at the top of the page the letters are larger for the picture, as the app's own are (phone.css).
     private func letters(small: Bool) {
         let size = small ? SubtitleStyle.small : SubtitleStyle.full
-        let set = NSSelectorFromString("setTextRendererFontSize:")
-        guard size != letterSize, vlc.responds(to: set) else { return }
+        guard size != letterSize else { return }
         letterSize = size
-        vlc.perform(set, with: NSNumber(value: size))
+        vlc.currentSubTitleFontScale = Float(SubtitleStyle.full) / Float(size)
     }
 
     /// Fit keeps the film's shape; fill stretches it to the box; cover cuts off what sticks out.
     private func shape() {
-        let shape = "\(max(1, Int(picture.bounds.width))):\(max(1, Int(picture.bounds.height)))"
-        set(fit == "fill" ? shape : nil) { vlc.videoAspectRatio = $0 }
-        set(fit == "cover" ? shape : nil) { vlc.videoCropGeometry = $0 }
-    }
-
-    private func set(_ value: String?, _ to: (UnsafeMutablePointer<CChar>?) -> Void) {
-        guard let value else { return to(nil) }
-        let copy = strdup(value)
-        to(copy)
-        free(copy)
+        let w = max(1, Int(picture.bounds.width)), h = max(1, Int(picture.bounds.height))
+        vlc.videoAspectRatio = fit == "fill" ? "\(w):\(h)" : nil
+        // 0: nothing cut off.
+        vlc.setCropRatioWithNumerator(fit == "cover" ? UInt32(w) : 0, denominator: fit == "cover" ? UInt32(h) : 0)
     }
 
     // MARK: how it stands
@@ -146,19 +248,29 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
     private func tick() {
         guard gen >= 0, !over else { return }
         let s = vlc.media?.statistics
+        let shown = s?.displayedPictures ?? 0
+        // Counted per address. Until something of this one was seen or heard, VLC still says where the one before it was.
+        let runs = (shown > 0 || (s?.playedAudioBuffers ?? 0) > 0) && isThere()
+        if runs {
+            time = Int(vlc.time.intValue)
+            // Opened over one that still played, it does not say that it opens.
+            begun = true
+        }
+        length = Int(vlc.media?.length.intValue ?? 0)
+        guard awake() else { return }
         var now: [String: Any] = [
             "id": id, "gen": gen,
-            // Until something of this address was seen or heard, VLC still says where the one before it was.
-            "time": (s?.displayedPictures ?? 0) > 0 || (s?.playedAudioBuffers ?? 0) > 0 ? Int(vlc.time.intValue) : 0,
-            "length": Int(vlc.media?.length.intValue ?? 0),
+            "time": runs ? time : 0,
+            "length": length,
             "playing": vlc.isPlaying,
             "paused": vlc.state == .paused,
             "seekable": vlc.isSeekable,
-            "shown": Int(s?.displayedPictures ?? 0),
+            "shown": runs ? Int(shown) : 0,
             "decoded": Int(s?.decodedVideo ?? 0),
             "lost": Int(s?.lostPictures ?? 0),
             "read": Int(s?.readBytes ?? 0),
-            "bitrate": Double(s?.demuxBitrate ?? 0) * 8_000_000
+            "bitrate": Double(s?.demuxBitrate ?? 0) * 8_000_000,
+            "pip": inWindow ? "on" : window != nil ? "ready" : "no"
         ]
         let list = tracks()
         // Sorted: a dictionary written out as it is has another order every time, and would be told every time.
@@ -170,55 +282,77 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
         tell("tick", now)
     }
 
-    private func tracks() -> [[String: Any]] {
-        let info = (vlc.media?.tracksInformation as? [[String: Any]]) ?? []
-        func one(_ type: String, _ at: Int, _ index: Int32, _ name: String?, _ on: Int32) -> [String: Any] {
-            // By its number, else by its place among those of its kind (a live stream numbers them differently).
-            let kind = info.filter { $0[VLCMediaTracksInformationType] as? String == type }
-            let x = info.first { ($0[VLCMediaTracksInformationId] as? NSNumber)?.int32Value == index } ?? (at < kind.count ? kind[at] : [:])
-            var t: [String: Any] = ["type": type, "id": Int(index), "on": index == on]
-            if let name { t["name"] = name }
-            if let v = x[VLCMediaTracksInformationLanguage] as? String { t["language"] = v }
-            if let v = x[VLCMediaTracksInformationDescription] as? String { t["title"] = v }
-            if let v = (x[VLCMediaTracksInformationCodec] as? NSNumber)?.uint32Value {
-                // Four letters in a number: "h264", "a52 ".
-                let bytes = (0..<4).map { UInt8((v >> (8 * UInt32($0))) & 0xff) }
-                t["codec"] = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            func number(_ key: String) -> Double? { (x[key] as? NSNumber)?.doubleValue }
-            if let v = number(VLCMediaTracksInformationAudioChannelsNumber) { t["channels"] = v }
-            if let v = number(VLCMediaTracksInformationVideoWidth) { t["width"] = v }
-            if let v = number(VLCMediaTracksInformationVideoHeight) { t["height"] = v }
-            if let v = number(VLCMediaTracksInformationBitrate) { t["bitrate"] = v }
-            if let n = number(VLCMediaTracksInformationFrameRate), let d = number(VLCMediaTracksInformationFrameRateDenominator), d > 0 { t["frameRate"] = n / d }
-            return t
+    /// Whether it is where it had to start. Asked while VLC opens it (stands), it starts there. One opened over
+    /// another that still played never says that it opens: it is asked here, once it plays.
+    private func isThere() -> Bool {
+        guard let from else { return true }
+        fromTries += 1
+        if !asked && vlc.isSeekable && fromTries >= 2 {
+            asked = true
+            late = true
+            fromTries = 0
+            vlc.time = VLCTime(int: Int32(clamping: from))
+            return false
         }
-        func all(_ type: String, _ indexes: [Any], _ names: [Any], _ on: Int32) -> [[String: Any]] {
-            let real = indexes.compactMap { ($0 as? NSNumber)?.int32Value }.filter { $0 >= 0 }
-            let place = { (index: Int32) in real.firstIndex(of: index) ?? 0 }
-            return indexes.enumerated().compactMap { at, raw in
-                // -1 is VLC's own "Disable".
-                guard let index = (raw as? NSNumber)?.int32Value, index >= 0 else { return nil }
-                return one(type, place(index), index, at < names.count ? names[at] as? String : nil, on)
-            }
+        let now = Int(vlc.time.intValue)
+        // Asked late, the clock says the old place for a moment more. VLC starts at a key frame near it.
+        let near = asked && now > 0 && abs(now - from) < 15_000 && (!late || fromTries >= 3)
+        // Not there after five seconds: it plays from where it is.
+        if near || fromTries > 20 {
+            self.from = nil
+            return true
         }
-        return all("video", vlc.videoTrackIndexes, vlc.videoTrackNames, vlc.currentVideoTrackIndex)
-            + all("audio", vlc.audioTrackIndexes, vlc.audioTrackNames, vlc.currentAudioTrackIndex)
-            + all("text", vlc.videoSubTitlesIndexes, vlc.videoSubTitlesNames, vlc.currentVideoSubTitleIndex)
+        return false
     }
 
-    func mediaPlayerStateChanged(_ notification: Notification) {
-        let state = vlc.state
-        guard gen >= 0, !over, state == .ended || state == .error else { return }
-        tick()
-        over = true
-        let time = Double(vlc.time.intValue)
-        let length = Double(vlc.media?.length.intValue ?? 0)
-        // VLC calls a connection that dropped "ended" too: only the end of a film is the end.
-        if state == .ended, !live, length > 0, time > length - 15_000 {
-            tell("ended", ["id": id, "gen": gen])
-        } else {
-            why(state == .ended)
+    private func tracks() -> [[String: Any]] {
+        func all(_ type: String, _ list: [VLCMediaPlayer.Track]) -> [[String: Any]] {
+            list.map { it in
+                var t: [String: Any] = ["type": type, "id": number(it), "on": it.isSelected, "name": it.trackName]
+                if let v = it.language { t["language"] = v }
+                if let v = it.trackDescription { t["title"] = v }
+                // Four letters in a number: "h264", "a52 ".
+                let bytes = (0..<4).map { UInt8((it.codec >> (8 * UInt32($0))) & 0xff) }
+                t["codec"] = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                t["bitrate"] = Double(it.bitrate)
+                if let a = it.audio { t["channels"] = Double(a.channelsNumber) }
+                if let v = it.video {
+                    t["width"] = Double(v.width)
+                    t["height"] = Double(v.height)
+                    if v.frameRateDenominator > 0 { t["frameRate"] = Double(v.frameRate) / Double(v.frameRateDenominator) }
+                }
+                return t
+            }
+        }
+        return all("video", vlc.videoTracks) + all("audio", vlc.audioTracks) + all("text", vlc.textTracks)
+    }
+
+    func mediaPlayerStateChanged(_ newState: VLCMediaPlayerState) {
+        DispatchQueue.main.async { self.stands(newState) }
+    }
+
+    private func stands(_ state: VLCMediaPlayerState) {
+        window?.invalidatePlaybackState()
+        guard gen >= 0, !over else { return }
+        switch state {
+        case .opening:
+            begun = true
+            if let from {
+                asked = true
+                vlc.time = VLCTime(int: Int32(clamping: from))
+            }
+        case .playing, .paused: begun = true
+        case .stopping, .stopped, .error:
+            // Not stopped by us (stop and leave end it first).
+            guard begun else { return }
+            over = true
+            // VLC stops when a connection dropped too: only the end of a film is the end.
+            if state != .error, !live, length > 0, time > length - 15_000 {
+                tell("ended", ["id": id, "gen": gen])
+            } else {
+                why(state != .error)
+            }
+        default: break
         }
     }
 
@@ -234,6 +368,43 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
             self.tell("failed", ["id": self.id, "gen": gen, "status": status ?? 0, "dropped": dropped])
         }
     }
+}
+
+/// What VLC draws in. That it is also this kind of "drawable" gives it the small window over other apps, which iOS
+/// opens by itself when the viewer leaves the app while the film plays.
+private final class Screen: UIView, VLCPictureInPictureDrawable {
+    let remote = Remote()
+    var mayShrink = false
+    var ready: ((VLCPictureInPictureWindowControlling) -> Void)?
+
+    /// VLC asks for this one by name when it makes the picture; its headers do not have it.
+    @objc func canStartPictureInPictureAutomaticallyFromInline() -> Bool { mayShrink }
+
+    func mediaController() -> VLCPictureInPictureMediaControlling { remote }
+
+    func pictureInPictureReady() -> ((VLCPictureInPictureWindowControlling?) -> Void)? {
+        { [weak self] window in
+            guard let window else { return }
+            DispatchQueue.main.async { self?.ready?(window) }
+        }
+    }
+}
+
+/// The buttons of the small window.
+private final class Remote: NSObject, VLCPictureInPictureMediaControlling {
+    weak var player: Player?
+
+    func play() { player?.asked(true) }
+    func pause() { player?.asked(false) }
+    func seek(by offset: Int64, completion: @escaping () -> Void) {
+        guard let player else { return completion() }
+        player.jump(offset, completion)
+    }
+    /// 0: live.
+    func mediaLength() -> Int64 { Int64(player?.standing.length ?? 0) }
+    func mediaTime() -> Int64 { Int64(player?.standing.time ?? 0) }
+    func isMediaSeekable() -> Bool { player?.standing.seekable ?? false }
+    func isMediaPlaying() -> Bool { player?.standing.playing ?? false }
 }
 
 /// The subtitles inside a file, which VLC draws, in the look of the app's own (player/engine/SubtitleLayer.tsx):
