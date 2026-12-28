@@ -288,6 +288,12 @@ describe('maskJs', () => {
     expect(code).not.toContain('// c')
   })
 
+  it('reads />/ as a regular expression, and what comes after it as code', () => {
+    const { code, regexes } = maskJs('a.replace(/>/g, `&gt;`).replace(/"/g, `x`); const b = <i />')
+    expect(regexes.map((r) => r.body)).toEqual(['>', '"'])
+    expect(code).toContain('const b = <i />')
+  })
+
   it('lists the regular expressions', () => {
     expect(maskJs('const r = /a+/gi, s = new RegExp("b", "u")').regexes.map((r) => [r.body, r.flags])).toEqual([['a+', 'gi'], ['b', 'u']])
   })

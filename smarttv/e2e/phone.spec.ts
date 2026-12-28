@@ -27,6 +27,20 @@ async function logIn(page: Page): Promise<void> {
 /** The player layer over the screens: shown while a player is open. */
 const player = (page: Page) => page.locator('.phone-player')
 
+/** A finger over the screen, as the browser gets it from a real one. */
+async function swipe(page: Page, from: [number, number], to: [number, number], ms: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  const steps = 12
+  const at = (i: number) => ({ x: from[0] + ((to[0] - from[0]) * i) / steps, y: from[1] + ((to[1] - from[1]) * i) / steps })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0)] })
+  for (let i = 1; i <= steps; i++) {
+    await page.waitForTimeout(ms / steps)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i)] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+}
+
 test.describe('phone app', () => {
   test.skip(!BUILT, 'the phone app is not built (npm run build -- phone)')
 
@@ -203,6 +217,21 @@ test.describe('phone app', () => {
     const settings = page.locator('[data-page="settings"]')
     await expect(settings.getByText('Log out')).toBeVisible()
     await settings.getByRole('button', { name: 'Back' }).tap()
+    await expect(settings).toHaveCount(0)
+  })
+
+  test('a swipe from the left edge goes back, and a short one does not', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Settings' }).tap()
+    const settings = page.locator('[data-page="settings"]')
+    await expect(settings.getByText('Log out')).toBeVisible()
+    await page.waitForTimeout(400) // the page has slid in
+    await swipe(page, [4, 400], [60, 402], 900)
+    await page.waitForTimeout(500)
+    await expect(settings).toHaveCount(1)
+    await expect(settings).toBeInViewport({ ratio: 1 })
+    await swipe(page, [4, 400], [300, 405], 200)
     await expect(settings).toHaveCount(0)
   })
 })

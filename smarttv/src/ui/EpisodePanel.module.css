@@ -1,0 +1,14 @@
+/* ui/EpisodePanel.kt: when the episode comes, above the way to its series. */
+
+.when {
+  padding: 10dp 12dp 14dp;
+}
+
+.word {
+  color: var(--ink-text);
+}
+
+.day {
+  padding-top: 4dp;
+  color: var(--ink-muted);
+}

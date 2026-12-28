@@ -5,7 +5,7 @@
  * version (system/Updater.ts). Left out, because only Android has them (PORTING.md): the Assistant's spoken search (`link(intent)` turning
  * ACTION_SEARCH into boschtv://search). `window.setBackgroundDrawable(null)` has no counterpart.
  */
-import { createContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { App } from './App'
 import { Genre, type Service } from './core/Taxonomy'
 import { TitleQuery, type Card } from './data/Catalog'
@@ -13,14 +13,15 @@ import { KIND_MOVIE, KIND_SERIES, type Airing } from './data/db/Entities'
 import type { ProfileEntity } from './data/db/UserDatabase'
 import type { LiveChannel } from './data/LiveChannels'
 import { Look } from './data/Prefs'
+import { SeriesList } from './data/SeriesList'
 import { SyncState } from './data/Sync'
 import { Watching } from './data/Watching'
 import { UpdaterAvailable, UpdaterDownloading, UpdaterInstalling, UpdaterRefused, type UpdaterState } from './system/Updater'
 import { KEnum } from './core/Kt'
-import { Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
+import { activities, Activity, useActivity, useLifecycleEventEffect } from './kit/activity'
 import { AnimatedVisibility } from './kit/anim'
 import { useBackHandler } from './kit/focus/back'
-import { Cancel, type FocusProps, type FocusRequester } from './kit/focus/engine'
+import { Cancel, focusEngine, type FocusProps, type FocusRequester } from './kit/focus/engine'
 import { Focusable, FocusGroup, useFocusRequester } from './kit/focus/react'
 import { MutableStateFlow } from './kit/flow'
 import { useConst, useFlow, useLatest, useLaunched, useProduce } from './kit/hooks'
@@ -31,7 +32,9 @@ import { Playback } from './player/Playback'
 import { Replays } from './player/Replays'
 import { alertKey, AlertToast, openNotice, ReminderCard, reminderKey, ReplayCard } from './ui/Alerts'
 import { BrowseScreen } from './ui/Browse'
+import { EpisodeCalendarScreen } from './ui/EpisodeCalendar'
 import { CardMenuHost } from './ui/CardMenu'
+import { EpisodePanelHost } from './ui/EpisodePanel'
 import { HoldPacer, NavItem, Pill, ServiceCard, Tile, useContainer } from './ui/Components'
 import { DetailScreen } from './ui/Detail'
 import { BrowseArgs, HomeScreen, Nav, serviceLogoOf } from './ui/Home'
@@ -298,7 +301,10 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   const nav = useConst(
     () =>
       new Nav(
-        (key) => setLayers((l) => l.concat([new Layer.Detail(key)])),
+        (key) => {
+          const series = SeriesList.idOf(key)
+          setLayers((l) => l.concat([series !== null ? new Layer.Browse(new BrowseArgs('', new TitleQuery(), false, null, series)) : new Layer.Detail(key)]))
+        },
         // "Continue watching" plays right away, with the title's page underneath: Back from the player lands there.
         (key) => {
           setLayers((l) => l.concat([new Layer.Detail(key, true)]))
@@ -345,7 +351,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     [closing],
   )
   useBackHandler(!covered, () => {
-    if (closing) activity.finish()
+    if (closing) activities.back(activity)
     else setClosing(true)
   })
   useBackHandler(!covered && !notices && (updating || picker || layers.length > 0 || tab !== Tab.HOME || scope != null), () => {
@@ -384,9 +390,16 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
   const [barHidden, setBarHidden] = useState(false)
   useEffect(() => setBarHidden(false), [tab])
-  // A held arrow button repeats far faster than a list can show; steps beyond a steady pace are dropped, so
-  // the list moves tile by tile, quicker than pressing yourself, instead of racing past in a blur.
-  const pacer = useConst(() => new HoldPacer())
+  // A held arrow button moves the list tile by tile at a steady pace, quicker than pressing yourself, instead
+  // of racing past in a blur. Its steps are for this screen only, not for a player that opened over it.
+  const pacer = useConst(
+    () =>
+      new HoldPacer((e) => {
+        if (activities.top instanceof MainActivity) focusEngine.handleKey(e)
+        else pacer.stop()
+      }),
+  )
+  useEffect(() => () => pacer.stop(), [pacer])
   const keys = useLatest({ picker, notices, updating })
   const rootFocus = useMemo<FocusProps>(
     () => ({
@@ -409,7 +422,10 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // The pages that have finished coming in (and are not going): everything under them is hidden.
   const [opaque, setOpaque] = useState<Layer[]>([])
   const hiddenBelow = (i: number) => opaque.some((o) => layers.indexOf(o) > i)
-  const onDeep = (deep: boolean) => setBarHidden(deep)
+  let topAt = layers.length - 1
+  while (topAt >= 0 && layers[topAt] === leaving) topAt--
+  // The same function every time: the bar going away does not draw the page under it again.
+  const onDeep = useCallback((deep: boolean) => setBarHidden(deep), [])
 
   // Kotlin builds these anew on every drawing, equal by content; here one object per scope.
   const genresArgs = useMemo(
@@ -465,27 +481,39 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
         <LayerView
           key={layerId(layer)}
           layer={layer}
-          top={i === layers.length - 1 && !picker && !notices && !updating && !covered && leaving !== layer}
+          // The page in front: on Back the one underneath is in front at once, while the closed one fades out.
+          top={i === topAt && !picker && !notices && !updating && !covered}
           leaving={leaving === layer}
           hidden={hiddenBelow(i)}
           onOpaque={(on) => setOpaque((o) => (on ? (o.indexOf(layer) < 0 ? o.concat([layer]) : o) : o.filter((x) => x !== layer)))}
         >
-          {layer.kind === 'detail' ? (
-            <DetailScreen key_={layer.key} nav={nav} atEpisode={layer.atEpisode} />
-          ) : layer.kind === 'browse' ? (
-            <BrowseLayer args={layer.args} nav={nav} />
-          ) : (
-            <ProgrammePage
-              ch={layer.ch}
-              airing={layer.airing}
-              onDone={() => close(layer)}
-              onWatch={(och) => Playback.live(och.main.id)}
-              onReplay={(och, oa) => Playback.liveReplay(och.main.id, oa.start)}
-            />
-          )}
+          {(own, back) =>
+            layer.kind === 'detail' ? (
+              <DetailScreen key_={layer.key} nav={nav} focus={own} back={back} atEpisode={layer.atEpisode} />
+            ) : layer.kind === 'browse' ? (
+              layer.args.person != null ? (
+                <PersonTitles args={layer.args} nav={nav} focus={own} back={back} />
+              ) : layer.args.series != null ? (
+                <SeriesFilms args={layer.args} nav={nav} focus={own} back={back} />
+              ) : layer.args.calendar ? (
+                <EpisodeCalendarScreen nav={nav} focus={own} back={back} />
+              ) : (
+                <BrowseScreen args={layer.args} nav={nav} focus={own} back={back} />
+              )
+            ) : (
+              <ProgrammePage
+                ch={layer.ch}
+                airing={layer.airing}
+                onDone={() => close(layer)}
+                onWatch={(och) => Playback.live(och.main.id)}
+                onReplay={(och, oa) => Playback.liveReplay(och.main.id, oa.start)}
+              />
+            )
+          }
         </LayerView>
       ))}
       <CardMenuHost nav={nav} library={c.library} />
+      <EpisodePanelHost />
       <ReminderCard />
       <AlertToast />
       <ReplayCard />
@@ -632,8 +660,34 @@ function TabPage(p: { name: string; children: ReactNode }): JSX.Element {
  * A page that opens over the tab: it fades in over the one underneath, and out again on Back. The big
  * picture sits at the same spot on both, so it seems to stay while the rest changes around it.
  */
-function LayerView(p: { layer: Layer; top: boolean; leaving: boolean; hidden: boolean; onOpaque: (on: boolean) => void; children: ReactNode }): JSX.Element {
+function LayerView(p: {
+  layer: Layer
+  top: boolean
+  leaving: boolean
+  hidden: boolean
+  onOpaque: (on: boolean) => void
+  children: (own: FocusRequester, back: FocusRequester) => ReactNode
+}): JSX.Element {
   const [shown, setShown] = useState(false)
+  const own = useFocusRequester()
+  // The tile that opened the page over this one (an actor, a film in "More like this"), set by the page.
+  const back = useFocusRequester()
+  // Back from a page opened over this one: the remote comes back here, to the tile that opened it. Left
+  // alone, it stayed on the page that went and was lost with it: no key but Back did anything any more.
+  const under = useRef(false)
+  const holds = useRef(false)
+  useLaunched(
+    async () => {
+      if (!p.top) {
+        under.current = true
+        return
+      }
+      if (!under.current) return
+      under.current = false
+      if (!holds.current && !back.requestFocus()) own.requestFocus()
+    },
+    [p.top],
+  )
   const onOpaque = useLatest(p.onOpaque)
   useLaunched(
     async (s) => {
@@ -660,17 +714,12 @@ function LayerView(p: { layer: Layer; top: boolean; leaving: boolean; hidden: bo
       className={css.fill + (p.layer.kind === 'browse' ? ' ' + css.bg : '') + (p.hidden ? ' ' + css.hidden : '')}
       style={{ opacity, transition: 'opacity ' + (p.leaving ? LAYER_FADE_OUT : LAYER_FADE_IN) + 'ms cubic-bezier(0.4, 0, 0.2, 1)' }}
       gate={p.top}
+      focus={{ onFocusChanged: (f) => (holds.current = f.hasFocus) }}
       data={{ 'data-testid': 'layer', 'data-layer': p.layer.kind }}
     >
-      {p.children}
+      {p.children(own, back)}
     </FocusGroup>
   )
-}
-
-/** A browse page over the tab, with its own focus requester. */
-function BrowseLayer(p: { args: BrowseArgs; nav: Nav }): JSX.Element {
-  const own = useFocusRequester()
-  return p.args.person != null ? <PersonTitles args={p.args} nav={p.nav} focus={own} /> : <BrowseScreen args={p.args} nav={p.nav} focus={own} />
 }
 
 function TopBar(p: {
@@ -812,7 +861,7 @@ function ScopePicker(p: { current: Service | null; onPick: (s: Service | null) =
 }
 
 /** What is in the catalog with one actor, opened from the cast on a title's page. */
-function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester }): JSX.Element | null {
+function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; back: FocusRequester }): JSX.Element | null {
   const c = useContainer()
   const [cards, setCards] = useState<Card[] | null>(null)
   useLaunched(
@@ -833,7 +882,22 @@ function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester }):
     },
     [p.args],
   )
-  return cards != null ? <BrowseScreen args={p.args} nav={p.nav} focus={p.focus} fixed={cards} /> : null
+  return cards != null ? <BrowseScreen args={p.args} nav={p.nav} focus={p.focus} fixed={cards} back={p.back} /> : null
+}
+
+/** The films of one film series, in the order they came out. */
+function SeriesFilms(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; back: FocusRequester }): JSX.Element | null {
+  const c = useContainer()
+  const [found, setFound] = useState<[string, Card[]] | null>(null)
+  useLaunched(
+    async (s) => {
+      setFound(await s.guard(c.recommender.seriesFilms(p.args.series ?? 0)))
+    },
+    [p.args],
+  )
+  const name = found?.[0]
+  const args = useMemo(() => new BrowseArgs(name ?? '', p.args.query, p.args.filters, p.args.person, p.args.series, p.args.calendar), [name]) // eslint-disable-line react-hooks/exhaustive-deps
+  return found != null ? <BrowseScreen args={args} nav={p.nav} focus={p.focus} fixed={found[1]} back={p.back} /> : null
 }
 
 function MyList(p: { nav: Nav; focus: FocusRequester }): JSX.Element | null {

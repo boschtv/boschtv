@@ -1,13 +1,18 @@
 import { t } from '../ui/Texts'
-import { Categories, CategoryInfo, ContentPrefs, Flags, Genre, ProviderProfile } from '../core/Taxonomy'
+import { Categories, CategoryInfo, ChannelGroup, ContentPrefs, Flags, Genre, ProviderProfile, Use } from '../core/Taxonomy'
+import { Cameras } from '../core/Cameras'
 import { ChannelCopies } from '../core/ChannelCopies'
+import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
+import { Country } from '../core/Country'
 import { JsonObj } from '../core/Json'
-import { Lang, Tags, Titles } from '../core/Text'
-import { maskOr, trim } from '../core/Kt'
+import { Language } from '../core/Language'
+import { Mark, Tags, Titles } from '../core/Text'
+import { maskOr } from '../core/Kt'
 import { MutableStateFlow } from '../kit/flow'
 import { distinctBy, sortedBy } from '../kit/collections'
-import { isBlank, toIntOrNull, toLongOrNull } from '../kit/strings'
+import { isBlank, toIntOrNull } from '../kit/strings'
 import { Cancelled, TimeSlicer } from '../kit/scope'
+import { Watching } from './Watching'
 import type { AppDatabase } from './db/AppDatabase'
 import {
   ChannelEntity, KIND_MOVIE, KIND_SERIES, TitleCore, fingerprint,
@@ -15,7 +20,7 @@ import {
 } from './db/Entities'
 import { AuthException, type Source, type XtreamClient } from './xtream/Xtream'
 import type { Prefs } from './Prefs'
-import { COPY, SAME } from './Catalog'
+import { COPY, MAIN, SAME } from './Catalog'
 
 /**
  * How the catalog update reads the provider's lists: names, labels, languages, genres, versions. Raise it
@@ -23,7 +28,7 @@ import { COPY, SAME } from './Catalog'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 3
+export const CATALOG_FORMAT = 6
 
 export class SyncIdle {
   readonly kind = 'idle'
@@ -55,11 +60,35 @@ export interface SyncResult {
   readonly error: unknown | null
 }
 
+/**
+ * Films that are listed twice because the provider's subtitled and dubbed copies disagree by one year ("V for
+ * Vendetta" 2005 and 2006). [marks]: per key ("m:n:v for vendetta:2005") what its copies are. Only two of
+ * one name, a year apart, the one all subtitled and the other all dubbed: that is one film in two ways, while
+ * two subtitled ones may well be a film and its remake. Gives the earlier key and the later one.
+ */
+export function yearApart(marks: ReadonlyMap<string, ReadonlySet<Mark | null>>): [string, string][] {
+  const byName = new Map<string, string[]>()
+  marks.forEach((_of, key) => {
+    if (key.indexOf('m:n:') !== 0) return
+    const name = key.slice(0, key.lastIndexOf(':'))
+    const keys = byName.get(name)
+    if (keys) keys.push(key)
+    else byName.set(name, [key])
+  })
+  const year = (key: string): number => toIntOrNull(key.slice(key.lastIndexOf(':') + 1)) ?? 0
+  const all = (key: string, mark: Mark): boolean => (marks.get(key) as ReadonlySet<Mark | null>).size === 1 && (marks.get(key) as ReadonlySet<Mark | null>).has(mark)
+  const out: [string, string][] = []
+  byName.forEach((keys) => {
+    if (keys.length !== 2) return
+    const [a, b] = sortedBy(keys, year) as [string, string]
+    if (year(a) > 0 && year(b) === year(a) + 1 && ((all(a, Mark.SUB) && all(b, Mark.DUB)) || (all(a, Mark.DUB) && all(b, Mark.SUB)))) out.push([a, b])
+  })
+  return out
+}
+
 /** A film/series while it is being merged across provider categories. */
 class Candidate {
-  /** label -> "id;ext;label" */
-  readonly alts = new Map<string, string>()
-  /** A series' other listings, with what they are; turned into [alts] once every listing has been seen. */
+  /** The title's other listings, with what they are; turned into its versions once every listing has been seen. */
   readonly copies: Listing[] = []
 
   constructor(
@@ -84,43 +113,73 @@ class Candidate {
     /** Its category or its own name says which language it is for (a "MULTI" listing says nothing). */
     public labelled: boolean = true,
     /** The language exactly: Flemish and Dutch both count as [lang] 0, but are not the same listing. */
-    public exact: Lang = Lang.HOME,
+    public exact: Language = Language.DUTCH,
+    /** The provider's own subtitles or sound on this copy, in [exact]. */
+    public mark: Mark | null = null,
+    /** The provider says it carries several languages ("MULTI"). */
+    public multi: boolean = false,
   ) {}
 
-  // Lowest wins, in this order: the viewer's language before English; a listing made for that language
+  // Lowest wins, in this order: the viewer's languages as they put them; a listing made for that language
   // before one that names none ("MULTI" carries every dub at once, is several times heavier and its
   // subtitles are a guess), whatever its quality; then undubbed before dubbed; then plain before 4K/HEVC.
   get score(): number {
     return listingScore(this.lang, this.labelled, this.dubbed, this.quality)
   }
 
-  get altLabel(): string | null {
-    return this.dubbed ? 'dub' : this.quality
-  }
-
   listing(): Listing {
-    return new Listing(this.sourceId, this.exact, this.labelled, this.quality)
+    return new Listing(
+      this.sourceId, this.exact, this.labelled, this.quality, this.mark, this.lang, this.dubbed && this.mark === null,
+      this.kind === KIND_MOVIE ? this.container : null, this.multi,
+    )
   }
 }
 
-/** Which of a title's listings is shown and played; lowest wins. [lang]: 0 home language, 1 English. */
+/** Which of a title's listings is shown and played; lowest wins. [lang]: the step in the viewer's languages. */
 export function listingScore(lang: number, labelled: boolean, dubbed: boolean, quality: string | null): number {
   return lang * 100 + (labelled ? 0 : 50) + (dubbed ? 10 : 0) + (quality !== null ? 4 : 0)
 }
 
-/** What a listing of a series is to the one that plays: [lang] is the exact language, [quality] null for plain. */
+/**
+ * One listing of a title: [language] exactly, [quality] null for plain, [mark] the provider's own subtitles
+ * or sound in that language, [dubbed] a copy that calls itself dubbed in Dutch, [lang] the step in the
+ * viewer's languages, [container] a film's file type, [multi] a copy the provider marks "MULTI".
+ */
 export class Listing {
   constructor(
     readonly id: number,
-    readonly lang: Lang,
+    readonly language: Language,
     readonly labelled: boolean,
     readonly quality: string | null,
+    readonly mark: Mark | null = null,
+    readonly lang: number = 0,
+    readonly dubbed: boolean = false,
+    readonly container: string | null = null,
+    readonly multi: boolean = false,
   ) {}
+
+  /** What it is watched in, for the version list: "en", "dub:fa" (Persian sound), "sub:fa" (Persian subtitles in the picture). */
+  get token(): string {
+    return this.mark === Mark.DUB ? `dub:${this.language.token}` : this.mark === Mark.SUB ? `sub:${this.language.token}` : this.language.token
+  }
+
+  alike(o: Listing): boolean {
+    return this.language === o.language && this.mark === o.mark
+  }
 
   /** A data class: equal when every field is. */
   equals(o: Listing): boolean {
-    return this.id === o.id && this.lang === o.lang && this.labelled === o.labelled && this.quality === o.quality
+    return (
+      this.id === o.id && this.language === o.language && this.labelled === o.labelled && this.quality === o.quality &&
+      this.mark === o.mark && this.lang === o.lang && this.dubbed === o.dubbed && this.container === o.container && this.multi === o.multi
+    )
   }
+}
+
+/** The line that says what the main listing itself is, when its place in the viewer's order does not: "fa", "sub:fa", "multi". */
+function mainLine(main: Listing): string[] {
+  const what = main.mark !== null || (main.lang > 0 && main.language !== Language.ENGLISH) ? main.token : main.multi ? 'multi' : null
+  return what !== null ? [`${main.id};;${MAIN};${what}`] : []
 }
 
 /** The qualities sharper than a plain listing, best first. */
@@ -137,49 +196,76 @@ export function seriesAlts(main: Listing, others: readonly Listing[], max: numbe
     ? []
     : distinctBy(
         sortedBy(
-          others.filter((it) => it.labelled && it.lang === main.lang && it.quality !== null && SHARPER.indexOf(it.quality) >= 0 && it.quality !== main.quality),
+          others.filter((it) => it.labelled && it.alike(main) && it.quality !== null && SHARPER.indexOf(it.quality) >= 0 && it.quality !== main.quality),
           (it) => (it.quality === 'Dolby Vision' ? 0 : 1),
         ),
         (it) => it.quality,
       ).filter((it) => it.id !== main.id)
   const rest = distinctBy(others.filter((it) => !choices.some((c) => c.equals(it)) && it.id !== main.id), (it) => it.id)
-  return choices
-    .map((it) => `${it.id};;${it.quality}`)
+  return mainLine(main)
+    .concat(choices.map((it) => `${it.id};;${it.quality}`))
     .concat(rest.slice(0, Math.max(max - choices.length, 0)).map((it) => `${it.id};;${COPY};${copyDesc(it, main)}`))
 }
 
 /**
- * A film's alts lines, with ";same" after a sharper version ("4K", "Dolby Vision") that comes from a listing
- * made for exactly the language of the one that plays: the same subtitles, so it may play first.
- * A "MULTI" listing or another language is never marked: its subtitles may not be there.
+ * A film's alts lines: the first copy in each other language the viewer follows ("en"), dubbed or with the
+ * provider's subtitles ("dub:fa", "sub:fa"), or in another quality ("4K") is a version to choose; every
+ * other file stays available in the player's version list as a [COPY] that says what it is, at most [max].
+ *
+ * A sharper version gets ";same" when it comes from a listing made for exactly the language of the one that
+ * plays: the same subtitles, so it may play first. A "MULTI" listing or another language never does.
  */
-export function filmAlts(lines: readonly string[], main: Listing, others: readonly Listing[]): string[] {
-  return lines.map((line) => {
-    const p = line.split(';')
-    const id = toLongOrNull(p[0] ?? null)
-    const l = others.find((it) => it.id === id) ?? null
-    const label = p[2]
-    if (label !== undefined && SHARPER.indexOf(label) >= 0 && p.length <= 3 && l !== null && main.labelled && l.labelled && l.lang === main.lang && l.quality === label) {
-      return [p[0], p[1] ?? '', label, SAME].join(';')
+export function filmAlts(main: Listing, others: readonly Listing[], max: number): string[] {
+  const lines = new Map<string, string>()
+  let copies = 0
+  for (const c of distinctBy(others.filter((it) => it.id !== main.id), (it) => it.id)) {
+    let label: string | null = null
+    if (c.lang > main.lang || (c.mark !== null && c.mark !== main.mark)) label = c.token
+    // Beside a copy with the provider's own sound or subtitles: the film as it was made.
+    else if (c.mark === null && main.mark !== null) label = 'original'
+    else if (c.dubbed) label = 'dub'
+    // Several languages in one file, as the provider says itself: named like that.
+    const multi = label === null && c.multi
+    const file = `${c.id};${c.container ?? ''}`
+    // A film in another language is a choice in its plain form; its other qualities are copies of it.
+    const choice = label === null ? (!multi || (c.quality !== null && SHARPER.indexOf(c.quality) >= 0) ? c.quality : null) : label === 'dub' || (c.quality === null && !c.dubbed) ? label : null
+    if (choice !== null && !lines.has(choice)) {
+      const same = SHARPER.indexOf(choice) >= 0 && main.labelled && c.labelled && c.alike(main)
+      lines.set(choice, `${file};${choice}` + (same ? `;${SAME}` : multi ? ';multi' : ''))
+    } else if (copies < max) {
+      copies++
+      lines.set(`${COPY}:${c.id}`, `${file};${COPY};` + [multi ? 'multi' : label, label !== 'dub' ? c.quality : null].filter((x) => x !== null).join(' '))
     }
-    return line
-  })
+  }
+  return mainLine(main).concat(Array.from(lines.values()))
 }
 
-/** What a copy is next to the listing that plays: its language when another ("en", "multi", "other"), its quality. */
+/** What a copy is next to the listing that plays: its language when another ("en", "dub:fa", "multi"), its quality. */
 export function copyDesc(l: Listing, main: Listing): string {
   let what: string | null
-  if (!l.labelled) what = main.labelled ? 'multi' : null
-  else if (l.lang === main.lang && main.labelled) what = null
-  else if (l.lang === Lang.EN) what = 'en'
-  else what = 'other'
-  const parts: string[] = []
-  if (what !== null) parts.push(what)
-  if (l.quality !== null) parts.push(l.quality)
-  return parts.join(' ')
+  if (l.multi) what = 'multi'
+  // The provider does not say what it is, and nor do we.
+  else if (!l.labelled) what = main.labelled ? 'other' : null
+  else if (l.alike(main) && main.labelled) what = null
+  else what = l.token
+  return [what, l.quality].filter((x) => x !== null).join(' ')
 }
 
-const ENGLISH = 'en'
+/** How much of a list of unknown length is in after [n] titles, as far as progress goes: never quite all of it. */
+export function listPart(n: number): number {
+  return n / (n + 20_000)
+}
+
+/** What a country chosen for its sport only keeps. */
+const SPORT_KINDS: ReadonlyArray<ChannelKind | null> = [ChannelKind.SPORT, ChannelKind.EVENTS]
+
+/** What the channel update came to: the channels kept, from how many of the provider's groups, and whether anything changed. */
+interface LiveResult {
+  readonly channels: number
+  readonly groups: number
+  readonly changed: boolean
+}
+
 const MAX_COPIES = 4
 
 /** Whole numbers the way `NumberFormat.getIntegerInstance()` writes them for this TV's language. */
@@ -215,9 +301,15 @@ export class SyncManager {
   /** Bumped whenever the catalog changed, so screens know to reload. */
   readonly version = new MutableStateFlow(0)
   private locked = false
+  /** Updates that wait for the running one, in order. */
+  private readonly waiting: Array<() => void> = []
   private shown = false
   // Kotlin runs the update on its own low-priority thread (`background`); there are no threads here, so every
-  // long loop gives the screen a turn with a TimeSlicer instead.
+  // long loop gives the screen a turn with a TimeSlicer instead. Those turns take time of their own, so there are
+  // fewer while the viewer waits for the update ([budget]).
+  /** The viewer is waiting for this update: they asked for it, or there is no catalog yet. */
+  private urgent = false
+  private toldAt = 0
 
   constructor(
     private readonly db: AppDatabase,
@@ -232,8 +324,12 @@ export class SyncManager {
    * low priority and is mostly a download, so starting it over later would only cost more. [shown]:
    * the viewer asked for it, so its progress shows on every screen.
    */
-  async sync(src: Source, shown: boolean = false): Promise<SyncResult> {
-    if (this.locked) return { isSuccess: true, isFailure: false, error: null }
+  async sync(src: Source, shown: boolean = false, queue: boolean = false): Promise<SyncResult> {
+    if (this.locked) {
+      // [queue]: the running update reads the choices as they were, so new ones need their own after it.
+      if (!queue) return { isSuccess: true, isFailure: false, error: null }
+      await new Promise<void>((go) => this.waiting.push(go)) // the one before hands over the lock
+    }
     this.locked = true
     try {
       this.shown = shown
@@ -255,32 +351,66 @@ export class SyncManager {
       }
       return { isSuccess: true, isFailure: false, error: null }
     } finally {
-      this.locked = false
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.locked = false
     }
   }
 
   /**
    * A provider sometimes answers with a stripped list (no posters, no TMDB ids), seen when the line was
    * busy elsewhere. Storing that would blank the artwork and duplicate titles, so the update is dropped
-   * and the catalog we have stays. Judged against the catalog already stored, not a fixed limit: a
-   * provider that always lacks many posters keeps working; only a sudden jump is refused.
+   * and the catalog we have stays. Judged by the titles that are stored already, not a fixed limit: a
+   * provider that always lacks many posters keeps working; only posters that suddenly go missing are
+   * refused. Titles that are new say nothing: a language just chosen may come with few posters.
    */
-  private async complete(items: readonly Candidate[], kind: number): Promise<void> {
-    if (items.length < 500) return
-    const before = await this.db.catalog().missingPosterPercent(kind)
-    if (before === null) return // first sync: nothing to compare with
-    let blank = 0
-    for (const it of items) if (it.poster === null || isBlank(it.poster)) blank++
-    const now = Math.floor((blank * 100) / items.length)
+  private async complete(items: readonly Candidate[], kind: number, stored: ReadonlyMap<string, number>): Promise<void> {
+    const known = items.filter((it) => stored.has(it.key))
+    if (known.length < 500) return // the first update, or too few to tell
+    const lacked = new Set(await this.db.catalog().withoutPoster(kind))
+    const percent = (blank: (it: Candidate) => boolean): number => Math.floor((known.filter(blank).length * 100) / known.length)
+    const before = percent((it) => lacked.has(it.key))
+    const now = percent((it) => it.poster === null || isBlank(it.poster))
     if (now > before + 25) throw new Error(t('incomplete_list'))
+  }
+
+  /**
+   * The provider gave no titles of this [kind] at all, or no categories to put them in. Providers do that when a
+   * line is busy, so what is stored counts as [seen] and stays; the rest of the update goes on.
+   */
+  private keepStored(kind: number, stored: ReadonlyMap<string, number>, seen: Set<string>): Candidate[] {
+    const prefix = kind === KIND_MOVIE ? 'm:' : 's:'
+    stored.forEach((_h, key) => {
+      if (key.indexOf(prefix) === 0) seen.add(key)
+    })
+    return []
   }
 
   private step(p: number, msg: string): void {
     this.state.value = new SyncState.Running(p, msg, this.shown)
   }
 
+  /** Milliseconds of work between two turns of the screen; never at the cost of what plays. */
+  private readonly budget = (): number => (this.urgent && !Watching.active ? 40 : 12)
+
+  /** How far a step is that runs [from] one point [to] another, a few times a second. */
+  private within(from: number, to: number, part: number, msg: () => string): void {
+    const now = Date.now()
+    if (now - this.toldAt < 300) return
+    this.toldAt = now
+    this.step(from + (to - from) * part, msg())
+  }
+
+  /** "Fetching movies… 24,000": how many a list has is only known at its end, so it slows down towards the next step. */
+  private fetched(from: number, to: number, msg: 'step_movies' | 'step_series' | 'step_channels'): (n: number) => void {
+    return (n) => {
+      if (n % 100 === 0) this.within(from, to, listPart(n), () => `${t(msg)} ${formatInt(n)}`)
+    }
+  }
+
   /** @return whether anything in the catalog changed. */
   private async run(src: Source): Promise<boolean> {
+    this.urgent = this.shown || (await this.db.catalog().titleCount()) === 0
     this.step(0.02, t('step_connect'))
     const account = await this.client.account(src)
     await this.prefs.saveAccount(account)
@@ -288,7 +418,7 @@ export class SyncManager {
     const content = await this.prefs.contentNow()
     const gen = Date.now()
     await this.prefs.markSyncStarted()
-    const slice = new TimeSlicer()
+    const slice = new TimeSlicer(this.budget)
     // What is stored now, by fingerprint: unchanged titles are not written again.
     const stored = new Map<string, number>()
     const hashes = await this.db.catalog().hashes()
@@ -312,28 +442,31 @@ export class SyncManager {
     const seriesCats = await this.client.categories(src, 'get_series_categories')
     const liveCats = await this.client.categories(src, 'get_live_categories')
     // How does this provider write its catalog? Decided once, before anything is classified.
-    const profile = ProviderProfile.of(vodCats.concat(seriesCats, liveCats).map((it) => it.name))
-    const liveInfo = new Map<string, CategoryInfo>()
-    liveCats.forEach((c) => liveInfo.set(c.id, Categories.classify(c.name, true, content, profile)))
+    const profile = ProviderProfile.of(vodCats.concat(seriesCats).map((it) => it.name), liveCats.map((it) => it.name))
+    const liveInfo = new Map<string, ChannelGroup>()
+    liveCats.forEach((c) => liveInfo.set(c.id, Categories.live(c.name)))
     const vodInfo = new Map<string, CategoryInfo>()
-    vodCats.forEach((c) => vodInfo.set(c.id, Categories.classify(c.name, false, content, profile)))
+    vodCats.forEach((c) => vodInfo.set(c.id, Categories.classify(c.name, content, profile)))
     const seriesInfo = new Map<string, CategoryInfo>()
-    seriesCats.forEach((c) => seriesInfo.set(c.id, Categories.classify(c.name, false, content, profile)))
+    seriesCats.forEach((c) => seriesInfo.set(c.id, Categories.classify(c.name, content, profile)))
 
+    // What there is to choose from in Settings, the provider's own languages first.
+    const languages = new Map<Language, number>()
     this.step(0.12, t('step_movies'))
-    const movies = await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, known)
-    await this.complete(movies, KIND_MOVIE)
+    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages, this.fetched(0.12, 0.5, 'step_movies'))) ?? this.keepStored(KIND_MOVIE, stored, seen)
+    await this.complete(movies, KIND_MOVIE, stored)
     this.step(0.5, t('step_save_movies'))
-    changed += await this.store(movies, gen, stored, seen)
+    changed += await this.store(movies, gen, stored, seen, (part) => this.within(0.5, 0.55, part, () => t('step_save_movies')))
 
     this.step(0.55, t('step_series'))
-    const series = await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, known)
-    await this.complete(series, KIND_SERIES)
+    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages, this.fetched(0.55, 0.82, 'step_series'))) ?? this.keepStored(KIND_SERIES, stored, seen)
+    if (languages.size > 0) await this.prefs.saveLanguageCounts(languages)
+    await this.complete(series, KIND_SERIES, stored)
     this.step(0.82, t('step_save_series'))
-    changed += await this.store(series, gen, stored, seen)
+    changed += await this.store(series, gen, stored, seen, (part) => this.within(0.82, 0.86, part, () => t('step_save_series')))
 
     this.step(0.86, t('step_channels'))
-    const [channelCount, channelsChanged] = await this.syncChannels(src, liveCats.map((it) => it.id), liveInfo, gen, content)
+    const live = await this.syncChannels(src, liveCats.map((it) => it.id), liveInfo, gen, content, profile, this.fetched(0.86, 0.97, 'step_channels'))
 
     this.step(0.97, t('step_finish'))
     // Gone from the provider: no longer shown. Only now, with both lists completely in.
@@ -356,66 +489,73 @@ export class SyncManager {
       if (slice.due()) await slice.rest()
     }
     await this.db.catalog().refreshGenres()
-    if (channelsChanged) await this.db.channels().pruneChannels(gen)
+    if (live.changed) await this.db.channels().pruneChannels(gen)
     await this.db.channels().pruneProgrammes(Date.now() - 6 * 3600_000, Date.now() - 8 * 86_400_000)
     await this.prefs.markSynced(CATALOG_FORMAT)
     await this.prefs.saveSyncReport(
-      this.report(profile, Array.from(vodInfo.values()).concat(Array.from(seriesInfo.values())), Array.from(liveInfo.values()), movies.concat(series), channelCount),
+      this.report(profile, Array.from(vodInfo.values()).concat(Array.from(seriesInfo.values())), live, liveInfo.size, movies.concat(series)),
     )
-    return changed > 0 || gone.length > 0 || channelsChanged
+    return changed > 0 || gone.length > 0 || live.changed
   }
 
   /** "1,204 of 1,402 categories used · 92% with a genre · …" for Settings. */
-  private report(profile: ProviderProfile, vod: readonly CategoryInfo[], live: readonly CategoryInfo[], titles: readonly Candidate[], channels: number): string {
-    const all = vod.concat(live)
-    const used = all.filter((it) => it.lang !== null).length
+  private report(profile: ProviderProfile, vod: readonly CategoryInfo[], live: LiveResult, groups: number, titles: readonly Candidate[]): string {
+    const used = vod.filter((it) => it.lang !== null).length + live.groups
     let withGenreCount = 0
     for (const it of titles) if (it.genres !== 0) withGenreCount++
     const withGenre = titles.length === 0 ? 0 : Math.floor((withGenreCount * 100) / titles.length)
     const services = vod.filter((it) => it.lang !== null && it.services !== 0).length
     const out: string[] = []
-    out.push(t('report_categories', formatInt(used), formatInt(all.length)))
+    out.push(t('report_categories', formatInt(used), formatInt(vod.length + groups)))
     out.push(t(profile.labelsLanguages ? 'report_langs' : 'report_no_langs'))
     out.push(t('report_titles', formatInt(titles.length), withGenre))
-    out.push(t('report_channels', formatInt(channels)))
+    out.push(t('report_channels', formatInt(live.channels)))
     if (services === 0) out.push(t('report_no_services'))
     return out.join(' · ')
   }
 
+  /**
+   * The provider's titles of one kind that the viewer wants to see; null when it gave none at all. [languages]
+   * counts all of them by language, also those the viewer does not follow.
+   */
   private async collect(
-    src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, known: ReadonlyMap<string, string>,
-  ): Promise<Candidate[]> {
+    src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: ReadonlyMap<string, string>,
+    languages: Map<Language, number>, onItem: (n: number) => void,
+  ): Promise<Candidate[] | null> {
     const out = new Map<string, Candidate>()
     const topCounters = new Map<string, number>()
     const prefix = kind === KIND_MOVIE ? 'm' : 's'
     // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
     const catQuality = new Map<string, string | null>()
-    await this.client.forEach(src, action, (o) => {
+    let read = 0
+    const given = await this.client.forEach(src, action, [], (o) => {
+      onItem(++read)
       const catId = o.str('category_id')
       if (catId === null) return
       const cat = cats.get(catId)
       if (!cat) return
-      let catLang = cat.lang
-      if (catLang === null) return
-      const tag = Tags.of(o.str('name') ?? '')
-      // "MULTI Landman" names no language of its own, even inside a Dutch category.
-      let labelled = cat.labelled && tag !== Tags.MULTI
-      // The category says nothing about language: the title's own label decides ("NL: Dune", "DE Dune").
-      if (!cat.labelled) {
-        const l = Tags.language(tag)
-        if (l !== null) {
-          const rel = content.relate(l)
-          if (!content.wants(rel, false)) return
-          catLang = rel
-          labelled = true
-        }
-      }
+      const raw = o.str('name')
+      if (raw === null) return
+      const tag = Tags.of(raw)
+      const said = Tags.language(tag)
+      // "Hercai ˢᵘᵇ" among the Turkish series: watched in Persian. Only where the group carries no label itself.
+      const mark = cat.open && profile.base !== null ? Mark.of(raw) : null
       if (o.bool('is_adult')) return
+      const spoken = mark !== null ? profile.base : said ?? cat.spoken
+      if (spoken !== null && spoken.selectable) languages.set(spoken, (languages.get(spoken) ?? 0) + 1)
+      let use: Use | null
+      if (mark !== null && cat.mark === null) use = Categories.use(said ?? cat.language, mark, content, profile)
+      else if (cat.lang === null) use = null
+      // The category says nothing about language: the title's own label decides ("NL: Dune", "DE Dune").
+      else if (!cat.labelled && said !== null) use = Categories.use(said, null, content, profile)
+      else use = new Use(cat.lang, cat.language, cat.mark)
+      if (use === null) return
+      // "MULTI Landman" names no language of its own, even inside a Dutch category.
+      const labelled = use.language !== null && tag !== Tags.MULTI
+      const multi = tag === Tags.MULTI || (tag === null && cat.multi)
       const id = kind === KIND_MOVIE ? o.long('stream_id') : o.long('series_id')
       if (id === null) return
-      const rawName = o.str('name')
-      if (rawName === null) return
-      const clean = Titles.clean(rawName)
+      const clean = Titles.clean(raw, cat.ranked)
       const releasedText = o.str('releaseDate') ?? o.str('release_date') ?? o.str('year')
       const released = releasedText === null ? null : toIntOrNull(releasedText.slice(0, 4))
       const year = clean.year ?? released
@@ -437,7 +577,7 @@ export class SyncManager {
       if ((cat.flags & Flags.TOP) !== 0) {
         const n = (topCounters.get(catId) ?? 0) + 1
         topCounters.set(catId, n)
-        topRank = n + (catLang === Lang.EN ? 1000 : 0)
+        topRank = n + 1000 * use.lang
       }
       let quality = clean.quality
       if (quality === null) {
@@ -452,56 +592,35 @@ export class SyncManager {
         o.str('container_extension'),
         o.long('added') ?? o.long('last_modified') ?? 0,
         rating0 >= 0.1 && rating0 <= 9.4 ? rating0 : 0, // 9.5+ on this kind of line is a placeholder, not a score
-        catLang === Lang.EN ? 1 : 0,
+        use.lang,
         maskOr(cat.genres, Genre.mask(o.str('genre'))),
         cat.services, cat.flags & ~Flags.TOP, topRank,
-        clean.dubbed && kind === KIND_MOVIE,
+        (clean.dubbed && kind === KIND_MOVIE) || use.mark === Mark.DUB,
         quality,
         plot === null ? null : plot.slice(0, 700), o.firstString('backdrop_path'),
-        labelled, catLang,
+        labelled, use.language !== null && !content.own(use.language) ? use.language : content.home, use.mark, multi,
       )
       const existing = out.get(key)
       if (!existing) out.set(key, cand)
       else this.merge(existing, cand)
-    })
-    return Array.from(out.values())
+    }, undefined, new TimeSlicer(this.budget))
+    if (kind === KIND_MOVIE && profile.base !== null) {
+      const marks = new Map<string, Set<Mark | null>>()
+      out.forEach((c, key) => marks.set(key, new Set([c.mark, ...c.copies.map((it) => it.mark)])))
+      for (const [first, second] of yearApart(marks)) {
+        this.merge(out.get(first) as Candidate, out.get(second) as Candidate)
+        out.delete(second)
+      }
+    }
+    return given > 0 && cats.size > 0 ? Array.from(out.values()) : null
   }
 
   /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
   private merge(a: Candidate, b: Candidate): void {
-    const primaryLang = Math.min(a.lang, b.lang)
+    // Every other listing stays: a film's as versions to choose, a series' as files to fall back on when an
+    // episode of the preferred one arrives too slowly. Which is which is settled in [store].
     const alt = (c: Candidate): void => {
-      // A film's other listings too, so a sharper one can be marked as the same language ([filmAlts]).
-      if (c.kind === KIND_MOVIE && a.copies.length < 3 * MAX_COPIES) a.copies.push(c.listing())
-      if (c.kind !== KIND_MOVIE) {
-        // Another listing of the same series has its own files, often on another server: the player
-        // falls back on those when an episode of the preferred listing arrives too slowly, and a
-        // sharper one in the same language can be chosen. Which is which is settled in [store].
-        if (a.copies.length < 3 * MAX_COPIES) a.copies.push(c.listing()) // a snapshot: [a] itself is overwritten below
-        return
-      }
-      // Every other file of the film stays available in the player's version list, as a [COPY] that says
-      // what it is (another language, a quality, or the same film on another server).
-      const copy = (desc: string): void => {
-        let copies = 0
-        a.alts.forEach((_v, k) => {
-          if (k.indexOf(COPY) === 0) copies++
-        })
-        const k = `${COPY}:${c.sourceId}`
-        if (copies < MAX_COPIES && !a.alts.has(k)) a.alts.set(k, `${c.sourceId};${c.container ?? ''};${COPY};${desc}`)
-      }
-      if (c.lang > primaryLang) {
-        // The provider's Dutch copy can be dubbed with no other audio track (children's films),
-        // so the English copy stays available as a version; its other copies are in the list.
-        const label0 = c.altLabel
-        const en = ENGLISH + ' ' + (label0 !== null && label0 !== 'dub' ? label0 : '')
-        if (!c.dubbed && c.quality === null && !a.alts.has(ENGLISH)) a.alts.set(ENGLISH, `${c.sourceId};${c.container ?? ''};${ENGLISH}`)
-        else copy(trim(en))
-        return
-      }
-      const label = c.altLabel
-      if (label !== null && !a.alts.has(label)) a.alts.set(label, `${c.sourceId};${c.container ?? ''};${label}`)
-      else copy(label ?? '')
+      if (a.copies.length < 3 * MAX_COPIES) a.copies.push(c.listing()) // a snapshot: [a] itself is overwritten below
     }
     if (b.score < a.score) {
       alt(a)
@@ -513,6 +632,8 @@ export class SyncManager {
       a.quality = b.quality
       a.labelled = b.labelled
       a.exact = b.exact
+      a.mark = b.mark
+      a.multi = b.multi
       a.poster = b.poster ?? a.poster
     } else {
       alt(b)
@@ -529,21 +650,24 @@ export class SyncManager {
   }
 
   /**
-   * Writes the titles that are new or changed since [stored] and adds every key to [seen].
+   * Writes the titles that are new or changed since [stored] and adds every key to [seen]. [onPart]: how much
+   * of it is done, 0 to 1.
    * @return how many were written.
    */
-  private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>): Promise<number> {
+  private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>, onPart: (part: number) => void): Promise<number> {
     let written = 0
     let chunk: TitleCore[] = []
-    const slice = new TimeSlicer()
+    const slice = new TimeSlicer(this.budget)
     const write = async (): Promise<void> => {
       const part = chunk
       chunk = []
       written += part.length
       // A title that now points at another entry of the provider (another language version, a
       // re-upload): its stored episode list belongs to the old entry and must not be used again.
-      const moved = await this.db.catalog().movedTitles(part.map((it) => it.key), part.map((it) => `${it.key}|${it.sourceId}`))
-      await this.db.catalog().upsertTitles(await this.keepProviderArt(part))
+      // A first catalog has nothing older to compare with.
+      const first = stored.size === 0
+      const moved = first ? [] : await this.db.catalog().movedTitles(part.map((it) => it.key), part.map((it) => `${it.key}|${it.sourceId}`))
+      await this.db.catalog().upsertTitles(first ? part : await this.keepProviderArt(part))
       if (moved.length > 0) {
         await this.db.catalog().deleteEpisodesOf(moved)
         await this.db.catalog().expireDetail(moved)
@@ -553,7 +677,7 @@ export class SyncManager {
       if (i % 256 === 0 && slice.due()) await slice.rest()
       const c = items[i] as Candidate
       const lines =
-        c.kind === KIND_MOVIE ? filmAlts(Array.from(c.alts.values()), c.listing(), c.copies) : seriesAlts(c.listing(), c.copies, MAX_COPIES)
+        c.kind === KIND_MOVIE ? filmAlts(c.listing(), c.copies, MAX_COPIES) : seriesAlts(c.listing(), c.copies, MAX_COPIES)
       const core0 = TitleCore({
         key: c.key, kind: c.kind, sourceId: c.sourceId, name: c.name, search: Titles.fold(c.name),
         year: c.year, poster: c.poster, container: c.container, addedTs: c.addedTs, rating: c.rating,
@@ -566,7 +690,10 @@ export class SyncManager {
       seen.add(core.key)
       if (stored.get(core.key) === core.coreHash) continue
       chunk.push(core)
-      if (chunk.length === 400) await write()
+      if (chunk.length === 400) {
+        await write()
+        onPart((i + 1) / items.length)
+      }
     }
     if (chunk.length > 0) await write()
     return written
@@ -620,59 +747,65 @@ export class SyncManager {
     }
   }
 
-  /** @return the number of channels kept, and whether anything about them changed. */
   private async syncChannels(
-    src: Source, order: readonly string[], cats: ReadonlyMap<string, CategoryInfo>, gen: number, content: ContentPrefs,
-  ): Promise<[number, boolean]> {
-    const byGroup = new Map<string, JsonObj[]>()
-    await this.client.forEach(src, 'get_live_streams', (o) => {
+    src: Source, order: readonly string[], cats: ReadonlyMap<string, ChannelGroup>, gen: number, content: ContentPrefs, profile: ProviderProfile,
+    onItem: (n: number) => void,
+  ): Promise<LiveResult> {
+    // By country, as the viewer ordered them, and by the provider's group.
+    const byGroup = new Map<Country, Map<string, JsonObj[]>>()
+    const counts = new Map<Country, number>()
+    let read = 0
+    const given = await this.client.forEach(src, 'get_live_streams', [], (o) => {
+      onItem(++read)
       const catId = o.str('category_id')
       if (catId === null) return
-      const info = cats.get(catId)
-      if (!info) return
-      if (info.lang === null) return
-      if (Titles.isDivider(o.str('name') ?? '')) return
-      // Unlabelled group: the channel's own label decides ("DE: ZDF" goes, "NL: NPO 1" stays).
-      if (!info.labelled) {
-        const l = Tags.language(Tags.of(o.str('name') ?? ''))
-        if (l !== null && !content.wants(content.relate(l), true)) return
-      }
-      const list = byGroup.get(catId)
+      const group = cats.get(catId)
+      if (!group) return
+      const raw = o.str('name') ?? ''
+      if (group.adult || group.radio || Titles.isDivider(raw)) return
+      const country = Categories.countryOf(group, raw, content, profile)
+      counts.set(country, (counts.get(country) ?? 0) + 1)
+      const wanted = content.tvOf(country)
+      if (wanted === null) return
+      if (wanted.sportOnly && SPORT_KINDS.indexOf(ChannelKinds.of(Cameras.channelName(raw), [group.label], [])) < 0) return
+      let groupsOf = byGroup.get(country)
+      if (!groupsOf) byGroup.set(country, (groupsOf = new Map()))
+      const list = groupsOf.get(catId)
       if (list) list.push(o)
-      else byGroup.set(catId, [o])
-    })
-    // Home-language groups first, then the regional ones (Flemish), then English; provider order inside each.
-    const groupIds = sortedBy(
-      order.filter((it) => byGroup.has(it)),
-      (it) => {
-        const l = cats.get(it)?.lang
-        return l === Lang.HOME ? 0 : l === Lang.REGIONAL ? 1 : 2
-      },
-    )
+      else groupsOf.set(catId, [o])
+    }, undefined, new TimeSlicer(this.budget))
+    // No channels at all, or no groups: as with the titles (keepStored), the stored ones stay.
+    if (given === 0 || cats.size === 0) {
+      const kept = (await this.db.channels().all()).length
+      if (kept > 0) return { channels: kept, groups: (await this.db.channels().groups()).length, changed: false }
+    }
+    // What there is to choose from in Settings, the provider's own countries first.
+    if (given > 0) await this.prefs.saveCountryCounts(counts)
     const channels: ChannelEntity[] = []
     const groups: ChannelGroupEntity[] = []
+    const named = new Set<string>()
     let sort = 0
-    const slice = new TimeSlicer()
-    for (let gi = 0; gi < groupIds.length; gi++) {
-      const gid = groupIds[gi] as string
-      const info = cats.get(gid) as CategoryInfo
-      const prefix =
-        info.lang === Lang.REGIONAL ? trimEndText(t('group_regional')) + ' ' : info.lang === Lang.EN ? trimEndText(t('group_english')) + ' ' : ''
-      groups.push({ id: gid, name: prefix + info.label, sort: gi })
-      const list = byGroup.get(gid) as JsonObj[]
+    const slice = new TimeSlicer(this.budget)
+    for (const { country } of content.tv) for (const gid of order) {
+      const list = byGroup.get(country)?.get(gid)
+      if (!list) continue
+      if (!named.has(gid)) {
+        named.add(gid)
+        groups.push({ id: gid, name: (cats.get(gid) as ChannelGroup).label, sort: groups.length })
+      }
       for (let i = 0; i < list.length; i++) {
         if (i % 256 === 0 && slice.due()) await slice.rest()
         const o = list[i] as JsonObj
         const id = o.long('stream_id')
         if (id === null) continue
-        const name = Titles.channel(o.str('name') ?? '')
+        const name = Cameras.channelName(o.str('name') ?? '')
         const archive = o.bool('tv_archive')
         const days = o.long('tv_archive_duration')
         channels.push(
           ChannelEntity({
             id, name, search: Titles.fold(name), logo: o.str('stream_icon'), groupId: gid,
             epgId: o.str('epg_channel_id'), num: i + 1, sort: sort++, archive, gen,
-            family: ChannelCopies.family(info.lang?.ordinal ?? 0, name),
+            family: ChannelCopies.family(content.prefix(country), name),
             archiveDays: archive ? Math.min(Math.max(days === null ? 0 : (days | 0), 0), 30) : 0,
           }),
         )
@@ -688,17 +821,13 @@ export class SyncManager {
     const same =
       sameRows(await this.db.channels().groups(), groups) &&
       sameRows((await this.db.channels().all()).map((it) => ({ ...it, gen: 0 })), channels.map((it) => ({ ...it, gen: 0 })))
-    if (same) return [channels.length, false]
+    if (same) return { channels: channels.length, groups: groups.length, changed: false }
     // (Kotlin: one transaction.)
     await this.db.channels().clearGroups()
     await this.db.channels().insertGroups(groups)
     for (let i = 0; i < channels.length; i += 500) await this.db.channels().insertChannels(channels.slice(i, i + 500))
-    return [channels.length, true]
+    return { channels: channels.length, groups: groups.length, changed: true }
   }
-}
-
-function trimEndText(s: string): string {
-  return s.replace(/\s+$/, '')
 }
 
 // SyncWorker (the WorkManager job that updates the catalog while the app is closed) is not ported: a web app

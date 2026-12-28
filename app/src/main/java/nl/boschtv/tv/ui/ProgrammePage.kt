@@ -72,7 +72,7 @@ fun ProgrammePage(
     val art2 by produceState(art ?: c.liveArt.of(a), a.title) {
         // Another programme chosen on this page: its own picture, not the one before.
         if (a.title != airing.title) value = c.liveArt.of(a)
-        if (value == null && nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)) { c.liveArt.fetch(listOf(a)); value = c.liveArt.of(a) }
+        if (value == null && (nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM) || nl.boschtv.tv.data.sport.FightNight.isOne(a))) { c.liveArt.fetch(listOf(a)); value = c.liveArt.of(a) }
     }
     val version by c.liveLibrary.version.collectAsState()
     val saved by produceState(emptyList<nl.boschtv.tv.data.db.LiveSavedEntity>(), version) { value = c.liveLibrary.savedNow() }
@@ -113,11 +113,13 @@ fun ProgrammePage(
 
     // Every time it is on: another channel, another day. A film on just this once: other films instead.
     val again = airings.filter { it.start != a.start || it.family != a.family }
-    val others = again.ifEmpty { moreFilms }
+    val others = again.ifEmpty { moreFilms }.distinctBy { it.family + it.start }
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {
-            picture?.let { GuideImage(it, wide = true, width = 1280, modifier = Modifier.fillMaxSize()) }
+            // A match, race or tournament has its own picture, as on the Live TV page.
+            val event = match
+            if (event != null) SportWide(event) else picture?.let { GuideImage(it, wide = true, width = 1280, modifier = Modifier.fillMaxSize()) }
         }
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f).pictureFades(0.66f, 0.665f,
             arrayOf(0f to Ink.Bg, 0.34f to Ink.Bg, 0.62f to Ink.Bg.copy(alpha = 0.35f), 1f to Color.Transparent),

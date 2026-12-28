@@ -4,6 +4,7 @@ import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +35,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +62,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 
@@ -71,6 +77,8 @@ fun floorHalfHour(ms: Long) = ms - Math.floorMod(ms, HALF_HOUR)
  * the selection is a channel row plus a moment in time, and the blocks are drawn from that. Moving
  * up and down keeps the moment, so you land on whatever is on at the same time on the next channel.
  * Left goes back into the archive (two days), right up to four days ahead; the media skip keys jump a day.
+ * Most remotes have no such keys: holding OK, or Down on the last channel, goes to the strip of days ([onDays]),
+ * and Down from there to the lists of channels ([onLists]).
  */
 class TimelineUi {
     var row by mutableIntStateOf(0)
@@ -79,6 +87,15 @@ class TimelineUi {
     var earliest = 0L
     var latest = 0L
     var note by mutableStateOf<String?>(null)
+    /** The remote is on the strip of days: Left and Right go a day back or on, OK, Up and Back to the channels again. */
+    var onDays by mutableStateOf(false)
+    /** On the strips: the remote is on the lists of channels, the line under the days. */
+    var onLists by mutableStateOf(false)
+    /** The lists to choose from (id and name), the one lit, and the [channels] in the grid, which are those of [listShown]. */
+    var lists by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    var list by mutableStateOf("")
+    var listShown = ""
+    var channels by mutableStateOf<List<LiveChannel>>(emptyList())
     /** Each channel's guide, by family, from [earliest] on. */
     val programmes = mutableStateMapOf<String, List<ProgrammeEntity>>()
 
@@ -89,8 +106,25 @@ class TimelineUi {
         earliest = floorHalfHour(now - 2 * 86_400_000L)    // what channels with catch-up still have
         latest = now + 4 * 86_400_000L
         note = null
+        leaveStrips()
         programmes.clear()
     }
+
+    /** The [channels] of the list [id], at the one that is [playing] when it is in there. */
+    fun show(id: String, channels: List<LiveChannel>, playing: String?) {
+        note = null
+        list = id; listShown = id
+        this.channels = channels
+        row = channels.indexOfFirst { it.family == playing }.coerceAtLeast(0)
+    }
+
+    /** The list [step] further on the strip, or null at its ends. */
+    fun nextList(step: Int): String? = lists.getOrNull(lists.indexOfFirst { it.first == list } + step)?.first?.takeIf { it != list }
+
+    /** Down from the days: only when there is something to choose. */
+    fun toLists() { if (lists.size > 1) { onDays = true; onLists = true } }
+
+    fun leaveStrips() { onDays = false; onLists = false }
 
     fun selected(channels: List<LiveChannel>): ProgrammeEntity? {
         val ch = channels.getOrNull(row) ?: return null
@@ -127,9 +161,29 @@ class TimelineUi {
         follow()
     }
 
+    /** How many days from today the moment in view is: -1 is yesterday. */
+    fun dayShown(now: Long = System.currentTimeMillis()): Int = ChronoUnit.DAYS.between(dateOf(now), dateOf(cursor)).toInt()
+
+    /** To the day [d] days from today, at the same time of day; today is now. No further than the strip goes. */
+    fun pickDay(d: Int, now: Long = System.currentTimeMillis()) {
+        note = null
+        val to = d.coerceIn(DAYS)
+        cursor = if (to == 0) now else dateOf(now).plusDays(to.toLong()).atTime(Instant.ofEpochMilli(cursor).atZone(zone).toLocalTime())
+            .atZone(zone).toInstant().toEpochMilli().coerceIn(earliest, latest)
+        windowStart = floorHalfHour(cursor - 15 * 60_000L).coerceAtLeast(earliest)
+        follow()
+    }
+
     private fun follow() {
         while (cursor >= windowStart + SPAN - HALF_HOUR) windowStart += HALF_HOUR
         while (cursor < windowStart && windowStart > earliest) windowStart -= HALF_HOUR
+    }
+
+    companion object {
+        /** The days on the strip, from today. */
+        val DAYS = -2..4
+
+        private fun dateOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
     }
 }
 
@@ -200,15 +254,18 @@ fun genreColor(genres: Long): Color? = when {
 fun Timeline(
     t: TimelineUi,
     channels: List<LiveChannel>,
-    listName: String,
     playing: String?,
+    onList: (String) -> Unit,
     load: suspend (LiveChannel) -> List<ProgrammeEntity>,
 ) {
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(20_000); value = System.currentTimeMillis() } }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (t.row - 2).coerceAtLeast(0))
-    LaunchedEffect(t.row) {
+    var shown by remember { mutableStateOf(channels) }
+    LaunchedEffect(t.row, channels) {
         val target = (t.row - 2).coerceAtLeast(0)
-        if (abs(listState.firstVisibleItemIndex - target) > 6) listState.scrollToItem(target) else listState.animateScrollToItem(target)
+        val other = shown !== channels
+        shown = channels
+        if (other || abs(listState.firstVisibleItemIndex - target) > 6) listState.scrollToItem(target) else listState.animateScrollToItem(target)
     }
     val ch = channels.getOrNull(t.row)
     val sel = t.selected(channels)
@@ -246,7 +303,8 @@ fun Timeline(
                         sel.stop <= now -> stringResource(R.string.already_aired)
                         else -> stringResource(R.string.ok_options)
                     }
-                    Text(action, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    // On the strips OK goes back to the channels, as the line beside them says.
+                    if (!t.onDays || t.note != null) Text(action, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = if (t.note != null) Ink.AccentSoft else Ink.Text, modifier = Modifier.padding(top = 4.dp))
                 }
                 sel?.image?.let {
@@ -269,7 +327,8 @@ fun Timeline(
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().height(34.dp)) {
                     Column(Modifier.width(chW - 16.dp).align(Alignment.CenterStart)) {
-                        Text(listName, style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t.lists.firstOrNull { it.first == t.list }?.second.orEmpty(), style = MaterialTheme.typography.titleSmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.pointerInput(Unit) { detectTapGestures { t.toLists() } })
                     }
                     for (i in 0..4) {
                         val ms = t.windowStart + i * HALF_HOUR
@@ -295,32 +354,58 @@ fun Timeline(
             }
         }
         // On a line of its own under the grid: over it, it hid the bottom row.
-        Box(Modifier.fillMaxWidth().background(Ink.Bg).padding(start = 40.dp, top = 2.dp, bottom = 12.dp)) { DayStrip(t, now) }
+        Column(Modifier.fillMaxWidth().background(Ink.Bg).padding(start = 40.dp, top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            DayStrip(t, now)
+            if (t.onDays && t.lists.size > 1) ListStrip(t, onList)
+        }
     }
 }
 
-/** Yesterday, today and the days ahead, the one in view lit: the skip keys go from one to the next. */
+/**
+ * Yesterday, today and the days ahead, the one in view lit, and beside it how to get here and away again: a
+ * remote has no key for it. White is where the remote is, so the day is only white while it is on the strip.
+ */
 @Composable
 private fun DayStrip(t: TimelineUi, now: Long, modifier: Modifier = Modifier) {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val shown = Instant.ofEpochMilli(t.cursor).atZone(zone).toLocalDate()
-    Row(modifier.clip(RoundedCornerShape(50)).background(Ink.Surface.copy(alpha = 0.95f)).padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("⏮", style = MaterialTheme.typography.labelLarge, color = Ink.Muted, modifier = Modifier.padding(horizontal = 8.dp))
-        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-        for (d in -2..4) {
-            val day = today.plusDays(d.toLong())
-            val on = day == shown
-            val name = when (d) {
-                0 -> stringResource(R.string.today)
-                1 -> stringResource(R.string.tomorrow).trim()
-                -1 -> stringResource(R.string.yesterday).trim()
-                else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar(Char::uppercase) + " " + day.dayOfMonth
+    val shown = t.dayShown(now)
+    val here = t.onDays && !t.onLists
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(50)).background(if (here) Ink.SurfaceHi else Ink.Surface.copy(alpha = 0.95f)).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            for (d in TimelineUi.DAYS) {
+                val day = today.plusDays(d.toLong())
+                val on = d == shown
+                val name = when (d) {
+                    0 -> stringResource(R.string.today)
+                    1 -> stringResource(R.string.tomorrow).trim()
+                    -1 -> stringResource(R.string.yesterday).trim()
+                    else -> day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar(Char::uppercase) + " " + day.dayOfMonth
+                }
+                Text(name, style = MaterialTheme.typography.labelLarge, color = when { on && here -> Ink.Bg; on -> Ink.Text; else -> Ink.Soft }, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(when { on && here -> Ink.Text; on -> Ink.Line; else -> Color.Transparent })
+                        .pointerInput(d) { detectTapGestures { t.pickDay(d) } }.padding(horizontal = 12.dp, vertical = 4.dp))
             }
-            Text(name, style = MaterialTheme.typography.labelLarge, color = if (on) Ink.Bg else Ink.Soft, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Ink.Text else Color.Transparent).padding(horizontal = 12.dp, vertical = 4.dp))
         }
-        Text("⏭", style = MaterialTheme.typography.labelLarge, color = Ink.Muted, modifier = Modifier.padding(horizontal = 8.dp))
+        Text(stringResource(if (t.onLists) R.string.guide_lists_keys else if (t.onDays) R.string.guide_days_keys else R.string.guide_days_hint), style = MaterialTheme.typography.labelLarge, color = Ink.Muted, maxLines = 1)
+    }
+}
+
+/** The lists of channels (your favorites, countries, kinds), so that you don't go through all of them to find one. Lit and white as in [DayStrip]. */
+@Composable
+private fun ListStrip(t: TimelineUi, onList: (String) -> Unit) {
+    val at = t.lists.indexOfFirst { it.first == t.list }.coerceAtLeast(0)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (at - 2).coerceAtLeast(0))
+    LaunchedEffect(at) { state.animateScrollToItem((at - 2).coerceAtLeast(0)) }
+    LazyRow(state = state, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.padding(end = 28.dp).clip(RoundedCornerShape(50)).background(if (t.onLists) Ink.SurfaceHi else Ink.Surface.copy(alpha = 0.95f))) {
+        items(t.lists, key = { it.first }) { (id, name) ->
+            val on = id == t.list
+            Text(name, style = MaterialTheme.typography.labelLarge, color = when { on && t.onLists -> Ink.Bg; on -> Ink.Text; else -> Ink.Soft }, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(when { on && t.onLists -> Ink.Text; on -> Ink.Line; else -> Color.Transparent })
+                    .pointerInput(id) { detectTapGestures { onList(id) } }.padding(horizontal = 12.dp, vertical = 4.dp))
+        }
     }
 }
 
@@ -332,6 +417,8 @@ private fun ChannelRow(
     // Only rows on screen are composed, so the guide is read for what you look at, top to bottom.
     LaunchedEffect(ch.family) { if (ch.family !in t.programmes) t.programmes[ch.family] = runCatching { load(ch) }.getOrDefault(emptyList()) }
     val shape = RoundedCornerShape(10.dp)
+    // On the strip of days the remote is not here: nothing in the grid is white then.
+    val lit = selectedRow && !t.onDays
     Row(Modifier.fillMaxWidth().height(ROW_H.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.width(chW - 8.dp).fillMaxHeight().clip(shape)
@@ -349,9 +436,9 @@ private fun ChannelRow(
             when {
                 list == null -> Box(Modifier.fillMaxSize().clip(shape).background(Ink.Surface.copy(alpha = 0.35f)))
                 list.none { it.stop > t.windowStart && it.start < end } -> Box(
-                    Modifier.fillMaxSize().clip(shape).background(if (selectedRow) Ink.Text else Ink.Surface.copy(alpha = 0.35f)).padding(horizontal = 12.dp),
+                    Modifier.fillMaxSize().clip(shape).background(if (lit) Ink.Text else Ink.Surface.copy(alpha = 0.35f)).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart,
-                ) { Text(stringResource(R.string.no_guide), style = MaterialTheme.typography.labelLarge, color = if (selectedRow) Ink.Bg else Ink.Muted) }
+                ) { Text(stringResource(R.string.no_guide), style = MaterialTheme.typography.labelLarge, color = if (lit) Ink.Bg else Ink.Muted) }
                 else -> for (seg in segments(list)) {
                     if (seg.stop <= t.windowStart || seg.start >= end) continue
                     val from = maxOf(seg.start, t.windowStart)
@@ -359,7 +446,7 @@ private fun ChannelRow(
                     val x = perMin * ((from - t.windowStart) / 60_000f)
                     val w = (perMin * ((to - from) / 60_000f) - 4.dp).coerceAtLeast(3.dp)
                     val inner = if (selectedRow) seg.items.firstOrNull { it.start <= t.cursor && it.stop > t.cursor } else null
-                    val sel = inner != null
+                    val sel = inner != null && lit
                     val live = seg.start <= now && seg.stop > now
                     // Past on a channel without catch-up: gone. With catch-up it can still be watched, so it stays readable.
                     val gone = seg.stop <= now && !ch.archive

@@ -8,14 +8,16 @@ import { BrowsePage, GenresPage } from './Browse'
 import { DetailPage } from './Detail'
 import { HomeTab, ServicePage } from './Home'
 import { ChannelsPage, GuidePage } from './LivePanels'
-import { LiveTab } from './Live'
+import { ClubsPage } from './Clubs'
+import { LiveTab, SportsPage } from './Live'
 import { MyListTab } from './MyList'
 import { NavContext, type Page, type PhoneNav, type Tab } from './nav'
 import { Icon, PhoneIcon } from './parts'
 import { ProfilesPage } from './Profiles'
 import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
-import { SettingsPage } from './Settings'
+import { SportPage } from './Sport'
+import { SettingsPage, SettingsPart } from './Settings'
 import css from './Shell.module.css'
 
 /**
@@ -127,12 +129,18 @@ function PageView(p: { page: Page }): JSX.Element {
       return <GuidePage />
     case 'channels':
       return <ChannelsPage />
+    case 'sports':
+      return <SportsPage />
+    case 'clubs':
+      return <ClubsPage />
     case 'programme':
       return <ProgrammePage ch={page.ch} a={page.a} art={page.art} />
+    case 'match':
+      return <SportPage m={page.m} />
     case 'profiles':
       return <ProfilesPage />
     case 'settings':
-      return <SettingsPage />
+      return page.part ? <SettingsPart part={page.part} /> : <SettingsPage />
   }
 }
 

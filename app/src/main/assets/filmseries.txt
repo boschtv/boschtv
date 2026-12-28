@@ -1,0 +1,238 @@
+# Film series, best known first: TMDB's number | its English name | its films, oldest first. Films that come out later are asked of TMDB. A series TMDB splits in two (The Hunger Games and its prequels) is one line here.
+86311|The Avengers Collection|24428,99861,299536,299534,1003596,1003598
+1241|Harry Potter Collection|671,672,673,674,675,767,12444,12445
+263|The Dark Knight Collection|272,155,49026
+119|The Lord of the Rings Collection|120,121,122
+10|Star Wars Collection|11,1891,1892,1893,1894,1895,140607,181808,181812
+131292|Iron Man Collection|1726,10138,68721
+131635|The Hunger Games Collection|70160,101299,131631,131634,695721,1300968
+131296|Thor Collection|10195,76338,284053,616037
+531241|Spider-Man (MCU) Collection|315635,429617,634649,969681
+131295|Captain America Collection|1771,100402,271110,822119
+295|Pirates of the Caribbean Collection|22,58,285,1865,166426
+10194|Toy Story Collection|862,863,10193,301528,1084244
+284433|Guardians of the Galaxy Collection|118340,283995,447365
+448150|Deadpool Collection|293660,383498,533535
+328|Jurassic Park Collection|329,330,331,135397,351286,507086,1234821
+2344|The Matrix Collection|603,604,605,624860
+748|X-Men Collection|36657,36658,36668,49538,127585,246655,320288
+404609|John Wick Collection|245891,324552,458156,603692
+556|Spider-Man Collection|557,558,559
+87096|Avatar Collection|19995,76600,83533,216527,393209
+2150|Shrek Collection|808,809,810,10192,421892
+121938|The Hobbit Collection|49051,57158,122917
+645|James Bond Collection|646,657,658,660,667,668,681,253,682,691,698,699,700,36670,707,708,709,710,714,36643,36669,36557,10764,37724,206647,370172
+264|Back to the Future Collection|105,165,196
+528|The Terminator Collection|218,280,296,534,87101,290859
+230|The Godfather Collection|238,240,242
+84|Indiana Jones Collection|85,87,89,217,335977
+9485|The Fast and the Furious Collection|9799,584,9615,13804,51497,82992,168259,337339,384018,385128,385687,755679
+33514|Twilight Collection|8966,18239,24021,50619,50620
+453993|The Wolverine Collection|2080,76170,263115
+8354|Ice Age Collection|425,950,8355,57800,278154,774825,1384758
+422834|Ant-Man Collection|102899,363088,640146
+87359|Mission: Impossible Collection|954,955,956,56292,177677,353081,575264,575265
+8091|Alien Collection|348,679,8077,8078
+8650|Transformers Collection|1858,8373,38356,91314,335988
+173710|Planet of the Apes (Reboot) Collection|61791,119450,281338,653346
+86066|Despicable Me Collection|20352,93456,324852,519182
+8945|Mad Max Collection|9659,8810,9355,76341,786892
+86119|The Hangover Collection|18785,45243,109439
+295130|The Maze Runner Collection|198663,294254,336843
+86055|Men in Black Collection|607,608,41154
+435259|Fantastic Beasts Collection|259316,338952,338953
+495527|Jumanji Collection|8844,353486,512200,1260649
+209131|Man of Steel Collection|49521,209112
+618529|Doctor Strange Collection|284052,453395
+2883|Kill Bill Collection|24,393
+391860|Kingsman Collection|207703,343668,476669
+31562|The Bourne Collection|2501,2502,2503,49040,324668
+125574|The Amazing Spider-Man Collection|1930,102382
+137697|Finding Nemo Collection|12,127380
+558216|Venom Collection|335983,580489,912649
+468222|The Incredibles Collection|9806,260513,1327821
+1570|Die Hard Collection|562,1573,1572,1571,47964
+89137|How to Train Your Dragon Collection|10191,82702,166428,1087192,1458319
+529892|Black Panther Collection|284054,505642,1386618
+77816|Kung Fu Panda Collection|9502,49444,140300,1011985
+137696|Monsters, Inc. Collection|585,62211
+313086|The Conjuring Collection|138843,259693,423108,1038392
+987044|Joker Collection|475557,889737
+422837|Blade Runner Collection|78,335984
+283579|Divergent Collection|157350,262500,262504
+1022790|Inside Out Collection|150540,1022789
+382685|Now You See Me Collection|75656,291805,425274
+87118|Cars Collection|920,49013,260514
+477962|IT Collection|346364,474350
+468552|Wonder Woman Collection|297762,464052
+9888|Home Alone Collection|771,772,9714,12536
+9743|The Hannibal Lecter Collection|274,9740,9533
+344830|Fifty Shades Collection|216015,341174,337167
+304|Ocean's Collection|161,163,298
+386382|Frozen Collection|109445,330457,1024604
+94032|The Lion King Collection|8587,9732,11430,420818,762509
+115575|Star Trek: Alternate Reality Collection|13475,54138,188927
+399|Predator Collection|106,169,34851,346910,766507,1242898
+573436|Spider-Man: Spider-Verse Collection|324857,569094,911916
+120794|Batman Collection|268,364,414,415
+1069584|Gladiator Collection|98,558449
+14740|Madagascar Collection|953,10527,80321
+726871|Dune Collection|438631,693134,1170608
+102322|Sherlock Holmes Collection|10528,58574
+135483|Taken Collection|8681,82675,260346
+656|Saw Collection|176,215,214,663,11917,22804,41439,298250,602734,951491
+14890|Bad Boys Collection|9737,8961,38700,573435
+256322|The Purge Collection|158015,238636,316727,442249,602223
+722971|Knives Out Collection|546554,661374,812583
+85943|Night at the Museum Collection|1593,18360,181533
+420|The Chronicles of Narnia Collection|411,2454,10140
+115776|Robert Langdon Collection|591,13448,207932
+2806|American Pie Collection|2105,2770,8273,8274,8275,8277,26123,71552,660982
+1575|Rocky Collection|1366,1367,1371,1374,1375,1246
+185103|Hotel Transylvania Collection|76492,159824,400155,585083,1615938
+521226|A Quiet Place Collection|447332,520763,1324923
+1733|The Mummy Collection|564,1734,1735,1574840
+126125|The Expendables Collection|27578,76163,138103,299054
+2980|Ghostbusters Collection|620,2978,425909,967847
+1084247|Zootopia Collection|269149,1084242
+125570|300 Collection|1271,53182
+4246|Scary Movie Collection|4247,4248,4256,4257,4258,1273221
+2602|Scream Collection|4232,4233,4234,41446,646385,934433,1159559
+531330|Top Gun Collection|744,361743
+404825|Wreck-It Ralph Collection|82690,404368
+17255|Resident Evil Collection|1576,1577,7737,35791,71679,173897
+8864|Final Destination Collection|9532,9358,9286,19912,55779,574475,1505252
+623911|Captain Marvel Collection|299537,609681
+5039|Rambo Collection|1368,1369,1370,7555,522938
+523855|The Equalizer Collection|156022,345887,926393
+1565|28 Days/Weeks/Years Later Collection|170,1562,1100988,1272837
+720879|Sonic the Hedgehog Collection|454626,675353,939243,1401586
+212562|Jump Street Collection|64688,187017,1712303
+2326|Underworld Collection|277,834,12437,52520,346672
+228446|Insidious Collection|49018,91586,280092,406563,614479,1291595
+363369|Pacific Rim Collection|68726,268896
+573693|Aquaman Collection|297802,572802
+9744|Fantastic Four Collection|9738,1979
+735384|Hercule Poirot (Kenneth Branagh) Collection|392044,505026,945729
+702624|After Collection|537915,613504,744275,744276,820525
+304378|Independence Day Collection|602,47933
+1241984|Moana Collection|277834,1241982
+553717|Creed Collection|312221,480530,677179
+91361|Halloween Collection|948,11281,10676,11357,11361,10987,11675,11442,2082,24150,424139,610253,616820
+735|Blade Collection|36647,36586,36648
+535313|Godzilla Collection|124905,373571,399566,823464,1288438
+544669|Minions Collection|211672,438148,1315772
+2366|Jaws Collection|578,579,17692,580
+402074|Annabelle Collection|250546,396422,521029
+386534|Has Fallen Collection|117263,267860,423204
+8580|The Karate Kid Collection|1885,8856,10495,11231,38575,1011477
+306031|Pitch Perfect Collection|114150,254470,353616
+51509|Meet the Parents Collection|1597,693,39451,1400336
+945|Lethal Weapon Collection|941,942,943,944
+1434561|The Super Mario Collection|502356,1226863
+90863|Rush Hour Collection|2109,5175,5174
+726619|The Kissing Booth Collection|454983,583083,727745
+724848|Shazam! Collection|287947,594767
+496796|Sicario Collection|273481,400535
+94602|Puss in Boots Collection|417859,315162
+9518|The Transporter Collection|4108,9335,13387
+544670|Sing Collection|335797,438695
+135179|Sin City Collection|187,189
+403374|Jack Reacher Collection|75780,343611
+569738|To All the Boys Collection|466282,565426,614409
+17235|Hellboy Collection|1487,11253
+179919|Percy Jackson Collection|32657,76285
+63043|TRON Collection|97,20526,533533
+41437|Paranormal Activity Collection|23827,41436,72571,82990,227348,146301,609972
+52984|National Treasure Collection|2059,6637
+829561|365 Days Collection|664413,829557,829560
+37139|The Naked Gun Collection|37136,37137,36593,1035259
+8936|Bridget Jones Collection|634,9801,95610,1272149
+87253|High School Musical Collection|10947,13649,11887
+1960|Evil Dead Collection|764,765,766,109428,713704,1212763,1280608
+945475|Beetlejuice Collection|4011,917496
+167613|Alvin and the Chipmunks Collection|6477,23398,55301,258509
+12263|The Exorcist Collection|9552,11586,11587,11026,12700,807172,1297467
+8581|A Nightmare on Elm Street Collection|377,10014,10072,10131,10160,11284,11596
+427084|The Secret Life of Pets Collection|328111,412117
+464577|The Croods Collection|49519,529203
+123800|Before... Collection|76,80,132344
+180546|Grown Ups Collection|38365,109418
+85861|Beverly Hills Cop Collection|90,96,306,280180
+280588|Horrible Bosses Collection|51540,227159
+1006|Austin Powers Collection|816,817,818
+229932|Rio Collection|46195,172385
+70068|Ip Man Collection|14756,37472,365222,449924
+829314|Enola Holmes Collection|497582,829280,1202033
+458558|Mamma Mia! Collection|11631,458423
+8537|Superman Collection|1924,8536,9531,11411,1061474,1523140
+86092|Step Up Collection|9762,8328,41233,85446,243683
+86117|Johnny English Collection|9486,58233,463272
+74508|[REC] Collection|8329,10664,80280,185341
+9735|Friday the 13th Collection|4488,9725,9728,9730,9731,10225,10281,10283,10285,11470,6466
+177467|Cloudy with a Chance of Meatballs Collection|22794,109451
+89151|The Gremlins Collection|927,928,1423577
+519457|The Boss Baby Collection|295693,459151
+735127|Extraction Collection|545609,697843
+968052|The Nun Collection|439079,968051
+10455|Child's Play Collection|10585,11186,11187,11932,11249,167032,393345
+2396|Asterix & Obelix (Live Action) Collection|9564,2899,2395,99770,643215
+275402|SpongeBob Collection|11836,228165,400160,991494
+111751|Texas Chainsaw Massacre Collection|30497,16337,25018,16780,76617,300665,632727
+107674|The Princess Diaries Collection|9880,11130
+488924|Paddington Collection|116149,346648,516729
+1709|Planet of the Apes (Original) Collection|871,1685,1687,1688,1705
+211721|Taxi Collection|2330,2332,2334,2335,434355
+727761|Terrifier Collection|420634,663712,1034541
+93791|Anchorman Collection|8699,109443
+9338|Police Academy Collection|9336,10157,12118,10587,11825,11895,11546
+151|Star Trek: The Original Series Collection|152,154,157,168,172,174
+352789|Zoolander Collection|9398,329833
+192492|The Jack Ryan Collection|1669,9869,9331
+489724|The Trolls Collection|136799,446893,901362
+929336|Murder Mystery Collection|514999,638974
+86024|Legally Blonde Collection|8835,10327,16985
+24761|The Millennium Collection|15472,24253,33613,65754,446807
+115570|Star Trek: The Next Generation Collection|193,199,200,201
+86115|Garfield Collection|8920,9513,748783
+466463|Descendants Collection|277217,417320,506574,974262,1318621
+134897|The Smurfs (Theatrical) Collection|41513,77931
+847029|The Old Guard Collection|547016,846422
+103372|Mr. Bean Collection|1281,1268
+17178|Jackass Collection|9012,12094,14158,16290,65851,656663,828853,1612018
+328247|Magic Mike Collection|77930,264999,906221
+103573|Sister Act Collection|2005,6279
+94039|Asterix and Obelix (Animation) Collection|11047,9929,9385,8868,9318,11625,9369,9642,170522,527729,1084728
+53159|The Santa Clause Collection|11395,9021,13767
+182813|Clerks Collection|2292,2295,635891
+968080|Wicked Collection|402431,967941
+50457|Sex and the City Collection|4564,37786
+750822|The Addams Family (Animated) Collection|481084,639721
+52888|The Visitors Collection|11687,10353,248705
+529|Wallace & Gromit Collection|530,531,532,14447
+34055|Pokémon Collection|10228,12599,10991,12600,33875
+1231053|The Bad Guys Collection|629542,1175942
+389767|My Big Fat Greek Wedding Collection|8346,302688,1001811
+344555|Suck Me Shakespeer Collection|233063,329263,437670
+595693|Peter Rabbit Collection|381719,522478
+58588|Infernal Affairs Collection|10775,11647,14310
+306937|Best Exotic Marigold Hotel Collection|74534,268238
+925006|Downton Abbey (Films) Collection|535544,820446,1289936
+893731|PAW Patrol (Theatrical) Collection|675445,893723,1185806
+350309|Bāhubali Collection|256040,350312
+388180|Spanish Affair Collection|236737,348537,1074049
+2248|Torrente Collection|1283,1284,1285,59117,254869,1217584
+497541|G.O.R.A. Collection|27275,24426,450720,1293352
+44976|Dhoom Collection|17478,14194,44977
+131989|Recep Ivedik Collection|31060,31061,32926,257343,438703,625489,952062,1584720
+124426|New Kids Collection|46523,79723
+657153|K.G.F Collection|564147,587412
+74083|Flodder Collection|10570,10408,11084
+131992|Oh Dear Collection|48763,53325,265505
+529534|Sijjin Collection|334175,388192,414827,474698,546507,615982,1289004,1315706,1579138,1581443,1815022
+529533|Dabbe Collection|75317,133666,211505,254712,292828,393821,1595970
+466388|Wedding Association Collection|246524,371153
+980609|F*ck De Liefde Collectie|631909,970308,1712700
+270388|Mister Twister Collection|140228,230214,301238,425183,649917,1371798
+559483|Bon Bini Holland Collection|366887,531922,765838,800309,1142585
+177696|De Schippers van de Kameleon Collection|33021,24523

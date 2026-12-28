@@ -65,7 +65,7 @@ fun nl.boschtv.tv.core.Mix.title(): String = Texts.get(when (this) {
 /** "Comedy, Romance": the first few genres of a title. */
 fun genreLine(mask: Long, max: Int = 3): String = Genre.of(mask).take(max).joinToString(", ") { it.title() }
 
-/** Language names as shown; the ones that cannot be chosen keep their English name. */
+/** Language names as shown; the ones without a text of ours in the TV's own words, the ones that cannot be chosen in English. */
 fun Language.title(): String = when (this) {
     Language.DUTCH -> R.string.lang_DUTCH
     Language.FLEMISH -> R.string.lang_FLEMISH
@@ -78,8 +78,28 @@ fun Language.title(): String = when (this) {
     Language.POLISH -> R.string.lang_POLISH
     Language.TURKISH -> R.string.lang_TURKISH
     Language.ARABIC -> R.string.lang_ARABIC
+    Language.PERSIAN -> R.string.lang_PERSIAN
+    Language.BALKAN -> R.string.lang_BALKAN
     else -> null
-}?.let { Texts.get(it) } ?: label
+}?.let { Texts.get(it) } ?: java.util.Locale.forLanguageTag(if (this == Language.NORWEGIAN) "no" else iso).takeIf { selectable }   // not "Norwegian Bokmål"
+    ?.let { l -> l.getDisplayLanguage(java.util.Locale.getDefault()).takeIf { it.isNotBlank() && it != iso } }?.replaceFirstChar(Char::uppercase) ?: label
+
+/** "Persian": the language without what stands behind it between brackets. */
+private fun Language.short() = title().substringBefore(" (")
+
+/** Country names as the TV writes them; the regions that are no country have a text of ours. */
+fun nl.boschtv.tv.core.Country.title(): String = when (this) {
+    nl.boschtv.tv.core.Country.LATIN_AMERICA -> R.string.country_LATIN_AMERICA
+    nl.boschtv.tv.core.Country.CARIBBEAN -> R.string.country_CARIBBEAN
+    nl.boschtv.tv.core.Country.BALKANS -> R.string.country_BALKANS
+    nl.boschtv.tv.core.Country.KURDISTAN -> R.string.country_KURDISTAN
+    nl.boschtv.tv.core.Country.ARAB_WORLD -> R.string.country_ARAB_WORLD
+    nl.boschtv.tv.core.Country.ASIA -> R.string.country_ASIA
+    nl.boschtv.tv.core.Country.AFRICA -> R.string.country_AFRICA
+    nl.boschtv.tv.core.Country.INTERNATIONAL -> R.string.country_INTERNATIONAL
+    else -> null
+}?.let { Texts.get(it) }
+    ?: java.util.Locale("", iso.orEmpty()).getDisplayCountry(java.util.Locale.getDefault()).takeIf { it.isNotBlank() && it != iso } ?: label
 
 fun Sort.title(): String = Texts.get(when (this) {
     Sort.NEW -> R.string.sort_new
@@ -89,38 +109,72 @@ fun Sort.title(): String = Texts.get(when (this) {
     Sort.TOP -> R.string.sort_top
 })
 
-/** Version buttons on a film: stored as short tokens ("en", "dub", "4K"), shown in the TV's language. */
 /**
- * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
- * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
- * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
+ * same sound (AudioSplit), so the names leave the sound out. Each is called after what it is: the quality the
+ * provider gives it, else the size of its picture ([file]), after "Several languages" or a language when the list
+ * has more than one, and before the subtitles in its picture when the list differs in them (they are a choice under
+ * Subtitles, pictureSubs). Those still alike get what sets them apart: HDR, codec, then bitrate, and a number only
+ * when nothing does. "Loading…" while the provider is asked about a file with nothing to call it by ([asking]);
+ * "Regular" and "Other copy" when it turns out to have nothing to say.
  */
-fun versionNames(all: List<nl.boschtv.tv.data.Version>, series: Boolean): List<String> {
-    var copies = 1
-    val seen = HashMap<String, Int>()
-    return all.mapIndexed { i, v ->
-        val name = when {
-            i == 0 -> if (series) Texts.get(R.string.version_regular) else versionLabel(v.label)
-            v.label != nl.boschtv.tv.data.COPY -> versionLabel(v.label)
-            else -> v.desc.orEmpty().split(' ').filter { it.isNotBlank() }.joinToString(" · ") { tok ->
-                when (tok) {
-                    "en" -> Texts.get(R.string.version_english)
-                    "multi" -> Texts.get(R.string.version_multi)
-                    "other" -> Texts.get(R.string.version_other)
-                    else -> versionLabel(tok)
-                }
-            }.ifBlank { Texts.get(R.string.version_copy, ++copies) }
+fun versionNames(
+    all: List<nl.boschtv.tv.data.Version>, shown: List<Int>,
+    file: (Int) -> nl.boschtv.tv.core.FileInfo? = { null }, asking: (Int) -> Boolean = { false },
+): List<String> {
+    val made = shown.map { nl.boschtv.tv.data.versionParts(all, it) }
+    val several = made.map { it.first }.filter { it != "original" && !it.startsWith("sub:") }.distinct().size > 1
+    val subs = made.map { it.first }.distinct().size > 1
+    val files = shown.map(file)
+    val waiting = HashSet<Int>()
+    var regular = false
+    val names = made.mapIndexedTo(ArrayList()) { n, (what, quality) ->
+        val spoken = Language.ofToken(what)
+        val kind = when {
+            what == "multi" -> versionLabel(what)
+            spoken != null && several && shown[n] != 0 -> spoken.short()
+            else -> null
         }
-        val n = (seen[name] ?: 0) + 1
-        seen[name] = n
-        if (n > 1) "$name $n" else name
+        // "HEVC" says how it is packed, not how sharp it is.
+        val sharp = if (quality.isEmpty() || quality == "HEVC") files[n]?.resolution else null
+        val parts = listOfNotNull(kind, sharp, quality.ifEmpty { files[n]?.codec?.takeIf { sharp == null } })
+        val inside = if (subs && what.startsWith("sub:")) versionLabel(what) else null
+        when {
+            parts.isNotEmpty() || inside != null -> (parts + listOfNotNull(inside)).joinToString(" · ")
+            asking(shown[n]) -> { waiting += n; Texts.get(R.string.loading) }
+            regular -> Texts.get(R.string.version_copy)
+            else -> { regular = true; Texts.get(R.string.version_regular) }
+        }
     }
+    fun alike() = names.indices.filter { it !in waiting }.groupBy { names[it] }.values.filter { it.size > 1 }
+    for (part in listOf<(nl.boschtv.tv.core.FileInfo) -> String?>({ it.hdr }, { it.codec }, { it.rate })) {
+        for (group in alike()) {
+            val said = group.map { n -> files[n]?.let(part) }
+            if (said.distinct().size > 1) group.forEachIndexed { at, n -> said[at]?.takeIf { it !in names[n] }?.let { names[n] = "${names[n]} · $it" } }
+        }
+    }
+    for (group in alike()) {
+        val open = group.filter { asking(shown[it]) }   // what sets it apart may still come
+        open.forEach { names[it] = "${names[it]} · ${Texts.get(R.string.loading)}" }
+        (group - open.toSet()).drop(1).forEachIndexed { at, n -> names[n] = "${names[n]} ${at + 2}" }
+    }
+    return names
 }
 
+/** Version buttons on a film: stored as short tokens ("en", "dub:fa", "4K"), shown in the TV's language. */
 fun versionLabel(token: String): String = when (token) {
     "original", "Origineel" -> Texts.get(R.string.version_original)
     "en", "Engels", "Engels gesproken" -> Texts.get(R.string.version_english)
     "dub", "Nederlands gesproken" -> Texts.get(R.string.version_dubbed)
     "other", "Andere versie" -> Texts.get(R.string.version_other)
-    else -> token   // quality names (4K, Dolby Vision, HEVC) read the same everywhere
+    "multi" -> Texts.get(R.string.version_multi)
+    else -> {
+        val spoken = Language.ofToken(token.substringAfter(':'))
+        when {
+            spoken == null -> token
+            token.startsWith("dub:") -> Texts.get(R.string.version_dubbed_in, spoken.short())
+            token.startsWith("sub:") -> Texts.get(R.string.version_subs_in, spoken.short())
+            else -> Texts.get(R.string.version_audio, spoken.short())
+        }
+    }   // quality names (4K, Dolby Vision, HEVC) read the same everywhere
 }

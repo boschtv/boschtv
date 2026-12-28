@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Language } from '../core/Language'
+import type { ContentPrefs } from '../core/Taxonomy'
 import { SyncRunning } from '../data/Sync'
 import { Source } from '../data/xtream/Xtream'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
-import { languageTitle, t } from '../ui/Texts'
-import { Button, Chip, Logo, PhoneIcon, Progress } from './parts'
+import { t } from '../ui/Texts'
+import { CountryChoices, LanguageChoices } from './Choices'
+import { Button, Logo, PhoneIcon, Progress } from './parts'
 import css from './Login.module.css'
 
 /** `e.message` of anything that was thrown. */
@@ -137,6 +138,7 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const content = useFlow(c.prefs.content)
+  const save = (next: ContentPrefs) => scope.launch(async () => void (await c.prefs.saveContent(next)))
   useLaunched(async () => {
     await c.prefs.startFromDeviceLanguage()
   }, [])
@@ -148,20 +150,13 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
           <span className={css.brandName}>boschtv</span>
         </div>
         <h1 className={css.title}>{t('your_language_title')}</h1>
-        <p className={css.text}>{t('your_language_hint')}</p>
+        <h2 className={css.text}>{t('languages_title')}</h2>
+        <LanguageChoices content={content} onChange={save} />
+        <p className={css.text}>{t('languages_hint')}</p>
         <p className={css.example}>{t('your_language_example')}</p>
-        <div className={css.choices}>
-          {Language.choices.map((l) => (
-            <Chip
-              key={l.name}
-              label={languageTitle(l)}
-              on={l === content.home}
-              onTap={() => {
-                if (l !== content.home) scope.launch(async () => void (await c.prefs.saveContent(content.copy({ home: l }))))
-              }}
-            />
-          ))}
-        </div>
+        <h2 className={css.text}>{t('countries_title')}</h2>
+        <CountryChoices content={content} onChange={save} />
+        <p className={css.text}>{t('countries_hint')}</p>
         <Button kind="main" wide label={t('language_continue')} onTap={p.onDone} />
         <p className={css.note}>{t('language_later')}</p>
       </div>

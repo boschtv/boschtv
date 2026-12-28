@@ -7,7 +7,6 @@
  * OpenSubtitles (QR code) is there on a TV that can listen for a phone (`platform.phoneSetup`).
  */
 import { useState, type ReactNode } from 'react'
-import { Language } from '../core/Language'
 import { ContentPrefs } from '../core/Taxonomy'
 import { SignIn, type Quota } from '../data/OnlineSubtitles'
 import { SyncFailed, SyncRunning } from '../data/Sync'
@@ -16,10 +15,11 @@ import { FocusRequester } from '../kit/focus/engine'
 import { FocusGroup } from '../kit/focus/react'
 import { useConst, useFlow, useLaunched, useLatest, useScope } from '../kit/hooks'
 import { VerticalScroll } from '../kit/scroll'
+import { CountryChoices, LanguageChoices } from './Choices'
 import { Pill, Tile, useContainer } from './Components'
 import { Field } from './Login'
 import { Sym } from './Sym'
-import { languageTitle, plural, t, type StringKey } from './Texts'
+import { plural, t, type StringKey } from './Texts'
 import { Ink } from './Theme'
 import { Lines } from '../kit/Lines'
 import { UpdaterAvailable, UpdaterChecking, UpdaterDownloading, UpdaterFailed, UpdaterInstalling, UpdaterRefused, UpdaterUpToDate } from '../system/Updater'
@@ -64,7 +64,7 @@ export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
     scope.launch(async () => {
       await c.prefs.saveContent(next)
       setNote(t('settings_changed'))
-      c.refreshIfStale(true)
+      c.contentChanged()
     })
 
   // A list of subjects on the left, the chosen one on the right: one thing at a time instead of a wall of options.
@@ -201,7 +201,7 @@ function CatalogSection(): JSX.Element {
   const report = useFlow(c.prefs.syncReport)
   const status =
     sync instanceof SyncRunning
-      ? sync.message + ' ' + Math.trunc(sync.progress * 100) + '%'
+      ? sync.message + ' (' + Math.trunc(sync.progress * 100) + '%)'
       : sync instanceof SyncFailed
         ? t('failed_msg', sync.message)
         : lastSync > 0
@@ -227,45 +227,16 @@ function ContentSection(p: { setContent: (c: ContentPrefs) => void }): JSX.Eleme
   const c = useContainer()
   const content = useFlow(c.prefs.content)
   const { setContent } = p
-  // Your language: kept, with English as fallback; every other language is left out.
-  const [choosing, setChoosing] = useState(false)
+  const counts = useFlow(c.prefs.countryCounts)
+  const languageCounts = useFlow(c.prefs.languageCounts)
   return (
     <>
-      <div className={css.line}>
-        <Pill text={languageTitle(content.home)} onClick={() => setChoosing(!choosing)} selected icon={choosing ? Sym.ExpandLess : Sym.ExpandMore} />
-        <div>
-          <div className={'text-titleMedium ' + css.text}>{t('content_language')}</div>
-          <div className={'text-bodyMedium lines ' + css.muted}>{t('other_langs_left_out')}</div>
-        </div>
-      </div>
-      {choosing ? (
-        <Flow>
-          {Language.choices.map((l) => (
-            <Pill
-              key={l.name}
-              text={languageTitle(l)}
-              onClick={() => {
-                setChoosing(false)
-                if (l !== content.home) setContent(content.copy({ home: l }))
-              }}
-              selected={l === content.home}
-              primary={l === content.home}
-            />
-          ))}
-        </Flow>
-      ) : null}
-      {content.home !== Language.ENGLISH ? (
-        <>
-          <Toggle
-            title={t('english_fallback')}
-            hint={t('english_fallback_hint', languageTitle(content.home).split(' (')[0])}
-            on={content.english}
-            onClick={() => setContent(content.copy({ english: !content.english }))}
-          />
-          <Toggle title={t('english_live')} hint={t('english_live_hint')} on={content.englishLive} onClick={() => setContent(content.copy({ englishLive: !content.englishLive }))} />
-        </>
-      ) : null}
-      {content.home === Language.DUTCH ? <Toggle title={t('flemish')} hint="" on={content.belgian} onClick={() => setContent(content.copy({ belgian: !content.belgian }))} /> : null}
+      <Heading text={t('languages_title')} />
+      <LanguageChoices content={content} counts={languageCounts} onChange={setContent} />
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('languages_hint')}</span>
+      <Heading text={t('countries_title')} />
+      <CountryChoices content={content} counts={counts} onChange={setContent} />
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('countries_hint')}</span>
     </>
   )
 }
@@ -275,6 +246,7 @@ function PlaybackSection(): JSX.Element {
   const scope = useScope()
   const sleepCheck = useFlow(c.prefs.sleepCheck)
   const previews = useFlow(c.prefs.previews)
+  const hideScores = useFlow(c.prefs.hideScores)
   return (
     <>
       <Toggle
@@ -288,6 +260,9 @@ function PlaybackSection(): JSX.Element {
       <Heading text={t('previews')} />
       <Toggle title={t('previews_on')} hint="" on={previews[0]} onClick={() => scope.launch(async () => c.prefs.setPreviews(!previews[0], previews[1]))} />
       {previews[0] ? <Toggle title={t('previews_sound')} hint="" on={previews[1]} onClick={() => scope.launch(async () => c.prefs.setPreviews(true, !previews[1]))} /> : null}
+
+      <Heading text={t('cat_sport')} />
+      <Toggle title={t('scores_hide')} hint={t('scores_hide_hint')} on={hideScores} onClick={() => scope.launch(async () => c.prefs.setHideScores(!hideScores))} />
     </>
   )
 }

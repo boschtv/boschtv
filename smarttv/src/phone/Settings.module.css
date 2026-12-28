@@ -179,3 +179,15 @@ button.row:active {
   font-size: 13px;
   color: var(--ink-accent-soft);
 }
+
+/* A row's icon: white on a small tile in a colour of its own, as in a phone's own settings. */
+.tile {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: #fff;
+}

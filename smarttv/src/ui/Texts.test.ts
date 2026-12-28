@@ -1,12 +1,15 @@
+import { FileInfo } from '../core/FileInfo'
+import { Country } from '../core/Country'
+import { Language } from '../core/Language'
 import { describe, expect, it } from 'vitest'
 import { LANGS, strings } from '../gen/strings'
 import type { Lang, PluralKey } from '../gen/strings'
-import { Texts, format, genreTitle, languageTitle, plural, pluralQuantity, resolveLanguage, sortTitle, t, versionLabel, versionNames } from './Texts'
+import { Texts, format, genreTitle, countryTitle, languageTitle, plural, pluralQuantity, resolveLanguage, sortTitle, t, versionLabel, versionNames } from './Texts'
 // The converter's text rules, tested here because they decide what the strings say.
 // @ts-ignore: a plain JavaScript module
 import { androidText } from '../../scripts/gen/strings.mjs'
 
-const plurals: PluralKey[] = ['n_seasons', 'n_screens', 'n_titles', 'n_episodes']
+const plurals: PluralKey[] = ['n_seasons', 'n_screens', 'n_titles', 'n_episodes', 'n_films', 'n_wins', 'n_laps_down', 'in_n_days']
 
 describe('plural rules', () => {
   it('English, Dutch, German and Turkish: one only for 1', () => {
@@ -24,12 +27,12 @@ describe('plural rules', () => {
   })
   it('every plural in every language reads right for 0, 1, 2 and 1000000', () => {
     const expected: Record<Lang, Record<PluralKey, [string, string, string, string]>> = {
-      en: { n_seasons: ['0 seasons', '1 season', '2 seasons', '1000000 seasons'], n_screens: ['0 screens', '1 screen', '2 screens', '1000000 screens'], n_titles: ['0 titles', '1 title', '2 titles', '1000000 titles'], n_episodes: ['0 episodes', '1 episode', '2 episodes', '1000000 episodes'] },
-      nl: { n_seasons: ['0 seizoenen', '1 seizoen', '2 seizoenen', '1000000 seizoenen'], n_screens: ['0 schermen', '1 scherm', '2 schermen', '1000000 schermen'], n_titles: ['0 titels', '1 titel', '2 titels', '1000000 titels'], n_episodes: ['0 afleveringen', '1 aflevering', '2 afleveringen', '1000000 afleveringen'] },
-      de: { n_seasons: ['0 Staffeln', '1 Staffel', '2 Staffeln', '1000000 Staffeln'], n_screens: ['0 Bildschirme', '1 Bildschirm', '2 Bildschirme', '1000000 Bildschirme'], n_titles: ['0 Titel', '1 Titel', '2 Titel', '1000000 Titel'], n_episodes: ['0 Folgen', '1 Folge', '2 Folgen', '1000000 Folgen'] },
-      fr: { n_seasons: ['0 saison', '1 saison', '2 saisons', '1000000 saisons'], n_screens: ['0 écran', '1 écran', '2 écrans', '1000000 écrans'], n_titles: ['0 titre', '1 titre', '2 titres', '1000000 titres'], n_episodes: ['0 épisode', '1 épisode', '2 épisodes', '1000000 épisodes'] },
-      es: { n_seasons: ['0 temporadas', '1 temporada', '2 temporadas', '1000000 temporadas'], n_screens: ['0 pantallas', '1 pantalla', '2 pantallas', '1000000 pantallas'], n_titles: ['0 títulos', '1 título', '2 títulos', '1000000 títulos'], n_episodes: ['0 episodios', '1 episodio', '2 episodios', '1000000 episodios'] },
-      tr: { n_seasons: ['0 sezon', '1 sezon', '2 sezon', '1000000 sezon'], n_screens: ['0 ekran', '1 ekran', '2 ekran', '1000000 ekran'], n_titles: ['0 içerik', '1 içerik', '2 içerik', '1000000 içerik'], n_episodes: ['0 bölüm', '1 bölüm', '2 bölüm', '1000000 bölüm'] },
+      en: { n_seasons: ['0 seasons', '1 season', '2 seasons', '1000000 seasons'], n_screens: ['0 screens', '1 screen', '2 screens', '1000000 screens'], n_titles: ['0 titles', '1 title', '2 titles', '1000000 titles'], n_episodes: ['0 episodes', '1 episode', '2 episodes', '1000000 episodes'], n_films: ['0 films', '1 film', '2 films', '1000000 films'], n_wins: ['0 wins', '1 win', '2 wins', '1000000 wins'], n_laps_down: ['+0 laps', '+1 lap', '+2 laps', '+1000000 laps'], in_n_days: ['In 0 days', 'In 1 day', 'In 2 days', 'In 1000000 days'] },
+      nl: { n_seasons: ['0 seizoenen', '1 seizoen', '2 seizoenen', '1000000 seizoenen'], n_screens: ['0 schermen', '1 scherm', '2 schermen', '1000000 schermen'], n_titles: ['0 titels', '1 titel', '2 titels', '1000000 titels'], n_episodes: ['0 afleveringen', '1 aflevering', '2 afleveringen', '1000000 afleveringen'], n_films: ['0 films', '1 film', '2 films', '1000000 films'], n_wins: ['0 zeges', '1 zege', '2 zeges', '1000000 zeges'], n_laps_down: ['+0 ronden', '+1 ronde', '+2 ronden', '+1000000 ronden'], in_n_days: ['Over 0 dagen', 'Over 1 dag', 'Over 2 dagen', 'Over 1000000 dagen'] },
+      de: { n_seasons: ['0 Staffeln', '1 Staffel', '2 Staffeln', '1000000 Staffeln'], n_screens: ['0 Bildschirme', '1 Bildschirm', '2 Bildschirme', '1000000 Bildschirme'], n_titles: ['0 Titel', '1 Titel', '2 Titel', '1000000 Titel'], n_episodes: ['0 Folgen', '1 Folge', '2 Folgen', '1000000 Folgen'], n_films: ['0 Filme', '1 Film', '2 Filme', '1000000 Filme'], n_wins: ['0 Siege', '1 Sieg', '2 Siege', '1000000 Siege'], n_laps_down: ['+0 Runden', '+1 Runde', '+2 Runden', '+1000000 Runden'], in_n_days: ['In 0 Tagen', 'In 1 Tag', 'In 2 Tagen', 'In 1000000 Tagen'] },
+      fr: { n_seasons: ['0 saison', '1 saison', '2 saisons', '1000000 saisons'], n_screens: ['0 écran', '1 écran', '2 écrans', '1000000 écrans'], n_titles: ['0 titre', '1 titre', '2 titres', '1000000 titres'], n_episodes: ['0 épisode', '1 épisode', '2 épisodes', '1000000 épisodes'], n_films: ['0 film', '1 film', '2 films', '1000000 films'], n_wins: ['0 victoire', '1 victoire', '2 victoires', '1000000 victoires'], n_laps_down: ['+0 tour', '+1 tour', '+2 tours', '+1000000 tours'], in_n_days: ['Dans 0 jour', 'Dans 1 jour', 'Dans 2 jours', 'Dans 1000000 jours'] },
+      es: { n_seasons: ['0 temporadas', '1 temporada', '2 temporadas', '1000000 temporadas'], n_screens: ['0 pantallas', '1 pantalla', '2 pantallas', '1000000 pantallas'], n_titles: ['0 títulos', '1 título', '2 títulos', '1000000 títulos'], n_episodes: ['0 episodios', '1 episodio', '2 episodios', '1000000 episodios'], n_films: ['0 películas', '1 película', '2 películas', '1000000 películas'], n_wins: ['0 victorias', '1 victoria', '2 victorias', '1000000 victorias'], n_laps_down: ['+0 vueltas', '+1 vuelta', '+2 vueltas', '+1000000 vueltas'], in_n_days: ['En 0 días', 'En 1 día', 'En 2 días', 'En 1000000 días'] },
+      tr: { n_seasons: ['0 sezon', '1 sezon', '2 sezon', '1000000 sezon'], n_screens: ['0 ekran', '1 ekran', '2 ekran', '1000000 ekran'], n_titles: ['0 içerik', '1 içerik', '2 içerik', '1000000 içerik'], n_episodes: ['0 bölüm', '1 bölüm', '2 bölüm', '1000000 bölüm'], n_films: ['0 film', '1 film', '2 film', '1000000 film'], n_wins: ['0 galibiyet', '1 galibiyet', '2 galibiyet', '1000000 galibiyet'], n_laps_down: ['+0 tur', '+1 tur', '+2 tur', '+1000000 tur'], in_n_days: ['0 gün sonra', '1 gün sonra', '2 gün sonra', '1000000 gün sonra'] },
     }
     for (const lang of LANGS) {
       Texts.init(lang)
@@ -112,8 +115,14 @@ describe('names', () => {
   it('genre, language, sort and version names follow the language', () => {
     Texts.init('en')
     expect(genreTitle('SCIFI')).toBe(strings.en.s.genre_SCIFI)
-    expect(languageTitle({ name: 'DUTCH', label: 'Dutch' })).toBe(strings.en.s.lang_DUTCH)
-    expect(languageTitle({ name: 'KOREAN', label: 'Korean' })).toBe('Korean')
+    expect(languageTitle(Language.DUTCH)).toBe(strings.en.s.lang_DUTCH)
+    expect(languageTitle(Language.KOREAN)).toBe('Korean')
+    expect(languageTitle(Language.NORWEGIAN)).toBe('Norwegian')
+    expect(countryTitle(Country.IRAN)).toBe('Iran')
+    expect(countryTitle(Country.KURDISTAN)).toBe(strings.en.s.country_KURDISTAN)
+    // What another version is watched in, as the version list and the Audio menu say it.
+    expect(versionLabel('dub:fa')).toBe('Persian (dubbed)')
+    expect(versionLabel('multi')).toBe(strings.en.s.version_multi)
     expect(sortTitle('AZ')).toBe(strings.en.s.sort_az)
     expect(versionLabel('4K')).toBe('4K')
     expect(versionLabel('dub')).toBe(strings.en.s.version_dubbed)
@@ -123,11 +132,40 @@ describe('names', () => {
   })
   it('version names are never two alike', () => {
     Texts.init('en')
-    const names = versionNames([
-      { label: '4K' }, { label: 'copy', desc: '' }, { label: 'copy', desc: '' }, { label: 'copy', desc: 'en 4K' }, { label: 'copy', desc: 'en 4K' },
-    ], false)
-    expect(names).toEqual(['4K', 'Copy 2', 'Copy 3', `${strings.en.s.version_english} \u00b7 4K`, `${strings.en.s.version_english} \u00b7 4K 2`])
-    expect(versionNames([{ label: 'x' }], true)).toEqual([strings.en.s.version_regular])
+    const all = [
+      { label: 'en' }, { label: '4K', desc: 'same' }, { label: 'copy', desc: '' }, { label: 'copy', desc: '' }, { label: 'copy', desc: 'en Dolby Vision' },
+      { label: 'copy', desc: 'en Dolby Vision' }, { label: 'copy', desc: 'multi' },
+    ]
+    expect(versionNames(all, [0, 1, 2, 3, 4, 5])).toEqual(['Regular', '4K', 'Other copy', 'Other copy 2', 'Dolby Vision', 'Dolby Vision 2'])
+    // Nothing the provider says tells them apart: their files do.
+    const files = [new FileInfo(1920, 800, 'H.264', null, 4500), null, new FileInfo(1280, 720, 'H.264', null, 1300), new FileInfo(1280, 720, 'H.264', null, 0)]
+    const file = (i: number) => files[i] ?? null
+    expect(versionNames(all, [0, 1, 2], file)).toEqual(['1080p', '4K', '720p'])
+    expect(versionNames(all, [0, 2, 3], file)).toEqual(['1080p', '720p \u00b7 1.3 Mbps', '720p'])
+    expect(versionNames(all, [2, 3], () => files[3]!)).toEqual(['720p', '720p 2'])
+    expect(versionNames(all, [0, 2], (i) => (i === 0 ? null : file(i)))).toEqual(['Regular', '720p'])
+    // The same size: how it is packed, before how much it weighs.
+    const hevc = new FileInfo(1920, 1080, 'HEVC', null, 3000)
+    expect(versionNames(all, [0, 2], (i) => (i === 0 ? files[0]! : hevc))).toEqual(['1080p \u00b7 H.264', '1080p \u00b7 HEVC'])
+    // Several languages, twice.
+    const multi = [{ label: 'nl' }, { label: 'copy', desc: 'multi' }, { label: '4K', desc: 'multi' }]
+    expect(versionNames(multi, [0, 1, 2], (i) => (i === 1 ? hevc : null))).toEqual(['Regular', 'Several languages \u00b7 1080p', 'Several languages \u00b7 4K'])
+    // Also the title's own copy, and it counts as one when another is English.
+    const first = [{ label: 'original', desc: 'multi' }, { label: 'en' }, { label: '4K', desc: 'multi' }]
+    expect(versionNames(first, [0, 1, 2], (i) => (i < 2 ? hevc : null))).toEqual(['Several languages \u00b7 1080p', 'English \u00b7 1080p', 'Several languages \u00b7 4K'])
+    // The provider is still being asked: no name that changes a moment later.
+    expect(versionNames(all, [0, 1, 2], (i) => (i === 0 ? files[0]! : null), (i) => i > 0)).toEqual(['1080p', '4K', t('loading')])
+    // What the file is, is said, also when there is nothing to tell apart.
+    expect(versionNames(all, [0, 1], file)).toEqual(['1080p', '4K'])
+    // Beside one with several languages, the others say theirs.
+    expect(versionNames(all, [0, 4, 6])).toEqual(['Regular', 'English \u00b7 Dolby Vision', 'Several languages'])
+    // The sound stands under Audio already: a dub is not named again. Subtitles in the picture only when they differ.
+    const persian = [{ label: 'sub:fa' }, { label: 'dub:fa' }, { label: 'copy', desc: 'dub:fa 4K' }, { label: 'original' }, { label: '4K', desc: 'same' }, { label: '4K' }]
+    expect(versionNames(persian, [1, 2])).toEqual(['Regular', '4K'])
+    expect(versionNames(persian, [0, 3, 4, 5])).toEqual([versionLabel('sub:fa'), 'Regular', `4K \u00b7 ${versionLabel('sub:fa')}`, '4K'])
+    // An English film: the copy with subtitles in the picture beside the plain English one.
+    expect(versionNames([{ label: 'sub:fa' }, { label: 'en' }], [0, 1])).toEqual(['Persian subtitles', 'Regular'])
+    expect(versionNames(persian, [0, 4])).toEqual(['Regular', '4K'])
   })
 })
 

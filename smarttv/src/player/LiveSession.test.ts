@@ -38,6 +38,7 @@ function container() {
     live: {
       snapshot: async () => new Snapshot([A, B], []),
       versions: async (ch: LiveChannel) => versionsOf(ch),
+      broadcastOf: async () => null,
       offered: (ch: LiveChannel) => versionsOf(ch),
       setting: async (family: string) => settings.get(family) ?? null,
       saveSetting: async (family: string, change: (s: ChannelSettingEntity) => ChannelSettingEntity) => {
@@ -348,9 +349,9 @@ describe('LiveSession', () => {
     expect(audio.map((it) => it.detail)).toEqual(['AAC Stereo', 'Dolby Digital 5.1'])
     expect(audio[1]?.selected).toBe(true)
     const text = session.state.text.value
-    expect(text.map((it) => it.label)).toEqual([t('off'), 'English'])
+    expect(text.map((it) => it.label)).toEqual([t('off'), 'English (CC)'])
     expect(text[0]?.selected).toBe(true)
-    expect(text[1]?.detail).toBe(t('track_sdh'))
+    expect(text[1]?.detail).toBeNull()
     session.toggleSubtitles()
     expect(engine.callsOf('selectTrack')).toEqual(['selectTrack text t-en'])
     session.nextAudio()

@@ -7,12 +7,15 @@
  */
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { MutableStateFlow } from '../../kit/flow'
-import { useLaunched, useFlow } from '../../kit/hooks'
+import { useFlowEntry, useLaunched } from '../../kit/hooks'
 import type { FocusProps, FocusRequester } from '../../kit/focus/engine'
 import { useFocusRequester } from '../../kit/focus/react'
 import { Lines } from '../../kit/Lines'
 import { DP } from '../../kit/stage'
+import { Ahead, hurryPicture, queuePicture } from '../../kit/pictureQueue'
+import { soonWord, today } from '../../data/EpisodeDates'
 import { CardMenu } from '../CardMenu'
+import { EpisodePanel } from '../EpisodePanel'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import { argb } from '../Theme'
@@ -80,8 +83,8 @@ function PosterFound(p: PosterCardProps): JSX.Element {
   const prefetch = (useContainer() as AppContainer | undefined)?.prefetch
   const key = p.card.key
   useLaunched(() => prefetch?.needPosters([key]), [prefetch, key])
-  const found = useFlow(prefetch ? prefetch.posters : NO_POSTERS)
-  return <PosterTile {...p} poster={found.get(key) ?? null} />
+  const found = useFlowEntry(prefetch ? prefetch.posters : NO_POSTERS, key)
+  return <PosterTile {...p} poster={found ?? null} />
 }
 
 const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: string | null }): JSX.Element {
@@ -135,8 +138,7 @@ const NO_FILLED = new MutableStateFlow<ReadonlyMap<string, Card>>(new Map())
 /** The title as TMDB filled it in since its row was built (Kotlin's rememberFilled). */
 function useFilled(card: Card): Card {
   const prefetch = (useContainer() as AppContainer | undefined)?.prefetch
-  const filled = useFlow(prefetch ? prefetch.filled : NO_FILLED)
-  const f = filled.get(card.key)
+  const f = useFlowEntry(prefetch ? prefetch.filled : NO_FILLED, card.key)
   const c = f ? (f.poster == null || f.poster.trim() === '' ? f.copy({ poster: card.poster }) : f) : card
   // Not known yet: asked at TMDB once (Prefetch), and shown here when it comes in.
   const unknown = c.keyArt == null
@@ -239,16 +241,22 @@ export function cachedPicture(url: string): boolean {
 }
 
 /** Fetches [url] into the browser (Coil's `imageLoader.enqueue`): [done] gets the picture, or null when it failed. */
-function fetchPicture(url: string, done: (img: HTMLImageElement | null) => void): void {
+function fetchPicture(url: string, ahead: Ahead, done: (img: HTMLImageElement | null) => void): void {
   if (typeof window === 'undefined' || typeof window.Image === 'undefined') return
-  const img = new window.Image()
-  img.decoding = 'async'
-  img.onload = () => {
-    rememberPicture(url)
-    done(img)
-  }
-  img.onerror = () => done(null)
-  img.src = url
+  queuePicture(url, ahead, (ended) => {
+    const img = new window.Image()
+    img.decoding = 'async'
+    img.onload = () => {
+      ended()
+      rememberPicture(url)
+      done(img)
+    }
+    img.onerror = () => {
+      ended()
+      done(null)
+    }
+    img.src = url
+  })
 }
 
 /**
@@ -276,8 +284,11 @@ export const WideWarm = {
     return img
   },
 
-  /** [owner] (a row) needs [urls] the moment its ring lands on them: fetched if need be, kept until it says otherwise. */
-  hold(owner: object, urls: readonly string[]): void {
+  /**
+   * [owner] (a row) needs [urls] the moment its ring lands on them: fetched if need be, the first [now] of
+   * them before anything else, and kept until it says otherwise.
+   */
+  hold(owner: object, urls: readonly string[], now: number = 0): void {
     const set = new Set(urls)
     this.wanted.set(owner, set)
     let mine = this.held.get(owner)
@@ -290,7 +301,7 @@ export const WideWarm = {
       if (mine.has(u)) continue
       const b = this.get(u)
       if (b) mine.set(u, b)
-      else this.warm(u)
+      else this.warm(u, urls.indexOf(u) < now ? Ahead.Now : Ahead.Wide)
     }
   },
 
@@ -300,10 +311,11 @@ export const WideWarm = {
     this.held.delete(owner)
   },
 
-  warm(url: string): void {
-    if (cachedPicture(url) || this.busy.has(url)) return
+  warm(url: string, ahead: Ahead = Ahead.Now): void {
+    if (cachedPicture(url)) return
+    if (this.busy.has(url)) return hurryPicture(url, ahead)
     this.busy.add(url)
-    fetchPicture(url, (b) => {
+    fetchPicture(url, ahead, (b) => {
       this.busy.delete(url)
       const waiting = this.waiting.get(url)
       this.waiting.delete(url)
@@ -335,10 +347,11 @@ export const WideWarm = {
 export const Warm = {
   busy: new Set<string>(),
   /** [onError]: Coil's error listener. The browser does not say why a picture failed (see GuideImages.notThere). */
-  picture(url: string | null | undefined, onError?: (() => void) | null): void {
-    if (url == null || url.trim() === '' || cachedPicture(url) || this.busy.has(url)) return
+  picture(url: string | null | undefined, onError?: (() => void) | null, ahead: Ahead = Ahead.Near): void {
+    if (url == null || url.trim() === '' || cachedPicture(url)) return
+    if (this.busy.has(url)) return hurryPicture(url, ahead)
     this.busy.add(url)
-    fetchPicture(url, (b) => {
+    fetchPicture(url, ahead, (b) => {
       this.busy.delete(url)
       if (!b && onError) onError()
     })
@@ -387,6 +400,8 @@ export interface WideCardProps {
   description?: string | null
   framed?: boolean
   isNew?: boolean
+  /** Seen before: keeps the tick while it is being watched again, next to the bar. */
+  seen?: boolean
   menuRow?: string | null
   focus?: FocusProps
 }
@@ -399,35 +414,37 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
   const progress = card.progress
   let overlay: ReactNode = null
   if (progress != null) {
-    if (progress >= 0.999) {
-      // Seen to the end: the picture steps back a little, so what is still to watch stands out,
-      // and a solid tick in the corner says it at a glance on any image.
-      overlay = (
-        <>
-          <div className={css.dim} />
+    const done = progress >= 0.999
+    overlay = (
+      <>
+        {/* Seen to the end: the picture steps back a little, so what is still to watch stands out,
+            and a solid tick in the corner says it at a glance on any image. */}
+        {done ? <div className={css.dim} /> : null}
+        {done || p.seen ? (
           <div className={css.doneTick}>
             <SymIcon sym="Check" size={19} />
           </div>
-        </>
-      )
-    } else if (progress > 0) {
-      // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
-      // Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
-      overlay = (
-        <>
-          <div className={css.progressShade} />
-          <div className={css.progressTrack}>
-            <div className={css.progressFill} style={{ width: Math.min(1, Math.max(0.03, progress)) * 100 + '%' }} />
-          </div>
-        </>
-      )
-    }
+        ) : null}
+        {/* How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
+            Not started yet (the next episode), or the length is unknown: no bar, rather than a stub. */}
+        {!done && progress > 0 ? (
+          <>
+            <div className={css.progressShade} />
+            <div className={css.progressTrack}>
+              <div className={css.progressFill} style={{ width: Math.min(1, Math.max(0.03, progress)) * 100 + '%' }} />
+            </div>
+          </>
+        ) : null}
+      </>
+    )
   }
   const menuRow = p.menuRow
+  const soon = card.soon
   return (
     <div className={css.wideCard}>
       <Tile
-        onClick={p.onClick}
+        // An episode that is not here yet: nothing to open, so OK says when it comes.
+        onClick={soon ? () => EpisodePanel.open(card, soon, me, p.onClick) : p.onClick}
         onFocus={p.onFocus}
         scale={1}
         ring={false}
@@ -438,6 +455,9 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
         data={{ 'data-key': card.key }}
       >
         <Art url={card.wideImage ?? card.backdrop ?? card.poster} title={card.title} size="w500" />
+        {/* Not to be watched yet: the picture steps back, and says when it comes. */}
+        {soon ? <div className={css.soonShade} /> : null}
+        {soon ? <span className={'text-labelLarge ' + css.soonWord}>{soonWord(soon, today())}</span> : null}
         {overlay}
       </Tile>
       <div className={'text-titleMedium wrap ' + css.wideTitle + ' ' + css.oneLine}>{card.title}</div>

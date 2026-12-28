@@ -155,6 +155,13 @@
   height: 100%;
 }
 
+/* As high as the button, so the pointer finds it easily. */
+.pillArrow {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 .iconActionColumn {
   display: flex;
   flex-direction: column;
@@ -676,6 +683,26 @@
   width: 100%;
   height: 100%;
   background: rgba(0, 0, 0, 0.349);
+}
+
+.soonShade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.soonWord {
+  position: absolute;
+  left: 8dp;
+  top: 8dp;
+  padding: 4dp 9dp;
+  border-radius: 6dp;
+  background: var(--ink-text);
+  color: var(--ink-bg);
+  white-space: nowrap;
 }
 
 .doneTick {

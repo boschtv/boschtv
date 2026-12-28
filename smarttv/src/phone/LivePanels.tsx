@@ -3,6 +3,7 @@ import { GuideGenre } from '../core/GuideGenre'
 import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { useFlow } from '../kit/hooks'
+import { LiveSport } from '../data/sport/LiveSport'
 import type { LiveActivity } from '../player/LiveActivity'
 import { PictureSize } from '../player/LiveSession'
 import { Playback } from '../player/Playback'
@@ -13,6 +14,7 @@ import { ChannelList, GuideGrid } from './Guide'
 import { useNav } from './nav'
 import { PageBar, Scroller, SheetLine, SheetView } from './parts'
 import { Line, PanelFrame, Section } from './PlayerPanels'
+import { CamerasBody, MatchBody, RaceBody, TournamentBody } from './Sport'
 import css from './LivePanels.module.css'
 
 /*
@@ -22,7 +24,7 @@ import css from './LivePanels.module.css'
  */
 
 /** A subject of live TV's choices. 'menu': the list of subjects (only small, where there is no row of buttons). */
-export type LivePanelName = 'menu' | 'guide' | 'channels' | 'tracks' | 'picture' | 'versions'
+export type LivePanelName = 'menu' | 'guide' | 'channels' | 'tracks' | 'picture' | 'versions' | 'sport' | 'cameras' | 'moments'
 
 /** The guide's programme as the Live TV page's airings are: what its page and the TV's tap rules take. */
 export function airingOf(ch: LiveChannel, p: ProgrammeEntity): Airing {
@@ -56,16 +58,20 @@ export function guideTap(ch: LiveChannel, p: ProgrammeEntity, now: number = Date
 }
 
 /** Small: the subjects, each opening its own sheet. */
-export function LiveMenu(p: { show: (panel: LivePanelName) => void; onClose: () => void }): JSX.Element {
+export function LiveMenu(p: { activity: LiveActivity; show: (panel: LivePanelName) => void; onClose: () => void }): JSX.Element {
   const c = useContainer()
   const versions = useFlow(c.liveSession.state.versions)
+  const sport = useSport(p.activity)
   return (
     <SheetView title={t('settings')} onClose={p.onClose} testId="phone-options-sheet">
-      <SheetLine label={t('tv_guide')} on={null} onTap={() => p.show('guide')} testId="menu-guide" />
-      <SheetLine label={t('all_channels')} on={null} onTap={() => p.show('channels')} testId="menu-channels" />
-      <SheetLine label={t('subs_audio')} on={null} onTap={() => p.show('tracks')} testId="menu-tracks" />
-      <SheetLine label={t('picture')} on={null} onTap={() => p.show('picture')} testId="menu-picture" />
-      {versions.length > 1 ? <SheetLine label={t('version')} on={null} onTap={() => p.show('versions')} testId="menu-versions" /> : null}
+      {sport.label !== null ? <SheetLine icon="Leaderboard" label={sport.label} on={null} onTap={() => p.show('sport')} testId="menu-sport" /> : null}
+      {sport.cameras !== null ? <SheetLine icon="Videocam" label={t('cameras')} on={null} onTap={() => p.show('cameras')} testId="menu-cameras" /> : null}
+      {sport.moments.length > 0 ? <SheetLine icon="History" label={t('moments')} on={null} onTap={() => p.show('moments')} testId="menu-moments" /> : null}
+      <SheetLine icon="Calendar" label={t('tv_guide')} on={null} onTap={() => p.show('guide')} testId="menu-guide" />
+      <SheetLine icon="List" label={t('all_channels')} on={null} onTap={() => p.show('channels')} testId="menu-channels" />
+      <SheetLine icon="Subtitles" label={t('subs_audio')} on={null} onTap={() => p.show('tracks')} testId="menu-tracks" />
+      <SheetLine icon="AspectRatio" label={t('picture')} on={null} onTap={() => p.show('picture')} testId="menu-picture" />
+      {versions.length > 1 ? <SheetLine icon="Hd" label={t('version')} on={null} onTap={() => p.show('versions')} testId="menu-versions" /> : null}
     </SheetView>
   )
 }
@@ -254,5 +260,92 @@ export function ChannelsPage(): JSX.Element {
       <PageBar title={t('all_channels')} />
       <ChannelList playing={current?.family ?? null} onChannel={(ch) => Playback.live(ch.main.id)} />
     </Scroller>
+  )
+}
+
+/** The sport on the channel that plays, as the TV's player knows it: what there is to open, and what it is called. */
+export function useSport(a: LiveActivity) {
+  const match = useFlow(a.ui.match)
+  const race = useFlow(a.ui.race)
+  const tournament = useFlow(a.ui.tournament)
+  const cameras = useFlow(a.ui.cameras)
+  const moments = useFlow(a.ui.moments)
+  const label = match !== null ? t('match_stats') : race !== null ? t('race_standings') : tournament !== null ? t('tournament_panel') : null
+  return { match, race, tournament, cameras, moments, label }
+}
+
+/** The match, the race or the tournament on this channel. */
+export function LiveSportPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element | null {
+  const c = useContainer()
+  const current = useFlow(c.liveSession.state.current)
+  const { match, race, tournament, cameras, label } = useSport(p.activity)
+  if (label === null) return null
+  return (
+    <PanelFrame big={p.big} title={label} onClose={p.onClose} testId="phone-sport">
+      <div className={css.sport}>
+        {match !== null ? (
+          <MatchBody
+            match={match}
+            // A goal or a card again, as a short clip; live again when it ends.
+            replay={
+              current?.archive === true
+                ? (mo) => {
+                    p.onClose()
+                    p.activity.watchClips([new LiveSport.MatchMoment(match, mo, current)])
+                  }
+                : null
+            }
+          />
+        ) : race !== null ? (
+          <RaceBody first={race} drivers={cameras?.drivers ?? []} />
+        ) : tournament !== null ? (
+          <TournamentBody m={tournament} />
+        ) : null}
+      </div>
+    </PanelFrame>
+  )
+}
+
+export function LiveCamerasPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element | null {
+  const c = useContainer()
+  const current = useFlow(c.liveSession.state.current)
+  const { race, cameras } = useSport(p.activity)
+  if (cameras === null) return null
+  return (
+    <PanelFrame big={p.big} title={t('cameras')} onClose={p.onClose} testId="phone-cameras">
+      <div className={css.sport}>
+        <CamerasBody
+          set={cameras}
+          board={race}
+          current={current?.family ?? null}
+          onPick={(ch) => {
+            p.activity.camera(ch)
+            p.onClose()
+          }}
+        />
+      </div>
+    </PanelFrame>
+  )
+}
+
+/** Goals and cards of the matches on now, to see again as a short clip. */
+export function LiveMomentsPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element {
+  const { moments } = useSport(p.activity)
+  return (
+    <PanelFrame big={p.big} title={t('moments')} onClose={p.onClose} testId="phone-moments">
+      <div className={css.sport}>
+        {moments.map((mm) => (
+          <SheetLine
+            key={mm.key}
+            icon="Replay"
+            label={p.activity.momentLabel(mm)}
+            onTap={() => {
+              p.onClose()
+              p.activity.watchClips([mm])
+            }}
+          />
+        ))}
+      </div>
+    </PanelFrame>
   )
 }

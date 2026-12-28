@@ -6,6 +6,8 @@ import type { Airing } from '../db/Entities'
 import type { LiveChannel, LiveChannels } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Espn } from './Espn'
+import type { Darts } from './Darts'
+import type { F1Api } from './F1Api'
 import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
 import { LiveSport } from './LiveSport'
@@ -15,7 +17,7 @@ const NOW = at('2026-12-09T20:53:00Z')
 const events = EspnParser.soccer(fixture('champions-league.json'))
 const arsenal = events.find((it) => it.id === '401915367')!
 
-const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive }) as unknown as LiveChannel
+const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive, main: { name } }) as unknown as LiveChannel
 
 function airing(family: string, name: string, title: string, subtitle: string | null, from: string, to: string, id: number = 1): Airing {
   return { channelId: id, channelName: name, logo: null, family, start: at(from), stop: at(to), title, description: null, subtitle, categories: 'Sport|Voetbal', genres: 0, episode: null, image: null, year: null }
@@ -28,15 +30,17 @@ function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial
       airing('0/ziggo-sport-2', 'Ziggo Sport 2', 'UEFA Champions League', 'Arsenal - Real Madrid', '2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z', 1),
       airing('2/tnt-1', 'TNT Sports 1', 'Arsenal / Real Madrid', null, '2026-12-09T19:30:00Z', '2026-12-09T22:15:00Z', 2),
     ])
-  const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), ...opts.espn } as unknown as Espn
+  const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), tournaments: vi.fn(async () => []), ...opts.espn } as unknown as Espn
+  const f1 = { lastRace: async () => null, season: async () => [] } as unknown as F1Api
+  const darts = { worlds: async () => null } as unknown as Darts
   const db = { channels: () => ({ airings }) } as unknown as AppDatabase
   const live = {
     async snapshot() {
-      return { byFamily: new Map(channels.map((it) => [it.family, it])), of: () => null }
+      return { all: channels, byFamily: new Map(channels.map((it) => [it.family, it])), of: () => null }
     },
   } as unknown as LiveChannels
   const prefs = { contentNow: async () => new ContentPrefs() } as unknown as Prefs
-  return { sport: new LiveSport(espn, db, live, prefs), espn, airings, channels }
+  return { sport: new LiveSport(espn, f1, darts, db, live, prefs), espn, airings, channels }
 }
 
 describe('LiveSport', () => {
@@ -64,6 +68,46 @@ describe('LiveSport', () => {
     expect(espn.events).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps a match that runs late, past the guide', () => {
+    const min = 60_000
+    const v = (family: string, stop: number, guess: boolean = false) => new LiveSport.Version(channel(family, family), 'nl', 0, stop * min, guess)
+    const until = (now: number, ...list: LiveSport.Version[]) => LiveSport.runningLate(list, now * min).map((it) => it.until / min)
+    // Both channels stay; one that stopped long before the others had another part of it, and a guess is no promise.
+    expect(until(250, v('a', 240), v('b', 225))).toEqual([265, 265])
+    expect(until(250, v('a', 240), v('b', 100), v('c', 240, true))).toEqual([265, 100, 240])
+    expect(until(200, v('a', 240))).toEqual([240])
+    // Not for ever.
+    expect(until(240 + 4 * 60 + 1, v('a', 240))).toEqual([240])
+    const match = new LiveSport.Match(arsenal, LiveSport.runningLate([v('a', 240), v('b', 240)], 250 * min))
+    expect(match.channelsNow('a', 250 * min).map((it) => it.channel.family)).toEqual(['a', 'b'])
+  })
+
+  it('reads yesterday too in the small hours only', async () => {
+    const day = new Date(NOW)
+    const night = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 1).getTime()
+    const { sport, espn } = make()
+    await sport.today(night)
+    expect(espn.events).toHaveBeenCalledTimes(2)
+    await sport.today(night + 4 * 3_600_000)
+    expect(espn.events).toHaveBeenCalledTimes(3)
+  })
+
+  it('offers the other channels of the match being watched, not one that is off the air or a guess', async () => {
+    const { sport } = make()
+    const m = (await sport.today(NOW))[0]!
+    const ch = m.best.channel
+    const V = LiveSport.Version
+    const other = (family: string) => channel(family, family)
+    const versions = [new V(ch, 'nl', 0, 100), new V(other('6/signal-2'), 'nl-BE', 10, 90), new V(other('6/late'), 'nl-BE', 60, 200), new V(other('6/maybe'), 'nl-BE', 0, 100, true)]
+    const match = new LiveSport.Match(m.event, versions)
+    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/signal-2'])
+    // The only one on air, and a channel that shows something else.
+    expect(match.channelsNow(ch.family, 95)).toEqual([versions[0], versions[2]])
+    expect(match.channelsNow(ch.family, 5)).toEqual([])
+    expect(match.channelsNow('0/npo-1', 50)).toEqual([])
+    expect(match.channelsNow(null, 50)).toEqual([])
+  })
+
   it('never throws: a failed read gives the last list, or nothing', async () => {
     let fail = false
     const { sport } = make({ espn: { events: async () => { if (fail) throw new Error('down'); return events } } })
@@ -74,6 +118,33 @@ describe('LiveSport', () => {
     expect((await sport.today(NOW + 61_000)).length).toBe(1)
     fail = true
     expect((await sport.today(NOW + 122_000)).length).toBe(1)
+  })
+
+  it('knows what a channel can switch to at once, while the list is being made again', async () => {
+    let wait: Promise<void> | null = null
+    const { sport } = make({ espn: { events: async () => { await wait; return events } } })
+    const family = '0/ziggo-sport-2'
+    expect(sport.knownOn(family, NOW)).toBeNull()
+    expect(sport.settled).toBe(false)
+    await sport.today(NOW)
+    expect(sport.settled).toBe(true)
+    let go = () => {}
+    wait = new Promise((r) => { go = () => r() })
+    const next = sport.today(NOW + 61_000)
+    expect(sport.knownOn(family, NOW + 61_000)?.channelsNow(family, NOW + 61_000).length).toBe(2)
+    go()
+    expect((await next).length).toBe(1)
+  })
+
+  it('tries again soon after a failed read, not a minute later', async () => {
+    let fail = true
+    const { sport } = make({ espn: { events: async () => { if (fail) throw new Error('down'); return events } } })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await sport.today(NOW)).toEqual([])
+    expect(sport.settled).toBe(false)
+    fail = false
+    expect((await sport.today(NOW + 11_000)).length).toBe(1)
+    expect(sport.settled).toBe(true)
   })
 
   it('tells which match is on a channel now, and its moments when the channel has catch-up', async () => {

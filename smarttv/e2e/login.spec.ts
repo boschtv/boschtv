@@ -95,7 +95,7 @@ test('a phone sends the login: the fields fill, the TV logs in, the phone hears 
   expect(sent.body).toContain('<p class="msg">Sent. Look at your TV.</p>')
   expect(sent.body).not.toContain('<p class="msg"></p>')
   // The language step follows the quick check of the login, as after typing it.
-  await expect(page.getByText('Your language', { exact: true })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText('Your languages and countries', { exact: true })).toBeVisible({ timeout: 15000 })
   await page.screenshot({ path: SHOTS + 'phone-sent.png' })
   // As on Android the server lives as long as LoginScreen, which also draws the language step (its
   // DisposableEffect comes before the early return); a second login from a phone is ignored there.
@@ -175,7 +175,7 @@ test('with a computer keyboard: a click starts typing, Tab and Shift+Tab move be
 
 test('empty fields: the hint to fill in all three', async ({ page }) => {
   await page.goto('/#bench/login?login=no')
-  await page.waitForTimeout(500)
+  await expect.poll(() => focusedText(page)).toMatch(/Log in/)
   await press(page, 'Enter')
   await expect(page.getByText('Enter server, username and password.')).toBeVisible()
 })

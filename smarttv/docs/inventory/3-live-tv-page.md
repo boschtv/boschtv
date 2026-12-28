@@ -22,19 +22,19 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Match hero for a match that has not started shows the kick-off time instead of a score; one that is over shows "Full time"; "N channels" is added when it is on several channels | MatchHero, scoreLine | same |
 | A match whose channel is not certain says "Channel not sure" in the eyebrow and shows the explanation "Your TV guide only names the league, not this match. It may be on one of these channels, or only on a channel without a guide." | MatchHero: m.unsure | same |
 | The match hero ends with up to 4 channels this match is on, joined by "  ·  ", each with the commentary language in brackets, e.g. "NPO 1 (Nederlands)" | MatchHero | same |
-| A match that is not football (F1) shows its title (2 lines) and the top 3 of the race "1. VER   2. NOR   3. LEC" instead of crests | MatchHero | same |
+| A match that is not football (F1) shows its title (2 lines) and the top 3 of the race as a podium with their photos instead of crests | MatchHero | same |
 | A repeat of a match (a channel airing it again) shows a hero with a REPEAT tag, "LEAGUE · CHANNEL · day time – time", the two crests with "–" between (no score, so it is not given away), club names and "Played <day time>"; with a progress bar if airing now | LiveHero: RepeatHero | same |
 | The Live TV page has no background of its own; the app background shows | LiveTvScreen | same |
 | No channels in the catalog: the rows area shows "No channels found. Update the catalog in Settings." | LiveTvScreen: no_channels | same |
-| While rows are first being built nothing is shown in the rows area; the rows of the last visit are shown at once when coming back | LiveRowsCache | same |
+| While rows are first being built the rows area shows two rows of quiet grey tiles (after 200 ms), then the channel rows, then the rest; the rows of the last visit are shown at once when coming back, for the same profile. They are made in the background before the page is opened the first time | WaitingRows, LiveRowsCache, WarmPages | same |
 
 ### Rows: what they contain and their order (LiveHome.kt)
 | Feature | Where | Port |
 | --- | --- | --- |
-| Rows are sorted by a fixed rank: Continue watching, On TV now, Favorites, TV channels category, Watch later, Your shows: next on, Missed? Watch it back, Popular channels, Tonight at 20:30, Films on now, Shows tonight, Series on TV, Films tonight, Sport on now, Talk shows & entertainment, Reality, Documentaries, News on now, the film-genre rows, For kids, Music, Sport tomorrow; the other channel categories come after | LiveHome.kt: ROW_ORDER, rowRank | same |
+| Rows are sorted by a fixed rank: Continue watching, Sport on now, On TV now, Favorites, TV channels category, Watch later, Your shows: next on, Missed? Watch it back, Popular channels, Tonight at 20:30, Films on now, Shows tonight, Series on TV, Films tonight, Talk shows & entertainment, Reality, Documentaries, News on now, the film-genre rows, For kids, Music, Sport tomorrow; the other channel categories come after | LiveHome.kt: ROW_ORDER, rowRank | same |
 | Two rows are added by the screen on top of that rank: "Everything on TV" (three shortcut tiles) comes right under Continue watching (or first when there is none), then "Sport today" (match tiles of today, max 20, only matches not over or with a catch-up/repeat; left out when empty); all rows after that follow the rank | LiveTvScreen: list = ... add(...) | same |
 | "Continue watching": only the channel history: channels watched in full screen for over a minute, last one first (15 max, one per channel); not the channel the big picture plays, so a fresh profile has no such row | buildRows: recent | same |
-| "On TV now": what is on now on the ordinary channels (General, Belgian/regional and Series categories) as programme tiles, in channel number order, adult genre left out; only shown with at least 3; max 40 | buildRows: now/tv | same |
+| "On TV now": what is on now on the ordinary channels (of everything, or of series) as programme tiles, in channel number order, adult genre left out; only shown with at least 3; max 40 | buildRows: now/tv | same |
 | "Watch later": programmes saved for later, by start time, with "Watch back" when already over | buildRows: later | same |
 | "Your shows: next on": the next airing (within 4 days) of each followed show and each show watched for a while lately (up to 60 titles), once per title, daily news/talk shows left out unless followed | buildRows: shows | same |
 | "Missed? Watch it back": airings of those titles that ended already (in the catch-up window), max 30, with a "Watch back" tag | buildRows: missed | same |
@@ -44,13 +44,14 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Only films on channels you have are listed (the guide also holds other countries' channels), each airing once; a film that started more than 10 minutes ago only counts if more than 30 minutes remain | buildRows: films filter | same |
 | "Tonight at 20:30": what every ordinary channel airs at 20:30, in channel order, one per channel, shown until 21:00, needs 3, max 40 | buildRows: tonight/tv | same |
 | "Shows tonight": the evening's programmes on ordinary channels until 03:00 (not films, news, kids, sport), in time order then channel number, one per title, needs 3, max 40 | buildRows: tonight/shows | same |
-| "Sport on now", "News on now": what is on now by kind (films excluded), needs 3, max 30 | buildRows: nowRow | same |
+| "Sport on now", "News on now": what is on now by kind (films excluded), needs 3, max 30. Sport leaves out what Sport today already shows, and your sports come first | buildRows: nowRow | same |
+| A programme or channel only shows a match that is really in it: names are read per sport, and a darts, tennis or motorsport programme never gets a football match | LiveSport | same |
 | "Series on TV", "Talk shows & entertainment", "Documentaries", "Reality", "Music": from now to the end of tomorrow in time order, one per title, needs 3, max 30, each with its own genre filter | buildRows: ahead(...) | same |
 | "For kids": kids' programmes (not films) until 03:00 tonight only | buildRows: tv/kids | same |
 | "Sport tomorrow": sport programmes starting after 06:00 tomorrow until the end of tomorrow, needs 3 | buildRows: tomorrow/sport | same |
 | "Favorites": every favourite channel as a channel tile | buildRows: favorites | same |
 | "Popular channels": channels showing today's biggest live matches (first 3 on-air matches), then the country's most watched channels with something on (ranked by yearly viewing share), and for a country without a ranking its first 12 channels; max 16 | buildRows: popular, ChannelReach | same |
-| One row per channel category named "Channels: <category>" (TV channels, Sport, Films, Series, Kids, Documentaries, News, Music, Belgian or Dutch channels, English channels, Other languages, Events), max 60 tiles, only non-empty categories | buildRows: g/<id> | same |
+| One row per chosen country ("Channels: Iran"), in the order of the viewer's list, its ordinary channels first (no row for a "Sport only" country); then one per topic across the countries (Sport, Films, Series, Kids, Documentaries, News, Music, Events); max 60 tiles, only non-empty ones | buildRows: g/<id> | same |
 | The Events category shows only the channels that have something on now | buildRows | same |
 | Adult-rated programmes are left out of every programme row | buildRows: GuideGenre.ADULT | same |
 | Rows follow the clock: after the first show on screen has ended the rows are built again, at most every 5 minutes (earliest end + 5 s, but not under 5 min) | LiveTvScreen: tick | same |
@@ -86,6 +87,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Rows glide in steady steps when a key is held: one step per 150 ms | HOLD_STEP_MS | same |
 | Up from the first row leaves the page to the menu bar; the page remembers it was left with a key | LiveTvScreen: leftRows | same |
 | Back while scrolled below the first row scrolls to the top and puts focus on the first tile; Back at the top leaves the page (as on the other tabs) | LiveTvScreen: BackHandler | same |
+| Sport the guide has no picture for: the crests in the clubs' colours with the score, or the first three drivers and the circuit; else the official art of a fight night; else the sport's own design. The guide's own picture always comes first | LiveTile, SportArt, KindArt | same |
 | OK on a channel tile opens the channel full screen (player) | open: ChannelTile | same |
 | OK on a programme tile: a film opens its programme page; a programme on now plays its channel; a programme that is over and has catch-up plays from its start; any other opens its programme page | open: ProgrammeTile | same |
 | OK on a match tile: a finished match plays from its start from catch-up; a match not yet on opens its programme page (to be reminded; marked as sport so it offers alerts); a match on several channels (or not sure) opens the channel choice; else plays its channel | open: MatchTile | same |
@@ -204,9 +206,9 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Which copy plays first: the one you chose before for that channel (kept by its label), else the best that the screen can show (4K screen: the "8K" copy, which is in practice a 4K picture at a higher bitrate; Full HD screen: Full HD; HD screen: HD), then the sharper ones, a failed copy goes to the back | LiveChannels.versions/screenTier, ChannelCopies.order | player: screen size check; tier from window.screen |
 | Screen tier: a display of 3000+ px wide = 5, 1600+ = 3, otherwise 2 | LiveChannels.screenTier | platform: screen resolution (screen.width x devicePixelRatio) |
 | The choice of versions for a channel lists copies best first | LiveChannels.offered | same |
-| The channel list holds every channel once and numbers them 1..n: the main Dutch channels first in TV order (NPO 1, NPO 2, NPO 3, RTL 4, RTL 5, SBS6, RTL 7, Veronica, Net5, RTL 8, SBS9 = 1-11), then category by category with your own language first; number keys dial those numbers | LiveChannels.build, ChannelKinds.dutchNumber | same |
-| Every channel is in exactly one app category, never the provider's lists (which are packages and qualities): TV channels, Sport, Films, Series, Kids, Documentaries, News, Music, Belgian channels (Dutch channels for a Flemish viewer), English channels, Other languages, Events | LiveChannels.Category | same |
-| A general channel goes under TV channels when it is in the home language, Belgian/Dutch when regional, English channels when English, Other languages otherwise; sport, films, series, kids, docs, news, music and events channels keep that category in any language | Category.of | same |
+| The channel list holds every channel once and numbers them 1..n: the main Dutch channels first in TV order (NPO 1, NPO 2, NPO 3, RTL 4, RTL 5, SBS6, RTL 7, Veronica, Net5, RTL 8, SBS9 = 1-11), then category by category with your first country first; number keys dial those numbers | LiveChannels.build, ChannelKinds.dutchNumber | same |
+| The channel list has a group per chosen country with all its channels, and a group per topic across the countries (Sport, Films, Series, Kids, Documentaries, News, Music, Events); never the provider's lists (which are packages and qualities) | LiveChannels.build | same |
+| A general channel is only in its country's group; what is kept of a "Sport only" country counts as sport | LiveChannels.build | same |
 | A channel's kind is decided in this order: the 11 main Dutch channels are always general; its own name (event, kids, sport, news, documentary, music, films, series words in many languages, checked in that order); the guide's mix over the next 24 h; the provider's list names | ChannelKinds.of | same |
 | By guide mix a channel is: sport at 60% sport programmes, kids at 60%, news/talk at 60%, films at 50%, docs/nature/history at 60%, music at 60%, series/soap/comedy/reality at 70%; needs at least 4 programmes with a known kind; a mixed channel is general | ChannelKinds.fromGuide | same |
 | Event channels stay "Events" even when their list is called Sport; the Events row/category shows only channels with something on now | ChannelKinds.of, buildRows | same |
@@ -231,7 +233,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | --- | --- | --- |
 | Two guides are combined: the provider's own XMLTV file (the whole guide in one download, from 1 h ago to 36 h ahead, stored in one go; refreshed at most twice a day and only when nothing is playing) and a free community guide per country | Epg.fillAll, App.refreshGuide | platform: needs a large download; XMLTV parsing in a worker; CORS on a plain-http provider |
 | The provider's guide, when it has no file, is fetched per channel on demand and kept; refetched when the stored list ends within 3 h and was last fetched more than 30 minutes ago, or after 6 h | Epg.upcoming/fetch | same |
-| The free guide ("epg share") gives 4 days ahead, genres, pictures, episode titles and match teams; one gzip file per country: home country, Belgium/Flanders for a Dutch viewer with Belgian channels, the UK for English live | ExtraGuide.files | same |
+| The free guide ("epg share") gives 4 days ahead, genres, pictures, episode titles and match teams; one gzip file per country the viewer chose | ExtraGuide.files | same |
 | Free guide channels are matched to yours by name (the file's display names, or its id "NPO.1.nl" read as "NPO 1"); "ESPN" in the guide matches "ESPN 1" when no real "ESPN" exists | Epg.fillExtra | same |
 | For channels the free guide covers, its listings replace the provider's (not written over) as long as they reach 12 h ahead; when the free guide stops reaching ahead the provider's guide takes over again | Epg.fillAll: covered | same |
 | The free guide is refreshed every 6 hours (also while something plays) and after a catalog update; the file is only downloaded when the kept copy is older than 6 h and the server has a newer one (If-Modified-Since); if it fails the page retries in about an hour; when new data comes in the Live page rebuilds | App.refreshFreeGuide, ExtraGuide.fetch | same |
@@ -299,8 +301,11 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Repeats: matches played in the last 3 days (football, finished) that the guide shows again from 3 h ago to 12 h ahead (programme of 40+ minutes starting at least 1 hour after kick-off, naming both clubs in title, subtitle or description) show as repeats; cached 10 minutes | LiveSport.repeats, MatchFinder.repeats | same |
 | A repeat is shown with its REPEAT tag and without the score; the tile says "Channel · Repeat" | RepeatHero, LiveTile | same |
 | A programme tile or channel tile "knows" its match: matched by channel, time overlap and the match's versions (also when it is a build-up) | matchOn | same |
+| NBA, NHL, NFL and rugby games come from the same scoreboard: in Sport today after the football, with crests and scores on their programmes; only of today, without goals, cards or statistics | Leagues.other, Espn.events, EspnParser.other | same |
+| Which sport a programme is follows from its categories, title and subtitle | SportTile.kindOf | same |
+| Fight nights (UFC, WWE, boxing...) get their official art from TMDB: a numbered night by that number, "X vs Y" by both last names, any other name of two or more words only within a week of its release date; when several fit, the nearest in time; never a countdown or post-show | FightNight, Trends.fightOnTv, LiveArt.fight | same |
 | Match statistics (possession, shots, on target, corners, fouls, yellow cards, goals with scorers, red cards, moments with clock times) come from ESPN's match summary; kept 1 minute while live, 30 minutes otherwise | Espn.summary | same |
-| League tables and F1 standings are fetched by the code but not shown anywhere in the app | Espn.table/f1Standings | same |
+| F1 standings are shown in the player (Standings); league tables are fetched by the code but not shown anywhere in the app | Espn.table/f1Standings | same |
 
 ### Match panel (MatchStats.kt)
 | Feature | Where | Port |
@@ -398,3 +403,30 @@ What the page asks of the video engine for the in-page preview:
 - Row rebuild throttle = at least 5 min (LiveHome.kt:327).
 - Free guide refresh = 6 h; provider guide = 12 h (App.kt:149-160); provider guide window = 1 h ago to 36 h ahead; free guide = 1 h ago to 4 days ahead; archive keeps up to 7 days back.
 - Row limits: continue 15, on now 40, later all, shows 4-day lookahead 60 titles, missed 30, films 30, tonight 40, per-kind rows 30, popular 16, channel categories 60; every list row needs 3 tiles (films tonight needs 2) except Continue, Favorites, Watch later, Your shows, Popular, categories which show with 1+.
+
+## One tile per event: tournaments, fight nights and race weekends
+
+- `data/sport/Tournament.kt`: one model for darts, tennis and fights: sessions, bouts, sides, the best averages. `Darts.kt` reads the World Darts Championship from Wikipedia (credit in the panel), `Espn.kt` tennis and UFC. Free sources, so a few minutes behind.
+- `FightNight.nights`: a boxing or kickboxing night only the guide knows is made of the channels that name the same two fighters. At least two channels at the same time, or a pay-per-view channel, and one of them has to say it is a fight. Such a night has channels and a time, and no results switch.
+- `EventChannels.kt`: pay-per-view channels carry the event in their own name, with a date. That name is read as a programme; on screen only the channel's own part stays ("PPV EVENT 2").
+- `ui/TournamentPanel.kt`: opens from the tile (with the channels on top) and from the button in the player's bar (without). Results start hidden every time.
+- `ui/WeekendPanel.kt`: a Grand Prix: channels, cameras, earlier sessions with catch-up, standings.
+
+## Line-ups
+
+- `data/sport/Formation.kt` puts the eleven on the pitch by the formation the scoreboard gives; without a formation there is a list. `ui/LineUps.kt` draws it in the match panel. Goals and cards are left off while scores are hidden.
+
+## Matches that run late
+
+- `data/sport/LiveSport.kt` (`runningLate`): when the guide's end has passed and the match is still on, its channels keep it, for at most four hours. A channel that stopped well before the others had another part of it. A tournament stays for up to three hours, as long as its scores say it is not over (`Tournament.kt`).
+- `data/sport/SecondHalf.kt`: a football match watched for ten minutes and left in the break gives one card when it goes on. Darts and tennis have no such signal in free score data.
+
+## Your clubs and drivers
+
+- The tile is called "Your sports": its first page chooses sports. The Live TV page shows only those sports (all of them with none chosen); the last tile of Sport today, "All sports", opens a row for every sport.
+- A club you follow is always shown, also when its sport is not chosen.
+- `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. Alerts are off until you switch them on for that club.
+
+## Hidden scores
+
+- `data/sport/Scores.kt` and the switch in Settings > Sport. With it on, scores, goalscorers, the podium and goal alerts stay away; the menu of a match shows its score for that match only.

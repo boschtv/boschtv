@@ -2,16 +2,21 @@ package nl.boschtv.tv.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.R
+import nl.boschtv.tv.core.CameraKind
+import nl.boschtv.tv.core.CameraSet
+import nl.boschtv.tv.core.Cameras
 import nl.boschtv.tv.core.ChannelCopies
 import nl.boschtv.tv.core.ChannelKind
 import nl.boschtv.tv.core.ChannelKinds
-import nl.boschtv.tv.core.Lang
-import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.core.ContentPrefs
 import nl.boschtv.tv.ui.Texts
+import nl.boschtv.tv.ui.title
 import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ChannelSettingEntity
@@ -37,8 +42,8 @@ data class LiveChannel(
 }
 
 /**
- * A category of the channel list: the app's own ("Sport", "Kids", "Belgian channels"), never the provider's
- * lists, which are packages and qualities ("Nederland Ultra", "Basis TV+"). Every channel is in one.
+ * A group of the channel list: a country the viewer chose, or a topic across them ("Sport", "Kids"); never the
+ * provider's lists, which are packages and qualities ("Nederland Ultra", "Basis TV+").
  */
 data class LiveGroup(val id: String, val name: String, val channels: List<LiveChannel>)
 
@@ -51,11 +56,30 @@ data class ChannelVersion(val copy: ChannelEntity, val label: String, val tier: 
  * but not on every key press.
  */
 class LiveChannels(private val context: Context, private val db: AppDatabase, private val user: UserDatabase, private val prefs: Prefs) {
-    class Snapshot(val all: List<LiveChannel>, val groups: List<LiveGroup>) {
-        val byFamily: Map<String, LiveChannel> = all.associateBy { it.family }
+    /** [main]: the ordinary channels (of everything, or of series) in number order. [content]: whose countries these are. */
+    class Snapshot(val all: List<LiveChannel>, val groups: List<LiveGroup>, val main: List<LiveChannel> = emptyList(), private val content: ContentPrefs = ContentPrefs(),
+                   /** The families of the cameras of a race: see [listed]. */
+                   private val cameras: Set<String> = emptySet()) {
+        val byFamily: Families = Families(all.associateBy { it.family }, content)
+        /** The channels to go through: without the cameras of a race, which are chosen from the race itself. Search has them all. */
+        val listed: List<LiveChannel> = if (cameras.isEmpty()) all else all.filter { it.family !in cameras }
         private val byId: Map<Long, LiveChannel> = buildMap { all.forEach { ch -> ch.copies.forEach { put(it.id, ch) } } }
         fun of(channelId: Long): LiveChannel? = byId[channelId]
         fun group(id: String) = groups.firstOrNull { it.id == id }
+        /** The provider groups that hold the cameras of a race, in channel order. Read once, when a race is watched. */
+        val cameraSets: Map<String, CameraSet<LiveChannel>> by lazy {
+            val byGroup = LinkedHashMap<String, MutableList<Pair<Int, LiveChannel>>>()
+            all.forEach { ch -> ch.copies.distinctBy { it.groupId }.forEach { byGroup.getOrPut(it.groupId) { ArrayList() } += it.sort to ch } }
+            buildMap { byGroup.forEach { (group, list) -> Cameras.set(list.sortedBy { it.first }.map { it.second }) { it.name }?.let { put(group, it) } } }
+        }
+    }
+
+    /** Channels by family; one saved when all English channels were counted as one country is still found ("2/cnn"). */
+    class Families(private val exact: Map<String, LiveChannel>, private val content: ContentPrefs) {
+        private val byKey by lazy { exact.values.groupBy { it.family.substringAfter('/') } }
+        operator fun get(family: String): LiveChannel? = exact[family] ?: byKey[family.substringAfter('/')]?.firstOrNull { ch ->
+            content.countryOf(ch.family)?.let { content.moved(family.substringBefore('/'), it) } == true
+        }
     }
 
     private val lock = Mutex()
@@ -69,17 +93,44 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
         cached ?: withContext(Dispatchers.Default) { build() }.also { cached = it }
     }
 
-    private suspend fun build(): Snapshot {
+    /**
+     * The cameras to choose from while [ch] is on: those of its own group first, with the drivers of another
+     * when its own has none. [race]: the sport data says a race is on this channel, whatever it is called.
+     * [broadcast]: the channel the cameras were opened from, while one of them is on. [showing]: the channels the
+     * sport data finds the same race on, to choose from next to the group's own. Null without cameras.
+     */
+    suspend fun cameras(ch: LiveChannel, race: Boolean = false, broadcast: LiveChannel? = null, showing: List<LiveChannel> = emptyList()): CameraSet<LiveChannel>? = withContext(Dispatchers.Default) {
+        val camera = Cameras.read(ch.name)
+        if (camera == null && !race) return@withContext null
+        val sets = snapshot().cameraSets
+        val own = ch.copies.firstNotNullOfOrNull { sets[it.groupId] }
+        // "Data channel", or a name that ends in "Williams", means nothing outside such a group.
+        if (own == null && !race && camera?.kind != CameraKind.MAIN) return@withContext null
+        val riders = own?.takeIf { it.drivers.isNotEmpty() } ?: sets.values.firstOrNull { it.drivers.isNotEmpty() }
+        val set = own ?: riders ?: sets.values.firstOrNull() ?: return@withContext null
+        val main = broadcast ?: if (camera == null || camera.kind == CameraKind.MAIN) ch else set.broadcast ?: riders?.broadcast
+        // In channel order, whichever of them is on: the one just chosen stays where it was in the list.
+        val feeds = (listOfNotNull(main) + set.feeds + riders?.feeds.orEmpty() + showing.filter { Cameras.read(it.name).let { r -> r == null || r.kind == CameraKind.MAIN } })
+            .distinctBy { it.family }.take(FEEDS).sortedBy { it.number }
+        CameraSet(main, set.extras, riders?.drivers.orEmpty(), feeds)
+    }
+
+    /** The broadcast [ch] is a camera of, also when it was not opened from there (search, an address). Null for any other channel. */
+    suspend fun broadcastOf(ch: LiveChannel): LiveChannel? =
+        if (Cameras.read(ch.name).let { it == null || it.kind == CameraKind.MAIN }) null else cameras(ch)?.broadcast?.takeIf { it.family != ch.family }
+
+    private suspend fun build(): Snapshot = coroutineScope {
         val dao = db.channels()
+        val now = System.currentTimeMillis()
+        // Next to each other: with a large guide the last one takes longest.
+        val guideRead = async { runCatching { dao.genresBetween(now, now + 24 * 3600_000L) }.getOrDefault(emptyList()) }
         val groupNames = dao.groups().associate { it.id to it.name }
         val channels = dao.all()
         val families = LinkedHashMap<String, MutableList<ChannelEntity>>()
         for (ch in channels) families.getOrPut(familyOf(ch)) { ArrayList() } += ch
         // What every channel shows over the next day, from the guide: what kind of channel it is.
-        val now = System.currentTimeMillis()
         val guide = HashMap<Long, MutableList<Long>>()
-        runCatching { dao.genresBetween(now, now + 24 * 3600_000L) }.getOrDefault(emptyList())
-            .forEach { guide.getOrPut(it.channelId) { ArrayList() } += it.genres }
+        guideRead.await().forEach { guide.getOrPut(it.channelId) { ArrayList() } += it.genres }
         var n = 0
         val kinds = HashMap<String, ChannelKind>()
         val all = families.map { (family, copies) ->
@@ -97,47 +148,76 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
                 groups = emptyList(),
             )
         }
-        val home = runCatching { prefs.content().home }.getOrDefault(Language.DUTCH)
-        val categoryOf = all.associate { it.family to Category.of(kinds.getValue(it.family), langOf(it.family)) }
+        val content = runCatching { prefs.content() }.getOrDefault(ContentPrefs())
+        val countryOf = all.associate { it.family to (content.countryOf(it.family) ?: content.country) }
+        val place = content.tv.withIndex().associate { (i, tv) -> tv.country to i }
+        fun placeOf(ch: LiveChannel) = place[countryOf.getValue(ch.family)] ?: content.tv.size
+        // The cameras of a race are chosen from its broadcast, not zapped past one by one (a driver each, twenty
+        // of them): out of the lists, and numbered after everything else so no other channel's number moves.
+        // Only looked for in groups named after the sport, and left where they were when no broadcast leads there.
+        val aside = HashSet<String>()
+        val raceGroups = groupNames.filterValues { Cameras.isRace(it) }.keys
+        if (raceGroups.isNotEmpty()) all.filter { ch -> ch.copies.any { it.groupId in raceGroups } }.let { near ->
+            for (id in raceGroups) {
+                val own = near.filter { ch -> ch.copies.any { it.groupId == id } }
+                if (Cameras.set(own) { it.name }?.broadcast == null) continue
+                own.filterTo(ArrayList()) { ch -> Cameras.read(ch.name).let { it != null && it.kind != CameraKind.MAIN } }.mapTo(aside) { it.family }
+            }
+        }
         val byCategory = LinkedHashMap<Category, MutableList<LiveChannel>>()
         Category.entries.forEach { byCategory[it] = ArrayList() }
-        for (ch in all) byCategory.getValue(categoryOf.getValue(ch.family)) += ch
-        // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your own
-        // language first: the number keys find the same channel whatever order the provider lists them in.
+        for (ch in all) if (ch.family !in aside) {
+            val country = countryOf.getValue(ch.family)
+            val kind = kinds.getValue(ch.family).let { if (it == ChannelKind.GENERAL && content.tv(country)?.sportOnly == true) ChannelKind.SPORT else it }
+            byCategory.getValue(Category.of(kind, first = country == content.country)) += ch
+        }
+        // Numbered as on Dutch television (1 NPO 1 ... 4 RTL 4 ... 9 Net5), then category by category, your first
+        // country first: the number keys find the same channel whatever order the provider lists them in.
         val ordered = byCategory.entries.flatMap { (cat, list) ->
-            list.sortedWith(compareBy<LiveChannel>({ if (cat == Category.GENERAL) ChannelKinds.dutchNumber(it.name) ?: Int.MAX_VALUE else Int.MAX_VALUE }, { langOf(it.family).ordinal }))
-        }
+            list.sortedWith(compareBy<LiveChannel>({ if (cat == Category.GENERAL) ChannelKinds.dutchNumber(it.name) ?: Int.MAX_VALUE else Int.MAX_VALUE }, ::placeOf))
+        } + all.filter { it.family in aside }
         val numbered = ordered.mapIndexed { i, ch -> ch.copy(number = i + 1) }.associateBy { it.family }
-        val groups = byCategory.filter { it.value.isNotEmpty() }.map { (cat, list) ->
-            LiveGroup(cat.id, cat.label(home), list.map { numbered.getValue(it.family) }.sortedBy { it.number })
+        fun numbered(list: List<LiveChannel>) = list.map { numbered.getValue(it.family) }.sortedBy { it.number }
+        val general = numbered(byCategory.getValue(Category.GENERAL) + byCategory.getValue(Category.ABROAD))
+        val ordinary = general.mapTo(HashSet()) { it.family }
+        // A row per country with everything it has, its ordinary channels first; then the topics, across countries.
+        val countries = content.tv.filter { !it.sportOnly }.mapNotNull { (country) ->
+            val own = numbered(all.filter { countryOf.getValue(it.family) == country && it.family !in aside }).sortedBy { it.family !in ordinary }
+            if (own.isEmpty()) null else LiveGroup(if (country == content.country) FIRST_COUNTRY else COUNTRY + country.code, country.title(), own)
         }
-        return Snapshot(ordered.map { numbered.getValue(it.family) }, groups)
+        val topics = byCategory.filter { it.key.label != null && it.value.isNotEmpty() }.map { (cat, list) -> LiveGroup(cat.id, Texts.get(cat.label!!), numbered(list)) }
+        Snapshot(ordered.map { numbered.getValue(it.family) }, countries + topics, (general + numbered(byCategory.getValue(Category.SERIES))).sortedBy { it.number }, content, aside)
     }
 
-    private fun langOf(family: String) = family.substringBefore('/').toIntOrNull()?.let { Lang.entries.getOrNull(it) } ?: Lang.OTHER
-
-    /** The channel list's categories, in the order shown. */
-    enum class Category(val label: Int) {
-        GENERAL(R.string.cat_general), SPORT(R.string.cat_sport), FILMS(R.string.cat_films), SERIES(R.string.cat_series),
+    /** What a channel mostly shows, in the order shown and numbered. Without a [label]: shown under its country. */
+    enum class Category(val label: Int?) {
+        GENERAL(null), SPORT(R.string.cat_sport), FILMS(R.string.cat_films), SERIES(R.string.cat_series),
         KIDS(R.string.cat_kids), DOCS(R.string.cat_docs), NEWS(R.string.cat_news), MUSIC(R.string.cat_music),
-        REGIONAL(R.string.cat_belgium), ENGLISH(R.string.cat_english), OTHER(R.string.cat_other), EVENTS(R.string.cat_events);
+        /** Channels of everything from the viewer's other countries. */
+        ABROAD(null), EVENTS(R.string.cat_events);
 
         val id get() = "k/$name"
-        fun label(home: Language): String =
-            if (this == REGIONAL && home == Language.FLEMISH) Texts.get(R.string.cat_netherlands) else Texts.get(label)
 
         companion object {
-            /** A channel of everything in another language goes under that language; a sport channel is sport in any. */
-            fun of(kind: ChannelKind, lang: Lang): Category = when (kind) {
-                ChannelKind.GENERAL -> when (lang) { Lang.HOME -> GENERAL; Lang.REGIONAL -> REGIONAL; Lang.EN -> ENGLISH; Lang.OTHER -> OTHER }
+            fun of(kind: ChannelKind, first: Boolean): Category = when (kind) {
+                ChannelKind.GENERAL -> if (first) GENERAL else ABROAD
                 ChannelKind.SPORT -> SPORT; ChannelKind.FILMS -> FILMS; ChannelKind.SERIES -> SERIES; ChannelKind.KIDS -> KIDS
                 ChannelKind.DOCS -> DOCS; ChannelKind.NEWS -> NEWS; ChannelKind.MUSIC -> MUSIC; ChannelKind.EVENTS -> EVENTS
             }
         }
     }
 
+    companion object {
+        /** The group of the viewer's first country, whichever that is, and what the others' start with ("k/c/IR"). */
+        const val FIRST_COUNTRY = "k/GENERAL"
+        const val COUNTRY = "k/c/"
+
+        /** The most broadcasts of one race to choose from: four lines of two. */
+        private const val FEEDS = 8
+    }
+
     /** What the catalog says, or for one from before families were kept, worked out from the name. */
-    private fun familyOf(ch: ChannelEntity) = ch.family.ifBlank { ChannelCopies.family(0, ch.name) }
+    private fun familyOf(ch: ChannelEntity) = ch.family.ifBlank { ChannelCopies.family("0", ch.name) }
 
     /**
      * The best copy for this screen: on a 4K TV the "8K" one, which is in practice a 4K picture at a much

@@ -19,6 +19,7 @@ import nl.boschtv.tv.data.db.CollectionEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.TrendEntity
+import nl.boschtv.tv.data.sport.FightNight
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.time.LocalDate
@@ -192,6 +193,74 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         db.trends().saveCollections(found)
         savePosters()
         found.first().series()
+    }
+
+    /** How a film series looks: its name and description in the viewer's language, its own poster and picture, and all its films. */
+    class SeriesLook(val id: Long, val name: String, val keys: List<String>, val poster: String?, val backdrop: String?, val plot: String?)
+
+    /** What is known of these film series; those TMDB was not asked about yet are not in it. Nothing is asked. */
+    suspend fun knownLooks(ids: List<Long>): Map<Long, SeriesLook> = withContext(Dispatchers.IO) {
+        db.trends().collections(ids.map { SeriesList.KEY + it }).associate { it.id to look(it) }
+    }
+
+    private suspend fun look(e: CollectionEntity): SeriesLook {
+        val art = db.trends().keys("look:${e.id}").associate { it.substringBefore('=') to it.substringAfter('=') }
+        return SeriesLook(e.id, e.name, e.parts.split(',').filter { it.isNotEmpty() }, art["poster"], art["backdrop"], art["plot"])
+    }
+
+    /** The dates of the episodes of [key] that TMDB gave last time. */
+    suspend fun airDates(key: String): List<AirDate> = withContext(Dispatchers.IO) { db.trends().keys("air:$key").mapNotNull(EpisodeDates::parse) }
+
+    /** Whether TMDB was ever asked for the dates of [key]. */
+    suspend fun knowsAirDates(key: String): Boolean = !enabled || withContext(Dispatchers.IO) { db.trends().keys("air:$key").isNotEmpty() }
+
+    /**
+     * Asks TMDB when the episodes of series [key] around today come out: twice a day, and every few days for a series
+     * without a date around now (it ended, or the next season is not announced). Returns true when the dates changed.
+     */
+    suspend fun fetchAirDates(key: String): Boolean = withContext(Dispatchers.IO) {
+        val id = tmdbKey.find(key)?.takeIf { it.groupValues[1] == "s" }?.groupValues?.get(2)
+        if (!enabled || id == null) return@withContext false
+        val now = System.currentTimeMillis()
+        val stored = db.trends().keys("air:$key")
+        val asked = stored.firstOrNull { it.startsWith("asked=") }?.substringAfter('=')?.toLongOrNull() ?: 0L
+        val today = LocalDate.now()
+        val was = stored.mapNotNull(EpisodeDates::parse)
+        if (now - asked < (if (was.any { it.day >= today }) 12 * 3600_000L else if (was.isNotEmpty()) 24 * 3600_000L else 3 * 86_400_000L)) return@withContext false
+        val lang = prefs.content().home.locale
+        val tv = runCatching { item("tv/$id?language=$lang") }.getOrNull() ?: return@withContext false
+        fun near(o: JsonObj?) = o?.str("air_date")?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }?.let { EpisodeDates.near(it, today) } == true
+        val seasons = listOfNotNull(tv.obj("last_episode_to_air"), tv.obj("next_episode_to_air")).filter { near(it) }.mapNotNull { it.int("season_number") }.distinct()
+        val found = seasons.flatMap { n ->
+            val s = runCatching { item("tv/$id/season/$n?language=$lang") }.getOrNull() ?: return@withContext false
+            s.list("episodes").mapNotNull { it.asObj() }.filter { near(it) }.mapNotNull { e ->
+                AirDate(n, e.int("episode_number") ?: return@mapNotNull null, LocalDate.parse(e.str("air_date")), e.str("name").orEmpty(),
+                    e.str("still_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty())
+            }
+        }
+        store("air:$key", listOf("asked=$now") + found.map(EpisodeDates::line))
+        found.toSet() != was.toSet()
+    }
+
+    /** Asks TMDB for the look of a film series, once a month: a new film may have come out. Returns true when something was stored. */
+    suspend fun fetchLook(id: Long): Boolean = withContext(Dispatchers.IO) {
+        if (!enabled) return@withContext false
+        val now = System.currentTimeMillis()
+        val stored = db.trends().collections(listOf(SeriesList.KEY + id)).firstOrNull()
+        if (stored != null && now - stored.at < TMDB_FRESH_MS) return@withContext false
+        val c = runCatching { item("collection/$id?language=${prefs.content().home.locale}") }.getOrNull() ?: return@withContext false
+        val parts = c.list("parts").mapNotNull { it.asObj() }
+            .sortedBy { it.str("release_date")?.takeIf { d -> d.isNotBlank() } ?: "9999" }
+            .mapNotNull { key(it, "movie") }
+        if (parts.isEmpty()) return@withContext false
+        store("look:$id", listOfNotNull(
+            c.str("poster_path")?.takeIf { it.isNotBlank() }?.let { "poster=" + posterUrl(it) },
+            c.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "backdrop=https://image.tmdb.org/t/p/w1280$it" },
+            c.str("overview")?.takeIf { it.isNotBlank() }?.let { "plot=$it" },
+        ))
+        db.trends().saveCollections(listOf(CollectionEntity(SeriesList.KEY + id, id, c.str("name").orEmpty(), parts.joinToString(","), now)))
+        savePosters()
+        true
     }
 
     /** [recommendations] as far as they were fetched before: nothing is asked of TMDB. */
@@ -402,6 +471,34 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         people
     }
 
+    private val originals = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * The language a film or series was made in ("en"), or null when TMDB is off, can't be reached or does not
+     * know the title. A title without a TMDB number is looked up by its name and year. Asked by the player, for
+     * a title with several sounds or copies, and kept while the app runs.
+     */
+    suspend fun originalLanguage(key: String, name: String, year: Int?): String? = withContext(Dispatchers.IO) {
+        originals[key]?.let { return@withContext it.ifEmpty { null } }
+        if (!enabled) return@withContext null
+        val film = key.startsWith("m:")
+        val type = if (film) "movie" else "tv"
+        val m = tmdbKey.find(key)
+        val r = runCatching {
+            if (m != null) item("$type/${m.groupValues[2]}")
+            else {
+                val q = java.net.URLEncoder.encode(name, "UTF-8")
+                results("search/$type?query=$q" + (year?.let { "&${if (film) "year" else "first_air_date_year"}=$it" } ?: ""))
+                    .firstOrNull { o -> Titles.sameTitle(name, listOf(o.str("title") ?: o.str("name"), o.str("original_title") ?: o.str("original_name"))) }
+            }
+        }
+        if (r.isFailure && r.exceptionOrNull()?.message != "TMDB 404") return@withContext null // asked again next time
+        // "xx": without words; "cn": TMDB's own code for Cantonese.
+        val lang = when (val l = r.getOrNull()?.str("original_language").orEmpty()) { "xx" -> ""; "cn" -> "zh"; else -> l }
+        originals[key] = lang
+        lang.ifEmpty { null }
+    }
+
     /** Everything TMDB lists someone as acting in, as catalog keys, best known first: the catalog decides what of it exists here. */
     suspend fun personTitles(person: Long): List<String> = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext emptyList()
@@ -477,7 +574,21 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val q = java.net.URLEncoder.encode(title, "UTF-8")
         val found = runCatching { results("search/movie?query=$q&language=$locale" + (year?.let { "&year=$it" } ?: "")) }.getOrNull()
             ?: return@withContext null
-        val o = found.firstOrNull { Titles.sameTitle(title, listOf(it.str("title"), it.str("original_title"))) } ?: return@withContext LiveArt.NONE
+        artOf(found.firstOrNull { Titles.sameTitle(title, listOf(it.str("title"), it.str("original_title"))) })
+    }
+
+    /** A fight night on TV, found on TMDB by the rules of [FightNight]: its official poster and picture. */
+    suspend fun fightOnTv(title: String, start: Long): LiveArt.Art? = withContext(Dispatchers.IO) {
+        if (token.isBlank()) return@withContext null
+        val ask = FightNight.ask(title, start) ?: return@withContext LiveArt.NONE
+        val q = java.net.URLEncoder.encode(ask.query, "UTF-8")
+        // The original titles: the rules read "vs" and the names, which a translation may change.
+        val found = runCatching { results("search/movie?query=$q&language=en-US" + (ask.year?.let { "&year=$it" } ?: "")) }.getOrNull()
+            ?: return@withContext null
+        artOf(found.getOrNull(FightNight.pick(title, start, found.map { it.str("title").orEmpty() to it.str("release_date") })))
+    }
+
+    private fun artOf(o: JsonObj?): LiveArt.Art = if (o == null) LiveArt.NONE else
         LiveArt.Art(
             poster = o.str("poster_path")?.takeIf { it.isNotBlank() }?.let(::posterUrl),
             backdrop = o.str("backdrop_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w1280$it" },
@@ -485,7 +596,6 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             plot = o.str("overview")?.takeIf { it.isNotBlank() },
             libraryKey = null,
         )
-    }
 
     private fun item(path: String): JsonObj? {
         val req = Request.Builder().url("https://api.themoviedb.org/3/$path")

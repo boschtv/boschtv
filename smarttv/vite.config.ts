@@ -94,7 +94,8 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 4000,
   },
-  server: { host: '127.0.0.1', port: 5183, allowedHosts },
+  // The list of film series is the Android app's own file (App.ts).
+  server: { host: '127.0.0.1', port: 5183, allowedHosts, fs: { allow: [here, repo + 'app/src/main/assets'] } },
   preview: { host: '127.0.0.1', port: previewPort, allowedHosts },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'platforms/desktop/*.test.mjs'],

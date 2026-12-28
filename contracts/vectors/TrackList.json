@@ -28,6 +28,630 @@
     "result": []
   },
   {
+    "fn": "TrackList.extra",
+    "args": [
+      " ",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      " ",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      " ",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "2",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "2",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "2",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Averylongsinglewordthatneverstopsatall",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Averylongsinglewordthatnever…"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Averylongsinglewordthatneverstopsatall",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Averylongsinglewordthatnever…"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Averylongsinglewordthatneverstopsatall",
+      []
+    ],
+    "result": "Averylongsinglewordthatnever…"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "DUTCH",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "DUTCH",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "DUTCH"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "DUTCH",
+      []
+    ],
+    "result": "DUTCH"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Director's commentary with the whole cast and crew",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Director's commentary with…"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Director's commentary with the whole cast and crew",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Director's commentary with…"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Director's commentary with the whole cast and crew",
+      []
+    ],
+    "result": "Director's commentary with…"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch (Full)",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch (Full)",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Dutch"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch (Full)",
+      []
+    ],
+    "result": "Dutch"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch 2",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch 2",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Dutch 2"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch 2",
+      []
+    ],
+    "result": "Dutch 2"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch Commentary (Full)",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Commentary"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch Commentary (Full)",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Dutch Commentary"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch Commentary (Full)",
+      []
+    ],
+    "result": "Dutch Commentary"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch SRT",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch SRT",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Dutch"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch SRT",
+      []
+    ],
+    "result": "Dutch"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch by subs.example.org",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch by subs.example.org",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch by subs.example.org",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch.",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch.",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Dutch."
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch.",
+      []
+    ],
+    "result": "Dutch."
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch: Netflix",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Netflix"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch: Netflix",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Dutch: Netflix"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Dutch: Netflix",
+      []
+    ],
+    "result": "Dutch: Netflix"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Nederlands (Belgium)",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Belgium"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Nederlands (Belgium)",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Nederlands (Belgium)"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Nederlands (Belgium)",
+      []
+    ],
+    "result": "Nederlands (Belgium)"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Nederlands",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Nederlands",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Nederlands"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Nederlands",
+      []
+    ],
+    "result": "Nederlands"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Songs & Signs",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Songs & Signs"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Songs & Signs",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Songs & Signs"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Songs & Signs",
+      []
+    ],
+    "result": "Songs & Signs"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Surround 5.1",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Surround 5.1"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Surround 5.1",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "Surround 5.1"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Surround 5.1",
+      []
+    ],
+    "result": "Surround 5.1"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Untertitel",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Untertitel",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "Untertitel",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "[Dutch] [Signs",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "Signs"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "[Dutch] [Signs",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "[Dutch] [Signs]"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "[Dutch] [Signs",
+      []
+    ],
+    "result": "[Dutch] [Signs]"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "nld - Subtitles",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "nld - Subtitles",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "nld"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "nld - Subtitles",
+      []
+    ],
+    "result": "nld"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "www.example.com",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "www.example.com",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "www.example.com",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "فارسی رسمی",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "فارسی رسمی"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "فارسی رسمی",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "رسمی"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "فارسی رسمی",
+      []
+    ],
+    "result": "فارسی رسمی"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "فارسی",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "فارسی"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "فارسی",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "فارسی",
+      []
+    ],
+    "result": "فارسی"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "—",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "—",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "—",
+      []
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "ＤＵＴＣＨ",
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": "ＤＵＴＣＨ"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "ＤＵＴＣＨ",
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": "ＤＵＴＣＨ"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      "ＤＵＴＣＨ",
+      []
+    ],
+    "result": "ＤＵＴＣＨ"
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      null,
+      ["Dutch", "Nederlands", "nl", "nld", "dut"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      null,
+      ["Persian", "فارسی", "fa", "per", "fas"]
+    ],
+    "result": null
+  },
+  {
+    "fn": "TrackList.extra",
+    "args": [
+      null,
+      []
+    ],
+    "result": null
+  },
+  {
     "fn": "TrackList.folded",
     "args": [
       [
@@ -1901,6 +2525,91 @@
       []
     ],
     "result": []
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": [""],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["("],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["(SIGHS) No."],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["- [MAN] Hello"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["<i>[music playing]</i>"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["He said (quietly) no"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["Hello"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["Hi\n[door slams]"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["[1]"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["[door slams]"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["[موسیقی]"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["[♪]"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["{\\an8}[wind]"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["–(laughs)"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["♪ Happy birthday to you ♪"],
+    "result": false
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["♪♪"],
+    "result": true
+  },
+  {
+    "fn": "TrackList.soundLine",
+    "args": ["♫ ♪"],
+    "result": true
   },
   {
     "fn": "TrackList.wanted",

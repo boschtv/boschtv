@@ -24,13 +24,18 @@ export class FileInfo {
     return null
   }
 
+  /** "4.5 Mbps", or null when unknown. */
+  get rate(): string | null {
+    return this.kbps >= 100 && this.kbps <= 200000 ? formatFixed(this.kbps / 1000.0, 1) + ' Mbps' : null
+  }
+
   /** "1080p · HEVC · HDR · 4.5 Mbps", leaving out what is unknown. */
   describe(): string {
     const parts: string[] = []
     if (this.resolution !== null) parts.push(this.resolution)
     if (this.codec !== null) parts.push(this.codec)
     if (this.hdr !== null) parts.push(this.hdr)
-    if (this.kbps >= 100 && this.kbps <= 200000) parts.push(formatFixed(this.kbps / 1000.0, 1) + ' Mbps')
+    if (this.rate !== null) parts.push(this.rate)
     return parts.join(' · ')
   }
 

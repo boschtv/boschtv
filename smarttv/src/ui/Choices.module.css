@@ -1,0 +1,23 @@
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.choices > * + * {
+  margin-top: 8dp;
+}
+
+/* Android's FlowRow: 6 dp between the buttons and between the lines (each carries its own margin). */
+.flow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-right: -6dp;
+  margin-bottom: -6dp;
+}
+
+.flow > * {
+  margin-right: 6dp;
+  margin-bottom: 6dp;
+}

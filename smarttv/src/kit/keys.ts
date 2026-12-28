@@ -158,3 +158,15 @@ export class KeyTracker {
 export function now(): number {
   return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()
 }
+
+let usedAt = -Infinity
+
+/** A button of the remote went down. */
+export function remoteUsed(): void {
+  usedAt = now()
+}
+
+/** Whether a button was pressed less than [ms] ago: work nobody waits for then keeps out of the way. */
+export function remoteBusy(ms = 1500): boolean {
+  return now() - usedAt < ms
+}

@@ -240,6 +240,26 @@ describe('AvplayEngine', () => {
     expect(host.querySelector('object')).toBeNull()
   })
 
+  it('goes on where it was after a stop and after a lost connection, not where the film was first opened', () => {
+    startFilm(60_000)
+    av.time = 2_700_000
+    av.listener.oncurrentplaytime?.(2_700_000)
+    engine.stop()
+    expect(engine.currentPosition).toBe(2_700_000)
+    av.calls.length = 0
+    engine.prepare()
+    expect(engine.currentPosition).toBe(2_700_000)
+    expect(av.calls).toContainEqual(['seekTo', 2_700_000])
+    av.finishPrepare()
+    av.time = 2_800_000
+    av.listener.oncurrentplaytime?.(2_800_000)
+    av.calls.length = 0
+    av.listener.onerror?.('PLAYER_ERROR_CONNECTION_FAILED')
+    expect(engine.currentPosition).toBe(2_800_000)
+    vi.advanceTimersByTime(1000)
+    expect(av.calls).toContainEqual(['seekTo', 2_800_000])
+  })
+
   it('shows the stream subtitles as cues and takes them away after their duration', () => {
     startFilm()
     engine.selectTrack('text', '3')

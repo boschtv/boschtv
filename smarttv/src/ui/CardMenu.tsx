@@ -4,10 +4,12 @@
  * The tile gets the remote back when the menu closes.
  */
 import { useEffect, useState } from 'react'
+import { SeriesList } from '../data/SeriesList'
 import type { FocusRequester } from '../kit/focus/engine'
 import { useFocusRequester } from '../kit/focus/react'
 import { MutableStateFlow } from '../kit/flow'
 import { useFlow, useScope } from '../kit/hooks'
+import { reportError } from '../kit/scope'
 import { ChoiceRow } from './components/Basics'
 import { KIND_SERIES, type Card } from './components/types'
 import type { Sym } from './Sym'
@@ -17,6 +19,8 @@ import { SidePanel } from './Notifications'
 export const CardMenu = {
   shown: new MutableStateFlow<CardMenuShown | null>(null),
   open(card: Card, row: string | null, tile: FocusRequester | null): void {
+    // A film series is no title: there is nothing to play, rate or put on a list.
+    if (SeriesList.idOf(card.key) !== null) return
     this.shown.value = { card, row, tile }
   },
 }
@@ -111,8 +115,10 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
       label: t('remove_from_continue'),
       icon: 'Delete',
       run: () => {
-        close(false)
-        scope.launch(() => lib.removeFromContinue(card.key))
+        // Not work of this menu: that is cancelled the moment the menu closes.
+        // The remote goes back to the tile first; Home moves it on when the tile is gone.
+        close()
+        lib.removeFromContinue(card.key).catch(reportError)
       },
     })
   }

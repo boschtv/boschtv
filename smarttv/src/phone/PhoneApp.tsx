@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SyncState } from '../data/Sync'
 import { useFlow, useLaunched } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
+import { phoneGestures } from './gestures'
 import { CatalogProgress, LoginScreen } from './Login'
 import { PhonePlayerContext, PlayerLayer, usePhonePlayer } from './Player'
 import { Shell } from './Shell'
@@ -34,6 +35,7 @@ export function PhoneApp(): JSX.Element {
   else if (active != null) screen = <Shell key={active.id + '/' + active.kids} />
   else screen = null
   const player = usePhonePlayer()
+  useEffect(phoneGestures, [])
   return (
     <PhonePlayerContext.Provider value={player}>
       <div className={'phone-screens' + (player.small ? ' under-player' : '')}>{screen}</div>

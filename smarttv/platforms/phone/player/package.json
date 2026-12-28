@@ -1,0 +1,8 @@
+{
+  "name": "boschtv-player",
+  "version": "1.0.0",
+  "private": true,
+  "description": "What the BoschTV phone app needs of the iPhone itself: VLCKit's player under the page, and plain connections to providers.",
+  "capacitor": { "ios": { "src": "." } },
+  "files": ["Package.swift", "Sources", "fetch-vlckit.mjs"]
+}

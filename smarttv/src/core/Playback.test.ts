@@ -141,6 +141,14 @@ describe('PlaybackTest', () => {
 
   /* ---------- subtitle and audio lists ---------- */
 
+  it('originalIsSaidOnce', () => {
+    // Behind "English (original)" the file's own "Original" tells nothing more; what else it says stays.
+    const extra = (name: string) => TrackList.extra(name, ['English', 'en', 'eng'].concat(TrackList.ORIGINAL))
+    for (const n of ['Original', 'English (Original)', 'Original Version', 'English [Original] audio']) expect(extra(n), n).toBeNull()
+    expect(extra('Original Atmos')).toBe('Atmos')
+    expect(extra('Original 5.1')).toBe('5.1')
+  })
+
   it('viewersLanguagesHeadTheTrackList', () => {
     const t = [
       new TrackInfo('ar', null), new TrackInfo('en', 'English [SDH]', false, true), new TrackInfo('en', 'English'), new TrackInfo('de', null),
@@ -157,5 +165,17 @@ describe('PlaybackTest', () => {
     expect(TrackList.forced('Dutch (Forced)')).toBe(true)
     expect(TrackList.forced('Dutch')).toBe(false)
     expect(TrackList.distinct(['English', 'English', 'Dutch', 'English'])).toEqual(['English', 'English 2', 'Dutch', 'English 3'])
+  })
+
+  it('aDubbedFileStartsInItsOwnLanguage', () => {
+    const fa = ['fa', 'per', 'fas']
+    const t = (...langs: (string | null)[]) => langs.map((l) => new TrackInfo(l, null))
+    expect(TrackList.dub(t('eng', 'per'), fa)).toBe(1)
+    // The dub is often the one without a language, next to an "English" that is marked.
+    expect(TrackList.dub(t('eng', 'und'), fa)).toBe(1)
+    expect(TrackList.dub(t('eng', null), fa)).toBe(1)
+    // Nothing to go by: the file's own default plays.
+    expect(TrackList.dub(t('eng', 'ger'), fa)).toBeNull()
+    expect(TrackList.dub([], fa)).toBeNull()
   })
 })

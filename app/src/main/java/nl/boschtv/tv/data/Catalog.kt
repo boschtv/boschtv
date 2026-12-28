@@ -8,9 +8,11 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.EpisodeCopy
+import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.core.FileInfo
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.JsonObj
+import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.core.asObj
@@ -34,6 +36,8 @@ data class Card(
     val keyArt: String? = null,
     /** A second backdrop without text, so a wide tile does not show the same picture as the big one above. */
     val altBackdrop: String? = null,
+    /** An episode you cannot watch yet: its tile says so, and OK on it tells when it comes. */
+    val soon: Soon? = null,
 ) {
     /**
      * The word on the tile, if there is something new: a new season or new episodes of a series you know,
@@ -141,14 +145,49 @@ data class TitleQuery(
     }
 }
 
-/** One file of a title. [desc]: for a [COPY], what it is ("en 4K", "multi", or empty: the same one elsewhere). */
-data class Version(val streamId: Long, val container: String?, val label: String, val desc: String? = null)
+/**
+ * One file of a title. [desc]: for a [COPY], what it is ("en 4K", "multi", or empty: the same one elsewhere); for a
+ * sharper version [SAME], or "multi" when the provider says it carries several languages.
+ */
+data class Version(val streamId: Long, val container: String?, val label: String, val desc: String? = null) {
+    /**
+     * What is heard in it, as far as the provider says: "dub:fa", "tr" or "en"; "original" for the film's own
+     * sound, which a copy with subtitles in the picture has too; null for a copy it says nothing about.
+     */
+    val sound: String? get() = (if (label == COPY) desc.orEmpty().substringBefore(' ') else label).let {
+        when {
+            it == "original" || it.startsWith("sub:") -> "original"
+            it.startsWith("dub") || Language.ofToken(it) != null -> it
+            else -> null
+        }
+    }
+}
+
+/**
+ * What is heard in the [playing] version. A sharper file in exactly the language of the title's own one sounds like
+ * that, and so does a copy that is the same one elsewhere (see [Version.desc]).
+ */
+fun soundOf(all: List<Version>, playing: Int): String? {
+    val v = all.getOrNull(playing) ?: return null
+    val same = if (v.label == COPY) v.desc.isNullOrEmpty() || v.desc in SHARPER else v.label in SHARPER && v.desc == SAME
+    return v.sound ?: if (same) all[0].sound else null
+}
+
+/** The language a dubbed version is spoken in ("fa"), or null when [sound] is no dub. A plain "dub" is a Dutch one. */
+fun dubbedIn(sound: String?): String? = when {
+    sound == null || !sound.startsWith("dub") -> null
+    ':' in sound -> Language.ofToken(sound.substringAfter(':'))?.iso
+    else -> Language.DUTCH.iso
+}
 
 /**
  * Label of a series' other listings among a title's versions; these are never offered as a choice. A series'
  * listing labelled with a quality ("4K") is: the same language, sharper, chosen with its own button.
  */
 const val COPY = "copy"
+
+/** Label of the line that says what a title's own file is watched in ("dub:fa"), when it is not simply the viewer's language. */
+const val MAIN = "main"
 
 /** Marks a film's sharper version from a listing in exactly its language: the same subtitles (see filmAlts in Sync). */
 const val SAME = "same"
@@ -157,6 +196,8 @@ class Catalog(
     private val db: AppDatabase,
     private val client: XtreamClient,
     private val prefs: Prefs,
+    /** What is known of the provider's files: resolution, codec, HDR, weight. */
+    val files: FileInfos,
 ) {
     /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
     var completeEpisodes: (suspend (List<EpisodeEntity>) -> List<EpisodeEntity>)? = null
@@ -195,8 +236,11 @@ class Catalog(
     }
 
     fun versions(t: TitleEntity): List<Version> = buildList {
-        add(Version(t.sourceId, t.container, if (t.lang == 0) "original" else "en"))
-        alts(t).filter { it.label != COPY }.forEach(::add)
+        val main = alts(t).firstOrNull { it.label == MAIN }?.desc
+        val sound = if (t.lang == 0) "original" else "en"
+        // Several languages in it says nothing about what is heard first.
+        add(if (main == "multi") Version(t.sourceId, t.container, sound, main) else Version(t.sourceId, t.container, main ?: sound))
+        alts(t).filter { it.label != COPY && it.label != MAIN }.forEach(::add)
     }.distinctBy { it.streamId }   // a provider that lists the film in several categories under one id
 
     /**
@@ -224,10 +268,10 @@ class Catalog(
     suspend fun episodeCopies(ep: EpisodeEntity): List<EpisodeCopy> = withContext(Dispatchers.IO) {
         val t = dao.title(ep.titleKey) ?: return@withContext emptyList()
         val src = prefs.source()
-        val listings = (listOf(t.sourceId) + alts(t).map { it.streamId }).distinct()
+        val listings = (listOf(t.sourceId) + alts(t).filter { it.label != MAIN }.map { it.streamId }).distinct()
         listings.mapNotNull { id ->
             val root = runCatching { client.obj(src, "get_series_info", "series_id" to id.toString()) }.getOrNull() ?: return@mapNotNull null
-            copyIn(root, id, ep.season, ep.number)
+            copyIn(root, id, ep.season, ep.number)?.also { sample(id, it.file) }
         }
     }
 
@@ -248,9 +292,40 @@ class Catalog(
         return found
     }
 
-    /** What the provider says about a film's file [streamId] (resolution, codec, HDR, weight); null when nothing. */
-    suspend fun movieFile(streamId: Long): FileInfo? = withContext(Dispatchers.IO) {
-        runCatching { FileInfo.of(client.obj(prefs.source(), "get_vod_info", "vod_id" to streamId.toString())?.obj("info")) }.getOrNull()
+    /** An episode says what its series' listing is like; not how heavy, which differs for each episode. */
+    private fun sample(listing: Long, f: FileInfo?) {
+        if (f?.resolution != null) files.change(FileInfos.series(listing)) { it.told(f.copy(kbps = 0)) }
+    }
+
+    private val asking = kotlinx.coroutines.sync.Mutex()
+
+    /** Whether [askFiles] has anything left to ask about film [t]. */
+    fun filesMissing(t: TitleEntity): Boolean = allVersions(t).let { all -> all.size > 1 && all.any { !files[FileInfos.film(it.streamId)].asked } }
+
+    /**
+     * Has the provider say what each of film [t]'s files is (resolution, codec, HDR, weight): one small request
+     * after another, once for every file, since the answers are kept ([files]). [onEach] after every answer; [go]
+     * false stops before the next. Stops at the first that fails: a provider that refuses is left alone.
+     */
+    suspend fun askFiles(t: TitleEntity, go: () -> Boolean = { true }, onEach: suspend () -> Unit = {}) {
+        if (!filesMissing(t)) return
+        asking.withLock {
+            val src = prefs.source()
+            for (v in allVersions(t)) {
+                val key = FileInfos.film(v.streamId)
+                if (files[key].asked) continue
+                if (!go()) return
+                val said = try {
+                    withContext(Dispatchers.IO) { client.obj(src, "get_vod_info", "vod_id" to v.streamId.toString()) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return
+                }
+                files.change(key) { it.told(FileInfo.of(said?.obj("info"))) }
+                onEach()
+            }
+        }
     }
 
     /* ---------- detail ---------- */
@@ -270,6 +345,8 @@ class Catalog(
     suspend fun fetchMovie(t: TitleEntity) {
         val src = prefs.source()
         val info = client.obj(src, "get_vod_info", "vod_id" to t.sourceId.toString())?.obj("info")
+        // The film's page asks this anyway: what its own file is comes for free.
+        if (allVersions(t).size > 1) files.change(FileInfos.film(t.sourceId)) { it.told(FileInfo.of(info)) }
         if (info == null) { dao.markEnrichFailed(t.key); return }
         saveInfo(t.key, info, info.long("duration_secs") ?: 0L)
     }
@@ -292,6 +369,7 @@ class Catalog(
         val src = prefs.source()
         val root = client.obj(src, "get_series_info", "series_id" to t.sourceId.toString()) ?: return
         val out = ArrayList<EpisodeEntity>()
+        var sample: FileInfo? = null
         // The seasons' own air dates, for episodes that have none: [{"season_number": 5, "air_date": "2001-06-20"}].
         val seasonYears = (root.map["seasons"] as? List<*>).orEmpty().mapNotNull { raw ->
             val s = raw.asObj() ?: return@mapNotNull null
@@ -304,6 +382,7 @@ class Catalog(
                 val id = e.str("id") ?: return@forEach
                 val number = e.int("episode_num") ?: (out.size + 1)
                 val info = e.obj("info")
+                if (sample == null) sample = FileInfo.of(info)?.takeIf { it.resolution != null }
                 out += EpisodeEntity(
                     id = id, titleKey = t.key, season = e.int("season") ?: seasonHint, number = number,
                     name = Titles.episode(e.str("title"), number) { Texts.get(R.string.episode_n, it) }, container = e.str("container_extension"),
@@ -319,6 +398,7 @@ class Catalog(
             is Map<*, *> -> eps.forEach { (k, v) -> add((k as? String)?.toIntOrNull() ?: 1, v) }
             is List<*> -> eps.forEachIndexed { i, v -> add(i + 1, v) }
         }
+        if (allVersions(t).size > 1) sample(t.sourceId, sample)
         val complete = completeEpisodes?.let { fill -> runCatching { fill(out) }.getOrNull() } ?: out
         db.withTransaction {
             if (complete.isNotEmpty()) { dao.deleteEpisodes(t.key); dao.insertEpisodes(complete); refreshWhatsNew() }

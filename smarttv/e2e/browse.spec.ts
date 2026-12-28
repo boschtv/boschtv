@@ -275,6 +275,52 @@ test('the series page lists the episodes, the remote walks them, Up returns to P
   expect(errors).toEqual([])
 })
 
+test('holding OK on an episode sets its checkmark, takes it off again, and the remote stays on the episode', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'detail-series')
+  await expect(page.getByText(/^Season 1/).first()).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(500)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(500)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(500)
+  const tile = (await focusedBox(page))!
+  const hold = async () => {
+    await page.keyboard.down('Enter')
+    for (let i = 0; i < 16; i++) {
+      await page.waitForTimeout(50)
+      await page.keyboard.down('Enter')
+    }
+    await page.keyboard.up('Enter')
+    await page.waitForTimeout(500)
+  }
+  await hold()
+  expect((await focusedBox(page))!.text).toContain('Play')
+  await page.screenshot({ path: SHOTS + 'e2e-episode-menu.png' })
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(200)
+  expect((await focusedBox(page))!.text).toContain('Mark as watched')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(900)
+  await page.screenshot({ path: SHOTS + 'e2e-episode-marked.png' })
+  const after = (await focusedBox(page))!
+  expect([after.x, after.w]).toEqual([tile.x, tile.w])
+  expect(after.text.slice(0, 10)).toBe(tile.text.slice(0, 10))
+  expect(after.text).toContain('watched')
+  await hold()
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(200)
+  expect((await focusedBox(page))!.text).toContain('Mark as not watched')
+  // Back closes the menu and changes nothing.
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(700)
+  expect((await focusedBox(page))!.x).toBe(tile.x)
+  expect(errors).toEqual([])
+})
+
 test('the live search panel shows the keyboard and the hint', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)

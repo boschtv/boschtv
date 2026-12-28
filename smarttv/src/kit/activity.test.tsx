@@ -261,12 +261,34 @@ describe('the activity stack', () => {
     expect(player.isDestroyed).toBe(true)
   })
 
-  it('tells the app when the last activity closes', () => {
+  it('tells the app when the last activity closes by itself', () => {
     let left = 0
-    activities.onEmpty = () => left++
+    activities.onLeave = () => left++
     start(Main, undefined)
     act(() => activities.top!.finish())
     expect(left).toBe(1)
+  })
+
+  it('Back on the last activity asks to leave the app, and leaves the activity as it was', () => {
+    let left = 0
+    activities.onLeave = () => left++
+    start(Main, undefined)
+    const main = activities.top!
+    const tile = focusEngine.active
+    log.length = 0
+    act(() => {
+      dispatchBack()
+    })
+    expect(left).toBe(1)
+    // The TV asked and the viewer chose to stay: the same screen, with the remote where it was.
+    expect(activities.top).toBe(main)
+    expect(main.isFinishing).toBe(false)
+    expect(focusEngine.active).toBe(tile)
+    expect(log).toEqual([])
+    act(() => {
+      dispatchBack()
+    })
+    expect(left).toBe(2)
   })
 })
 

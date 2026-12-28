@@ -5,10 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { EpisodeCopy } from '../core/Copies'
+import { FileInfo } from '../core/FileInfo'
 import { SubCandidate } from '../core/SubtitlePick'
 import { SubtitleCues } from '../core/SubtitleCues'
 import { Version } from '../data/Catalog'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
+import { FileInfos } from '../data/FileInfos'
 import { DownloadResult, SavedSubtitles } from '../data/OnlineSubtitles'
 import { MemoryStorage } from '../data/Prefs'
 import { Segments } from '../data/SkipTimes'
@@ -22,10 +24,10 @@ import { Key, type KeyEvent } from '../kit/keys'
 import { Scope } from '../kit/scope'
 import { platform } from '../platform'
 import { t, Texts } from '../ui/Texts'
-import { track, type Track } from './engine/Engine'
+import { track, type Cue, type Track } from './engine/Engine'
 import { FakeEngine } from './engine/FakeEngine'
 import { Playback } from './Playback'
-import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
+import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, SETTLE_MS, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
 
 const HOST = 'http://p'
 const source = new Source(HOST, 'u', 'pw')
@@ -73,9 +75,16 @@ interface Fake {
   saved: string[]
   episodes: EpisodeEntity[]
   copies: EpisodeCopy[]
+  /** How long the provider takes to answer with [copies]. */
+  copiesWaitMs: number
+  files: FileInfos
+  /** What the provider says of a film's files when asked, 100 ms each. */
+  fileAnswers: Map<number, FileInfo | null>
   segments: Segments | null
   online: { enabled: boolean; candidates: SubCandidate[]; downloads: string[] }
   sleepCheck: boolean
+  /** What TMDB says the title was made in. */
+  made: string | null
 }
 
 let fake: Fake
@@ -90,9 +99,13 @@ function container(): void {
     saved: [],
     episodes: [ep(1), ep(2), ep(3)],
     copies: [],
+    copiesWaitMs: 0,
+    files: new FileInfos(),
+    fileAnswers: new Map(),
     segments: null,
     online: { enabled: false, candidates: [], downloads: [] },
     sleepCheck: true,
+    made: null,
   }
   App.container = {
     scope: new Scope(),
@@ -103,8 +116,21 @@ function container(): void {
       episodes: async () => fake.episodes,
       detail: async () => series,
       episode: async (id: string) => fake.episodes.find((e) => e.id === id) ?? null,
-      movieFile: async () => null,
-      episodeCopies: async () => fake.copies,
+      files: fake.files,
+      filesMissing: () => fake.fileAnswers.size > 0,
+      askFiles: async (_t: TitleEntity, go: () => boolean, onEach: () => void) => {
+        for (const [id, f] of Array.from(fake.fileAnswers)) {
+          await new Promise((r) => setTimeout(r, 100))
+          if (!go()) return
+          fake.fileAnswers.delete(id)
+          fake.files.change(FileInfos.film(id), (it) => it.told(f))
+          onEach()
+        }
+      },
+      episodeCopies: async () => {
+        if (fake.copiesWaitMs > 0) await new Promise((r) => setTimeout(r, fake.copiesWaitMs))
+        return fake.copies
+      },
     },
     library: {
       progress: async (id: string) => fake.progress.get(id) ?? null,
@@ -121,6 +147,7 @@ function container(): void {
       leftInSeason: async (e: EpisodeEntity) => fake.episodes.filter((x) => x.season === e.season && x.number > e.number).length,
       resumePoint: async () => [fake.episodes[0], 0],
     },
+    trends: { originalLanguage: async () => fake.made },
     skips: { forEpisode: async () => fake.segments },
     onlineSubs: {
       get enabled() {
@@ -128,7 +155,7 @@ function container(): void {
       },
       downloadsLeft: () => true,
       saved: async () => null,
-      search: async () => fake.online.candidates,
+      search: async (w: { language: string }) => fake.online.candidates.filter((it) => it.language === w.language),
       download: async (_w: unknown, c: SubCandidate) => {
         fake.online.downloads.push(c.release)
         return new DownloadResult.Done(new SavedSubtitles(SubtitleCues.parseSrt('1\n00:00:01,000 --> 00:00:02,000\nHallo\n'), 25, c.release))
@@ -142,7 +169,7 @@ function container(): void {
       get sleepCheck() {
         return new MutableStateFlow(fake.sleepCheck)
       },
-      contentNow: async () => new ContentPrefs(true, true, false, Language.DUTCH),
+      contentNow: async () => new ContentPrefs([Language.DUTCH, Language.FLEMISH, Language.ENGLISH]),
       source: new MutableStateFlow(source),
     },
   } as never
@@ -360,6 +387,185 @@ describe('versions', () => {
     expect(Playback.Quality.of(series.key)).toBe(2001)
   })
 
+  it('another sound is one line under Audio, and the versions are the copies with the sound that is heard', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'dub:fa'), new Version(1002, 'mkv', 'copy', 'dub:fa 4K')]
+    const a = await open({ key: film.key })
+    read(engine)
+    // The subtitled film plays: one copy of that sound, and the dub beside it.
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value).toHaveLength(1)
+    engine.currentPosition = 123_000
+    a.ui.otherAudio.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    // No 4K on this screen: the regular copy of the dub, where the film was.
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    // Marked English in the file, as many dubs are: it is the dub all the same.
+    read(engine)
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Regular', true], ['4K', false]])
+    // Back: the sound the first file turned out to have.
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English'])
+  })
+
+  it('the sound a film was made with says so, and its copies are one list', async () => {
+    fake.made = 'en'
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'en'), new Version(1002, 'mkv', 'dub:fa')]
+    const a = await open({ key: film.key })
+    read(engine)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.versions.value.map((it) => [it.label, it.selected])).toEqual([['Regular', true]])
+    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', false], ['Persian (burned in)', true]])
+    // A file that does not say what is spoken: the same line.
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    a.ui.text.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    // It does not name its sound: the provider's word, after a second look.
+    await vi.advanceTimersByTimeAsync(SETTLE_MS + 1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['English (original)'])
+    expect(a.ui.text.value.map((it) => [it.label, it.selected])).toEqual([['Off', true], ['Persian (burned in)', false]])
+    a.ui.otherAudio.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['English (original)'])
+  })
+
+  it('a copy the provider says nothing about sounds like the film, and the copies go by their size', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'copy', ''), new Version(1002, 'mkv', 'dub:fa')]
+    const a = await open({ key: film.key, stream: 1001 })
+    const size = (width: number, height: number) => (engine.flows.videoFormat.value = { width, height, frameRate: 0, codec: null, bitrate: 0 })
+    const silent = () => read(engine, [], [track('audio', 'a0', { selected: true })])
+    const names = () => a.ui.versions.value.map((it) => [it.label, it.selected])
+    silent()
+    expect(a.ui.audio.value.map((it) => it.label)).toEqual(['Original'])
+    expect(names()).toEqual([['Regular', false], ['Other copy', true]])
+    // The size is known a moment after the tracks.
+    size(1280, 720)
+    expect(names()).toEqual([['Regular', false], ['720p', true]])
+    a.ui.versions.value[0]!.select()
+    // Chosen, not read yet: the size of the file before is not its own.
+    expect(names()).toEqual([['Regular', true], ['720p', false]])
+    await vi.advanceTimersByTimeAsync(1)
+    silent()
+    size(1920, 800)
+    expect(names()).toEqual([['1080p', true], ['720p', false]])
+  })
+
+  it('says it is loading while the provider is asked, shows each answer, and the next time knows them at once', async () => {
+    fake.versions = [new Version(1000, 'mp4', ''), new Version(1001, 'mkv', 'copy', ''), new Version(1002, 'mkv', 'copy', 'multi')]
+    fake.fileAnswers = new Map([[1000, new FileInfo(1920, 1080, 'H.264', null, 0)], [1001, new FileInfo(1920, 1080, 'HEVC', null, 0)], [1002, new FileInfo(3840, 2160, 'HEVC', null, 0)]])
+    const a = await open({ key: film.key })
+    const names = () => a.ui.versions.value.map((it) => it.label)
+    read(engine, [], [track('audio', 'a0', { selected: true })])
+    expect(names()).toEqual([t('loading'), t('loading'), 'Several languages'])
+    await vi.advanceTimersByTimeAsync(101)
+    expect(names()).toEqual(['1080p', t('loading'), 'Several languages'])
+    await vi.advanceTimersByTimeAsync(201)
+    expect(names()).toEqual(['1080p · H.264', '1080p · HEVC', 'Several languages · 4K'])
+    // What the player sees is right, whatever the provider said.
+    engine.flows.videoFormat.value = { width: 1280, height: 720, frameRate: 0, codec: null, bitrate: 0 }
+    expect(names()[0]).toBe('720p')
+    expect(fake.files.get(FileInfos.film(1000)).played).toBe(true)
+  })
+
+  /** The film as many are listed: Persian subtitles in the picture, and a dub. */
+  async function subtitled(): Promise<PlayerActivity> {
+    fake.made = 'en'
+    fake.versions = [new Version(1000, 'mp4', 'sub:fa'), new Version(1001, 'mkv', 'dub:fa')]
+    const a = await open({ key: film.key })
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true })])
+    await vi.advanceTimersByTimeAsync(1)
+    engine.currentPosition = 123_000
+    return a
+  }
+  const lines = (a: PlayerActivity): unknown[] => a.ui.text.value.map((it) => [it.label, it.selected])
+  const persian = 'Persian (burned in)'
+
+  it('subtitles in the picture go off by playing the dub in its original sound', async () => {
+    const a = await subtitled()
+    expect(lines(a)).toEqual([['Off', false], [persian, true]])
+    a.ui.text.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1001, 'mkv'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    read(engine, [], [track('audio', 'a0', { language: 'fa', selected: true }), track('audio', 'a1', { language: 'en' })])
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1'])
+    read(engine, [], [track('audio', 'a0', { language: 'fa' }), track('audio', 'a1', { language: 'en', selected: true })])
+    expect(lines(a)).toEqual([['Off', true], [persian, false]])
+    // And on again, in the sound that is heard.
+    engine.currentPosition = 200_000
+    a.ui.text.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000, 'mp4'))
+    expect(engine.mediaItem?.startPositionMs).toBe(200_000)
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true })])
+    expect(lines(a)).toEqual([['Off', false], [persian, true]])
+    // The dub is still a line under Audio.
+    expect(a.ui.otherAudio.value.map((it) => it.label)).toEqual(['Persian (dubbed)'])
+  })
+
+  it('a dub without the original sound: back to the picture with subtitles, and never tried again', async () => {
+    const a = await subtitled()
+    a.ui.text.value[0]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    engine.currentPosition = 0
+    read(engine, [], [track('audio', 'a0', { language: 'fa', selected: true })])
+    await vi.advanceTimersByTimeAsync(SETTLE_MS + 1)
+    expect(engine.mediaItem?.uri).toBe(movieUrl(1000, 'mp4'))
+    expect(engine.mediaItem?.startPositionMs).toBe(123_000)
+    expect(a.ui.notice.value).toBe(t('subs_in_picture_only', 'Persian'))
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true })])
+    expect(lines(a)).toEqual([[persian, true]])
+    expect(a.ui.text.value[0]!.detail).toBe(t('subs_in_picture_stay'))
+  })
+
+  it('the sound chosen in a dub is there the next time, unless its own button is pressed', async () => {
+    fake.made = 'en'
+    fake.versions = [new Version(1000, 'mp4', 'dub:fa')]
+    const both = (): Track[] => [track('audio', 'a0', { language: 'fa', selected: true }), track('audio', 'a1', { language: 'en' })]
+    const a = await open({ key: film.key })
+    read(engine, [], both())
+    a.ui.audio.value.find((it) => it.label.indexOf('English') === 0)!.select()
+    await open({ key: film.key })
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1'])
+    await open({ key: film.key, stream: 1000 })
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual([])
+  })
+
+  it('several sounds in one file: the one it was made with says so, commentary does not', async () => {
+    fake.made = 'en'
+    const a = await open({ key: film.key })
+    read(engine, [], [track('audio', 'a0', { language: 'en', selected: true }), track('audio', 'a1', { language: 'nl' }), track('audio', 'a2', { language: 'en', label: 'Commentary' })])
+    await vi.advanceTimersByTimeAsync(1)
+    const labels = a.ui.audio.value.map((it) => it.label)
+    expect(labels.filter((it) => it.indexOf('(original)') >= 0)).toEqual(['English (original)'])
+    expect(labels).toContain('Dutch')
+  })
+
+  it('the sound chosen in the panel stays when another copy is taken', async () => {
+    fake.versions = [new Version(1000, 'mp4', 'nl'), new Version(1001, 'mkv', '4K', 'same')]
+    const a = await open({ key: film.key })
+    const both = (): Track[] => [track('audio', 'a0', { language: 'en', selected: true }), track('audio', 'a1', { language: 'nl' })]
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack')).toEqual([])
+    a.ui.audio.value.find((it) => it.label === 'Dutch')!.select()
+    expect(engine.callsOf('selectTrack')).toEqual(['selectTrack audio a1'])
+    a.ui.versions.value[1]!.select()
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine, [], both())
+    expect(engine.callsOf('selectTrack audio')).toEqual(['selectTrack audio a1', 'selectTrack audio a1'])
+  })
+
   it('the file the player reads describes itself, leaving out what its name says', () => {
     const f = fileInfoOf({ width: 3840, height: 2160, frameRate: 24, codec: 'hvc1.2.4.L150', bitrate: 0 }, 18_000)
     expect(f.describe()).toBe('4K · HEVC · 18.0 Mbps')
@@ -475,6 +681,47 @@ describe('saving', () => {
   })
 })
 
+describe('an episode whose sharper file is still being looked up', () => {
+  beforeEach(() => {
+    fake.versions = [new Version(2000, null, ''), new Version(2001, null, '4K')]
+    fake.copies = [new EpisodeCopy(2001, 'k11', 'mkv', 0)]
+    fake.copiesWaitMs = 5000
+    Playback.Quality.choose(series.key, 2001)
+  })
+
+  it('closed meanwhile: its saved place is left alone', async () => {
+    const a = await open({ key: series.key, episode: 'e11' })
+    expect(engine.mediaItem).toBe(null)
+    a.finish()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(fake.saved).toEqual([])
+  })
+
+  it('the one before reaches its end meanwhile: the new one is not marked as seen, nor skipped', async () => {
+    const a = await open({ key: series.key, episode: 'e11' })
+    await vi.advanceTimersByTimeAsync(5000)
+    read(engine)
+    engine.currentPosition = 595_000
+    await vi.advanceTimersByTimeAsync(600)
+    a.ui.visible.value = false
+    expect(a.ui.floating).toBeInstanceOf(FloatingNext)
+    fake.copies = [] // the chosen listing lacks the next episode: its own file, once that is known
+    a.dispatchKeyEvent(key(Key.DPAD_CENTER))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(a.ui.switching.value).toBe(true)
+    engine.state('ended')
+    activities.setVisible(false)
+    await vi.advanceTimersByTimeAsync(1)
+    // Whatever is saved is about the episode the player holds.
+    expect(fake.saved.length).toBeGreaterThan(0)
+    expect(fake.saved.every((it) => it.indexOf('episode e11 ') === 0)).toBe(true)
+    activities.setVisible(true)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(a.ui.subtitle.value).toContain('2')
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
+  })
+})
+
 describe('skip intro and next episode', () => {
   const ui = () => {
     const u = new VodUi()
@@ -549,6 +796,43 @@ describe('skip intro and next episode', () => {
     expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
   })
 
+  it('OK pressed many times on "Next episode" goes one episode on, and leaves the new one alone', async () => {
+    fake.segments = new Segments(null, null, 1_000_000)
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    engine.duration = 1_800_000
+    engine.currentPosition = 1_002_000
+    await vi.advanceTimersByTimeAsync(1000)
+    a.ui.visible.value = false
+    for (let i = 0; i < 8; i++) {
+      a.dispatchKeyEvent(key(Key.DPAD_CENTER))
+      a.dispatchKeyEvent(key(Key.MEDIA_NEXT))
+      await vi.advanceTimersByTimeAsync(250)
+    }
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e12'))
+    expect(engine.playWhenReady).toBe(true)
+    expect(fake.saved.some((it) => it.indexOf('episode e12') === 0)).toBe(false)
+    // It plays for a while: Next is a choice again.
+    read(engine)
+    engine.currentPosition = 5_000
+    await vi.advanceTimersByTimeAsync(3000)
+    a.dispatchKeyEvent(key(Key.MEDIA_NEXT))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.mediaItem?.uri).toBe(episodeUrl('e13'))
+  })
+
+  it('left while the credits roll, an episode is saved as seen', async () => {
+    fake.segments = new Segments(null, null, 1_600_000)
+    const a = await open({ key: series.key, episode: 'e11' })
+    read(engine)
+    engine.duration = 1_800_000
+    engine.currentPosition = 1_602_000
+    await vi.advanceTimersByTimeAsync(1000)
+    a.finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved[fake.saved.length - 1]).toBe('episode e11 1800000/1800000')
+  })
+
   it('asks "Still watching?" before the third episode in a row that nobody touched the remote for', async () => {
     fake.episodes = [ep(1), ep(2), ep(3), ep(4), ep(5)]
     const a = await open({ key: series.key, episode: 'e11' })
@@ -598,11 +882,38 @@ describe('sound and subtitles', () => {
     ])
     expect(engine.callsOf('selectTrack')).toEqual(['selectTrack text t3'])
     const text = a.ui.text.value
-    expect(text.map((o) => o.label)).toEqual(['Off', 'Dutch', 'Dutch · ' + t('track_forced'), 'English · ' + t('track_sdh'), 'German', 'French', 'Spanish', 'Italian'])
+    expect(text.map((o) => o.label)).toEqual(['Off', 'Dutch', 'Dutch · ' + t('track_forced'), 'English (CC)', 'German', 'French', 'Spanish', 'Italian'])
     expect(text.map((o) => o.selected)).toEqual([false, true, false, false, false, false, false, false])
     expect(text.map((o) => o.folded)).toEqual([false, false, false, false, true, true, true, true])
     text[0]!.select()
     expect(a.ui.text.value[0]!.selected).toBe(true)
+  })
+
+  it('names subtitles for the hard of hearing (CC): when the file says so, or once their lines have been seen', async () => {
+    const a = await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    const names = () => a.ui.text.value.map((o) => o.label)
+    const tracks = [sub('t0', 'en', { selected: true }), sub('t1', 'en'), sub('t2', 'nl', { label: 'Nederlands' }), sub('t3', 'de', { hearingImpaired: true }), sub('t4', 'fr', { label: 'French commentary by the whole cast' })]
+    read(engine, tracks)
+    expect(names().filter((it) => it.startsWith('English'))).toEqual(['English', 'English 2'])
+    expect(names()).toContain('Dutch')
+    expect(names()).toContain('German (CC)')
+    expect(names().find((it) => it.startsWith('French'))).toContain('ommentary')
+    engine.selectTrack('text', 't0')
+    const show = (...text: string[]) => (engine.flows.cues.value = text.map((it) => ({ text: it }) as Cue))
+    show('Hello', '[door slams]')
+    show('[door slams]')
+    show('(SIGHS) No.')
+    expect(names()).toContain('English 2')
+    // Not under the viewer's eyes: the panel is open.
+    a.ui.tracksOpen.value = true
+    show('[MAN] Hello')
+    expect(names()).toContain('English 2')
+    a.ui.tracksOpen.value = false
+    show('Yes')
+    expect(names()).toContain('English 2')
+    show('[MAN] Bye')
+    expect(names().filter((it) => it.startsWith('English'))).toEqual(expect.arrayContaining(['English', 'English (CC)']))
   })
 
   it('prefers English sound when the file has it', async () => {
@@ -633,6 +944,36 @@ describe('sound and subtitles', () => {
     expect(a.ui.subOffset.value).toBe(200)
     for (let i = 0; i < 700; i++) shift(-1)
     expect(a.ui.subOffset.value).toBe(-60_000)
+  })
+
+  it('waits for a TV that has yet to tell the subtitles inside the file: no download when they turn out to be there', async () => {
+    fake.online.enabled = true
+    fake.online.candidates = [new SubCandidate(1, 'nl', 'Big.Film.2008.1080p', 25, 900, true)]
+    const a = await open({ key: film.key })
+    await vi.advanceTimersByTimeAsync(1)
+    read(engine)
+    engine.flows.tracks.value = { ...engine.flows.tracks.value, text: [], textPending: true }
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(fake.online.downloads).toEqual([])
+    engine.flows.tracks.value = { audio: engine.flows.tracks.value.audio, video: engine.flows.tracks.value.video, text: [sub('tv0', 'en'), sub('tv1', 'dut')] }
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(engine.callsOf('selectTrack text')).toEqual(['selectTrack text tv1'])
+    expect(fake.online.downloads).toEqual([])
+    expect(a.ui.onlineOn.value).toBe(false)
+  })
+
+  it('searching online gives a tab per language, opened at the first with something in it', async () => {
+    fake.online.enabled = true
+    fake.online.candidates = [new SubCandidate(1, 'en', 'Big.Film.A', 25, 900, true), new SubCandidate(2, 'en', 'Big.Film.B', 25, 9, false)]
+    const a = await open({ key: film.key })
+    read(engine)
+    a.ui.searchOnline.value!()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.onlineResults.value!.map((it) => [it.language, it.files.length])).toEqual([['Dutch', 0], ['English', 2]])
+    expect(a.ui.onlineTab.value).toBe(1)
+    // The tab says the language: the line does not repeat it.
+    expect(a.ui.onlineResults.value![1]!.files.map((it) => it.label).sort()).toEqual(['Big.Film.A', 'Big.Film.B'])
+    expect(a.ui.onlineResults.value![1]!.files[0]!.detail).not.toContain('English')
   })
 
   it('a file whose sound is already the viewer\'s language gets nothing added', async () => {

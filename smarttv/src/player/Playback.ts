@@ -18,7 +18,7 @@ import { firstOrNull } from '../kit/collections'
 import type { Catalog, Version } from '../data/Catalog'
 import type { TitleEntity } from '../data/db/Entities'
 import type { KeyValueStorage } from '../data/Prefs'
-import { MemoryStorage } from '../data/Prefs'
+import { defaultStorage, keysWith } from '../data/Prefs'
 import { Watching } from '../data/Watching'
 import { platform } from '../platform'
 import { Texts } from '../ui/Texts'
@@ -28,28 +28,9 @@ import { LiveActivity } from './LiveActivity'
 import { PlayerActivity } from './PlayerActivity'
 import { TrailerActivity } from './TrailerActivity'
 
-/** localStorage where it works (the settings use it too, under their own prefix); else memory. */
-function defaultStorage(): KeyValueStorage {
-  try {
-    if (typeof localStorage !== 'undefined') return localStorage
-  } catch (_e) {
-    // A TV or a private window that blocks it: memory.
-  }
-  return new MemoryStorage()
-}
-
 /** Kotlin's two SharedPreferences files, as key prefixes in one storage. */
 const QUALITY = 'boschtv.quality.'
 const SEEN = 'boschtv.seen_tracks.'
-
-function keysWith(s: KeyValueStorage, prefix: string): string[] {
-  const out: string[] = []
-  for (let i = 0; i < s.length; i++) {
-    const k = s.key(i)
-    if (k !== null && k.indexOf(prefix) === 0) out.push(k)
-  }
-  return out
-}
 
 /** What this TV shows: a 4K version only on a 4K screen, Dolby Vision only where it can be shown as such. */
 class ScreenInfo {

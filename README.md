@@ -61,7 +61,7 @@ once.
    https://github.com/webosbrew/dev-manager-desktop/releases/latest), add the TV with its IP address and
    passphrase, and install **Homebrew Channel** from its list.
 3. On the TV, open Homebrew Channel → Settings → **Add repository** and type
-   `https://raw.githubusercontent.com/boschtv/boschtv/main/docs/install/lg.json`. Then open **BoschTV**
+   `https://boschtv.github.io/boschtv/lg.json`. Then open **BoschTV**
    in its list and press **Install**.
 4. Open BoschTV from the TV's app row and log in, on the TV or by scanning the QR code with your phone.
 
@@ -115,9 +115,11 @@ asks you to allow it: on a Mac in System Settings → Privacy & Security ("Open 
 
 - **One catalog.** The same film listed in ten categories, three languages and four qualities becomes
   one title, in your language when it exists, with the other versions selectable.
-- **Your language.** Choose it in Settings (new installs start in the TV's own language). English
-  is the fallback; every other language is left out. Works with the usual ways providers label things:
-  `┃NL┃`, `[DE]`, `FR:`, `Movies | EN`, "Dutch Movies", "Turkse series".
+- **Your languages and countries.** Choose the languages for films and series in the order you want them
+  (Persian, then English), and the countries whose TV channels you want, each with all channels or
+  sport only. Everything else is left out. New installs start with the TV's own language and country.
+  Works with the usual ways providers label things: `┃NL┃`, `[DE]`, `FR:`, `Movies | EN`, "Iran | News",
+  "Dutch Movies", "Turkse series", "Movies (Dub)".
 - **Home, Films, Series, Kids** with rows ordered by your taste, the time of day and the season; Top 10
   and "new and popular" per streaming service from TMDB; film series you started, with all their parts in order.
 - **Services.** Pick a service from the logo top left; the whole app then shows only that service's

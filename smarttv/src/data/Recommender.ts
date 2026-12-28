@@ -1,3 +1,6 @@
+/** How recently a title came out, whenever the provider added it: 1 for this year, about a third after four years. */
+const released = (c: Card, now: Date): number => (c.year === null ? 0 : f32(Math.exp(-Math.max(now.getFullYear() - c.year, 0) / 4.0)))
+
 /**
  * Decides what the home screen shows and in which order. Signals: what was watched, liked and saved;
  * the time of year; day and hour; what is new, in cinemas and in the provider's top list.
@@ -8,7 +11,7 @@
  * `Genre.title()` and `Mix.title()` are `genreTitle` and `mixTitle`. Kotlin's two `filmSeries` (an overload: the
  * private one for the home rows, the public one for a film's page) are `filmSeriesRows` and `filmSeries`.
  */
-import { genreTitle, mixTitle, t, type StringKey } from '../ui/Texts'
+import { genreTitle, mixTitle, plural, t, type StringKey } from '../ui/Texts'
 import { Flags, Genre, Mix, Service } from '../core/Taxonomy'
 import { KEnum, f32, maskAnd, maskHas, maskOr } from '../core/Kt'
 import { Scope, TimeSlicer, orNull } from '../kit/scope'
@@ -18,8 +21,10 @@ import { KIND_MOVIE, KIND_SERIES } from './db/Entities'
 import { Card, Sort, TitleQuery, type Catalog } from './Catalog'
 import { javaStringHash, type Library, type Taste } from './Library'
 import { daypart, neighbours, quality, spread } from './Ranking'
-import type { FilmSeries, Trends } from './Trends'
+import { FilmSeries, type Trends } from './Trends'
 import { Watching } from './Watching'
+import { SeriesList, type KnownSeries } from './SeriesList'
+import { EpisodeDates, episodeCard, today, type EpisodeCalendar } from './EpisodeDates'
 
 export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
   static readonly entries: RowStyle[] = []
@@ -36,8 +41,19 @@ export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
 /** How the id of a film series row starts ("col-1241"). */
 export const FILM_SERIES = 'col-'
 
+/** The row with a tile for every film series, and how many tiles it has at most. */
+export const SERIES_ROW = 'filmseries'
+const SERIES_TILES = 60
+const CALENDAR_TILES = 20
+
+/** The row with the next episode of each of your series; its last tile opens the whole calendar. */
+export const CALENDAR_ROW = 'calendar'
+
 /** About this many tiles of a row are on screen before you scroll it. */
 export const ROW_IN_VIEW = 7
+
+/** After the first few, a page that is still being made gets its rows this many at a time. */
+const EARLY_ROWS = 4
 
 /**
  * A film in Action, Adventure and Sci-Fi wins all three rows on the same score, so it led three rows in a
@@ -48,7 +64,7 @@ export const ROW_IN_VIEW = 7
 export function spreadOut(rows: readonly HomeRow[], inView: number = ROW_IN_VIEW): HomeRow[] {
   const shown = new Set<string>()
   return rows.map((r) => {
-    const fixed = r.style !== RowStyle.POSTER || r.id === 'mylist' || r.id.startsWith(FILM_SERIES)
+    const fixed = r.style !== RowStyle.POSTER || r.id === 'mylist' || r.id === SERIES_ROW || r.id.startsWith(FILM_SERIES)
     let out = r
     if (!fixed) {
       const [seen, fresh] = partition(r.cards, (c) => shown.has(c.key))
@@ -75,6 +91,14 @@ export class HomeRow {
   }
 }
 
+/** The rows without the titles just taken out of "Continue watching"; the very same list when none of them is in it. */
+export function withoutTaken(rows: HomeRow[], taken: ReadonlySet<string>): HomeRow[] {
+  if (!rows.some((r) => r.id === 'continue' && r.cards.some((c) => taken.has(c.key)))) return rows
+  return rows
+    .map((r) => (r.id === 'continue' ? r.copy({ cards: r.cards.filter((c) => !taken.has(c.key)) }) : r))
+    .filter((r) => r.id !== 'continue' || r.cards.length > 0)
+}
+
 interface Season {
   id: string
   title: StringKey
@@ -83,14 +107,16 @@ interface Season {
   to: readonly [number, number]
   query: TitleQuery
   kidsOnly: boolean
+  /** The latest releases first: the provider's date says when it was added, which for a Christmas film of 1994 may be last week. */
+  recent: boolean
 }
 
-const season = (id: string, title: StringKey, from: [number, number], to: [number, number], query: TitleQuery, kidsOnly: boolean = false): Season =>
-  ({ id, title, from, to, query, kidsOnly })
+const season = (id: string, title: StringKey, from: [number, number], to: [number, number], query: TitleQuery, kidsOnly: boolean = false, recent: boolean = false): Season =>
+  ({ id, title, from, to, query, kidsOnly, recent })
 
 const seasons: Season[] = [
   season('sint', 'row_sinterklaas', [11, 8], [12, 5], new TitleQuery({ flags: Flags.SINTERKLAAS }), true),
-  season('kerst', 'row_christmas', [11, 15], [12, 31], new TitleQuery({ flags: Flags.CHRISTMAS })),
+  season('kerst', 'row_christmas', [11, 15], [12, 31], new TitleQuery({ flags: Flags.CHRISTMAS, sort: Sort.YEAR }), false, true),
   season('oudnieuw', 'row_new_year_eve', [12, 27], [12, 31], new TitleQuery({ genresAll: Genre.COMEDY.bit, sort: Sort.RATING, minRating: 6.5 })),
   season('nieuwjaar', 'row_new_year', [1, 1], [1, 7], new TitleQuery({ genresAny: maskOr(Genre.COMEDY.bit, Genre.FAMILY.bit), sort: Sort.RATING, minRating: 7.0 })),
   season('valentijn', 'row_valentine', [2, 7], [2, 15], new TitleQuery({ genresAll: Genre.ROMANCE.bit, sort: Sort.RATING, minRating: 6.0 })),
@@ -139,7 +165,10 @@ export class Recommender {
     private readonly catalog: Catalog,
     private readonly library: Library,
     private readonly trends: Trends,
+    private readonly calendar: EpisodeCalendar,
     private readonly scope: Scope,
+    /** The film series the app knows by itself, best known first. */
+    private readonly knownSeries: () => KnownSeries[],
   ) {}
 
   /**
@@ -169,12 +198,12 @@ export class Recommender {
   }
 
   /**
-   * The film series this profile is in the middle of: a film of it was watched and another part is still
-   * to see. One row per series, all its films this line has in order of release, most recently watched
+   * The film series this profile is in the middle of: a film of it was watched in the last month and another
+   * part is still to see. Without that month one film seen long ago kept its row for ever. One row per series, all its films this line has in order of release, most recently watched
    * series first. A film TMDB was not asked about yet is asked afterwards, for the next time the rows are built.
    */
   private async filmSeriesRows(taste: Taste): Promise<HomeRow[]> {
-    const films = Array.from(taste.watched).filter((k) => k.startsWith('m:t')).slice(0, 60)
+    const films = Array.from(taste.lately).filter((k) => k.startsWith('m:t')).slice(0, 60)
     const known = await this.trends.knownCollections(films)
     const missing = films.filter((k) => !known.has(k))
     if (missing.length > 0) {
@@ -185,10 +214,8 @@ export class Recommender {
         }
       })
     }
-    const series = distinctBy(
-      films.map((k) => known.get(k) ?? null).filter((x): x is FilmSeries => x !== null),
-      (x) => x.id,
-    ).filter((x) => !isBlank(x.name))
+    const asked = films.map((k) => known.get(k) ?? null).filter((x): x is FilmSeries => x !== null && !isBlank(x.name))
+    const series = distinctBy(await Promise.all(asked.map((x) => this.whole(x))), (x) => x.id)
     const cards = await this.catalog.byKeys(distinct(series.flatMap((x) => x.keys)))
     const out: HomeRow[] = []
     for (const x of series) {
@@ -199,7 +226,7 @@ export class Recommender {
   }
 
   /** @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only. */
-  async home(kind: number | null, service: number, kids: boolean = false, now: Date = new Date()): Promise<HomeRow[]> {
+  async home(kind: number | null, service: number, kids: boolean = false, now: Date = new Date(), early: ((rows: HomeRow[]) => Promise<void> | void) | null = null): Promise<HomeRow[]> {
     const catalog = this.catalog
     const library = this.library
     const trends = this.trends
@@ -212,23 +239,40 @@ export class Recommender {
     const svcName = Service.of(service)[0]?.label ?? null
     const rows: HomeRow[] = []
     const slicer = new TimeSlicer()
+    let given = 0
+    // The first row at once, what fills the screen under it, then a few at a time: every time costs a redraw.
+    const show = async (): Promise<void> => {
+      if (early === null || rows.length - given < (given < 3 ? 1 : EARLY_ROWS)) return
+      given = rows.length
+      await early(spreadOut(distinctBy(rows, (r) => r.id)))
+      // The screen draws them before the next ones are worked out.
+      await slicer.rest()
+    }
     // Category rows (new, in cinemas, popular, genres) show everything they hold, also what you
     // already saw; only the recommendation rows ("For you", "Because you watched", "More like
     // this") leave that out.
-    const add = async (id: string, title: string, q: TitleQuery, style: RowStyle = RowStyle.POSTER, min: number = 5, personal: boolean = false): Promise<void> => {
+    const add = async (id: string, title: string, q: TitleQuery, style: RowStyle = RowStyle.POSTER, min: number = 5, personal: boolean = false, recent: boolean = false): Promise<void> => {
       if (slicer.due()) await slicer.rest()
       // Personal rows take a wider pool and order it by what this household tends to watch.
-      const pool = await catalog.cards(personal ? q.copy({ limit: q.limit * 3 }) : q)
-      const cards = (personal ? this.rank(pool, x) : pool).filter((c) => !taste.disliked.has(c.key)).slice(0, q.limit)
+      let pool = await catalog.cards(personal ? q.copy({ limit: q.limit * 3 }) : q)
+      // The newest releases, and the best of all years: the classics belong there too.
+      if (recent) pool = distinctBy([...pool, ...(await catalog.cards(q.copy({ sort: Sort.RATING, dutchFirst: false })))], (c) => c.key)
+      const cards = (recent ? sortedByDescending(pool, (c) => f32(this.score(c, x) + f32(released(c, now) * f32(1.4)))) : personal ? this.rank(pool, x) : pool).filter((c) => !taste.disliked.has(c.key)).slice(0, q.limit)
       if (cards.length >= min) rows.push(new HomeRow(id, title, cards, style, [], q.copy({ limit: 60 })))
+      await show()
     }
 
     // Inside a streaming service: only what you were watching from that service.
     if (!kids) {
       const cont = (await library.continueWatching()).filter((c) => (kind === null || c.kind === kind) && (service === 0 || maskHas(c.services, service)))
       if (cont.length > 0) rows.push(new HomeRow('continue', t('row_continue'), cont, RowStyle.WIDE))
+      if (!hub && kind !== KIND_MOVIE) {
+        const next = await this.episodes()
+        if (next !== null) rows.push(next)
+      }
     }
 
+    await show()
     // ---- what is hot right now (TMDB), matched against what this line actually has
     const trending = await trends.keys('trend')
     this.hot = new Map(trending.map((k, i) => [k, i] as [string, number]))
@@ -261,8 +305,10 @@ export class Recommender {
       }
     }
 
+    await show()
     const foryou = await this.recommended(x, base)
     if (foryou !== null) rows.push(foryou)
+    await show()
 
     // "Because you watched …": the title liked most lately always, two more that change from day to
     // day among the other favourites, so these rows are not the same three for weeks.
@@ -279,11 +325,14 @@ export class Recommender {
     }
     // The first one right under the recommendations; the others further down, between the general rows.
     if (because.length > 0) rows.push(because[0])
+    await show()
 
-    // Film series you are in the middle of. Not inside a streaming service or the kids tab: a
-    // series is rarely whole there.
-    const collections = !hub && kind !== KIND_SERIES ? await this.filmSeriesRows(taste) : []
-    if (collections.length > 0) rows.push(collections[0])
+    // The film series, all in one row. Not inside a streaming service or the kids tab: a series is rarely
+    // whole there. One you are in the middle of also has a row with its films, further down.
+    if (!hub && kind !== KIND_SERIES) {
+      const row = await this.seriesTiles(x)
+      if (row !== null) rows.push(row)
+    }
 
     if (!hub) {
       const mine = (await library.myList()).filter((c) => kind === null || c.kind === kind)
@@ -311,7 +360,7 @@ export class Recommender {
 
     for (const s of seasons) {
       if (inSeason(now, s) && (kids || !s.kidsOnly)) {
-        await add(s.id, t(s.title), s.query.copy({ kind: kind ?? s.query.kind, services: service, genresAll: maskOr(s.query.genresAll, must), limit: 40 }), RowStyle.POSTER, 5, true)
+        await add(s.id, t(s.title), s.query.copy({ kind: kind ?? s.query.kind, services: service, genresAll: maskOr(s.query.genresAll, must), limit: 40 }), RowStyle.POSTER, 5, true, s.recent)
       }
     }
 
@@ -332,8 +381,8 @@ export class Recommender {
     else await add('top', popularTitle, base.copy({ sort: Sort.TOP, dutchFirst: false, limit: 30 }), RowStyle.POSTER, 6)
     await add('year', t('row_best_of', now.getFullYear()), base.copy({ year: now.getFullYear(), sort: Sort.RATING, minRating: 6.5, limit: 40 }))
 
+    if (!hub && kind !== KIND_SERIES) rows.push(...(await this.filmSeriesRows(taste)))
     rows.push(...because.slice(1))
-    rows.push(...collections.slice(1))
 
     if (!hub) {
       const services = sortedByDescending(await catalog.services(), (s) => f32(f32((taste.service[s.ordinal] as number) * 2) - f32(s.ordinal * f32(0.05)))).slice(0, 5)
@@ -461,10 +510,93 @@ export class Recommender {
     return picks.length >= 6 ? new HomeRow('foryou', t('row_for_you'), picks) : null
   }
 
+  private allKnownList: KnownSeries[] | null = null
+  private get allKnown(): KnownSeries[] {
+    if (this.allKnownList === null) {
+      try {
+        this.allKnownList = this.knownSeries()
+      } catch (e) {
+        this.allKnownList = []
+      }
+    }
+    return this.allKnownList
+  }
+
+  /**
+   * One tile for every film series this line has two films of or more: the ones you are in the middle of first,
+   * then by taste ([score] of its films) with the best known ahead, and those you saw every film of last. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
+   * first ones in the row are asked for first, for the next time the rows are built.
+   */
+  private async seriesTiles(x: Ctx): Promise<HomeRow | null> {
+    const taste = x.taste
+    const has = await this.catalog.byKeys(distinct(this.allKnown.flatMap((s) => s.keys)))
+    const list = SeriesList.inCatalog(this.allKnown, has)
+    if (list.length < 4) return null
+    const order = new Map(list.map((s, i): [number, number] => {
+      const films = s.keys.map((k) => has.get(k)).filter((c): c is Card => c !== undefined)
+      const seen = films.filter((c) => taste.watched.has(c.key)).length
+      const place = seen === films.length ? -100 : films.some((c) => taste.lately.has(c.key)) ? 100 : 0
+      const liked = f32(films.reduce((a, c) => a + this.score(c, x), 0) / films.length)
+      return [s.id, f32(f32(place + liked) + f32(f32(0.6) * f32(1 - f32(i / list.length))))]
+    }))
+    const shown = sortedByDescending(list, (s) => order.get(s.id)!).slice(0, SERIES_TILES)
+    const looks = await this.trends.knownLooks(shown.map((s) => s.id))
+    this.scope.launch(async () => {
+      // Those never asked for first; then the few whose month is over.
+      for (const s of sortedBy(shown, (x) => (looks.has(x.id) ? 1 : 0))) {
+        await Watching.awaitIdle()
+        await orNull(() => this.trends.fetchLook(s.id))
+      }
+    })
+    const keys = new Map(shown.map((s): [number, string[]] => [s.id, SeriesList.whole(this.allKnown, s.id, looks.get(s.id)?.keys ?? [])[1]]))
+    // Films that came out since our list was made.
+    const later = await this.catalog.byKeys(distinct(shown.flatMap((s) => keys.get(s.id)!).filter((k) => !has.has(k))))
+    const cards = shown.map((s) => {
+      const look = looks.get(s.id)
+      const films = keys.get(s.id)!.map((k) => has.get(k) ?? later.get(k)).filter((c): c is Card => c !== undefined)
+      const face = films.find((f) => f.poster !== null) ?? films[0]
+      const name = look && !isBlank(look.name) ? look.name : s.name
+      return new Card(
+        SeriesList.KEY + s.id, KIND_MOVIE, name, null, look?.poster ?? face.poster, look?.backdrop ?? face.backdrop, 0,
+        films.slice(1).reduce((a, f) => maskAnd(a, f.genres), films[0].genres), 0, 0, face.lang, 0, look?.plot ?? null,
+        null, plural('n_films', films.length),
+      )
+    })
+    return new HomeRow(SERIES_ROW, t('row_film_series'), cards)
+  }
+
+  /** The next episode of each of your series, or one of the last days you did not see yet. */
+  private async episodes(): Promise<HomeRow | null> {
+    const day = today()
+    const next = EpisodeDates.next(await this.calendar.list(), day)
+    if (next.length === 0) return null
+    const cards = next.slice(0, CALENDAR_TILES).map(([, tile]) => episodeCard(tile, day, true))
+    return new HomeRow(CALENDAR_ROW, t('row_calendar'), cards, RowStyle.WIDE)
+  }
+
+  /** [s] with what TMDB keeps apart from it ([SeriesList.whole]), under the name of the whole. */
+  private async whole(s: FilmSeries): Promise<FilmSeries> {
+    const [id, keys] = SeriesList.whole(this.allKnown, s.id, s.keys)
+    if (id === s.id) return new FilmSeries(id, s.name, keys)
+    const name = (await this.trends.knownLooks([id])).get(id)?.name
+    return new FilmSeries(id, name && !isBlank(name) ? name : this.allKnown.find((k) => k.id === id)!.name, keys)
+  }
+
+  /** The name of film series [id] and the films of it this line has, oldest first. */
+  async seriesFilms(id: number): Promise<[string, Card[]]> {
+    const look = (await this.trends.knownLooks([id])).get(id)
+    const known = this.allKnown.find((s) => s.id === id)
+    const keys = SeriesList.whole(this.allKnown, id, look?.keys ?? [])[1]
+    const cards = await this.catalog.byKeys(keys)
+    const name = look && !isBlank(look.name) ? look.name : known?.name ?? ''
+    return [name, keys.map((k) => cards.get(k)).filter((c): c is Card => c !== undefined)]
+  }
+
   /** The other films of the film series [key] is part of that this line has, in order of release, with the series' name. */
   async filmSeries(key: string): Promise<[string, Card[]] | null> {
-    const x = await this.trends.collection(key)
-    if (x === null || isBlank(x.name)) return null
+    const found = await this.trends.collection(key)
+    if (found === null || isBlank(found.name)) return null
+    const x = await this.whole(found)
     const cards = await this.catalog.byKeys(x.keys)
     const others = x.keys.filter((k) => k !== key).map((k) => cards.get(k)).filter((c): c is Card => c !== undefined)
     return others.length > 0 ? [x.name, others] : null

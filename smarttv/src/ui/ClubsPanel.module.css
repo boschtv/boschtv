@@ -1,0 +1,26 @@
+/* ClubsPanel.kt: floatingPanel(440.dp), a list with 22 dp all round, 5 dp between lines. */
+.panel {
+  position: relative;
+  width: 440dp;
+}
+
+/* As tall as its lines, at most the screen less the panel's margins. */
+.list {
+  max-height: 482dp;
+}
+
+.detail {
+  padding-bottom: 8dp;
+  color: var(--ink-muted);
+}
+
+.title {
+  padding-bottom: 10dp;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.face {
+  flex-shrink: 0;
+}

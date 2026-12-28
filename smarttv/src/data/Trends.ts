@@ -14,13 +14,17 @@ import { type JsonObj, asObj } from '../core/Json'
 import { BE, BS, Regex, maskOr } from '../core/Kt'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
 import { Http, HttpError } from '../kit/http'
+import { remoteBusy } from '../kit/keys'
 import { Cancelled, delay, orDefault, orNull } from '../kit/scope'
-import { associate, chunked, distinct, firstOrNull, maxByOrNull, sortedBy, sortedByDescending } from '../kit/collections'
-import { isBlank, removeSuffix, substringBefore } from '../kit/strings'
+import { associate, chunked, distinct, firstOrNull, mapNotNull, maxByOrNull, sortedBy, sortedByDescending } from '../kit/collections'
+import { isBlank, removeSuffix, substringAfter, substringBefore, toLongOrNull } from '../kit/strings'
 import type { AppDatabase } from './db/AppDatabase'
 import { KIND_MOVIE, type CollectionEntity, type EpisodeEntity, type TrendEntity } from './db/Entities'
 import type { Prefs } from './Prefs'
 import { Watching } from './Watching'
+import { SeriesList } from './SeriesList'
+import { EpisodeDates, parseDay, today, type AirDate } from './EpisodeDates'
+import { FightNight } from './sport/FightNight'
 
 /** A film on TV with its picture, as LiveArt.Art in Kotlin. */
 export interface FilmArt {
@@ -109,6 +113,18 @@ function monthsAgo(n: number, now: Date = new Date()): string {
   const d = Math.min(now.getDate(), last)
   const p = (v: number, w: number) => String(v).padStart(w, '0')
   return `${p(y, 4)}-${p(m + 1, 2)}-${p(d, 2)}`
+}
+
+/** How a film series looks: its name and description in the viewer's language, its own poster and picture, and all its films. (Kotlin: Trends.SeriesLook.) */
+export class SeriesLook {
+  constructor(
+    readonly id: number,
+    readonly name: string,
+    readonly keys: readonly string[],
+    readonly poster: string | null,
+    readonly backdrop: string | null,
+    readonly plot: string | null,
+  ) {}
 }
 
 export class Trends {
@@ -302,6 +318,104 @@ export class Trends {
     return this.series(found[0])
   }
 
+  /** What is known of these film series; those TMDB was not asked about yet are not in it. Nothing is asked. */
+  async knownLooks(ids: readonly number[]): Promise<Map<number, SeriesLook>> {
+    const out = new Map<number, SeriesLook>()
+    for (const part of chunked(ids.map((id) => SeriesList.KEY + id), 500)) {
+      for (const e of await this.db.trends().collections(part)) out.set(e.id, await this.look(e))
+    }
+    return out
+  }
+
+  private async look(e: CollectionEntity): Promise<SeriesLook> {
+    const art = associate(await this.db.trends().keys(`look:${e.id}`), (it) => [substringBefore(it, '='), substringAfter(it, '=')])
+    return new SeriesLook(e.id, e.name, e.parts.split(',').filter((p) => p.length > 0), art.get('poster') ?? null, art.get('backdrop') ?? null, art.get('plot') ?? null)
+  }
+
+  /** The dates of the episodes of [key] that TMDB gave last time. */
+  async airDates(key: string): Promise<AirDate[]> {
+    return mapNotNull(await this.db.trends().keys(`air:${key}`), EpisodeDates.parse)
+  }
+
+  /** Whether TMDB was ever asked for the dates of [key]. */
+  async knowsAirDates(key: string): Promise<boolean> {
+    return !this.enabled || (await this.db.trends().keys(`air:${key}`)).length > 0
+  }
+
+  /**
+   * Asks TMDB when the episodes of series [key] around today come out: twice a day, and every few days for a series
+   * without a date around now (it ended, or the next season is not announced). Returns true when the dates changed.
+   */
+  async fetchAirDates(key: string): Promise<boolean> {
+    const m = tmdbKey.find(key)
+    const id = m !== null && m.groupValues[1] === 's' ? m.groupValues[2] : null
+    if (!this.enabled || id === null) return false
+    const now = Date.now()
+    const stored = await this.db.trends().keys(`air:${key}`)
+    const asked = toLongOrNull(substringAfter(firstOrNull(stored, (l) => l.startsWith('asked=')) ?? '', '=')) ?? 0
+    const day = today()
+    const was = mapNotNull(stored, EpisodeDates.parse)
+    if (now - asked < (was.some((a) => a.day >= day) ? 12 * 3600_000 : was.length > 0 ? 24 * 3600_000 : 3 * 86_400_000)) return false
+    const lang = (await this.prefs.contentNow()).home.locale
+    const tv = await orNull(() => this.item(`tv/${id}?language=${lang}`))
+    if (!tv) return false
+    const near = (o: JsonObj | null): boolean => {
+      const d = o?.str('air_date') ?? null
+      const at = d === null ? null : parseDay(d)
+      return at !== null && EpisodeDates.near(at, day)
+    }
+    const seasons = distinct(
+      mapNotNull([tv.obj('last_episode_to_air'), tv.obj('next_episode_to_air')].filter((o) => near(o)), (o) => o?.int('season_number') ?? null),
+    )
+    const found: AirDate[] = []
+    for (const n of seasons) {
+      const season = await orNull(() => this.item(`tv/${id}/season/${n}?language=${lang}`))
+      if (!season) return false
+      for (const x of season.list('episodes')) {
+        const e = asObj(x)
+        if (e === null || !near(e)) continue
+        const number = e.int('episode_number')
+        if (number === null) continue
+        const still = e.str('still_path')
+        found.push({
+          season: n, number, day: parseDay(e.str('air_date') as string) as number, name: e.str('name') ?? '',
+          still: still !== null && !isBlank(still) ? `https://image.tmdb.org/t/p/w500${still}` : '',
+        })
+      }
+    }
+    await this.storeList(`air:${key}`, [`asked=${now}`, ...found.map((a) => EpisodeDates.line(a))])
+    const before = new Set(was.map((a) => EpisodeDates.line(a)))
+    const after = new Set(found.map((a) => EpisodeDates.line(a)))
+    return before.size !== after.size || Array.from(after).some((l) => !before.has(l))
+  }
+
+  /** Asks TMDB for the look of a film series, once a month: a new film may have come out. Returns true when something was stored. */
+  async fetchLook(id: number): Promise<boolean> {
+    if (!this.enabled) return false
+    const now = Date.now()
+    const stored = firstOrNull(await this.db.trends().collections([SeriesList.KEY + id]))
+    if (stored !== null && now - stored.at < TMDB_FRESH_MS) return false
+    const locale = (await this.prefs.contentNow()).home.locale
+    const c = await orNull(() => this.item(`collection/${id}?language=${locale}`))
+    if (!c) return false
+    const parts = sortedBy(
+      c.list('parts').map((x) => asObj(x)).filter((x): x is JsonObj => x !== null),
+      (o) => { const d = o.str('release_date'); return d !== null && !isBlank(d) ? d : '9999' },
+    ).map((o) => this.key(o, 'movie')).filter((k): k is string => k !== null)
+    if (parts.length === 0) return false
+    const poster = c.str('poster_path')
+    const backdrop = c.str('backdrop_path')
+    const plot = c.str('overview')
+    await this.storeList(`look:${id}`, [
+      poster !== null && !isBlank(poster) ? 'poster=' + posterUrl(poster) : null,
+      backdrop !== null && !isBlank(backdrop) ? `backdrop=https://image.tmdb.org/t/p/w1280${backdrop}` : null,
+      plot !== null && !isBlank(plot) ? `plot=${plot}` : null,
+    ].filter((x): x is string => x !== null))
+    await this.db.trends().saveCollections([{ titleKey: SeriesList.KEY + id, id, name: c.str('name') ?? '', parts: parts.join(','), at: now }])
+    await this.savePosters()
+    return true
+  }
+
   /** [recommendations] as far as they were fetched before: nothing is asked of TMDB. */
   async knownRecommendations(titleKey: string): Promise<string[]> {
     return this.db.trends().keys(`rec:${titleKey}`)
@@ -343,6 +457,8 @@ export class Trends {
       let limited = false
       for (const part of chunked(keys, 6)) {
         await Watching.awaitIdle()
+        // One thread does everything here (Kotlin has its own for this): not while the remote is in use.
+        while (remoteBusy()) await delay(500)
         const got = await Promise.all(part.map((key) => this.fetch(key)))
         // Too many requests or no network: stop here, without marking anything.
         if (got.some((f) => f === null)) limited = true
@@ -569,6 +685,37 @@ export class Trends {
     return distinct(keys)
   }
 
+  private readonly originals = new Map<string, string>()
+
+  /**
+   * The language a film or series was made in ("en"), or null when TMDB is off, can't be reached or does not
+   * know the title. A title without a TMDB number is looked up by its name and year. Asked by the player, for
+   * a title with several sounds or copies, and kept while the app runs.
+   */
+  async originalLanguage(key: string, name: string, year: number | null): Promise<string | null> {
+    const known = this.originals.get(key)
+    if (known !== undefined) return known === '' ? null : known
+    if (!this.enabled) return null
+    const film = key.startsWith('m:')
+    const type = film ? 'movie' : 'tv'
+    const m = tmdbKey.find(key)
+    let o: JsonObj | null = null
+    try {
+      if (m) o = await this.item(`${type}/${m.groupValues[2]}`)
+      else {
+        const list = await this.results(`search/${type}?query=${urlEncode(name)}` + (year !== null ? `&${film ? 'year' : 'first_air_date_year'}=${year}` : ''))
+        o = firstOrNull(list, (x) => Titles.sameTitle(name, [x.str('title') ?? x.str('name'), x.str('original_title') ?? x.str('original_name')]))
+      }
+    } catch (e) {
+      if (!(e instanceof Error) || e.message !== 'TMDB 404') return null // asked again next time
+    }
+    // "xx": without words; "cn": TMDB's own code for Cantonese.
+    const l = o?.str('original_language') ?? ''
+    const lang = l === 'xx' ? '' : l === 'cn' ? 'zh' : l
+    this.originals.set(key, lang)
+    return lang === '' ? null : lang
+  }
+
   /**
    * The YouTube id of the title's trailer: the provider's own when it gave one, else TMDB's official
    * trailer in the viewer's language, else in English. Null when neither has one.
@@ -665,7 +812,21 @@ export class Trends {
     const q = urlEncode(title)
     const list = await orNull(() => this.results(`search/movie?query=${q}&language=${locale}` + (year !== null ? `&year=${year}` : '')))
     if (list === null) return null
-    const o = firstOrNull(list, (x) => Titles.sameTitle(title, [x.str('title'), x.str('original_title')]))
+    return this.artOf(firstOrNull(list, (x) => Titles.sameTitle(title, [x.str('title'), x.str('original_title')])))
+  }
+
+  /** A fight night on TV, found on TMDB by the rules of [FightNight]: its official poster and picture. */
+  async fightOnTv(title: string, start: number): Promise<FilmArt | null> {
+    if (isBlank(this.token)) return null
+    const ask = FightNight.ask(title, start)
+    if (ask === null) return NO_ART
+    // The original titles: the rules read "vs" and the names, which a translation may change.
+    const list = await orNull(() => this.results(`search/movie?query=${urlEncode(ask.query)}&language=en-US` + (ask.year !== null ? `&year=${ask.year}` : '')))
+    if (list === null) return null
+    return this.artOf(list[FightNight.pick(title, start, list.map((x) => [x.str('title') ?? '', x.str('release_date')] as const))] ?? null)
+  }
+
+  private artOf(o: JsonObj | null): FilmArt {
     if (o === null) return NO_ART
     const poster = o.str('poster_path')
     const backdrop = o.str('backdrop_path')

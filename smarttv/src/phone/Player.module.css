@@ -22,12 +22,12 @@
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-.overlay > :not(.scrim) {
+.overlay > :not(.scrim):not(.busy) {
   opacity: 0;
   transition: opacity 160ms;
 }
 
-.shown > :not(.scrim) {
+.shown > :not(.scrim):not(.busy) {
   opacity: 1;
 }
 
@@ -49,6 +49,19 @@
 
 .shown .scrim {
   opacity: 1;
+}
+
+.busy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Small, the picture runs into the page (phone.css): the shade over it does too. */
+.overlay:not(.big) .scrim {
+  background: linear-gradient(rgba(10, 10, 36, 0.55), rgba(10, 10, 36, 0.35) 50%, rgba(10, 10, 36, 0));
 }
 
 .top {

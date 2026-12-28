@@ -287,7 +287,8 @@ export function maskJs(src) {
     } else if (c === '/') {
       const regexAllowed =
         last === '' || REGEX_AFTER_CHAR.includes(last) || (last === 'w' && REGEX_AFTER_WORD.has(lastWord))
-      const jsxClose = src[i - 1] === '<' || src[i + 1] === '>'
+      // `/>` ends a tag, but `/>/` is a regular expression.
+      const jsxClose = src[i - 1] === '<' || (src[i + 1] === '>' && src[i + 2] !== '/')
       let end = -1
       if (regexAllowed && !jsxClose) {
         let j = i + 1

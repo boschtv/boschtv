@@ -61,7 +61,8 @@ const idOf = (a: BrowseArgs): number => {
 }
 
 /** A full grid of titles: "See all", Genres, My List. With [BrowseArgs.filters] it has a filter rail. */
-export function BrowseScreen(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: Card[] | null }): JSX.Element {
+/** [back]: for a page over another one, put on the title that was opened from here, so Back lands on it again. */
+export function BrowseScreen(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: Card[] | null; back?: FocusRequester | null }): JSX.Element {
   // Kotlin's remember(args): another set of arguments starts the page over.
   return <Browse key={idOf(p.args)} {...p} />
 }
@@ -72,7 +73,7 @@ interface Head {
   value: string
 }
 
-function Browse(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: Card[] | null }): JSX.Element {
+function Browse(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: Card[] | null; back?: FocusRequester | null }): JSX.Element {
   const { args, nav, focus } = p
   const fixed = p.fixed ?? null
   const c = useContainer()
@@ -82,6 +83,7 @@ function Browse(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: 
   const [exhausted, setExhausted] = useState(false)
   const firstCard = useFocusRequester()
   const firstFilter = useFocusRequester()
+  const [opened, setOpened] = useState<string | null>(null)
   const latest = useRef({ query, items })
   latest.current = { query, items }
 
@@ -211,7 +213,16 @@ function Browse(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; fixed?: 
     return (
       <>
         {!exhausted && i >= items.length - 14 ? <Pager size={items.length} near={near} /> : null}
-        <PosterCard card={card} onClick={() => nav.openTitle(card.key)} focus={i === 0 ? { requester: firstCard } : undefined} onFocus={() => setArt(card.poster)} hostedRing />
+        <PosterCard
+          card={card}
+          onClick={() => {
+            setOpened(card.key)
+            nav.openTitle(card.key)
+          }}
+          focus={{ requester: [i === 0 ? firstCard : null, p.back != null && card.key === opened ? p.back : null] }}
+          onFocus={() => setArt(card.poster)}
+          hostedRing
+        />
       </>
     )
   }

@@ -9,6 +9,7 @@ import type { AppContainer } from '../App'
 import type { LiveChannel } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { Goal, type SportEvent } from '../data/sport/Model'
+import { Scores } from '../data/sport/Scores'
 import { MutableStateFlow } from '../kit/flow'
 import type { FocusProps } from '../kit/focus/engine'
 import { useFlow, useScope } from '../kit/hooks'
@@ -29,7 +30,7 @@ import css from './Alerts.module.css'
 export function scoreLine(e: SportEvent): string {
   const h = e.home
   const a = e.away
-  if (h === null || a === null) return e.title
+  if (h === null || a === null || !Scores.visible(e)) return e.title
   return `${ifBlank(h.shortName, () => h.name)} ${h.score ?? 0} – ${a.score ?? 0} ${ifBlank(a.shortName, () => a.name)}`
 }
 
@@ -55,6 +56,7 @@ export function alertText(a: MatchAlerts.Alert): [string, string] {
   }
   if (c instanceof MatchAlerts.Change.SentOff) return [momentText(c.moment), joinNotNull([scoreLine(e), where])]
   if (c === MatchAlerts.Change.HalfTime) return [t('break_half_time'), scoreLine(e)]
+  if (c === MatchAlerts.Change.Resumed) return [t('alert_second_half'), joinNotNull([scoreLine(e), where])]
   if (c === MatchAlerts.Change.FullTime) return [t('break_full_time'), scoreLine(e)]
   const f = c as MatchAlerts.Change.Finished
   return [f.winner !== null ? t('alert_won', f.winner.name) : t('break_full_time'), e.title]

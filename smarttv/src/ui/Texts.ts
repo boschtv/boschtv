@@ -1,3 +1,7 @@
+import type { Country } from '../core/Country'
+import type { FileInfo } from '../core/FileInfo'
+import { Language } from '../core/Language'
+import { versionParts } from '../data/AudioSplit'
 import { strings, LANGS } from '../gen/strings'
 import type { Lang, PluralKey, Quantity, StringKey } from '../gen/strings'
 
@@ -187,13 +191,56 @@ export function genreLine(genres: readonly GenreName[], max = 3): string {
 const LANGUAGE_KEYS = {
   DUTCH: 'lang_DUTCH', FLEMISH: 'lang_FLEMISH', ENGLISH: 'lang_ENGLISH', GERMAN: 'lang_GERMAN', FRENCH: 'lang_FRENCH',
   SPANISH: 'lang_SPANISH', ITALIAN: 'lang_ITALIAN', PORTUGUESE: 'lang_PORTUGUESE', POLISH: 'lang_POLISH',
-  TURKISH: 'lang_TURKISH', ARABIC: 'lang_ARABIC',
+  TURKISH: 'lang_TURKISH', ARABIC: 'lang_ARABIC', PERSIAN: 'lang_PERSIAN', BALKAN: 'lang_BALKAN',
 } as const satisfies Record<string, StringKey>
 
-/** Language names as shown; the ones that cannot be chosen keep their English name. `Language.title()` */
-export function languageTitle(language: { name: string; label: string }): string {
+/** Language names as shown; the ones without a text of ours in the TV's own words, the ones that cannot be chosen in English. `Language.title()` */
+export function languageTitle(language: Language): string {
   const key = (LANGUAGE_KEYS as Record<string, StringKey>)[language.name]
-  return key ? t(key) : language.label
+  if (key) return t(key)
+  // "no", or it is called "Norwegian Bokmål".
+  const own = language.selectable ? displayName('language', language === Language.NORWEGIAN ? 'no' : language.iso) : null
+  return own === null ? language.label : own.charAt(0).toUpperCase() + own.slice(1)
+}
+
+/** "Persian": the language without what stands behind it between brackets. `Language.short()` */
+function languageShort(language: Language): string {
+  return languageTitle(language).split(' (')[0] as string
+}
+
+const COUNTRY_KEYS = {
+  LATIN_AMERICA: 'country_LATIN_AMERICA', CARIBBEAN: 'country_CARIBBEAN', BALKANS: 'country_BALKANS', KURDISTAN: 'country_KURDISTAN',
+  ARAB_WORLD: 'country_ARAB_WORLD', ASIA: 'country_ASIA', AFRICA: 'country_AFRICA', INTERNATIONAL: 'country_INTERNATIONAL',
+} as const satisfies Record<string, StringKey>
+
+/** Country names as the TV writes them; the regions that are no country have a text of ours. `Country.title()` */
+export function countryTitle(country: Country): string {
+  const key = (COUNTRY_KEYS as Record<string, StringKey>)[country.name]
+  return key ? t(key) : ((country.iso === null ? null : displayName('region', country.iso)) ?? country.label)
+}
+
+type Names = { of(code: string): string | undefined }
+const namesOf = new Map<string, Names | null>()
+
+/** Java's `getDisplayLanguage` and `getDisplayCountry`: the name in the app's language, null on a TV too old to know (no Intl.DisplayNames). */
+function displayName(type: 'language' | 'region', code: string): string | null {
+  const k = type + Texts.language
+  let names = namesOf.get(k)
+  if (names === undefined) {
+    const Display = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => Names }).DisplayNames
+    try {
+      names = Display ? new Display([Texts.language], { type }) : null
+    } catch (_e) {
+      names = null
+    }
+    namesOf.set(k, names)
+  }
+  try {
+    const name = names?.of(code)
+    return name && name !== code ? name : null
+  } catch (_e) {
+    return null
+  }
 }
 
 /** `Sort.title()` */
@@ -207,45 +254,90 @@ export function sortTitle(sort: SortName): string {
   }
 }
 
-/** The label of a version that is just another file of the same title: the same as `COPY` in data/Catalog. */
-const COPY = 'copy'
-
 /**
- * Names for a title's files in the player's version list ([Catalog.allVersions]): the first is the one
- * that normally plays ("Regular" for a series), copies say what they are ("English audio · 4K",
- * "Several languages"), and a copy that is just the same file elsewhere is "Copy 2", "Copy 3"; never two alike.
+ * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the
+ * same sound (AudioSplit), so the names leave the sound out. Each is called after what it is: the quality the
+ * provider gives it, else the size of its picture ([file]), after "Several languages" or a language when the list
+ * has more than one, and before the subtitles in its picture when the list differs in them (they are a choice under
+ * Subtitles, pictureSubs). Those still alike get what sets them apart: HDR, codec, then bitrate, and a number only
+ * when nothing does. "Loading…" while the provider is asked about a file with nothing to call it by ([asking]);
+ * "Regular" and "Other copy" when it turns out to have nothing to say.
  */
-export function versionNames(all: readonly { label: string; desc?: string | null }[], series: boolean): string[] {
-  let copies = 1
-  const seen = new Map<string, number>()
-  return all.map((v, i) => {
-    let name: string
-    if (i === 0) name = series ? t('version_regular') : versionLabel(v.label)
-    else if (v.label !== COPY) name = versionLabel(v.label)
-    else {
-      const named = (v.desc ?? '').split(' ').filter((tok) => tok.trim() !== '').map((tok) => {
-        switch (tok) {
-          case 'en': return t('version_english')
-          case 'multi': return t('version_multi')
-          case 'other': return t('version_other')
-          default: return versionLabel(tok)
-        }
-      }).join(' \u00b7 ')
-      name = named.trim() !== '' ? named : t('version_copy', ++copies)
+export function versionNames(
+  all: readonly { label: string; desc?: string | null }[],
+  shown: readonly number[],
+  file: (i: number) => FileInfo | null = () => null,
+  asking: (i: number) => boolean = () => false,
+): string[] {
+  const made = shown.map((i) => versionParts(all, i))
+  const several = new Set(made.map((it) => it[0]).filter((it) => it !== 'original' && !it.startsWith('sub:'))).size > 1
+  const subs = new Set(made.map((it) => it[0])).size > 1
+  const files = shown.map(file)
+  const waiting = new Set<number>()
+  let regular = false
+  const names = made.map(([what, quality], n) => {
+    const f = files[n] ?? null
+    const spoken = Language.ofToken(what)
+    const kind = what === 'multi' ? versionLabel(what) : spoken !== null && several && shown[n] !== 0 ? languageShort(spoken) : null
+    // "HEVC" says how it is packed, not how sharp it is.
+    const sharp = quality === '' || quality === 'HEVC' ? (f?.resolution ?? null) : null
+    const inside = subs && what.startsWith('sub:') ? versionLabel(what) : null
+    const parts = [kind, sharp, quality !== '' ? quality : sharp === null ? (f?.codec ?? null) : null, inside].filter((it) => it !== null)
+    if (parts.length > 0) return parts.join(' \u00b7 ')
+    if (asking(shown[n]!)) {
+      waiting.add(n)
+      return t('loading')
     }
-    const n = (seen.get(name) ?? 0) + 1
-    seen.set(name, n)
-    return n > 1 ? `${name} ${n}` : name
+    if (regular) return t('version_copy')
+    regular = true
+    return t('version_regular')
   })
+  /** Those with the same name, as positions in [names]. */
+  const alike = (): number[][] => {
+    const groups = new Map<string, number[]>()
+    names.forEach((name, n) => {
+      if (waiting.has(n)) return
+      const group = groups.get(name)
+      if (group) group.push(n)
+      else groups.set(name, [n])
+    })
+    return Array.from(groups.values()).filter((it) => it.length > 1)
+  }
+  for (const part of [(f: FileInfo) => f.hdr, (f: FileInfo) => f.codec, (f: FileInfo) => f.rate]) {
+    for (const group of alike()) {
+      const said = group.map((n) => {
+        const f = files[n] ?? null
+        return f === null ? null : part(f)
+      })
+      if (new Set(said).size < 2) continue
+      group.forEach((n, at) => {
+        const it = said[at] ?? null
+        if (it !== null && names[n]!.indexOf(it) < 0) names[n] = `${names[n]} \u00b7 ${it}`
+      })
+    }
+  }
+  for (const group of alike()) {
+    const open = group.filter((n) => asking(shown[n]!)) // what sets it apart may still come
+    open.forEach((n) => (names[n] = `${names[n]} \u00b7 ${t('loading')}`))
+    group.filter((n) => open.indexOf(n) < 0).slice(1).forEach((n, at) => (names[n] = `${names[n]} ${at + 2}`))
+  }
+  return names
 }
 
-/** Version buttons on a film: stored as short tokens ("en", "dub", "4K"), shown in the TV's language. */
+/** Version buttons on a film: stored as short tokens ("en", "dub:fa", "4K"), shown in the TV's language. */
 export function versionLabel(token: string): string {
   switch (token) {
     case 'original': case 'Origineel': return t('version_original')
     case 'en': case 'Engels': case 'Engels gesproken': return t('version_english')
     case 'dub': case 'Nederlands gesproken': return t('version_dubbed')
     case 'other': case 'Andere versie': return t('version_other')
-    default: return token // quality names (4K, Dolby Vision, HEVC) read the same everywhere
+    case 'multi': return t('version_multi')
+    default: {
+      const spoken = Language.ofToken(token.slice(token.indexOf(':') + 1))
+      if (spoken === null) return token // quality names (4K, Dolby Vision, HEVC) read the same everywhere
+      if (token.startsWith('dub:')) return t('version_dubbed_in', languageShort(spoken))
+      if (token.startsWith('sub:')) return t('version_subs_in', languageShort(spoken))
+      return t('version_audio', languageShort(spoken))
+    }
   }
 }

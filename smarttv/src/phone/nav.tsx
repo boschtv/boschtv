@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Service } from '../core/Taxonomy'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
+import type { LiveSport } from '../data/sport/LiveSport'
 import type { FilmArt } from '../data/Trends'
 import type { BrowseArgs } from '../ui/Home'
 
@@ -19,12 +20,18 @@ export type Page =
   /** Live TV's guide and its list of channels, as pages (nothing plays until a tap). */
   | { readonly kind: 'guide' }
   | { readonly kind: 'channels' }
+  /** Every sport there is, and the sports and clubs you follow. */
+  | { readonly kind: 'sports' }
+  | { readonly kind: 'clubs' }
   /** A streaming service's Home (the TV's Home with a service chosen). */
   | { readonly kind: 'service'; readonly service: Service }
   /** A programme of the TV guide (Live TV). */
   | { readonly kind: 'programme'; readonly ch: LiveChannel; readonly a: Airing; readonly art?: FilmArt | null }
+  /** A match, a race weekend or a tournament: its channels, stats and results. */
+  | { readonly kind: 'match'; readonly m: LiveSport.Match }
   | { readonly kind: 'profiles' }
-  | { readonly kind: 'settings' }
+  /** [part]: one subject of the settings, on a page of its own. */
+  | { readonly kind: 'settings'; readonly part?: 'languages' | 'countries' | 'subtitles' }
 
 /** What a phone screen uses to go somewhere: `useNav()`. */
 export interface PhoneNav {

@@ -12,7 +12,7 @@ import { useContainer } from '../ui/Components'
 import { t, type StringKey } from '../ui/Texts'
 import { useSideways } from './Hero'
 import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
-import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName } from './LivePanels'
+import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
 import { EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
 import css from './Player.module.css'
 
@@ -130,10 +130,15 @@ function keyOf(a: object): number {
  * player, which shows or hides its controls as on the TV (and keeps them while paused), and [shown] follows
  * that. Only the buttons and the bar take taps, while they show.
  */
-function Overlay(p: { shown: boolean; big: boolean; left: ReactNode; right: ReactNode; title?: ReactNode; center?: ReactNode; bottom?: ReactNode; actions?: ReactNode }): JSX.Element {
+function Overlay(p: { shown: boolean; busy?: boolean; big: boolean; left: ReactNode; right: ReactNode; title?: ReactNode; center?: ReactNode; bottom?: ReactNode; actions?: ReactNode }): JSX.Element {
   return (
     <div className={css.overlay + (p.big ? ' ' + css.big : '') + (p.shown ? ' ' + css.shown : '')} data-testid="phone-controls">
       <div className={css.scrim} />
+      {p.busy ? (
+        <div className={css.busy} data-testid="phone-busy">
+          <span className={css.spinner} />
+        </div>
+      ) : null}
       <div className={css.top}>
         {p.left}
         {p.title ? <span className={css.heading}>{p.title}</span> : <span className={css.space} />}
@@ -196,6 +201,8 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   const visible = useFlow(ui.visible)
   const playing = useFlow(ui.playing)
   const buffering = useFlow(ui.buffering)
+  const error = useFlow(ui.error)
+  const busy = buffering && error === null
   const position = useFlow(ui.position)
   const duration = useFlow(ui.duration)
   const scrubTo = useFlow(ui.scrubTo)
@@ -251,6 +258,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
     <>
       <Overlay
         shown={shown}
+        busy={busy}
         big={big}
         left={<CloseButton big={big} onClose={p.onClose} />}
         title={big ? <Heading title={title} subtitle={subtitle} /> : undefined}
@@ -271,7 +279,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
               <PhoneIcon name="rewind" size={big ? 46 : 30} />
             </button>
             <button className={css.play} onClick={() => touch.toggle()} aria-label={t(playing ? 'pause' : 'play')} data-testid="phone-play">
-              {buffering && !playing ? <span className={css.spinner} /> : <PhoneIcon name={playing ? 'pause' : 'play'} size={big ? 58 : 38} />}
+              {busy ? null : <PhoneIcon name={playing ? 'pause' : 'play'} size={big ? 58 : 38} />}
             </button>
             <button className={css.skip} onClick={() => touch.skip(true)} aria-label="+10">
               <PhoneIcon name="forward" size={big ? 46 : 30} />
@@ -323,6 +331,9 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   )
 }
 
+/** The TV's panels the phone has its own of. */
+const OWN_PANELS: readonly LivePanel[] = [LivePanel.GUIDE, LivePanel.CHANNELS, LivePanel.MATCH, LivePanel.CAMERAS, LivePanel.MOMENTS]
+
 /**
  * Live TV, small and big: the phone's own controls, as the film's: play and pause in the middle with 30 seconds
  * back and ahead (the TV's pause and rewind of live), LIVE or Back to live with what is on, and the choices:
@@ -344,6 +355,10 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   const behind = useFlow(session.state.behind)
   const replay = useFlow(session.state.replay)
   const buffering = useFlow(session.state.buffering)
+  const started = useFlow(session.state.started)
+  const sport = useSport(p.activity)
+  const problem = useFlow(session.state.problem)
+  const busy = (buffering || !started) && problem === null && !paused
   const versions = useFlow(session.state.versions)
   const setBig = p.setBig
   // Which of the phone's subjects is open. The TV player's settings panel is the flag, so that the phone's
@@ -360,18 +375,21 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
     else setPanel((was) => was ?? (big ? 'tracks' : 'menu'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings])
-  // The TV's own guide and channel list (opened from the Live TV page's tiles): the phone's instead.
+  // The TV's own panels (opened from the Live TV page's tiles, or a note): the phone's instead.
   useEffect(() => {
     if (tvPanel === LivePanel.GUIDE) show('guide')
     else if (tvPanel === LivePanel.CHANNELS) show('channels')
+    else if (tvPanel === LivePanel.MATCH) show('sport')
+    else if (tvPanel === LivePanel.CAMERAS) show('cameras')
+    else if (tvPanel === LivePanel.MOMENTS) show('moments')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tvPanel])
   // Turning the phone with the list of subjects open: full screen has the row of buttons instead.
   useEffect(() => {
     if (big && panel === 'menu') closePanel()
   })
-  // The TV's remaining panels (a match, its moments, search) need the whole screen, and a cross.
-  const otherPanel = tvPanel !== LivePanel.NONE && !settings && tvPanel !== LivePanel.GUIDE && tvPanel !== LivePanel.CHANNELS
+  // The TV's remaining panels (its notices, search) need the whole screen, and a cross.
+  const otherPanel = tvPanel !== LivePanel.NONE && !settings && !OWN_PANELS.includes(tvPanel)
   useEffect(() => {
     if (otherPanel) setBig(true)
   }, [otherPanel, setBig])
@@ -386,6 +404,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   return (
     <>
       <Overlay
+        busy={busy}
         shown={(bar || banner || paused) && tvPanel === LivePanel.NONE}
         big={big}
         left={<CloseButton big={big} onClose={p.onClose} />}
@@ -406,7 +425,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
               <PhoneIcon name="rewind" size={big ? 46 : 30} />
             </button>
             <button className={css.play} onClick={press(() => session.togglePause())} aria-label={t(paused ? 'play' : 'pause')} data-testid="phone-play">
-              {buffering && !paused ? <span className={css.spinner} /> : <PhoneIcon name={paused ? 'play' : 'pause'} size={big ? 58 : 38} />}
+              {busy ? null : <PhoneIcon name={paused ? 'play' : 'pause'} size={big ? 58 : 38} />}
             </button>
             {/* Ahead only when behind: there is nothing after the live moment. */}
             <button className={css.skip + (live ? ' ' + css.off : '')} onClick={press(() => session.skip(30_000))} aria-label={t('forward_30')} disabled={live}>
@@ -429,6 +448,9 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
         actions={
           big ? (
             <>
+              {sport.label !== null ? <Action icon={<Icon sym="Leaderboard" size={24} />} label={sport.label} onTap={() => show('sport')} testId="action-sport" /> : null}
+              {sport.cameras !== null ? <Action icon={<Icon sym="Videocam" size={24} />} label={t('cameras')} onTap={() => show('cameras')} testId="action-cameras" /> : null}
+              {sport.moments.length > 0 ? <Action icon={<Icon sym="History" size={24} />} label={t('moments')} onTap={() => show('moments')} testId="action-moments" /> : null}
               <Action icon={<Icon sym="Calendar" size={24} />} label={t('tv_guide')} onTap={() => show('guide')} testId="action-guide" />
               <Action icon={<Icon sym="List" size={24} />} label={t('all_channels')} onTap={() => show('channels')} testId="action-channels" />
               <Action icon={<Icon sym="Subtitles" size={24} />} label={t('subs_audio')} onTap={() => show('tracks')} testId="action-tracks" />
@@ -438,10 +460,13 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
           ) : null
         }
       />
-      {panel === 'menu' ? <LiveMenu show={show} onClose={closePanel} /> : null}
+      {panel === 'menu' ? <LiveMenu activity={p.activity} show={show} onClose={closePanel} /> : null}
       {panel === 'guide' ? <LiveGuidePanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'channels' ? <LiveChannelsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'tracks' ? <LiveTracksPanel big={big} onClose={closePanel} /> : null}
+      {panel === 'sport' ? <LiveSportPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
+      {panel === 'cameras' ? <LiveCamerasPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
+      {panel === 'moments' ? <LiveMomentsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'picture' ? <PicturePanel big={big} onClose={closePanel} /> : null}
       {panel === 'versions' ? <LiveVersionsPanel big={big} onClose={closePanel} /> : null}
       {otherPanel ? (

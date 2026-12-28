@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
 import { useFlow, useLatest } from '../kit/hooks'
@@ -35,6 +36,8 @@ const PHONE_ICONS = {
   forward: 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z',
   fullscreen: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
   fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
+  logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
+  globe: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
 } as const
 
@@ -341,7 +344,9 @@ export function ClearChip(p: { onTap: () => void }): JSX.Element {
  */
 export function Sheet(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode }): JSX.Element {
   useBack(p.onClose)
-  return <SheetView {...p} />
+  // Over everything on the page, the bar at the bottom too: inside the page it would be under it.
+  const over = document.querySelector('.phone-screens')
+  return over ? createPortal(<SheetView {...p} />, over) : <SheetView {...p} />
 }
 
 /**
@@ -351,7 +356,7 @@ export function Sheet(p: { title: string; subtitle?: string | null; onClose: () 
 export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
   return (
     <div className={css.sheetBackdrop} onClick={p.onClose}>
-      <div className={css.sheet} role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
+      <div className={css.sheet} data-sheet role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
         <div className={css.sheetGrip} />
         <h2 className={css.sheetTitle}>{p.title}</h2>
         {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
@@ -390,6 +395,8 @@ function useBack(onBack: () => void): void {
   useEffect(() => overlay(() => latest.current()), [overlay, latest])
 }
 
+const ENDS_HOLD = ['touchend', 'touchcancel', 'pointerup', 'pointercancel', 'blur'] as const
+
 /**
  * Holding a finger on something for half a second ([onHold]: its menu, as holding OK on the TV). The tap that
  * ends the hold does nothing else; moving the finger (scrolling) is no hold.
@@ -408,8 +415,33 @@ export function useHold(onHold: () => void): {
     if (st.current.timer != null) clearTimeout(st.current.timer)
     st.current.timer = null
   }
+  // The page may move or make its rows again under the finger; the tile then never hears it lift, and its menu
+  // would open by itself. So the page moving, the finger lifting anywhere, or the tile going ends it too.
+  const down = useRef<(() => void) | null>(null)
+  useEffect(() => () => down.current?.(), [])
+  const watch = (tile: Element) => {
+    const top = tile.getBoundingClientRect()
+    // Only the tile itself moving counts: the big picture on top goes round by itself.
+    const scrolled = () => {
+      const now = tile.getBoundingClientRect()
+      if (Math.abs(now.top - top.top) > 10 || Math.abs(now.left - top.left) > 10) off()
+    }
+    const off = (e?: Event) => {
+      // A button losing the focus to this one is no end; the app itself going away is.
+      if (e?.type === 'blur' && e.target !== window) return
+      window.removeEventListener('scroll', scrolled, true)
+      stop()
+      down.current = null
+      for (const name of ENDS_HOLD) window.removeEventListener(name, off, true)
+    }
+    down.current?.()
+    down.current = off
+    window.addEventListener('scroll', scrolled, true)
+    for (const name of ENDS_HOLD) window.addEventListener(name, off, true)
+  }
   return {
     onPointerDown: (e) => {
+      watch(e.currentTarget as Element)
       stop()
       st.current.held = false
       st.current.x = e.clientX

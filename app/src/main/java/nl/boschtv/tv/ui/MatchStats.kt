@@ -18,12 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +46,11 @@ import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.MatchStats
 import nl.boschtv.tv.data.sport.Moment
 import nl.boschtv.tv.data.sport.MomentKind
+import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.LiveRed
-import nl.boschtv.tv.player.dayTime
+import nl.boschtv.tv.player.dayLabel
 
 /** One line of the numbers: the label in the middle, each side's value, and a bar split by their share. */
 internal data class StatLine(val label: String, val home: String, val away: String, val homeShare: Float)
@@ -67,7 +64,8 @@ internal fun statLines(h: SideStats, a: SideStats, labels: (Int) -> String): Lis
     fun count(label: Int, x: Int?, y: Int?) =
         if (x == null && y == null) null else StatLine(labels(label), "${x ?: 0}", "${y ?: 0}", share(x?.toDouble(), y?.toDouble()))
     return listOfNotNull(
-        if (h.possession == null && a.possession == null) null
+        // In the first minute ESPN says 0 and 0: no number yet, not "0% - 100%".
+        if ((h.possession ?: 0.0) + (a.possession ?: 0.0) <= 0.0) null
         // Rounded so the two add up to 100 (63.5 / 36.5 is 64% / 36%, not 64% / 37%).
         else Math.round(h.possession ?: (100 - (a.possession ?: 50.0))).toInt().coerceIn(0, 100).let { hp ->
             StatLine(labels(R.string.stat_possession), "$hp%", "${100 - hp}%", share(h.possession, a.possession))
@@ -100,8 +98,9 @@ internal fun goalText(g: Goal): String = buildString {
  * (possession, shots, corners ...). Kept up to date while it is open: ESPN's summary is cached for a minute.
  */
 @Composable
-fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
+fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Unit)? = null) {
     val c = rememberContainer()
+    var lineUps by remember(match.event.id) { mutableStateOf(false) }
     var m by remember(match.event.id) { mutableStateOf(match) }
     var stats by remember(match.event.id) { mutableStateOf<MatchStats?>(null) }
     var loaded by remember(match.event.id) { mutableStateOf(false) }
@@ -114,34 +113,30 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
             delay(30_000)
         }
     }
+    stats?.takeIf { lineUps }?.let { LineUpPanel(m.event, it); return }
     val first = remember { FocusRequester() }
     val firstMoment = remember { FocusRequester() }
+    val toResults = remember { FocusRequester() }
+    val hiding by Scores.hide.collectAsState()
+    val toLineUps = remember { FocusRequester() }
+    val shown = scoreShown(m.event)
+    val hasLineUps = stats?.let { it.homeLineUp ?: it.awayLineUp } != null
     // Newest first: the goal just scored is the one to see again.
     val moments = stats?.moments.orEmpty().reversed()
-    val canReplay = replay != null && moments.any { it.at != null }
-    LaunchedEffect(canReplay) { delay(80); runCatching { (if (canReplay) firstMoment else first).requestFocus() } }
+    val canReplay = shown && replay != null && moments.any { it.at != null }
+    LaunchedEffect(hasLineUps, canReplay && !hiding) { delay(80); runCatching { (if (hasLineUps) toLineUps else if (hiding && m.event.state != EventState.PRE) toResults else if (canReplay) firstMoment else first).requestFocus() } }
     val e = m.event
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LazyColumn(
         Modifier.floatingPanel(460.dp).focusRequester(first).focusable()
-            // The statistics have nothing to select: Down past the last line (Up past the first) scrolls the
-            // panel instead, so all of it can be read.
-            .onPreviewKeyEvent { k ->
-                if (k.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val dir = when (k.key) { androidx.compose.ui.input.key.Key.DirectionDown -> 1; androidx.compose.ui.input.key.Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
-                if (focusManager.moveFocus(if (dir > 0) androidx.compose.ui.focus.FocusDirection.Down else androidx.compose.ui.focus.FocusDirection.Up)) return@onPreviewKeyEvent true
-                scope.launch { list.animateScrollBy(dir * 320f) }
-                true
-            },
+            .scrollsPast(list),
         state = list,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (e.state == EventState.LIVE) LiveBadge()
-                Text(listOf(e.leagueName, m.best.channel.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelLarge,
+                Text(listOf(e.leagueName, m.best.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelLarge,
                     color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -149,19 +144,27 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TeamSide(e.home?.logo, e.home?.shortName ?: e.home?.name.orEmpty(), Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(scoreLine(m), style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 1)
-                    Text(when (e.state) { EventState.LIVE -> e.clock; EventState.DONE -> stringResource(R.string.match_done); EventState.PRE -> dayTime(e.start) },
+                    Text(scoreLine(m), style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = 1)
+                    Text(when (e.state) { EventState.LIVE -> e.clock; EventState.DONE -> stringResource(R.string.match_done); EventState.PRE -> dayLabel(e.start).trim().ifEmpty { stringResource(R.string.today) } }, // the time stands above it
                         style = MaterialTheme.typography.titleMedium, color = if (e.state == EventState.LIVE) LiveRed else Ink.Muted)
                 }
                 TeamSide(e.away?.logo, e.away?.shortName ?: e.away?.name.orEmpty(), Modifier.weight(1f))
             }
         }
         val s = stats
-        if (s != null && (s.goals.isNotEmpty() || s.redCards.isNotEmpty())) item {
+        if (shown && s != null && (s.goals.isNotEmpty() || s.redCards.isNotEmpty())) item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Events(s, home = true, Modifier.weight(1f))
                 Events(s, home = false, Modifier.weight(1f))
             }
+        }
+        if (hasLineUps) item(key = "lineups") {
+            ChoiceRow(stringResource(R.string.lineups), false, { lineUps = true; back.step = { lineUps = false } }, Modifier.focusRequester(toLineUps), icon = Sym.Group.vector(), opens = true,
+                detail = listOfNotNull(s?.homeLineUp?.formation, s?.awayLineUp?.formation).joinToString(" – ").takeIf { it.isNotEmpty() })
+        }
+        if (hiding && e.state != EventState.PRE) item(key = "results") {
+            ChoiceRow(stringResource(R.string.scores_show), false, { Scores.toggle(e) }, if (hasLineUps) Modifier else Modifier.focusRequester(toResults), icon = Sym.Trophy.vector(), toggle = shown,
+                detail = if (shown) null else stringResource(R.string.results_hidden))
         }
         if (canReplay) {
             item { PanelSection(stringResource(R.string.match_moments)) }
@@ -174,11 +177,13 @@ fun MatchPanel(match: LiveSport.Match, replay: ((Moment) -> Unit)? = null) {
                 }
             }
         }
+        if (shown) {
         item { Text(stringResource(R.string.match_stats), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 10.dp)) }
         val lines = s?.let { statLines(it.home, it.away) { id -> Texts.get(id) } }.orEmpty()
         if (lines.isEmpty()) item {
             Text(if (loaded) stringResource(R.string.no_stats_yet) else "…", style = MaterialTheme.typography.bodyLarge, color = Ink.Muted)
         } else lines.forEach { l -> item { StatRow(l) } }
+        }
         item { Text(stringResource(R.string.stats_source), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(top = 14.dp)) }
     }
 }

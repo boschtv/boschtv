@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import nl.boschtv.tv.core.ContentPrefs
+import nl.boschtv.tv.core.Country
+import nl.boschtv.tv.core.Language
 import nl.boschtv.tv.data.xtream.Account
 import nl.boschtv.tv.data.xtream.Source
 import nl.boschtv.tv.data.xtream.Subscription
@@ -61,18 +63,29 @@ class Prefs(private val context: Context) {
         val TRIAL = booleanPreferencesKey("trial")
         val PROBLEM = stringPreferencesKey("problem")
         val SYNC_REPORT = stringPreferencesKey("sync_report")
+        /** The one language chosen before there was a list; kept as it was, see [ContentPrefs.legacyHome]. */
         val HOME_LANGUAGE = stringPreferencesKey("home_language")
+        /** The languages of films and series in order: "DUTCH,FLEMISH,ENGLISH". */
+        val LANGUAGES = stringPreferencesKey("languages")
+        /** The countries of the TV channels in order: "NL,BE,UK:sport". */
+        val TV_COUNTRIES = stringPreferencesKey("tv_countries")
+        /** How many channels this provider has per country: "IR=243,NL=203". */
+        val COUNTRY_COUNTS = stringPreferencesKey("country_counts")
+        /** How many films and series this provider has per language: "PERSIAN=14200,ENGLISH=80". */
+        val LANGUAGE_COUNTS = stringPreferencesKey("language_counts")
         val SERVER_ZONE = stringPreferencesKey("server_zone")
         val PREVIEWS = booleanPreferencesKey("previews")
         val PREVIEW_SOUND = booleanPreferencesKey("preview_sound")
         val UPDATE_SNOOZE = stringPreferencesKey("update_snooze")
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
+        val SPORT_FOLLOWS = stringPreferencesKey("sport_follows")
+        val HIDE_SCORES = booleanPreferencesKey("hide_scores")
         val SLEEP_CHECK = booleanPreferencesKey("sleep_check")
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
         /** Everything learned about one provider: forgotten when another subscription takes over. */
-        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, LAST_FREE_GUIDE, SYNC_REPORT, LAST_CHANNEL, LAST_GROUP)
+        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, LAST_FREE_GUIDE, SYNC_REPORT, COUNTRY_COUNTS, LANGUAGE_COUNTS, LAST_CHANNEL, LAST_GROUP)
     }
 
     /** The profile that is watching; null before one was ever chosen. */
@@ -124,8 +137,28 @@ class Prefs(private val context: Context) {
     }
 
     val content: Flow<ContentPrefs> = context.store.data
-        .map { ContentPrefs(it[K.ENGLISH] ?: true, it[K.BELGIAN] ?: true, it[K.ENGLISH_LIVE] ?: false, nl.boschtv.tv.core.Language.named(it[K.HOME_LANGUAGE])) }
-        .distinctUntilChanged()
+        .map(::contentOf).distinctUntilChanged()
+
+    private fun contentOf(p: androidx.datastore.preferences.core.Preferences): ContentPrefs {
+        val old = ContentPrefs.legacy(Language.named(p[K.HOME_LANGUAGE]), p[K.BELGIAN] ?: true, p[K.ENGLISH] ?: true, p[K.ENGLISH_LIVE] ?: false)
+        return old.with(p[K.LANGUAGES], p[K.TV_COUNTRIES])
+    }
+
+    /** How many channels the provider has per country, most first; empty before the first catalog update. */
+    val countryCounts: Flow<Map<Country, Int>> = context.store.data.map { counts(it[K.COUNTRY_COUNTS], Country::stored) }.distinctUntilChanged()
+    suspend fun saveCountryCounts(counts: Map<Country, Int>) = context.store.edit { it[K.COUNTRY_COUNTS] = counted(counts) { c -> c.code } }
+
+    /** How many films and series the provider has per language, most first; empty before the first catalog update. */
+    val languageCounts: Flow<Map<Language, Int>> = context.store.data.map { counts(it[K.LANGUAGE_COUNTS], Language::named) }.distinctUntilChanged()
+    suspend fun saveLanguageCounts(counts: Map<Language, Int>) = context.store.edit { it[K.LANGUAGE_COUNTS] = counted(counts) { l -> l.name } }
+
+    /** "IR=243,NL=203", as [counted] writes it. */
+    private fun <T> counts(text: String?, of: (String) -> T?): Map<T, Int> = text.orEmpty().split(',').mapNotNull { part ->
+        val (code, n) = part.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+        (of(code) ?: return@mapNotNull null) to (n.toIntOrNull() ?: return@mapNotNull null)
+    }.toMap()
+    private fun <T> counted(counts: Map<T, Int>, code: (T) -> String): String =
+        counts.entries.sortedByDescending { it.value }.joinToString(",") { (it, n) -> "${code(it)}=$n" }
 
     val lastSync: Flow<Long> = context.store.data.map { it[K.LAST_SYNC] ?: 0L }.distinctUntilChanged()
 
@@ -150,6 +183,10 @@ class Prefs(private val context: Context) {
     val previews: Flow<Pair<Boolean, Boolean>> = context.store.data
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
+
+    /** No spoilers: scores stay hidden until asked for ([nl.boschtv.tv.data.sport.Scores]). Off by default. */
+    val hideScores: Flow<Boolean> = context.store.data.map { it[K.HIDE_SCORES] ?: false }.distinctUntilChanged()
+    suspend fun setHideScores(on: Boolean) = context.store.edit { it[K.HIDE_SCORES] = on }
 
     /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
     val sleepCheck: Flow<Boolean> = context.store.data.map { it[K.SLEEP_CHECK] ?: true }.distinctUntilChanged()
@@ -185,13 +222,23 @@ class Prefs(private val context: Context) {
 
     /** First login on this TV, before its language is asked: the TV's own language is the one chosen to start with. */
     suspend fun startFromDeviceLanguage() = context.store.edit {
-        if (it[K.HOME_LANGUAGE] == null && it[K.HOST].isNullOrEmpty()) it[K.HOME_LANGUAGE] = nl.boschtv.tv.core.Language.ofDevice().name
+        startNew(it)
+    }
+
+    private fun startNew(p: androidx.datastore.preferences.core.MutablePreferences) {
+        if (p[K.HOME_LANGUAGE] != null || p[K.LANGUAGES] != null || !p[K.HOST].isNullOrEmpty()) return
+        write(p, ContentPrefs.start(Language.ofDevice(), Country.ofDevice()))
+        p[K.HOME_LANGUAGE] = Language.ofDevice().name
+    }
+
+    private fun write(p: androidx.datastore.preferences.core.MutablePreferences, c: ContentPrefs) {
+        p[K.LANGUAGES] = c.storedLanguages; p[K.TV_COUNTRIES] = c.storedTv
     }
 
     suspend fun saveSource(s: Source) = context.store.edit {
         // First login on this TV: start from the TV's own language (changeable in Settings).
         // Installs from before this setting existed have no value and stay Dutch.
-        if (it[K.HOME_LANGUAGE] == null && it[K.HOST].isNullOrEmpty()) it[K.HOME_LANGUAGE] = nl.boschtv.tv.core.Language.ofDevice().name
+        startNew(it)
         // The first login, or logging in again after logging out: it takes the catalog that is open now.
         val id = (it[K.ACTIVE_SUB] ?: 0L).toInt()
         it[K.SUBS] = Subscriptions.encode(saved(it).filter { sub -> sub.id != id } + Subscription(id, s))
@@ -213,12 +260,14 @@ class Prefs(private val context: Context) {
         if (message == null) it.remove(K.PROBLEM) else it[K.PROBLEM] = message
     }
 
-    suspend fun saveContent(c: ContentPrefs) = context.store.edit {
-        it[K.ENGLISH] = c.english; it[K.BELGIAN] = c.belgian; it[K.ENGLISH_LIVE] = c.englishLive; it[K.HOME_LANGUAGE] = c.home.name
-    }
+    suspend fun saveContent(c: ContentPrefs) = context.store.edit { write(it, c) }
 
     suspend fun lastTrends(): Long = context.store.data.first()[K.LAST_TRENDS] ?: 0L
     suspend fun markTrends() = context.store.edit { it[K.LAST_TRENDS] = System.currentTimeMillis() }
+
+    /** The clubs and drivers followed, of every profile ([nl.boschtv.tv.data.sport.Follows]). */
+    suspend fun sportFollows(): String = context.store.data.first()[K.SPORT_FOLLOWS].orEmpty()
+    suspend fun saveSportFollows(v: String) = context.store.edit { it[K.SPORT_FOLLOWS] = v }
 
     suspend fun matchAlerts(): String = context.store.data.first()[K.MATCH_ALERTS].orEmpty()
     suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }
@@ -261,7 +310,7 @@ class Prefs(private val context: Context) {
         context.store.edit {
             // An install from before the language setting existed is Dutch without saying so. Write that down,
             // or the next login would take it for a new install and switch to the TV's own language.
-            if (it[K.HOME_LANGUAGE] == null && !it[K.HOST].isNullOrEmpty()) it[K.HOME_LANGUAGE] = nl.boschtv.tv.core.Language.DUTCH.name
+            if (it[K.HOME_LANGUAGE] == null && !it[K.HOST].isNullOrEmpty()) it[K.HOME_LANGUAGE] = Language.DUTCH.name
             val id = (it[K.ACTIVE_SUB] ?: 0L).toInt()
             val rest = saved(it).filter { s -> s.id != id }
             it[K.SUBS] = Subscriptions.encode(rest)

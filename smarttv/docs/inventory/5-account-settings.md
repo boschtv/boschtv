@@ -48,9 +48,9 @@
 | --- | --- | --- |
 | After the first accepted login a full screen asks "Your language"; it explains that subtitles and the provider's films, series and channels in this language come first and that the sound stays as made | Login.kt: LanguageStep | same |
 | A second line in soft blue: "Watching English films with subtitles? Then choose the language of the subtitles." | Login.kt: LanguageStep | same |
-| The choices are a wrapping row of pills (6 dp gaps, max width 900 dp), one per selectable language; the current one is highlighted | Login.kt: LanguageStep, Language.choices | same |
-| The choice starts as the TV's own language (when it is one of the choices) and focus starts on Continue after 200 ms | Login.kt: startFromDeviceLanguage | platform: TV language (navigator.language / platform locale API) |
-| Choosing a pill saves it at once as the viewer's home language; Continue starts the catalog build; "You can change this later in Settings." | Login.kt: LanguageStep | same |
+| The two lists of Settings: languages for films and series, countries for TV | Login.kt: LanguageStep; Choices.kt | same |
+| The lists start from the TV's own language and country, and focus starts on Continue after 200 ms | Login.kt: startFromDeviceLanguage | platform: TV language (navigator.language / platform locale API) |
+| A change is saved at once; Continue starts the catalog build; "You can change this later in Settings." | Login.kt: LanguageStep | same |
 | This step is shown only on a first login (not when adding a subscription) | Login.kt: login | same |
 
 ### Profiles: picker ("Who's watching?")
@@ -137,13 +137,10 @@
 ### Settings: What you want to see (content languages)
 | Feature | Where | Port |
 | --- | --- | --- |
-| A pill with the current language and a chevron opens a wrapping list of languages; picking one closes the list, saves it and rebuilds the catalog; the current one is highlighted | Settings.kt: Section.CONTENT | same |
-| Label "Your language: subtitles and listings" with "The sound stays as it was made. Other languages are left out." | Settings.kt | same |
-| Selectable languages: Dutch, Flemish, English, German, French, Spanish, Italian, Portuguese, Polish, Turkish, Arabic (names shown in the app language) | Language.kt: choices; Texts.kt: Language.title | same |
-| Default is the TV's language at first login (Dutch in Belgium becomes Flemish; unknown languages become English); an install from before this setting stays Dutch | Language.kt: ofDevice; Prefs.kt: saveSource, logout | platform: TV locale |
-| Unless English is chosen: switch "English movies and series as a fallback" ("Only titles that don't exist in <language>."), default on | Settings.kt: english_fallback; Prefs.kt: ENGLISH | same |
-| Unless English is chosen: switch "English TV channels (UK and US)" ("Adds a few thousand channels to live TV."), default off | Settings.kt: english_live; Prefs.kt: ENGLISH_LIVE | same |
-| Only when Dutch is chosen: switch "Flemish movies, series and channels", default on | Settings.kt: flemish; Prefs.kt: BELGIAN | same |
+| Two ordered lists, "languages for films and series" and "countries for TV": each chosen one can be moved up, moved down or removed (the last one stays), and a pill opens the ones to add. The catalog is updated 4 seconds after the last change | Settings.kt: Section.CONTENT; Choices.kt | same |
+| Each TV country is "All channels" or "Sport only" | Choices.kt: CountryChoices | same |
+| About fifty languages and a hundred countries (names in the app language); the countries this provider has channels of come first | Language.kt: choices; Country.kt; Texts.kt | same |
+| Defaults: the TV's language and English, the TV's country and British sport; an install from before the lists keeps what it had | Taxonomy.kt: ContentPrefs.start, legacy; Prefs.kt | platform: TV locale |
 
 ### Settings: Playback
 | Feature | Where | Port |
@@ -231,10 +228,11 @@
 | host, user, pass | text x3 | empty | device; the login in use |
 | subscriptions | text, one line per subscription (id, host, user, password, URL-encoded) | empty (an old single login counts as id 0) | device |
 | active_subscription | number | 0 | device |
-| home_language | text (language name) | TV language at first login; Dutch for old installs | device |
-| english | yes/no | yes | device |
-| belgian | yes/no | yes | device |
-| english_live | yes/no | no | device |
+| languages | text (language names, in order) | TV language and English at first login | device |
+| tv_countries | text (country codes, in order, ":sport" behind one that is sport only) | TV country and UK sport at first login | device |
+| country_counts | text (channels per country of the provider) | empty | device |
+| home_language | text (language name); only read, as the first language of an install from before the lists | - | device |
+| english, belgian, english_live | yes/no; only read, to make the lists of an old install | - | device |
 | previews | yes/no | yes | device |
 | preview_sound | yes/no | yes | device |
 | sleep_check | yes/no | yes | device |

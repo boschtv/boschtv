@@ -16,7 +16,8 @@
  * not choose. The focused element gets a `data-focused` attribute (and every group it is in
  * `data-has-focus`), so the look is plain CSS and a step of the remote re-renders nothing.
  */
-import { Key, type KeyEvent } from '../keys'
+import { finishStep } from '../afterStep'
+import { Key, remoteUsed, type KeyEvent } from '../keys'
 import { findBestCandidate, type Direction, type Rect } from './search'
 
 /** `FocusRequester.Cancel`: the remote stays where it is. */
@@ -101,6 +102,12 @@ export class FocusNode {
    * (FocusTargetNode.isEligibleForFocusSearch); a FocusRequester on one of them still reaches it.
    */
   laidOut: ((child: FocusNode) => boolean) | null = null
+  /**
+   * Only listens to keys (`Modifier.onPreviewKeyEvent` on a Box that is no focus group): the arrows look at what
+   * is inside as if this were not there. As a group of its own a page that fills the screen starts above the
+   * menu bar, so Down from the bar would never find it.
+   */
+  through = false
   /** When this node came into the tree, counted by the engine: see [FocusEngine.settle]. */
   since = 0
   /** True while this group's own `enter` runs, so a redirect into the group does not ask it again. */
@@ -158,6 +165,17 @@ export class FocusNode {
     this.props.onFocusChanged?.({ isFocused, hasFocus })
     Array.from(this.listeners).forEach((fn) => fn())
   }
+}
+
+/** What an arrow chooses between inside [parent]; see [FocusNode.through]. */
+function lookedAt(parent: FocusNode): FocusNode[] {
+  const out: FocusNode[] = []
+  for (const c of parent.children) {
+    if (!c.attached) continue
+    if (c.through) out.push(...lookedAt(c))
+    else out.push(c)
+  }
+  return out
 }
 
 /** From the root down to [node]. */
@@ -424,11 +442,13 @@ export class FocusEngine {
     const child = node.children.find((c) => c.hasFocus)
     if (!child) return false
     if (child.isGroup && this.search(child, from, d)) return true
+    // What is around it sees the tiles in here itself.
+    if (node.through) return false
     return this.searchChildren(node, from, d)
   }
 
   private searchChildren(parent: FocusNode, from: Rect, d: Direction): boolean {
-    let children = parent.children.filter((c) => c.attached)
+    let children = lookedAt(parent)
     while (children.length > 0) {
       const next = findBestCandidate(children, (c) => c.rect(), from, d)
       if (!next) return false
@@ -470,6 +490,11 @@ export class FocusEngine {
    * stays awake.
    */
   handleKey(e: KeyEvent, byPointer = false): boolean {
+    if (e.action === 'down') {
+      remoteUsed()
+      // What the step before left for after its first frame: done before this one looks around.
+      finishStep()
+    }
     this.settle()
     if (e.action === 'down' && !byPointer) this.pointerRests()
     return this.interceptKey ? this.interceptKey(e) : this.dispatchKey(e)

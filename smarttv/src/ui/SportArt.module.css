@@ -1,0 +1,287 @@
+/* ui/SportArt.kt: a sport tile without a picture, 236 x 133 dp. */
+
+.art,
+.shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* The crest once more, 190 dp at 10 %, half out of sight. On a box around it: a picture sets its own opacity while it fades in. */
+.faint {
+  position: absolute;
+  top: -28.5dp;
+  width: 190dp;
+  height: 190dp;
+  opacity: 0.1;
+}
+
+.faintPicture {
+  width: 190dp;
+  height: 190dp;
+}
+
+.faintLeft {
+  left: -62dp;
+}
+
+.faintRight {
+  right: -62dp;
+}
+
+/* 110 dp of soft light, 0x3DFFFFFF to nothing, with the crest of 74 dp in the middle. */
+.crest {
+  position: absolute;
+  top: 7dp;
+  width: 110dp;
+  height: 110dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle closest-side, rgba(255, 255, 255, 0.239), rgba(255, 255, 255, 0));
+}
+
+.crestLeft {
+  left: 6dp;
+}
+
+.crestRight {
+  right: 6dp;
+}
+
+.crestPicture {
+  width: 74dp;
+  height: 74dp;
+}
+
+.crestName {
+  color: var(--ink-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shadeClubs {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 45%, rgba(5, 5, 20, 0.72));
+}
+
+.shadeRace {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 65%, rgba(5, 5, 20, 0.6));
+}
+
+.shadeKind {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 55%, rgba(5, 5, 20, 0.5));
+}
+
+.track {
+  position: absolute;
+  left: 43dp;
+  top: 14dp;
+}
+
+.trackBehind {
+  position: absolute;
+  right: 6dp;
+  top: -8.5dp;
+  transform: rotate(28deg);
+}
+
+.driver {
+  position: absolute;
+  bottom: 0;
+}
+
+.first {
+  left: 66dp;
+  width: 104dp;
+  height: 104dp;
+}
+
+.second {
+  left: 8dp;
+  width: 84dp;
+  height: 84dp;
+}
+
+.third {
+  right: 8dp;
+  width: 84dp;
+  height: 84dp;
+}
+
+.sign {
+  position: absolute;
+  left: 91dp;
+  top: 39.5dp;
+  display: flex;
+  color: rgba(255, 255, 255, 0.902);
+}
+
+.signBehind {
+  position: absolute;
+  right: -34dp;
+  top: -21.5dp;
+  display: flex;
+  color: rgba(255, 255, 255, 0.09);
+  transform: rotate(-12deg);
+}
+
+.score {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.corner {
+  justify-content: flex-end;
+  padding-right: 12dp;
+}
+
+.score > * + * {
+  margin-left: 8dp;
+}
+
+.raised {
+  bottom: 17dp;
+}
+
+.scoreText {
+  color: var(--ink-text);
+  font-size: 19sp;
+  font-weight: 700;
+  android-lines: 23sp;
+  white-space: nowrap;
+}
+
+.clock {
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.done {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* The two who meet on a tournament's tile, centred on the left, 12 dp lower than the middle's middle. */
+.poster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.posterNames {
+  padding: 12dp 14dp 0 14dp;
+}
+
+.posterName {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.posterName + .posterName {
+  margin-top: 1dp;
+}
+
+.flagBox {
+  flex-shrink: 0;
+  width: 24dp;
+  height: 16dp;
+  margin-right: 9dp;
+  border-radius: 3dp;
+  overflow: hidden;
+}
+
+.flag {
+  width: 24dp;
+  height: 16dp;
+}
+
+.posterLast {
+  min-width: 0;
+  color: var(--ink-text);
+  font-size: 20sp;
+  android-lines: 25sp;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The big picture: the away half from 69 % on, its edge leaning 0.21 of the height over (skew atan 0.21). */
+.wideRight {
+  position: absolute;
+  left: 69%;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  border-left: 1.5dp solid;
+  transform: skewX(-11.86deg);
+}
+
+/* 340 dp of the crest at 8 % (on a box: a picture sets its own opacity). */
+.wideFaint {
+  position: absolute;
+  top: 50%;
+  width: 340dp;
+  height: 340dp;
+  margin: -170dp 0 0 -170dp;
+  opacity: 0.08;
+}
+
+.wideFaintPicture {
+  width: 340dp;
+  height: 340dp;
+}
+
+.wideCrest {
+  position: absolute;
+  top: 50%;
+  width: 190dp;
+  height: 190dp;
+  margin: -95dp 0 0 -95dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle closest-side, rgba(255, 255, 255, 0.239), rgba(255, 255, 255, 0));
+}
+
+.wideCrestPicture {
+  width: 126dp;
+  height: 126dp;
+}
+
+.wideCrestName {
+  color: var(--ink-text);
+  white-space: nowrap;
+}
+
+.wideTrack {
+  position: absolute;
+  right: 50dp;
+  top: 50%;
+  margin-top: -100dp;
+}
+
+.wideSign {
+  position: absolute;
+  right: -20dp;
+  top: 50%;
+  margin-top: -150dp;
+  display: flex;
+  color: rgba(255, 255, 255, 0.149);
+  transform: rotate(-12deg);
+}

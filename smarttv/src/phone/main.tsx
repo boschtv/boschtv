@@ -29,11 +29,17 @@ async function main(): Promise<void> {
   setKeyMap(platform.keys)
   Texts.init()
   await platform.init()
+  // One screen on its own, for the tests (#bench/line-ups?phone=1): see workbench.tsx.
+  const hash = window.location.hash
+  if (hash.indexOf('#bench/') === 0) {
+    const { workbench } = await import('../workbench')
+    if (await workbench(root, hash)) return
+  }
   const unknown: Device = { model: '', os: '', uhd: false, hdr: false }
   const c = await App.onCreate({ device: await orDefault(unknown, () => platform.device()) })
   alertsToNotices(c)
-  // A player that closes leaves the phone's screens, not the app.
-  activities.onEmpty = () => {}
+  // Back on the last player closes it: under it are the phone's screens, not the end of the app.
+  activities.onLeave = () => activities.top?.finish()
   platform.onVisibility((visible) => activities.setVisible(visible))
   createRoot(root).render(
     <FocusRoot>

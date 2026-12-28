@@ -18,6 +18,7 @@
  * As on Android, the activity in front has the remote and Back. The ones underneath are stopped, stay
  * as they were (scroll, what is open), and get the remote back on the tile it was on.
  */
+import { skipsBack } from './BackGuard'
 import { createContext, createElement, useContext, useEffect, type ReactNode } from 'react'
 import { Cancel, focusEngine, type FocusNode } from './focus/engine'
 import { BackScopeContext, useBackHandler, type BackScope } from './focus/back'
@@ -192,8 +193,12 @@ class ActivityStack {
   readonly stack = new MutableStateFlow<ReadonlyArray<AnyActivity>>([])
   /** The activity that is fading in right now: the one under it stays drawn until it has. */
   readonly entering = new MutableStateFlow<AnyActivity | null>(null)
-  /** The last activity finished: leave the app (set by main.tsx; Android ends the task). */
-  onEmpty: () => void = () => {}
+  /**
+   * Leave the app (set by main.tsx): Back on the last activity, or that one finished by itself. On Back the
+   * activity stays as it is, as Android moves the task to the back: a TV may ask first (LG), and after
+   * "cancel" the app goes on where it was.
+   */
+  onLeave: () => void = () => {}
   private visible = true
   private hooked = false
 
@@ -267,7 +272,13 @@ class ActivityStack {
       }
     }
     this.moveTo(a, 'DESTROYED')
-    if (this.stack.value.length === 0) this.onEmpty()
+    if (this.stack.value.length === 0) this.onLeave()
+  }
+
+  /** Back, when nothing on the screen of [a] wanted it: closes it, or leaves the app from the last one ([onLeave]). */
+  back(a: AnyActivity): void {
+    if (this.stack.value.length === 1 && this.top === a) this.onLeave()
+    else this.finish(a)
   }
 
   /** See [overridePendingTransition]. */
@@ -292,7 +303,7 @@ class ActivityStack {
   reset(): void {
     this.stack.value = []
     this.visible = true
-    this.onEmpty = () => {}
+    this.onLeave = () => {}
     this.entering.value = null
   }
 
@@ -338,6 +349,7 @@ class ActivityStack {
     if (this.hooked) return
     this.hooked = true
     focusEngine.interceptKey = (e) => {
+      if (skipsBack(e)) return true
       const top = this.top
       return top ? top.dispatchKeyEvent(e) : focusEngine.dispatchKey(e)
     }
@@ -405,7 +417,7 @@ function Frame(props: { activity: AnyActivity; front: boolean; fading: boolean }
   const content = useFlow(activity.content)
   // Back with nothing open closes the activity, as on Android. Declared before anything inside draws, so
   // every BackHandler of the screen itself comes first.
-  useBackHandler(true, () => activity.finish())
+  useBackHandler(true, () => activities.back(activity))
   return (
     <FocusGroup
       window

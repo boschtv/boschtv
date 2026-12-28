@@ -171,6 +171,8 @@ export interface Tracks {
   audio: Track[]
   video: Track[]
   text: Track[]
+  /** The TV has not said yet which subtitles the file has: an empty [text] means nothing until this is gone. */
+  textPending?: true
 }
 
 export const NO_TRACKS: Tracks = { audio: [], video: [], text: [] }
@@ -260,13 +262,16 @@ export interface Engine {
 
   setMediaItem(item: MediaItem): void
   readonly mediaItem: MediaItem | null
-  /** Opens the item (and the connection). Again after [stop] or an error: opens it once more. */
+  /**
+   * Opens the item (and the connection). Again after [stop] or an error: opens it once more, where it was, as
+   * Media3 does. [MediaItem.startPositionMs] only counts for the first time.
+   */
   prepare(): void
   play(): void
   pause(): void
   playWhenReady: boolean
   seekTo(positionMs: number): void
-  /** Closes the connection; the item stays, [prepare] opens it again (a one-stream line). */
+  /** Closes the connection; the item and [currentPosition] stay, [prepare] opens it again (a one-stream line). */
   stop(): void
   /** Lets go of everything; the engine cannot be used after this. */
   release(): void

@@ -1,15 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { BuildConfig } from '../BuildConfig'
-import { Language } from '../core/Language'
 import type { ContentPrefs } from '../core/Taxonomy'
 import { SignIn, type Quota } from '../data/OnlineSubtitles'
 import { SyncFailed, SyncRunning } from '../data/Sync'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { Avatar } from '../ui/Profiles'
-import { languageTitle, plural, t } from '../ui/Texts'
+import { countryTitle, languageTitle, plural, t } from '../ui/Texts'
+import { CountryChoices, LanguageChoices } from './Choices'
 import { useNav } from './nav'
-import { Chip, PageBar, PhoneIcon, Scroller } from './parts'
+import { Icon, PageBar, PhoneIcon, Scroller } from './parts'
 import { Confirm } from './Profiles'
 import css from './Settings.module.css'
 
@@ -53,15 +53,6 @@ export function SettingsPage(): JSX.Element {
   const [historyNote, setHistoryNote] = useState<string | null>(null)
   const sync = useFlow(c.sync.state)
   const [ask, setAsk] = useState<Ask | null>(null)
-  const [note, setNote] = useState<string | null>(null)
-
-  // As the TV: a changed language rebuilds the catalog.
-  const setContent = (next: ContentPrefs) =>
-    scope.launch(async () => {
-      await c.prefs.saveContent(next)
-      setNote(t('settings_changed'))
-      c.refreshIfStale(true)
-    })
 
   const validUntil =
     account.expiresAt !== null ? (account.trial ? t('trial_suffix', dateText(account.expiresAt)) : dateText(account.expiresAt)) : t('unknown')
@@ -88,26 +79,11 @@ export function SettingsPage(): JSX.Element {
         />
       </Section>
 
-      <Section title={t('content_language')}>
-        <div className={css.chips}>
-          {Language.choices.map((l) => (
-            <Chip key={l.name} label={languageTitle(l)} on={l === content.home} onTap={() => l !== content.home && setContent(content.copy({ home: l }))} />
-          ))}
-        </div>
-        <p className={css.hint}>{t('other_langs_left_out')}</p>
-        {content.home !== Language.ENGLISH ? (
-          <>
-            <Row
-              label={t('english_fallback')}
-              hint={t('english_fallback_hint', languageTitle(content.home).split(' (')[0])}
-              on={content.english}
-              onTap={() => setContent(content.copy({ english: !content.english }))}
-            />
-            <Row label={t('english_live')} hint={t('english_live_hint')} on={content.englishLive} onTap={() => setContent(content.copy({ englishLive: !content.englishLive }))} />
-          </>
-        ) : null}
-        {content.home === Language.DUTCH ? <Row label={t('flemish')} on={content.belgian} onTap={() => setContent(content.copy({ belgian: !content.belgian }))} /> : null}
-        {note !== null ? <p className={css.note}>{note}</p> : null}
+      <Section title={t('what_to_see')}>
+        <Row icon={<PhoneIcon name="globe" size={20} />} tint="#2979ff" label={t('languages_title')} hint={content.languages.map(languageTitle).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'languages' })} />
+        <Row icon={<Icon sym="LiveTv" size={20} filled />} tint="#e5484d" label={t('countries_title')} hint={content.tv.map((it) => countryTitle(it.country)).join(', ')} chevron onTap={() => nav.open({ kind: 'settings', part: 'countries' })} />
+        <Row icon={<Icon sym="Trophy" size={20} filled />} tint="#f5a524" label={t('clubs')} chevron onTap={() => nav.open({ kind: 'clubs' })} />
+        <Row icon={<Icon sym="Subtitles" size={20} filled />} tint="#8e4ec6" label={t('os_section')} chevron onTap={() => nav.open({ kind: 'settings', part: 'subtitles' })} />
       </Section>
 
       <Section title={t('subscription')}>
@@ -121,21 +97,21 @@ export function SettingsPage(): JSX.Element {
             <Row key={sub.id} label={sub.label} value={t('active')} />
           ) : (
             <div key={sub.id} className={css.group}>
-              <Row label={t('switch_to', sub.label)} chevron onTap={() => scope.launch(async () => c.switchTo(sub.id))} />
+              <Row icon={<Icon sym="SwapHoriz" size={20} filled />} tint="#2979ff" label={t('switch_to', sub.label)} chevron onTap={() => scope.launch(async () => c.switchTo(sub.id))} />
               <Row
-                label={t('forget') + ' ' + sub.label}
+                icon={<Icon sym="Delete" size={20} filled />} tint="#5b6080" label={t('forget') + ' ' + sub.label}
                 muted
                 onTap={() => setAsk({ title: t('forget') + ' ' + sub.label, yes: t('forget'), run: async () => c.forget(sub.id) })}
               />
             </div>
           ),
         )}
-        <Row label={t('add_subscription')} chevron onTap={() => (c.adding.value = true)} />
+        <Row icon={<Icon sym="Add" size={20} filled />} tint="#30a46c" label={t('add_subscription')} chevron onTap={() => (c.adding.value = true)} />
       </Section>
 
       <Section title={t('playback')}>
         <Row
-          label={t('still_watching_setting')}
+          icon={<Icon sym="Bedtime" size={20} filled />} tint="#6e56cf" label={t('still_watching_setting')}
           hint={t('still_watching_hint')}
           on={sleepCheck}
           onTap={() => scope.launch(async () => c.prefs.setSleepCheck(!sleepCheck))}
@@ -143,7 +119,7 @@ export function SettingsPage(): JSX.Element {
       </Section>
 
       <Section title={t('catalog')}>
-        <Row label={t('update_catalog')} onTap={running ? undefined : () => c.refreshIfStale(true)} />
+        <Row icon={<Icon sym="Replay" size={20} filled />} tint="#30a46c" label={t('update_catalog')} onTap={running ? undefined : () => c.refreshIfStale(true)} />
         <p className={css.hint}>{status}</p>
         {running ? (
           <div className={css.progress}>
@@ -153,11 +129,9 @@ export function SettingsPage(): JSX.Element {
         <p className={css.hint}>{t('auto_updates')}</p>
       </Section>
 
-      <OnlineSubtitles />
-
       <Section title={t('data')}>
         <Row
-          label={t('clear_history')}
+          icon={<Icon sym="History" size={20} filled />} tint="#f76b15" label={t('clear_history')}
           onTap={() =>
             setAsk({
               title: t('clear_history'),
@@ -170,12 +144,12 @@ export function SettingsPage(): JSX.Element {
             })
           }
         />
-        <Row label={t('log_out')} onTap={() => setAsk({ title: t('log_out'), yes: t('log_out'), run: async () => c.logout() })} />
+        <Row icon={<PhoneIcon name="logout" size={20} />} tint="#e5484d" label={t('log_out')} onTap={() => setAsk({ title: t('log_out'), yes: t('log_out'), run: async () => c.logout() })} />
         {historyNote !== null ? <p className={css.note}>{historyNote}</p> : null}
       </Section>
 
       <Section title={t('app')}>
-        <Row label={t('version')} value={BuildConfig.VERSION_NAME} />
+        <Row icon={<Icon sym="Info" size={20} filled />} tint="#5b6080" label={t('version')} value={BuildConfig.VERSION_NAME} />
         {/* Required by TMDB's API terms. */}
         <p className={css.hint}>{t('open_source')}</p>
         <p className={css.hint}>{t('tmdb_credit')}</p>
@@ -196,6 +170,46 @@ export function SettingsPage(): JSX.Element {
           }
         />
       ) : null}
+    </Scroller>
+  )
+}
+
+/** A subject of the settings on a page of its own. */
+export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' }): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  const content = useFlow(c.prefs.content)
+  const languageCounts = useFlow(c.prefs.languageCounts)
+  const countryCounts = useFlow(c.prefs.countryCounts)
+  const [note, setNote] = useState<string | null>(null)
+  // As the TV: a changed language rebuilds the catalog.
+  const setContent = (next: ContentPrefs) =>
+    scope.launch(async () => {
+      await c.prefs.saveContent(next)
+      setNote(t('settings_changed'))
+      c.refreshIfStale(true)
+    })
+
+  if (p.part === 'subtitles')
+    return (
+      <Scroller>
+        <PageBar title={t('os_section')} />
+        <OnlineSubtitles />
+      </Scroller>
+    )
+  const languages = p.part === 'languages'
+  return (
+    <Scroller>
+      <PageBar title={t(languages ? 'languages_title' : 'countries_title')} />
+      <Section title="">
+        {languages ? (
+          <LanguageChoices content={content} counts={languageCounts} onChange={setContent} />
+        ) : (
+          <CountryChoices content={content} counts={countryCounts} onChange={setContent} />
+        )}
+        <p className={css.hint}>{t(languages ? 'languages_hint' : 'countries_hint')}</p>
+        {note !== null ? <p className={css.note}>{note}</p> : null}
+      </Section>
     </Scroller>
   )
 }
@@ -307,7 +321,7 @@ function SignedOut(): JSX.Element {
 function Section(p: { title: string; children: ReactNode }): JSX.Element {
   return (
     <section className={css.section}>
-      <h2 className={css.sectionTitle}>{p.title}</h2>
+      {p.title ? <h2 className={css.sectionTitle}>{p.title}</h2> : null}
       <div className={css.rows}>{p.children}</div>
     </section>
   )
@@ -317,9 +331,14 @@ function Section(p: { title: string; children: ReactNode }): JSX.Element {
  * One 52px row: label on the left; a value, a switch ([on] given) or a chevron on the right. A row without
  * [onTap] is only information.
  */
-function Row(p: { label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; chevron?: boolean; muted?: boolean; onTap?: () => void }): JSX.Element {
+function Row(p: { icon?: ReactNode; tint?: string; label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; chevron?: boolean; muted?: boolean; onTap?: () => void }): JSX.Element {
   const inner = (
     <>
+      {p.icon ? (
+        <span className={css.tile} style={{ background: p.tint }}>
+          {p.icon}
+        </span>
+      ) : null}
       {p.lead ? <span className={css.lead}>{p.lead}</span> : null}
       <span className={css.rowText}>
         <span className={css.rowLabel + (p.muted ? ' ' + css.muted : '')}>{p.label}</span>

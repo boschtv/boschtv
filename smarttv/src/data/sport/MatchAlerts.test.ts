@@ -1,7 +1,9 @@
 // Port of the alerts half of LiveSearchAndAlertsTest.kt (the search half belongs to LiveSearch), plus
 // tests of the watching itself, which the Kotlin app has none of.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MutableStateFlow } from '../../kit/flow'
 import { Scope } from '../../kit/scope'
+import type { Follow } from './Follows'
 import type { Prefs } from '../Prefs'
 import type { LiveChannel } from '../LiveChannels'
 import type { LiveSport } from './LiveSport'
@@ -12,7 +14,7 @@ const { Change } = MatchAlerts
 
 const team = (name: string, score: number | null) => new Team(name, name, name.slice(0, 3).toUpperCase(), name.slice(0, 3).toUpperCase(), [], null, score)
 const match = (state: EventState, clock: string, h: number | null, a: number | null, moments: Moment[] = []) =>
-  new SportEvent('7', Sport.SOCCER, 'ned.1', 'Eredivisie', 0, 0, state, clock, team('Ajax', h), team('PSV', a), null, moments)
+  new SportEvent('7', Sport.SOCCER, 'ned.1', 'Eredivisie', 0, 0, state, clock, team('Ajax', h), team('PSV', a), null, null, moments)
 
 describe('LiveSearchAndAlertsTest (alerts)', () => {
   it('alerts tell kick-off, goals, red cards, half and full time, once each', () => {
@@ -86,7 +88,7 @@ function setup(today: () => LiveSport.Match[]) {
   } as unknown as Prefs
   const sport = { async today() { return today() } } as unknown as LiveSport
   const scope = new Scope()
-  return { alerts: new MatchAlerts(sport, prefs, scope), store, scope }
+  return { alerts: new MatchAlerts(sport, prefs, scope, new MutableStateFlow<Follow[]>([])), store, scope }
 }
 
 const channel = { family: '0/ziggo', name: 'Ziggo Sport', archive: true } as unknown as LiveChannel
@@ -136,6 +138,35 @@ describe('MatchAlerts watching', () => {
     // Nothing more is read when no alert is on; switching one on again starts the watch again.
     await alerts.toggle('e:7', NOW + 9_000_000, now)
     expect(alerts.on.value.size).toBe(1)
+    scope.cancel()
+  })
+
+  it('tells by itself when a match left at half time goes on, and no goals of it', async () => {
+    let now = match(EventState.LIVE, "40'", 0, 0)
+    const today = vi.fn(() => [shown(now, NOW, NOW + 7_200_000)])
+    const { alerts, scope } = setup(today)
+    const told: string[] = []
+    alerts.alerts.collect((a) => told.push(a.change.name + ' ' + (a.channel?.family ?? '')))
+    for (let i = 0; i < 12; i++) {
+      alerts.watching(now, channel)
+      await vi.advanceTimersByTimeAsync(60_000)
+    }
+    now = match(EventState.LIVE, 'HT', 0, 0)
+    alerts.watching(now, channel)
+    expect(today).not.toHaveBeenCalled()
+    alerts.left()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(told).toEqual([])
+    now = match(EventState.LIVE, "47'", 1, 0, [new Moment(MomentKind.GOAL, "46'", 'Taylor', true, null)])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(told).toEqual(['Resumed ' + channel.family])
+    expect(alerts.on.value.size).toBe(0)
+    // Once, and then the scoreboard is left alone.
+    const reads = today.mock.calls.length
+    now = match(EventState.LIVE, "60'", 2, 0, [])
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(told.length).toBe(1)
+    expect(today.mock.calls.length).toBeLessThanOrEqual(reads + 1)
     scope.cancel()
   })
 

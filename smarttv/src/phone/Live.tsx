@@ -1,22 +1,25 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import type { LiveSport } from '../data/sport/LiveSport'
-import { EventState, Sport } from '../data/sport/Model'
+import { EventState } from '../data/sport/Model'
+import { Scores } from '../data/sport/Scores'
 import type { FilmArt } from '../data/Trends'
 import { take } from '../kit/collections'
+import { useFlow } from '../kit/hooks'
+import { dp } from '../kit/stage'
 import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
-import { useContainer } from '../ui/Components'
 import { GuideImages } from '../ui/GuideImage'
 import {
-  ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, ShortcutTile, tileText, useLiveRows, useTileMenu,
-  type LiveItem, type LiveRowData,
+  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, ShortcutTile, sportAiring, tileText, useLiveRows, useScoreShown, useTileMenu,
+  type LiveItem, type LiveRowData, type LiveRows,
 } from '../ui/LiveHome'
+import { KindArt, SportArt, sportLabel, sportOf, SportScore } from '../ui/SportArt'
 import { format, t, Texts } from '../ui/Texts'
 import { Hero, HeroButton, HeroSlide, type HeroPicture } from './Hero'
 import { useNav } from './nav'
-import { Button, Empty, Icon, Loading, Progress, Row, Scroller, Sheet, SheetLine, TabTop, useHold } from './parts'
+import { Button, Empty, Icon, Loading, PageBar, Progress, Row, Scroller, Sheet, SheetLine, TabTop, useHold } from './parts'
 import css from './Live.module.css'
 
 /**
@@ -26,27 +29,10 @@ import css from './Live.module.css'
  * holding OK opens there (useTileMenu).
  */
 export function LiveTab(p: { toTop: number }): JSX.Element {
-  const c = useContainer()
-  const nav = useNav()
-  const { rows, list, sport, repeats, favorites } = useLiveRows()
+  const live = useLiveRows()
+  const { rows, list, sport } = live
+  const { open, page, hold, sheets } = useLiveTaps(live)
   const [scrolled, setScrolled] = useState(false)
-  const [menuOf, setMenuOf] = useState<LiveItem | null>(null)
-  const [versionsOf, setVersionsOf] = useState<LiveSport.Match | null>(null)
-
-  const watch = (ch: LiveChannel) => Playback.live(ch.main.id)
-  const page = (ch: LiveChannel, a: Airing, art: FilmArt | null = null) => nav.open({ kind: 'programme', ch, a, art })
-  const open = (it: LiveItem) => {
-    const tap = liveTap(it)
-    if (tap == null) return
-    if (tap.kind === 'watch') watch(tap.ch)
-    else if (tap.kind === 'replay') Playback.liveReplay(tap.ch.main.id, tap.start)
-    else if (tap.kind === 'page') page(tap.ch, tap.a, it instanceof ProgrammeTile ? it.art : null)
-    else if (tap.kind === 'versions') setVersionsOf(tap.m)
-    // The phone's own search looks through live TV too.
-    else if (tap.kind === 'search') nav.setTab('search')
-    // The guide and the channel list are pages: nothing plays (the line has one stream) until a tap there.
-    else nav.open({ kind: tap.kind })
-  }
   // The top: the first few of the first row (the TV's big picture shows its first before the remote moves).
   const featured = useMemo(() => (rows?.[0]?.items ?? []).filter(heroItem).slice(0, 5), [rows])
 
@@ -67,10 +53,66 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
             ) : null}
             {rows.length === 0 ? <Empty text={t('no_channels')} /> : null}
             {list.map((row) => (
-              <LiveRow key={row.id} row={row} favorites={favorites} repeats={repeats} onTap={open} onHold={setMenuOf} />
+              <LiveRow key={row.id} row={row} favorites={live.favorites} repeats={live.repeats} onTap={open} onHold={hold} />
             ))}
           </div>
         )}
+        {sheets}
+      </LocalMatches.Provider>
+    </Scroller>
+  )
+}
+
+/** Every sport there is, a row for each (the TV's "All sports"). */
+export function SportsPage(): JSX.Element {
+  const live = useLiveRows()
+  const { rows, sport } = live
+  const { open, hold, sheets } = useLiveTaps(live)
+  const list = useMemo(() => allSports(rows ?? [], sport), [rows, sport])
+  return (
+    <Scroller>
+      <LocalMatches.Provider value={sport}>
+        <PageBar title={t('all_sports')} />
+        {rows == null ? <Loading /> : null}
+        {list.map((row) => (
+          <LiveRow key={row.id} row={row} favorites={live.favorites} repeats={live.repeats} onTap={open} onHold={hold} />
+        ))}
+        {sheets}
+      </LocalMatches.Provider>
+    </Scroller>
+  )
+}
+
+/** What a tap on a tile and holding it do, with the sheets they open (to be drawn inside LocalMatches). */
+function useLiveTaps(live: LiveRows): {
+  open: (it: LiveItem) => void
+  page: (ch: LiveChannel, a: Airing, art?: FilmArt | null) => void
+  hold: (it: LiveItem) => void
+  sheets: JSX.Element
+} {
+  const { favorites } = live
+  const nav = useNav()
+  const [menuOf, setMenuOf] = useState<LiveItem | null>(null)
+  const [versionsOf, setVersionsOf] = useState<LiveSport.Match | null>(null)
+
+  const watch = (ch: LiveChannel) => Playback.live(ch.main.id)
+  const page = (ch: LiveChannel, a: Airing, art: FilmArt | null = null) => nav.open({ kind: 'programme', ch, a, art })
+  const open = (it: LiveItem) => {
+    const tap = liveTap(it)
+    if (tap == null) return
+    if (tap.kind === 'watch') watch(tap.ch)
+    else if (tap.kind === 'replay') Playback.liveReplay(tap.ch.main.id, tap.start)
+    else if (tap.kind === 'page') page(tap.ch, tap.a, it instanceof ProgrammeTile ? it.art : null)
+    // A tournament or a race weekend has more than its channels.
+    else if (tap.kind === 'versions' && tap.m.whole) nav.open({ kind: 'match', m: tap.m })
+    else if (tap.kind === 'versions') setVersionsOf(tap.m)
+    // The phone's own search looks through live TV too.
+    else if (tap.kind === 'search') nav.setTab('search')
+    // The guide and the channel list are pages: nothing plays (the line has one stream) until a tap there.
+    else nav.open({ kind: tap.kind })
+  }
+  const sheets = (
+      <>
         {menuOf != null ? (
           <TileSheet
             item={menuOf}
@@ -80,6 +122,7 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
             onReplay={(ch, start) => Playback.liveReplay(ch.main.id, start)}
             onPage={(ch, a) => page(ch, a, menuOf instanceof ProgrammeTile ? menuOf.art : null)}
             onVersions={setVersionsOf}
+            onStats={(m) => nav.open({ kind: 'match', m })}
           />
         ) : null}
         {versionsOf != null ? (
@@ -87,14 +130,18 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
             m={versionsOf}
             onClose={() => setVersionsOf(null)}
             onPick={(v) => {
+              const m = versionsOf
               setVersionsOf(null)
-              watch(v.channel)
+              // What is over comes back from catch-up; what is not on yet opens its page.
+              if (m.over && v.channel.archive) Playback.liveReplay(v.channel.main.id, v.start)
+              else if (v.start > Date.now() && !m.onAir()) page(v.channel, sportAiring(v, m))
+              else watch(v.channel)
             }}
           />
         ) : null}
-      </LocalMatches.Provider>
-    </Scroller>
+      </>
   )
+  return { open, page, hold: setMenuOf, sheets }
 }
 
 /** "LIVE": as on the TV's tiles. */
@@ -158,13 +205,16 @@ function LiveSlide(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: 
     a = item.a
     art = item.art
   } else if (item instanceof MatchTile) ch = item.m.best.channel
+  const match = item instanceof MatchTile ? item.m : matchOfIn(matches, item)
+  const hideScores = useFlow(Scores.hide)
+  const scoresAsked = useFlow(Scores.shown)
   if (ch == null) return null
   const chan = ch
-  const match = item instanceof MatchTile ? item.m : matchOfIn(matches, item)
+  const scoreShown = match != null && Scores.visible(match.event, hideScores, scoresAsked)
   const live = a != null ? a.start <= now && a.stop > now : match != null && match.onAir(now)
   const e = match?.event ?? null
   const name =
-    e != null && e.sport === Sport.SOCCER && e.home != null && e.away != null ? e.home.name + '  ' + scoreLine(match!) + '  ' + e.away.name
+    e != null && e.home != null && e.away != null ? e.home.name + '  ' + scoreLine(match!, scoreShown) + '  ' + e.away.name
     : e != null ? e.title
     : a?.title ?? chan.name
   const pictures: HeroPicture[] = (art?.backdrop ? [art.backdrop] : GuideImages.choices(a?.image, true, 1280)).map((url) => ({ url, named: false }))
@@ -261,7 +311,9 @@ function LiveTile(p: { item: LiveItem; favorite: boolean; repeats: readonly Live
     const live = a.start <= now && a.stop > now
     content = (
       <>
-        {a.image ? <GuidePicture url={a.image} wide width={640} /> : logo != null ? <img className={css.logoMid} src={logo} alt="" loading="lazy" /> : null}
+        {a.image ? <GuidePicture url={a.image} wide width={640} /> : match != null || sportOf(a) != null ? (
+          <SportPicture>{match != null ? <SportArt event={match.event} /> : <KindArt kind={sportOf(a)!} />}</SportPicture>
+        ) : logo != null ? <img className={css.logoMid} src={logo} alt="" loading="lazy" /> : null}
         <span className={css.tags}>{live ? <LiveBadge /> : <span className={css.tag}>{item.missed ? t('watch_back') : dayTime(a.start)}</span>}</span>
         {a.image && logo != null ? <img className={css.logoCorner} src={logo} alt="" loading="lazy" /> : null}
         {live ? <Progress value={done(a, now)} className={css.progress} /> : null}
@@ -270,25 +322,18 @@ function LiveTile(p: { item: LiveItem; favorite: boolean; repeats: readonly Live
   } else if (item instanceof ShortcutTile) {
     content = (
       <span className={css.shortcut}>
-        <Icon sym={item.search ? 'Search' : item.guide ? 'Calendar' : 'List'} size={30} filled />
-        <span>{t(item.search ? 'search' : item.guide ? 'tv_guide' : 'all_channels')}</span>
+        <Icon sym={item.sports ? 'Trophy' : item.clubs ? 'Star' : item.search ? 'Search' : item.guide ? 'Calendar' : 'List'} size={30} filled />
+        <span>{t(item.sports ? 'all_sports' : item.clubs ? 'clubs' : item.search ? 'search' : item.guide ? 'tv_guide' : 'all_channels')}</span>
       </span>
     )
   } else {
     const e = item.m.event
     content = (
       <>
-        <span className={css.match}>
-          {e.sport === Sport.SOCCER ? (
-            <>
-              <Crest url={e.home?.logo} />
-              <span className={css.score}>{scoreLine(item.m)}</span>
-              <Crest url={e.away?.logo} />
-            </>
-          ) : (
-            <span className={css.f1}>F1</span>
-          )}
-        </span>
+        <SportPicture>
+          <SportArt event={e} />
+          <SportScore m={item.m} clock={false} raised={false} />
+        </SportPicture>
         <span className={css.tags}>
           {e.state === EventState.LIVE ? (
             <>
@@ -296,7 +341,7 @@ function LiveTile(p: { item: LiveItem; favorite: boolean; repeats: readonly Live
               {e.clock.trim() !== '' ? <span className={css.tag}>{e.clock}</span> : null}
             </>
           ) : (
-            <span className={css.tag}>{e.leagueName}</span>
+            <span className={css.tag}>{sportLabel(e)}</span>
           )}
         </span>
       </>
@@ -344,15 +389,38 @@ function FilmPoster(p: { item: ProgrammeTile; onTap: (it: LiveItem) => void; onH
   )
 }
 
+/** The TV's drawing of a match or a sport (ui/SportArt.tsx), made for a tile of 236 by 133 dp, to the size of this tile. */
+function SportPicture(p: { children: ReactNode }): JSX.Element {
+  const box = useRef<HTMLSpanElement | null>(null)
+  const [scale, setScale] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => setScale(el.clientWidth / dp(236))
+    fit()
+    const seen = new ResizeObserver(fit)
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [])
+  return (
+    <span ref={box} className={css.fill} data-testid="sport-picture">
+      <span className={css.drawn} style={{ transform: `scale(${scale})` }}>
+        {p.children}
+      </span>
+    </span>
+  )
+}
+
 /** Crests and score over a channel's or programme's picture while it shows a match. */
 function MatchBand(p: { m: LiveSport.Match }): JSX.Element {
   const e = p.m.event
+  const shown = useScoreShown(e)
   return (
     <span className={css.band}>
-      {e.sport === Sport.SOCCER ? (
+      {e.teams ? (
         <>
           <Crest url={e.home?.logo} small />
-          <span>{scoreLine(p.m)}</span>
+          <span>{scoreLine(p.m, shown)}</span>
           <Crest url={e.away?.logo} small />
         </>
       ) : (
@@ -377,8 +445,9 @@ function TileSheet(p: {
   onReplay: (ch: LiveChannel, start: number) => void
   onPage: (ch: LiveChannel, a: Airing) => void
   onVersions: (m: LiveSport.Match) => void
+  onStats: (m: LiveSport.Match) => void
 }): JSX.Element | null {
-  const menu = useTileMenu(p.item, p.favorites, { done: p.onClose, watch: p.onWatch, replay: p.onReplay, page: p.onPage, versions: p.onVersions })
+  const menu = useTileMenu(p.item, p.favorites, { done: p.onClose, watch: p.onWatch, replay: p.onReplay, page: p.onPage, versions: p.onVersions, stats: p.onStats })
   const missing = menu == null
   const close = p.onClose
   useEffect(() => {

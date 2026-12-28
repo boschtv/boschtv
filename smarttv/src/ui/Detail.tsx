@@ -7,14 +7,17 @@ import { Genre, Service } from '../core/Taxonomy'
 import { Card, toCard, backdrop as backdropOf, filmLength } from '../data/Catalog'
 import type { Person } from '../data/Trends'
 import { HomeRow } from '../data/Recommender'
+import { resumeMs, rewatching } from '../data/Library'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
 import { KIND_MOVIE } from '../data/db/Entities'
 import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
 import { newEpisodes, newSeason } from '../data/NewEpisodes'
+import { Watching } from '../data/Watching'
 import { distinct, groupBy, minOfOrNull, sorted } from '../kit/collections'
 import { useLifecycleEventEffect } from '../kit/activity'
 import { focusEngine, type FocusNode, type FocusProps, type FocusRequester } from '../kit/focus/engine'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { afterStep } from '../kit/afterStep'
 import { useConst, useFlow, useLaunched, useScope } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { Lines } from '../kit/Lines'
@@ -62,12 +65,15 @@ export function seasonLabel(season: number, year: number | null | undefined): st
   return t('season_n', season) + (year != null ? ' · ' + year : '')
 }
 
-/** `remember(key)`: another title starts the page over. */
-export function DetailScreen(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element {
+/**
+ * `remember(key)`: another title starts the page over. [focus] lands on the play button. [back] is put on the
+ * tile that opened a page over this one (an actor, a film in a row), so Back from that page lands on it again.
+ */
+export function DetailScreen(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusRequester; atEpisode?: boolean }): JSX.Element {
   return <Detail key={p.key_} {...p} />
 }
 
-function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element {
+function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusRequester; atEpisode?: boolean }): JSX.Element {
   const { key_: key, nav } = p
   const atEpisode = p.atEpisode ?? false
   const c = useContainer()
@@ -79,6 +85,8 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   const [episodes, setEpisodes] = useState<EpisodeEntity[]>([])
   const [progress, setProgress] = useState<Map<string, ProgressEntity>>(new Map())
   const [resume, setResume] = useState<[EpisodeEntity, number] | null>(null)
+  /** Every episode seen: the last one. The page opens there, and Play offers to start over. */
+  const [allSeen, setAllSeen] = useState<EpisodeEntity | null>(null)
   const [inList, setInList] = useState(false)
   const [liked, setLiked] = useState<boolean | null>(null)
   const [similar, setSimilar] = useState<Card[]>([])
@@ -94,6 +102,10 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   const seasonPicked = useRef(false)
   /** All seasons as a list, for a series with many of them. */
   const [seasonList, setSeasonList] = useState(false)
+  /** The episode OK was held on: what can be done with it, on the right. */
+  const [held, setHeld] = useState<EpisodeEntity | null>(null)
+  const [heldMenu, setHeldMenu] = useState(false)
+  const heldTile = useFocusRequester()
   const seasonTab = useFocusRequester()
   // The year each season was first shown, where the provider says.
   const seasonYears = useMemo(() => {
@@ -103,7 +115,9 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   }, [episodes])
   /** Episodes added lately (a new season): marked NEW, and the page opens on their season. */
   const fresh = useMemo(() => newEpisodes(episodes), [episodes])
-  const playFocus = useFocusRequester()
+  const playFocus = p.focus
+  /** What opened the page that is over this one now: "cast/<person>", "series" or "similar". */
+  const [opened, setOpened] = useState<string | null>(null)
   /** The episode being watched, for landing on it when coming back from the player. */
   const episodeFocus = useFocusRequester()
   const [inRows, setInRows] = useState(false)
@@ -139,6 +153,9 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
     }
     setEpisodes(await s.guard(c.catalog.episodes(key)))
     setLoading(false)
+    // What each of a film's versions is, so the player's list has their names at once. Not next to a stream.
+    const film = tt
+    if (film?.kind === KIND_MOVIE) s.launch(() => c.catalog.askFiles(film, () => !Watching.active))
     setSeries(await s.guard(orNull(() => c.recommender.filmSeries(key))))
     if (tt) setSimilar(await s.guard(c.recommender.similar(toCard(tt))))
     setTrailer(await s.guard(orNull(() => c.trends.trailer(key))))
@@ -147,12 +164,15 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
     const prog = new Map((await s.guard(c.library.progressOf(key))).map((it) => [it.contentId, it] as [string, ProgressEntity]))
     setProgress(prog)
     const r = await s.guard(c.library.resumePoint(key))
+    const all = await s.guard(c.library.seenAllOf(key))
     setResume(r)
+    setAllSeen(all)
     if (!seasonPicked.current || episodes.every((it) => it.season !== season)) {
       // Not watched here yet but a new season is in: open on that, not on season 1. Watching it
-      // already: the season of the episode you are at (that is the new one once you are caught up).
+      // already: the season of the episode you are at (that is the new one once you are caught up); all of it
+      // seen: the last season, not back to the first.
       const newSeasonNo = minOfOrNull(episodes.filter((it) => fresh.has(it.id) && !prog.has(ContentIds.of(it))), (it) => it.season)
-      setSeason((prog.size === 0 ? newSeasonNo : null) ?? r?.[0].season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
+      setSeason((prog.size === 0 ? newSeasonNo : null) ?? (all ?? r?.[0])?.season ?? newSeasonNo ?? episodes[0]?.season ?? -1)
     }
   }, [key, libraryVersion, episodes.length])
 
@@ -160,6 +180,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   // (and it is a series), otherwise on the play button.
   const landOnEpisode = atEpisode && episodes.length > 0
   useLifecycleEventEffect('ON_RESUME', () => {
+    setHeld(null) // back from the player: the row may go to the episode you are at now
     if (!landOnEpisode || !episodeFocus.requestFocus()) playFocus.requestFocus()
   })
   const t0 = title
@@ -201,7 +222,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
 
   const buttons: ReactNode[] = []
   if (isMovie) {
-    const pr = movieProgress && !movieProgress.finished && movieProgress.positionMs > 0 ? movieProgress : null
+    const pr = movieProgress && resumeMs(movieProgress) > 0 ? movieProgress : null
     const left = pr ? Math.floor((pr.durationMs - pr.positionMs) / 60_000) : 0
     buttons.push(
       <MainButton key="play" text={pr ? t('continue_left', duration(left * 60)) : t('play')} onClick={() => Playback.title(t0.key)} focus={{ requester: playFocus }} icon="PlayArrow" />,
@@ -214,7 +235,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
     const r = resume
     const label =
       // Nothing came back: the provider did not answer. Offer another try rather than claim there is nothing.
-      r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
+      r === null ? (loading || episodes.length > 0 ? t('loading') : t('play')) : allSeen !== null ? t('from_start') : r[1] > 0 ? t('continue_ep', r[0].season, r[0].number) : progress.size > 0 ? t('next_ep', r[0].season, r[0].number) : t('play_ep', r[0].season, r[0].number)
     buttons.push(
       <MainButton
         key="play"
@@ -224,7 +245,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
           else if (!loading) setAttempt(attempt + 1)
         }}
         focus={{ requester: playFocus }}
-        icon="PlayArrow"
+        icon={allSeen !== null ? 'Replay' : 'PlayArrow'}
       />,
     )
     // A sharper listing in the same language ("4K"): a choice for the whole series, on or off,
@@ -306,7 +327,7 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   // them. First, so it shows right under the button; nothing while TMDB is asked, words when it knows no one.
   if (showCast && cast !== null) {
     if (cast.length === 0) items.push({ key: 'cast', size: 40, node: <div className={'text-titleMedium ' + css.failed}>{t('no_cast')}</div> })
-    else items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} /> })
+    else items.push({ key: 'cast', size: 6 + ROW_TITLE_H + ROW_PAD_TOP + 76 + 8 + 20 + 18 + ROW_PAD_BOTTOM, node: <CastRow cast={cast} nav={nav} opened={opened} back={p.back} onOpen={setOpened} /> })
   }
   if (episodes.length > 0) {
     items.push({
@@ -340,12 +361,17 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
           titleKey={t0.key}
           episodes={episodes}
           season={season}
-          current={resume ? resume[0].id : null}
-          atEpisode={atEpisode}
+          current={allSeen !== null ? allSeen.id : resume ? resume[0].id : null}
           progress={progress}
           fresh={fresh}
           backdrop={backdrop}
           episodeFocus={episodeFocus}
+          held={held}
+          heldTile={heldTile}
+          onHold={(e) => {
+            setHeld(e)
+            setHeldMenu(true)
+          }}
         />
       ),
     })
@@ -362,7 +388,15 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
       node: (
         // The same box as "More like this" below: 6 dp above the row.
         <div className={css.similar}>
-          <CardRow row={new HomeRow('series', name, films)} onFocus={() => {}} onClick={(card) => nav.openTitle(card.key)} />
+          <CardRow
+            row={new HomeRow('series', name, films)}
+            onFocus={() => {}}
+            onClick={(card) => {
+              setOpened('series')
+              nav.openTitle(card.key)
+            }}
+            restore={opened === 'series' ? p.back : null}
+          />
         </div>
       ),
     })
@@ -373,7 +407,15 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
       size: 6 + ROW_TITLE_H + 8 + 177 + 10,
       node: (
         <div className={css.similar}>
-          <CardRow row={new HomeRow('similar', t('more_like_this'), similar)} onFocus={() => {}} onClick={(card) => nav.openTitle(card.key)} />
+          <CardRow
+            row={new HomeRow('similar', t('more_like_this'), similar)}
+            onFocus={() => {}}
+            onClick={(card) => {
+              setOpened('similar')
+              nav.openTitle(card.key)
+            }}
+            restore={opened === 'similar' ? p.back : null}
+          />
         </div>
       ),
     })
@@ -382,7 +424,8 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
   const listFocus: FocusProps = {
     onFocusChanged: (f) => {
       if (f.hasFocus) inRowsBefore.current = true
-      setInRows(f.hasFocus)
+      const inside = f.hasFocus
+      afterStep(inRowsBefore, () => setInRows(inside)) // the header folds up once the step is on screen
     },
     // Up from the top row goes back to the play button (which also expands the header again).
     onPreviewKey: (e: KeyEvent) => {
@@ -451,6 +494,18 @@ function Detail(p: { key_: string; nav: Nav; atEpisode?: boolean }): JSX.Element
           </WithPivot>
         </div>
       </div>
+      {held && heldMenu ? (
+        <EpisodeMenu
+          e={held}
+          watched={progress.get(ContentIds.of(held))?.finished === true}
+          onPlay={() => Playback.title(t0.key, held.id)}
+          // The panel lets the remote out only once it is gone: then the tile gets it back.
+          onDone={() => {
+            setHeldMenu(false)
+            setTimeout(() => heldTile.requestFocus(), 60)
+          }}
+        />
+      ) : null}
       {seasonList ? (
         <SeasonList seasons={seasons} season={season} episodes={episodes} seasonYears={seasonYears} onDone={() => setSeasonList(false)} onPick={(s) => { setSeason(s); seasonPicked.current = true; setSeasonList(false) }} />
       ) : null}
@@ -607,6 +662,39 @@ function SeasonList(p: {
   )
 }
 
+// ---- one episode ---------------------------------------------------------------------------------
+
+/** Holding OK on an episode: play it, or set its checkmark by hand. The tile gets the remote back. */
+function EpisodeMenu(p: { e: EpisodeEntity; watched: boolean; onPlay: () => void; onDone: () => void }): JSX.Element {
+  const { e, watched } = p
+  const c = useContainer()
+  const first = useFocusRequester()
+  return (
+    <SidePanel title={e.number + '. ' + e.name} onDone={p.onDone} subtitle={t('season_n', e.season)} first={first} icon="List">
+      <ChoiceRow
+        text={t('play')}
+        selected={false}
+        onClick={() => {
+          p.onDone()
+          p.onPlay()
+        }}
+        focus={{ requester: first }}
+        icon="PlayArrow"
+        opens
+      />
+      <ChoiceRow
+        text={t(watched ? 'mark_not_watched' : 'mark_watched')}
+        selected={false}
+        onClick={() => {
+          c.scope.launch(() => (watched ? c.library.markNotWatched(e) : c.library.markWatched(e)))
+          p.onDone()
+        }}
+        icon={watched ? 'Replay' : 'Check'}
+      />
+    </SidePanel>
+  )
+}
+
 // ---- the episodes --------------------------------------------------------------------------------
 
 /** The episodes of the season in a row under one fixed ring, as the rows of the home screen: they slide under it. */
@@ -615,24 +703,33 @@ function EpisodesRow(p: {
   episodes: EpisodeEntity[]
   season: number
   current: string | null
-  atEpisode: boolean
   progress: ReadonlyMap<string, ProgressEntity>
   fresh: ReadonlySet<string>
   backdrop: string | null
   episodeFocus: FocusRequester
+  held: EpisodeEntity | null
+  heldTile: FocusRequester
+  onHold: (e: EpisodeEntity) => void
 }): JSX.Element {
   const c = useContainer()
   void c
   const shown = useMemo(() => p.episodes.filter((it) => it.season === p.season), [p.episodes, p.season])
   const { current } = p
-  // Opened from "Continue watching": the row starts at the episode being watched.
-  const rowState = useConst(() => new LazyListState(p.atEpisode ? Math.max(0, shown.findIndex((it) => it.id === current)) : 0))
-  useLaunched(() => {
-    const i = shown.findIndex((it) => it.id === current)
-    if (p.atEpisode && i >= 0) void rowState.scrollToItem(i)
-  }, [current, p.season])
+  // However the page was opened, the row starts at the episode you are at, not at the first one.
+  const at = Math.max(0, shown.findIndex((it) => it.id === current))
+  const rowState = useConst(() => new LazyListState(at))
   // The same fixed ring as the rows on the home screen: the episodes slide under it.
   const ring = useConst(() => new RingRowState())
+  const put = useRef(false)
+  useLaunched(() => {
+    // An episode ticked off in its menu: the row does not slide away under the remote.
+    const ticked = p.held !== null && put.current
+    put.current = true
+    if (ring.focused || ticked) return
+    ring.pos = at // coming down from the buttons lands on it too
+    updateRing(ring)
+    void rowState.scrollToItem(at)
+  }, [current, p.season])
   const count = shown.length
   const focus = useMemo<FocusProps>(() => ({ enter: () => (ring.enterHeld ? ring.requesterFor(ring.pos) : undefined) }), [ring])
   const onFocusItem = (pos: number, _node: FocusNode) => {
@@ -651,7 +748,7 @@ function EpisodesRow(p: {
   const tile = (index: number): ReactNode => {
     const e = shown[index]
     const pr = p.progress.get(ContentIds.of(e))
-    const frac = pr ? (pr.finished ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : null
+    const frac = pr ? (pr.finished && !rewatching(pr) ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : null
     const pic = e.image ?? p.backdrop
     const card = new Card(
       e.id, 1, e.number + '. ' + e.name, null, null, pic, 0, 0, 0, 0, 0, 0, e.plot, frac,
@@ -660,14 +757,17 @@ function EpisodesRow(p: {
     )
     const requesters: FocusRequester[] = [ring.requesterFor(index)]
     if (e.id === current) requesters.push(p.episodeFocus)
+    if (e.id === p.held?.id) requesters.push(p.heldTile)
     return (
       <WideCard
         card={card}
         onClick={() => Playback.title(p.titleKey, e.id)}
+        onLongClick={() => p.onHold(e)}
         focus={railEdge(index, count, { requester: requesters })}
         description={e.plot}
         framed
         isNew={p.fresh.has(e.id) && pr === undefined}
+        seen={pr?.finished === true}
       />
     )
   }
@@ -698,7 +798,7 @@ function EpisodesRow(p: {
 
 // ---- who is in it --------------------------------------------------------------------------------
 
-function CastRow(p: { cast: Person[]; nav: Nav }): JSX.Element {
+function CastRow(p: { cast: Person[]; nav: Nav; opened: string | null; back: FocusRequester; onOpen: (id: string) => void }): JSX.Element {
   const { cast } = p
   return (
     <div className={css.castRow} data-row="cast">
@@ -718,13 +818,16 @@ function CastRow(p: { cast: Person[]; nav: Nav }): JSX.Element {
             return (
               <div className={css.person}>
                 <Tile
-                  onClick={() => p.nav.openBrowse(new BrowseArgs(person.name, new TitleQuery(), false, person.id))}
+                  onClick={() => {
+                    p.onOpen('cast/' + person.id)
+                    p.nav.openBrowse(new BrowseArgs(person.name, new TitleQuery(), false, person.id))
+                  }}
                   className={css.photo}
                   shape={38}
                   focusRing={38}
                   scale={1}
                   ring={false}
-                  focus={railEdge(i, cast.length)}
+                  focus={railEdge(i, cast.length, p.opened === 'cast/' + person.id ? { requester: p.back } : {})}
                 >
                   <Image src={person.photo} alt={person.name} scale="crop" position="center top" />
                 </Tile>

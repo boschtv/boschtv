@@ -9,8 +9,9 @@ import { Scope } from '../kit/scope'
 import { Texts } from '../ui/Texts'
 import { KIND_MOVIE, KIND_SERIES } from './db/Entities'
 import { Card, type Catalog, type TitleQuery } from './Catalog'
+import type { EpisodeCalendar } from './EpisodeDates'
 import { Seed, Taste, type Library } from './Library'
-import { FILM_SERIES, HomeRow, ROW_IN_VIEW, Recommender, RowStyle, spreadOut } from './Recommender'
+import { FILM_SERIES, HomeRow, ROW_IN_VIEW, Recommender, RowStyle, spreadOut, withoutTaken, SERIES_ROW } from './Recommender'
 import { FilmSeries, type Trends } from './Trends'
 
 Texts.init('en')
@@ -20,6 +21,22 @@ const card = (key: string, o: Partial<{ kind: number; year: number | null; ratin
     key, o.kind ?? KIND_MOVIE, key, o.year === undefined ? 2020 : o.year, null, null, o.rating ?? 7, o.genres ?? Genre.DRAMA.bit, o.services ?? 0,
     o.flags ?? 0, o.lang ?? 0, o.addedTs ?? 1_700_000_000, null,
   )
+
+describe('withoutTaken', () => {
+  const row = (id: string, ...keys: string[]) => new HomeRow(id, id, keys.map((k) => card(k)))
+  const show = (rows: HomeRow[]) => rows.map((r) => r.id + ':' + r.cards.map((c) => c.key).join(','))
+  const rows = [row('continue', 'a', 'b'), row('popular', 'a', 'c')]
+
+  it('takes a title out of Continue watching only', () => {
+    expect(show(withoutTaken(rows, new Set(['a'])))).toEqual(['continue:b', 'popular:a,c'])
+  })
+  it('the row goes with its last title', () => {
+    expect(show(withoutTaken(rows, new Set(['a', 'b'])))).toEqual(['popular:a,c'])
+  })
+  it('gives the very same list when there is nothing to take out', () => {
+    expect(withoutTaken(rows, new Set(['c']))).toBe(rows)
+  })
+})
 
 describe('spreadOut', () => {
   const row = (id: string, keys: string[], style: RowStyle = RowStyle.POSTER) => new HomeRow(id, id, keys.map((k) => card(k)), style)
@@ -143,8 +160,11 @@ function fakeTrends(trend: string[] = [], rec: Record<string, string[]> = {}, kn
       askedFor.push(k)
       return k in known ? known[k] : tmdb[k] ?? null
     },
+    knownLooks: async () => new Map(),
   } as unknown as Trends
 }
+
+const noCalendar = { list: async () => [] } as unknown as EpisodeCalendar
 
 const emptyTaste = () => new Taste(new Array<number>(Genre.entries.length).fill(0), new Array<number>(Service.entries.length).fill(0), new Set(), new Set())
 
@@ -160,7 +180,7 @@ describe('Recommender.home', () => {
   it('builds the general rows for a new profile: no recommendations, no repeats of a row id', async () => {
     const { catalog } = fakeCatalog([...films, ...series])
     const trend = [...films.slice(0, 6), ...series.slice(0, 6)].map((c) => c.key)
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(trend), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(trend), noCalendar, new Scope(), () => [])
     const rows = await r.home(null, 0, false, WEDNESDAY)
     const got = ids(rows)
     expect(got).not.toContain('foryou')
@@ -179,9 +199,23 @@ describe('Recommender.home', () => {
     expect(rows.find((x) => x.id === 'new-movies')!.more!.limit).toBe(60)
   })
 
+  it('gives the rows from the top while it works, each time the same ones with more below', async () => {
+    const { catalog } = fakeCatalog([...films, ...series])
+    const trend = [...films.slice(0, 6), ...series.slice(0, 6)].map((c) => c.key)
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(trend), noCalendar, new Scope(), () => [])
+    const seen: HomeRow[][] = []
+    const rows = await r.home(null, 0, false, WEDNESDAY, (some) => void seen.push(some))
+    expect(seen.length).toBeGreaterThan(1)
+    expect(seen[0].length).toBeLessThan(rows.length)
+    for (const some of seen) {
+      expect(ids(some)).toEqual(ids(rows).slice(0, some.length))
+      some.forEach((row, i) => expect(row.cards.map((c) => c.key)).toEqual(rows[i].cards.map((c) => c.key)))
+    }
+  })
+
   it('only makes the rows of one kind on the Films and Series pages', async () => {
     const { catalog } = fakeCatalog([...films, ...series])
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), noCalendar, new Scope(), () => [])
     const onlyFilms = ids(await r.home(KIND_MOVIE, 0, false, WEDNESDAY))
     expect(onlyFilms).toContain('new-movies')
     expect(onlyFilms).not.toContain('new-series')
@@ -195,7 +229,7 @@ describe('Recommender.home', () => {
     const kids = Array.from({ length: 8 }, (_, i) => card(`m:k${i}`, { genres: maskOr(Genre.KIDS.bit, Genre.ANIMATION.bit), year: 2026 }))
     const { catalog } = fakeCatalog([...films, ...kids])
     const trend = [...films, ...kids].map((c) => c.key)
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(trend), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(trend), noCalendar, new Scope(), () => [])
     const kidsRows = await r.home(null, 0, true, WEDNESDAY)
     const top = kidsRows.find((x) => x.id === 'top10-films')!
     expect(top.cards.every((c) => maskHas(c.genres, Genre.KIDS.bit))).toBe(true)
@@ -204,10 +238,21 @@ describe('Recommender.home', () => {
     expect(grown.find((x) => x.id === 'top10-films')!.cards.some((c) => maskHas(c.genres, Genre.KIDS.bit))).toBe(false)
   })
 
+  it('starts the Christmas row with recent films, not with old ones added last week', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const old = Array.from({ length: 20 }, (_, i) => card(`m:old${i}`, { flags: Flags.CHRISTMAS, rating: 6, year: 1950 + i, addedTs: now }))
+    const recent = Array.from({ length: 8 }, (_, i) => card(`m:new${i}`, { flags: Flags.CHRISTMAS, rating: 6, year: 2025 + (i % 2), addedTs: now - 300 * 86_400 }))
+    const { catalog } = fakeCatalog([...films, ...old, ...recent])
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), noCalendar, new Scope(), () => [])
+    const row = (await r.home(null, 0, false, new Date(2026, 11, 20, 10, 0))).find((x) => x.id === 'kerst')!
+    expect(row.cards.slice(0, 8).every((c) => c.key.startsWith('m:new'))).toBe(true)
+    expect(row.cards.length).toBe(28)
+  })
+
   it('puts the season row in its season only', async () => {
     const xmas = Array.from({ length: 6 }, (_, i) => card(`m:x${i}`, { flags: Flags.CHRISTMAS, rating: 7 }))
     const { catalog } = fakeCatalog([...films, ...xmas])
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), noCalendar, new Scope(), () => [])
     expect(ids(await r.home(null, 0, false, new Date(2026, 11, 20, 10, 0)))).toContain('kerst')
     expect(ids(await r.home(null, 0, false, WEDNESDAY))).not.toContain('kerst')
     // Sinterklaas is for the kids' page.
@@ -222,7 +267,7 @@ describe('Recommender.home', () => {
     const taste = new Taste(genre, new Array<number>(Service.entries.length).fill(0), new Set(['m:t0', 'm:t1']), new Set(['m:t2']), [seed])
     const { catalog } = fakeCatalog(pool)
     const trends = fakeTrends([], { 'm:t0': ['m:t3', 'm:t4', 'm:t12', 'm:t1', 'm:t2'] })
-    const r = new Recommender(catalog, fakeLibrary(taste), trends, new Scope())
+    const r = new Recommender(catalog, fakeLibrary(taste), trends, noCalendar, new Scope(), () => [])
     const rows = await r.home(null, 0, false, WEDNESDAY)
     const foryou = rows.find((x) => x.id === 'foryou')!
     const keys = foryou.cards.map((c) => c.key)
@@ -244,7 +289,7 @@ describe('Recommender.home', () => {
     genre[Genre.HORROR.ordinal] = 1
     const taste = new Taste(genre, new Array<number>(Service.entries.length).fill(0), new Set(), new Set())
     const { catalog } = fakeCatalog(pool)
-    const rows = ids(await new Recommender(catalog, fakeLibrary(taste), fakeTrends(), new Scope()).home(null, 0, false, WEDNESDAY))
+    const rows = ids(await new Recommender(catalog, fakeLibrary(taste), fakeTrends(), noCalendar, new Scope(), () => []).home(null, 0, false, WEDNESDAY))
     expect(rows.indexOf('genre-HORROR')).toBeGreaterThanOrEqual(0)
     expect(rows.indexOf('genre-HORROR')).toBeLessThan(rows.indexOf('genre-ACTION'))
   })
@@ -262,7 +307,7 @@ describe('Recommender.similar', () => {
 
   it("tops up TMDB's list with titles sharing the most genres, from the same era, never the seed itself", async () => {
     const { catalog } = fakeCatalog(pool)
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends([], { 'm:seed': ['m:c'] }), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends([], { 'm:seed': ['m:c'] }), noCalendar, new Scope(), () => [])
     const got = (await r.similar(pool[0])).map((c) => c.key)
     expect(got[0]).toBe('m:c') // TMDB's own pick stays first
     expect(sorted(got.slice(1, 3))).toEqual(['m:a', 'm:d'])
@@ -273,7 +318,7 @@ describe('Recommender.similar', () => {
 
   it('leaves out what was already seen or thumbed down', async () => {
     const { catalog } = fakeCatalog(pool)
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste(), ['m:a']), fakeTrends([], { 'm:seed': ['m:a', 'm:c'] }), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste(), ['m:a']), fakeTrends([], { 'm:seed': ['m:a', 'm:c'] }), noCalendar, new Scope(), () => [])
     const got = (await r.similar(pool[0])).map((c) => c.key)
     expect(got).not.toContain('m:a')
     expect(got).toContain('m:c')
@@ -282,14 +327,14 @@ describe('Recommender.similar', () => {
   it("uses only TMDB's list when it has twelve or more that are here", async () => {
     const many = Array.from({ length: 14 }, (_, i) => card(`m:r${i}`, { genres: Genre.DRAMA.bit }))
     const { catalog, asked } = fakeCatalog([pool[0], ...many])
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends([], { 'm:seed': many.map((c) => c.key) }), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends([], { 'm:seed': many.map((c) => c.key) }), noCalendar, new Scope(), () => [])
     expect((await r.similar(pool[0])).length).toBe(14)
     expect(asked).toEqual([])
   })
 
   it('has nothing of its own to offer for a title without genres', async () => {
     const { catalog } = fakeCatalog(pool)
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends(), noCalendar, new Scope(), () => [])
     expect(await r.similar(card('m:none', { genres: 0 }))).toEqual([])
   })
 })
@@ -297,7 +342,8 @@ describe('Recommender.similar', () => {
 // Kotlin has no test for the film series rows (2.32.0): these check the rules of its comments.
 describe('Recommender film series', () => {
   const zeros = (n: number) => new Array<number>(n).fill(0)
-  const watchedTaste = (watched: string[], disliked: string[] = []) => new Taste(zeros(Genre.entries.length), zeros(Service.entries.length), new Set(watched), new Set(disliked))
+  const watchedTaste = (watched: string[], disliked: string[] = [], lately: string[] = watched) =>
+    new Taste(zeros(Genre.entries.length), zeros(Service.entries.length), new Set(watched), new Set(disliked), [], [], 0, null, undefined, [], new Set(lately))
   // Two film series and a film that stands alone; parts in order of release.
   const potter = new FilmSeries(1241, 'Harry Potter Collection', ['m:t1', 'm:t2', 'm:t3', 'm:t99'])
   const wick = new FilmSeries(404609, 'John Wick Collection', ['m:t10', 'm:t11'])
@@ -307,7 +353,7 @@ describe('Recommender film series', () => {
 
   it('makes one row per series you are in the middle of, in order of release, the last watched series first', async () => {
     const { catalog } = fakeCatalog(films)
-    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t10', 'm:t1', 'm:t20'])), fakeTrends([], {}, known), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t10', 'm:t1', 'm:t20'])), fakeTrends([], {}, known), noCalendar, new Scope(), () => [])
     const rows = await r.home(null, 0, false, WEDNESDAY)
     const series = rows.filter((x) => x.id.startsWith(FILM_SERIES))
     expect(series.map((x) => x.id)).toEqual(['col-404609', 'col-1241'])
@@ -315,10 +361,41 @@ describe('Recommender film series', () => {
     expect(series[0].style).toBe(RowStyle.POSTER)
     // A part this line does not have (m:t99) is left out; the order of release stays, though m:t1 was in view above.
     expect(series[1].cards.map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
-    // The first one high up (before the new rows), the others further down, after the best of the year.
-    const got = ids(rows)
-    expect(got.indexOf('col-404609')).toBeLessThan(got.indexOf('new-movies'))
-    expect(got.indexOf('col-1241')).toBeGreaterThan(got.indexOf('year'))
+    // Further down, after the best of the year: the high place is for the row with all film series.
+    expect(ids(rows).indexOf('col-404609')).toBeGreaterThan(ids(rows).indexOf('year'))
+  })
+
+  it('a film seen long ago no longer keeps its series on the page', async () => {
+    const { catalog } = fakeCatalog(films)
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t10', 'm:t1'], [], ['m:t1'])), fakeTrends([], {}, known), noCalendar, new Scope(), () => [])
+    expect(ids(await r.home(null, 0, false, WEDNESDAY)).filter((x) => x.startsWith(FILM_SERIES))).toEqual(['col-1241'])
+  })
+
+  it('has all film series in one row high up: the one you are busy with, then the others, those seen whole last', async () => {
+    const all = Array.from({ length: 5 }, (_, i) => ({ id: 100 + i, name: `S${i}`, keys: [`m:t7${2 * i}`, `m:t7${2 * i + 1}`] }))
+    const { catalog } = fakeCatalog(films)
+    const taste = watchedTaste(['m:t70', 'm:t71', 'm:t78'], [], ['m:t78'])
+    const r = new Recommender(catalog, fakeLibrary(taste), fakeTrends(), noCalendar, new Scope(), () => all as never)
+    const rows = await r.home(null, 0, false, WEDNESDAY)
+    const tiles = rows.find((x) => x.id === SERIES_ROW)!.cards.map((c) => c.title)
+    expect(tiles.length).toBe(5)
+    expect(tiles[0]).toBe('S4')
+    expect(tiles[4]).toBe('S0')
+    expect(ids(rows).indexOf(SERIES_ROW)).toBeLessThan(ids(rows).indexOf('new-movies'))
+  })
+
+  it('has what TMDB splits in two as one series: in its row, on its page and at a film', async () => {
+    const split = new FilmSeries(200, 'Games Prequel Collection', ['m:t3', 'm:t99'])
+    const all = [{ id: 100, name: 'Games Collection', keys: ['m:t1', 'm:t2', 'm:t3'] }]
+    const { catalog } = fakeCatalog(films)
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t3'])), fakeTrends([], {}, { 'm:t3': split }), noCalendar, new Scope(), () => all as never)
+    const row = (await r.home(null, 0, false, WEDNESDAY)).find((x) => x.id === 'col-100')!
+    expect(row.title).toBe('Games Collection')
+    expect(row.cards.map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
+    expect((await r.seriesFilms(100))[1].map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
+    const [name, others] = (await r.filmSeries('m:t3'))!
+    expect(name).toBe('Games Collection')
+    expect(others.map((c) => c.key)).toEqual(['m:t1', 'm:t2'])
   })
 
   it('leaves out a series seen whole, with fewer than two parts here, without a name, and thumbed-down parts', async () => {
@@ -326,7 +403,7 @@ describe('Recommender film series', () => {
     const nameless = new FilmSeries(8, ' ', ['m:t70', 'm:t71'])
     const { catalog } = fakeCatalog(films)
     const trends = fakeTrends([], {}, { ...known, 'm:t20': lone, 'm:t70': nameless })
-    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t10', 'm:t11', 'm:t20', 'm:t70', 'm:t1'], ['m:t3'])), trends, new Scope())
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(['m:t10', 'm:t11', 'm:t20', 'm:t70', 'm:t1'], ['m:t3'])), trends, noCalendar, new Scope(), () => [])
     const series = (await r.home(null, 0, false, WEDNESDAY)).filter((x) => x.id.startsWith(FILM_SERIES))
     expect(series.map((x) => x.id)).toEqual(['col-1241'])
     expect(series[0].cards.map((c) => c.key)).toEqual(['m:t1', 'm:t2'])
@@ -337,7 +414,7 @@ describe('Recommender film series', () => {
     const k: Record<string, FilmSeries> = {}
     many.forEach((x) => { k[x.keys[0]] = x })
     const { catalog } = fakeCatalog(films)
-    const r = new Recommender(catalog, fakeLibrary(watchedTaste(many.map((x) => x.keys[0]))), fakeTrends([], {}, k), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(many.map((x) => x.keys[0]))), fakeTrends([], {}, k), noCalendar, new Scope(), () => [])
     expect(ids(await r.home(null, 0, false, WEDNESDAY)).filter((x) => x.startsWith(FILM_SERIES))).toEqual(['col-100', 'col-101', 'col-102'])
     expect(ids(await r.home(KIND_MOVIE, 0, false, WEDNESDAY)).filter((x) => x.startsWith(FILM_SERIES)).length).toBe(3)
     expect(ids(await r.home(KIND_SERIES, 0, false, WEDNESDAY)).filter((x) => x.startsWith(FILM_SERIES))).toEqual([])
@@ -350,7 +427,7 @@ describe('Recommender film series', () => {
     const asked: string[] = []
     const scope = new Scope()
     const { catalog } = fakeCatalog(films)
-    const r = new Recommender(catalog, fakeLibrary(watchedTaste(watched)), fakeTrends([], {}, { 'm:t1': potter }, {}, asked), scope)
+    const r = new Recommender(catalog, fakeLibrary(watchedTaste(watched)), fakeTrends([], {}, { 'm:t1': potter }, {}, asked), noCalendar, scope, () => [])
     const rows = await r.home(null, 0, false, WEDNESDAY)
     // Nothing waits for TMDB: the row comes from what was stored.
     expect(ids(rows).filter((x) => x.startsWith(FILM_SERIES))).toEqual(['col-1241'])
@@ -360,7 +437,7 @@ describe('Recommender film series', () => {
 
   it("gives a film's page the other parts of its series, and nothing for a film alone", async () => {
     const { catalog } = fakeCatalog(films)
-    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends([], {}, known, { 'm:t50': new FilmSeries(9, '', ['m:t50', 'm:t1']) }), new Scope())
+    const r = new Recommender(catalog, fakeLibrary(emptyTaste()), fakeTrends([], {}, known, { 'm:t50': new FilmSeries(9, '', ['m:t50', 'm:t1']) }), noCalendar, new Scope(), () => [])
     const got = await r.filmSeries('m:t2')
     expect(got![0]).toBe('Harry Potter Collection')
     expect(got![1].map((c) => c.key)).toEqual(['m:t1', 'm:t3'])

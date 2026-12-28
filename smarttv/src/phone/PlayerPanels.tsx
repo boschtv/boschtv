@@ -34,6 +34,7 @@ export function PanelFrame(p: { big: boolean; title: string; onClose: () => void
   return (
     <div
       className={css.panel}
+      data-panel-open
       data-testid={p.testId}
       onClick={(e) => {
         if (e.target === e.currentTarget) p.onClose()
@@ -86,10 +87,10 @@ export function VodMenu(p: { activity: PlayerActivity; show: (panel: VodPanel) =
   const speeds = useSpeeds(p.activity)
   return (
     <SheetView title={t('settings')} onClose={p.onClose} testId="phone-options-sheet">
-      <SheetLine label={t('subs_audio')} on={null} onTap={() => p.show('tracks')} testId="menu-tracks" />
-      {speeds.length > 1 ? <SheetLine label={t('speed')} detail={speedName(speed)} on={null} onTap={() => p.show('speed')} testId="menu-speed" /> : null}
-      {versions.length > 1 ? <SheetLine label={t('version')} detail={versions.find((v) => v.selected)?.label ?? null} on={null} onTap={() => p.show('versions')} testId="menu-versions" /> : null}
-      {episodes ? <SheetLine label={t('episodes')} on={null} onTap={() => p.show('episodes')} testId="menu-episodes" /> : null}
+      <SheetLine icon="Subtitles" label={t('subs_audio')} on={null} onTap={() => p.show('tracks')} testId="menu-tracks" />
+      {speeds.length > 1 ? <SheetLine icon="Timer" label={t('speed')} detail={speedName(speed)} on={null} onTap={() => p.show('speed')} testId="menu-speed" /> : null}
+      {versions.length > 1 ? <SheetLine icon="Hd" label={t('version')} detail={versions.find((v) => v.selected)?.label ?? null} on={null} onTap={() => p.show('versions')} testId="menu-versions" /> : null}
+      {episodes ? <SheetLine icon="List" label={t('episodes')} on={null} onTap={() => p.show('episodes')} testId="menu-episodes" /> : null}
     </SheetView>
   )
 }
@@ -147,8 +148,10 @@ export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose
           <>
             <Section big={big} title={t('opensubtitles')} />
             {searching ? <Line big={big} label={t('searching_online')} on={false} onTap={() => {}} /> : null}
-            {!searching && results.length === 0 ? <Line big={big} label={t('online_none_found')} on={false} onTap={() => {}} /> : null}
-            {!searching ? results.map((o, i) => <Line key={'os/' + i} big={big} label={o.label} detail={o.detail} on={false} onTap={pick(o)} />) : null}
+            {!searching && results.every((it) => it.files.length === 0) ? <Line big={big} label={t('online_none_found')} on={false} onTap={() => {}} /> : null}
+            {!searching ? results.flatMap((tab) => tab.files.map((o, i) => (
+              <Line key={tab.language + '/' + i} big={big} label={o.label} detail={[results.length > 1 ? tab.language : null, o.detail].filter((it) => it).join(' · ')} on={false} onTap={pick(o)} />
+            ))) : null}
           </>
         )
       ) : null}

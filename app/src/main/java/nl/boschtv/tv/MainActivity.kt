@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
         window.decorView.post { window.setBackgroundDrawable(null) }
     }
 
+    // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        nl.boschtv.tv.player.BackGuard.skips(event) || super.dispatchKeyEvent(event)
+
     /** A replay fetched from here: the Live TV page's preview gives up its stream meanwhile. */
     private val replayHolder = object : nl.boschtv.tv.player.Replays.Holder {
         val session get() = (application as App).container.liveSession
@@ -217,7 +222,10 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     val content = remember { FocusRequester() }
     val nav = remember {
         Nav(
-            openTitle = { layers += Layer.Detail(it) },
+            openTitle = { key ->
+                val series = nl.boschtv.tv.data.SeriesList.idOf(key)
+                layers += if (series != null) Layer.Browse(BrowseArgs("", TitleQuery(), series = series)) else Layer.Detail(key)
+            },
             // "Continue watching" plays right away, with the title's page underneath: Back from the player lands there.
             resumeTitle = { layers += Layer.Detail(it, atEpisode = true); Playback.title(ctx, it) },
             openBrowse = { layers += Layer.Browse(it) },
@@ -310,8 +318,10 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Box { TopBar(tab, scope, profile, enabled = front, updateWaiting = offered != null, onScope = { picker = true }, onProfile = onProfiles, onNotices = { notices = true }) { t -> tab = t } }
             }
         }
+        // The page in front: on Back the one underneath is in front at once, while the closed one fades out.
+        val topAt = layers.indexOfLast { it !== leaving }
         layers.forEachIndexed { i, layer ->
-            val top = i == layers.lastIndex && !picker && !notices && !updating && !covered && leaving !== layer
+            val top = i == topAt && !picker && !notices && !updating && !covered
             // A page fades in over the one underneath, and out again on Back. The big picture sits at the same
             // spot on both, so it seems to stay while the rest changes around it.
             val shown = remember(layer) { androidx.compose.animation.core.Animatable(0f) }
@@ -322,18 +332,33 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 if (leaving !== layer) { delay(300); if (layer !in opaque) opaque.add(layer) }
             }
             androidx.compose.runtime.DisposableEffect(layer) { onDispose { opaque.remove(layer) } }
+            val own = remember(layer) { FocusRequester() }
+            // The tile that opened the page over this one (an actor, a film in "More like this"), set by the page.
+            val back = remember(layer) { FocusRequester() }
+            // Back from a page opened over this one: the remote comes back here, to the tile that opened it. Left
+            // alone, it stayed on the page that went and was lost with it: no key but Back did anything any more.
+            var under by remember(layer) { mutableStateOf(false) }
+            var holds by remember(layer) { mutableStateOf(false) }
+            LaunchedEffect(layer, top) {
+                if (!top) { under = true; return@LaunchedEffect }
+                if (!under) return@LaunchedEffect
+                under = false
+                if (!holds && !runCatching { back.requestFocus() }.getOrDefault(false)) runCatching { own.requestFocus() }
+            }
             // A title's page paints its own background, in the colour of its picture; a grid page gets the usual one.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(i)) 0f else shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier).gate(top)) {
-                val own = remember(layer) { FocusRequester() }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(i)) 0f else shown.value }.then(if (layer is Layer.Browse) Modifier.background(Ink.Bg) else Modifier)
+                .onFocusChanged { holds = it.hasFocus }.gate(top)) {
                 when (layer) {
-                    is Layer.Detail -> DetailScreen(layer.key, nav, atEpisode = layer.atEpisode)
-                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own) else BrowseScreen(layer.args, nav, own)
+                    is Layer.Detail -> DetailScreen(layer.key, nav, own, back, atEpisode = layer.atEpisode)
+                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own, back) else if (layer.args.series != null) SeriesFilms(layer.args, nav, own, back)
+                        else if (layer.args.calendar) nl.boschtv.tv.ui.EpisodeCalendarScreen(nav, own, back) else BrowseScreen(layer.args, nav, own, back = back)
                     is Layer.Programme -> nl.boschtv.tv.ui.ProgrammePage(layer.ch, layer.airing, onDone = { if (leaving == null) leaving = layer },
                         onWatch = { och -> Playback.live(ctx, och.main.id) }, onReplay = { och, oa -> Playback.liveReplay(ctx, och.main.id, oa.start) })
                 }
             }
         }
         nl.boschtv.tv.ui.CardMenuHost(nav)
+        nl.boschtv.tv.ui.EpisodePanelHost()
         nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
         nl.boschtv.tv.ui.ReplayCard()
@@ -505,7 +530,7 @@ private fun ScopePicker(current: Service?, onPick: (Service?) -> Unit) {
 
 /** What is in the catalog with one actor, opened from the cast on a title's page. */
 @Composable
-private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester) {
+private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester, back: FocusRequester) {
     val c = rememberContainer()
     var cards by remember(args) { mutableStateOf<List<Card>?>(null) }
     LaunchedEffect(args) {
@@ -513,7 +538,16 @@ private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester) {
         val found = c.catalog.byKeys(keys)
         cards = keys.mapNotNull { found[it] }
     }
-    cards?.let { BrowseScreen(args, nav, focus, fixed = it) }
+    cards?.let { BrowseScreen(args, nav, focus, fixed = it, back = back) }
+}
+
+/** The films of one film series, in the order they came out. */
+@Composable
+private fun SeriesFilms(args: BrowseArgs, nav: Nav, focus: FocusRequester, back: FocusRequester) {
+    val c = rememberContainer()
+    var found by remember(args) { mutableStateOf<Pair<String, List<Card>>?>(null) }
+    LaunchedEffect(args) { found = c.recommender.seriesFilms(args.series ?: 0) }
+    found?.let { (name, films) -> BrowseScreen(remember(name) { args.copy(title = name) }, nav, focus, fixed = films, back = back) }
 }
 
 @Composable

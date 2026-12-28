@@ -14,6 +14,7 @@ is what keeps two codebases maintainable: same structure, same names, shared res
 | `data/Catalog.kt`, `data/db/Daos.kt`, `data/xtream/Xtream.kt`, `data/sport/…` | `src/data/Catalog.ts`, `src/data/db/Daos.ts`, … |
 | `ui/Home.kt` | `src/ui/Home.tsx` + `src/ui/Home.module.css` |
 | `player/PlayerActivity.kt` | `src/player/PlayerActivity.tsx` |
+| `player/EpisodeRules.kt` | `src/player/EpisodeRules.ts` |
 | `App.kt` (`AppContainer`) | `src/App.ts` |
 | tests in `app/src/test/…/FooTest.kt` | `src/…/Foo.test.ts` next to the code |
 
@@ -474,6 +475,12 @@ has its own `enter` rule and does return to the tile. Change such a thing in the
 port follows by mirroring it.
 
 ## Lists
+
+**A step comes first, the rest after it.** What is drawn or built while a key is handled comes before the first
+frame of the slide, and the button feels late on a TV. So work that follows the remote (state of the page, the
+big picture, pictures fetched ahead) goes through `afterStep` (`kit/afterStep.ts`) or is read with
+`useFlowAfterStep`: it runs right after the next frame, and at the latest before the next key. Give the rows of a
+page the same functions on every drawing (`useEvent`), so a step to another row does not draw them all again.
 
 `kit/lazy` is Compose's lazy list: only the items near the screen are built, and the list scrolls by the
 `BringIntoViewSpec` in force (`WithPivot`).

@@ -1,0 +1,603 @@
+{
+ "events": [
+  {
+   "id": "13-2026",
+   "name": "Rolex Paris Masters",
+   "date": "2026-10-31T04:00Z",
+   "endDate": "2026-11-09T04:59Z",
+   "status": {
+    "period": 2,
+    "type": {
+     "id": "3",
+     "name": "STATUS_FINAL",
+     "state": "post",
+     "completed": true,
+     "description": "Final",
+     "detail": "Final",
+     "shortDetail": "Final"
+    }
+   },
+   "venue": {
+    "displayName": "Paris, France"
+   },
+   "groupings": [
+    {
+     "grouping": {
+      "id": "1",
+      "slug": "mens-singles",
+      "displayName": "Men's Singles"
+     },
+     "competitions": [
+      {
+       "id": "187334",
+       "date": "2026-10-31T10:05Z",
+       "status": {
+        "period": 2,
+        "type": {
+         "id": "3",
+         "name": "STATUS_FINAL",
+         "state": "post",
+         "completed": true,
+         "description": "Final",
+         "detail": "Final",
+         "shortDetail": "Final"
+        }
+       },
+       "venue": {
+        "fullName": "Paris, France",
+        "court": "Court 1"
+       },
+       "type": {
+        "id": "1",
+        "text": "Men's Singles",
+        "slug": "mens-singles"
+       },
+       "round": {
+        "id": "11",
+        "displayName": "Qualifying 1st Round"
+       },
+       "format": {
+        "regulation": {
+         "periods": 5
+        }
+       },
+       "competitors": [
+        {
+         "id": "10153",
+         "order": 2,
+         "winner": true,
+         "linescores": [
+          {
+           "value": 6.0,
+           "winner": true
+          },
+          {
+           "value": 7.0,
+           "tiebreak": 7,
+           "winner": true
+          }
+         ],
+         "athlete": {
+          "guid": "cf0b31da-aa35-3e23-b986-0726c501656b",
+          "displayName": "Mattia Bellucci",
+          "shortName": "M. Bellucci",
+          "fullName": "Mattia Bellucci",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/ita.png",
+           "alt": "Italy",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        },
+        {
+         "id": "1590",
+         "order": 1,
+         "winner": false,
+         "linescores": [
+          {
+           "value": 1.0,
+           "winner": false
+          },
+          {
+           "value": 6.0,
+           "tiebreak": 3,
+           "winner": false
+          }
+         ],
+         "athlete": {
+          "guid": "7ba77580-4f3a-73fd-66f7-7354306769dd",
+          "displayName": "Pablo Carreno Busta",
+          "shortName": "P. Carreno Busta",
+          "fullName": "Pablo Carreno Busta",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/esp.png",
+           "alt": "Spain",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "187338",
+       "date": "2026-10-31T10:05Z",
+       "status": {
+        "period": 3,
+        "type": {
+         "id": "3",
+         "name": "STATUS_FINAL",
+         "state": "post",
+         "completed": true,
+         "description": "Final",
+         "detail": "Final",
+         "shortDetail": "Final"
+        }
+       },
+       "venue": {
+        "fullName": "Paris, France",
+        "court": "Court 2"
+       },
+       "type": {
+        "id": "1",
+        "text": "Men's Singles",
+        "slug": "mens-singles"
+       },
+       "round": {
+        "id": "11",
+        "displayName": "Qualifying 1st Round"
+       },
+       "format": {
+        "regulation": {
+         "periods": 5
+        }
+       },
+       "competitors": [
+        {
+         "id": "3953",
+         "order": 2,
+         "winner": false,
+         "linescores": [
+          {
+           "value": 6.0,
+           "winner": true
+          },
+          {
+           "value": 1.0,
+           "winner": false
+          },
+          {
+           "value": 4.0,
+           "winner": false
+          }
+         ],
+         "athlete": {
+          "guid": "2b0c5073-0958-98b5-9936-06f464fc2e5f",
+          "displayName": "Zachary Svajda",
+          "shortName": "Z. Svajda",
+          "fullName": "Zachary Svajda",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+           "alt": "USA",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        },
+        {
+         "id": "4010",
+         "order": 1,
+         "winner": true,
+         "linescores": [
+          {
+           "value": 3.0,
+           "winner": false
+          },
+          {
+           "value": 6.0,
+           "winner": true
+          },
+          {
+           "value": 6.0,
+           "winner": true
+          }
+         ],
+         "athlete": {
+          "guid": "d7013896-f27c-1590-01c8-3df0a2781e16",
+          "displayName": "Thiago Agustin Tirante",
+          "shortName": "T. Tirante",
+          "fullName": "Thiago Agustin Tirante",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/arg.png",
+           "alt": "Argentina",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "186504",
+       "date": "2026-11-07T13:40Z",
+       "status": {
+        "period": 3,
+        "type": {
+         "id": "3",
+         "name": "STATUS_FINAL",
+         "state": "post",
+         "completed": true,
+         "description": "Final",
+         "detail": "Final",
+         "shortDetail": "Final"
+        }
+       },
+       "venue": {
+        "fullName": "Paris, France",
+        "court": "Court Central"
+       },
+       "type": {
+        "id": "1",
+        "text": "Men's Singles",
+        "slug": "mens-singles"
+       },
+       "round": {
+        "id": "6",
+        "displayName": "Semifinal"
+       },
+       "format": {
+        "regulation": {
+         "periods": 5
+        }
+       },
+       "competitors": [
+        {
+         "id": "9250",
+         "order": 2,
+         "winner": true,
+         "linescores": [
+          {
+           "value": 5.0,
+           "winner": false
+          },
+          {
+           "value": 6.0,
+           "winner": true
+          },
+          {
+           "value": 6.0,
+           "winner": true
+          }
+         ],
+         "athlete": {
+          "guid": "2358bec1-f6f0-3540-a37e-13bc322d2c08",
+          "displayName": "Ben Shelton",
+          "shortName": "B. Shelton",
+          "fullName": "Ben Shelton",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+           "alt": "USA",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        },
+        {
+         "id": "8814",
+         "order": 1,
+         "winner": false,
+         "linescores": [
+          {
+           "value": 7.0,
+           "winner": true
+          },
+          {
+           "value": 3.0,
+           "winner": false
+          },
+          {
+           "value": 4.0,
+           "winner": false
+          }
+         ],
+         "athlete": {
+          "guid": "835af718-cb8c-3abe-a70d-b5c0ebed4e87",
+          "displayName": "Luca Van Assche",
+          "shortName": "L. Van Assche",
+          "fullName": "Luca Van Assche",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/fra.png",
+           "alt": "France",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "186505",
+       "date": "2026-11-07T16:25Z",
+       "status": {
+        "period": 2,
+        "type": {
+         "id": "3",
+         "name": "STATUS_FINAL",
+         "state": "post",
+         "completed": true,
+         "description": "Final",
+         "detail": "Final",
+         "shortDetail": "Final"
+        }
+       },
+       "venue": {
+        "fullName": "Paris, France",
+        "court": "Court Central"
+       },
+       "type": {
+        "id": "1",
+        "text": "Men's Singles",
+        "slug": "mens-singles"
+       },
+       "round": {
+        "id": "6",
+        "displayName": "Semifinal"
+       },
+       "format": {
+        "regulation": {
+         "periods": 5
+        }
+       },
+       "competitors": [
+        {
+         "id": "3782",
+         "order": 2,
+         "winner": true,
+         "linescores": [
+          {
+           "value": 6.0,
+           "winner": true
+          },
+          {
+           "value": 6.0,
+           "winner": true
+          }
+         ],
+         "athlete": {
+          "guid": "07843754-8bdf-63b0-5983-24252738169e",
+          "displayName": "Carlos Alcaraz",
+          "shortName": "C. Alcaraz",
+          "fullName": "Carlos Alcaraz",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/esp.png",
+           "alt": "Spain",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        },
+        {
+         "id": "2989",
+         "order": 1,
+         "winner": false,
+         "linescores": [
+          {
+           "value": 4.0,
+           "winner": false
+          },
+          {
+           "value": 4.0,
+           "winner": false
+          }
+         ],
+         "athlete": {
+          "guid": "116ef01e-3239-e44f-9c8a-022f81012782",
+          "displayName": "Casper Ruud",
+          "shortName": "C. Ruud",
+          "fullName": "Casper Ruud",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/nor.png",
+           "alt": "Norway",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        }
+       ]
+      },
+      {
+       "id": "186507",
+       "date": "2026-11-08T14:15Z",
+       "status": {
+        "period": 2,
+        "type": {
+         "id": "3",
+         "name": "STATUS_FINAL",
+         "state": "post",
+         "completed": true,
+         "description": "Final",
+         "detail": "Final",
+         "shortDetail": "Final"
+        }
+       },
+       "venue": {
+        "fullName": "Paris, France",
+        "court": "Court Central"
+       },
+       "type": {
+        "id": "1",
+        "text": "Men's Singles",
+        "slug": "mens-singles"
+       },
+       "round": {
+        "id": "7",
+        "displayName": "Final"
+       },
+       "format": {
+        "regulation": {
+         "periods": 5
+        }
+       },
+       "competitors": [
+        {
+         "id": "3782",
+         "order": 2,
+         "winner": true,
+         "linescores": [
+          {
+           "value": 7.0,
+           "tiebreak": 7,
+           "winner": true
+          },
+          {
+           "value": 7.0,
+           "winner": true
+          }
+         ],
+         "athlete": {
+          "guid": "07843754-8bdf-63b0-5983-24252738169e",
+          "displayName": "Carlos Alcaraz",
+          "shortName": "C. Alcaraz",
+          "fullName": "Carlos Alcaraz",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/esp.png",
+           "alt": "Spain",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        },
+        {
+         "id": "9250",
+         "order": 1,
+         "winner": false,
+         "linescores": [
+          {
+           "value": 6.0,
+           "tiebreak": 5,
+           "winner": false
+          },
+          {
+           "value": 5.0,
+           "winner": false
+          }
+         ],
+         "athlete": {
+          "guid": "2358bec1-f6f0-3540-a37e-13bc322d2c08",
+          "displayName": "Ben Shelton",
+          "shortName": "B. Shelton",
+          "fullName": "Ben Shelton",
+          "flag": {
+           "href": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+           "alt": "USA",
+           "rel": [
+            "country-flag"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "grouping": {
+      "id": "3",
+      "slug": "mens-doubles",
+      "displayName": "Men's Doubles"
+     },
+     "competitions": [
+      {
+       "id": "187298",
+       "date": "2026-11-02T11:45Z",
+       "status": {
+        "period": 3,
+        "type": {
+         "id": "3",
+         "name": "STATUS_FINAL",
+         "state": "post",
+         "completed": true,
+         "description": "Final",
+         "detail": "Final",
+         "shortDetail": "Final"
+        }
+       },
+       "venue": {
+        "fullName": "Paris, France",
+        "court": "Court 2"
+       },
+       "type": {
+        "id": "3",
+        "text": "Men's Doubles",
+        "slug": "mens-doubles"
+       },
+       "round": {
+        "id": "1",
+        "displayName": "Round 1"
+       },
+       "format": {
+        "regulation": {
+         "periods": 5
+        }
+       },
+       "competitors": [
+        {
+         "id": "2362-1613",
+         "order": 2,
+         "winner": true,
+         "linescores": [
+          {
+           "value": 7.0,
+           "tiebreak": 7,
+           "winner": true
+          },
+          {
+           "value": 1.0,
+           "winner": false
+          },
+          {
+           "value": 1.0,
+           "tiebreak": 10,
+           "winner": true
+          }
+         ]
+        },
+        {
+         "id": "878-1524",
+         "order": 1,
+         "winner": false,
+         "linescores": [
+          {
+           "value": 6.0,
+           "tiebreak": 5,
+           "winner": false
+          },
+          {
+           "value": 6.0,
+           "winner": true
+          },
+          {
+           "value": 0.0,
+           "tiebreak": 7,
+           "winner": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

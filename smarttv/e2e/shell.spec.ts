@@ -210,6 +210,11 @@ test('the scope picker opens from the logo and narrows Home; Back leaves the app
   await page.screenshot({ path: SHOTS + 'back-again.png' })
   await page.keyboard.press('Escape')
   await expect.poll(() => page.evaluate(() => window.__shellLeft === true)).toBe(true)
+  // An LG TV asks first. After "cancel" the app is still there, and the remote still moves.
+  const stayed = await focusedKey(page)
+  expect(stayed).not.toBe(null)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedKey(page)).not.toBe(stayed)
   expect(errors).toEqual([])
 })
 
@@ -255,6 +260,14 @@ test('pictures are fetched ahead: the row below before it is reached, and none t
   page.on('request', (r) => {
     if (r.resourceType() === 'image' && r.url().indexOf('image.tmdb.org') >= 0) asked.push(r.url())
   })
+  // Chrome lets go of a picture it no longer shows and reads it from its own disk when it comes back: a request
+  // as well, but not one of the network.
+  const fetched: string[] = []
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('Network.enable')
+  devtools.on('Network.responseReceived', ({ response }) => {
+    if (response.url.indexOf('image.tmdb.org') >= 0 && !response.fromDiskCache) fetched.push(response.url)
+  })
   await openMain(page)
   await page.waitForTimeout(1500)
   // The posters of the second row (w342), as many as fit across, were asked for before the remote went there.
@@ -273,24 +286,33 @@ test('pictures are fetched ahead: the row below before it is reached, and none t
     await page.waitForTimeout(400)
   }
   await page.waitForTimeout(1500)
-  const twice = asked.filter((u, i) => asked.indexOf(u) !== i)
+  const twice = fetched.filter((u, i) => fetched.indexOf(u) !== i)
+  expect(fetched.length).toBeGreaterThan(0)
   expect(twice).toEqual([])
   expect(errors).toEqual([])
 })
 
 // 2.32.0: a film series row, on Home and on a film's page. The demo provider's films are in no film series at
 // TMDB, so the benches store a made-up one (Home.bench.tsx madeUpFilmSeries) as TMDB's answer would be stored.
-test('a film series row: on Home after the recommendations, on a film page above More like this', async ({ page }) => {
+test('a film series row: further down on Home, on a film page above More like this', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = watchErrors(page)
   await page.goto('/#bench/home-series')
   const row = page.locator('[data-row^="col-"]')
-  await expect(row).toHaveCount(1, { timeout: 30_000 })
+  const first = page.locator('[data-row="continue"] [data-key]').first()
+  await expect(first).toBeVisible({ timeout: 30_000 })
+  const cont = await first.getAttribute('data-key')
+  await page.waitForTimeout(1500)
+  // Below the other rows, and only built once the remote comes near.
+  for (let i = 0; i < 16 && (await row.count()) === 0; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(400)
+  }
+  await expect(row).toHaveCount(1)
   await expect(row).toHaveAttribute('data-row', 'col-4242')
   await expect(row.locator('[data-key]')).toHaveCount(4)
-  // Its own order: the film half watched first, though it is in view in Continue watching above.
+  // Its own order: the film half watched first, though it is in Continue watching above as well.
   const keys = await row.locator('[data-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
-  const cont = await page.locator('[data-row="continue"] [data-key]').first().getAttribute('data-key')
   expect(keys[0]).toBe(cont)
   // A poster row like every other: title 26 dp, tiles 118 x 177 dp.
   const tile = await row.locator('[data-key]').nth(1).boundingBox()
@@ -359,6 +381,81 @@ test('the cast shows only after the Cast button, right under the buttons', async
   expect(errors).toEqual([])
 })
 
+// 2.35.1: Back from a page opened over a title's page (an actor's films, a film in a row) left the remote
+// nowhere: every arrow went to the page underneath, which may not take it, and only Back still did anything.
+// Back now gives the remote to the tile that opened the page. Needs TMDB for the cast, as above.
+test('an actor from the cast, Back: the remote is on that actor again and the arrows work', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(2500)
+  const button = page.locator('[data-layer="detail"] [aria-label="Cast"]')
+  test.skip((await button.count()) === 0, 'TMDB is off: no Cast button')
+  for (let i = 0; i < 6 && (await focused(page).getAttribute('aria-label')) !== 'Cast'; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  await page.keyboard.press('Enter')
+  const row = page.locator('[data-row="cast"]')
+  await expect(row).toBeVisible({ timeout: 15_000 })
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  const onActor = row.locator('[data-focused]')
+  await expect(onActor).toHaveCount(1)
+  const actor = await onActor.boundingBox()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="browse"]')).toHaveCount(1)
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(1)
+  await expect(onActor).toHaveCount(1)
+  expect((await onActor.boundingBox())!.x).toBeCloseTo(actor!.x, 0)
+  await page.waitForTimeout(700)
+  await expect(onActor).toHaveCount(1)
+  // The arrows work: Left to the actor before, Up to the buttons.
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => (await onActor.boundingBox())?.x ?? 0).toBeLessThan(actor!.x)
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('[data-layer="detail"] [data-focused]')).toHaveCount(1)
+  await expect(onActor).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+// The same for a title opened from a title's page: Back lands on its tile in the row.
+test('a film from a row on a title page, Back: the remote is on that film again and the arrows work', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(3000)
+  const rows = page.locator('[data-layer="detail"] [data-row="similar"], [data-layer="detail"] [data-row="series"]')
+  test.skip((await rows.count()) === 0, 'no row of other titles on this page')
+  for (let i = 0; i < 8 && (await rows.locator('[data-focused]').count()) === 0; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(400)
+  }
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(300)
+  const key = await focusedKey(page)
+  expect(key).toBeTruthy()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(2)
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(1)
+  await expect.poll(() => focusedKey(page)).toBe(key)
+  await page.waitForTimeout(700)
+  expect(await focusedKey(page)).toBe(key)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => focusedKey(page)).not.toBe(key)
+  expect(errors).toEqual([])
+})
+
 test('rows built again draw their new cards; a row that comes back slid along lands on the tile it was on', async ({ page }) => {
   test.setTimeout(90_000)
   await openMain(page)
@@ -391,4 +488,75 @@ test('rows built again draw their new cards; a row that comes back slid along la
   }
   await page.waitForTimeout(800)
   expect(await focusedKey(page)).toBe(keys[2])
+})
+
+test('Live TV from the bar: Down lands on the first tile, and so does the wheel', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-HOME')
+  for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'tab-LIVE'; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(150)
+  }
+  expect(await focusedTestId(page)).toBe('tab-LIVE')
+  await page.keyboard.press('Enter')
+  const live = page.locator('[data-testid="live-home"]')
+  await expect(live.locator('[data-row]').first()).toBeVisible({ timeout: 60_000 })
+  await page.waitForTimeout(1000)
+  const inLive = () => focused(page).evaluate((el) => el.closest('[data-testid="live-home"]') !== null)
+  const row = () => focused(page).evaluate((el) => el.closest('[data-row]')?.getAttribute('data-row') ?? null)
+  if (await inLive()) await page.keyboard.press('ArrowUp')
+  await expect.poll(() => focusedTestId(page)).toBe('tab-LIVE')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(inLive).toBe(true)
+  const first = await row()
+  expect(first).toBe(await live.locator('[data-row]').first().getAttribute('data-row'))
+
+  await page.mouse.move(900, 800)
+  await page.mouse.move(960, 840, { steps: 5 })
+  await page.waitForTimeout(300)
+  const before = await row()
+  await page.mouse.wheel(0, 120)
+  await expect.poll(row).not.toBe(before)
+  expect(await inLive()).toBe(true)
+  // The match scoreboard is asked from the browser too, which a desktop browser blocks (CORS).
+  expect(errors.filter((e) => e.indexOf('CORS policy') < 0)).toEqual([])
+})
+
+test('Remove from Continue watching: the title is gone at once, and still gone after a restart', async ({ page }) => {
+  test.setTimeout(90_000)
+  // A film half watched (Home.bench.tsx), then the app itself.
+  await page.goto('/#bench/home-series')
+  const tiles = page.locator('[data-row="continue"] [data-key]')
+  await expect(tiles.first()).toBeVisible({ timeout: 30_000 })
+  await page.goto('about:blank')
+  await openMain(page)
+  await expect(tiles.first()).toBeVisible({ timeout: 30_000 })
+  const count = await tiles.count()
+  const key = await tiles.first().getAttribute('data-key')
+  for (let i = 0; i < 6 && (await focusedKey(page)) !== key; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(250)
+  }
+  expect(await focusedKey(page)).toBe(key)
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(900)
+  await page.keyboard.up('Enter')
+  await expect(page.getByTestId('card-menu-0')).toHaveAttribute('data-focused', '')
+  for (let i = 0; i < 12 && !/Remove from Continue watching/.test(await focused(page).innerText()); i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(120)
+  }
+  await expect(focused(page)).toContainText('Remove from Continue watching')
+  await page.keyboard.press('Enter')
+  await expect(tiles).toHaveCount(count - 1, { timeout: 3000 })
+  await expect(focused(page)).toHaveCount(1)
+
+  // What was done is written down 3 s later (Store.ts), or when the app is left, which a page torn away is not.
+  await page.waitForTimeout(4000)
+  await page.goto('about:blank')
+  await openMain(page)
+  await page.waitForTimeout(2000)
+  await expect(tiles).toHaveCount(count - 1)
 })

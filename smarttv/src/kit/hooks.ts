@@ -9,6 +9,7 @@
  *   DisposableEffect(key) { …; onDispose { … } }  → useEffect(() => { …; return () => { … } }, [key])
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type DependencyList } from 'react'
+import { afterStep, dropStep } from './afterStep'
 import type { StateFlow } from './flow'
 import { Cancelled, Scope, reportError } from './scope'
 
@@ -16,6 +17,40 @@ import { Cancelled, Scope, reportError } from './scope'
 export function useFlow<T>(flow: StateFlow<T>): T {
   const subscribe = useCallback((fn: () => void) => flow.subscribe(fn), [flow])
   return useSyncExternalStore(subscribe, () => flow.value)
+}
+
+/**
+ * [useFlow] for what follows the remote: the component draws again right after the step is on screen, not
+ * before it (see afterStep.ts).
+ */
+export function useFlowAfterStep<T>(flow: StateFlow<T>): T {
+  // What was last let through: a drawing for another reason meanwhile does not bring the new value in early.
+  const shown = useRef<{ flow: StateFlow<T>; value: T } | null>(null)
+  if (!shown.current || shown.current.flow !== flow) shown.current = { flow, value: flow.value }
+  const subscribe = useCallback(
+    (fn: () => void) => {
+      const owner = {}
+      const show = () => {
+        shown.current = { flow, value: flow.value }
+        fn()
+      }
+      // Changed between the drawing and now.
+      if (!shown.current || !Object.is(shown.current.value, flow.value)) afterStep(owner, show)
+      const stop = flow.subscribe(() => afterStep(owner, show))
+      return () => {
+        stop()
+        dropStep(owner)
+      }
+    },
+    [flow],
+  )
+  return useSyncExternalStore(subscribe, () => shown.current!.value)
+}
+
+/** One entry of a flow of a map: draws again only when that entry changes, not for every other one. */
+export function useFlowEntry<K, V>(flow: StateFlow<ReadonlyMap<K, V>>, key: K): V | undefined {
+  const subscribe = useCallback((fn: () => void) => flow.subscribe(fn), [flow])
+  return useSyncExternalStore(subscribe, () => flow.value.get(key))
 }
 
 /**

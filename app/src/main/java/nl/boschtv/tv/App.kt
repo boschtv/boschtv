@@ -5,6 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,10 +32,16 @@ import nl.boschtv.tv.system.WatchNext
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
+/**
+ * For work behind the screens (sport, the player, saving): a mistake there is written to the log and that one job
+ * stops. Without this a single odd answer from a server would end the whole app.
+ */
+val keepRunning = CoroutineExceptionHandler { _, e -> android.util.Log.e("BoschTV", "background work", e) }
+
 /** Manual dependency container: one of everything, reachable through the Application. */
 class AppContainer(private val app: Application) {
     val context: android.content.Context get() = app
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + keepRunning)
     val prefs = Prefs(app)
     /** The catalog: replaceable. */
     // Which subscription is in use decides which catalog is opened: one small read before anything is shown.
@@ -50,11 +57,14 @@ class AppContainer(private val app: Application) {
         .retryOnConnectionFailure(true)
         .build()
     val client = XtreamClient(http)
-    val catalog = Catalog(db, client, prefs)
+    val catalog = Catalog(db, client, prefs, nl.boschtv.tv.data.FileInfos(app, subscription))
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
-    val recommender = Recommender(catalog, library, trends, scope)
+    val calendar = nl.boschtv.tv.data.EpisodeCalendar(library, catalog, trends, profiles, scope)
+    val recommender = Recommender(catalog, library, trends, calendar, scope) {
+        nl.boschtv.tv.data.SeriesList.parse(context.assets.open("filmseries.txt").bufferedReader().use { it.readText() })
+    }
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
@@ -64,8 +74,9 @@ class AppContainer(private val app: Application) {
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
     val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
-    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), db, live, prefs)
-    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope).apply {
+    val follows = nl.boschtv.tv.data.sport.Follows(prefs, profiles, scope)
+    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), db, live, prefs) { follows.mine.value }
+    val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope, follows.mine).apply {
         airingName = { family, start ->
             db.channels().airings(start, start + 1, 0L, 0L, 4000).firstOrNull { it.family == family && it.start == start }
                 ?.let { "${it.title} · ${it.channelName} · ${nl.boschtv.tv.player.dayTime(start)}" }
@@ -105,6 +116,8 @@ class AppContainer(private val app: Application) {
     suspend fun logout() {
         val next = prefs.logout()
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { db.clearAllTables() } }
+        catalog.files.clear()
+        homeRows.clear(); homeCache.forget(subscription)
         catalog.invalidate(); live.invalidate()
         sync.version.value++
         runCatching { watchNext.publish() }
@@ -116,7 +129,8 @@ class AppContainer(private val app: Application) {
     suspend fun forget(id: Int) {
         if (id == subscription) return
         prefs.removeSubscription(id)
-        kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)) } }
+        homeCache.forget(id)
+        kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)); app.deleteSharedPreferences(nl.boschtv.tv.data.FileInfos.nameFor(id)) } }
     }
 
     /** Goes on with subscription [id]: the app starts again on that subscription's catalog. */
@@ -177,6 +191,25 @@ class AppContainer(private val app: Application) {
      * mostly a download, and starting it over would only cost more. Descriptions, pictures and details do
      * not wait for it. The background job ([SyncWorker]) follows the same rule.
      */
+    private var contentJob: kotlinx.coroutines.Job? = null
+
+    /** Other languages or countries were chosen: one catalog update once the viewer is done choosing, not one per press. */
+    fun contentChanged() {
+        // Closed before the update has begun: the next start does it.
+        scope.launch { prefs.markSyncStarted() }
+        contentJob?.cancel()
+        contentJob = scope.launch {
+            delay(4000)
+            val src = prefs.source()
+            if (!src.isConfigured) return@launch
+            // On its own from here: one more change must not cut the update short.
+            scope.launch {
+                if (sync.sync(src, shown = true, queue = true).isSuccess) runCatching { library.refreshNextUp() }
+                refreshExtras(true)
+            }
+        }
+    }
+
     fun refreshIfStale(force: Boolean = false) = scope.launch {
         launch { runCatching { updater.check() } }   // independent of the catalog: never waits behind it
         launch { runCatching { trends.loadLogos() } }
@@ -208,6 +241,7 @@ class AppContainer(private val app: Application) {
         if (runCatching { trends.refresh(force) }.getOrDefault(false)) sync.version.value++
         launch { runCatching { refreshGuide() } }   // a large download: nothing else waits for it
         launch { runCatching { enricher.run(maxItems = 200) } }
+        launch { runCatching { calendar.refresh() } }
         // TMDB lookups: the first batch holds what the home rows show, so the screens rebuild after it.
         launch {
             var batches = 0
@@ -242,6 +276,8 @@ class App : Application(), ImageLoaderFactory {
         // The database of versions before 2.0: gone on nearly every TV, so not something to wait for at start.
         container.scope.launch(Dispatchers.IO) { runCatching { deleteDatabase("boschtv.db") } }
         SyncWorker.schedule(this)
+        container.scope.launch { container.prefs.hideScores.collect { nl.boschtv.tv.data.sport.Scores.hide.value = it } }
+        container.follows.start()
         container.alerts.start()
         container.reminders.start()
         container.notices.start()
@@ -253,6 +289,9 @@ class App : Application(), ImageLoaderFactory {
                 container.notices.add(title, line, a.channel?.family?.takeIf { a.sure }, a.event.id.takeIf { m != null && a.sure }, m?.takeIf { a.sure }?.let(nl.boschtv.tv.data.sport.MatchAlerts::momentKey))
             }
         }
+        // An update that never finished can keep the app "installing" on the TV's home screen. A new version starts
+        // here right after it went in, so one stuck beside it is gone at once too.
+        container.scope.launch { container.updater.closeLeftovers() }
         nl.boschtv.tv.system.UpdateWorker.schedule(this)
         // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

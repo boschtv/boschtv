@@ -40,3 +40,12 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* A match, a race, a tournament: read, so not wider than reads well. */
+.sport {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 12px 12px;
+  box-sizing: border-box;
+}

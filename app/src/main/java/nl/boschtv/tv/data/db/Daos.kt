@@ -54,9 +54,9 @@ interface CatalogDao {
     @Query("SELECT COUNT(*) FROM titles") suspend fun titleCount(): Int
     @Query("UPDATE titles SET lPlot = :plot, lPlotLocale = :locale WHERE `key` = :key")
     suspend fun setLocalPlot(key: String, plot: String?, locale: String)
-    /** Share of stored titles of [kind] without a poster, in percent; null when there are none yet. */
-    @Query("SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE SUM(CASE WHEN poster IS NULL OR poster = '' THEN 1 ELSE 0 END) * 100 / COUNT(*) END FROM titles WHERE kind = :kind")
-    suspend fun missingPosterPercent(kind: Int): Int?
+    /** The stored titles of [kind] the provider gave no poster for. */
+    @Query("SELECT `key` FROM titles WHERE kind = :kind AND (poster IS NULL OR poster = '')")
+    suspend fun withoutPoster(kind: Int): List<String>
 
     /**
      * Titles with a TMDB id not looked up at TMDB yet: first those with no poster at all (they show as a
@@ -120,10 +120,16 @@ interface CatalogDao {
     @Query("SELECT * FROM episodes WHERE id = :id") suspend fun episode(id: String): EpisodeEntity?
 }
 
+/**
+ * No programme lasts longer than two days. Said in every question about a stretch of time: the guide is kept in
+ * order of start, and without it all of the days that are over (for catch-up) are gone through to find what is on now.
+ */
+private const val LONGEST_PROGRAMME = 172_800_000L
+
 @Dao
 interface ChannelDao {
     /** What each channel shows from [from] to [to], as GuideGenre bits per programme: what kind of channel it is. */
-    @Query("SELECT channelId, genres FROM programmes WHERE stop > :from AND start < :to")
+    @Query("SELECT channelId, genres FROM programmes WHERE stop > :from AND start < :to AND start > :from - $LONGEST_PROGRAMME")
     suspend fun genresBetween(from: Long, to: Long): List<ChannelGenres>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertChannels(items: List<ChannelEntity>)
@@ -178,13 +184,13 @@ interface ChannelDao {
      * per channel however many copies it has. Soonest first, then in channel order.
      */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :from AND p.start < :to AND (:genres = 0 OR (p.genres & :genres) != 0) AND (p.genres & :without) = 0 " +
+        "WHERE p.stop > :from AND p.start < :to AND p.start > :from - $LONGEST_PROGRAMME AND (:genres = 0 OR (p.genres & :genres) != 0) AND (p.genres & :without) = 0 " +
         "GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
     suspend fun airings(from: Long, to: Long, genres: Long, without: Long, limit: Int): List<Airing>
 
     /** What is on now on every channel, once per channel. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.start <= :now AND p.stop > :now GROUP BY $FAMILY ORDER BY MIN(c.sort)")
+        "WHERE p.start <= :now AND p.stop > :now AND p.start > :now - $LONGEST_PROGRAMME GROUP BY $FAMILY ORDER BY MIN(c.sort)")
     suspend fun onNow(now: Long): List<Airing>
 
     /**
@@ -192,7 +198,7 @@ interface ChannelDao {
      * channel's name, from [from] to [to], soonest first ([latest]: latest first). Once per channel and time.
      */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :from AND p.start < :to AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%' " +
+        "WHERE p.stop > :from AND p.start < :to AND p.start > :from - $LONGEST_PROGRAMME AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%' " +
         "OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%') " +
         "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit")
     suspend fun searchAirings(q: String, from: Long, to: Long, exclude: Long, latest: Boolean, limit: Int): List<Airing>
@@ -204,12 +210,12 @@ interface ChannelDao {
 
     /** The airings of these titles from [from] to [to]: the next episode of shows you watch. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :from AND p.start < :to AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
+        "WHERE p.stop > :from AND p.start < :to AND p.start > :from - $LONGEST_PROGRAMME AND p.title IN (:titles) GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
     suspend fun airingsOfAll(titles: List<String>, from: Long, to: Long, limit: Int): List<Airing>
 
     /** Sport on from [from] to [to], with the channel's group: what live matches are looked for in. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
-        "WHERE p.stop > :from AND p.start < :to AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort)")
+        "WHERE p.stop > :from AND p.start < :to AND p.start > :from - $LONGEST_PROGRAMME AND (p.genres & :sport) != 0 GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort)")
     suspend fun sportBetween(from: Long, to: Long, sport: Long): List<Airing>
 
     /** The latest a channel's guide reaches. */

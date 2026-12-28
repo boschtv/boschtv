@@ -60,6 +60,8 @@ import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.HomeRow
+import nl.boschtv.tv.data.resumeMs
+import nl.boschtv.tv.data.rewatching
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.ProgressEntity
@@ -68,8 +70,12 @@ import nl.boschtv.tv.data.toCard
 import nl.boschtv.tv.data.backdrop
 import nl.boschtv.tv.player.Playback
 
+/**
+ * [focus] lands on the play button. [back] is put on the tile that opened a page over this one (an actor, a
+ * film in a row), so Back from that page lands on it again.
+ */
 @Composable
-fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
+fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusRequester, atEpisode: Boolean = false) {
     val c = rememberContainer()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -92,16 +98,26 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     var showCast by remember(key) { mutableStateOf(false) }
     val rowsState = androidx.compose.foundation.lazy.rememberLazyListState()
     var season by remember(key) { mutableIntStateOf(-1) }
+    /** Every episode seen: the last one. The page opens there, and Play offers to start over. */
+    var allSeen by remember(key) { mutableStateOf<nl.boschtv.tv.data.db.EpisodeEntity?>(null) }
+    /** The episode and season the row of episodes was last put on, so that scrolling back to the row leaves it where it was. */
+    var rowPut by remember(key) { mutableStateOf<Pair<String?, Int>?>(null) }
     /** A season chosen with the remote stays; until then the page follows the episode list as it comes in. */
     var seasonPicked by remember(key) { mutableStateOf(false) }
     /** All seasons as a list, for a series with many of them. */
     var seasonList by remember(key) { mutableStateOf(false) }
+    /** The episode OK was held on: what can be done with it, on the right. */
+    var held by remember(key) { mutableStateOf<EpisodeEntity?>(null) }
+    var heldMenu by remember(key) { mutableStateOf(false) }
+    val heldTile = remember { FocusRequester() }
     val seasonTab = remember { FocusRequester() }
     // The year each season was first shown, where the provider says.
     val seasonYears = remember(episodes) { episodes.filter { it.airedYear > 0 }.groupBy { it.season }.mapValues { (_, l) -> l.minOf { it.airedYear } } }
     /** Episodes added lately (a new season): marked NEW, and the page opens on their season. */
     val fresh = remember(episodes) { nl.boschtv.tv.data.newEpisodes(episodes) }
-    val playFocus = remember { FocusRequester() }
+    val playFocus = focus
+    /** What opened the page that is over this one now: "cast/<person>", "series" or "similar". */
+    var opened by remember(key) { mutableStateOf<String?>(null) }
     /** The episode being watched, for landing on it when coming back from the player. */
     val episodeFocus = remember { FocusRequester() }
     var inRows by remember(key) { mutableStateOf(false) }
@@ -123,6 +139,8 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
         if (c.trends.lookUpOne(key)) title = c.catalog.title(key) ?: title
         episodes = c.catalog.episodes(key)
         loading = false
+        // What each of a film's versions is, so the player's list has their names at once. Not next to a stream.
+        title?.takeIf { it.kind == KIND_MOVIE }?.let { t -> launch { c.catalog.askFiles(t, go = { !nl.boschtv.tv.data.Watching.active }) } }
         series = runCatching { c.recommender.filmSeries(key) }.getOrNull()
         title?.let { similar = c.recommender.similar(it.toCard()) }
         trailer = runCatching { c.trends.trailer(key) }.getOrNull()
@@ -130,11 +148,13 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     LaunchedEffect(key, libraryVersion, episodes.size) {
         progress = c.library.progressOf(key).associateBy { it.contentId }
         resume = c.library.resumePoint(key)
+        allSeen = c.library.seenAllOf(key)
         if (!seasonPicked || episodes.none { it.season == season }) {
             // Not watched here yet but a new season is in: open on that, not on season 1. Watching it
-            // already: the season of the episode you are at (that is the new one once you are caught up).
+            // already: the season of the episode you are at (that is the new one once you are caught up); all of it
+            // seen: the last season, not back to the first.
             val newSeason = episodes.filter { it.id in fresh && progress[nl.boschtv.tv.data.db.ContentIds.of(it)] == null }.minOfOrNull { it.season }
-            season = (if (progress.isEmpty()) newSeason else null) ?: resume?.first?.season ?: newSeason ?: episodes.firstOrNull()?.season ?: -1
+            season = (if (progress.isEmpty()) newSeason else null) ?: (allSeen ?: resume?.first)?.season ?: newSeason ?: episodes.firstOrNull()?.season ?: -1
         }
     }
 
@@ -142,6 +162,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
     // (and it is a series), otherwise on the play button.
     val landOnEpisode = atEpisode && episodes.isNotEmpty()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        held = null   // back from the player: the row may go to the episode you are at now
         if (!landOnEpisode || !runCatching { episodeFocus.requestFocus() }.getOrDefault(false)) runCatching { playFocus.requestFocus() }
     }
     val t = title
@@ -199,7 +220,7 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         .focusGroup(),   // so the row knows when focus is anywhere inside it, not only on its first button
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (t.kind == KIND_MOVIE) {
-                            val p = progress["m:${t.key}"]?.takeIf { !it.finished && it.positionMs > 0 }
+                            val p = progress["m:${t.key}"]?.takeIf { it.resumeMs > 0 }
                             val left = p?.let { (it.durationMs - it.positionMs) / 60_000 }
                             MainButton(if (p != null) stringResource(R.string.continue_left, duration(left!! * 60)) else stringResource(R.string.play), { Playback.title(ctx, t.key) },
                                 Modifier.focusRequester(playFocus), icon = Sym.PlayArrow)
@@ -212,12 +233,13 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                             val label = when {
                                 // Nothing came back: the provider did not answer. Offer another try rather than claim there is nothing.
                                 r == null -> if (loading || episodes.isNotEmpty()) stringResource(R.string.loading) else stringResource(R.string.play)
+                                allSeen != null -> stringResource(R.string.from_start)
                                 r.second > 0 -> stringResource(R.string.continue_ep, r.first.season, r.first.number)
                                 progress.isNotEmpty() -> stringResource(R.string.next_ep, r.first.season, r.first.number)
                                 else -> stringResource(R.string.play_ep, r.first.season, r.first.number)
                             }
                             MainButton(label, { if (r != null) Playback.title(ctx, t.key, episodeId = r.first.id) else if (!loading) attempt++ }, Modifier.focusRequester(playFocus),
-                                icon = Sym.PlayArrow)
+                                icon = if (allSeen != null) Sym.Replay else Sym.PlayArrow)
                             // A sharper listing in the same language ("4K"): a choice for the whole series, on or off,
                             // remembered. With it on, Play, every episode below and the next episodes all play from there.
                             // Without a choice, the sharpest this TV shows is on by itself; turning it off sticks.
@@ -276,8 +298,9 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                             items(people.size, key = { people[it].id }) { i ->
                                 val p = people[i]
                                 Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Tile({ nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
-                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, people.size), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
+                                    Tile({ opened = "cast/${p.id}"; nav.openBrowse(BrowseArgs(p.name, nl.boschtv.tv.data.TitleQuery(), person = p.id)) },
+                                        Modifier.size(76.dp).focusRing(true, 38.dp).railEdge(i, people.size)
+                                            .then(if (opened == "cast/${p.id}") Modifier.focusRequester(back) else Modifier), shape = androidx.compose.foundation.shape.RoundedCornerShape(50), scale = 1f, ring = false) {
                                         AsyncImage(p.photo, p.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                                     }
                                     Text(p.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
@@ -335,29 +358,37 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                 }
                 item("episodes") {
                     val shown = episodes.filter { it.season == season }
-                    val current = resume?.first?.id
-                    // Opened from "Continue watching": the row starts at the episode being watched.
+                    val current = (allSeen ?: resume?.first)?.id
+                    // However the page was opened, the row starts at the episode you are at, not at the first one.
                     val rowState = androidx.compose.foundation.lazy.rememberLazyListState(
-                        if (atEpisode) shown.indexOfFirst { it.id == current }.coerceAtLeast(0) else 0)
-                    LaunchedEffect(current, season) {
-                        val i = shown.indexOfFirst { it.id == current }
-                        if (atEpisode && i >= 0) rowState.scrollToItem(i)
-                    }
+                        shown.indexOfFirst { it.id == current }.coerceAtLeast(0))
                     // The same fixed ring as the rows on the home screen: the episodes slide under it.
                     RingRow(shown.size, loops = false, tileW = WIDE_W, tileH = WIDE_H, top = 12.dp) { ring ->
+                    LaunchedEffect(current, season) {
+                        val put = current to season
+                        if (rowPut == put) return@LaunchedEffect
+                        // An episode ticked off in its menu: the row does not slide away under the remote.
+                        val ticked = held != null && rowPut?.second == season
+                        rowPut = put
+                        if (ring.focused || ticked) return@LaunchedEffect
+                        val i = shown.indexOfFirst { it.id == current }.coerceAtLeast(0)
+                        ring.pos = i   // coming down from the buttons lands on it too
+                        rowState.scrollToItem(i)
+                    }
                     WithPivot(EDGE) {
                         LazyRow(state = rowState, contentPadding = PaddingValues(start = EDGE, end = EDGE, top = 12.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(shown.size, key = { shown[it].id }) { index ->
                                 val e = shown[index]
                                 val p = progress[nl.boschtv.tv.data.db.ContentIds.of(e)]
-                                val frac = p?.let { if (it.finished) 1f else if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f }
+                                val frac = p?.let { if (it.finished && !it.rewatching) 1f else if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f }
                                 val card = Card(e.id, 1, "${e.number}. ${e.name}", null, null, e.image ?: backdrop, 0.0, 0, 0, 0, 0, 0, e.plot,
                                     progress = frac, label = listOfNotNull(duration(e.durationSecs).ifBlank { null }, if (p?.finished == true) stringResource(R.string.watched) else null).joinToString(" · ").ifBlank { null },
                                     wideImage = e.image ?: backdrop)
                                 WideCard(card, { Playback.title(ctx, t.key, episodeId = e.id) },
-                                    Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier),
-                                    onFocus = { ring.pos = index }, description = e.plot, framed = true, isNew = e.id in fresh && p == null)
+                                    Modifier.ringEntry(ring, index).railEdge(index, shown.size).then(if (e.id == current) Modifier.focusRequester(episodeFocus) else Modifier)
+                                        .then(if (e.id == held?.id) Modifier.focusRequester(heldTile) else Modifier),
+                                    onFocus = { ring.pos = index }, onLongClick = { held = e; heldMenu = true }, description = e.plot, framed = true, isNew = e.id in fresh && p == null, seen = p?.finished == true)
                             }
                         }
                     }
@@ -371,17 +402,24 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
             series?.let { (name, films) ->
                 item("series") {
                     Box(Modifier.padding(top = 6.dp)) {
-                        CardRow(HomeRow("series", name, films), onFocus = {}, onClick = { nav.openTitle(it.key) })
+                        CardRow(HomeRow("series", name, films), onFocus = {}, onClick = { opened = "series"; nav.openTitle(it.key) },
+                            restore = if (opened == "series") back else null)
                     }
                 }
             }
             if (similar.size >= 5) item("similar") {
                 Box(Modifier.padding(top = 6.dp)) {
-                    CardRow(HomeRow("similar", stringResource(R.string.more_like_this), similar), onFocus = {}, onClick = { nav.openTitle(it.key) })
+                    CardRow(HomeRow("similar", stringResource(R.string.more_like_this), similar), onFocus = {}, onClick = { opened = "similar"; nav.openTitle(it.key) },
+                        restore = if (opened == "similar") back else null)
                 }
             }
             } } }
         }
+        }
+        held?.takeIf { heldMenu }?.let { e ->
+            EpisodeMenu(e, progress[nl.boschtv.tv.data.db.ContentIds.of(e)]?.finished == true, { Playback.title(ctx, t.key, episodeId = e.id) },
+                // The panel lets the remote out only once it is gone: then the tile gets it back.
+                onDone = { heldMenu = false; scope.launch { delay(60); runCatching { heldTile.requestFocus() } } })
         }
         if (seasonList) {
             val seasons = episodes.map { it.season }.distinct().sorted()
@@ -399,6 +437,24 @@ fun DetailScreen(key: String, nav: Nav, atEpisode: Boolean = false) {
                         detail = listOfNotNull(seasonYears[s]?.toString(), androidx.compose.ui.res.pluralStringResource(R.plurals.n_episodes, n, n)).joinToString(" · "))
                 }
             }
+        }
+    }
+}
+
+/** Holding OK on an episode: play it, or set its checkmark by hand. The tile gets the remote back. */
+@Composable
+private fun EpisodeMenu(e: EpisodeEntity, watched: Boolean, onPlay: () -> Unit, onDone: () -> Unit) {
+    val c = rememberContainer()
+    val first = remember { FocusRequester() }
+    SidePanel("${e.number}. ${e.name}", onDone, subtitle = stringResource(R.string.season_n, e.season), first = first, icon = Sym.List) {
+        item("play") {
+            ChoiceRow(stringResource(R.string.play), false, { onDone(); onPlay() }, Modifier.focusRequester(first), icon = Sym.PlayArrow.vector(false), opens = true)
+        }
+        item("watched") {
+            ChoiceRow(stringResource(if (watched) R.string.mark_not_watched else R.string.mark_watched), false, {
+                c.scope.launch { if (watched) c.library.markNotWatched(e) else c.library.markWatched(e) }
+                onDone()
+            }, icon = (if (watched) Sym.Replay else Sym.Check).vector(false))
         }
     }
 }

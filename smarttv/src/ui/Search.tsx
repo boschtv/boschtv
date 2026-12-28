@@ -14,7 +14,7 @@ import { MutableStateFlow } from '../kit/flow'
 import { chunked } from '../kit/collections'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
 import { useFocusRequester } from '../kit/focus/react'
-import { useConst, useFlow, useLaunched } from '../kit/hooks'
+import { useConst, useFlowAfterStep, useLaunched } from '../kit/hooks'
 import { adaptiveCells } from '../kit/lazy/LazyVerticalGrid'
 import { LazyColumn, type LazyItems } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
@@ -44,7 +44,7 @@ const TINT_HOST: CSSProperties = { position: 'absolute', left: 0, top: 0, width:
 function FlowTint(p: { art: MutableStateFlow<string | null> }): JSX.Element {
   return (
     <div style={TINT_HOST}>
-      <PageTint art={useFlow(p.art)} />
+      <PageTint art={useFlowAfterStep(p.art)} />
     </div>
   )
 }

@@ -90,6 +90,31 @@ body {
 .phone-player-small {
   bottom: auto;
   height: calc(var(--phone-top) + var(--phone-small));
+  background: var(--ink-bg);
+  animation: phone-player-in 320ms ease-out;
+}
+
+@keyframes phone-player-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The picture runs into the page, as the big picture at the top of the TV's pages does: it fades into the
+   page's colour at the bottom, and a little under the phone's own top edge. Under the controls, over the film. */
+.phone-player-small .phone-player-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, var(--ink-bg) 0, rgba(10, 10, 36, 0.62) 6%, rgba(10, 10, 36, 0.22) 13%, rgba(10, 10, 36, 0) 26%),
+    linear-gradient(to bottom, var(--ink-bg) 0, rgba(10, 10, 36, 0.4) 7%, rgba(10, 10, 36, 0) 18%);
+}
+
+/* The phone shows its own (Player.tsx), at a size for a phone. */
+.phone-player [data-testid='spinner'] {
+  visibility: hidden;
 }
 
 .phone-player-small .phone-player-box {
@@ -118,8 +143,15 @@ body {
   visibility: hidden;
 }
 
+/* Subtitles larger than on a TV, which fills more of what the viewer sees (Player.swift has the same sizes). */
+[data-testid='subtitles'] {
+  zoom: 1.36;
+}
+
 .phone-player-small [data-testid='subtitles'] {
-  zoom: 1.45;
+  zoom: 1.68;
+  /* Clear of where the picture fades out. */
+  transform: translateY(-9%);
 }
 
 /* What the phone shows besides the players; with a small player open, it starts under it. */
@@ -146,4 +178,14 @@ button {
 
 input {
   font: inherit;
+}
+
+/* In the app, VLC draws under the page (player/engine/NativeEngine.ts): all there is around and behind the film
+   is see-through, over the app's own colour. Full screen, the phone's screens would show through too. */
+[data-see-through] {
+  background: none !important;
+}
+
+[data-see-through] .phone-screens:not(.under-player) {
+  visibility: hidden;
 }

@@ -57,6 +57,7 @@
 | --- | --- | --- |
 | Pages open on top of the tab as a stack: title page, browse/"See all" grid, programme page; several can stack | MainActivity.kt: Layer, layers | same |
 | A new page fades in over 260 ms; Back fades it out over 180 ms and then removes it | MainActivity.kt: LAYER_FADE_IN / LAYER_FADE_OUT | same |
+| Back from a page opened over another page (an actor from the cast, a title from a row on a title page, a title from a grid page) puts the remote on the tile that opened it, right away while the page fades out; without that tile, on the play button (title page) or the grid (grid page) | MainActivity.kt: Main (topAt, back, under) | same |
 | Only the top page can take focus; everything below is gated | MainActivity.kt: gate(top) | same |
 | A title page paints its own background (the colour of its picture); a browse grid page gets the normal dark background | MainActivity.kt: Main (layer is Browse) | same |
 | Opening a title from "Continue watching" opens its title page underneath and starts playing straight away; Back from the player lands on the title page at the episode being watched | MainActivity.kt: nav.resumeTitle, Layer.Detail(atEpisode) | same |
@@ -114,6 +115,8 @@
 | Home, Movies and Series are one screen with a kind filter (all / movies / series), optional service scope and kids mode | Home.kt: HomeScreen | same |
 | Rows are shown in the lower 48.5% of the screen over the hero; when the bar is hidden (deep) the rows take 58.5% (animated 250 ms) | Home.kt: HomeScreen (share) | same |
 | A page seen earlier comes up at once with its stored rows and is then replaced by fresh rows when built; no logo screen | Home.kt: HomeScreen (homeRows, homeCache) | storage |
+| A page never seen shows its first row as soon as it is ready, the others join below; until then two rows of quiet grey tiles (after 200 ms) | Recommender.home (early), WaitingRows | same |
+| Films, Series and every streaming service are made in the background once the page in front has its rows, one at a time, not while something plays; kept 20 hours | WarmPages | waits for the remote too |
 | The first-ever load of the session shows a splash: the logo springs in (scale 0.6 to 1) and "boschtv" fades and slides in from the left | Home.kt: Splash | same |
 | An empty result shows "Nothing here yet" text (nothing_yet) | Home.kt: HomeScreen | same |
 | Rows are rebuilt when the catalog or the library (history, My List, thumbs) changes | Home.kt: HomeScreen (catalogVersion, libraryVersion) | same |
@@ -132,7 +135,7 @@
 | --- | --- | --- |
 | Row order on Home (rows below are left out when they have too few titles, "min" in brackets): Continue watching (any; not for Kids) | Recommender.kt: home | same |
 | then Top 10 movies this week and Top 10 series this week (need 5; only the matching one on Movies/Series; only titles the provider has; kids vs not separated; "on <service>" in a service scope) | Recommender.kt: home (top10-*) | same |
-| then "Recommended for you" (needs 6), then the first "Because you watched/liked X" row (needs 6) | Recommender.kt: home, recommended | same |
+| then "Recommended for you" (needs 6), then the first "Because you watched/liked X" row (needs 6), then Film series (one row, high on Home and Movies) | Recommender.kt: home, recommended | same |
 | then My List (not in a service scope or Kids), then "New and popular on <service>" (service scope only, needs 6) | Recommender.kt: home | same |
 | then "Recently added movies" / "New movies on X" (not on the Series tab) and "New series" (not on the Movies tab; only this or last year) | Recommender.kt: home | same |
 | then seasonal rows inside their dates: Sinterklaas (8 Nov to 5 Dec, Kids only), Christmas (15 Nov to 31 Dec), New Year's Eve (27 to 31 Dec), New Year (1 to 7 Jan), Valentine (7 to 15 Feb), 4 and 5 May (27 Apr to 5 May), summer movies (1 Jul to 31 Aug), Halloween (15 Oct to 1 Nov) | Recommender.kt: seasons | same |
@@ -181,7 +184,7 @@
 | Wide tile (Continue watching): 236 x 133 dp picture, title underneath (one line), then "New · <label>" line in muted text (the "New" word in light blue semi-bold), episode description up to 3 lines when given | Components.kt: WideCard, WIDE_W/H | same |
 | Wide tile picture is the wide image, else backdrop, else poster (w500) | Components.kt: WideCard | same |
 | Progress bar on a wide tile: 4 dp round bar floating 10 dp from the sides and 9 dp from the bottom on a black gradient (44 dp, up to 70% black); track 35% white, fill near-white, minimum shown 3%; no bar when not started | Components.kt: WideCard (progress) | same |
-| A finished tile (progress 100%): the picture is dimmed (35% black) and a solid blue circle with a white tick (28 dp) sits top-right, with a dark rim | Components.kt: WideCard | same |
+| A finished tile (progress 100%): the picture is dimmed (35% black) and a solid blue circle with a white tick (28 dp) sits top-right, with a dark rim. A seen episode that is being watched again keeps the tick, next to its bar and without the dimming | Components.kt: WideCard | same |
 | Top 10 tile: a huge rank numeral (132 sp, 800 weight; 92 sp and tighter for 10) stands behind the left edge of the poster, bright white at the top fading out towards the bottom; the poster covers the numeral's right edge; tile is 118 + 64 dp wide | Components.kt: RankNumeral, RANK_INSET, RANK_W | same |
 | Rank numeral is the position in the list (1 to 10) | Components.kt: CardRow (RankNumeral(i + 1)) | same |
 | In ranked rows the ring goes round the poster only (not the numeral) | Components.kt: RingRow (inset) | same |
@@ -307,7 +310,7 @@
 | Feature | Where | Port |
 | --- | --- | --- |
 | Very first start with no catalog: a catalog-progress screen replaces the app until titles exist | MainActivity.kt: Root (CatalogProgress) | same |
-| Home before the first rows exist in the session: centred logo splash; a page switched to later shows its rows at once or simply appears when ready | Home.kt: Splash | same |
+| Home before the first rows exist in the session: centred logo splash; a page switched to later shows its rows at once, or grey tiles in their places until the first are ready | Home.kt: Splash | same |
 | Home with no titles: "Nothing found yet. Update the catalog in Settings." | Home.kt, strings.xml: nothing_yet | same |
 | A row with too few titles is left out entirely, not shown empty | Recommender.kt: add(min) | same |
 | A tile still waiting for its picture shows a dark tile with the title; a missing wide picture falls back to the poster | Components.kt: Art, KeyArt | same |

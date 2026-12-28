@@ -1,0 +1,18 @@
+{
+  "name": "boschtv-phone",
+  "private": true,
+  "description": "The app shell (Capacitor) of the BoschTV phone app.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node player/fetch-vlckit.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "boschtv-player": "file:player"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "^5.9.3"
+  }
+}

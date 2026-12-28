@@ -11,10 +11,13 @@ import java.io.File
 /**
  * The home rows as they were last shown, per subscription, profile and page, so the app opens on them at
  * once while the fresh ones are worked out (on a slow TV box that takes a moment). Only what a tile shows
- * is kept; a stored file that cannot be read is simply ignored.
+ * is kept; a stored file that cannot be read is simply ignored. Not in the cache folder: Android empties
+ * that when a TV box is short of storage, and then every page had to be worked out again.
  */
 class HomeCache(context: Context) {
-    private val dir = File(context.cacheDir, "home")
+    private val dir = File(context.noBackupFilesDir, "home")
+
+    init { runCatching { File(context.cacheDir, "home").takeIf { it.exists() && !dir.exists() }?.renameTo(dir) } }   // where they were kept before
 
     private fun file(name: String) = File(dir, "$name.json")
 
@@ -38,6 +41,17 @@ class HomeCache(context: Context) {
         }
     }
 
+    /** Whether [name] was kept less than [ageMs] ago. */
+    suspend fun kept(name: String, ageMs: Long, now: Long = System.currentTimeMillis()): Boolean = withContext(Dispatchers.IO) {
+        now - file(name).lastModified() in 0 until ageMs
+    }
+
+    /** Forgets the pages of [subscription]: another provider has other titles. */
+    suspend fun forget(subscription: Int) = withContext(Dispatchers.IO) {
+        dir.listFiles { f -> f.name.startsWith("s$subscription-") }?.forEach { it.delete() }
+        Unit
+    }
+
     private fun json(r: HomeRow) = JSONObject().apply {
         put("id", r.id); put("title", r.title); put("style", r.style.name)
         put("services", JSONArray(r.services.map { it.name }))
@@ -51,6 +65,7 @@ class HomeCache(context: Context) {
         put("lang", c.lang); put("addedTs", c.addedTs); c.plot?.let { put("plot", it) }
         c.progress?.let { put("progress", it.toDouble()) }; c.label?.let { put("label", it) }
         c.wideImage?.let { put("wideImage", it) }; c.logo?.let { put("logo", it) }
+        c.soon?.let { put("soon", JSONObject().put("day", it.day).put("code", it.code).put("name", it.name)) }
     }
 
     private fun row(o: JSONObject): HomeRow {
@@ -68,5 +83,6 @@ class HomeCache(context: Context) {
         plot = o.optString("plot").ifEmpty { null }, progress = if (o.has("progress")) o.getDouble("progress").toFloat() else null,
         label = o.optString("label").ifEmpty { null }, wideImage = o.optString("wideImage").ifEmpty { null },
         logo = if (o.has("logo")) o.getString("logo") else null,
+        soon = o.optJSONObject("soon")?.let { Soon(it.getLong("day"), it.getString("code"), it.getString("name")) },
     )
 }

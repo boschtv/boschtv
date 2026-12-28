@@ -98,6 +98,8 @@ class LiveState {
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** The channel before this one: the "last channel" key goes back to it. */
     var previous by mutableStateOf<LiveChannel?>(null)
+    /** While a camera of a race is on (a driver, the track map): the broadcast it was picked from, one press away. */
+    var broadcast by mutableStateOf<LiveChannel?>(null)
     /** Changes whenever the picture starts again: a host can wait for the first frame. */
     var opened by mutableIntStateOf(0)
 }
@@ -111,7 +113,7 @@ class LiveState {
 class LiveSession(private val c: AppContainer) {
     val state = LiveState()
     private val main = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + nl.boschtv.tv.keepRunning)
     private var made: ExoPlayer? = null
     private var tuneJob: Job? = null
     private var attempt = 0
@@ -194,7 +196,7 @@ class LiveSession(private val c: AppContainer) {
         val group = state.zapGroup.takeIf { state.zapList.isNotEmpty() } ?: lastGroup ?: GROUP_ALL
         val list = channelsOf(group)
         if (list.any { it.family == ch.family }) { state.zapGroup = group; state.zapList = list }
-        else { state.zapGroup = GROUP_ALL; state.zapList = snap.all }
+        else { state.zapGroup = GROUP_ALL; state.zapList = snap.listed }
         if (ch.family == state.current?.family && made?.playbackState != Player.STATE_IDLE && wanted?.let { ch.has(it.main.id) } != false) return
         tune(ch, immediate = true)
     }
@@ -203,19 +205,26 @@ class LiveSession(private val c: AppContainer) {
         val snap = c.live.snapshot()
         return when (group) {
             GROUP_FAVORITES -> snap.all.filter { it.family in state.favorites }
-            GROUP_ALL -> snap.all
-            else -> snap.group(group)?.channels ?: snap.all
+            GROUP_ALL -> snap.listed
+            else -> snap.group(group)?.channels ?: snap.listed
         }
     }
 
-    /** Switches to [ch] ([version]: a chosen copy, else the one to try first). Held up/down waits a beat before opening. */
-    fun tune(ch: LiveChannel, immediate: Boolean = false, version: ChannelVersion? = null) {
+    /**
+     * Switches to [ch] ([version]: a chosen copy, else the one to try first). Held up/down waits a beat before
+     * opening. [broadcast]: [ch] is a camera of what is on that channel; it is not remembered as the last one
+     * watched, as there is no picture on it once the race is over.
+     */
+    fun tune(ch: LiveChannel, immediate: Boolean = false, version: ChannelVersion? = null, broadcast: LiveChannel? = null) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
         state.replay = null; toLive()
+        state.broadcast = broadcast
         state.current = ch; state.problem = null; state.buffering = true; state.started = false; state.hint = null
         if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
         tuneJob?.cancel()
         tuneJob = scope.launch {
+            val main = broadcast ?: c.live.broadcastOf(ch)
+            state.broadcast = main
             if (!immediate) delay(280)
             attempt = 0
             val versions = c.live.versions(ch)
@@ -223,8 +232,10 @@ class LiveSession(private val c: AppContainer) {
             state.version = version ?: versions.firstOrNull { it.copy.id !in tried } ?: versions.firstOrNull()
             state.size = c.live.setting(ch.family)?.aspect?.let { PictureSize.entries.getOrNull(it) } ?: PictureSize.ORIGINAL
             open(ch)
-            c.prefs.saveLastFamily(ch.family, state.zapGroup)
-            state.version?.let { c.prefs.saveLastChannel(it.copy.id, state.zapGroup) }
+            if (main == null) {
+                c.prefs.saveLastFamily(ch.family, state.zapGroup)
+                state.version?.let { c.prefs.saveLastChannel(it.copy.id, state.zapGroup) }
+            }
             state.programmes = schedule(ch, 2)
         }
     }
@@ -300,7 +311,7 @@ class LiveSession(private val c: AppContainer) {
                 attempt = 0
                 state.version = next
                 state.hint = Texts.get(R.string.version_moved, next.label)
-            } else if (attempt > 6) state.problem = Texts.get(R.string.channel_down)
+            } else if (attempt > 6) state.problem = Texts.get(if (state.broadcast != null) R.string.camera_off else R.string.channel_down)
         }
         scope.launch {
             delay(minOf(8000L, 900L * attempt.coerceAtLeast(1)))
@@ -610,9 +621,11 @@ class LiveSession(private val c: AppContainer) {
                         forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
                         hearingImpaired = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0 || nl.boschtv.tv.core.TrackList.hearingImpaired(f.label))
                     val lang = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.getDefault()) }?.replaceFirstChar(Char::uppercase)
-                    val name = lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)
+                    val name = (lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)).let {
+                        if (type == C.TRACK_TYPE_TEXT && info.hearingImpaired && !nl.boschtv.tv.core.TrackList.hearingImpaired(it)) "$it (CC)" else it
+                    }
                     // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
-                    val detail = if (type == C.TRACK_TYPE_AUDIO) audioName(f) else if (info.hearingImpaired) Texts.get(R.string.track_sdh) else null
+                    val detail = if (type == C.TRACK_TYPE_AUDIO) audioName(f) else null
                     Found(info, name, detail, g.isTrackSelected(i)) {
                         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(type, false)

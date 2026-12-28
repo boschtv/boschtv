@@ -15,9 +15,12 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { App, type AppContainer } from '../App'
 import { ContentIds } from '../data/db/UserDatabase'
 import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Entities'
-import { backdrop, type Version } from '../data/Catalog'
+import { pictureSubs, splitByAudio, spokenIn, versionParts, type PictureSubs } from '../data/AudioSplit'
+import { backdrop, dubbedIn, soundOf, type Version } from '../data/Catalog'
 import { DownloadResult, SubtitleWanted, type SavedSubtitles } from '../data/OnlineSubtitles'
 import type { Segments } from '../data/SkipTimes'
+import { FileInfos, KnownFile } from '../data/FileInfos'
+import { resumeMs } from '../data/Library'
 import { Copies, EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
 import { defaultLocale } from '../core/Language'
@@ -31,7 +34,7 @@ import { AnimatedVisibility } from '../kit/anim'
 import { Lines } from '../kit/Lines'
 import { distinct, distinctBy } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
-import { Cancel, focusEngine, type FocusRequester } from '../kit/focus/engine'
+import { Cancel, focusEngine, type FocusProps, type FocusRequester } from '../kit/focus/engine'
 import { playerMouse } from './mouse'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow } from '../kit/hooks'
@@ -41,12 +44,13 @@ import type { Scope } from '../kit/scope'
 import { VerticalScroll } from '../kit/scroll'
 import { DP } from '../kit/stage'
 import { AlertToast, ReminderCard, ReplayCard, alertKey, reminderKey } from '../ui/Alerts'
-import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
+import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Pill, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
 import { TitleOrLogo } from '../ui/HeroArt'
 import { SymIcon } from '../ui/Sym'
-import { t, Texts, versionNames, type StringKey } from '../ui/Texts'
-import { TIME_UNSET, language as trackLanguage, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
+import { t, Texts, versionLabel, versionNames, type StringKey } from '../ui/Texts'
+import { TIME_UNSET, language as trackLanguage, type Cue, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
 import { VideoSurface } from './engine/VideoSurface'
+import { NextGuard, seenToCredits } from './EpisodeRules'
 import { LiveSession } from './LiveSession'
 import { Playback, clock, countAsWatching, keepScreenOnWhilePlaying } from './Playback'
 import { Replays } from './Replays'
@@ -65,6 +69,12 @@ export interface PlayerIntent {
   listing?: number | null
   stream?: number | null
   container?: string | null
+}
+
+/** What OpenSubtitles has in one language: a tab of the panel. [language]: "Persian", as the viewer reads it. */
+export interface OnlineTab {
+  readonly language: string
+  readonly files: TrackOption[]
 }
 
 /** [folded]: not in the viewer's languages, so it sits behind "More languages" until asked for. */
@@ -88,6 +98,27 @@ export class TrackOption {
       changes.select ?? this.select,
     )
   }
+}
+
+/** A switch to another version for the subtitles in its picture, or for a picture without ([PlayerActivity.leavePicture]). */
+interface PictureMove {
+  /** [PlayerActivity.fileGen] when it was asked for: the file after that one is the version. */
+  gen: number
+  to: number
+  /** What to try after [to], and the version it began in. */
+  readonly rest: number[]
+  readonly from: number
+  /** Going to a version that is known: nothing to check. */
+  back: boolean
+  /** Its sound is not named yet: looked at once more. */
+  waiting?: boolean
+  /** The sound that was heard, and what the viewer had chosen until then. */
+  readonly sound: string | null
+  readonly wantAudio: string | null
+  /** The language of the subtitles in the picture. */
+  readonly lang: string
+  readonly position: number
+  readonly then: (() => void) | null
 }
 
 /** Kotlin's `Floating.Skip`: "Skip intro" / "Skip recap", and where it jumps to. */
@@ -115,6 +146,14 @@ export const STALLS_TOO_MANY = 3
 export const STALL_WINDOW_MS = 120_000
 /** How long a starting stream gets to name its subtitle tracks before the player decides they are missing. */
 export const SETTLE_MS = 4_000
+/** How many versions are tried for a picture without subtitles: each is a request to the provider. */
+const MOVE_TRIES = 2
+/** The second look at a file that names other sounds than the one wanted. */
+const NAMED_MS = 1_000
+/** In how many of the viewer's languages OpenSubtitles is searched, besides English. */
+export const ONLINE_LANGUAGES = 3
+/** So many different lines like "[door slams]" make subtitles for the hard of hearing. */
+export const SOUND_LINES = 3
 /** How many of OpenSubtitles' files the panel lists per language. */
 export const ONLINE_SHOWN = 12
 /** One press left or right on "Subtitle timing", and how far it goes at most. */
@@ -157,8 +196,10 @@ export class VodUi {
     return this.tracksOpen.value || this.speedOpen.value
   }
   readonly audio = new MutableStateFlow<TrackOption[]>([])
+  /** Sound that only another version has ("Persian (dubbed)"): choosing it switches to that version. */
+  readonly otherAudio = new MutableStateFlow<TrackOption[]>([])
   readonly text = new MutableStateFlow<TrackOption[]>([])
-  /** The title's versions (a series' sharper listing, "4K"; a film's other files): switched to on the spot. */
+  /** The copies with the sound that is heard now ("4K", another file): switched to on the spot. */
   readonly versions = new MutableStateFlow<TrackOption[]>([])
   /** After skipping, left/right keep skipping until Up or Down goes to the buttons (as in the big streaming apps). */
   readonly seeking = new MutableStateFlow(false)
@@ -200,8 +241,10 @@ export class VodUi {
   readonly otherSubs = new MutableStateFlow<TrackOption[]>([])
   /** "Search online…" in the subtitle panel; null when OpenSubtitles is off or this is not a film or episode. */
   readonly searchOnline = new MutableStateFlow<(() => void) | null>(null)
-  /** What OpenSubtitles offers, once asked; empty while it is being asked. */
-  readonly onlineResults = new MutableStateFlow<TrackOption[] | null>(null)
+  /** What OpenSubtitles offers in each language asked for, once asked; empty while it is being asked. */
+  readonly onlineResults = new MutableStateFlow<OnlineTab[] | null>(null)
+  /** Which language of [onlineResults] is shown. */
+  readonly onlineTab = new MutableStateFlow(0)
   readonly onlineSearching = new MutableStateFlow(false)
 
   /** The "Skip intro" / "Skip recap" button while one is playing: its text and where it jumps to. */
@@ -287,7 +330,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
   private title: TitleEntity | null = null
   private episode: EpisodeEntity | null = null
+  /**
+   * The episode whose file the player holds. [episode] is already the next one while its file is still being
+   * looked up; what the player says until then is about the one before, or about nothing yet.
+   */
+  private inPlayer: EpisodeEntity | null = null
   private segmentsFor: string | null = null
+  private readonly nextGuard = new NextGuard()
   private streamId = 0
   private container: string | null = null
   private retries = 0
@@ -347,6 +396,18 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private toldNoneLeft = false
   /** A subtitle language chosen from another version: switched on once that version's file is read. */
   private pendingText: string | null = null
+  /** The sound the viewer chose in the panel (SubtitleCheck.norm); other versions and next episodes keep it. */
+  private wantAudio: string | null = null
+  /** Every version of the title, as [showVersions] made them; the panel lists those with the sound that is heard. */
+  private choices: TrackOption[] = []
+  /** Subtitles that are part of the picture, here and in the other versions with this sound ([showVersions]). */
+  private picture: PictureSubs | null = null
+  /** On the way to a version for its picture: without the subtitles that are in this one, or with them. */
+  private move: PictureMove | null = null
+  /** A version is being chosen by [move], not by the viewer. */
+  private moving = false
+  /** The playing file's own subtitle tracks, as [readTracks] made them. */
+  private fileText: TrackOption[] = []
   /** The downloaded subtitles on screen were put there by the player itself, not picked by the viewer. */
   private autoOnline = false
   /** The file whose sound and subtitles were chosen by [applyPreferred] (fileGen), per kind. */
@@ -375,7 +436,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       // Some engines know the picture's size only after they listed the tracks: a file counts as read from then.
       player.videoFormat.subscribe((f) => {
         if (f !== null && player.tracks.value.video.length === 0) this.onTracksChanged(player.tracks.value)
+        // The versions are named by their size.
+        else if (f !== null && f.width > 0 && this.title !== null && this.inFile === this.playingListing(this.title) && this.fileOf(this.title, this.inFile)?.resolution !== fileInfoOf(f, 0).resolution) this.showVersions()
       }),
+      player.cues.subscribe((cues) => this.hear(cues)),
       player.renderedFirstFrame.collect(() => {
         this.awaitingFrame = false
         ui.curtain.value = false
@@ -392,7 +456,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         onPointer={() => this.pointerShows()}
         onHide={() => this.pointerHides()}
         onRestart={() => this.restart()}
-        onNext={() => this.playNext()}
+        onNext={() => this.nextPressed()}
         onSeek={(it) => this.scrub(it > 0, 0)}
         actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s))}
         onClose={() => this.finish()}
@@ -404,7 +468,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     })
     this.lifecycleScope.launch(async (s) => {
       const content = await s.guard(this.c.prefs.contentNow())
-      this.languages = distinct([content.home.locale.split('-')[0] as string, defaultLocale().language, 'en'])
+      this.languages = distinct([...content.steps.map((it) => it.iso), defaultLocale().language, 'en'])
       // The file's subtitles in the viewer's own language (Dutch is only the starting point of the player).
       if (!this.released) {
         this.textPreferredFor = -1
@@ -424,6 +488,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           continue
         }
         if (ui.stillWatching.value || ui.switching.value) continue
+        if (ui.playing.value) this.nextGuard.playing(now())
         ui.position.value = Math.max(player.currentPosition, 0)
         const d = player.duration
         ui.duration.value = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
@@ -444,7 +509,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           this.segmentsFor = ep.id
           const length = ui.duration.value
           s.launch(async (inner) => {
-            ui.segments.value = await inner.guard(this.c.skips.forEpisode(ep.titleKey, ep.season, ep.number, length))
+            const found = await inner.guard(this.c.skips.forEpisode(ep.titleKey, ep.season, ep.number, length))
+            if (this.episode?.id === ep.id) ui.segments.value = found // not the next one's, when that came first
           })
         }
         if (ui.visible.value && !ui.panelOpen && ui.playing.value && !ui.scrubbing && Date.now() - ui.touched > 4500) {
@@ -479,13 +545,19 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private onTracksChanged(tracks: Tracks): void {
     this.rememberTracks(tracks)
     const lang = this.pendingText
-    if (lang !== null && this.hasVideo(tracks)) {
+    if (lang !== null && this.hasVideo(tracks) && !tracks.textPending) {
       // Chosen from another version: that language, and nothing downloaded on top.
       this.pendingText = null
       this.gapChecked = true
       this.checkSubs = false
       this.textPreferredFor = this.fileGen
       this.fileTrack(lang, tracks)
+    }
+    if (this.move !== null && this.fileGen === this.move.gen + 1) {
+      // For its picture: no other subtitles on top by themselves.
+      this.gapChecked = true
+      this.checkSubs = false
+      this.textPreferredFor = this.fileGen
     }
     this.applyPreferred(tracks)
     // A track chosen just now was already told (the engine reported the new list at once): that call did the rest.
@@ -503,7 +575,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.fillGap(tracks)
     this.checkSubtitles(tracks)
     // What the playing file really is, now that the player has read it.
-    if (ui.versions.value.length > 1) this.showVersions()
+    this.showVersions()
+    this.arrived(tracks)
   }
 
   private onPlayerError(error: PlayerError): void {
@@ -551,7 +624,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           player.play()
         }
       })
-    } else this.ui.error.value = t('play_failed')
+    } else if (this.move !== null && !this.move.back) this.tryVersion()
+    else this.ui.error.value = t('play_failed')
   }
 
   /** A track list with the picture in it: the file has been read (Media3: a group of TRACK_TYPE_VIDEO). */
@@ -568,8 +642,17 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const player = this.player
     if (tracks.audio.length > 0 && this.audioPreferredFor !== this.fileGen) {
       this.audioPreferredFor = this.fileGen
+      // A dubbed version plays its dub, also when the file has the English sound too (Kotlin's startDub).
+      const dub = dubbedIn(this.playingSound())
       const english = codes('en')
-      const pick = tracks.audio.find((it) => it.supported && it.language !== null && english.indexOf(it.language.toLowerCase()) >= 0)
+      const sounds = tracks.audio.filter((it) => it.supported)
+      const at = dub === null ? null : TrackList.dub(sounds.map((it) => new TrackInfo(it.language, it.label)), codes(dub))
+      // The sound chosen in the panel, now or when this file (or series) played before.
+      const wanted = this.wantAudio ?? this.keptSound()
+      if (this.wantAudio !== null) this.keepSound(this.wantAudio)
+      const wish = wanted === null ? undefined : sounds.find((it) => SubtitleCheck.norm(it.language) === wanted)
+      const pick =
+        wish !== undefined ? wish : dub === null ? sounds.find((it) => it.language !== null && english.indexOf(it.language.toLowerCase()) >= 0) : at === null ? undefined : sounds[at]
       if (pick && !pick.selected && tracks.audio.length > 1) player.selectTrack('audio', pick.id)
     }
     if (tracks.text.length > 0 && this.textPreferredFor !== this.fileGen && !this.ui.onlineOn.value) {
@@ -600,6 +683,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const stored = Playback.Quality.of(key)
     const all = c.catalog.allVersions(ti)
     if (ti.kind !== KIND_MOVIE) {
+      if (asked !== null) Playback.seenText('w:s:' + asked, [])
       const pick = asked ?? Playback.startVersion(c.catalog, ti)
       this.chosen = pick !== null && all.slice(1).some((it) => it.streamId === pick) ? pick : null
       this.autoSharp = asked === null && stored === null && this.chosen !== null
@@ -611,6 +695,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       const sharpId = Playback.startVersion(c.catalog, ti)
       const sharp = sharpId === null ? null : (all.find((it) => it.streamId === sharpId) ?? null)
       const given = this.intent.stream ? this.intent.stream : null
+      // Its own button was pressed ("Persian (dubbed)"): that sound, not the one chosen in this file before.
+      if (given !== null) Playback.seenText('w:m:' + given, [])
       this.streamId = given ?? savedStream ?? sharp?.streamId ?? ti.sourceId
       this.container =
         this.intent.container ??
@@ -624,7 +710,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       ui.title.value = ti.name
       ui.subtitle.value = ti.year !== null ? String(ti.year) : null
       ui.plot.value = ti.lPlot ?? ti.dPlot ?? ti.pPlot
-      this.start(c.prefs.source.value.movie(this.streamId, this.container), restart || saved?.finished === true ? 0 : (saved?.positionMs ?? 0))
+      this.start(c.prefs.source.value.movie(this.streamId, this.container), restart || !saved ? 0 : resumeMs(saved))
       this.showVersions()
     } else {
       if ((await s.guard(c.catalog.episodes(key))).length === 0) await s.guard(c.catalog.detail(key, 0))
@@ -634,7 +720,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       if (wanted !== null) {
         const p = await s.guard(c.library.progress(ContentIds.of(wanted)))
         ep = wanted
-        pos = restart || p?.finished === true ? 0 : (p?.positionMs ?? 0)
+        pos = restart || !p ? 0 : resumeMs(p)
       } else {
         const point = await s.guard(c.library.resumePoint(key))
         if (point === null) return this.finish()
@@ -647,44 +733,94 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   /**
-   * What each version's file is (resolution, codec, HDR, weight), by stream id for a film and by listing for
-   * a series ([fileFor]: the episode it was asked for). Asked from the provider once the list is shown.
+   * What this episode's file is in each listing (resolution, codec, HDR, weight), by listing ([fileFor]: the
+   * episode it was asked for), as far as known: the provider's word, and what the player saw. Until it is, what
+   * is remembered of the listing will do. A film's files are all in [Catalog.files].
    */
-  private readonly files = new Map<number, FileInfo>()
+  private readonly files = new Map<number, KnownFile>()
+  /** The provider is being asked about the versions. */
+  private asking = false
+  /** The version in the player: a newly chosen one only counts once its own file is started. */
+  private inFile: number | null = null
   private fileFor: string | null = null
   private filesJob: Scope | null = null
 
   /** The details of all versions for the film or the current episode, in the background; the list is redrawn when they arrive. */
-  private askFiles(ti: TitleEntity, all: Version[]): void {
+  private askFiles(ti: TitleEntity): void {
     const forWhat = ti.kind === KIND_MOVIE ? ti.key : (this.episode?.id ?? null)
     if (forWhat === null || forWhat === this.fileFor) return
     this.fileFor = forWhat
     this.files.clear()
     this.filesJob?.cancel()
     const c = this.c
+    this.asking = ti.kind !== KIND_MOVIE || c.catalog.filesMissing(ti)
+    if (!this.asking) return
     this.filesJob = this.lifecycleScope.launch(async (s) => {
+      const mine = (): boolean => s.active && this.fileFor === forWhat && !this.released
       if (ti.kind === KIND_MOVIE) {
-        for (const v of all) {
-          const f = await s.guard(c.catalog.movieFile(v.streamId))
-          if (f !== null) this.files.set(v.streamId, f)
-        }
+        await s.guard(c.catalog.askFiles(ti, mine, () => {
+          if (mine()) this.showVersions()
+        }))
       } else {
         const ep = this.episode
-        if (ep === null) return
-        let got = this.copies
-        if (got === null) {
-          try {
-            got = await s.guard(c.catalog.episodeCopies(ep))
-          } catch (e) {
-            if (!s.active) throw e
-            got = null
-          }
-        }
-        got?.forEach((cp) => {
-          if (cp.file !== null) this.files.set(cp.listing === 0 ? ti.sourceId : cp.listing, cp.file)
-        })
+        const got = this.copies ?? (ep === null ? null : await s.guard(copiesOf(c, ep)))
+        if (mine())
+          got?.forEach((cp) => {
+            const id = cp.listing === 0 ? ti.sourceId : cp.listing
+            this.files.set(id, (this.files.get(id) ?? KnownFile.NOTHING).told(cp.file))
+          })
       }
-      if (this.fileFor === forWhat && this.files.size > 0) this.showVersions()
+      if (!mine()) return
+      this.asking = false
+      this.showVersions()
+    })
+  }
+
+  /** What is known of the file of version [id]. */
+  private fileOf(ti: TitleEntity, id: number): FileInfo | null {
+    const kept = this.c.catalog.files
+    if (ti.kind === KIND_MOVIE) return kept.get(FileInfos.film(id)).info
+    return this.files.get(id)?.info ?? kept.get(FileInfos.series(id)).info
+  }
+
+  /** Keeps what the player sees of the playing file: right, where the provider's word may be missing or off. */
+  private rememberFile(ti: TitleEntity): void {
+    const vf = this.player.videoFormat.value
+    if (vf === null || vf.width <= 0) return
+    const seen = fileInfoOf(vf, 0) // no player here tells the file's size, so its weight stays the provider's word
+    const id = this.playingListing(ti)
+    const kept = this.c.catalog.files
+    if (ti.kind === KIND_MOVIE) kept.change(FileInfos.film(id), (it) => it.seen(seen))
+    else {
+      this.files.set(id, (this.files.get(id) ?? KnownFile.NOTHING).seen(seen))
+      kept.change(FileInfos.series(id), (it) => it.seen(seen))
+    }
+  }
+
+  /** "Subtitles: Dutch, English +12": what a copy with several languages turned out to have when it played, yours first. */
+  private subsLine(has: ReadonlySet<string>): string | null {
+    if (has.size === 0) return null
+    const yours = distinct([...this.languages, 'en'].map((it) => SubtitleCheck.norm(it)).filter((it): it is string => it !== null)).filter((it) => has.has(it))
+    const named = yours.concat(Array.from(has).filter((it) => yours.indexOf(it) < 0)).slice(0, Math.min(Math.max(2, yours.length), 3))
+    const more = has.size - named.length
+    return t('subs_list', named.map((it) => capitalize(languageName(it))).join(', ') + (more > 0 ? ' +' + more : ''))
+  }
+
+  /** What the film or series was made in ("eng", as SubtitleCheck.norm writes it); null: not known (yet). */
+  private original: string | null = null
+  private originalFor: string | null = null
+
+  /** Asks TMDB for [original], once, for a title with a choice of sound or version; the lists are redrawn when it is known. */
+  private askOriginal(ti: TitleEntity): void {
+    if (this.originalFor === ti.key) return
+    this.originalFor = ti.key
+    this.original = null
+    this.lifecycleScope.launch(async (s) => {
+      const lang = SubtitleCheck.norm(await s.guard(this.c.trends.originalLanguage(ti.key, ti.name, ti.year)))
+      if (lang === null || this.released) return
+      this.original = lang
+      this.showVersions()
+      this.readTracks(this.player.tracks.value)
     })
   }
 
@@ -700,7 +836,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   /**
-   * The choice of version in the subtitles panel. A series: its regular listing or a sharper one, which then
+   * The choices of sound and version in the subtitles panel ([splitByAudio]). A series: its regular listing or a sharper one, which then
    * stays the choice for the series (also on its page). A film: any of its files. Either way the switch
    * happens where you are, at the same moment in the episode or film.
    */
@@ -711,33 +847,55 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const c = this.c
     const all = c.catalog.allVersions(ti)
     if (all.length < 2) {
+      this.choices = []
       ui.versions.value = []
       ui.otherSubs.value = []
+      ui.otherAudio.value = []
+      this.picture = pictureSubs(all, 0, [0], null, () => new Set(), () => Playback.seenText(this.versionKey(ti, all, 0)), () => true)
+      this.showText()
       return
     }
-    this.askFiles(ti, all)
-    const names = versionNames(all, ti.kind !== KIND_MOVIE)
-    // The playing one as the player sees it; the others as the provider says.
-    const playing = ti.kind === KIND_MOVIE ? this.streamId : (this.copy?.listing ?? ti.sourceId)
-    const vf = this.player.videoFormat.value
-    const seen = vf !== null && vf.width > 0 ? vf : null
-    const lines = names.map((n, i) => {
-      const id = all[i]!.streamId
-      const f = id === playing && seen !== null ? fileInfoOf(seen, this.files.get(id)?.kbps ?? 0) : this.files.get(id)
-      return this.fileLine(n, f)
+    this.askFiles(ti)
+    this.askOriginal(ti)
+    const [track, tracks] = this.heardNow(this.player.tracks.value)
+    // A series: the listing chosen for it, which counts at once; a film: its file.
+    const at = ti.kind === KIND_MOVIE ? all.findIndex((it) => it.streamId === this.streamId) : this.chosen === null ? 0 : all.findIndex((it) => it.streamId === this.chosen)
+    const own = at >= 0 && all[at]!.streamId === this.playingListing(ti) && this.hasVideo(this.player.tracks.value)
+    const wanted = this.languages.map((it) => SubtitleCheck.norm(it)).filter((it): it is string => it !== null)
+    const split = splitByAudio(
+      all, at, own ? track : this.wantAudio, own ? tracks : [], (i) => Playback.seenText('a:' + this.versionKey(ti, all, i)), wanted, (q) => Playback.Screen.shows(q), this.original,
+    )
+    const texts = (i: number): Set<string> => Playback.seenText(this.versionKey(ti, all, i))
+    const shows = (q: string): boolean => Playback.Screen.shows(q)
+    const seenSounds = (i: number): Set<string> => Playback.seenText('a:' + this.versionKey(ti, all, i))
+    const spoken = (own ? track : this.wantAudio) ?? (at < 0 ? null : spokenIn(soundOf(all, at))) ?? this.original
+    const picture = pictureSubs(all, at, split.versions, spoken, seenSounds, texts, shows)
+    this.picture = picture
+    if (own && this.inFile === this.playingListing(ti)) this.rememberFile(ti)
+    const known = all.map((it) => this.fileOf(ti, it.streamId))
+    const open = all.map((it) => this.asking && !(ti.kind === KIND_MOVIE ? c.catalog.files.get(FileInfos.film(it.streamId)) : (this.files.get(it.streamId) ?? KnownFile.NOTHING)).asked)
+    const names = new Map<number, string>()
+    // Copies without subtitles in the picture may have some of their own.
+    const clean = picture.without.filter((i) => split.versions.indexOf(i) >= 0)
+    for (const which of [picture.alike, clean]) versionNames(all, which, (i) => known[i] ?? null, (i) => open[i] === true).forEach((n, at) => names.set(which[at]!, n))
+    const lines = all.map((_, i) => {
+      const subs = versionParts(all, i)[0] === 'multi' ? this.subsLine(texts(i)) : null
+      const line = [subs, this.fileLine(names.get(i) ?? '', known[i])].filter((it) => it !== null).join(' \u00b7 ')
+      return line === '' ? null : line
     })
-    ui.versions.value =
+    this.choices =
       ti.kind === KIND_MOVIE
         ? all.map(
             (v, i) =>
-              new TrackOption(names[i]!, v.streamId === this.streamId, false, lines[i] ?? null, () => {
+              new TrackOption(names.get(i) ?? '', v.streamId === this.streamId, false, lines[i] ?? null, () => {
+                if (!this.moving) this.move = null
                 if (v.streamId !== this.streamId) {
                   this.autoSharp = false
                   this.checkSubs = false
                   this.unproven = false
                   this.streamId = v.streamId
                   this.container = v.container
-                  const at = this.player.currentPosition
+                  const at = this.whereToGoOn()
                   this.lifecycleScope.launch(async () => this.start(c.prefs.source.value.movie(v.streamId, v.container), at))
                   this.showVersions()
                 }
@@ -745,20 +903,140 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           )
         : all.map((v, i) => {
             const listing = i === 0 ? null : v.streamId
-            return new TrackOption(names[i]!, listing === this.chosen, false, lines[i] ?? null, () => {
+            return new TrackOption(names.get(i) ?? '', listing === this.chosen, false, lines[i] ?? null, () => {
               const ep = this.episode
+              if (!this.moving) this.move = null
               if (listing !== this.chosen && ep !== null) {
                 this.chosen = listing
                 this.autoSharp = false
                 Playback.Quality.choose(ti.key, listing ?? Playback.Quality.REGULAR)
                 Playback.lighter.delete(this.seasonKey(ep))
-                const at = this.player.currentPosition
+                const at = this.whereToGoOn()
                 this.lifecycleScope.launch(async (s) => s.guard(this.startEpisode(ep, at)))
                 this.showVersions()
               }
             })
           })
-    this.otherVersionSubs(names, all)
+    ui.versions.value = picture.alike.map((i) => this.choices[i]!)
+    ui.otherAudio.value = split.others.map(
+      (o) =>
+        new TrackOption(soundLabel(all[o.at]!.sound, o.lang, this.original), false, false, null, () => {
+          this.wantAudio = o.lang
+          this.choices[o.at]?.select()
+        }),
+    )
+    // One without a name yet is not offered for its subtitles.
+    this.otherVersionSubs(new Map(Array.from(names).filter(([, name]) => name !== t('loading'))), all)
+    this.showText()
+  }
+
+  /* ---------- subtitles in the picture ---------- */
+
+  /**
+   * Off, or downloaded subtitles ([then] puts them on), while the picture has subtitles in it: they are part of
+   * the film there, so a version without them plays on from the same moment, with the same sound. False when
+   * there is none.
+   */
+  private leavePicture(then: (() => void) | null): boolean {
+    const pic = this.picture
+    const ti = this.title
+    if (pic === null || pic.here === null || pic.without.length === 0 || ti === null) return false
+    const all = this.c.catalog.allVersions(ti)
+    const id = this.playingListing(ti)
+    const [track] = this.heardNow(this.player.tracks.value)
+    this.move = {
+      gen: this.fileGen, to: -1, rest: pic.without.slice(0, MOVE_TRIES), from: all.findIndex((it) => it.streamId === id), back: false,
+      sound: track ?? spokenIn(this.playingSound()) ?? this.original, wantAudio: this.wantAudio, lang: pic.here, position: this.player.currentPosition, then,
+    }
+    this.tryVersion()
+    return true
+  }
+
+  /** The next version that may have the picture without subtitles; none left: back to where the viewer was. */
+  private tryVersion(): void {
+    const m = this.move
+    const ti = this.title
+    if (m === null || ti === null) return
+    const next = m.rest.shift()
+    if (next === undefined) {
+      this.wantAudio = m.wantAudio
+      this.notice(t('subs_in_picture_only', capitalize(languageName(m.lang))))
+      this.goTo(m.from)
+      return
+    }
+    this.wantAudio = m.sound
+    this.goTo(next, false)
+  }
+
+  /** To the version at [at] for its picture. [back]: whatever it turns out to be; else [arrived] checks its sound. */
+  private goTo(at: number, back: boolean = true): void {
+    const m = this.move
+    if (m === null) return
+    m.gen = this.fileGen
+    m.to = at
+    m.back = back
+    m.waiting = false
+    this.moving = true
+    this.choices[at]?.select()
+    this.moving = false
+  }
+
+  /** The version chosen for its picture is read: does it have the sound that was heard? */
+  private arrived(tracks: Tracks): void {
+    const m = this.move
+    const ti = this.title
+    if (m === null || ti === null || this.fileGen === m.gen || !this.hasVideo(tracks)) return
+    if (this.fileGen > m.gen + 1) {
+      this.move = null // something else plays by now
+      return
+    }
+    const done = (): void => {
+      this.move = null
+      if (m.then !== null) m.then()
+      else if (tracks.text.some((it) => it.selected)) this.player.selectTrack('text', null)
+    }
+    if (m.back) return done()
+    // A series whose other listing does not have this episode: its own file plays.
+    const here = this.c.catalog.allVersions(ti)[m.to]?.streamId === this.playingListing(ti)
+    const [track, sounds] = this.heardNow(tracks)
+    const known = this.picture !== null && this.picture.here === null
+    if (here && (m.sound === null || sounds.indexOf(m.sound) >= 0)) {
+      if (m.sound !== null && track !== m.sound) {
+        const f = tracks.audio.find((it) => it.supported && SubtitleCheck.norm(it.language) === m.sound)
+        if (f) this.player.selectTrack('audio', f.id)
+      }
+      return done()
+    }
+    if (m.waiting) return
+    // Some files name their sounds a moment after the picture starts.
+    const look = sounds.length === 0 ? SETTLE_MS : NAMED_MS
+    m.waiting = true
+    const gen = this.fileGen
+    this.lifecycleScope.launch(async (s) => {
+      await s.delay(look)
+      if (this.released || this.move !== m || gen !== this.fileGen) return
+      const late = this.heardNow(this.player.tracks.value)[1]
+      // A file that names no sound at all: the provider's word, unless it is a dub.
+      if (here && known && (m.sound === null || late.indexOf(m.sound) >= 0 || (late.length === 0 && dubbedIn(this.playingSound()) === null))) return done()
+      this.tryVersion()
+    })
+  }
+
+  /** The moment in the film for the next file: a version that never started has none of its own. */
+  private whereToGoOn(): number {
+    const at = this.player.currentPosition
+    return this.move === null ? at : Math.max(at, this.move.position)
+  }
+
+  /** The sound chosen in the panel for the playing file or series, kept for the next time it plays. */
+  private keepSound(lang: string): void {
+    const key = this.tracksKey()
+    if (key !== null) Playback.seenText('w:' + key, [lang])
+  }
+
+  private keptSound(): string | null {
+    const key = this.tracksKey()
+    return key === null ? null : (Array.from(Playback.seenText('w:' + key))[0] ?? null)
   }
 
   private async startEpisode(ep: EpisodeEntity, positionMs: number): Promise<void> {
@@ -932,7 +1210,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    * [SubtitleCheck]) the regular one plays from the same moment, and stays the one for this film or series.
    */
   private checkSubtitles(tracks: Tracks): void {
-    if ((!this.checkSubs && !this.checkRegular) || !this.hasVideo(tracks)) return
+    if ((!this.checkSubs && !this.checkRegular) || !this.hasVideo(tracks) || tracks.textPending) return
     const fits = SubtitleCheck.fits(this.textInfos(tracks), this.languages[0]!)
     if (this.checkRegular) {
       this.checkRegular = false
@@ -1003,13 +1281,16 @@ export class PlayerActivity extends Activity<PlayerIntent> {
    * no subtitle tracks at all is left alone: its subtitles are part of the picture.
    */
   private fillGap(tracks: Tracks): void {
-    if (this.gapChecked || !this.hasVideo(tracks)) return
+    if (this.gapChecked || !this.hasVideo(tracks) || tracks.textPending) return
     this.gapChecked = true
     if (this.checkSubs) return // a sharper file the player picked: [checkSubtitles] decides
     const ti = this.title
     if (ti === null) return
     const home = this.languages[0]!
     if (this.audioIn(tracks, home)) return
+    // They are in the picture already.
+    const inside = this.pictureLanguage(ti)
+    if (inside !== null && SubtitleCheck.norm(inside) === SubtitleCheck.norm(home)) return
     const text = this.textInfos(tracks)
     // Burned-in subtitles are only expected in the title's own listing for the viewer's language, not in
     // another version of it (an English-audio copy of a film that also has a Dutch listing has none).
@@ -1031,6 +1312,14 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         this.notice(t('online_subs_english', languageName(home)))
       }
     })
+  }
+
+  /** The language of the subtitles in the playing file's picture, or null. */
+  private pictureLanguage(ti: TitleEntity): string | null {
+    const all = this.c.catalog.allVersions(ti)
+    const id = this.playingListing(ti)
+    const at = all.findIndex((it) => it.streamId === id)
+    return pictureSubs(all, at, [at], null, () => new Set(), (i) => Playback.seenText(this.versionKey(ti, all, i)), () => true).here
   }
 
   /** Switches on the file's own (not forced) subtitle track in [lang]; false when it has none. */
@@ -1153,6 +1442,23 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     return this.copy === null
   }
 
+  /** [tracksKey] of the version at [i], as when it plays. */
+  private versionKey(ti: TitleEntity, all: Version[], i: number): string {
+    return ti.kind === KIND_MOVIE ? `m:${all[i]!.streamId}` : `s:${i === 0 ? ti.sourceId : all[i]!.streamId}`
+  }
+
+  /**
+   * The language that is heard, and all the languages the playing file has. In a dubbed version the only
+   * track, or one without a language, is the dub, whatever the file says ("eng" is what many are marked).
+   */
+  private heardNow(tracks: Tracks): [string | null, string[]] {
+    const dub = SubtitleCheck.norm(dubbedIn(this.playingSound()))
+    const sounds = tracks.audio.filter((it) => it.supported)
+    const lang = (it: { language: string | null }): string | null => (dub !== null && sounds.length === 1 ? dub : (SubtitleCheck.norm(it.language) ?? dub))
+    const on = sounds.find((it) => it.selected)
+    return [on === undefined ? null : lang(on), distinct(sounds.map(lang).filter((it): it is string => it !== null))]
+  }
+
   /** Where the subtitle languages of the playing file are kept: per film file, or per series listing (its episodes are alike). */
   private tracksKey(): string | null {
     const ti = this.title
@@ -1160,7 +1466,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     return ti.kind === KIND_MOVIE ? `m:${this.streamId}` : `s:${this.copy?.listing ?? ti.sourceId}`
   }
 
-  /** Notes which subtitle languages this file has, so the other versions' panels can offer them. */
+  /** Notes which sounds and subtitle languages this file has, so the other versions' panels can offer them. */
   private rememberTracks(tracks: Tracks): void {
     if (!this.hasVideo(tracks)) return
     const key = this.tracksKey()
@@ -1171,15 +1477,18 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         .map((it) => SubtitleCheck.norm(it.language))
         .filter((it): it is string => it !== null),
     )
-    Playback.seenText(key, langs)
+    if (!tracks.textPending) Playback.seenText(key, langs)
+    const heard = this.heardNow(tracks)[1]
+    if (heard.length > 0) Playback.seenText('a:' + key, heard)
   }
 
   /**
    * "Dutch · Several languages": subtitles in the viewer's language (or English) that another version of
    * this title has and the playing file has not. Known only for versions that played before on this TV;
-   * choosing one switches to that version at the same moment and turns the subtitles on.
+   * choosing one switches to that version at the same moment and turns the subtitles on. Only versions with
+   * the sound that is heard now ([names]): subtitles never change what you hear.
    */
-  private otherVersionSubs(names: string[], all: Version[]): void {
+  private otherVersionSubs(names: ReadonlyMap<number, string>, all: Version[]): void {
     const ui = this.ui
     if (this.title === null) {
       ui.otherSubs.value = []
@@ -1194,18 +1503,16 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     )
     const wanted = distinct([this.languages[0]!, 'en'].map((it) => SubtitleCheck.norm(it)).filter((it): it is string => it !== null))
     const out: TrackOption[] = []
-    all.forEach((v, i) => {
-      const key = ti.kind === KIND_MOVIE ? `m:${v.streamId}` : `s:${i === 0 ? ti.sourceId : v.streamId}`
-      const playing = ui.versions.value[i]?.selected === true
-      if (playing) return
-      const has = Playback.seenText(key)
+    names.forEach((name, i) => {
+      if (this.choices[i]?.selected === true) return
+      const has = Playback.seenText(this.versionKey(ti, all, i))
       wanted
         .filter((it) => has.has(it) && !here.has(it))
         .forEach((lang) => {
           out.push(
-            new TrackOption(t('subs_in_version', capitalize(languageName(lang)), names[i]), false, false, null, () => {
+            new TrackOption(t('subs_in_version', capitalize(languageName(lang)), name), false, false, null, () => {
               this.pendingText = lang
-              ui.versions.value[i]?.select()
+              this.choices[i]?.select()
             }),
           )
         })
@@ -1213,11 +1520,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     ui.otherSubs.value = out
   }
 
-  /** Fills the panel's list with what OpenSubtitles has for this film or episode, in the viewer's language and English. */
+  /** Fills the panel's list with what OpenSubtitles has for this film or episode: a tab for each of the viewer's first languages and English. */
   private searchOnline(): void {
     const ui = this.ui
-    const home = this.languages[0]!
-    const langs = distinctBy([home, 'en'], (it) => SubtitleCheck.norm(it))
+    const langs = distinctBy([...this.languages.slice(0, ONLINE_LANGUAGES), 'en'], (it) => SubtitleCheck.norm(it))
     const gen = this.fileGen
     ui.onlineResults.value = []
     ui.onlineSearching.value = true
@@ -1225,16 +1531,17 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       const vf = this.player.videoFormat.value
       const fps = vf !== null && vf.frameRate > 0 ? vf.frameRate : null
       const quality = (vf?.height ?? 0) >= 1700 ? '4K' : null
-      const rows: TrackOption[] = []
+      const tabs: OnlineTab[] = []
       for (const lang of langs) {
         const w = this.wanted(lang)
         if (w === null) continue
         const found = await s.guard(this.c.onlineSubs.search(w))
-        SubtitlePick.ranked(found, fps, quality)
+        const name = capitalize(languageName(lang))
+        const files = SubtitlePick.ranked(found, fps, quality)
           .slice(0, ONLINE_SHOWN)
-          .forEach((cand) => {
+          .map((cand) => {
             const detail = [
-              capitalize(languageName(lang)),
+              langs.length === 1 ? name : null,
               t('sub_downloads', cand.downloads),
               t(SubtitlePick.fpsFits(cand.fps, fps) ? 'sub_fits' : 'sub_other_speed'),
               cand.trusted ? t('sub_trusted') : null,
@@ -1242,11 +1549,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
             ]
               .filter((it): it is string => it !== null)
               .join(' · ')
-            rows.push(new TrackOption(cand.release.trim() === '' ? t('track_online', languageName(lang)) : cand.release, false, false, detail, () => this.pickOnline(w, cand)))
+            return new TrackOption(cand.release.trim() === '' ? t('track_online', languageName(lang)) : cand.release, false, false, detail, () => this.pickOnline(w, cand))
           })
+        tabs.push({ language: name, files })
       }
       if (gen !== this.fileGen || this.released) return
-      ui.onlineResults.value = rows
+      ui.onlineTab.value = Math.max(0, tabs.findIndex((it) => it.files.length > 0))
+      ui.onlineResults.value = tabs
       ui.onlineSearching.value = false
     })
   }
@@ -1258,8 +1567,11 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       const r = await s.guard(this.c.onlineSubs.download(w, cand))
       if (r instanceof DownloadResult.Done) {
         if (gen === this.fileGen && !this.released) {
-          this.autoOnline = false
-          this.showOnline(r.saved, w)
+          const show = (): void => {
+            this.autoOnline = false
+            this.showOnline(r.saved, w)
+          }
+          if (!this.leavePicture(show)) show()
         }
       } else if (r === DownloadResult.NoneLeft) {
         this.toldNoneLeft = false
@@ -1280,6 +1592,19 @@ export class PlayerActivity extends Activity<PlayerIntent> {
 
   /* ---------- playing ---------- */
 
+  private playingListing(ti: TitleEntity): number {
+    return ti.kind === KIND_MOVIE ? this.streamId : (this.copy?.listing ?? ti.sourceId)
+  }
+
+  /** What is heard in the version that plays, as far as the provider says ("original", "dub:fa"). */
+  private playingSound(): string | null {
+    const ti = this.title
+    if (ti === null) return null
+    const all = this.c.catalog.allVersions(ti)
+    const id = this.playingListing(ti)
+    return soundOf(all, all.findIndex((it) => it.streamId === id))
+  }
+
   private start(url: string, positionMs: number): void {
     const ui = this.ui
     this.retries = 0
@@ -1289,6 +1614,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.fileGen++
     this.dropOnline()
     ui.onlineResults.value = null
+    this.inPlayer = this.episode
+    this.inFile = this.title === null ? null : this.playingListing(this.title)
     const player = this.player
     player.setMediaItem({ ...Playback.item(url, ui.title.value, ui.subtitle.value), startPositionMs: Math.max(positionMs, 0) })
     player.prepare()
@@ -1300,6 +1627,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   private onEnded(): void {
+    // The next episode is on its way already: this is the end of the one before.
+    if (this.ui.switching.value) return
     this.save(true)
     if (this.ui.next.value !== null) this.autoNext()
     else this.finish()
@@ -1334,11 +1663,18 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.playNext()
   }
 
+  /** "Next episode" pressed by the viewer. Pressed again while it is on its way, it does nothing more. */
+  private nextPressed(): void {
+    if (this.ui.error.value === null && this.nextGuard.holdsNext(now())) return
+    this.playNext()
+  }
+
   private playNext(): void {
     const ui = this.ui
     const n = ui.next.value
     if (n === null) return
     if (ui.switching.value) return
+    this.nextGuard.begin(now())
     this.save(true)
     ui.switching.value = true
     ui.visible.value = false
@@ -1464,11 +1800,14 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (this.released) return
     const ti = this.title
     if (ti === null) return
+    const ep = this.inPlayer
+    if (ep === null && this.episode !== null) return // still being looked up: there is no place to keep yet
     const player = this.player
     const d = player.duration
     const dur = d !== TIME_UNSET && d > 0 && isFinite(d) ? d : 0
-    const pos = ended && dur > 0 ? dur : player.currentPosition
-    const ep = this.episode
+    const at = player.currentPosition
+    const seen = ended || (ep !== null && ep.id === this.segmentsFor && seenToCredits(at, dur, this.ui.creditsAt))
+    const pos = seen && dur > 0 ? dur : at
     const c = this.c
     const streamId = this.streamId
     const container = this.container
@@ -1478,44 +1817,121 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     })
   }
 
+  /** The lines of the subtitles that are on which only the hard of hearing need, and which track that is. */
+  private readonly soundLines = new Set<string>()
+  private soundLinesOf: string | null = null
+
+  /** One subtitle track of this file, or of the same listing's next episode: its place among the others and its language. */
+  private textId(tracks: Tracks, i: number): string {
+    return `${i}/${tracks.text.length}/${tracks.text[i]?.language ?? 'und'}`
+  }
+
+  /**
+   * Many files do not mark which subtitles are for the hard of hearing. Their lines give them away ("[door
+   * slams]"): after three different ones the track is called "(CC)" from then on. Only its name: which
+   * subtitles come on by themselves does not change by it.
+   */
+  private hear(cues: readonly Cue[]): void {
+    const lines = cues.map((it) => it.text).filter((it) => TrackList.soundLine(it))
+    if (lines.length === 0) return
+    const tracks = this.player.tracks.value
+    const at = tracks.text.findIndex((it) => it.selected)
+    const key = this.tracksKey()
+    if (at < 0 || key === null) return
+    const id = this.textId(tracks, at)
+    if (`${key} ${id}` !== this.soundLinesOf) {
+      this.soundLinesOf = `${key} ${id}`
+      this.soundLines.clear()
+    }
+    if (this.soundLines.size < SOUND_LINES) lines.forEach((it) => this.soundLines.add(it))
+    // Names do not change under the viewer's eyes: with the panel open, the next such line does it.
+    if (this.soundLines.size < SOUND_LINES || this.ui.tracksOpen.value) return
+    const known = Playback.seenText('c:' + key)
+    if (known.has(id)) return
+    Playback.seenText('c:' + key, Array.from(known).concat(id))
+    this.readTracks(tracks)
+  }
+
   private readTracks(tracks: Tracks): void {
     const ui = this.ui
     const player = this.player
+    const key = this.tracksKey()
+    const learned = key === null ? new Set<string>() : Playback.seenText('c:' + key)
+    // The only sound of a file that does not name it: what the version is ("Original", "Persian (dubbed)").
+    const heard = this.playingSound()
+    const dub = SubtitleCheck.norm(dubbedIn(heard))
+    const isDub = (info: TrackInfo, only: boolean): boolean => dub !== null && (only || (SubtitleCheck.norm(info.language) ?? (info.name === null ? dub : null)) === dub)
+    const said = spokenIn(heard)
+    const unnamed = (info: TrackInfo, only: boolean): boolean => only && info.language === null && info.name === null
+    // "English (original)": the sound it was made with, not someone talking about it or describing it.
+    const original = this.original
+    const isOriginal = (info: TrackInfo): boolean => original !== null && SubtitleCheck.norm(info.language) === original && !info.hearingImpaired && !TrackList.spokenOver(info.name)
     const options = (type: 'audio' | 'text'): TrackOption[] => {
       interface Found {
         info: TrackInfo
         label: string
+        kind: string | null
         selected: boolean
         select: () => void
       }
       const found: Found[] = []
       tracks[type].forEach((f, i) => {
         if (!f.supported) return
-        const info = new TrackInfo(f.language, f.label, f.forced || TrackList.forced(f.label), f.hearingImpaired || TrackList.hearingImpaired(f.label))
+        const info = new TrackInfo(f.language, f.label, f.forced || TrackList.forced(f.label), f.hearingImpaired || TrackList.hearingImpaired(f.label) || (type === 'text' && learned.has(this.textId(tracks, i))))
         const shown = displayLanguage(trackLanguage(f.language))
         const lang = shown !== null ? capitalize(shown) : null
         // What kind of track it is in our own words; otherwise the file's own name when it adds something.
         const kind = info.forced
           ? t('track_forced')
           : info.hearingImpaired
-            ? t('track_sdh')
-            : f.label !== null && lang !== null && f.label.toLowerCase() !== lang.toLowerCase() && f.label.length <= 28
-              ? f.label
+            ? type === 'audio' ? t('track_sdh') : null
+            : lang !== null && f.language !== null
+              ? TrackList.extra(f.label, languageNames(f.language).concat(type === 'audio' && isOriginal(info) ? TrackList.ORIGINAL : []))
               : null
-        const label = [lang ?? f.label ?? t('track_n', i + 1), kind].filter((it): it is string => it !== null).join(' · ')
-        found.push({ info, label, selected: f.selected, select: () => player.selectTrack(type, f.id) })
+        // "English (CC)": how streaming services mark subtitles that also say what you would hear.
+        const plain = lang ?? f.label ?? t('track_n', i + 1)
+        const name = type === 'text' && info.hearingImpaired && !TrackList.hearingImpaired(plain) ? plain + ' (CC)' : plain
+        const label = [name, kind].filter((it): it is string => it !== null).join(' · ')
+        found.push({ info, label, kind, selected: f.selected, select: () => {
+          if (type === 'audio') {
+            const lang = SubtitleCheck.norm(f.language)
+            this.wantAudio = lang
+            if (lang !== null) this.keepSound(lang)
+          }
+          player.selectTrack(type, f.id)
+        } })
       })
       const infos = found.map((it) => it.info)
       const folded = TrackList.folded(infos, this.languages)
       const order = TrackList.order(infos, this.languages)
-      const labels = TrackList.distinct(order.map((i) => found[i]!.label))
+      const labels = TrackList.distinct(
+        order.map((i) => {
+          const f = found[i]!
+          if (type !== 'audio') return f.label
+          if (isDub(f.info, found.length === 1)) return soundLabel(heard, dub, original)
+          if (unnamed(f.info, found.length === 1)) return soundLabel(heard, said, original)
+          return isOriginal(f.info) ? [soundLabel(null, original, original), f.kind].filter((it) => it !== null).join(' · ') : f.label
+        }),
+      )
       return order.map((i, n) => new TrackOption(labels[n]!, found[i]!.selected, folded.has(i), null, found[i]!.select))
     }
     ui.audio.value = options('audio')
+    if (ui.audio.value.length > 0 && this.title !== null) this.askOriginal(this.title)
     ui.searchOnline.value = this.c.onlineSubs.enabled && this.title !== null ? () => this.searchOnline() : null
+    this.fileText = options('text')
+    this.showText()
+  }
+
+  /**
+   * The choices under Subtitles: Off, those in the picture, the file's own, a download. The ones in the picture
+   * go off by playing another version; without one they stay, and the line says so.
+   */
+  private showText(): void {
+    const ui = this.ui
+    const player = this.player
     const online = ui.online.value
     // The file's own tracks: choosing one puts the downloaded subtitles away.
-    const text = options('text').map((o) =>
+    const text = this.fileText.map((o) =>
       online === null
         ? o
         : o.copy({
@@ -1536,17 +1952,39 @@ export class PlayerActivity extends Activity<PlayerIntent> {
               this.setOnline(true)
             }),
           ]
-    const all = text.concat(downloaded)
+    const own = text.concat(downloaded)
+    const none = !own.some((it) => it.selected)
+    const off = (): void => {
+      ui.onlineOn.value = false
+      player.selectTrack('text', null)
+      this.readTracks(player.tracks.value)
+    }
+    const pic = this.picture
+    const inside = pic === null ? null : pic.here
+    const label = (lang: string): string => t('subs_in_picture', capitalize(languageName(lang)))
+    const picture =
+      inside !== null
+        ? [new TrackOption(label(inside), none, false, pic!.without.length === 0 ? t('subs_in_picture_stay') : null, off)]
+        : (pic?.others ?? []).map((o) => new TrackOption(label(o.lang), false, false, null, () => this.toPicture(o.at, o.lang)))
+    const all = picture.concat(own)
     ui.text.value =
       all.length === 0
         ? []
-        : [
-            new TrackOption(t('off'), !all.some((it) => it.selected), false, null, () => {
-              ui.onlineOn.value = false
-              player.selectTrack('text', null)
-              this.readTracks(player.tracks.value)
-            }),
-          ].concat(all)
+        : inside !== null && pic!.without.length === 0
+          ? all
+          : [
+              new TrackOption(t('off'), inside === null && none, false, null, () => {
+                if (!this.leavePicture(null)) off()
+              }),
+            ].concat(all)
+  }
+
+  /** The version that has subtitles in [lang] in its picture, with the sound that is heard. */
+  private toPicture(at: number, lang: string): void {
+    const [track] = this.heardNow(this.player.tracks.value)
+    this.move = { gen: this.fileGen, to: at, rest: [], from: at, back: true, sound: track, wantAudio: this.wantAudio, lang, position: this.player.currentPosition, then: null }
+    this.wantAudio = track ?? this.wantAudio
+    this.goTo(at)
   }
 
   override dispatchKeyEvent(event: KeyEvent): boolean {
@@ -1566,6 +2004,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       }
       return super.dispatchKeyEvent(event)
     }
+    // Presses after "Next episode", while that one is on its way: none of them is for the new episode.
+    if (key === Key.DPAD_CENTER) {
+      if (ui.error.value === null && this.nextGuard.holdsOk(now())) return true
+    } else if (key !== Key.MEDIA_NEXT) this.nextGuard.move()
     const wasVisible = ui.visible.value
     const floating = ui.floating // as it was before this key
     ui.touched = Date.now()
@@ -1579,7 +2021,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         return true
       }
       if (ok && floating instanceof FloatingNext && !ui.onKeep) {
-        this.playNext()
+        this.nextPressed()
         return true
       }
       if (key === Key.BACK && floating instanceof FloatingNext) {
@@ -1609,7 +2051,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         this.scrub(false, event.repeatCount)
         return true
       case Key.MEDIA_NEXT:
-        this.playNext()
+        if (event.repeatCount === 0) this.nextPressed()
         return true
       case Key.BACK:
         if (ui.tracksOpen.value) {
@@ -1789,12 +2231,48 @@ export function codes(lang: string): string[] {
 }
 
 /**
+ * A line under Audio: "Persian (dubbed)" for a dub, "English (original)" for the sound it was made with
+ * ([original]), else the language ([lang]), else "Original".
+ */
+function soundLabel(sound: string | null, lang: string | null, original: string | null): string {
+  if (sound !== null && sound.startsWith('dub') && (lang === null || SubtitleCheck.norm(dubbedIn(sound)) === lang)) return versionLabel(sound === 'dub' ? 'dub:nl' : sound)
+  const heard = lang ?? original
+  if (heard === null) return t('version_original')
+  const name = capitalize(languageName(heard))
+  return heard === original ? t('version_original_in', name) : name
+}
+
+/**
  * Java's `Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())`: the language's name in the
  * app's language. Old TVs have no Intl.DisplayNames; there the language's own name is used ("Nederlands").
  * (The same as LiveSession's, which keeps it to itself.)
  */
 function displayLanguage(code: string | null): string | null {
   if (code === null) return null
+  const base = twoLetters(code)
+  const Display = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => { of(c: string): string | undefined } }).DisplayNames
+  if (Display) {
+    try {
+      const name = new Display([Texts.language], { type: 'language' }).of(base)
+      if (name && name !== base) return name
+    } catch (_e) {
+      // An unknown code: falls through.
+    }
+  }
+  for (const [c2, english, own] of LOCALES) if (c2 === base) return Texts.language === 'en' ? english : own
+  return base.length === 3 || base.length === 2 ? code : null
+}
+
+/** What a file may call the language [tag] itself: in the TV's language, in English, in its own, or by its codes. */
+function languageNames(tag: string): string[] {
+  const base = twoLetters(tag)
+  const out = [languageName(tag), tag].concat(codes(base))
+  for (const [c2, english, own] of LOCALES) if (c2 === base) out.push(english, own)
+  return out
+}
+
+/** The language of "nld-NL", "dut" or "nl": "nl"; three letters when it has no shorter code. */
+function twoLetters(code: string): string {
   let base = (code.split('-')[0] as string).toLowerCase()
   if (base.length === 3) {
     for (const two in ISO3) {
@@ -1807,17 +2285,7 @@ function displayLanguage(code: string | null): string | null {
     const B: Record<string, string> = { dut: 'nl', ger: 'de', fre: 'fr', chi: 'zh', cze: 'cs', gre: 'el', per: 'fa', rum: 'ro', slo: 'sk', alb: 'sq', arm: 'hy', baq: 'eu', bur: 'my', geo: 'ka', ice: 'is', mac: 'mk', mao: 'mi', may: 'ms', tib: 'bo', wel: 'cy' }
     if (B[base]) base = B[base] as string
   }
-  const Display = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => { of(c: string): string | undefined } }).DisplayNames
-  if (Display) {
-    try {
-      const name = new Display([Texts.language], { type: 'language' }).of(base)
-      if (name && name !== base) return name
-    } catch (_e) {
-      // An unknown code: falls through.
-    }
-  }
-  for (const [c2, english, own] of LOCALES) if (c2 === base) return Texts.language === 'en' ? english : own
-  return base.length === 3 || base.length === 2 ? code : null
+  return base
 }
 
 /* ---------- the screen ---------- */
@@ -1973,7 +2441,9 @@ const Controls = memo(function Controls(q: {
   const episodes = useFlow(ui.episodes)
   const text = useFlow(ui.text)
   const audio = useFlow(ui.audio)
+  const otherAudio = useFlow(ui.otherAudio)
   const versions = useFlow(ui.versions)
+  const searchOnline = useFlow(ui.searchOnline)
   const speed = useFlow(ui.speed)
   const speeds = p.player.capabilities.speeds
   return (
@@ -2010,7 +2480,8 @@ const Controls = memo(function Controls(q: {
             {next !== null && <NextButton ui={ui} onNext={p.onNext} focus={q.nextFocus} />}
             {/* A series: straight to its episode list (the page under the player). */}
             {episodes && <IconAction icon="List" label={t('episodes')} onClick={p.onClose} plain />}
-            {(text.length > 0 || audio.length > 1 || versions.length > 1) && (
+            {/* Also for a film that has nothing to choose itself: subtitles can be searched online. */}
+            {(text.length > 0 || audio.length + otherAudio.length > 1 || versions.length > 1 || searchOnline !== null) && (
               <IconAction
                 icon="Subtitles"
                 label={t(versions.length > 1 ? 'subs_audio_version' : 'subs_audio')}
@@ -2196,6 +2667,8 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
   const versions = useFlow(ui.versions)
   const text = useFlow(ui.text)
   const audio = useFlow(ui.audio)
+  const otherAudio = useFlow(ui.otherAudio)
+  const sounds = audio.concat(otherAudio)
   const shiftSubs = useFlow(ui.shiftSubs)
   const onlineOn = useFlow(ui.onlineOn)
   const subOffset = useFlow(ui.subOffset)
@@ -2204,6 +2677,23 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
   const searchOnline = useFlow(ui.searchOnline)
   const results = useFlow(ui.onlineResults)
   const searching = useFlow(ui.onlineSearching)
+  const tab = useFlow(ui.onlineTab)
+  // "Search online" goes away when it is pressed: the remote goes along to what comes in its place, unless it has moved on.
+  const found = useFocusRequester()
+  const follow = useRef(false)
+  useEffect(() => {
+    if (!follow.current || results === null) return
+    const timer = setTimeout(() => found.requestFocus(), 80)
+    return () => clearTimeout(timer)
+  }, [found, results, searching])
+  const panelFocus = useConst(
+    (): FocusProps => ({
+      ...floatingPanelFocus,
+      onPreviewKey: (e) => {
+        if (e.action === 'down' && e.key !== Key.DPAD_CENTER) follow.current = false
+      },
+    }),
+  )
   const close = () => {
     ui.tracksOpen.value = false
   }
@@ -2215,7 +2705,7 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
     shown.forEach((o, i) => {
       items.push(
         <ChoiceRow
-          key={title + '/' + i + '/' + o.label}
+          key={title + '/' + i}
           text={o.label}
           selected={o.selected}
           onClick={() => {
@@ -2230,9 +2720,21 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
     const hidden = all.length - shown.length
     if (hidden > 0) items.push(<ChoiceRow key={title + '/more'} text={t('more_languages', hidden)} selected={false} onClick={onOpen} opens />)
   }
-  const hasVersions = versions.length > 1
-  if (hasVersions) section('version', versions, true, () => {}, true, true)
-  section('subtitles', text, allText, () => setAllText(true), !hasVersions, !hasVersions)
+  // What you hear, then which copy of that, then the subtitles. What you hear is always there, also when there
+  // is no other: then it only tells, and the panel opens on the first real choice. A sound can be a track of
+  // this file or another version; which one is the player's business.
+  const hasAudio = sounds.length > 0
+  const pickAudio = sounds.length > 1
+  if (hasAudio) section('audio', sounds, allAudio, () => setAllAudio(true), true, pickAudio)
+  if (versions.length > 1) section('version', versions, true, () => {}, !hasAudio, !pickAudio)
+  const above = hasAudio || versions.length > 1
+  const picked = pickAudio || versions.length > 1 // where it opens is above the subtitles
+  section('subtitles', text, allText, () => setAllText(true), !above, !picked)
+  // A file without subtitles of its own: what else there is still stands under "Subtitles".
+  const onlyElsewhere = text.length === 0 && (useRegular !== null || searchOnline !== null)
+  if (onlyElsewhere)
+    items.push(above ? <div key="h/subtitles" className={css.sectionGap}><PanelSection text={t('subtitles')} /></div> : <PanelHeader key="h/subtitles" title={t('subtitles')} />)
+  const elsewhereFirst = onlyElsewhere && !picked ? { requester: first } : undefined
   // Downloaded subtitles: their timing (left/right), and the way back to the file that has subtitles of its own.
   if (shiftSubs !== null && onlineOn) items.push(<TimingRow key="timing" offsetMs={subOffset} shift={shiftSubs} />)
   if (useRegular !== null)
@@ -2245,25 +2747,39 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
           useRegular.select()
           close()
         }}
+        focus={elsewhereFirst}
       />,
     )
   // Subtitles another version has (it switches), then what OpenSubtitles offers (one download each).
   section('in_other_versions', otherSubs, true, () => {}, false, false)
   if (searchOnline !== null) {
-    if (results === null) items.push(<ChoiceRow key="search" text={t('search_online')} selected={false} onClick={searchOnline} opens />)
+    if (results === null) items.push(<ChoiceRow key="search" text={t('search_online')} selected={false} onClick={() => { follow.current = true; searchOnline() }} focus={useRegular === null ? elsewhereFirst : undefined} opens />)
     else {
       items.push(
         <div key="os" className={css.sectionGap}>
           <PanelSection text={t('opensubtitles')} />
         </div>,
       )
-      if (searching) items.push(<ChoiceRow key="searching" text={t('searching_online')} selected={false} onClick={() => {}} />)
-      else if (results.length === 0) items.push(<ChoiceRow key="none" text={t('online_none_found')} selected={false} onClick={() => {}} />)
-      else
-        results.forEach((o, i) =>
+      if (searching) items.push(<ChoiceRow key="searching" text={t('searching_online')} selected={false} onClick={() => {}} focus={{ requester: found }} />)
+      else if (results.every((it) => it.files.length === 0)) items.push(<ChoiceRow key="none" text={t('online_none_found')} selected={false} onClick={() => {}} focus={{ requester: found }} />)
+      else {
+        const tabs = results.length > 1
+        // A tab per language, with how many there are.
+        if (tabs)
+          items.push(
+            <FocusGroup key="os/tabs" className={css.onlineTabs} focus={{ enter: () => found }} data-testid="vod-online-tabs">
+              {results.map((it, i) => (
+                <Pill key={it.language} text={it.language + '  ' + it.files.length} selected={i === tab} height={28} onClick={() => { ui.onlineTab.value = i }} focus={i === tab ? { requester: found } : undefined} />
+              ))}
+            </FocusGroup>,
+          )
+        const files = results[tab]?.files ?? []
+        if (files.length === 0) items.push(<ChoiceRow key="none" text={t('online_none_found')} selected={false} onClick={() => {}} />)
+        files.forEach((o, i) =>
           items.push(
             <ChoiceRow
-              key={'os/' + i}
+              key={'os/' + tab + '/' + i}
+              focus={!tabs && i === 0 ? { requester: found } : undefined}
               text={o.label}
               selected={false}
               onClick={() => {
@@ -2274,13 +2790,11 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element {
             />,
           ),
         )
+      }
     }
   }
-  // One audio track is no choice: not listed (the panel may be open for the version alone).
-  const audioFirst = !hasVersions && text.length === 0
-  section('audio', audio.length > 1 ? audio : [], allAudio, () => setAllAudio(true), audioFirst, audioFirst)
   return (
-    <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-tracks">
+    <FocusGroup className={css.panelHolder} focus={panelFocus} data-testid="vod-tracks">
       <VerticalScroll className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }} margin={18}>
         <div className={css.panelLines}>{items}</div>
       </VerticalScroll>

@@ -11,10 +11,13 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../../kit/focus/engine'
 import { pressForPointer } from '../../kit/focus/react'
 import { Key } from '../../kit/keys'
+import { afterStep, dropStep } from '../../kit/afterStep'
 import { useConst, useLatest } from '../../kit/hooks'
 import { LazyRow, type ListInfo } from '../../kit/lazy/LazyList'
 import { LazyListState } from '../../kit/lazy/LazyListState'
-import { DP } from '../../kit/stage'
+import { DP, px } from '../../kit/stage'
+import { CALENDAR_ROW } from '../../data/Recommender'
+import { Ahead } from '../../kit/pictureQueue'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
@@ -285,7 +288,8 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // first card with nothing to its left, and past the last card comes the first again; once round, left
   // goes back across that seam. Ranked rows and short rows keep their ends, so a card never shows twice.
   const loops = style !== RowStyle.SERVICES && style !== RowStyle.TOP && row.cards.length >= (style === RowStyle.WIDE ? 5 : 8)
-  const more = !!p.onMore && row.cards.length >= 12
+  // The row of new episodes ends in the calendar however short it is: there is no other way in.
+  const more = !!p.onMore && (row.cards.length >= 12 || row.id === CALENDAR_ROW)
   const n = style === RowStyle.SERVICES ? (row.services ?? []).length : row.cards.length + (more ? 1 : 0)
   const cycle = n
   const framed = style !== RowStyle.SERVICES
@@ -360,7 +364,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
       const s = ctx.current.ring
       s.viewport = info.viewport / DP
       if (info.focused < 0) s.focused = false
-      fetchAhead(s, row, wide, widen, loops, listEl.current, prefetch)
+      afterStep(s, () => fetchAhead(s, row, wide, widen, loops, listEl.current, prefetch))
     },
     [ctx, row, wide, widen, loops, prefetch],
   )
@@ -372,10 +376,13 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // Kotlin's LaunchedEffect(ring.pos, ring.focused, filled): run again when TMDB filled a title in.
   useEffect(() => {
     if (!widen || !prefetch) return
-    return prefetch.filled.subscribe(() => fetchAhead(ring, row, wide, widen, loops, listEl.current, prefetch))
+    return prefetch.filled.subscribe(() => afterStep(ring, () => fetchAhead(ring, row, wide, widen, loops, listEl.current, prefetch)))
   }, [widen, prefetch, ring, row, wide, loops])
   // Kotlin's DisposableEffect(ring) { onDispose { WideWarm.release(ring) } }.
-  useEffect(() => (widen ? () => WideWarm.release(ring) : undefined), [widen, ring])
+  useEffect(() => () => {
+    dropStep(ring)
+    if (widen) WideWarm.release(ring)
+  }, [widen, ring])
   const listEl = useRef<HTMLDivElement | null>(null)
   const onFocusLeft = useCallback(() => {
     const s = ctx.current.ring
@@ -512,8 +519,8 @@ const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: Row
   }
   if (i === row.cards.length) {
     return (
-      <Tile onClick={() => ctx.current.props.onMore?.()} scale={1} ring={false} focus={focus} className={css.seeAll}>
-        <div className={css.seeAllText + ' text-titleMedium'}>{t('see_all')}</div>
+      <Tile onClick={() => ctx.current.props.onMore?.()} scale={1} ring={false} focus={focus} className={css.seeAll} style={style === RowStyle.WIDE ? { width: px(WIDE_W), height: px(WIDE_H) } : undefined}>
+        <div className={css.seeAllText + ' text-titleMedium'}>{t(row.id === CALENDAR_ROW ? 'episode_calendar' : 'see_all')}</div>
       </Tile>
     )
   }
@@ -566,6 +573,7 @@ export function fetchAhead(
   // picture the moment the ring reaches it. In the rows above and below too, where the ring would land.
   if (widen) {
     const need: string[] = []
+    const soon: string[] = []
     // Behind the ring too: going back left, those tiles turn wide again.
     const from = ring.focused ? -BEHIND : 0
     const to = ring.focused ? 8 : 1
@@ -574,14 +582,15 @@ export function fetchAhead(
       if (c.keyArt == null && prefetch) prefetch.needArt(c.key, true)
       const urls = wideArtUrls(c)
       if (!urls) continue
-      need.push(urls[0])
-      if (urls[1]) need.push(urls[1])
+      const list = step === 0 || step === 1 ? soon : need
+      list.push(urls[0])
+      if (urls[1]) list.push(urls[1])
       // A built tile gets its wide pictures in place (Kotlin's rememberWideArt reads them from memory).
       const tile = el ? el.querySelector('[data-index="' + (ring.pos + step) + '"]') : null
       if (tile) warmWide(tile)
     }
     // Held by the row, so they are still there when the ring gets to them (see WideWarm).
-    WideWarm.hold(ring, need)
+    WideWarm.hold(ring, soon.concat(need), ring.focused ? soon.length : 0)
   }
   if (!ring.focused) return
   // Left of the ring as well as right of it: memory lets go of the tiles you passed a while ago, and
@@ -606,20 +615,20 @@ function floorMod(a: number, n: number): number {
  * the screen from the tile the row stands on ([from]: where you left it, the first one in a row not been to),
  * and ([widen]) the wide picture of that tile, which the ring lands on.
  */
-export function warmRow(row: HomeRow, widen: boolean, from: number = 0): void {
+export function warmRow(row: HomeRow, widen: boolean, from: number = 0, ahead: Ahead = Ahead.Near): void {
   const n = row.cards.length
   if (n === 0) return
   const wide = row.style === RowStyle.WIDE
   // One before it too: the tile left of the ring is still half in view.
   for (let step = -1; step < Math.min(n - 1, wide ? 5 : 8); step++) {
     const c = row.cards[floorMod(from + step, n)]
-    Warm.picture(sized(wide ? c.wideImage ?? c.backdrop ?? c.poster : c.poster, wide ? 'w500' : 'w342'))
+    Warm.picture(sized(wide ? c.wideImage ?? c.backdrop ?? c.poster : c.poster, wide ? 'w500' : 'w342'), null, ahead)
   }
   if (widen && row.style === RowStyle.POSTER) {
     const urls = wideArtUrls(row.cards[floorMod(from, n)])
     if (urls) {
-      WideWarm.warm(urls[0])
-      if (urls[1]) WideWarm.warm(urls[1])
+      WideWarm.warm(urls[0], ahead)
+      if (urls[1]) WideWarm.warm(urls[1], ahead)
     }
   }
 }

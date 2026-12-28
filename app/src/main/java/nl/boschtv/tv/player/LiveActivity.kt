@@ -69,6 +69,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.App
 import nl.boschtv.tv.R
+import nl.boschtv.tv.core.CameraKind
+import nl.boschtv.tv.core.CameraSet
+import nl.boschtv.tv.core.Cameras
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.ui.programme
 import nl.boschtv.tv.data.db.ProgrammeEntity
@@ -76,19 +79,21 @@ import nl.boschtv.tv.data.on
 import nl.boschtv.tv.ui.BoschTheme
 import nl.boschtv.tv.ui.ChoiceRow
 import nl.boschtv.tv.ui.PanelHeader
+import nl.boschtv.tv.ui.PanelSection
 import nl.boschtv.tv.ui.IconAction
 import nl.boschtv.tv.ui.Ink
 import nl.boschtv.tv.ui.MainButton
 import nl.boschtv.tv.ui.Sym
 import nl.boschtv.tv.ui.Texts
 import nl.boschtv.tv.ui.Tile
+import nl.boschtv.tv.ui.languageName
 import nl.boschtv.tv.ui.vector
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
-enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH, NOTICES }
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH, NOTICES, CAMERAS }
 
 /** The settings panel's pages: its main list, and the list each line opens. */
-enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
+enum class SettingsPage { MAIN, CHANNEL, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
 
 /** One clip on the box: what it is ("⚽ 23' Pavlidis · AZ – Sturm Graz") and its file. */
 data class ClipItem(val label: String, val file: java.io.File)
@@ -119,6 +124,8 @@ class LiveScreenUi {
     var clipLoading by mutableStateOf<String?>(null)
     var panel by mutableStateOf(LivePanel.NONE)
     var page by mutableStateOf(SettingsPage.MAIN)
+    /** A page inside the match panel (the line-ups): Back goes to the panel first. */
+    val panelBack = nl.boschtv.tv.ui.PanelBack()
     var banner by mutableStateOf(false)
     /** The playback bar (the film player's): while paused, behind live or watching from the start. */
     var bar by mutableStateOf(false)
@@ -128,8 +135,16 @@ class LiveScreenUi {
     val grid = TimelineUi()
     /** A key this app does not know, last pressed: shown in the info panel, to find out what a remote sends. */
     var unknownKey by mutableStateOf<String?>(null)
+    /** The match, race or tournament on the channel being watched: the settings offer its other channels. */
+    var event by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
     /** The soccer match on the channel being watched (once it has started): its stats are a button in the bar. */
     var match by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
+    /** The cameras of the race on the channel being watched (drivers, track map): a button in the bar. */
+    var cameras by mutableStateOf<CameraSet<LiveChannel>?>(null)
+    /** Where that race and the championship stand. */
+    var race by mutableStateOf<nl.boschtv.tv.data.sport.RaceBoard?>(null)
+    /** The darts or tennis tournament or the fight night on the channel being watched: its schedule and results are a button in the bar. */
+    var tournament by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
     /** What is on is a match shown again (its programme's start): said in the banner and the bar. */
     var repeatAt by mutableStateOf<Long?>(null)
 }
@@ -153,6 +168,8 @@ class LiveActivity : ComponentActivity() {
     /** OK is down: a short press opens the channel list, a long one the settings. */
     private var okDown = false
     private var okLong = false
+    /** OK went down in the guide: only then is its release for the guide (not that of the button that opened it). */
+    private var gridOk = false
     private val screenOn = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = keepOn()
         override fun onPlaybackStateChanged(playbackState: Int) = keepOn()
@@ -335,16 +352,62 @@ class LiveActivity : ComponentActivity() {
 
     private fun open(panel: LivePanel, page: SettingsPage = SettingsPage.MAIN) {
         ui.panel = panel; ui.page = page; ui.banner = false; ui.bar = false
-        if (panel == LivePanel.GUIDE) ui.grid.open(s.zapList.indexOfFirst { it.family == s.current?.family }.coerceAtLeast(0))
+        if (panel == LivePanel.GUIDE) {
+            val g = ui.grid
+            g.show(s.zapGroup, s.zapList, onChannel())
+            g.open(g.row)
+            lifecycleScope.launch { g.lists = guideLists() }
+        }
     }
 
-    private fun close() { ui.panel = LivePanel.NONE; ui.page = SettingsPage.MAIN }
+    /** The channel you are on; with a camera of a race on screen that is the broadcast it belongs to. */
+    private fun onChannel(): String? = (s.broadcast ?: s.current)?.family
+
+    /** Every list there is something in, as in the list of channels. */
+    private suspend fun guideLists(): List<Pair<String, String>> =
+        (if (s.favorites.isEmpty() && s.zapGroup != GROUP_FAVORITES) emptyList() else listOf(GROUP_FAVORITES to Texts.get(R.string.favorites))) +
+            c.live.snapshot().groups.map { it.id to it.name } + (GROUP_ALL to Texts.get(R.string.all_channels))
+
+    private var listJob: Job? = null
+
+    /** Another list of channels in the guide. Up and Down while watching follow it once a channel is chosen there. */
+    private fun guideList(id: String) {
+        val g = ui.grid
+        g.list = id
+        listJob?.cancel()
+        listJob = lifecycleScope.launch { g.show(id, session.channelsOf(id), onChannel()) }
+    }
+
+    /** A channel was chosen in the guide: Up and Down go through the list it was chosen from. */
+    private fun zapAsGuide() {
+        if (ui.panel == LivePanel.GUIDE) { s.zapGroup = ui.grid.listShown; s.zapList = ui.grid.channels }
+    }
+
+    private fun close() { ui.panelBack.step = null; ui.panel = LivePanel.NONE; ui.page = SettingsPage.MAIN }
 
     private fun zap(delta: Int) {
         val list = s.zapList
         if (list.isEmpty()) return
-        val i = list.indexOfFirst { it.family == s.current?.family }
+        // On a camera of a race the channel is still the broadcast it belongs to.
+        val i = list.indexOfFirst { it.family == (s.broadcast ?: s.current)?.family }
         session.tune(list[((if (i < 0) 0 else i + delta) % list.size + list.size) % list.size])
+        showBanner()
+    }
+
+    /** Shows a camera of the race in place of the broadcast; [ch] can be a broadcast itself, the same one or another. */
+    private fun camera(ch: LiveChannel, immediate: Boolean = true) {
+        val main = ui.cameras?.broadcast
+        session.tune(ch, immediate, broadcast = main?.takeIf { ui.cameras?.feeds.orEmpty().none { it.family == ch.family } })
+    }
+
+    private var camerasSaid = false
+
+    /** The next camera ([delta] -1: the one before), round and round, the broadcast included. */
+    private fun nextCamera(delta: Int) {
+        val list = ui.cameras?.all.orEmpty()
+        if (list.isEmpty()) return
+        val i = list.indexOfFirst { it.family == s.current?.family }
+        camera(list[((if (i < 0) 0 else i + delta) % list.size + list.size) % list.size], immediate = false)
         showBanner()
     }
 
@@ -385,11 +448,12 @@ class LiveActivity : ComponentActivity() {
     /** OK on a programme in the guide: watch it now, from the start, or see what can be done with it. */
     private fun guideOk() {
         val g = ui.grid
-        val ch = s.zapList.getOrNull(g.row) ?: return
-        val p = g.selected(s.zapList)
+        val ch = g.channels.getOrNull(g.row) ?: return
+        val p = g.selected(g.channels)
         val now = System.currentTimeMillis()
         when {
             p == null || p.start <= now && p.stop > now -> {
+                zapAsGuide()
                 close()
                 if (ch.family != s.current?.family || s.replay != null || s.behind) session.tune(ch, immediate = true)
                 showBanner()
@@ -401,6 +465,7 @@ class LiveActivity : ComponentActivity() {
     // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (BackGuard.skips(event)) return true
         val code = event.keyCode
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
         // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
@@ -435,6 +500,18 @@ class LiveActivity : ComponentActivity() {
             }
             return true
         }
+        // In the guide too: a short OK is the programme, a long one goes to the strip of days.
+        if (ok && ui.panel == LivePanel.GUIDE && ui.actions == null && !okDown) {
+            val g = ui.grid
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) { gridOk = true; okLong = false }
+                    else if (gridOk && !okLong && event.repeatCount >= 2) { okLong = true; if (g.onDays) g.leaveStrips() else g.onDays = true }
+                }
+                KeyEvent.ACTION_UP -> { if (gridOk && !okLong) { if (g.onDays) g.leaveStrips() else guideOk() }; gridOk = false }
+            }
+            return true
+        }
         // The OK that opened a panel is still held: its repeats and release are not for the panel.
         if (ok && okDown) { if (event.action == KeyEvent.ACTION_UP) okDown = false; return true }
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
@@ -461,17 +538,28 @@ class LiveActivity : ComponentActivity() {
         }
         if (ui.panel == LivePanel.GUIDE) {
             val g = ui.grid
-            val list = s.zapList
+            val list = g.channels
+            if (g.onLists) when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { g.nextList(-1)?.let(::guideList); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { g.nextList(1)?.let(::guideList); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { g.onLists = false; return true }
+            }
+            if (g.onDays) when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { g.pickDay(g.dayShown() - 1); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_NEXT -> { g.pickDay(g.dayShown() + 1); return true }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BACK -> { g.leaveStrips(); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { g.toLists(); return true }
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.leaveStrips()
+            }
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> g.move(list, 0, -1)
-                KeyEvent.KEYCODE_DPAD_DOWN -> g.move(list, 0, 1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> if (g.row < list.size - 1) g.move(list, 0, 1) else g.onDays = true
                 KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_DOWN -> g.move(list, 0, 6)
                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_UP -> g.move(list, 0, -6)
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> g.move(list, -1, 0)
                 KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> g.move(list, 1, 0)
                 KeyEvent.KEYCODE_MEDIA_NEXT -> g.day(list, 1)
                 KeyEvent.KEYCODE_MEDIA_PREVIOUS -> g.day(list, -1)
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> guideOk()
                 KeyEvent.KEYCODE_BACK -> close()
                 else -> return super.dispatchKeyEvent(event)
             }
@@ -479,7 +567,7 @@ class LiveActivity : ComponentActivity() {
         }
         if (ui.panel != LivePanel.NONE) {
             if (code == KeyEvent.KEYCODE_BACK) {
-                if (ui.panel == LivePanel.SETTINGS && ui.page != SettingsPage.MAIN) ui.page = SettingsPage.MAIN else close()
+                if (ui.panel == LivePanel.SETTINGS && ui.page != SettingsPage.MAIN) ui.page = SettingsPage.MAIN else if (!ui.panelBack.back()) close()
                 return true
             }
             return super.dispatchKeyEvent(event)
@@ -506,14 +594,18 @@ class LiveActivity : ComponentActivity() {
             KeyEvent.KEYCODE_MEDIA_REWIND -> { session.skip(-30_000); showBar() }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (shifted) { session.skip(30_000); showBar() } }
             // Arrows follow the channel list: down is the next channel (1 -> 2), up the previous one.
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> if (!shifted) zap(1)
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!shifted) zap(-1)
+            // On a camera of a race they go from camera to camera; the channel keys still change the channel.
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT -> if (!shifted) { if (s.broadcast != null) nextCamera(1) else zap(1) }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (!shifted) { if (s.broadcast != null) nextCamera(-1) else zap(-1) }
+            KeyEvent.KEYCODE_CHANNEL_UP -> if (!shifted) zap(1)
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> if (!shifted) zap(-1)
             KeyEvent.KEYCODE_DPAD_LEFT -> if (shifted) { session.skip(-30_000); showBar() } else open(LivePanel.CHANNELS)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (shifted) { session.skip(30_000); showBar() } else open(LivePanel.GUIDE)
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> digit(code - KeyEvent.KEYCODE_0)
             in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> digit(code - KeyEvent.KEYCODE_NUMPAD_0)
             KeyEvent.KEYCODE_BACK -> when {
                 shifted -> { session.goLive(); showBanner() }
+                s.broadcast != null -> { session.tune(s.broadcast!!, immediate = true); showBanner() }
                 ui.banner -> ui.banner = false
                 else -> finish()
             }
@@ -544,14 +636,30 @@ class LiveActivity : ComponentActivity() {
         val c = nl.boschtv.tv.ui.rememberContainer()
         LaunchedEffect(s.current?.family) {
             val family = s.current?.family
-            while (true) {
-                ui.match = family?.let { f -> runCatching { c.sport.onChannel(f) }.getOrNull() }
+            // What the Live TV page knew already, at once: looking again can take a while, and until then there was no other channel to switch to.
+            ui.event = family?.let { c.sport.knownOn(it) }
+            try { while (true) {
+                val on = family?.let { f -> runCatching { c.sport.onChannel(f) }.getOrNull() }
+                ui.event = on
+                val racing = on?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.F1 }
+                ui.cameras = s.current?.let { ch -> runCatching { c.live.cameras(ch, race = racing != null, broadcast = s.broadcast, showing = racing?.versions.orEmpty().map { it.channel }) }.getOrNull() }
+                if (ui.cameras == null && ui.panel == LivePanel.CAMERAS) close()
+                // Said once, the first time there are any: OK opens them.
+                if (ui.cameras != null && !camerasSaid && s.broadcast == null && ui.panel == LivePanel.NONE && ui.note == null) {
+                    camerasSaid = true
+                    note(LiveNote(Texts.get(R.string.cameras), Texts.get(R.string.cameras_note), { open(LivePanel.CAMERAS) }))
+                }
+                ui.match = on
                     ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
-                if (ui.match == null && ui.panel == LivePanel.MATCH) close()
+                c.alerts.watching(ui.match?.event.takeIf { s.replay == null }, s.current)
+                // The last answer stays when the scoreboard doesn't give one now.
+                ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
+                ui.tournament = on?.takeIf { it.event.tournament?.known == true }
+                if (ui.match == null && ui.race == null && ui.tournament == null && ui.panel == LivePanel.MATCH) close()
                 val at = System.currentTimeMillis()
                 ui.repeatAt = family?.let { f -> runCatching { c.sport.repeatOn(f, at, at + 1) }.getOrNull() }?.start
-                delay(60_000)
-            }
+                delay(if (c.sport.settled) 60_000 else 10_000)
+            } } finally { c.alerts.left() }
         }
         // The Moments list, once a minute (today's scoreboard is fetched once a minute anyway). A goal or red
         // card that is new gets a short note; nothing is fetched or stopped for it.
@@ -624,7 +732,7 @@ class LiveActivity : ComponentActivity() {
 
             // At the top: channels put their own subtitles at the bottom, and the banner must not cover them.
             AnimatedVisibility(ui.banner && ui.panel == LivePanel.NONE && !ui.bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
-                s.current?.let { Banner(it, s, ui.repeatAt) }
+                s.current?.let { Banner(it, s, ui.repeatAt, ui.race) }
             }
             AnimatedVisibility(ui.bar && ui.panel == LivePanel.NONE, enter = fadeIn(), exit = fadeOut()) { PlaybackBar() }
             s.clip?.let { clip -> if (ui.panel == LivePanel.NONE && !ui.bar) ClipBadge(clip, Modifier.align(Alignment.TopStart)) }
@@ -633,7 +741,7 @@ class LiveActivity : ComponentActivity() {
             // Notes at the top: the subtitles are at the bottom. Also while a panel is open (a goal is not
             // missed because the stats are up), then on the side the panel leaves free.
             ui.note?.let { n ->
-                val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES)
+                val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS)
                 NoteCard(n, Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd))
             }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
@@ -655,13 +763,19 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.panel == LivePanel.SETTINGS, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { SettingsPanel() }
+            AnimatedVisibility(ui.panel == LivePanel.CAMERAS, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd)) {
+                ui.cameras?.let { set -> nl.boschtv.tv.ui.CamerasPanel(set, ui.race, s.current?.family, onPick = { camera(it) }, onDone = { if (ui.panel == LivePanel.CAMERAS) close() }) }
+            }
             AnimatedVisibility(ui.panel == LivePanel.INFO, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
             AnimatedVisibility(ui.panel == LivePanel.MATCH, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) {
+                if (ui.match == null && ui.race == null) ui.tournament?.let { nl.boschtv.tv.ui.TournamentPanel(it, channels = false) }
+                if (ui.match == null) ui.race?.let { nl.boschtv.tv.ui.RacePanel(it, ui.cameras?.drivers.orEmpty()) }
                 ui.match?.let { m ->
                     // A goal or a card again, as a short clip; live again when it ends.
-                    nl.boschtv.tv.ui.MatchPanel(m, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; s.current?.let { ch -> watchClips(listOf(LiveSport.MatchMoment(m, mo, ch))) } } else null)
+                    nl.boschtv.tv.ui.MatchPanel(m, ui.panelBack, replay = if (s.current?.archive == true) { mo -> close(); ui.bar = false; s.current?.let { ch -> watchClips(listOf(LiveSport.MatchMoment(m, mo, ch))) } } else null)
                 }
             }
             if (ui.panel == LivePanel.NOTICES) nl.boschtv.tv.ui.NotificationsPanel(onDone = { close() }, onOpen = { n, ch ->
@@ -672,27 +786,14 @@ class LiveActivity : ComponentActivity() {
                 }
             })
             AnimatedVisibility(ui.panel == LivePanel.GUIDE, enter = fadeIn(), exit = fadeOut()) {
-                Timeline(ui.grid, s.zapList, groupName(), s.current?.family, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
+                Timeline(ui.grid, ui.grid.channels, onChannel(), ::guideList, { ch -> session.schedule(ch, 600, ui.grid.earliest) })
             }
             ui.actions?.let { (ch, p) ->
                 nl.boschtv.tv.ui.ProgrammePage(ch, p.on(ch), onDone = { ui.actions = null },
-                    onWatch = { och -> ui.actions = null; close(); session.tune(och, immediate = true); showBanner() },
-                    onReplay = { och, oa -> ui.actions = null; close(); session.replay(och, oa.programme()); showBar() })
+                    onWatch = { och -> ui.actions = null; zapAsGuide(); close(); session.tune(och, immediate = true); showBanner() },
+                    onReplay = { och, oa -> ui.actions = null; zapAsGuide(); close(); session.replay(och, oa.programme()); showBar() })
             }
         }
-    }
-
-    /** The name of the list being zapped through, for the guide's corner. */
-    @Composable
-    private fun groupName(): String {
-        val name by produceState("", s.zapGroup) {
-            value = when (s.zapGroup) {
-                GROUP_ALL -> Texts.get(R.string.all_channels)
-                GROUP_FAVORITES -> Texts.get(R.string.favorites)
-                else -> c.live.snapshot().group(s.zapGroup)?.name ?: ""
-            }
-        }
-        return name
     }
 
     /** The picture, in the size chosen for this channel. */
@@ -724,17 +825,19 @@ class LiveActivity : ComponentActivity() {
         val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(1000) } }
         val ch = s.current ?: return
         val p = s.replay ?: s.programmes.firstOrNull { val at = session.position(); it.start <= at && it.stop > at } ?: s.programmes.firstOrNull()
+        val camera = raceCamera(ch, s)
+        val name = camera?.let { nl.boschtv.tv.ui.cameraTitle(it) } ?: ch.name
         val play = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(80); runCatching { play.requestFocus() } }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.25f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xE6000000)))) {
             Column(Modifier.padding(start = 48.dp, top = 36.dp).fillMaxWidth(0.7f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (p != null && ui.repeatAt == p.start) Tag(stringResource(R.string.repeat).uppercase())
-                    Text(listOfNotNull(ch.name, p?.let { "${hm(it.start)} – ${hm(it.stop)}" }).joinToString(" · ").uppercase(),
+                    Text(listOfNotNull(camera?.let { s.broadcast?.name } ?: ch.name, p?.let { "${hm(it.start)} – ${hm(it.stop)}" }).joinToString(" · ").uppercase(),
                         style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft, maxLines = 1)
                 }
-                Text(p?.title ?: ch.name, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                listOfNotNull(p?.episode, p?.subtitle).joinToString(" · ").ifBlank { null }?.let {
+                Text(if (camera != null) name else p?.title ?: name, style = MaterialTheme.typography.headlineLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                (if (camera != null) listOfNotNull(camera.team?.title, nl.boschtv.tv.ui.spotLine(ui.race, ui.race?.spot(camera.driver)), p?.title) else listOfNotNull(p?.episode, p?.subtitle)).joinToString(" · ").ifBlank { null }?.let {
                     Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (s.paused) p?.description?.let {
@@ -773,6 +876,9 @@ class LiveActivity : ComponentActivity() {
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
                     ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
                     ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
+                    if (ui.match == null && ui.race != null) IconAction(Sym.Leaderboard, stringResource(R.string.race_standings), { open(LivePanel.MATCH) }, plain = true)
+                    if (ui.match == null && ui.race == null && ui.tournament != null) IconAction(Sym.Leaderboard, stringResource(R.string.tournament_panel), { open(LivePanel.MATCH) }, plain = true)
+                    if (ui.cameras != null) IconAction(Sym.Videocam, stringResource(R.string.cameras), { open(LivePanel.CAMERAS) }, plain = true)
                     if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     if (p != null) IconAction(Sym.Info, stringResource(R.string.about_programme), { ui.bar = false; ui.actions = ch to p }, plain = true)
                     IconAction(Sym.Settings, stringResource(R.string.settings), { open(LivePanel.SETTINGS) }, plain = true)
@@ -788,6 +894,10 @@ class LiveActivity : ComponentActivity() {
         LaunchedEffect(ui.page) { delay(80); runCatching { first.requestFocus() } }
         val ch = s.current
         val alertsOn by c.alerts.on.collectAsState()
+        // The same match or tournament on other channels: another country, another commentary.
+        val showing = ui.event?.channelsNow(ch?.family).orEmpty()
+        @Composable fun ChannelRow(v: nl.boschtv.tv.data.sport.LiveSport.Version, modifier: Modifier) = ChoiceRow(v.name, v.channel.family == ch?.family, { close(); if (v.channel.family != ch?.family) session.tune(v.channel, immediate = true); showBanner() },
+            modifier, detail = listOfNotNull(languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
         LazyColumn(
             Modifier.floatingPanel(360.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -800,6 +910,7 @@ class LiveActivity : ComponentActivity() {
                     title(Texts.get(R.string.settings), Sym.Settings)
                     class Line(val label: String, val icon: Sym, val value: String? = null, val toggle: Boolean? = null, val go: () -> Unit)
                     val rows = buildList {
+                        if (showing.isNotEmpty()) add(Line(Texts.get(R.string.channel_line), Sym.LiveTv, ch?.name) { ui.page = SettingsPage.CHANNEL })
                         if (s.versions.size > 1) add(Line(Texts.get(R.string.version), Sym.Hd, s.version?.label) { ui.page = SettingsPage.VERSION })
                         add(Line(Texts.get(R.string.sound), Sym.Audio, s.audio.firstOrNull { it.selected }?.label) { ui.page = SettingsPage.SOUND })
                         add(Line(Texts.get(R.string.subtitles), Sym.Subtitles, s.text.firstOrNull { it.selected }?.label ?: Texts.get(R.string.off)) { ui.page = SettingsPage.SUBTITLES })
@@ -821,6 +932,10 @@ class LiveActivity : ComponentActivity() {
                             value = l.value, toggle = l.toggle, opens = l.toggle == null)
                     }
                 }
+                SettingsPage.CHANNEL -> {
+                    title(Texts.get(R.string.channel_line), Sym.LiveTv)
+                    items(showing) { v -> ChannelRow(v, if (v.channel.family == ch?.family) Modifier.focusRequester(first) else Modifier) }
+                }
                 SettingsPage.VERSION -> {
                     title(Texts.get(R.string.version), Sym.Hd)
                     itemsIndexed(s.versions) { i, v ->
@@ -833,6 +948,12 @@ class LiveActivity : ComponentActivity() {
                     title(Texts.get(R.string.sound), Sym.Audio)
                     if (s.audio.isEmpty()) item { Text(stringResource(R.string.no_choice), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, modifier = Modifier.focusRequester(first)) }
                     itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
+                    // Another language is often another channel, not another track of this one.
+                    val others = showing.filter { it.channel.family != ch?.family }
+                    if (others.isNotEmpty()) {
+                        item { PanelSection(Texts.get(R.string.other_channels)) }
+                        items(others) { v -> ChannelRow(v, Modifier) }
+                    }
                 }
                 SettingsPage.SUBTITLES -> {
                     title(Texts.get(R.string.subtitles), Sym.Subtitles)
@@ -980,22 +1101,33 @@ fun LiveBadge(modifier: Modifier = Modifier) {
         modifier = modifier.clip(RoundedCornerShape(4.dp)).background(LiveRed).padding(horizontal = 7.dp, vertical = 2.dp))
 }
 
+/** The camera of a race that is on, when it was picked as one ([LiveState.broadcast]); zapped to, it is a channel as any other. */
+private fun raceCamera(ch: LiveChannel, s: LiveState) = if (s.broadcast != null) Cameras.read(ch.name) else null
+
 /** Number, logo, name and what is on, at the top: shown for a few seconds after each switch. */
 @Composable
-private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null) {
+private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: nl.boschtv.tv.data.sport.RaceBoard? = null) {
     // At the bottom of the screen, as on (almost) every TV and TV box.
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00A0A24)))).padding(start = 48.dp, end = 48.dp, top = 72.dp, bottom = 40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text("${ch.number}", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)
-            if (!ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp, 48.dp))
+            val camera = raceCamera(ch, s)
+            // A camera of a race: the driver as on the timing tower, in the place of the channel number.
+            if (camera != null) {
+                if (camera.kind == CameraKind.DRIVER) {
+                    race?.spot(camera.driver)?.let { nl.boschtv.tv.ui.DriverPhoto(nl.boschtv.tv.data.sport.RaceBoard.photo(it.name, 3), Modifier.size(100.dp, 92.dp)) }
+                    Text(camera.code, style = MaterialTheme.typography.displayLarge, color = Ink.Text)
+                } else Icon(nl.boschtv.tv.ui.cameraIcon(camera.kind).vector(), null, Modifier.size(44.dp), tint = Ink.AccentSoft)
+            } else Text("${ch.number}", style = MaterialTheme.typography.displayLarge, color = Ink.AccentSoft)
+            if (camera == null && !ch.logo.isNullOrBlank()) AsyncImage(ch.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(72.dp, 48.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(ch.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(camera?.let { nl.boschtv.tv.ui.cameraTitle(it) } ?: ch.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (s.versions.size > 1) s.version?.let { Tag(it.label) }
                     if (ch.family in s.favorites) Icon(Sym.Star.vector(true), null, Modifier.size(20.dp), tint = Ink.Accent)
                     if (s.replay == null && repeatAt != null && repeatAt == s.programmes.getOrNull(0)?.start) Tag(stringResource(R.string.repeat))
                 }
                 val now = s.programmes.getOrNull(0)
+                camera?.let { Text(listOfNotNull(nl.boschtv.tv.ui.spotLine(race, race?.spot(it.driver)), it.team?.title).joinToString("  ·  "), style = MaterialTheme.typography.titleLarge, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 when {
                     s.replay != null -> Text(stringResource(R.string.from_start_banner, hm(s.replay!!.start), s.replay!!.title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     s.behind -> {
@@ -1025,7 +1157,7 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null) {
                         style = MaterialTheme.typography.labelLarge, color = if (m.event.state == nl.boschtv.tv.data.sport.EventState.LIVE) LiveRed else Ink.Muted)
                 }
             }
-            if (s.replay == null && !s.behind) Text(stringResource(if (match != null) R.string.live_keys_match else R.string.live_keys), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
+            if (s.replay == null && !s.behind) Text(stringResource(when { camera != null -> R.string.live_keys_camera; match != null -> R.string.live_keys_match; else -> R.string.live_keys }), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
         }
     }
 }

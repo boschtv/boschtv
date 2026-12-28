@@ -13,9 +13,11 @@
  */
 import { BuildConfig } from '../BuildConfig'
 import { ContentPrefs } from '../core/Taxonomy'
+import { Country } from '../core/Country'
 import { Language } from '../core/Language'
+import { sortedByDescending } from '../kit/collections'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
-import { isBlank, toLongOrNull } from '../kit/strings'
+import { isBlank, toIntOrNull, toLongOrNull } from '../kit/strings'
 import { Source } from './xtream/Xtream'
 import { Subscription, Subscriptions } from './xtream/Subscriptions'
 
@@ -77,7 +79,16 @@ const K = {
   TRIAL: 'trial',
   PROBLEM: 'problem',
   SYNC_REPORT: 'sync_report',
+  /** The one language chosen before there was a list; kept as it was, see [ContentPrefs.legacyHome]. */
   HOME_LANGUAGE: 'home_language',
+  /** The languages of films and series in order: "DUTCH,FLEMISH,ENGLISH". */
+  LANGUAGES: 'languages',
+  /** The countries of the TV channels in order: "NL,BE,UK:sport". */
+  TV_COUNTRIES: 'tv_countries',
+  /** How many channels this provider has per country: "IR=243,NL=203". */
+  COUNTRY_COUNTS: 'country_counts',
+  /** How many films and series this provider has per language: "PERSIAN=14200,ENGLISH=80". */
+  LANGUAGE_COUNTS: 'language_counts',
   SERVER_ZONE: 'server_zone',
   PREVIEWS: 'previews',
   PREVIEW_SOUND: 'preview_sound',
@@ -85,6 +96,8 @@ const K = {
   SERVICE_LOGOS: 'service_logos',
   PROFILE: 'profile',
   SLEEP_CHECK: 'sleep_check',
+  SPORT_FOLLOWS: 'sport_follows',
+  HIDE_SCORES: 'hide_scores',
   SUBS: 'subscriptions',
   ACTIVE_SUB: 'active_subscription',
 } as const
@@ -92,7 +105,7 @@ const K = {
 /** Everything learned about one provider: forgotten when another subscription takes over. */
 const LEARNED: string[] = [
   K.EXPIRES, K.MAX_CONN, K.TRIAL, K.PROBLEM, K.SERVER_ZONE, K.LIVE_EXT, K.LAST_SYNC, K.SYNCED_BY, K.CATALOG_FORMAT, K.SYNC_UNFINISHED,
-  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.LAST_CHANNEL, K.LAST_GROUP,
+  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.COUNTRY_COUNTS, K.LANGUAGE_COUNTS, K.LAST_CHANNEL, K.LAST_GROUP,
 ]
 
 /** The settings as they are at one moment (DataStore's `Preferences`). It never changes: an edit makes a new one. */
@@ -197,6 +210,23 @@ function derived<T>(source: StateFlow<Preferences>, fn: (p: Preferences) => T, s
   }
 }
 
+/** "IR=243,NL=203", as [counted] writes it. */
+function readCounts<T>(text: string, of: (code: string) => T | null): Map<T, number> {
+  const out = new Map<T, number>()
+  for (const part of text.split(',')) {
+    const p = part.split('=')
+    const it = p.length === 2 ? of(p[0] as string) : null
+    const n = toIntOrNull(p[1] ?? null)
+    if (it !== null && n !== null) out.set(it, n)
+  }
+  return out
+}
+
+function counted<T>(counts: Map<T, number>, code: (it: T) => string): string {
+  return sortedByDescending(Array.from(counts.entries()), (it) => it[1]).map(([it, n]) => `${code(it)}=${n}`).join(',')
+}
+
+const sameCounts = <T,>(a: Map<T, number>, b: Map<T, number>) => a.size === b.size && Array.from(a.entries()).every(([c, n]) => b.get(c) === n)
 const sameSource = (a: Source, b: Source) => a.equals(b)
 const sameSubs = (a: Subscription[], b: Subscription[]) => Subscriptions.encode(a) === Subscriptions.encode(b)
 
@@ -217,6 +247,10 @@ export class Prefs {
   readonly subscriptions: StateFlow<Subscription[]>
   readonly activeSubscription: StateFlow<number>
   readonly content: StateFlow<ContentPrefs>
+  /** How many channels the provider has per country, most first; empty before the first catalog update. */
+  readonly countryCounts: StateFlow<Map<Country, number>>
+  /** How many films and series the provider has per language, most first; empty before the first catalog update. */
+  readonly languageCounts: StateFlow<Map<Language, number>>
   readonly lastSync: StateFlow<number>
   readonly account: StateFlow<AccountState>
   /** One-line summary of how well the last sync understood the provider's catalog. */
@@ -227,6 +261,8 @@ export class Prefs {
   readonly previews: StateFlow<[boolean, boolean]>
   /** "Are you still watching?" after a few episodes in a row without touching the remote. On by default. */
   readonly sleepCheck: StateFlow<boolean>
+  /** Scores stay away until asked for, for watching a match later. Off by default. */
+  readonly hideScores: StateFlow<boolean>
 
   /** [storage] defaults to localStorage, or to memory only where there is none. */
   constructor(
@@ -242,9 +278,13 @@ export class Prefs {
     this.activeSubscription = derived(d, (p) => (p.long(K.ACTIVE_SUB) ?? 0) | 0)
     this.content = derived(
       d,
-      (p) => new ContentPrefs(p.bool(K.ENGLISH) ?? true, p.bool(K.BELGIAN) ?? true, p.bool(K.ENGLISH_LIVE) ?? false, Language.named(p.str(K.HOME_LANGUAGE) ?? null)),
-      (a, b) => a.english === b.english && a.belgian === b.belgian && a.englishLive === b.englishLive && a.home === b.home,
+      (p) =>
+        ContentPrefs.legacy(Language.named(p.str(K.HOME_LANGUAGE) ?? null), p.bool(K.BELGIAN) ?? true, p.bool(K.ENGLISH) ?? true, p.bool(K.ENGLISH_LIVE) ?? false)
+          .with(p.str(K.LANGUAGES) ?? null, p.str(K.TV_COUNTRIES) ?? null),
+      (a, b) => a.equals(b),
     )
+    this.countryCounts = derived(d, (p) => readCounts(p.str(K.COUNTRY_COUNTS) ?? '', (it) => Country.stored(it)), sameCounts)
+    this.languageCounts = derived(d, (p) => readCounts(p.str(K.LANGUAGE_COUNTS) ?? '', (it) => Language.named(it)), sameCounts)
     this.lastSync = derived(d, (p) => p.long(K.LAST_SYNC) ?? 0)
     this.account = derived(
       d,
@@ -258,6 +298,7 @@ export class Prefs {
     })
     this.previews = derived(d, (p) => [p.bool(K.PREVIEWS) ?? true, p.bool(K.PREVIEW_SOUND) ?? true] as [boolean, boolean], (a, b) => a[0] === b[0] && a[1] === b[1])
     this.sleepCheck = derived(d, (p) => p.bool(K.SLEEP_CHECK) ?? true)
+    this.hideScores = derived(d, (p) => p.bool(K.HIDE_SCORES) ?? false)
   }
 
   private readAll(): Record<string, string> {
@@ -367,6 +408,18 @@ export class Prefs {
     await this.edit((p) => p.setBool(K.SLEEP_CHECK, on))
   }
 
+  async setHideScores(on: boolean): Promise<void> {
+    await this.edit((p) => p.setBool(K.HIDE_SCORES, on))
+  }
+
+  async sportFollows(): Promise<string> {
+    return this.data.value.str(K.SPORT_FOLLOWS) ?? ''
+  }
+
+  async saveSportFollows(v: string): Promise<void> {
+    await this.edit((p) => p.setStr(K.SPORT_FOLLOWS, v))
+  }
+
   /** The provider server's time zone for catch-up addresses; null when the provider does not say. */
   async serverZone(): Promise<string | null> {
     return this.data.value.str(K.SERVER_ZONE) ?? null
@@ -418,16 +471,25 @@ export class Prefs {
 
   /** First login on this TV, before its language is asked: the TV's own language is the one chosen to start with. */
   async startFromDeviceLanguage(): Promise<void> {
-    await this.edit((p) => {
-      if (p.str(K.HOME_LANGUAGE) === undefined && isEmpty(p.str(K.HOST))) p.setStr(K.HOME_LANGUAGE, Language.ofDevice().name)
-    })
+    await this.edit((p) => this.startNew(p))
+  }
+
+  private startNew(p: MutablePreferences): void {
+    if (p.str(K.HOME_LANGUAGE) !== undefined || p.str(K.LANGUAGES) !== undefined || !isEmpty(p.str(K.HOST))) return
+    this.write(p, ContentPrefs.start(Language.ofDevice(), Country.ofDevice()))
+    p.setStr(K.HOME_LANGUAGE, Language.ofDevice().name)
+  }
+
+  private write(p: MutablePreferences, c: ContentPrefs): void {
+    p.setStr(K.LANGUAGES, c.storedLanguages)
+    p.setStr(K.TV_COUNTRIES, c.storedTv)
   }
 
   async saveSource(s: Source): Promise<void> {
     await this.edit((p) => {
       // First login on this TV: start from the TV's own language (changeable in Settings).
       // Installs from before this setting existed have no value and stay Dutch.
-      if (p.str(K.HOME_LANGUAGE) === undefined && isEmpty(p.str(K.HOST))) p.setStr(K.HOME_LANGUAGE, Language.ofDevice().name)
+      this.startNew(p)
       // The first login, or logging in again after logging out: it takes the catalog that is open now.
       const id = (p.long(K.ACTIVE_SUB) ?? 0) | 0
       p.setStr(K.SUBS, Subscriptions.encode([...this.saved(p).filter((sub) => sub.id !== id), new Subscription(id, s)]))
@@ -461,12 +523,15 @@ export class Prefs {
   }
 
   async saveContent(c: ContentPrefs): Promise<void> {
-    await this.edit((p) => {
-      p.setBool(K.ENGLISH, c.english)
-      p.setBool(K.BELGIAN, c.belgian)
-      p.setBool(K.ENGLISH_LIVE, c.englishLive)
-      p.setStr(K.HOME_LANGUAGE, c.home.name)
-    })
+    await this.edit((p) => this.write(p, c))
+  }
+
+  async saveCountryCounts(counts: Map<Country, number>): Promise<void> {
+    await this.edit((p) => p.setStr(K.COUNTRY_COUNTS, counted(counts, (it) => it.code)))
+  }
+
+  async saveLanguageCounts(counts: Map<Language, number>): Promise<void> {
+    await this.edit((p) => p.setStr(K.LANGUAGE_COUNTS, counted(counts, (it) => it.name)))
   }
 
   async lastTrends(): Promise<number> {
@@ -606,7 +671,7 @@ export class Prefs {
 const isEmpty = (s: string | undefined) => s === undefined || s === ''
 
 /** localStorage when there is one that works; else a memory-only stand-in (a private window, a TV that blocks it). */
-function defaultStorage(): KeyValueStorage {
+export function defaultStorage(): KeyValueStorage {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(PREFIX + '__probe', '1')
@@ -617,6 +682,16 @@ function defaultStorage(): KeyValueStorage {
     // Falls through to memory.
   }
   return new MemoryStorage()
+}
+
+/** The keys in [s] that start with [prefix]. Reads the whole storage. */
+export function keysWith(s: KeyValueStorage, prefix: string): string[] {
+  const out: string[] = []
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i)
+    if (k !== null && k.indexOf(prefix) === 0) out.push(k)
+  }
+  return out
 }
 
 /** A storage that lives in memory: for tests, and where localStorage is not usable. */

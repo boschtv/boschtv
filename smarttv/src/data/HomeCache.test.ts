@@ -9,7 +9,7 @@ import { MemoryKeyValue } from './KeyValue'
 const row = (id: string, cards: Card[], style = RowStyle.POSTER, services: Service[] = []): HomeRow => new HomeRow(id, 'Title ' + id, cards, style, services)
 
 describe('HomeCache', () => {
-  const full = new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo', 'http://keyart', 'http://alt')
+  const full = new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo', 'http://keyart', 'http://alt', { day: 20_450, code: 'S1 E2', name: 'Pilot' })
   const bare = new Card('s:n:x:0', 1, 'X', null, null, null, 0, 0, 0, 0, 0, 0, null)
 
   it('gives back the rows it was given, with what a tile shows', async () => {
@@ -21,7 +21,7 @@ describe('HomeCache', () => {
     expect(back[0]!.style).toBe(RowStyle.WIDE)
     const [a, b] = back[0]!.cards as [Card, Card]
     // The wide key art and the second backdrop are not kept (as on Android); the logo is.
-    expect(a).toEqual(new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo'))
+    expect(a).toEqual(new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo', null, null, { day: 20_450, code: 'S1 E2', name: 'Pilot' }))
     expect(b).toEqual(bare)
   })
 
@@ -54,5 +54,18 @@ describe('HomeCache', () => {
     expect(rows[0]!.style).toBe(RowStyle.TOP)
     await kv.set('home:x', JSON.stringify([{ id: 'a', title: 't', style: 'GRID', services: [], cards: [] }]))
     expect(await cache.load('x')).toBeNull()
+  })
+
+  it('knows how long ago a page was kept, and forgets those of one subscription', async () => {
+    const cache = new HomeCache(new MemoryKeyValue())
+    await cache.save('s0-p1-all-any-main', [])
+    await cache.save('s1-p1-all-any-main', [])
+    expect(await cache.kept('s0-p1-all-any-main', 1000)).toBe(true)
+    expect(await cache.kept('s0-p1-all-any-main', 1000, Date.now() + 5000)).toBe(false)
+    expect(await cache.kept('s0-p1-1-any-main', 1000)).toBe(false)
+    await cache.forget(0)
+    expect(await cache.kept('s0-p1-all-any-main', 1000)).toBe(false)
+    expect(await cache.load('s0-p1-all-any-main')).toBeNull()
+    expect(await cache.load('s1-p1-all-any-main')).toEqual([])
   })
 })

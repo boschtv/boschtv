@@ -21,6 +21,9 @@
  */
 import type { AppContainer } from '../App'
 import { TitleQuery, Version } from '../data/Catalog'
+import { ContentPrefs } from '../core/Taxonomy'
+import { Language } from '../core/Language'
+import { SubCandidate } from '../core/SubtitlePick'
 import { Segments } from '../data/SkipTimes'
 import type { TitleEntity } from '../data/db/Entities'
 import type { Benches } from '../workbench'
@@ -94,6 +97,24 @@ export const benches: Benches = {
       const allVersions = c.catalog.allVersions.bind(c.catalog)
       c.catalog.allVersions = (t: TitleEntity) =>
         t.key === key && otherTitle !== null ? [new Version(t.sourceId, t.container, ''), new Version(otherTitle.sourceId, otherTitle.container, '4K')] : allVersions(t)
+    }
+    // The film with Persian subtitles in the picture, and its dub in two files.
+    if (params.get('dub') === '1') {
+      const other = await c.catalog.title((await find(c, 0, 'Tears of Steel')).key)
+      const allVersions = c.catalog.allVersions.bind(c.catalog)
+      c.catalog.allVersions = (t: TitleEntity) =>
+        t.key === key && other !== null
+          ? [new Version(t.sourceId, t.container, 'sub:fa'), new Version(other.sourceId, other.container, 'dub:fa'), new Version(-1, 'mp4', 'copy', 'dub:fa 4K')]
+          : allVersions(t)
+    }
+    // What the film was made in, without asking TMDB.
+    c.trends.originalLanguage = async () => params.get('made')
+    // What OpenSubtitles has: nothing in the first language, a few in the others.
+    if (params.get('online') === '1') {
+      const content = new ContentPrefs([Language.PERSIAN, Language.ENGLISH])
+      c.prefs.contentNow = async () => content
+      c.onlineSubs.search = async (w) =>
+        w.language === 'en' ? [1, 2, 3].map((n) => new SubCandidate(n, 'en', 'Sintel.2010.1080p.BluRay-' + n, 24, 900 - n, n === 1)) : []
     }
     if (params.get('subs') === '1') {
       const player = Playback.player.bind(Playback)

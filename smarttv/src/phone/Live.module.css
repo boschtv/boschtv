@@ -300,3 +300,13 @@
   font-size: 12px;
   color: var(--ink-muted);
 }
+
+/* The TV's drawing of a match, at the TV's own size (236 by 133 dp) and scaled to the tile. */
+.drawn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 236dp;
+  height: 133dp;
+  transform-origin: 0 0;
+}

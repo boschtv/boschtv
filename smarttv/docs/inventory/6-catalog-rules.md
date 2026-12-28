@@ -88,15 +88,15 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 | Feature | Where | Port |
 | --- | --- | --- |
 | Copies of one film or series across categories are one tile; the key is the TMDB number ("m:t123", "s:t123") or else kind + folded name + year ("m:n:landman:2025") | Sync.kt: collect, Candidate | same |
-| Which copy is shown and played first is the lowest score: language (home 0, English 100), +50 for a listing that names no language (MULTI), +10 dubbed, +4 for 4K/Dolby/HEVC; so the viewer's language beats English whatever the quality, a language-labelled listing beats MULTI, undubbed beats dubbed, plain beats 4K | Sync.kt: listingScore | same |
-| Flemish and Dutch both count as the home language (0) but stay distinct exact languages | Sync.kt: Candidate.exact | same |
+| Which copy is shown and played first is the lowest score: place of its language in the viewer's list x 100 (first 0, second 100, ...), +50 for a listing that names no language (MULTI), +10 dubbed, +4 for 4K/Dolby/HEVC; so an earlier language beats a later one whatever the quality, a language-labelled listing beats MULTI, undubbed (or subtitled) beats dubbed, plain beats 4K | Sync.kt: listingScore | same |
+| Flemish and Dutch are one step in the viewer's list but stay distinct exact languages | Language.kt: spoken; Sync.kt: Listing | same |
 | Merged copies keep the best poster (the winner's, else any), plot and backdrop, the highest rating and the newest added time, and the union of genres, services and flags | Sync.kt: merge | same |
-| A film's other language copy (English next to Dutch) stays as an "en" version only when it is not dubbed and has no quality marker; otherwise it is a "copy" with a description like "en 4K" | Sync.kt: merge (alt) | same |
+| A film's copy in another of the viewer's languages stays as a version named by its language ("en", "fa") only when it is not dubbed and has no quality marker; a provider's own "(Dub)"/"(Sub)" copies are named "dub:fa"/"sub:fa"; otherwise it is a "copy" with a description like "en 4K" | Sync.kt: filmAlts | same |
 | A film's other quality copies are kept under their quality label (4K, Dolby Vision, HEVC) or "dub", one per label; extra copies with an already-used label are "copy" entries | Sync.kt: merge (alt) | same |
 | At most 4 "copy" entries per film; at most 12 other listings are collected per title | Sync.kt: MAX_COPIES, merge | same |
 | A film's sharper version (4K or Dolby Vision) from a listing made for exactly the language of the one that plays is marked "same": same subtitles, so it may play first; a MULTI listing or another language is never marked | Sync.kt: filmAlts | same |
 | A series' sharper listing (Dolby Vision first, then 4K) in exactly the same language is offered as a choice; the main listing must be language-labelled | Sync.kt: seriesAlts | same |
-| A series' other listings become "copy" entries described as "en", "multi", "other", with a quality appended ("en 4K"), or nothing when it is the same language elsewhere | Sync.kt: seriesAlts, copyDesc | same |
+| A series' other listings become "copy" entries described by their language ("en", "dub:fa"), "multi" or "other", with a quality appended ("en 4K"), or nothing when it is the same language elsewhere | Sync.kt: seriesAlts, copyDesc | same |
 | A title's version list is: the title's own file (labelled "original" for home language or "en"), then the choice versions; copies are listed after those in the player's full version list; a stream id seen twice is listed once | Catalog.kt: versions, allVersions | same |
 | "Sharper" versions of a film are only 4K/Dolby Vision files marked "same"; for a series the sharper listing choices | Catalog.kt: sharper | same |
 | One request per listing fetches the same episode in a series' other listings (for fallback and the version list) | Catalog.kt: episodeCopies | player: needs the same provider calls |
@@ -105,26 +105,28 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 ### Language rules (what is shown for which content language)
 | Feature | Where | Port |
 | --- | --- | --- |
-| The viewer picks a home language in Settings: Dutch, Flemish, English, German, French, Spanish, Italian, Portuguese, Polish, Turkish or Arabic; a new install starts on the TV's own language (Dutch on a Belgian TV is Flemish; anything unknown is English) | core/Language.kt: selectable, ofDevice | platform: TV locale (navigator.language) |
-| Language labels are recognised by code (NL, NED, DE, GER, FR, ES, IT, PL, TR, AR, BE, VL, UK, US...) and by words in names ("German Movies", "Nederlandse films", "Turkse series", "Bollywood") | core/Language.kt | same |
-| Many more languages are recognised only to be filtered out (Greek, Albanian, Romanian, Russian/Ukrainian, Nordic, Balkan, Central European, South Asian, Persian, East Asian, African); an unknown code of up to 3 letters between bars counts as another language | core/Language.kt; core/Text.kt: Tags.language | same |
-| For the viewer a language is: home, regional (Flemish for a Dutch viewer), English, or other; Flemish is home for a Flemish viewer and Dutch is home for them too | core/Taxonomy.kt: ContentPrefs.relate | same |
-| Three switches decide what else is kept: English for films and series (default on), Flemish titles/channels for Dutch viewers (default on), English live TV (default off); other languages are always dropped | core/Taxonomy.kt: ContentPrefs.wants; data/Prefs.kt | same |
+| The viewer keeps two ordered lists: languages for films and series, and countries for TV (each "All channels" or "Sport only"). A new install starts with the TV's own language and English, and the TV's own country and British sport (Dutch on a Belgian TV is Flemish; anything unknown is English) | core/Taxonomy.kt: ContentPrefs, start; core/Language.kt, core/Country.kt: ofDevice | platform: TV locale (navigator.language) |
+| The settings from before the lists carry over: the home language, then Flemish for a Dutch viewer who had it on, then English unless switched off; the countries of that language, and the UK for sport only (all English-speaking countries when English TV was on) | core/Taxonomy.kt: ContentPrefs.legacy | same |
+| Language labels are recognised by code (NL, NED, DE, GER, FR, ES, IT, PL, TR, AR, BE, VL, UK, US, IR, FA...) and by words in names ("German Movies", "Nederlandse films", "Turkse series", "Irani New Movies") | core/Language.kt | same |
+| About fifty languages can be chosen; a few names are too broad to be one language (Nordic, Asian, African) and are only recognised to keep them out; an unknown code of up to 3 letters between bars counts as another language | core/Language.kt: choices; core/Text.kt: Tags.language | same |
+| A language's rank is its place in the viewer's list, 0 for the first; Dutch always suits a Flemish viewer, Flemish suits a Dutch one only when it is in the list | core/Taxonomy.kt: ContentPrefs.rank | same |
+| What is in no list is left out | core/Taxonomy.kt: ContentPrefs.rank, tv | same |
 | A category with a language the viewer does not want is dropped entirely, with all its titles | core/Taxonomy.kt: Categories.classify | same |
 | A foreign language named in words inside a home-labelled category wins ("┃NL┃ TURKS NU TE ZIEN", "┃NL┃ BOLLYWOOD" are dropped) | core/Taxonomy.kt: Categories.classify | same |
 | A provider is judged once per sync: if at least 30 percent of its category names carry a language, it is a "labelling" provider and unlabelled categories are treated strictly; otherwise everything unlabelled is kept as home content | core/Taxonomy.kt: ProviderProfile.of | same |
-| For a labelling provider an unlabelled film/series category counts as home language; an unlabelled live group is dropped unless English live is on (then English) | core/Taxonomy.kt: Categories.classify | same |
+| An unlabelled film/series category counts as the viewer's first language | core/Taxonomy.kt: Categories.classify | same |
+| The provider's own language (the one most of its categories name) is what its "(Sub)" and "(Dub)" categories and titles are in: both play in it for who chose it; for others a dub is dropped and a subtitled title counts as unlabelled in their first language | core/Taxonomy.kt: ProviderProfile.base, Categories.use | same |
 | An unlabelled category's titles are decided one by one by their own label ("NL: Dune" kept, "DE Dune" dropped if German is not wanted) | Sync.kt: collect | same |
 | A MULTI-labelled title inside a Dutch category counts as not language-labelled (it carries every dub; its subtitles are a guess) | Sync.kt: collect | same |
-| Each title stores one language flag: 0 for home (or Flemish for a Dutch viewer), 1 for English only | Sync.kt: collect (lang) | same |
-| Home-language titles are listed before English ones in every row and grid (dutchFirst) except year order, AZ and Top order | Catalog.kt: TitleQuery.select | same |
+| Each title stores the rank of the language it plays in: 0 for the first in the list, 1 for the next | Sync.kt: collect (lang) | same |
+| Titles are listed by the rank of their language in every row and grid (dutchFirst) except year order, AZ and Top order | Catalog.kt: TitleQuery.select | same |
 | A title with a Dutch copy but also an English copy keeps the English copy as a version, since the Dutch one may be dubbed without another audio track | Sync.kt: merge | same |
-| Channel groups are ordered home language first, then regional ("Belgium · "), then English ("English · "), in provider order inside each | Sync.kt: syncChannels | same |
-| Belgian and English channel groups get a prefix on the group name ("Belgium · ", "English · ") | Sync.kt: syncChannels | same |
-| Channels in an unlabelled group are filtered by their own label ("DE: ZDF" dropped, "NL: NPO 1" kept) | Sync.kt: syncChannels | same |
+| A channel's country: its group's name ("Iran \| GEM", "┃NL┃ SPORT"), else its own label ("IR: GEM TV"), else the viewer's first country when the provider does not sort by country, else the Arab world for an Arab brand (beIN, MBC...), else International | core/Taxonomy.kt: Categories.countryOf; core/Country.kt | same |
+| Channels are kept for the viewer's countries only, in the order of the list; of a "Sport only" country just the sport channels. How many channels each country has is stored, so Settings can list the provider's countries first | Sync.kt: syncChannels; Prefs.kt: countryCounts | same |
+| Channels in an unlabelled group go by their own label ("DE: ZDF" is Germany's, "NL: NPO 1" the Netherlands') | core/Country.kt: ChannelLabel | same |
 | A channel keeps its position number inside its group (1,2,3 in provider order) and a catch-up flag; days of catch-up are limited to 0 to 30 | Sync.kt: syncChannels | same |
 | Channel copies of one station (HD, 4K, "ESPN" and "ESPN 1" sharing a guide id) belong to one family and show once | Sync.kt: syncChannels; core/ChannelCopies | same |
-| Descriptions are asked from TMDB in the home language's locale (nl-NL, nl-BE, en-US, de-DE, fr-FR, es-ES, it-IT, pt-PT, pl-PL, tr-TR, ar-AE); the region of that locale is the watch region | core/Language.kt: locale, region | same |
+| Descriptions are asked from TMDB in the locale of the viewer's first language (nl-NL, nl-BE, en-US, fa-IR...); the region of that locale is the watch region | core/Language.kt: locale, region | same |
 
 ### Genres, services and flags
 | Feature | Where | Port |
@@ -169,19 +171,19 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 ### Continue watching, progress and history rules
 | Feature | Where | Port |
 | --- | --- | --- |
-| Continue watching has one tile per title: the most recent unfinished film or episode, at most 30, newest first | Library.kt: continueWatching | same |
+| Continue watching has one tile per title: the film or the episode in progress, at most 30, newest first. An episode from before the furthest one seen only counts when more than five minutes of it (or a quarter, if short) were watched, or the one before it was finished just before | Library.kt: continueWatching | same |
 | Nothing is saved until the viewer is a minute in (unless a progress row already exists) | Library.kt: save | same |
 | A film or episode is finished when at least 93 percent is played, or (for files over 10 minutes) less than 2 minutes remain | Library.kt: save | same |
-| Watching something again that was finished keeps it marked as seen; the checkmark stays and it does not return to Continue watching | Library.kt: keepsSeen | same |
+| Watching something again that was finished keeps its checkmark; after five minutes it is in Continue watching with its place, and at its end the next episode follows. A shorter look changes nothing | Library.kt: rewatching | same |
 | Finishing an episode adds the next episode to Continue watching (at 0) | Library.kt: queueNext | same |
 | After a catalog sync, a series you are caught up on gets its episode list re-checked (at most 40 series from the last 400 progress rows); a newer episode is added to Continue watching labelled "New season - S2" or "New episode - S2 E5" | Library.kt: refreshNextUp | same |
-| A series with any unfinished episode in history is not re-checked for new ones | Library.kt: refreshNextUp | same |
+| A series with an episode in progress is not re-checked for new ones; an old episode opened for a moment does not count as in progress | Library.kt: refreshNextUp | same |
 | The tile's label is the episode line "S2 · E4 · name" (or the "new" label above), else "<time> left" rounded down to whole minutes | Library.kt: continueWatching, episodeRow, remaining | same |
 | The tile's progress bar is position over duration (0 to 1); a still of the episode (from the episode list), else the progress row's image, else the title's backdrop is the wide picture | Library.kt: continueWatching | same |
 | An unknown length keeps the length saved earlier or the catalog's, so the bar does not empty while a player is still loading | Library.kt: save | same |
 | Titles not touched for 90 days leave Continue watching | Library.kt: CONTINUE_MAX_AGE_MS | same |
 | Hiding a title from Continue watching removes it from that row only; watching it again later (updated after the hide time) brings it back; history and resume point are kept | Library.kt: removeFromContinue, shownInContinue | same |
-| Play on a series resumes the unfinished episode at its position, else the episode after the last finished one, else episode 1; if the saved episode no longer exists the first episode after it is taken | Library.kt: resumePoint, resumeEpisode | same |
+| Play on a series resumes the episode in progress at its position, else the episode after the furthest finished one, else episode 1; if the saved episode no longer exists the first episode after it is taken | Library.kt: resumePoint, resumeEpisode | same |
 | A film resumes on the version the viewer chose, if the provider still has it, else the title's own file | Catalog.kt: resumeUrl | same |
 | A countdown "episodes left in season" only counts when the season has at least 3 episodes | Library.kt: leftInSeason | same |
 | History, My List, thumbs and favourites belong to the active profile; clearing history also clears the hidden list | Library.kt | storage |
@@ -224,7 +226,7 @@ The same builder makes Home (films and series mixed), Movies, Series, a streamin
 | 7. On a service page only: "New and popular on <service>": TMDB's popularity list for that service, needs 6, up to 40 | Recommender.kt: home | same |
 | 8. New movies: "Recently added movies" (Home), "Recently added" (Movies), "New movies on <service>"; the 40 most recently added films, home language first; skipped on the Series page | Recommender.kt: home | same |
 | 9. New series: needs a release year of this year or last; 40; skipped on the Movies page | Recommender.kt: home | same |
-| 10. Seasonal rows (only inside their dates, personal ranking, up to 40): Sinterklaas 8 Nov to 5 Dec (kids only); Christmas ("Getting into the Christmas spirit") 15 Nov to 31 Dec; "Laughing out the year" 27 to 31 Dec (comedy, rated 6.5+); "A good start to the year" 1 to 7 Jan (comedy or family, 7.0+); "For Valentine's Day" 7 to 15 Feb (romance, 6.0+); "Around 4 and 5 May" 27 Apr to 5 May (war or history, 6.5+); "Summer evening movies" 1 Jul to 31 Aug (films, adventure or comedy, 6.8+); "Scary films for Halloween" 15 Oct to 1 Nov (horror, 5.5+) | Recommender.kt: seasons | same |
+| 10. Seasonal rows (only inside their dates, personal ranking, up to 40): Sinterklaas 8 Nov to 5 Dec (kids only); Christmas ("Getting into the Christmas spirit") 15 Nov to 31 Dec, recent releases first with well-rated older ones between them; "Laughing out the year" 27 to 31 Dec (comedy, rated 6.5+); "A good start to the year" 1 to 7 Jan (comedy or family, 7.0+); "For Valentine's Day" 7 to 15 Feb (romance, 6.0+); "Around 4 and 5 May" 27 Apr to 5 May (war or history, 6.5+); "Summer evening movies" 1 Jul to 31 Aug (films, adventure or comedy, 6.8+); "Scary films for Halloween" 15 Oct to 1 Nov (horror, 5.5+) | Recommender.kt: seasons | same |
 | 11. "Choose your streaming service" (round logo tiles, one per service with 12+ titles): only on Home with no service page and not kids, needs 2 or more services | Recommender.kt: home | same |
 | 12. "Now in cinemas": films flagged cinema by the provider and released this or last year, newest year first; needs 4; not on Series, service pages or kids | Recommender.kt: home | same |
 | 13. "Popular right now": the rest of TMDB's trending list (30, those not already in Top 10) when it has 6; otherwise the provider's own Top category order, home language not first, needs 6 | Recommender.kt: home | same |
@@ -392,3 +394,8 @@ Numbers that define this area's rules and timing (no drawing sizes live in this 
 | TheIntroDB / IntroDB | `https://api.theintrodb.org/v4/media`, `https://api.introdb.app/segments` | intro and recap skip times (other inventory) | when a title plays | no (IntroDB looks up the IMDb id through TMDB `external_ids`) |
 | OpenSubtitles | `https://api.opensubtitles.com/api/v1` (or the host returned at sign-in) | subtitle search and download (other inventory) | when a film lacks your language or the viewer searches | yes: the viewer's own account for higher limits |
 | App updates | the project's release host (see the updater inventory) | new app version | background job | no |
+
+## Film series and the episode calendar
+
+- `data/SeriesList.kt` with the list in `app/src/main/assets/filmseries.txt`: which films belong together. A series with at least two films in the catalog gets a tile. TMDB's own list is added to ours (`SeriesList.whole`), so new films arrive by themselves and a series TMDB splits in two (The Hunger Games and its prequels) stays one. The row is high on the page: the series you are busy with, then by taste, those seen whole last. A series' own row needs a part watched in the last month. Name, poster and backdrop come from TMDB's collection, asked once a month.
+- `data/EpisodeDates.kt`: the series you watched in the last half year and those in My List. TMDB's air dates, from a week back to six weeks ahead. An episode the catalog has is "Ready to watch". One you cannot watch yet has a darker picture with a word on it: "Tomorrow", "In 3 days", or "Not here yet" when it is out and the provider does not have it. OK on that one opens a small panel (`ui/EpisodePanel.kt`) with the day and a button to the series; Back gives the remote back to the tile. The same in the row on Home and on the calendar page. Not for kids profiles.

@@ -100,6 +100,31 @@ describe('Library progress', () => {
     expect(p.positionMs).toBe(2_350_000)
   })
 
+  it('goes on with a seen episode that is watched again, and keeps every checkmark', async () => {
+    const eps = [ep(1, 1), ep(1, 2), ep(1, 3), ep(1, 4)]
+    const { lib } = await setup(eps, [card('s:t1', KIND_SERIES, Genre.DRAMA.bit)])
+    for (const e of eps.slice(0, 3)) {
+      await lib.saveEpisode(e, 100_000, 2_400_000)
+      await lib.saveEpisode(e, 2_350_000, 2_400_000)
+    }
+    const now = async () => {
+      await new Promise((r) => setTimeout(r, 2))
+      return (await lib.rawContinue(9)).map((p) => [p.number, p.positionMs])
+    }
+    expect(await now()).toEqual([[4, 0]])
+    // Episodes 2 and 3 went by unseen: back to 2.
+    await lib.saveEpisode(eps[1], 400_000, 2_400_000)
+    expect(await now()).toEqual([[2, 400_000]])
+    expect(await lib.resumePoint('s:t1')).toEqual([eps[1], 400_000])
+    await lib.saveEpisode(eps[1], 2_350_000, 2_400_000)
+    expect(await now()).toEqual([[3, 0]])
+    await lib.saveEpisode(eps[2], 70_000, 2_400_000)
+    expect(await now()).toEqual([[3, 70_000]])
+    await lib.saveEpisode(eps[2], 2_350_000, 2_400_000)
+    expect(await now()).toEqual([[4, 0]])
+    expect((await lib.progressOf('s:t1')).filter((p) => p.finished).map((p) => p.number).sort()).toEqual([1, 2, 3])
+  })
+
   it('saves a film under its own name, with the backdrop it has', async () => {
     const { lib } = await setup()
     await lib.saveMovie(title('m:t9', 6000), 77, 'mkv', 600_000, 0)
@@ -161,6 +186,74 @@ describe('Library continue watching', () => {
     expect((await lib.continueWatching()).length).toBe(1)
     await lib.clearHistory()
     expect(await lib.progressOf('s:t1')).toEqual([])
+  })
+})
+
+describe('Library after an old episode was opened again', () => {
+  const eps = [ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1), ep(2, 2)]
+  const wait = () => new Promise((r) => setTimeout(r, 3))
+  /** Everything up to S2 E2 seen, then S1 E2 opened for a few minutes (it had no checkmark). */
+  async function strayed() {
+    const all = eps.slice()
+    const made = await setup(all, [card('s:t1', KIND_SERIES, 0)])
+    await made.lib.saveEpisode(eps[4], 2_390_000, 2_400_000)
+    await wait()
+    await made.lib.saveEpisode(eps[1], 200_000, 2_400_000)
+    await wait()
+    return { ...made, all }
+  }
+
+  it('opens a series seen to its end at the last episode, until a new one is in', async () => {
+    const { lib, all } = await strayed()
+    expect((await lib.seenAllOf('s:t1'))!.id).toBe(all[all.length - 1]!.id)
+    expect(await lib.seenAllOf('s:none')).toBeNull()
+    all.push(ep(2, 3))
+    expect(await lib.seenAllOf('s:t1')).toBeNull()
+  })
+
+  it('leaves the series out of Continue watching, and brings a new episode in', async () => {
+    const { lib, all } = await strayed()
+    expect(await lib.rawContinue(10)).toEqual([])
+    all.push(ep(2, 3))
+    await lib.refreshNextUp()
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:2:3'])
+    expect((await lib.resumePoint('s:t1'))![0].id).toBe('s:t1-2-3')
+  })
+
+  it('also when the series was removed from Continue watching', async () => {
+    const { lib, all } = await strayed()
+    await lib.removeFromContinue('s:t1')
+    await wait()
+    all.push(ep(2, 3))
+    await lib.refreshNextUp()
+    expect((await lib.continueWatching()).map((c) => c.key)).toEqual(['s:t1'])
+  })
+
+  it('sets checkmarks by hand', async () => {
+    const { lib } = await setup(eps)
+    await lib.saveEpisode(eps[0], 2_390_000, 2_400_000)
+    await wait()
+    // The furthest one moves the series on.
+    await lib.markWatched(eps[1])
+    expect((await lib.progress('e:s:t1:1:2'))!.finished).toBe(true)
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:1:3'])
+    await wait()
+    await lib.markWatched(eps[3])
+    // An earlier one only gets its checkmark.
+    await lib.markWatched(eps[2])
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:2:2'])
+    // Two skipped by accident: back to the first of them.
+    await lib.markNotWatched(eps[3])
+    await lib.markNotWatched(eps[2])
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:1:3'])
+    expect((await lib.resumePoint('s:t1'))!).toEqual([eps[2], 0])
+  })
+
+  it('keeps the checkmark when two saves come at once', async () => {
+    const { lib } = await setup(eps)
+    await lib.saveEpisode(eps[0], 100_000, 2_400_000)
+    await Promise.all([lib.saveEpisode(eps[0], 2_390_000, 2_400_000), lib.saveEpisode(eps[0], 200_000, 2_400_000)])
+    expect((await lib.progress('e:s:t1:1:1'))!.finished).toBe(true)
   })
 })
 

@@ -1,13 +1,14 @@
 import 'fake-indexeddb/auto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
-import { ContentPrefs } from '../core/Taxonomy'
+import { Country } from '../core/Country'
+import { ContentPrefs, TvCountry } from '../core/Taxonomy'
 import { Language } from '../core/Language'
 import { Texts } from '../ui/Texts'
 import { AppDatabase } from './db/AppDatabase'
 import { ChannelEntity } from './db/Entities'
 import { UserDatabase } from './db/UserDatabase'
-import { Category, LiveChannels } from './LiveChannels'
+import { COUNTRY, Category, FIRST_COUNTRY, LiveChannels } from './LiveChannels'
 import { MemoryStorage, Prefs } from './Prefs'
 
 beforeAll(() => Texts.init('en'))
@@ -32,15 +33,15 @@ describe('LiveChannels.snapshot', () => {
       ch(4, 'Ziggo Sport 1', '0/ziggosport1', { groupId: 'k' }), ch(5, 'NPO 2 HD', '0/npo2'), ch(6, 'BBC One', '2/bbcone'), ch(7, 'VRT 1', '1/vrt1'),
     ])
     const snap = await live.snapshot()
-    expect(snap.all.map((c) => [c.number, c.name])).toEqual([[1, 'NPO 1'], [2, 'NPO 2'], [3, 'RTL 4'], [4, 'Ziggo Sport 1'], [5, 'VRT 1'], [6, 'BBC One']])
-    expect(snap.groups.map((g) => g.name)).toEqual(['TV channels', 'Sport', 'Belgian channels', 'English channels'])
+    expect(snap.all.map((c) => [c.number, c.name])).toEqual([[1, 'NPO 1'], [2, 'NPO 2'], [3, 'RTL 4'], [4, 'Ziggo Sport 1'], [5, 'BBC One'], [6, 'VRT 1']])
+    expect(snap.groups.map((g) => g.name)).toEqual(['Netherlands', 'Belgium', 'Sport'])
     const npo1 = snap.byFamily.get('0/npo1')!
     expect(npo1.copies.map((c) => c.id)).toEqual([2, 3])
     expect(npo1.logo).toBe('http://x/npo1.png')
     expect(npo1.main.id).toBe(2)
     expect(snap.of(3)).toBe(npo1)
     expect(snap.of(99)).toBeNull()
-    expect(snap.group(Category.SPORT.id)!.channels.map((c) => c.name)).toEqual(['Ziggo Sport 1'])
+    expect(snap.group(Category.SPORT.id)!.channels.map((c) => c.name)).toEqual(['Ziggo Sport 1', 'BBC One'])
     expect(snap.group('k/NOPE')).toBeNull()
   })
 
@@ -49,6 +50,22 @@ describe('LiveChannels.snapshot', () => {
     const snap = await live.snapshot()
     expect(snap.all.length).toBe(1)
     expect(snap.all[0]!.copies.length).toBe(2)
+  })
+
+  it('leaves the cameras of a race out of the list, keeps them for search, and knows their broadcast', async () => {
+    const { live, db } = await make([
+      ch(1, 'NPO 1 HD', '0/npo1'), ch(10, 'F1 TV PRO', '/f1tvpro', { groupId: 'f' }),
+      ch(11, 'VER VERSTAPPEN RED BULL RACING', '/ver', { groupId: 'f' }), ch(12, 'NOR NORRIS MCLAREN', '/nor', { groupId: 'f' }),
+      ch(13, 'LEC LECLERC FERRARI', '/lec', { groupId: 'f' }), ch(14, 'TRACK MAP', '/map', { groupId: 'f' }),
+    ])
+    await db.channels().insertGroups([{ id: 'f', name: 'Formula 1', sort: 3 }])
+    const snap = await live.snapshot()
+    expect(snap.listed.map((c) => c.family)).toEqual(['0/npo1', '/f1tvpro'])
+    const ver = snap.byFamily.get('/ver')!
+    expect(snap.all).toContain(ver)
+    expect((await live.broadcastOf(ver))?.family).toBe('/f1tvpro')
+    expect(await live.broadcastOf(snap.byFamily.get('/f1tvpro')!)).toBeNull()
+    expect(await live.broadcastOf(snap.byFamily.get('0/npo1')!)).toBeNull()
   })
 
   it('is kept until the catalog changes, and not built twice at once', async () => {
@@ -61,12 +78,17 @@ describe('LiveChannels.snapshot', () => {
     expect((await live.snapshot()).all.length).toBe(2)
   })
 
-  it('calls the Belgian category "Netherlands" for a Flemish viewer', async () => {
+  it('has a group per chosen country, in the chosen order, and none for a country of which only sport was chosen', async () => {
     const prefs = new Prefs(new MemoryStorage())
-    await prefs.saveContent(new ContentPrefs(true, true, false, Language.FLEMISH))
-    const { live } = await make([ch(1, 'VRT 1', '0/vrt1'), ch(2, 'NPO 1', '1/npo1')], () => 1920, prefs)
+    await prefs.saveContent(new ContentPrefs([Language.PERSIAN], [new TvCountry(Country.IRAN), new TvCountry(Country.NETHERLANDS), new TvCountry(Country.UK, true)]))
+    const { live } = await make([ch(1, 'NPO 1', '0/npo1'), ch(2, 'Manoto', 'IR/manoto'), ch(3, 'Sky Sports F1', '2/skysportsf1')], () => 1920, prefs)
     const snap = await live.snapshot()
-    expect(snap.group(Category.REGIONAL.id)!.name).toBe('Dutch channels')
+    expect(snap.groups.filter((it) => it.id.startsWith('k/')).map((it) => [it.id, it.name, it.channels.map((c) => c.main.id)]).slice(0, 2)).toEqual([
+      [FIRST_COUNTRY, 'Iran', [2]],
+      [COUNTRY + 'NL', 'Netherlands', [1]],
+    ])
+    expect(snap.group(COUNTRY + 'UK')).toBeNull()
+    expect(snap.all).toHaveLength(3)
   })
 })
 

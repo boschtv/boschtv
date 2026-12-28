@@ -1,18 +1,21 @@
 import { t } from '../ui/Texts'
+import type { Soon } from './EpisodeDates'
 import { EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
+import { Language } from '../core/Language'
 import { Genre, Service } from '../core/Taxonomy'
 import { Titles } from '../core/Text'
 import { JsonObj, asObj } from '../core/Json'
 import { KEnum, maskOr, maskHas } from '../core/Kt'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { toIntOrNull, toLongOrNull } from '../kit/strings'
-import { TimeSlicer, delay, orNull } from '../kit/scope'
+import { Cancelled, Mutex, TimeSlicer, delay, orNull } from '../kit/scope'
 import type { AppDatabase } from './db/AppDatabase'
 import type { TitleSelect } from './db/Daos'
 import { KIND_MOVIE, KIND_SERIES, type EpisodeEntity, type TitleEntity, type TitleRow } from './db/Entities'
 import type { ProgressEntity } from './db/UserDatabase'
 import type { XtreamClient } from './xtream/Xtream'
+import { FileInfos } from './FileInfos'
 import type { Prefs } from './Prefs'
 import { WhatsNew } from './NewEpisodes'
 import { Watching } from './Watching'
@@ -44,6 +47,8 @@ export class Card {
     readonly keyArt: string | null = null,
     /** A second backdrop without text, so a wide tile does not show the same picture as the big one above. */
     readonly altBackdrop: string | null = null,
+    /** An episode you cannot watch yet: its tile says so, and OK on it tells when it comes. */
+    readonly soon: Soon | null = null,
   ) {}
 
   copy(c: Partial<{ [K in keyof Card as Card[K] extends (...a: never[]) => unknown ? never : K]: Card[K] }>): Card {
@@ -53,7 +58,7 @@ export class Card {
       pick(c.backdrop, this.backdrop), pick(c.rating, this.rating), pick(c.genres, this.genres), pick(c.services, this.services),
       pick(c.flags, this.flags), pick(c.lang, this.lang), pick(c.addedTs, this.addedTs), pick(c.plot, this.plot),
       pick(c.progress, this.progress), pick(c.label, this.label), pick(c.wideImage, this.wideImage), pick(c.logo, this.logo),
-      pick(c.keyArt, this.keyArt), pick(c.altBackdrop, this.altBackdrop),
+      pick(c.keyArt, this.keyArt), pick(c.altBackdrop, this.altBackdrop), pick(c.soon, this.soon),
     )
   }
 
@@ -219,6 +224,34 @@ export class Version {
     readonly label: string,
     readonly desc: string | null = null,
   ) {}
+
+  /**
+   * What is heard in it, as far as the provider says: "dub:fa", "tr" or "en"; "original" for the film's own
+   * sound, which a copy with subtitles in the picture has too; null for a copy it says nothing about.
+   */
+  get sound(): string | null {
+    const it = this.label === COPY ? ((this.desc ?? '').split(' ')[0] as string) : this.label
+    if (it === 'original' || it.startsWith('sub:')) return 'original'
+    return it.startsWith('dub') || Language.ofToken(it) !== null ? it : null
+  }
+}
+
+/**
+ * What is heard in the [playing] version. A sharper file in exactly the language of the title's own one sounds like
+ * that, and so does a copy that is the same one elsewhere (see [Version.desc]).
+ */
+export function soundOf(all: readonly Version[], playing: number): string | null {
+  const v = all[playing]
+  if (v === undefined) return null
+  const same = v.label === COPY ? (v.desc ?? '') === '' || SHARPER.indexOf(v.desc ?? '') >= 0 : SHARPER.indexOf(v.label) >= 0 && v.desc === SAME
+  return v.sound ?? (same ? (all[0] as Version).sound : null)
+}
+
+/** The language a dubbed version is spoken in ("fa"), or null when [sound] is no dub. A plain "dub" is a Dutch one. */
+export function dubbedIn(sound: string | null): string | null {
+  if (sound === null || !sound.startsWith('dub')) return null
+  const colon = sound.indexOf(':')
+  return colon < 0 ? Language.DUTCH.iso : (Language.ofToken(sound.slice(colon + 1))?.iso ?? null)
 }
 
 /**
@@ -226,6 +259,9 @@ export class Version {
  * listing labelled with a quality ("4K") is: the same language, sharper, chosen with its own button.
  */
 export const COPY = 'copy'
+
+/** Label of the line that says what a title's own file is watched in ("dub:fa"), when it is not simply the viewer's language. */
+export const MAIN = 'main'
 
 /** Marks a film's sharper version from a listing in exactly its language: the same subtitles (see filmAlts in Sync). */
 export const SAME = 'same'
@@ -235,6 +271,8 @@ export class Catalog {
     private readonly db: AppDatabase,
     private readonly client: XtreamClient,
     private readonly prefs: Prefs,
+    /** What is known of the provider's files: resolution, codec, HDR, weight. */
+    readonly files: FileInfos = new FileInfos(),
   ) {}
 
   /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
@@ -306,8 +344,12 @@ export class Catalog {
   }
 
   versions(t: TitleEntity): Version[] {
-    const list = [new Version(t.sourceId, t.container, t.lang === 0 ? 'original' : 'en')]
-    this.alts(t).filter((it) => it.label !== COPY).forEach((it) => list.push(it))
+    const alts = this.alts(t)
+    const main = alts.filter((it) => it.label === MAIN)[0]?.desc ?? null
+    const sound = t.lang === 0 ? 'original' : 'en'
+    // Several languages in it says nothing about what is heard first.
+    const list = [main === 'multi' ? new Version(t.sourceId, t.container, sound, main) : new Version(t.sourceId, t.container, main ?? sound)]
+    alts.filter((it) => it.label !== COPY && it.label !== MAIN).forEach((it) => list.push(it))
     // a provider that lists the film in several categories under one id
     return distinctBy(list, (it) => it.streamId)
   }
@@ -352,13 +394,15 @@ export class Catalog {
     const t = await this.dao.title(ep.titleKey)
     if (!t) return []
     const src = await this.prefs.sourceNow()
-    const listings = distinctBy([t.sourceId].concat(this.alts(t).map((it) => it.streamId)), (it) => it)
+    const listings = distinctBy([t.sourceId].concat(this.alts(t).filter((it) => it.label !== MAIN).map((it) => it.streamId)), (it) => it)
     const out: EpisodeCopy[] = []
     for (const id of listings) {
       const root = await orNull(() => this.client.obj(src, 'get_series_info', [['series_id', String(id)]]))
       if (!root) continue
       const copy = this.copyIn(root, id, ep.season, ep.number)
-      if (copy) out.push(copy)
+      if (!copy) continue
+      this.sample(id, copy.file)
+      out.push(copy)
     }
     return out
   }
@@ -388,9 +432,44 @@ export class Catalog {
     }
   }
 
-  /** What the provider says about a film's file [streamId] (resolution, codec, HDR, weight); null when nothing. */
-  async movieFile(streamId: number): Promise<FileInfo | null> {
-    return orNull(async () => FileInfo.of((await this.client.obj(await this.prefs.sourceNow(), 'get_vod_info', [['vod_id', String(streamId)]]))?.obj('info') ?? null))
+  /** An episode says what its series' listing is like; not how heavy, which differs for each episode. */
+  private sample(listing: number, f: FileInfo | null): void {
+    if (f === null || f.resolution === null) return
+    this.files.change(FileInfos.series(listing), (it) => it.told(new FileInfo(f.width, f.height, f.codec, f.hdr, 0)))
+  }
+
+  private readonly asking = new Mutex()
+
+  /** Whether [askFiles] has anything left to ask about film [t]. */
+  filesMissing(t: TitleEntity): boolean {
+    const all = this.allVersions(t)
+    return all.length > 1 && all.some((it) => !this.files.get(FileInfos.film(it.streamId)).asked)
+  }
+
+  /**
+   * Has the provider say what each of film [t]'s files is (resolution, codec, HDR, weight): one small request
+   * after another, once for every file, since the answers are kept ([files]). [onEach] after every answer; [go]
+   * false stops before the next. Stops at the first that fails: a provider that refuses is left alone.
+   */
+  async askFiles(t: TitleEntity, go: () => boolean = () => true, onEach: () => void = () => undefined): Promise<void> {
+    if (!this.filesMissing(t)) return
+    await this.asking.withLock(async () => {
+      const src = await this.prefs.sourceNow()
+      for (const v of this.allVersions(t)) {
+        const key = FileInfos.film(v.streamId)
+        if (this.files.get(key).asked) continue
+        if (!go()) return
+        let said: JsonObj | null
+        try {
+          said = await this.client.obj(src, 'get_vod_info', [['vod_id', String(v.streamId)]])
+        } catch (e) {
+          if (e instanceof Cancelled) throw e
+          return
+        }
+        this.files.change(key, (it) => it.told(FileInfo.of(said?.obj('info') ?? null)))
+        onEach()
+      }
+    })
   }
 
   /* ---------- detail ---------- */
@@ -415,6 +494,8 @@ export class Catalog {
       await this.dao.markEnrichFailed(t.key)
       return
     }
+    // The film's page asks this anyway: what its own file is comes for free.
+    if (this.allVersions(t).length > 1) this.files.change(FileInfos.film(t.sourceId), (it) => it.told(FileInfo.of(info)))
     await this.saveInfo(t.key, info, info.long('duration_secs') ?? 0)
   }
 
@@ -450,6 +531,7 @@ export class Catalog {
         if (y !== null) seasonYears.set(n, y)
       }
     }
+    let sample: FileInfo | null = null
     const add = (seasonHint: number, list: unknown): void => {
       if (!Array.isArray(list)) return
       for (const raw of list) {
@@ -459,6 +541,10 @@ export class Catalog {
         if (id === null) continue
         const number = e.int('episode_num') ?? out.length + 1
         const info = e.obj('info')
+        if (sample === null) {
+          const f = FileInfo.of(info)
+          if (f !== null && f.resolution !== null) sample = f
+        }
         const season = e.int('season') ?? seasonHint
         out.push({
           id, titleKey: t.key, season, number,
@@ -472,6 +558,7 @@ export class Catalog {
       }
     }
     this.eachSeasonList(root.map['episodes'], add)
+    if (this.allVersions(t).length > 1) this.sample(t.sourceId, sample)
     const fill = this.completeEpisodes
     const complete = (fill ? await orNull(() => fill(out)) : null) ?? out
     // Kotlin does this in one transaction; memory has none, and the writes below do not wait for anything slow.

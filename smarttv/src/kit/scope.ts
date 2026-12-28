@@ -9,6 +9,7 @@
  *       if (!s.active) return                      // isActive
  *     })
  */
+import { remoteBusy } from './keys'
 
 /** Thrown inside cancelled work (Kotlin's CancellationException). [Scope.launch] swallows it. */
 export class Cancelled extends Error {
@@ -166,6 +167,9 @@ export class Mutex {
   }
 }
 
+/** The longest turn of such work while someone presses buttons, milliseconds. */
+const REMOTE_BUDGET_MS = 8
+
 /**
  * For long work on the one thread a web app has (reading a provider's list of a hundred thousand
  * titles): lets the screen draw and the remote answer in between.
@@ -181,11 +185,13 @@ export class Mutex {
 export class TimeSlicer {
   private started = Date.now()
 
-  /** [budget]: milliseconds of work before the screen gets a turn. */
-  constructor(private readonly budget: number = 12) {}
+  /** [budget]: milliseconds of work before the screen gets a turn; a function when that changes along the way. */
+  constructor(private readonly budget: number | (() => number) = 12) {}
 
   due(): boolean {
-    return Date.now() - this.started >= this.budget
+    const budget = typeof this.budget === 'number' ? this.budget : this.budget()
+    // Someone is using the remote: shorter turns, so a button never waits long.
+    return Date.now() - this.started >= (remoteBusy() ? Math.min(budget, REMOTE_BUDGET_MS) : budget)
   }
 
   /** Waits until the browser has handled keys and drawn, then starts a new slice. */
@@ -196,5 +202,26 @@ export class TimeSlicer {
         resolve()
       }, 0)
     })
+  }
+
+  /** `list.filter(test)`, in short turns. */
+  async filter<T>(list: readonly T[], test: (it: T) => boolean): Promise<T[]> {
+    const out: T[] = []
+    for (let i = 0; i < list.length; i++) {
+      // Not at every one: asking the time costs as much as many a test.
+      if (i % 64 === 0 && this.due()) await this.rest()
+      if (test(list[i]!)) out.push(list[i]!)
+    }
+    return out
+  }
+
+  /** `list.map(to)`, in short turns. */
+  async map<T, R>(list: readonly T[], to: (it: T) => R): Promise<R[]> {
+    const out: R[] = []
+    for (let i = 0; i < list.length; i++) {
+      if (i % 64 === 0 && this.due()) await this.rest()
+      out.push(to(list[i]!))
+    }
+    return out
   }
 }

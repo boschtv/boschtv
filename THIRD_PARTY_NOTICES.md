@@ -37,6 +37,29 @@ The material icons in the app come from Google's Material Symbols (Apache Licens
 | [Electron](https://www.electronjs.org/), with Chromium and Node.js inside | 45.8.2 | MIT (Chromium's own licences ship in the app as `LICENSES.chromium.html`) | OpenJS Foundation and Electron contributors; The Chromium Authors |
 | FFmpeg, as the static builds [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) fetches | ffmpeg-static 5.3.0 (the FFmpeg version differs per computer) | [GPL](https://www.ffmpeg.org/legal.html): a separate program the app starts; its build's licence, with where its source is, ships next to it as `ffmpeg.LICENSE` | The FFmpeg developers |
 
+## In the iPhone app
+
+- [VLCKit](https://code.videolan.org/videolan/VLCKit) (MobileVLCKit 3.7.3) by VideoLAN, under the
+  [LGPL 2.1](licenses/VLCKit-LGPL-2.1.txt). It is VideoLAN's own unchanged build, linked as a framework of its own and
+  fetched by `smarttv/platforms/phone/player/fetch-vlckit.mjs`; its source is at the link.
+- [Capacitor](https://capacitorjs.com) by Ionic, under the MIT license.
+
+## Circuit outlines
+
+The outlines of the Formula 1 circuits (`Circuits.kt`, `smarttv/src/data/sport/Circuits.ts`) come from
+[f1-circuits](https://github.com/bacinger/f1-circuits), Copyright (c) 2019-2025 Tomislav Bacinger, under the
+[MIT license](https://github.com/bacinger/f1-circuits/blob/master/LICENSE.md): made flat and simpler.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and
+this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED
+"AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## Font
 
 **Geist** by Vercel, in `app/src/main/res/font/geist.ttf`, under the

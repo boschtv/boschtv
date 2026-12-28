@@ -195,7 +195,7 @@ type Section = { kind: 'row'; row: HomeRow } | { kind: 'grid' } | { kind: 'contr
 export function Gallery(): JSX.Element {
   const rows = useConst(makeRows)
   const first = useFocusRequester()
-  const pacer = useConst(() => new HoldPacer())
+  const pacer = useConst(() => new HoldPacer((e) => focusEngine.handleKey(e)))
   const library = useConst(memoryLibrary)
   const log = useRef<HTMLDivElement | null>(null)
   const say = (text: string) => {

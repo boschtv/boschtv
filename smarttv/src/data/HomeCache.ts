@@ -1,7 +1,12 @@
 import { Service } from '../core/Taxonomy'
+import { orNull } from '../kit/scope'
 import { Card } from './Catalog'
+import type { Soon } from './EpisodeDates'
 import type { KeyValue } from './KeyValue'
 import { HomeRow, RowStyle } from './Recommender'
+
+/** Under this name: when each page was kept. */
+const TIMES = 'home-times'
 
 /*
  * Android keeps one JSON file per name in the app's cache folder (`Context.cacheDir/home`); here the same JSON text
@@ -35,9 +40,32 @@ export class HomeCache {
   async save(name: string, rows: readonly HomeRow[]): Promise<void> {
     try {
       await this.store.set(this.key(name), JSON.stringify(rows.map((r) => this.json(r))))
+      await this.store.set(TIMES, { ...(await this.times()), [name]: Date.now() })
     } catch (_e) {
       // Nothing is lost: the rows are worked out again.
     }
+  }
+
+  /** Whether [name] was kept less than [ageMs] ago. */
+  async kept(name: string, ageMs: number, now: number = Date.now()): Promise<boolean> {
+    const at = (await this.times())[name]
+    return at !== undefined && now - at >= 0 && now - at < ageMs
+  }
+
+  /** Forgets the pages of [subscription]: another provider has other titles. */
+  async forget(subscription: number): Promise<void> {
+    const times = await this.times()
+    for (const name of Object.keys(times)) {
+      if (name.indexOf('s' + subscription + '-') !== 0) continue
+      delete times[name]
+      await orNull(() => this.store.remove(this.key(name)))
+    }
+    await orNull(() => this.store.set(TIMES, times))
+  }
+
+  /** When each page was kept (Android asks the file). */
+  private async times(): Promise<Record<string, number>> {
+    return { ...((await orNull(() => this.store.get<Record<string, number>>(TIMES))) ?? {}) }
   }
 
   private json(r: HomeRow): Record<string, unknown> {
@@ -60,6 +88,7 @@ export class HomeCache {
     if (c.label !== null) o.label = c.label
     if (c.wideImage !== null) o.wideImage = c.wideImage
     if (c.logo !== null) o.logo = c.logo
+    if (c.soon !== null) o.soon = c.soon
     return o
   }
 
@@ -88,6 +117,8 @@ export class HomeCache {
       'progress' in o ? num(o, 'progress') : null,
       this.text(o, 'label'), this.text(o, 'wideImage'),
       'logo' in o ? req(o, 'logo') : null,
+      null, null,
+      (o.soon as Soon | undefined) ?? null,
     )
   }
 }

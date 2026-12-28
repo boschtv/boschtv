@@ -5,8 +5,8 @@
  *
  * It follows `XtreamClient.forEach`: a top-level array gives its elements; a top-level object (some panels
  * key their lists by id) gives its values; anything else gives nothing. Elements that are not objects
- * (numbers, strings, nested arrays) are skipped, as `asObj()` does. Like the Kotlin code, a list cut off in
- * the middle is not an error: what was complete before the cut is kept.
+ * (numbers, strings, nested arrays) are skipped, as `asObj()` does. Whether the list was whole is for the
+ * caller to ask ([cutOff]).
  *
  * Only the characters of the element being read are kept; nothing is parsed twice.
  */
@@ -39,6 +39,11 @@ export class JsonItemReader {
   /** True once the closing bracket of the top-level value was seen. */
   get done(): boolean {
     return this.mode === Mode.Done
+  }
+
+  /** No more text comes, and the list was not finished. An answer with nothing in it is not one that was cut off. */
+  get cutOff(): boolean {
+    return this.mode !== Mode.Done && this.mode !== Mode.Top
   }
 
   /** Feeds the next piece of text. Returns the objects that were completed by it, in order. */

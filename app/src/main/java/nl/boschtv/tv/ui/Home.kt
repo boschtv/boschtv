@@ -52,15 +52,23 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
+import nl.boschtv.tv.data.CALENDAR_ROW
 import nl.boschtv.tv.data.HomeRow
+import nl.boschtv.tv.data.withoutTaken
+import nl.boschtv.tv.data.SeriesList
 import nl.boschtv.tv.data.TitleQuery
+import nl.boschtv.tv.data.inProgress
 import nl.boschtv.tv.data.kindLabel
 
 @Immutable
-data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null)
+data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null,
+                      /** TMDB's number of a film series: the page shows its films. */ val series: Long? = null,
+                      /** The episode calendar: a page by day. */ val calendar: Boolean = false)
 
 class Nav(
     val openTitle: (String) -> Unit,
@@ -125,7 +133,8 @@ fun Hero(tile: Card?, modifier: Modifier = Modifier, preview: Boolean = false, s
             MetaLine(listOfNotNull(
                 card.year?.toString(),
                 card.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
-                genreLine(card.genres).ifBlank { null },
+                // A label of several parts (day, episode, ready to watch) needs the room the genres take.
+                genreLine(card.genres).ifBlank { null }.takeIf { card.label?.contains(" · ") != true },
                 card.label,
             ))
             card.plot?.let {
@@ -144,7 +153,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     val catalogVersion by c.sync.version.collectAsState()
     val libraryVersion by c.library.version.collectAsState()
     val profileId = c.profiles.active.collectAsState().value?.id
-    val cacheName = "s${c.subscription}-p$profileId-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
+    val cacheName = pageName(c, profileId, kind, service, kids)
     // A page seen before this session comes up at once with its rows (then refreshed); no logo screen.
     var rows by remember(kind, service) { mutableStateOf(c.homeRows[cacheName]) }
     var fresh by remember(kind, service) { mutableStateOf(false) }
@@ -173,15 +182,26 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
 
     LaunchedEffect(kind, service, catalogVersion, libraryVersion) {
         // The rows as they were last time come up at once; the fresh ones replace them when they are ready.
-        val name = "s${c.subscription}-p${c.profiles.id()}-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
+        val name = pageName(c, c.profiles.id(), kind, service, kids)
         if (rows == null) c.homeCache.load(name)?.takeIf { it.isNotEmpty() }?.let { rows = it }
+        // Taken out of "Continue watching" a moment ago: gone at once, not only when every row is made again.
+        rows?.let { have ->
+            val left = withoutTaken(have, c.library.takenOutOfContinue())
+            if (left !== have) {
+                rows = left
+                if (active && lastId[0] != null && !holds(left, lastId[0])) { delay(60); runCatching { first.requestFocus() } }
+            }
+        }
         val fromCache = !fresh && rows != null
-        val built = c.recommender.home(kind, service?.bit ?: 0L, kids)
+        WarmPages.pause()   // this page first: the others wait for it
+        // Nothing on screen yet: the rows from the top as they become ready, the rest joins below them.
+        val built = c.recommender.home(kind, service?.bit ?: 0L, kids, early = if (rows != null) null else { some -> withContext(Dispatchers.Main) { rows = some } })
         val was = lastId[0]
         rows = built
         fresh = true
         c.homeRows[name] = built
         c.homeCache.save(name, built)
+        WarmPages.start(c, kids)
         // The tile the remote was on is gone from the fresh rows (or the remote is still on the first tile of
         // the stored rows): onto the first tile of the fresh ones, so it is never lost.
         val gone = was != null && !holds(built, was)
@@ -219,7 +239,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         val railsHeight = maxHeight * 0.485f
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(share)) { androidx.compose.runtime.CompositionLocalProvider(LocalPageTint provides pageTint) { GlowLayer(Modifier.fillMaxSize()) {
             when {
-                list == null -> Unit   // the logo animation below covers the first load
+                list == null -> if (c.homeRows.isNotEmpty()) WaitingRows(wide = false)   // the very first load has the logo below
                 list.isEmpty() -> Text(stringResource(R.string.nothing_yet),
                     style = MaterialTheme.typography.titleLarge, color = Ink.Muted, modifier = Modifier.padding(EDGE))
                 else -> WithPivot((ROW_TITLE_H + ROW_PAD_TOP).dp) {
@@ -237,7 +257,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                     // Its description and picture, and those of the next few, just before they show.
                                     if (card != null) {
                                         val next = row.cards.dropWhile { it.key != card.key }.take(4)
-                                        c.prefetch.want(next.map { it.key })
+                                        c.prefetch.want(next.map { it.key }.filter { SeriesList.idOf(it) == null })
                                         // Their big picture and logo into the image cache, so they are there when you stop.
                                         // Not while the ring is still running along the row: these are the largest
                                         // pictures there are, and decoding one for every tile passed kept the tiles'
@@ -257,7 +277,8 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onClick = { if (row.id == "continue") nav.resumeTitle(it.key) else nav.openTitle(it.key) },
                                 firstFocus = if (i == 0) first else null,
                                 onService = nav.openService,
-                                onMore = row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
+                                onMore = if (row.id == CALENDAR_ROW) { { nav.openBrowse(BrowseArgs(row.title, TitleQuery(), calendar = true)) } }
+                                    else row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
                                 restore = if (row.id == lastRow) restore else null, onFocusId = { lastId[0] = it; lastRow = row.id },
                             )
                         }
@@ -266,10 +287,14 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
             }
         } } }
         // The logo only while the very first rows of this session are being made; a page switched to later
-        // shows its own rows at once (above), or simply comes in when they are ready.
+        // shows its own rows at once (above), or their places until they are ready.
         if (list == null && c.homeRows.isEmpty()) Splash(Modifier.align(Alignment.Center))
     }
 }
+
+/** The name a page's rows are kept under: per subscription, profile, films or series, streaming service. */
+internal fun pageName(c: nl.boschtv.tv.AppContainer, profile: Long?, kind: Int?, service: Service?, kids: Boolean) =
+    "s${c.subscription}-p$profile-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
 
 /** Whether the tile "rowId/key" is (still) in [rows]. */
 private fun holds(rows: List<HomeRow>, id: String?): Boolean = id != null && rows.any { r ->
@@ -319,7 +344,7 @@ private fun Preview(card: Card?, sound: Boolean, modifier: Modifier) {
         delay(2500)
         // Something this profile is in the middle of: show where they are, not the first episode.
         // Only the real player saves progress, so watching a preview never moves that spot.
-        val resume = runCatching { c.library.progressOf(key).filter { !it.finished }.maxByOrNull { it.updatedAt } }.getOrNull()
+        val resume = runCatching { inProgress(c.library.progressOf(key)) }.getOrNull()
         val resumeUrl = resume?.let { runCatching { c.catalog.resumeUrl(it) }.getOrNull() }
         startMs = if (resumeUrl != null && resume.positionMs > 0) (resume.positionMs - 3_000).coerceAtLeast(0) else INTRO_SKIP_MS
         // The screen can be left while the lines above wait (Home button, another app): starting now
