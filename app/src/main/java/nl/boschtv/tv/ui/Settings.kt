@@ -62,8 +62,8 @@ fun SettingsScreen(focus: FocusRequester) {
     LaunchedEffect(Unit) { c.watchNext.publish() }
     var note by remember { mutableStateOf<String?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
-    val date = remember { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
-    val time = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
+    val date = remember { SimpleDateFormat("d MMMM yyyy", AppLanguage.locale) }
+    val time = remember { SimpleDateFormat("d MMM HH:mm", AppLanguage.locale) }
     fun setContent(new: ContentPrefs) { scope.launch { c.prefs.saveContent(new); note = Texts.get(R.string.settings_changed); c.contentChanged() } }
 
     // A list of subjects on the left, the chosen one on the right: one thing at a time instead of a wall of options.
@@ -156,6 +156,16 @@ fun SettingsScreen(focus: FocusRequester) {
                     }
                     note?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft, modifier = Modifier.padding(top = 8.dp)) }
                 }
+                // The app's own texts; what is watched has its own languages (CONTENT).
+                Section.LANGUAGE -> {
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf<String?>(null) + AppLanguage.names.keys).forEach { code ->
+                            Pill(code?.let(AppLanguage.names::get) ?: stringResource(R.string.app_language_device), { scope.launch { c.setLanguage(code) } }, selected = true, primary = code == AppLanguage.chosen)
+                        }
+                    }
+                    Text(stringResource(R.string.app_language_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                }
                 Section.APP -> {
                     Info(stringResource(R.string.version), nl.boschtv.tv.BuildConfig.VERSION_NAME)
                     Text(stringResource(R.string.open_source),
@@ -189,7 +199,7 @@ fun SettingsScreen(focus: FocusRequester) {
 /** The subjects of the settings page, in the order of the list. */
 private enum class Section(@androidx.annotation.StringRes val title: Int) {
     SUBSCRIPTION(R.string.subscription), CATALOG(R.string.catalog), CONTENT(R.string.what_to_see),
-    PLAYBACK(R.string.playback), SUBTITLES(R.string.os_section), DATA(R.string.data), APP(R.string.app),
+    PLAYBACK(R.string.playback), SUBTITLES(R.string.os_section), LANGUAGE(R.string.app_language), DATA(R.string.data), APP(R.string.app),
 }
 
 @Composable
@@ -237,7 +247,7 @@ private fun OnlineSubtitlesSettings() {
     }
     Text(stringResource(R.string.os_account_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
     if (!subs.downloadsLeft()) {
-        val time = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        val time = remember { SimpleDateFormat("HH:mm", AppLanguage.locale) }
         Text(stringResource(R.string.os_none_left_until, time.format(Date(subs.noneLeftUntil))), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft)
     }
     var user by remember { mutableStateOf("") }

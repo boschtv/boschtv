@@ -19,7 +19,8 @@ import { CountryChoices, LanguageChoices } from './Choices'
 import { Pill, Tile, useContainer } from './Components'
 import { Field } from './Login'
 import { Sym } from './Sym'
-import { plural, t, type StringKey } from './Texts'
+import { LANGS } from '../gen/strings'
+import { LANGUAGE_NAMES, Texts, plural, t, type StringKey } from './Texts'
 import { Ink } from './Theme'
 import { Lines } from '../kit/Lines'
 import { UpdaterAvailable, UpdaterChecking, UpdaterDownloading, UpdaterFailed, UpdaterInstalling, UpdaterRefused, UpdaterUpToDate } from '../system/Updater'
@@ -34,15 +35,15 @@ const SECTIONS: ReadonlyArray<{ id: string; title: StringKey }> = [
   { id: 'CONTENT', title: 'what_to_see' },
   { id: 'PLAYBACK', title: 'playback' },
   { id: 'SUBTITLES', title: 'os_section' },
+  { id: 'LANGUAGE', title: 'app_language' },
   { id: 'DATA', title: 'data' },
   { id: 'APP', title: 'app' },
 ]
 
 const pad2 = (n: number) => (n < 10 ? '0' : '') + n
-const locale = () => (typeof navigator === 'undefined' ? undefined : navigator.language)
 /** "d MMMM yyyy" */
 // SimpleDateFormat fixes the order of the parts; only the month's name follows the language.
-const monthName = (d: Date, style: 'long' | 'short') => d.toLocaleDateString(locale(), { month: style })
+const monthName = (d: Date, style: 'long' | 'short') => d.toLocaleDateString(Texts.language, { month: style })
 const dateText = (ms: number) => {
   const d = new Date(ms)
   return d.getDate() + ' ' + monthName(d, 'long') + ' ' + d.getFullYear()
@@ -109,6 +110,7 @@ export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
           {section === 'CONTENT' ? <ContentSection setContent={setContent} /> : null}
           {section === 'PLAYBACK' ? <PlaybackSection /> : null}
           {section === 'SUBTITLES' ? <OnlineSubtitlesSettings /> : null}
+          {section === 'LANGUAGE' ? <LanguageSection /> : null}
           {section === 'DATA' ? <DataSection note={note} setNote={setNote} confirmLogout={confirmLogout} setConfirmLogout={setConfirmLogout} /> : null}
           {section === 'APP' ? <AppSection /> : null}
         </div>
@@ -263,6 +265,28 @@ function PlaybackSection(): JSX.Element {
 
       <Heading text={t('cat_sport')} />
       <Toggle title={t('scores_hide')} hint={t('scores_hide_hint')} on={hideScores} onClick={() => scope.launch(async () => c.prefs.setHideScores(!hideScores))} />
+    </>
+  )
+}
+
+/** The language of the app's own texts; what is watched has its own (ContentSection). */
+function LanguageSection(): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  return (
+    <>
+      <FocusGroup className={css.flow}>
+        {[null, ...LANGS].map((it) => (
+          <Pill
+            key={it ?? ''}
+            text={it === null ? t('app_language_device') : LANGUAGE_NAMES[it]}
+            onClick={() => scope.launch(async () => c.setLanguage(it))}
+            selected
+            primary={it === Texts.chosen}
+          />
+        ))}
+      </FocusGroup>
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('app_language_hint')}</span>
     </>
   )
 }

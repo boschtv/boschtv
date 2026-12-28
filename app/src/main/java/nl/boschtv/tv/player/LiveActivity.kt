@@ -156,6 +156,8 @@ class LiveScreenUi {
  * channel in its big picture: the stream is not opened again ([LiveSession]).
  */
 class LiveActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(nl.boschtv.tv.ui.AppLanguage.wrap(newBase))
+
     private val c by lazy { (application as App).container }
     private val session by lazy { c.liveSession }
     private val s get() = session.state

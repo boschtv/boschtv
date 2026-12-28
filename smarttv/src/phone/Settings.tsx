@@ -6,7 +6,8 @@ import { SyncFailed, SyncRunning } from '../data/Sync'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { Avatar } from '../ui/Profiles'
-import { countryTitle, languageTitle, plural, t } from '../ui/Texts'
+import { LANGS } from '../gen/strings'
+import { countryTitle, LANGUAGE_NAMES, languageTitle, plural, t, Texts } from '../ui/Texts'
 import { CountryChoices, LanguageChoices } from './Choices'
 import { useNav } from './nav'
 import { Icon, PageBar, PhoneIcon, Scroller } from './parts'
@@ -17,16 +18,15 @@ import css from './Settings.module.css'
 function timeText(ms: number): string {
   const d = new Date(ms)
   const pad = (n: number) => (n < 10 ? '0' : '') + n
-  const month = d.toLocaleDateString(typeof navigator === 'undefined' ? undefined : navigator.language, { month: 'short' })
+  const month = d.toLocaleDateString(Texts.language, { month: 'short' })
   return d.getDate() + ' ' + month + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
 }
 
 const pad2 = (n: number) => (n < 10 ? '0' : '') + n
-const locale = () => (typeof navigator === 'undefined' ? undefined : navigator.language)
 /** "d MMMM yyyy" */
 function dateText(ms: number): string {
   const d = new Date(ms)
-  return d.getDate() + ' ' + d.toLocaleDateString(locale(), { month: 'long' }) + ' ' + d.getFullYear()
+  return d.getDate() + ' ' + d.toLocaleDateString(Texts.language, { month: 'long' }) + ' ' + d.getFullYear()
 }
 /** "HH:mm" */
 const clock = (d: Date) => pad2(d.getHours()) + ':' + pad2(d.getMinutes())
@@ -77,6 +77,13 @@ export function SettingsPage(): JSX.Element {
           lead={me ? <Avatar avatar={me.avatar} color={me.color} size={16} name={me.name} /> : undefined}
           chevron
           onTap={() => nav.open({ kind: 'profiles' })}
+        />
+        <Row
+          icon={<PhoneIcon name="globe" size={20} />}
+          label={t('app_language')}
+          hint={Texts.chosen === null ? t('app_language_device') : LANGUAGE_NAMES[Texts.chosen]}
+          chevron
+          onTap={() => nav.open({ kind: 'settings', part: 'app-language' })}
         />
       </Section>
 
@@ -182,7 +189,7 @@ export function SettingsPage(): JSX.Element {
 }
 
 /** A subject of the settings on a page of its own. */
-export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' }): JSX.Element {
+export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' | 'app-language' }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const content = useFlow(c.prefs.content)
@@ -197,6 +204,23 @@ export function SettingsPart(p: { part: 'languages' | 'countries' | 'subtitles' 
       c.refreshIfStale(true)
     })
 
+  if (p.part === 'app-language')
+    return (
+      <Scroller>
+        <PageBar title={t('app_language')} />
+        <Section title="">
+          {[null, ...LANGS].map((it) => (
+            <Row
+              key={it ?? ''}
+              label={it === null ? t('app_language_device') : LANGUAGE_NAMES[it]}
+              value={it === Texts.chosen ? '✓' : undefined}
+              onTap={() => scope.launch(async () => c.setLanguage(it))}
+            />
+          ))}
+          <p className={css.hint}>{t('app_language_hint')}</p>
+        </Section>
+      </Scroller>
+    )
   if (p.part === 'subtitles')
     return (
       <Scroller>

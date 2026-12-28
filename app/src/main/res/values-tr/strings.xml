@@ -126,6 +126,9 @@
     <string name="history_cleared">İzleme geçmişi temizlendi.</string>
     <string name="sure_again">Emin misiniz? Tekrar basın</string>
     <string name="log_out">Çıkış yap</string>
+    <string name="app_language">Uygulama dili</string>
+    <string name="app_language_device">Bu cihazla aynı</string>
+    <string name="app_language_hint">Yalnızca uygulamanın menüleri ve metinleri. Filmler, diziler ve altyazılar kendi dillerinde kalır.</string>
     <string name="app">Uygulama</string>
     <string name="version">Sürüm</string>
     <string name="open_source">Açık kaynak (MIT) · github.com/boschtv/boschtv · kullanılan yazılımların lisansları orada listelenir.</string>

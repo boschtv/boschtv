@@ -33,7 +33,7 @@ export type Page =
   | { readonly kind: 'match'; readonly m: LiveSport.Match }
   | { readonly kind: 'profiles' }
   /** [part]: one subject of the settings, on a page of its own. */
-  | { readonly kind: 'settings'; readonly part?: 'languages' | 'countries' | 'subtitles' }
+  | { readonly kind: 'settings'; readonly part?: 'languages' | 'countries' | 'subtitles' | 'app-language' }
 
 /** What a phone screen uses to go somewhere: `useNav()`. The same one all along: a tab chosen draws no screen again. */
 export interface PhoneNav {

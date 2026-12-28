@@ -127,6 +127,9 @@
     <string name="history_cleared">Watch history cleared.</string>
     <string name="sure_again">Sure? Press again</string>
     <string name="log_out">Log out</string>
+    <string name="app_language">App language</string>
+    <string name="app_language_device">Same as this device</string>
+    <string name="app_language_hint">Only the menus and texts of the app. Films, series and subtitles keep your own languages.</string>
     <string name="app">App</string>
     <string name="version">Version</string>
     <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · licenses of the software used are listed there.</string>
