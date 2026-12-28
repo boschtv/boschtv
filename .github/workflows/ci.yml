@@ -1,5 +1,5 @@
 # Tests, lints and builds every push to main and every pull request, forks included: the Android app
-# (job build), the app for the other TVs (job smarttv) and the desktop app (job desktop).
+# (job build), the app for the other TVs (job smarttv), the desktop app (job desktop) and the sync server (job sync).
 # Needs no secrets: the build is signed with the runner's debug key and has no TMDB token,
 # so a pull request can never reach the release key or tokens. Releases are made locally
 # with tools/release.sh, which keeps the signing key off GitHub.
@@ -135,3 +135,24 @@ jobs:
           name: boschtv-ci-desktop
           path: smarttv/dist/desktop-release/
           retention-days: 14
+
+  # The sync server (sync/) in Cloudflare's own engine, on the runner. Never deployed from here.
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: sync
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: sync/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests
+        run: npm test

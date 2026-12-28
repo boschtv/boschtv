@@ -16,6 +16,11 @@ entries are skipped in that test, each rule with its reason; the list is in `sma
 `vectors/LocaleData.json` is not a vector file: it is the JVM's language-code tables, turned into
 `smarttv/src/core/LocaleData.ts` by `node contracts/generate-locale-data.mjs`.
 
+## sync/
+
+`sync/format.json` holds examples of the sync format: codes, keys, locked items and merges. It is written by
+`npm run vectors` in `sync/`, and explained in `sync/README.md`.
+
 ## Regenerating
 
     cd <repo>

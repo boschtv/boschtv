@@ -1,6 +1,6 @@
 # Plan: the same profiles and Continue watching on every TV
 
-Status: proposal, nothing is built yet.
+Status: step 1 (server and format) is built, in `sync/`. It is not online yet, and no app uses it.
 
 ## Goal
 
@@ -99,7 +99,10 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 3. **Matching titles between providers.** A title's key holds the TMDB number when the provider gives one
    (`m:t123`) and otherwise the name and year (`m:n:name:2025`). The same film can therefore have two keys. Items
    carry kind, name, year and TMDB number, and a TV tries both. If nothing matches, the item is kept, not dropped.
-4. **A changed password or server address.** A TV that already syncs links the new login by itself when it is
+4. **Two times per film or episode.** `updatedAt` is not always when something changed: "mark as seen" keeps an old
+   time on purpose, and "mark as not seen" keeps the time as it was. Merging needs the real moment of the change
+   next to it.
+5. **A changed password or server address.** A TV that already syncs links the new login by itself when it is
    the same subscription with a new password; a new address asks the link question.
 
 ## When it syncs
@@ -110,7 +113,8 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 
 ## Free limits
 
-Estimates: 800 households, about 3 hours a day, about 16 saves a day each. To be measured in step 1.
+For 800 households, about 3 hours a day, about 16 saves a day each. Measured with made-up households
+(`npm run measure` in `sync/`): 3 rows per save, and about 104 kB for a year of 1,500 films and episodes.
 
 | | Needed | Free plan |
 | --- | --- | --- |
@@ -123,7 +127,7 @@ server; their TVs keep their own copy and can upload it again.
 
 ## Steps
 
-1. **Server and format.** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
+1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
 2. **Groundwork in both apps.** Shared profile ids, "removed at", title matching. Nothing visible changes.
 3. **Same provider on two TVs.** The question at login, approval, recovery code, sync, "Your TVs". First release.
 4. **Linking a second provider**, and a new TV that only has that provider.
@@ -131,9 +135,10 @@ server; their TVs keep their own copy and can upload it again.
 
 Until step 5, a second TV that already has profiles keeps them next to the household's.
 
-## To find out in step 1
+## Still to find out
 
-- Encryption on old smart TVs: the browser's own crypto may be missing there, so a small library may be needed,
-  and the slow hash must stay bearable on a 2018 TV.
-- Whether the LG, Samsung and VIDAA apps can call the Worker directly.
+- The speed on a real 2018 TV: recognising a login takes about 0.1 second on a computer. The encryption itself needs
+  nothing those browsers lack.
+- Android before version 13 has no X25519 of its own (used once, for letting a TV in), so the app brings a small one.
+- Whether the LG, Samsung and VIDAA apps can call the server directly. It allows calls from any page.
 - What the privacy text must say, and who answers requests to delete data.
