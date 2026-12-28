@@ -337,6 +337,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     },
     /** The episode playing (null for a film): its season opens in the phone's episode list. */
     episode: (): EpisodeEntity | null => this.episode,
+    /** The file behind each of [ui]'s allVersions, in the same order; no address where it is not known yet. */
+    files: (): Array<{ address: string | null; file: FileInfo | null }> => this.versionFiles(),
     engine: (): Engine => this.player,
     /** The next episode now, as the remote's next button. */
     next: (): void => this.playNext(),
@@ -819,6 +821,18 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const kept = this.c.catalog.files
     if (ti.kind === KIND_MOVIE) return kept.get(FileInfos.film(id)).info
     return this.files.get(id)?.info ?? kept.get(FileInfos.series(id)).info
+  }
+
+  private versionFiles(): Array<{ address: string | null; file: FileInfo | null }> {
+    const ti = this.title
+    if (ti === null) return []
+    const src = this.c.prefs.source.value
+    return this.c.catalog.allVersions(ti).map((v, i) => {
+      const file = this.fileOf(ti, v.streamId)
+      if (ti.kind === KIND_MOVIE) return { address: src.movie(v.streamId, v.container), file }
+      const it = i === 0 ? this.episode : (this.copies?.find((y) => y.listing === v.streamId) ?? null)
+      return { address: it === null ? null : src.episode(it.id, it.container), file }
+    })
   }
 
   /** Keeps what the player sees of the playing file: right, where the provider's word may be missing or off. */

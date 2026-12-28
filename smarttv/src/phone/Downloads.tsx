@@ -17,7 +17,7 @@ import { useContainer } from '../ui/Components'
 import { duration } from '../ui/Format'
 import { format, plural, t, Texts, versionLabel, versionNames } from '../ui/Texts'
 import { useNav } from './nav'
-import { contentKey, fileChoices, has, inOrder, offered, wantedLanguages, type FileChoice } from './versions'
+import { contentKey, fileChoices, has, inOrder, offered, size, wantedLanguages, type FileChoice } from './versions'
 import { Empty, firstPicture, Loading, PageBar, PhoneIcon, Picture, Progress, Scroller, Sheet, SheetLine, TabTop } from './parts'
 import css from './Downloads.module.css'
 
@@ -174,9 +174,6 @@ function useDownloads(): readonly Download[] {
   const { items } = useFlow(downloads.list)
   return useMemo(() => items.filter((d) => d.info.subscription === c.subscription && (!kids || maskHas(d.info.genres, Genre.KIDS.bit))), [items, kids, c])
 }
-
-const size = (bytes: number): string =>
-  bytes >= 1e9 ? format(Texts.language, '%.1f GB', [bytes / 1e9]) : Math.round(bytes / 1e6) + ' MB'
 
 const share = (d: Download): number => (d.state === 'done' ? 1 : d.total > 0 ? Math.min(1, d.bytes / d.total) : 0)
 
