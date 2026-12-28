@@ -2,6 +2,20 @@
    Sizes here and in the phone's screens are CSS pixels, never dp or sp: a phone is laid out for its own
    screen, not for a 1920 x 1080 stage. The colours are the TV app's (gen/theme.css). */
 
+/* A page's own colour (parts.tsx, usePageColour), and that of the page under the small player. Named as colours, so
+   they change smoothly. */
+@property --phone-page {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0a0a24;
+}
+
+@property --phone-under {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0a0a24;
+}
+
 :root {
   /* Space between the screen's left and right edge and what is on it. */
   --phone-edge: 16px;
@@ -109,7 +123,7 @@ body {
 .phone-player-small {
   bottom: auto;
   height: calc(var(--phone-top) + var(--phone-small));
-  background: var(--ink-bg);
+  background: var(--phone-under);
   animation: phone-player-in 320ms ease-out;
 }
 
@@ -132,8 +146,8 @@ body {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(to top, var(--ink-bg) 0, rgba(10, 10, 36, 0.62) 6%, rgba(10, 10, 36, 0.22) 13%, rgba(10, 10, 36, 0) 26%),
-    linear-gradient(to bottom, var(--ink-bg) 0, rgba(10, 10, 36, 0.4) 7%, rgba(10, 10, 36, 0) 18%);
+    linear-gradient(to top, var(--phone-under) 0, color-mix(in srgb, var(--phone-under) 62%, transparent) 6%, color-mix(in srgb, var(--phone-under) 22%, transparent) 13%, color-mix(in srgb, var(--phone-under) 0%, transparent) 26%),
+    linear-gradient(to bottom, var(--phone-under) 0, color-mix(in srgb, var(--phone-under) 40%, transparent) 7%, color-mix(in srgb, var(--phone-under) 0%, transparent) 18%);
 }
 
 /* The phone shows its own (Player.tsx), at a size for a phone. */

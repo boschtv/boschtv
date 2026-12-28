@@ -14,9 +14,11 @@ export type Tab = 'home' | 'search' | 'live' | 'mylist'
  * gesture, Android's back button, the browser's) closes the top one, as does the arrow at its top.
  */
 export type Page =
-  | { readonly kind: 'detail'; readonly key: string }
+  | { readonly kind: 'detail'; readonly key: string; /** The tile it grows out of (Grow.ts). */ readonly from?: HTMLElement }
   | { readonly kind: 'browse'; readonly args: BrowseArgs; /** A person's portrait. */ readonly photo?: string }
   | { readonly kind: 'genres' }
+  /** What is kept on the phone. */
+  | { readonly kind: 'downloads' }
   /** Live TV's guide and its list of channels, as pages (nothing plays until a tap). */
   | { readonly kind: 'guide' }
   | { readonly kind: 'channels' }
@@ -33,9 +35,8 @@ export type Page =
   /** [part]: one subject of the settings, on a page of its own. */
   | { readonly kind: 'settings'; readonly part?: 'languages' | 'countries' | 'subtitles' }
 
-/** What a phone screen uses to go somewhere: `useNav()`. */
+/** What a phone screen uses to go somewhere: `useNav()`. The same one all along: a tab chosen draws no screen again. */
 export interface PhoneNav {
-  readonly tab: Tab
   /** Another tab; the pages open over the tabs close. The tab already shown goes back to its top. */
   setTab(tab: Tab): void
   open(page: Page): void
@@ -43,8 +44,8 @@ export interface PhoneNav {
   back(): void
   /** Closes every page: back on the tabs. */
   closeAll(): void
-  /** A film's or series' page. */
-  openTitle(key: string): void
+  /** A film's or series' page; [from]: the tile that was tapped, which grows into it. */
+  openTitle(key: string, from?: HTMLElement): void
   /**
    * Something over the page (a sheet) that the phone's Back closes first: [onBack] closes it. Returns what to
    * call when it closes by itself (a choice in it, a tap beside it).

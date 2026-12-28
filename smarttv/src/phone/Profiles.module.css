@@ -123,6 +123,7 @@
 }
 
 .tabs {
+  position: relative;
   display: flex;
   gap: 6px;
   overflow-x: auto;
@@ -130,7 +131,20 @@
   padding-bottom: 4px;
 }
 
+/* Behind the group that is open; it slides to the next (a tab and the gap: 52px). */
+.tabThumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  background: var(--ink-surface-hi);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 .tab {
+  position: relative;
   flex: 0 0 auto;
   width: 46px;
   height: 46px;
@@ -138,10 +152,6 @@
   align-items: center;
   justify-content: center;
   border-radius: 23px;
-}
-
-.tabOn {
-  background: var(--ink-surface-hi);
 }
 
 .letterTab {

@@ -388,16 +388,18 @@ export class Catalog {
 
   /**
    * Every file the provider has for [ep]: the one from the series' own listing first, then the same
-   * episode in its other listings. One request per listing, so only asked when it is needed.
+   * episode in its other listings. One request per listing, so only asked when it is needed. [asked]: keeps the
+   * answers, for whoever asks this of several episodes.
    */
-  async episodeCopies(ep: EpisodeEntity): Promise<EpisodeCopy[]> {
+  async episodeCopies(ep: EpisodeEntity, asked?: Map<number, JsonObj | null>): Promise<EpisodeCopy[]> {
     const t = await this.dao.title(ep.titleKey)
     if (!t) return []
     const src = await this.prefs.sourceNow()
     const listings = distinctBy([t.sourceId].concat(this.alts(t).filter((it) => it.label !== MAIN).map((it) => it.streamId)), (it) => it)
     const out: EpisodeCopy[] = []
     for (const id of listings) {
-      const root = await orNull(() => this.client.obj(src, 'get_series_info', [['series_id', String(id)]]))
+      const root = asked?.get(id) ?? (await orNull(() => this.client.obj(src, 'get_series_info', [['series_id', String(id)]])))
+      asked?.set(id, root)
       if (!root) continue
       const copy = this.copyIn(root, id, ep.season, ep.number)
       if (!copy) continue

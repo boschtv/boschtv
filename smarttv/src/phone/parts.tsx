@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Children, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { soonWord, today } from '../data/EpisodeDates'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
-import { useFlow, useLatest } from '../kit/hooks'
+import { useFlow, useFlowEntry, useLatest } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
+import { Ink } from '../ui/Theme'
+import { useTint } from '../ui/HeroArt'
 import { Avatar } from '../ui/Profiles'
 import { DrawableIcon, SymIcon } from '../ui/Sym'
 import { t } from '../ui/Texts'
+import { haptic } from '../platform/phone'
+import { dragArea } from './gestures'
 import { useNav } from './nav'
+import { titleMenu } from './heldTitle'
 import css from './parts.module.css'
 
 /**
@@ -39,6 +44,11 @@ const PHONE_ICONS = {
   fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
   logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
   globe: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z',
+  download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  downloaded: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  warning: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
+  offline: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
+  more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
 } as const
 
@@ -65,6 +75,11 @@ export function firstPicture(...urls: ReadonlyArray<string | null | undefined>):
   return null
 }
 
+/** One that is not here yet fades in when it is; one that is, is there at once. */
+const fadesIn = (img: HTMLImageElement | null) => {
+  if (img !== null && !img.complete) img.setAttribute('data-loads', '')
+}
+
 /** A picture that loads when it comes near the screen, and leaves its place empty when it does not load. */
 export function Picture(p: { src: string | null | undefined; className?: string; alt?: string }): JSX.Element | null {
   if (!p.src) return null
@@ -76,6 +91,8 @@ export function Picture(p: { src: string | null | undefined; className?: string;
       loading="lazy"
       decoding="async"
       draggable={false}
+      ref={fadesIn}
+      onLoad={(e) => (e.target as HTMLImageElement).removeAttribute('data-loads')}
       onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')}
     />
   )
@@ -92,42 +109,57 @@ export function Progress(p: { value: number; className?: string }): JSX.Element 
 
 /** The poster a title has, or the one found for it since its row was built (Prefetch.needPosters). */
 function usePoster(card: Card): string | null {
-  const found = useFlow(useContainer().prefetch.posters)
-  return firstPicture(card.poster, found.get(card.key))
+  // Only its own: a poster found for another title draws nothing here again.
+  const found = useFlowEntry(useContainer().prefetch.posters, card.key)
+  return firstPicture(card.poster, found)
 }
 
-/** A film's or series' poster; a tap opens its page. [width]: a CSS length, the row's poster width by default. */
-export function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
+/** A film's or series' poster; a tap opens its page, holding it its menu. [width]: a CSS length, the row's poster width by default. */
+export const Poster = memo(function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
   const nav = useNav()
   const poster = usePoster(p.card)
+  const hold = useHold(() => titleMenu.open(p.card))
   return (
     <button
       className={css.poster}
       style={p.width ? { width: p.width } : undefined}
       data-key={p.card.key}
       aria-label={p.card.title}
-      onClick={p.onTap ?? (() => nav.openTitle(p.card.key))}
+      {...hold}
+      onClick={p.onTap ?? ((e) => nav.openTitle(p.card.key, e.currentTarget))}
     >
       {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
       {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} className={css.posterProgress} /> : null}
     </button>
   )
-}
+})
 
-/** A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is. */
-export function WideTile(p: { card: Card; onTap: () => void }): JSX.Element {
+/**
+ * A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is.
+ * Holding it opens its menu; [row] 'continue' shows that there is one.
+ */
+export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; row?: string }): JSX.Element {
   const card = p.card
+  const menu = () => titleMenu.open(card, p.row)
+  const hold = useHold(menu)
   const image = firstPicture(card.wideImage, card.backdrop, card.poster)
   return (
-    <button className={css.wide} data-key={card.key} onClick={p.onTap}>
-      <div className={css.wideImage}>
-        <Picture src={image} />
-        {card.soon ? <span className={css.wideSoon}>{soonWord(card.soon, today())}</span> : null}
-        {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
-      </div>
-      <span className={css.wideTitle}>{card.title}</span>
-      {card.label ? <span className={css.wideLabel}>{card.label}</span> : null}
-    </button>
+    <div className={css.wideBox} data-tile={card.key}>
+      <button className={css.wide + (p.row ? ' ' + css.wideMenu : '')} data-key={card.key} {...hold} onClick={(e) => p.onTap(e.currentTarget)}>
+        <div className={css.wideImage}>
+          <Picture src={image} />
+          {card.soon ? <span className={css.wideSoon}>{soonWord(card.soon, today())}</span> : null}
+          {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
+        </div>
+        <span className={css.wideTitle}>{card.title}</span>
+        {card.label ? <span className={css.wideLabel}>{card.label}</span> : null}
+      </button>
+      {p.row ? (
+        <button className={css.wideMore} onClick={menu} aria-label={t('more_info') + ' · ' + card.title} data-testid="tile-more">
+          <PhoneIcon name="more" size={20} />
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -141,6 +173,9 @@ export function RankedPoster(p: { card: Card; rank: number }): JSX.Element {
   )
 }
 
+/** So many tiles fill a row on any phone, also sideways; the rest are made once a finger is on it. */
+const FIRST_TILES = 12
+
 /**
  * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger. Tiles
  * without a poster are looked up right away (Prefetch.needPosters), as on the TV.
@@ -153,8 +188,11 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
     const missing = cards.filter((x) => x.poster == null).map((x) => x.key)
     if (missing.length > 0) c.prefetch.needPosters(missing)
   }, [c, cards])
+  const [touched, setTouched] = useState(false)
+  const all = () => setTouched(true)
+  const tiles = Children.toArray(p.children)
   return (
-    <section className={css.row}>
+    <section className={css.row + (cards ? ' ' + css.rowFar : '')}>
       <header className={css.rowHead}>
         <h2 className={css.rowTitle}>{p.title}</h2>
         {p.onMore ? (
@@ -164,7 +202,7 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
           </button>
         ) : null}
       </header>
-      <div className={css.rowTrack}>{p.children}</div>
+      <div className={css.rowTrack} onPointerDown={all} onTouchStart={all} onScroll={all}>{touched ? tiles : tiles.slice(0, FIRST_TILES)}</div>
     </section>
   )
 }
@@ -204,6 +242,23 @@ function EndSensor(p: { onEnd: () => void }): JSX.Element {
   return <div className={css.endSensor} ref={el} />
 }
 
+/**
+ * The whole page [el] is on takes the colour of [picture], kept dark: as the TV's pages and by the same rule
+ * (ui/HeroArt.tsx, useTint). [under]: its film plays small at the top and runs into the page, so that has it too.
+ */
+function usePageColour(el: { readonly current: HTMLElement | null }, picture: string | null, under: boolean): void {
+  const colour = useTint(picture, Ink.Bg)
+  useLayoutEffect(() => {
+    el.current?.closest<HTMLElement>('[data-page]')?.style.setProperty('--phone-page', colour)
+  }, [el, colour, under])
+  useLayoutEffect(() => {
+    if (!under) return
+    const root = document.documentElement.style
+    root.setProperty('--phone-under', colour)
+    return () => void root.removeProperty('--phone-under')
+  }, [colour, under])
+}
+
 /** A picture's own colours behind the top of a page. */
 export function Tint(p: { src: string }): JSX.Element {
   return <img className={css.pictureTint} src={p.src} alt="" aria-hidden />
@@ -237,6 +292,7 @@ export function PictureTop(p: { title: string; logo?: string | null; picture: Re
   const moves = useRef<HTMLDivElement | null>(null)
   const [solid, setSolid] = useState(false)
   const shown = p.picture != null
+  usePageColour(bar, p.tint ?? null, !shown)
   useEffect(() => {
     const scroller = bar.current?.closest<HTMLElement>('[data-scroller]')
     if (!scroller) return
@@ -307,7 +363,18 @@ export function Button(p: { label: string; icon?: SymName; kind?: 'main' | 'plai
 /** A round button with only an icon and a short word under it (My List, Like, Trailer). */
 export function IconButton(p: { icon: SymName; label: string; on?: boolean; onTap: () => void }): JSX.Element {
   return (
-    <button className={css.iconButton} onClick={p.onTap} aria-pressed={p.on}>
+    <button
+      className={css.iconButton}
+      onClick={(e) => {
+        if (p.on !== undefined) {
+          haptic('tick')
+          // Its sign jumps, only when tapped: not when the page opens with it on.
+          e.currentTarget.setAttribute('data-tapped', '')
+        }
+        p.onTap()
+      }}
+      aria-pressed={p.on}
+    >
       <Icon sym={p.icon} size={26} filled={p.on} />
       <span className={css.iconLabel}>{p.label}</span>
     </button>
@@ -338,12 +405,12 @@ export function Loading(): JSX.Element {
 }
 
 /** A quiet line in the middle of an empty page ("Nothing found for …"). */
-export function Empty(p: { text: string; icon?: SymName }): JSX.Element {
+export function Empty(p: { text: string; icon?: SymName; phoneIcon?: keyof typeof PHONE_ICONS }): JSX.Element {
   return (
     <>
-      {p.icon ? (
+      {p.icon || p.phoneIcon ? (
         <span className={css.emptyIcon}>
-          <Icon sym={p.icon} size={44} />
+          {p.icon ? <Icon sym={p.icon} size={44} /> : <PhoneIcon name={p.phoneIcon!} size={44} />}
         </span>
       ) : null}
       <p className={css.empty}>{p.text}</p>
@@ -376,8 +443,11 @@ export function Sheet(p: { title: string; subtitle?: string | null; onClose: () 
  * player's options: Back there is the player's own, which closes them).
  */
 export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
+  const el = useRef<HTMLDivElement>(null)
+  useSlideOut(el)
+  useEffect(() => (el.current ? dragArea(el.current) : undefined), [])
   return (
-    <div className={css.sheetBackdrop} onClick={p.onClose}>
+    <div ref={el} className={css.sheetBackdrop} onClick={p.onClose}>
       <div className={css.sheet} data-sheet role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
         <div className={css.sheetGrip} />
         <h2 className={css.sheetTitle}>{p.title}</h2>
@@ -386,6 +456,34 @@ export function SheetView(p: { title: string; subtitle?: string | null; onClose:
       </div>
     </div>
   )
+}
+
+const SHEET_OUT_MS = 220
+
+/**
+ * A sheet slides down as it closes, whoever closed it: React takes the sheet itself away at once, so a copy that
+ * can't be tapped goes out in its place.
+ */
+function useSlideOut(ref: { readonly current: HTMLElement | null }): void {
+  useLayoutEffect(() => {
+    const el = ref.current
+    return () => {
+      const parent = el?.parentElement
+      const scrolled = el?.querySelector('[data-sheet]')?.scrollTop ?? 0
+      if (!el || !parent) return
+      const copy = el.cloneNode(true) as HTMLElement
+      const sheet = copy.querySelector('[data-sheet]')
+      copy.classList.add(css.sheetOut)
+      copy.setAttribute('aria-hidden', 'true')
+      // No sheet any more, for the gestures and whoever looks for one.
+      sheet?.removeAttribute('data-sheet')
+      sheet?.removeAttribute('role')
+      copy.querySelectorAll('[data-testid]').forEach((it) => it.removeAttribute('data-testid'))
+      parent.appendChild(copy)
+      if (sheet) sheet.scrollTop = scrolled
+      setTimeout(() => copy.remove(), SHEET_OUT_MS)
+    }
+  }, [ref])
 }
 
 /** A heading between the lines of a sheet (Subtitles, Audio, Speed). */
@@ -471,6 +569,7 @@ export function useHold(onHold: () => void): {
       st.current.timer = setTimeout(() => {
         st.current.timer = null
         st.current.held = true
+        haptic('press')
         latest.current()
       }, 500)
     },
@@ -502,7 +601,7 @@ export function useHold(onHold: () => void): {
  * The top of a tab: the logo (or the tab's [title]), settings and who is watching; under it [children] (the
  * chips). Over the page's glow at first, solid once the page is [scrolled] under it.
  */
-export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactNode }): JSX.Element {
+export function TabTop(p: { title?: string; scrolled: boolean; plain?: boolean; children?: ReactNode }): JSX.Element {
   const c = useContainer()
   const nav = useNav()
   const me = useFlow(c.profiles.active)
@@ -512,10 +611,12 @@ export function TabTop(p: { title?: string; scrolled: boolean; children?: ReactN
         {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
         {/* What the tab can narrow to (Movies, Series, Genres) as words on the same line: no row of their own. */}
         {p.children ? <div className={css.tabTopTabs} role="group">{p.children}</div> : <span className={css.tabTopSpace} />}
-        <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
-          <Icon sym="Settings" size={22} />
-        </button>
-        {me ? (
+        {p.plain ? null : (
+          <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
+            <Icon sym="Settings" size={22} />
+          </button>
+        )}
+        {me && !p.plain ? (
           <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'profiles' })} aria-label={t('switch_profile')}>
             {/* Avatar counts in dp: 13 is 26 CSS pixels. */}
             <Avatar avatar={me.avatar} color={me.color} size={13} name={me.name} />

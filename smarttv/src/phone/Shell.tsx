@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { activities } from '../kit/activity'
 import { pressForPointer } from '../kit/focus/react'
 import { useFlow, useLatest } from '../kit/hooks'
 import { Key } from '../kit/keys'
+import { downloads } from '../platform/downloads'
+import { fillSubtitles } from './versions'
+import { haptic } from '../platform/phone'
+import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
 import { SeriesList } from '../data/SeriesList'
 import { TitleQuery } from '../data/Catalog'
@@ -10,11 +14,14 @@ import { BrowseArgs } from '../ui/Home'
 import { BrowsePage, GenresPage } from './Browse'
 import { CalendarPage } from './EpisodeCalendar'
 import { DetailPage } from './Detail'
+import { DownloadsPage, OfflineScreen, useOffline } from './Downloads'
 import { HomeTab, ServicePage } from './Home'
 import { ChannelsPage, GuidePage } from './LivePanels'
 import { ClubsPage } from './Clubs'
 import { LiveTab, SportsPage } from './Live'
 import { MyListTab } from './MyList'
+import { dragArea } from './gestures'
+import { growIn, shrinkOut } from './grow'
 import { NavContext, type Page, type PhoneNav, type Tab } from './nav'
 import { Icon, PhoneIcon } from './parts'
 import { ProfilesPage } from './Profiles'
@@ -22,6 +29,7 @@ import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
 import { SportPage } from './Sport'
 import { SettingsPage, SettingsPart } from './Settings'
+import { TitleMenu } from './TitleMenu'
 import css from './Shell.module.css'
 
 /**
@@ -33,6 +41,8 @@ import css from './Shell.module.css'
  */
 export function Shell(): JSX.Element {
   const [tab, setTabState] = useState<Tab>('home')
+  // Where the tab that is shown came in from: the side it is on in the bar. None for the first one.
+  const [from, setFrom] = useState<'left' | 'right' | undefined>(undefined)
   // Tabs are made the first time they are opened and kept after that, with where they were scrolled to.
   const [seen, setSeen] = useState<ReadonlySet<Tab>>(() => new Set<Tab>(['home']))
   const [pages, setPages] = useState<readonly Page[]>([])
@@ -61,10 +71,10 @@ export function Shell(): JSX.Element {
       setPages((list) => list.concat([page]))
     }
     return {
-      tab,
       setTab(next) {
         closeAll()
         if (next === latest.current.tab) setTop((n) => n + 1)
+        else setFrom(TABS.indexOf(next) > TABS.indexOf(latest.current.tab) ? 'right' : 'left')
         setSeen((s) => (s.has(next) ? s : new Set(s).add(next)))
         setTabState(next)
       },
@@ -73,10 +83,10 @@ export function Shell(): JSX.Element {
         if (latest.current.pages.length > 0) window.history.back()
       },
       closeAll,
-      openTitle: (key) => {
+      openTitle: (key, from) => {
         // A film series is no title: its films, as on the TV (MainActivity's nav).
         const series = SeriesList.idOf(key)
-        open(series === null ? { kind: 'detail', key } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), false, null, series) })
+        open(series === null ? { kind: 'detail', key, from } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), false, null, series) })
       },
       overlay(onBack) {
         history.push()
@@ -90,30 +100,67 @@ export function Shell(): JSX.Element {
         }
       },
     }
-  }, [tab, latest, history])
+  }, [latest, history])
+
+  const c = useContainer()
+  const subscriptions = useFlow(c.prefs.subscriptions)
+  useEffect(() => downloads.use(c.subscription, subscriptions.map((it) => it.id)), [c, subscriptions])
+  // Subtitles for what is kept: as something is added, and what did not come before when the app is opened again.
+  useEffect(() => {
+    let had = -1
+    const look = () => {
+      const n = downloads.list.value.items.filter((d) => d.info.subs !== undefined).length
+      if (n > had && n > 0) void fillSubtitles(c)
+      had = n
+    }
+    look()
+    const off = downloads.list.subscribe(look)
+    const back = () => {
+      if (document.visibilityState === 'visible') void fillSubtitles(c)
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [c])
+  const offline = useOffline() && downloads.available
+  // Only while there is something to go back from: the tabs scroll without waiting for the gestures.
+  const root = useRef<HTMLDivElement | null>(null)
+  const playing = useFlow(activities.stack).length > 0
+  useEffect(() => {
+    if (!playing) downloads.closed()
+  }, [playing])
+  const canGoBack = pages.length > 0 || playing
+  useEffect(() => (canGoBack && root.current ? dragArea(root.current) : undefined), [canGoBack])
 
   return (
     <NavContext.Provider value={nav}>
-      <div className={css.shell}>
+      <div ref={root} className={css.shell}>
+        {offline ? (
+          <div className={css.page + ' ' + css.offline} data-page="offline">
+            <OfflineScreen />
+          </div>
+        ) : null}
         {TABS.map((id) =>
           seen.has(id) ? (
-            <div key={id} className={css.tab} hidden={id !== tab} data-tab={id}>
+            <div key={id} className={css.tab} hidden={id !== tab} data-tab={id} data-from={id === tab ? from : undefined}>
               <TabView id={id} toTop={id === tab ? top : 0} />
             </div>
           ) : null,
         )}
-        <TabBar tab={tab} onTab={(id) => nav.setTab(id)} />
+        <TabBar tab={tab} onTab={(id) => {
+          haptic('select')
+          nav.setTab(id)
+        }} />
         {pages.map((page, i) => (
-          <div key={keyOf(page)} className={css.page} style={{ zIndex: 10 + i }} data-page={page.kind}>
-            <PageView page={page} />
-          </div>
+          <PageFrame key={keyOf(page)} page={page} z={10 + i} />
         )).concat(
           leaving === null || pages.indexOf(leaving) >= 0 ? [] : (
-            <div key={keyOf(leaving)} className={css.page + ' ' + css.leaving} style={{ zIndex: 11 + pages.length }} aria-hidden onAnimationEnd={(e) => { if (e.target === e.currentTarget) setLeaving(null) }}>
-              <PageView page={leaving} />
-            </div>
+            <PageFrame key={keyOf(leaving)} page={leaving} z={11 + pages.length} onGone={() => setLeaving((it) => (it === leaving ? null : it))} />
           ),
         )}
+        <TitleMenu />
       </div>
     </NavContext.Provider>
   )
@@ -128,10 +175,36 @@ function keyOf(page: Page): number {
   return k
 }
 
+/** A page over the tabs: it grows out of the tile that was tapped, or slides in. [onGone]: it closed, and is out. */
+function PageFrame(p: { page: Page; z: number; onGone?: () => void }): JSX.Element {
+  const el = useRef<HTMLDivElement | null>(null)
+  const from = p.page.kind === 'detail' ? p.page.from : undefined
+  const gone = useLatest(p.onGone)
+  const leaves = p.onGone !== undefined
+  useLayoutEffect(() => {
+    if (el.current && from) return growIn(el.current, from)
+  }, [from])
+  useLayoutEffect(() => {
+    if (leaves && el.current && from) return shrinkOut(el.current, from, () => gone.current?.())
+  }, [leaves, from, gone])
+  return (
+    <div
+      ref={el}
+      className={css.page + (leaves ? ' ' + css.leaving : '')}
+      style={{ zIndex: p.z }}
+      data-page={leaves ? undefined : p.page.kind}
+      aria-hidden={leaves || undefined}
+      onAnimationEnd={leaves ? (e) => { if (e.target === e.currentTarget) p.onGone?.() } : undefined}
+    >
+      <PageView page={p.page} />
+    </div>
+  )
+}
+
 const TABS: readonly Tab[] = ['home', 'search', 'live', 'mylist']
 
 /** [toTop]: grows when the tab that is shown is tapped again: back to its top. */
-function TabView(p: { id: Tab; toTop: number }): JSX.Element {
+const TabView = memo(function TabView(p: { id: Tab; toTop: number }): JSX.Element {
   switch (p.id) {
     case 'home':
       return <HomeTab toTop={p.toTop} />
@@ -142,15 +215,17 @@ function TabView(p: { id: Tab; toTop: number }): JSX.Element {
     case 'mylist':
       return <MyListTab toTop={p.toTop} />
   }
-}
+})
 
-function PageView(p: { page: Page }): JSX.Element {
+const PageView = memo(function PageView(p: { page: Page }): JSX.Element {
   const page = p.page
   switch (page.kind) {
     case 'detail':
       return <DetailPage titleKey={page.key} />
     case 'browse':
       return page.args.calendar ? <CalendarPage /> : <BrowsePage args={page.args} photo={page.photo} />
+    case 'downloads':
+      return <DownloadsPage />
     case 'genres':
       return <GenresPage />
     case 'service':
@@ -172,18 +247,22 @@ function PageView(p: { page: Page }): JSX.Element {
     case 'settings':
       return page.part ? <SettingsPart part={page.part} /> : <SettingsPage />
   }
-}
+})
 
 function TabBar(p: { tab: Tab; onTab: (tab: Tab) => void }): JSX.Element {
   const item = (id: Tab, label: string, icon: JSX.Element) => (
     <button key={id} className={css.barItem + (p.tab === id ? ' ' + css.barItemOn : '')} onClick={() => p.onTab(id)} aria-current={p.tab === id ? 'page' : undefined}>
-      {icon}
+      <span className={css.barIcon}>{icon}</span>
       <span className={css.barLabel}>{label}</span>
     </button>
   )
   return (
     <nav className={css.bar}>
       <div className={css.barGlass}>
+      {/* The light behind the tab that is on: it slides to the next one. */}
+      <span className={css.barOn} style={{ transform: `translateX(${TABS.indexOf(p.tab) * 100}%)` }} data-testid="bar-on">
+        <span key={p.tab} className={css.barOnGlass} />
+      </span>
       {item('home', t('tab_home'), <PhoneIcon name="home" size={24} />)}
       {item('search', t('search'), <Icon sym="Search" size={24} filled={p.tab === 'search'} />)}
       {item('live', t('tab_live'), <Icon sym="LiveTv" size={24} filled={p.tab === 'live'} />)}

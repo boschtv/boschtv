@@ -161,7 +161,8 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
             "bitrate": Double(s?.demuxBitrate ?? 0) * 8_000_000
         ]
         let list = tracks()
-        let mark = "\(list)"
+        // Sorted: a dictionary written out as it is has another order every time, and would be told every time.
+        let mark = (try? JSONSerialization.data(withJSONObject: list, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         if mark != lastTracks {
             lastTracks = mark
             now["tracks"] = list
@@ -251,8 +252,9 @@ private enum SubtitleStyle {
             "--freetype-background-opacity=0", "--freetype-outline-color=0", "--freetype-outline-opacity=255",
             "--freetype-outline-thickness=3", "--freetype-shadow-color=0", "--freetype-shadow-opacity=230",
             "--freetype-shadow-angle=-53", "--freetype-shadow-distance=0.1",
-            // Clear of the bottom, where the small picture runs into the page.
-            "--sub-margin=60"
+            // As far from the bottom as the app's own: in pixels of the screen, however sharp the film is. Small at
+            // the top that is a larger part of the picture, clear of where it runs into the page.
+            "--sub-margin=\(Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height) * 0.072))"
         ]
     }()
 }

@@ -89,4 +89,9 @@ test('the episode calendar opens on today', async ({ page }) => {
   await page.screenshot({ path: SHOTS + 'calendar.png' })
   await expect(page.getByRole('heading', { name: /^Today/ })).toBeInViewport()
   await expect(page.getByTestId('calendar-day').first()).not.toBeInViewport()
+  // Under the bar, not behind it: today's when it opens, the first day's at the top.
+  const clear = async (heading: ReturnType<Page['getByRole']>) => (await heading.boundingBox())!.y - ((await page.locator('header').first().boundingBox())!.y + (await page.locator('header').first().boundingBox())!.height)
+  expect(await clear(page.getByRole('heading', { name: /^Today/ }))).toBeGreaterThanOrEqual(0)
+  await page.locator('[data-scroller]').evaluate((el) => el.scrollTo(0, 0))
+  expect(await clear(page.getByTestId('calendar-day').first().getByRole('heading'))).toBeGreaterThanOrEqual(0)
 })
