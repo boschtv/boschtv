@@ -275,6 +275,24 @@ test('the series page lists the episodes, the remote walks them, Up returns to P
   expect(errors).toEqual([])
 })
 
+test('an episode whose photo does not load shows the series’ picture', async ({ page }) => {
+  await page.route(/photos\.test/, (route) => route.fulfill({ status: 404, body: '' }))
+  await page.route(/api\.themoviedb\.org/, (route) => route.abort())
+  await page.route(/image\.tmdb\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20"><rect width="30" height="20" fill="#c33"/></svg>' }))
+  await page.route(/get_series_info/, async (route) => {
+    const answer = await route.fetch()
+    const json = (await answer.json()) as { episodes: Record<string, Array<{ info: Record<string, unknown> }>> }
+    Object.values(json.episodes).forEach((list) => list.forEach((e, i) => (e.info.movie_image = `https://photos.test/gone${i}.jpg`)))
+    await route.fulfill({ response: answer, json })
+  })
+  const asked = page.waitForRequest(/photos\.test/, { timeout: 20_000 })
+  await open(page, 'detail-series')
+  await asked
+  const tile = page.locator('img[alt^="1. "]').first()
+  await expect.poll(() => tile.evaluate((x: HTMLImageElement) => (x.naturalWidth > 0 ? x.src : '')), { timeout: 15_000 }).toContain('image.tmdb.org')
+  await page.screenshot({ path: SHOTS + 'e2e-episode-photos.png' })
+})
+
 test('holding OK on an episode sets its checkmark, takes it off again, and the remote stays on the episode', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)

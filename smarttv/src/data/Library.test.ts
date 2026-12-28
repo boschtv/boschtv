@@ -11,7 +11,7 @@ import {
 
 const row = (key: string, at: number): ProgressEntity => ({
   profileId: 1, contentId: `e:${key}:1:4`, titleKey: key, season: 1, number: 4, label: null, image: null, streamId: null, container: null,
-  positionMs: 600_000, durationMs: 2_100_000, finished: false, updatedAt: at, changedAt: at,
+  positionMs: 600_000, durationMs: 2_100_000, finished: false, updatedAt: at, changedAt: at, markedAt: 0,
 })
 
 describe('ContinueHideTest', () => {

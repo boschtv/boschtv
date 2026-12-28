@@ -13,6 +13,7 @@ import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
+import nl.boschtv.tv.data.sport.Tournament
 import nl.boschtv.tv.ui.LiveRowData
 import nl.boschtv.tv.ui.MatchTile
 import nl.boschtv.tv.ui.ProgrammeTile
@@ -107,6 +108,23 @@ class LiveRowsAndStatsTest {
         fun titles(chosen: Set<SportKind>) = sportRow(rows, matches, chosen).map { (it as ProgrammeTile).a.title }
         assertEquals(listOf("Tennis: ATP", "NFL Total Access", "Darts: Premier League"), titles(emptySet()))
         assertEquals(listOf("Darts: Premier League"), titles(setOf(SportKind.DARTS, SportKind.FOOTBALL)))
+    }
+
+    @Test fun `the same evening of darts is one tile`() {
+        fun on(n: Long, name: String, title: String, from: Long = 0, to: Long = 240) = show(n, title, from, to).let { it.copy(ch = it.ch!!.copy(name = name)) }
+        val worlds = "PDC World Darts Championship"
+        val events = (1L..4L).map { on(it, "SKY SPORTS+ EVENT $it", worlds) }
+        fun keys(items: List<ProgrammeTile>, matches: List<LiveSport.Match> = emptyList()) = sportRow(items, matches, emptySet()).map { (it as ProgrammeTile).ch!!.name }
+        assertEquals(listOf("SKY SPORTS+ EVENT 1"), keys(events))
+        assertEquals(listOf("Sky Sports Darts"), keys(events + on(9, "Sky Sports Darts", worlds)))
+        // Another evening, and other darts.
+        assertEquals(listOf("SKY SPORTS+ EVENT 1", "A", "B"), keys(events + on(8, "A", worlds, 240, 400) + on(9, "B", "Darts: Premier League")))
+        // Football under one title is several matches.
+        assertEquals(4, keys((1L..4L).map { on(it, "SKY SPORTS+ EVENT $it", "EFL Championship") }).size)
+        // The evening has its own tile: nothing of the event channels, also under All sports.
+        val evening = onChannel(20, 0, 240).let { m -> m.copy(event = m.event.copy(sport = Sport.TOURNAMENT, tournament = Tournament("pdc", worlds, SportKind.DARTS, null, emptyList(), emptyList()))) }
+        assertEquals(emptyList<String>(), keys(events, listOf(evening)))
+        assertEquals(listOf(MatchTile(evening)), allSports(listOf(LiveRowData("now/sport", "", events)), listOf(evening)) { "" }.single().items)
     }
 
     private val darts = listOf(Follow(1, Follows.sportKey(SportKind.DARTS), ""))

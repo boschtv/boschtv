@@ -404,6 +404,8 @@ export interface WideCardProps {
   seen?: boolean
   menuRow?: string | null
   focus?: FocusProps
+  /** Its picture did not load; the title's own is shown. */
+  onMissing?: () => void
 }
 
 export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
@@ -454,7 +456,7 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
         className={css.wideTile}
         data={{ 'data-key': card.key }}
       >
-        <Art url={card.wideImage ?? card.backdrop ?? card.poster} title={card.title} size="w500" />
+        <Art url={card.wideImage ?? card.backdrop ?? card.poster} title={card.title} size="w500" instead={card.backdrop ?? card.poster} onMissing={p.onMissing} />
         {/* Not to be watched yet: the picture steps back, and says when it comes. */}
         {soon ? <div className={css.soonShade} /> : null}
         {soon ? <span className={'text-labelLarge ' + css.soonWord}>{soonWord(soon, today())}</span> : null}

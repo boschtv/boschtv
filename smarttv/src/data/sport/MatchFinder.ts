@@ -4,6 +4,7 @@ import { distinct, distinctBy, groupBy, sortedBy } from '../../kit/collections'
 import { TimeSlicer } from '../../kit/scope'
 import { substringBefore } from '../../kit/strings'
 import { F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
+import { EventChannels } from './EventChannels'
 import { FightNight } from './FightNight'
 import { GrandPrix } from './GrandPrix'
 import { Names } from './Names'
@@ -329,7 +330,7 @@ function onlyOne(events: SportEvent[], e: SportEvent): boolean {
 
 /** The channels of the programmes that show [e], in the order to offer them. */
 function channelsOf(e: SportEvent, shown: Programme[], language: string, then: readonly string[]): EventVersion[] {
-  return sortedBy(
+  const all = sortedBy(
     Array.from(groupBy(shown, (it) => it.item.channelKey).values()).map((on) => {
       const it = on[0]!
       // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
@@ -346,6 +347,13 @@ function channelsOf(e: SportEvent, shown: Programme[], language: string, then: r
     }),
     (it) => order(it.language, language, then),
   )
+  return e.tournament?.kind === SportKind.DARTS ? oneStage(all) : all
+}
+
+/** Darts has one stage, so a row of event channels adds nothing to an ordinary channel: without one, the first of them. */
+function oneStage(list: EventVersion[]): EventVersion[] {
+  const ordinary = list.filter((it) => !EventChannels.isNumbered(it.channelName))
+  return ordinary.length > 0 ? ordinary : list.slice(0, 1)
 }
 
 /** The football matches no programme names. */
