@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { activities, ActivityHost, type Activity } from '../kit/activity'
+import { backdrop } from '../data/Catalog'
 import { MutableStateFlow } from '../kit/flow'
-import { useFlow } from '../kit/hooks'
+import { useFlow, useLaunched } from '../kit/hooks'
 import { fitStage } from '../kit/stage'
 import { ClipActivity } from '../player/ClipActivity'
 import { LiveActivity, LivePanel } from '../player/LiveActivity'
@@ -16,7 +17,7 @@ import { t, type StringKey } from '../ui/Texts'
 import { dragArea, PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
 import { FILM_MOVES_TO, followFilm } from './underFilm'
-import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
+import { firstPicture, Icon, PhoneIcon, SheetLine, SheetSection, SheetView, TopPicture } from './parts'
 import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
 import { ElsewhereSheet, EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
 import css from './Player.module.css'
@@ -42,9 +43,9 @@ const NONE: PhonePlayer = { open: false, small: false, big: false, sideways: fal
 export const PhonePlayerContext = createContext<PhonePlayer>(NONE)
 
 /**
- * How a player shows on a phone, as the phone apps of the big video services do it: held upright it plays
- * small at the top, where the page's picture was, the page still under it; turned sideways (or with the full
- * screen button) it fills the screen; turned upright again it is small again.
+ * How a player shows on a phone, as the phone apps of the big video services do it: a film or episode fills the
+ * screen at once. Made small (its button, pulled down, or the phone turned upright again) it plays at the top, where
+ * the page's picture was, the page still under it. Live TV and trailers start small on a phone held upright.
  */
 export function usePhonePlayer(): PhonePlayer {
   const stack = useFlow(activities.stack)
@@ -52,12 +53,21 @@ export function usePhonePlayer(): PhonePlayer {
   const top = (open ? stack[stack.length - 1] : null) as AnyActivity | null
   const sideways = useSideways()
   const [big, setBigNow] = useState(sideways)
-  // A player that opens: small on a phone held upright, the whole screen on one held sideways.
-  const wasOpen = useRef(open)
-  useLayoutEffect(() => {
-    if (open && !wasOpen.current) setBigNow(sideways)
-    wasOpen.current = open
-  }, [open, sideways])
+  const waiting = useRef(0)
+  // A player that opens: a film has the whole screen, also one started while another plays small; the others on a
+  // phone held sideways. In the same render, so it is never small first.
+  const [shown, setShown] = useState<AnyActivity | null>(null)
+  if (shown !== top) {
+    setShown(top)
+    if (top instanceof PlayerActivity) setBigNow(true)
+    else if (shown === null) setBigNow(sideways)
+  }
+  const isSideways = useRef(sideways)
+  isSideways.current = sideways
+  useEffect(() => {
+    clearTimeout(waiting.current)
+    if (top instanceof PlayerActivity && !isSideways.current) platform.turnScreen?.('wide')
+  }, [top])
   // Turning the phone: sideways is the whole screen, upright small again. In the same render, so the player is never
   // big or small the old way on a screen that has turned (it would grow from the one to the other).
   const [turned, setTurned] = useState(sideways)
@@ -67,7 +77,6 @@ export function usePhonePlayer(): PhonePlayer {
   }
   // The full screen button. The app turns the screen itself where it can, also with the phone's turning locked, so
   // that what the phone draws over the film (the volume) stands as the film does; the player follows the screen.
-  const waiting = useRef(0)
   useEffect(() => () => clearTimeout(waiting.current), [sideways, open])
   const setBig = useCallback((on: boolean) => {
     clearTimeout(waiting.current)
@@ -88,6 +97,29 @@ export function usePhonePlayer(): PhonePlayer {
 export function usePlayingHere(key: string): PlayerActivity | null {
   const p = useContext(PhonePlayerContext)
   return p.small && p.top instanceof PlayerActivity && p.top.touch.key() === key ? p.top : null
+}
+
+/**
+ * The picture of the film that plays small, in its place at the top: seen when the film is pulled down, and just
+ * where its page has it once the film is gone. Part of the pages, so it keeps clear of the film as they do (underFilm.ts).
+ */
+export function UnderFilm(): JSX.Element | null {
+  const { top } = useContext(PhonePlayerContext)
+  const c = useContainer()
+  const key = top instanceof PlayerActivity ? top.touch.key() : null
+  const [found, setFound] = useState<{ key: string; picture: string | null } | null>(null)
+  useLaunched(async (s) => {
+    if (key === null) return
+    const title = await s.guard(c.catalog.title(key))
+    setFound({ key, picture: title === null ? null : firstPicture(backdrop(title), title.poster) })
+  }, [key])
+  const picture = found !== null && found.key === key ? found.picture : null
+  if (picture === null) return null
+  return (
+    <div className="phone-under-film" data-testid="under-film" aria-hidden>
+      <TopPicture src={picture} />
+    </div>
+  )
 }
 
 /**

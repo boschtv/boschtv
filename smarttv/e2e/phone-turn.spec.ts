@@ -40,10 +40,18 @@ test('full screen turns the phone’s screen itself, and only the player when th
   await page.locator('[data-tab="search"]').getByRole('button', { name: 'Sintel' }).first().tap()
   await page.locator('[data-page="detail"]').getByRole('button', { name: /^Play/ }).first().tap()
   const [small, big, turned] = ['.phone-player-small', '.phone-player-big', '.phone-player-turned'].map((it) => page.locator(it)) as [ReturnType<typeof page.locator>, ReturnType<typeof page.locator>, ReturnType<typeof page.locator>]
-  await expect(small).toBeVisible()
   const upright = page.viewportSize()!
   const press = (id: string) => page.getByTestId(id).evaluate((b: HTMLElement) => b.click())
-  await turns()
+  // Play is the whole screen: the shell is asked to turn it, and the player never was small.
+  await expect(big).toHaveCount(1)
+  await expect.poll(turns).toContain('wide')
+  await page.setViewportSize({ width: upright.height, height: upright.width })
+  await expect(turned).toHaveCount(0)
+  await expect(big).toHaveCount(1)
+  await press('phone-small')
+  expect(await turns()).toEqual(['upright'])
+  await page.setViewportSize(upright)
+  await expect(small).toBeVisible()
 
   // The shell is asked; the player waits for the screen and is never drawn turned.
   await press('phone-big')

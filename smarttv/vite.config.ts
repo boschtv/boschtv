@@ -100,7 +100,8 @@ export default defineConfig({
   },
   build: {
     outDir,
-    ...(platform === 'phone' ? { target: ['safari16', 'chrome107'] } : {}),
+    // iOS by its own name: Safari on a Mac needs less, and the build leaves out what only an iPhone needs.
+    ...(platform === 'phone' ? { target: ['ios16', 'safari16', 'chrome107'] } : {}),
     rollupOptions: { input: here + page },
     emptyOutDir: true,
     assetsInlineLimit: 0,

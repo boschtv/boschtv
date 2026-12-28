@@ -89,6 +89,19 @@ export function phoneGestures(): () => void {
     last = speed = 0
     lastAt = e.timeStamp
     drags = dragsFrom(e.target, x)
+    if (drags.length > 0) holdOn(e.target)
+  }
+  // What the finger is on may go while it is there (the spinner, once the film plays). Its touches then reach only
+  // that: without this the film stayed where it was halfway.
+  let held: Element | null = null
+  const holdOn = (el: Element | null) => {
+    held?.removeEventListener('touchmove', areaMoved as EventListener)
+    held?.removeEventListener('touchend', areaLeft as EventListener)
+    held?.removeEventListener('touchcancel', cancel)
+    held = el
+    el?.addEventListener('touchmove', areaMoved as EventListener, { passive: false })
+    el?.addEventListener('touchend', areaLeft as EventListener, { passive: false })
+    el?.addEventListener('touchcancel', cancel)
   }
   const move = (e: TouchEvent) => {
     if (pinch > 0 && e.touches.length === 2) {
@@ -195,6 +208,7 @@ export function phoneGestures(): () => void {
   dragging = { move, end }
   document.addEventListener('touchcancel', cancel)
   return () => {
+    holdOn(null)
     document.removeEventListener('touchstart', start)
     dragging = null
     document.removeEventListener('touchcancel', cancel)

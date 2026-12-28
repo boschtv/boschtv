@@ -4,7 +4,7 @@ import { useFlow, useLaunched } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { phoneGestures } from './gestures'
 import { CatalogProgress, LoginScreen } from './Login'
-import { PhonePlayerContext, PlayerLayer, usePhonePlayer } from './Player'
+import { PhonePlayerContext, PlayerLayer, UnderFilm, usePhonePlayer } from './Player'
 import { Shell } from './Shell'
 
 /**
@@ -38,7 +38,10 @@ export function PhoneApp(): JSX.Element {
   useEffect(phoneGestures, [])
   return (
     <PhonePlayerContext.Provider value={player}>
-      <div className={'phone-screens' + (player.small ? ' under-player' : '')}>{screen}</div>
+      <div className={'phone-screens' + (player.small ? ' under-player' : '')}>
+        <UnderFilm />
+        {screen}
+      </div>
       <PlayerLayer />
     </PhonePlayerContext.Provider>
   )
