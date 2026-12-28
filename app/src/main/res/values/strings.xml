@@ -712,7 +712,7 @@
     <string name="country_INTERNATIONAL">International</string>
     <string name="devices_title">Your devices</string>
     <string name="devices_about">Continue where you left off on every TV, phone and computer: profiles, history, My List and favourite channels stay the same everywhere. All of it is locked with a key that only your own devices have.</string>
-    <string name="devices_turn_on">Use on more devices</string>
+    <string name="devices_turn_on">Sync with other devices</string>
     <string name="devices_checking">Looking for your other devices…</string>
     <string name="devices_first">Use your profiles and history on your other devices too?</string>
     <string name="devices_yes">Yes</string>
@@ -730,8 +730,8 @@
     <string name="devices_expired">It took too long. Try again.</string>
     <string name="devices_offline">Your other devices cannot be reached now. Try again later.</string>
     <string name="devices_try_again">Try again</string>
-    <string name="devices_synced">The same everywhere since %1$s</string>
-    <string name="devices_waiting">No connection now. What you watch is kept and passed on later.</string>
+    <string name="devices_synced">Last synced: %1$s</string>
+    <string name="devices_waiting">Cannot sync right now. It tries again by itself.</string>
     <string name="devices_full">There is no room for more. Clear the watch history to make room.</string>
     <string name="devices_this">This device</string>
     <string name="devices_last_used">Last used %1$s</string>
@@ -744,8 +744,8 @@
     <string name="devices_new_code">Make a recovery code</string>
     <string name="devices_new_code_hint">For when you have no other device at hand. A new code replaces the one before.</string>
     <string name="devices_write_down">Write this code down. It is shown only once.</string>
-    <string name="devices_stop">Stop on this device</string>
-    <string name="devices_erase">Stop on all devices</string>
+    <string name="devices_stop">Stop syncing on this device</string>
+    <string name="devices_erase">Stop syncing on all devices</string>
     <string name="devices_keep">Every device keeps its own profiles and history.</string>
     <string name="devices_removed">This device was removed on another one. Its profiles and history are still here.</string>
     <string name="devices_who">Who is “%1$s” on this device?</string>

@@ -711,7 +711,7 @@
     <string name="country_INTERNATIONAL">Internationaal</string>
     <string name="devices_title">Je apparaten</string>
     <string name="devices_about">Ga op elke tv, telefoon en computer verder waar je was: profielen, geschiedenis, Mijn lijst en favoriete zenders blijven overal gelijk. Alles zit op slot met een sleutel die alleen je eigen apparaten hebben.</string>
-    <string name="devices_turn_on">Op meer apparaten gebruiken</string>
+    <string name="devices_turn_on">Synchroniseren met andere apparaten</string>
     <string name="devices_checking">Je andere apparaten zoeken…</string>
     <string name="devices_first">Je profielen en geschiedenis ook op je andere apparaten gebruiken?</string>
     <string name="devices_yes">Ja</string>
@@ -729,8 +729,8 @@
     <string name="devices_expired">Het duurde te lang. Probeer het opnieuw.</string>
     <string name="devices_offline">Je andere apparaten zijn nu niet te bereiken. Probeer het later opnieuw.</string>
     <string name="devices_try_again">Opnieuw proberen</string>
-    <string name="devices_synced">Overal gelijk sinds %1$s</string>
-    <string name="devices_waiting">Nu geen verbinding. Wat je kijkt wordt bewaard en later doorgegeven.</string>
+    <string name="devices_synced">Laatst gesynchroniseerd: %1$s</string>
+    <string name="devices_waiting">Synchroniseren lukt nu niet. Het wordt vanzelf opnieuw geprobeerd.</string>
     <string name="devices_full">Er is geen ruimte meer. Wis de kijkgeschiedenis om ruimte te maken.</string>
     <string name="devices_this">Dit apparaat</string>
     <string name="devices_last_used">Laatst gebruikt %1$s</string>
@@ -743,8 +743,8 @@
     <string name="devices_new_code">Herstelcode maken</string>
     <string name="devices_new_code_hint">Voor als je geen ander apparaat bij de hand hebt. Een nieuwe code vervangt de vorige.</string>
     <string name="devices_write_down">Schrijf deze code op. Hij wordt maar één keer getoond.</string>
-    <string name="devices_stop">Stoppen op dit apparaat</string>
-    <string name="devices_erase">Stoppen op alle apparaten</string>
+    <string name="devices_stop">Synchroniseren stoppen op dit apparaat</string>
+    <string name="devices_erase">Synchroniseren stoppen op alle apparaten</string>
     <string name="devices_keep">Elk apparaat houdt zijn eigen profielen en geschiedenis.</string>
     <string name="devices_removed">Dit apparaat is op een ander apparaat verwijderd. De profielen en geschiedenis staan er nog.</string>
     <string name="devices_who">Wie is “%1$s” op dit apparaat?</string>

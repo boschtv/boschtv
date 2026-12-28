@@ -231,7 +231,7 @@ test('a server out of reach is in nobody\u2019s way when logging in', async ({ b
   const page = await tvAtQuestion(browser)
   await loggedIn(page)
   await openDevices(page)
-  await choose(page, 'ArrowDown', 'Use on more devices')
+  await choose(page, 'ArrowDown', 'Sync with other devices')
   await expect(page.getByText(/cannot be reached now/)).toBeVisible()
   await expect.poll(() => focused(page)).toBe('Try again')
   await page.screenshot({ path: SHOTS + 'tv-offline.png' })
@@ -240,10 +240,10 @@ test('a server out of reach is in nobody\u2019s way when logging in', async ({ b
   await expect(page.getByText('This device', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect.poll(() => focused(page)).toBe('Make a recovery code')
   // Stopping asks twice, and ends where it can be turned on again.
-  await choose(page, 'ArrowDown', 'Stop on this device')
+  await choose(page, 'ArrowDown', 'Stop syncing on this device')
   expect(await focused(page)).toMatch(/Sure/)
   await press(page, 'Enter')
-  await expect.poll(() => focused(page)).toBe('Use on more devices')
+  await expect.poll(() => focused(page)).toBe('Sync with other devices')
   await page.context().close()
 })
 
