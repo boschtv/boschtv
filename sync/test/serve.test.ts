@@ -1,6 +1,7 @@
 // Keeps the real server running on this computer for the tests of the Google TV app:
 //   SERVE=1 npx vitest run test/serve.test.ts          and in another window, from the top folder:
 //   SYNC_TEST_URL=http://127.0.0.1:8799 ./gradlew :app:testDebugUnitTest --tests '*household.HouseholdTest*'
+// Start it again after about five runs: a database takes in only so many new households a day.
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { it } from 'vitest'

@@ -131,7 +131,10 @@ class HouseholdTest {
         val names get() = disk.rows.profiles.all.map { it.name }.sorted()
         fun first() = disk.rows.profiles.all.minOf { it.id }
 
-        suspend fun profile(p: ProfileEntity) = disk.alone { t -> t.profiles.put(if (p.id == 0L) p.copy(id = t.nextProfileId()) else p) }
+        /** A new one is made after the others, as people do: which one is the first must not be a toss-up. */
+        suspend fun profile(p: ProfileEntity) = disk.alone { t ->
+            t.profiles.put(if (p.id == 0L) p.copy(id = t.nextProfileId(), createdAt = maxOf(p.createdAt, t.profiles.all.maxOf { it.createdAt } + 1)) else p)
+        }
         suspend fun rename(to: String) = profile(disk.rows.profiles.all.first().let { it.copy(name = to, changedAt = Clock.after(it.changedAt)) })
 
         suspend fun watch(key: String, minutes: Int) = disk.alone { t ->
