@@ -78,6 +78,13 @@ export class HouseholdApi {
   link = (m: Member, b: { login: string; label?: string }) => this.call<object>('link', { ...who(m), ...b })
   unlink = (m: Member, login: string) => this.call<object>('unlink', { ...who(m), login })
   erase = (m: Member) => this.call<object>('erase', who(m))
+  /** A way into the household's room, for once; null when there is no other device. */
+  live = (m: Member) => this.call<{ ticket: string | null }>('live', who(m))
+
+  /** Where the room of [ticket] is. */
+  liveAddress(ticket: string): string {
+    return `${this.url.replace(/\/+$/, '').replace(/^http/, 'ws')}/v1/live/${ticket}`
+  }
 }
 
 /** Only these two: what is kept about a device holds its keys too. */

@@ -719,6 +719,10 @@
     <string name="devices_first">¿Usar tus perfiles y tu historial también en tus otros dispositivos?</string>
     <string name="devices_yes">Sí</string>
     <string name="devices_not_now">Ahora no</string>
+    <string name="elsewhere_watching">%1$s está reproduciendo</string>
+    <string name="elsewhere_here">¿Ver aquí en su lugar? Se detiene allí y sigue aquí.</string>
+    <string name="elsewhere_now">Viendo ahora en %1$s</string>
+    <string name="elsewhere_here_again">Volver a ver aquí</string>
     <string name="devices_later">Puedes cambiarlo más tarde en Ajustes, en Tus dispositivos.</string>
     <string name="devices_used">Esta suscripción ya se usa en otro dispositivo. ¿Continuar con esos perfiles?</string>
     <string name="devices_separate">Empezar por separado</string>

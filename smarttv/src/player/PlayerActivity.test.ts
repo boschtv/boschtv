@@ -11,6 +11,7 @@ import { SubtitleCues } from '../core/SubtitleCues'
 import { Version } from '../data/Catalog'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
 import { FileInfos } from '../data/FileInfos'
+import type { Given } from '../data/household/Room'
 import { DownloadResult, SavedSubtitles } from '../data/OnlineSubtitles'
 import { MemoryStorage } from '../data/Prefs'
 import { Segments } from '../data/SkipTimes'
@@ -26,6 +27,7 @@ import { platform } from '../platform'
 import { t, Texts } from '../ui/Texts'
 import { track, type Cue, type Track } from './engine/Engine'
 import { FakeEngine } from './engine/FakeEngine'
+import { Elsewhere } from './Elsewhere'
 import { Playback } from './Playback'
 import { AUTO_NEXT_MS, FloatingNext, FloatingSkip, PlayerActivity, type PlayerIntent, SETTLE_MS, STALL_TOO_LONG_MS, VodUi, codes, fileInfoOf } from './PlayerActivity'
 
@@ -699,6 +701,101 @@ describe('saving', () => {
     activities.setVisible(true)
     expect(engine.calls).toEqual(['prepare'])
     expect(engine.playWhenReady).toBe(true)
+  })
+})
+
+describe('one stream, several devices', () => {
+  const others = [{ id: 'phone', name: 'iPhone', quiet: false }]
+  let give: (by: string) => Given | null
+  let given: Given | null
+  let there: typeof others
+
+  beforeEach(() => {
+    Elsewhere.forget()
+    given = null
+    there = []
+    Object.assign(App.container, {
+      profiles: { active: new MutableStateFlow({ syncId: 'floris' }) },
+      household: { sync: async () => {} },
+      room: {
+        possible: true,
+        get taken() {
+          return there.length > 0
+        },
+        enter: (g: typeof give) => {
+          give = g
+          return { uses: () => {}, leave: () => {} }
+        },
+        inTheWay: async () => there,
+        take: async () => {
+          there = []
+          return given
+        },
+      },
+    })
+  })
+
+  it('gives the stream away with its place, and keeps that place only once', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 30_000
+    expect(give('iPhone')).toEqual({ what: 'm:' + film.key, who: 'floris', at: 30_000 })
+    expect(a.ui.elsewhere.value).toMatchObject({ kind: 'gone', name: 'iPhone' })
+    expect(engine.callsOf('stop')).toEqual(['stop'])
+    engine.state('idle')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved).toEqual(['movie 1000 30000/600000'])
+    // The iPhone is further by now: closing this one must not put the old place back.
+    a.finish()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(fake.saved.length).toBe(1)
+  })
+
+  it('"Not now" on a film that never played here leaves its saved place alone', async () => {
+    there = others
+    const a = await open({ key: film.key })
+    engine.fail({ kind: 'http', status: 403 } as never)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(a.ui.elsewhere.value).toMatchObject({ kind: 'ask', name: 'iPhone' })
+    a.dispatchKeyEvent(key(Key.BACK))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(fake.saved).toEqual([])
+  })
+
+  it('goes on here where the other one was, and saves again from there', async () => {
+    const a = await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 30_000
+    give('iPhone')
+    engine.state('idle')
+    there = others
+    given = { what: 'm:' + film.key, who: 'floris', at: 90_000 }
+    engine.clearCalls()
+    void (a as unknown as { elsewhere: Elsewhere }).elsewhere.here()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(a.ui.elsewhere.value).toBeNull()
+    expect(engine.callsOf('prepare').length).toBe(1)
+    expect(engine.callsOf('seekTo')).toEqual(['seekTo 90000'])
+    engine.currentPosition = 95_000
+    engine.state('ready')
+    a.finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved[fake.saved.length - 1]).toBe('movie 1000 95000/600000')
+  })
+
+  it('an episode found after the stream went to another device does not open one', async () => {
+    fake.versions = [new Version(2000, null, ''), new Version(2001, null, '4K')]
+    fake.copies = [new EpisodeCopy(2001, 'k11', 'mkv', 0)]
+    fake.copiesWaitMs = 5000
+    Playback.Quality.choose(series.key, 2001)
+    const a = await open({ key: series.key, episode: 'e11' })
+    give('iPhone')
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(engine.callsOf('prepare')).toEqual([])
+    expect(a.ui.elsewhere.value).toMatchObject({ kind: 'gone' })
+    a.finish()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(fake.saved).toEqual([])
   })
 })
 
