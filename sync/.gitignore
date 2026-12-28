@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars*
+# Your own copy, with the ids of your databases.
+wrangler.local.jsonc

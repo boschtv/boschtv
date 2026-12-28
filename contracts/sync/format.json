@@ -1,0 +1,8855 @@
+{
+ "household": {
+  "key": "AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o",
+  "lock": "RKnk7BD6MPEq2I6yLS67megfVf4pOw-Ccn2OntiXquc",
+  "ids": "Nsbzz9kBxAnYJebVBAw-itNg_rbruS5rcsGXrSUiTTc"
+ },
+ "logins": [
+  {
+   "host": "http://example.com:80/",
+   "user": "john",
+   "pass": "secret",
+   "code": "NtjqeTdfJNvbwDU9PbZQEw"
+  },
+  {
+   "host": "Example.com",
+   "user": " john ",
+   "pass": "secret",
+   "code": "NtjqeTdfJNvbwDU9PbZQEw"
+  },
+  {
+   "host": "https://tv.example.com:8443",
+   "user": "zoë",
+   "pass": "p@ss wörd",
+   "code": "ah_xoCwTTuvoGykGwmqEsg"
+  }
+ ],
+ "join": {
+  "newTv": {
+   "secret": "WmFob3Z9hIuSmaCnrrW8w8rR2N_m7fT7AgkQFx4lLDM",
+   "public": "twkAHKzukP6toa49f0kdtuBtwPAsN892MZpt_c-mvA8"
+  },
+  "oldTv": {
+   "secret": "jJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmU",
+   "public": "j-vdpsBttBmMvmH_kfk3wVF2FMIjYQhsSFrqi0BagR0"
+  },
+  "code": "8KQHPK1P",
+  "wrapped": "MjlAR05VXGNqcXh_ret9vHvlS3j45oza3G5ZX8hUrXGdrsnI1b1HAPXsRpnHT6ufm0zcA0lcWPA1osho"
+ },
+ "recovery": {
+  "code": "S37XDQF4XFSFJ0071RAHR8SA",
+  "typed": "s37x-dqf4-xfsf-j007-1rah-r8sa",
+  "id": "SIlZSiEpwSswEIA3p_ET6w",
+  "key": "SkEM0d2myGiIoRWth9C_xiEnStaUOei_CU0PErSsGBQ",
+  "wrapped": "MjlAR05VXGNqcXh_TRsCadZbR5qH-Rf-KiW13xYxq4Tl989HpNRIZVeQfVreQOaUAMKrsUiyTBM0utdF"
+ },
+ "label": {
+  "text": "Woonkamer",
+  "sealed": "MjlAR05VXGNqcXh_tiXao8SORDt3dpLLjpefH7QFVgFLqzFEWA"
+ },
+ "items": [
+  {
+   "item": {
+    "kind": "profile",
+    "profile": "3f2b8c1e-7d44-4a59-9c0f-1b6a2e8d7f10",
+    "name": "Zoë",
+    "avatar": "🦊",
+    "color": 3,
+    "kids": false,
+    "createdAt": 1790000000000,
+    "changed": 1790000000005,
+    "deleted": false,
+    "cleared": 0
+   },
+   "id": "jnkR2zOUuqp5LFfDw8yzgw",
+   "data": "ATI5QEdOVVxjanF4f2ocn519vhsQNg7V3qKKBu9cXPOhwKsbROsFNr8BSGDFvwTC5M5gEAvWF-D5gR0vzB6JiOLCX2vFATPDbtpOa-wP2JrBbHSEtTk6bnq3eDvPbwO3BDVyQv7T0g"
+  },
+  {
+   "item": {
+    "kind": "channels",
+    "profile": "3f2b8c1e-7d44-4a59-9c0f-1b6a2e8d7f10",
+    "channels": [
+     {
+      "channel": "example one",
+      "epgId": "one.example",
+      "on": true,
+      "at": 1790000000000,
+      "changed": 1790000000000
+     },
+     {
+      "channel": "voorbeeld twee",
+      "epgId": null,
+      "on": false,
+      "at": 1790000000000,
+      "changed": 1790000000090
+     }
+    ]
+   },
+   "id": "OvdQ-W0IJv0i-pC5AbahqQ",
+   "data": "ATI5QEdOVVxjanF4f7zBjsNszzlbqiYKK9B93dP1QUryOrA-4npBnXHvKwlxmODuY0NgobTJQHzBgeVJG6ECPlDmWwgCKVvOulD_tUoBssUmpaF8-7OJ1qHiDLbLml47tOy8OZqmjp3-V1fHTy6h3jHHGaktDCklS0W5m9ALTTdXaefH5Vo"
+  },
+  {
+   "item": {
+    "kind": "title",
+    "profile": "3f2b8c1e-7d44-4a59-9c0f-1b6a2e8d7f10",
+    "key": "m:n:big buck bunny:2008",
+    "name": "Big Buck Bunny",
+    "year": 2008,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": -1,
+      "number": -1,
+      "positionMs": 123456,
+      "durationMs": 596000,
+      "finished": false,
+      "at": 1790000000000,
+      "changed": 1790000000000
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 1790000000000
+    },
+    "thumb": null,
+    "hidden": 0,
+    "cleared": 0
+   },
+   "id": "eL3DheNqxIZ_MSk5PoKrwg",
+   "data": "ATI5QEdOVVxjanF4f7SAiMNszyVb5e8zWtJ02iUwuoJ8dGaFm_VkdjQ01tLDPGL5cQBxnUFthks5ETrCHV6KSOBdsOOib7FRw2PtKq5kefLbt-iyww11Vk0NrsaNtw7gSXpymR_gXE2bPzHd76tHyiTMjclznCUMxMa-xGxnQuNa_Y8Zjq5V9dLZrmYJ-KaxKmq7SQ"
+  },
+  {
+   "item": {
+    "kind": "title",
+    "profile": "3f2b8c1e-7d44-4a59-9c0f-1b6a2e8d7f10",
+    "key": "s:t42",
+    "name": "Voorbeeld",
+    "year": 2023,
+    "tmdb": 42,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 3319934,
+      "durationMs": 3350482,
+      "finished": true,
+      "at": 1790009403197,
+      "changed": 1790009403197
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2539193,
+      "durationMs": 2613351,
+      "finished": true,
+      "at": 1790089099744,
+      "changed": 1790089099744
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2480542,
+      "durationMs": 2487605,
+      "finished": true,
+      "at": 1790146515491,
+      "changed": 1790146515491
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 3411264,
+      "durationMs": 3429957,
+      "finished": true,
+      "at": 1790187104375,
+      "changed": 1790187104375
+     },
+     {
+      "season": 1,
+      "number": 5,
+      "positionMs": 3260270,
+      "durationMs": 3293501,
+      "finished": true,
+      "at": 1790237929211,
+      "changed": 1790237929211
+     },
+     {
+      "season": 1,
+      "number": 6,
+      "positionMs": 3323162,
+      "durationMs": 3397667,
+      "finished": true,
+      "at": 1790271279941,
+      "changed": 1790271279941
+     },
+     {
+      "season": 1,
+      "number": 7,
+      "positionMs": 2755760,
+      "durationMs": 2769284,
+      "finished": true,
+      "at": 1790280870363,
+      "changed": 1790280870363
+     },
+     {
+      "season": 1,
+      "number": 8,
+      "positionMs": 3392497,
+      "durationMs": 3469677,
+      "finished": true,
+      "at": 1790363395244,
+      "changed": 1790363395244
+     },
+     {
+      "season": 1,
+      "number": 9,
+      "positionMs": 2529282,
+      "durationMs": 2608311,
+      "finished": true,
+      "at": 1790419148569,
+      "changed": 1790419148569
+     },
+     {
+      "season": 1,
+      "number": 10,
+      "positionMs": 3210924,
+      "durationMs": 3215680,
+      "finished": true,
+      "at": 1790468742788,
+      "changed": 1790468742788
+     },
+     {
+      "season": 2,
+      "number": 1,
+      "positionMs": 2800777,
+      "durationMs": 2850724,
+      "finished": true,
+      "at": 1790531811993,
+      "changed": 1790531811993
+     },
+     {
+      "season": 2,
+      "number": 2,
+      "positionMs": 2514953,
+      "durationMs": 2587307,
+      "finished": true,
+      "at": 1790570287272,
+      "changed": 1790570287272
+     }
+    ],
+    "list": null,
+    "thumb": null,
+    "hidden": 0,
+    "cleared": 0
+   },
+   "id": "dyxZi9s_KQnU2tMKAqWKHw",
+   "data": "ATI5QEdOVVxjanF4f9zb_qes3jka6qbSkG45GpuhXHH4GBMFkXfMBdsqFNefiJ2l2w7f2LDZrnMN74VHrpJ9bFeLFp14U4UPcf_VAYTqS8NhJfMOMpvDUNItummCXTB034xbXF43_Sq7-4FO571s7mBAL3mZME1K6bYte8olGHx5Vuv8Lk1bZA0ieRIYgSYMuh77DfNEDbdQuNmk77EIa5xIJ_U4n8qQyvyQrkIBeXDdLQIF2RL5nN4Vo75jDiY_-S1ZRiRr0GAhV0ChR-Wkj0qqeU9jHDLXl8pkQU2yW370e_Ms5WWnvjQUCAznngP3M_u8Wzv9u1izkGqeYJ95Mad2ZhaU65fiAZihU-zLe7MXlGJddpecp3gqcvZISakGmb-Tgk-YTmP_zfpKHMboz-QjIQs2Mfrg7Bxe"
+  }
+ ],
+ "merges": [
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": null,
+    "hidden": 0,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [],
+    "list": {
+     "value": 1,
+     "changed": 4
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 1,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 1
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 3,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 5
+     }
+    ],
+    "list": null,
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 1
+    },
+    "hidden": 1,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 1
+    },
+    "hidden": 2,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 0
+    },
+    "hidden": 2,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 0,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 0
+    },
+    "hidden": 2,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 1
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 1,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": null,
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 1
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 2
+    },
+    "hidden": 1,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 0
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 2,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 0
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 2,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 2
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 2
+    },
+    "hidden": 3,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 2
+    },
+    "hidden": 1,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 1,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 1
+    },
+    "hidden": 3,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 3,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 4
+    },
+    "hidden": 0,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 0
+    },
+    "hidden": 0,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 1
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 1
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 1
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 1,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 4
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 0,
+     "changed": 3
+    },
+    "hidden": 0,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 3
+    },
+    "hidden": 0,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [],
+    "list": null,
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 1,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 1,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 1
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 1
+    },
+    "hidden": 2,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 2,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 1
+    },
+    "hidden": 3,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": null,
+    "hidden": 0,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 1
+    },
+    "hidden": 2,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 2
+    },
+    "hidden": 2,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 1
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 1
+    },
+    "hidden": 0,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 1
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 0
+    },
+    "hidden": 0,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 0,
+     "changed": 3
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": 0,
+     "changed": 3
+    },
+    "hidden": 0,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 3,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 1
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 4
+     }
+    ],
+    "list": null,
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 3
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": null,
+    "hidden": 0,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 2
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 1
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 2
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 1
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 1
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 1
+    },
+    "hidden": 3,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 1
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [],
+    "list": null,
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 3,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 0
+    },
+    "hidden": 3,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 1
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 1,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 1,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 2,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 2,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 5
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 5
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 2,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 1
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 2
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 1
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 4
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 3,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 0
+    },
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 3,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 4
+    },
+    "thumb": null,
+    "hidden": 1,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 1
+    },
+    "hidden": 2,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": null,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 2
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 1,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 4
+    },
+    "hidden": 2,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 0,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": -1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 2,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 2
+    },
+    "hidden": 1,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 0,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 1,
+     "changed": 3
+    },
+    "hidden": 2,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2020,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 0,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": null,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": 0,
+     "changed": 1
+    },
+    "hidden": 2,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2020,
+    "tmdb": 1,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 4
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 0,
+      "changed": 4
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 3
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 3
+    },
+    "hidden": 2,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": null,
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "A",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": null,
+    "hidden": 3,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "title",
+    "profile": "p",
+    "key": "k",
+    "name": "B",
+    "year": 2021,
+    "tmdb": null,
+    "seen": [
+     {
+      "season": 1,
+      "number": 1,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "season": 1,
+      "number": 2,
+      "positionMs": 1,
+      "durationMs": 9,
+      "finished": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 3,
+      "positionMs": 2,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "season": 1,
+      "number": 4,
+      "positionMs": 0,
+      "durationMs": 9,
+      "finished": false,
+      "at": 1,
+      "changed": 3
+     }
+    ],
+    "list": {
+     "value": 1,
+     "changed": 2
+    },
+    "thumb": {
+     "value": -1,
+     "changed": 4
+    },
+    "hidden": 3,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": true,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 0,
+    "deleted": true,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": true,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": true,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": true,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": true,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 0,
+    "deleted": true,
+    "cleared": 2
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 1
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 2
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 3,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 1,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 0,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 1
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": true,
+    "createdAt": 1,
+    "changed": 2,
+    "deleted": false,
+    "cleared": 0
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 1,
+    "changed": 3,
+    "deleted": true,
+    "cleared": 1
+   }
+  },
+  {
+   "a": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "B",
+    "avatar": "x",
+    "color": 0,
+    "kids": false,
+    "createdAt": 2,
+    "changed": 0,
+    "deleted": false,
+    "cleared": 3
+   },
+   "b": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 2
+   },
+   "merged": {
+    "kind": "profile",
+    "profile": "p",
+    "name": "A",
+    "avatar": "x",
+    "color": 1,
+    "kids": true,
+    "createdAt": 0,
+    "changed": 1,
+    "deleted": false,
+    "cleared": 3
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 0
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 0
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 1
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 1
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 1
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 0,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": true,
+      "at": 0,
+      "changed": 1
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 2
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 2,
+      "changed": 0
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 2,
+      "changed": 0
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 3
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 2
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": false,
+      "at": 1,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": true,
+      "at": 1,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 0,
+      "changed": 2
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": []
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 1
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": null,
+      "on": true,
+      "at": 0,
+      "changed": 1
+     }
+    ]
+   }
+  },
+  {
+   "a": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 2
+     }
+    ]
+   },
+   "b": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   },
+   "merged": {
+    "kind": "channels",
+    "profile": "p",
+    "channels": [
+     {
+      "channel": "drie",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     },
+     {
+      "channel": "een",
+      "epgId": "e",
+      "on": true,
+      "at": 2,
+      "changed": 2
+     },
+     {
+      "channel": "twee",
+      "epgId": "e",
+      "on": false,
+      "at": 1,
+      "changed": 3
+     }
+    ]
+   }
+  }
+ ]
+}

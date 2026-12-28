@@ -31,6 +31,9 @@ android {
         // Where the app looks for new versions (update.json). Empty = updater off.
         // OpenSubtitles API key for subtitles a file lacks; local.properties (opensubtitles.apiKey=…), empty = feature off.
         buildConfigField("String", "OPENSUBTITLES_KEY", "\"${localProps.getProperty("opensubtitles.apiKey", "")}\"")
+        // The sync server and the key it asks our apps for (sync/README.md); empty = no syncing between devices.
+        buildConfigField("String", "SYNC_URL", "\"${localProps.getProperty("sync.url", "")}\"")
+        buildConfigField("String", "SYNC_APP_KEY", "\"${localProps.getProperty("sync.appKey", "")}\"")
         buildConfigField("String", "UPDATE_URL", "\"${localProps.getProperty("update.url", "")}\"")
     }
 

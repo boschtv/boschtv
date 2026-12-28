@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.R
+import nl.boschtv.tv.data.db.RemovedEntity
 import nl.boschtv.tv.data.db.UserDatabase
 import nl.boschtv.tv.data.db.ProfileEntity
 import nl.boschtv.tv.ui.Avatars
@@ -44,7 +45,7 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
 
     /** Saves [p] (a new one when its id is 0) and returns its id. */
     suspend fun save(p: ProfileEntity): Long = withContext(Dispatchers.IO) {
-        val clean = p.copy(name = p.name.trim().take(MAX_NAME))
+        val clean = p.copy(name = p.name.trim().take(MAX_NAME), changedAt = System.currentTimeMillis())
         if (clean.id == 0L) dao.insert(clean) else { dao.update(clean); clean.id }
     }
 
@@ -53,6 +54,8 @@ class Profiles(private val db: UserDatabase, private val prefs: Prefs, scope: Co
         if (dao.count() <= 1) return@withContext
         db.withTransaction {
             val lib = db.library()
+            dao.syncId(id)?.let { lib.noteRemoved(RemovedEntity(0, RemovedEntity.PROFILE, it, System.currentTimeMillis())) }
+            lib.clearRemoved(id)
             lib.clearAllProgress(id); lib.clearHidden(id); lib.clearList(id); lib.clearRatings(id); lib.clearFavorites(id)
             dao.delete(id)
         }
