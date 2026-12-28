@@ -100,7 +100,9 @@ data class Tournament(
     /** What is being played, else what comes next: what the tile has room for. */
     fun next(now: Long): List<Bout> {
         val bouts = session(now)?.bouts.orEmpty()
-        return bouts.filter { it.state == EventState.LIVE } + bouts.filter { it.state == EventState.PRE && it.sides.size == 2 }
+        // Darts has one stage: what comes before a match that has begun is over, also without its result.
+        val begun = if (kind == SportKind.DARTS) bouts.indexOfLast { it.state != EventState.PRE } + 1 else 0
+        return bouts.filter { it.state == EventState.LIVE } + bouts.drop(begun).filter { it.state == EventState.PRE && it.sides.size == 2 }
     }
 
     /** The match to name on the tile: a night's main event, else what is played now or next. Says nothing about a result. */

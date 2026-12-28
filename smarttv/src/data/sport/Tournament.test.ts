@@ -5,11 +5,12 @@ import { EspnParser } from './EspnParser'
 import { EventChannels } from './EventChannels'
 import { FightNight } from './FightNight'
 import { at, fixture } from './Fixtures'
+import drawn from './fixtures/drawn.txt?raw'
 import page from './fixtures/worlds.txt?raw'
 import { GuideItem, MatchFinder } from './MatchFinder'
 import { EventState, SportKind } from './Model'
 import { Names } from './Names'
-import { Stage, Tournament } from './Tournament'
+import { type Bout, Stage, Tournament } from './Tournament'
 
 const worlds = (now: string) => DartsParser.worlds(2027, page, at(now))!
 const item = (title: string, start: string, stop: string, channel: string = 'a', subtitle: string | null = null, category: string | null = null) =>
@@ -43,6 +44,38 @@ describe('TournamentTest', () => {
     expect(worlds('2027-01-01T13:00:00Z').event(on)!.state).toBe(EventState.LIVE)
     expect(worlds('2027-01-05T13:00:00Z').event(at('2027-01-05T13:00:00Z'))!.state).toBe(EventState.DONE)
     expect(DartsParser.worlds(2027, '== Schedule ==\nTo be announced.\n== Draw ==', on)).toBe(null)
+  })
+
+  /** 28 December, 16:26: two results in the bracket, none in the schedule yet, and the third match being played. */
+  it('resultsFromTheBracket', () => {
+    const day = (now: string, text: string = drawn) => DartsParser.worlds(2027, text, at(now))!
+    const states = (t: Tournament) => t.sessions.map((s) => s.bouts.map((it) => it.state))
+    const [pre, live, done] = [EventState.PRE, EventState.LIVE, EventState.DONE]
+    const now = '2026-12-28T16:26:00Z'
+    const t = day(now)
+    expect(states(t)).toEqual([[done, done, live], [pre, pre, pre]])
+    const [soutar, self, hood] = t.sessions[0]!.bouts as [Bout, Bout, Bout]
+    expect(soutar.sides.map((it) => it.score)).toEqual([4, 1])
+    expect(soutar.sides.map((it) => it.average)).toEqual([99.41, 87.54])
+    expect(soutar.one!.winner && !soutar.two!.winner).toBe(true)
+    expect(self.sides.map((it) => [it.name, it.score])).toEqual([['Archie Self', 2], ['Andrew Gilding', 4]])
+    expect(self.two!.winner && !self.one!.winner).toBe(true)
+    expect(hood.sides.map((it) => it.score)).toEqual([null, null])
+    expect(t.featured(at(now))!.sides.map((it) => it.last)).toEqual(['Hood', 'Anderson'])
+    expect(t.event(at(now))!.state).toBe(live)
+    expect(t.averages[0]!.name).toBe('Alan Soutar')
+    // Nobody wrote anything down: by the clock. Never a result, and what must be over is not what comes next.
+    const empty = drawn.split('==Draw==')[0]!
+    expect(states(day('2026-12-28T12:29:00Z', empty))[0]).toEqual([pre, pre, pre])
+    expect(states(day('2026-12-28T12:31:00Z', empty))[0]).toEqual([live, pre, pre])
+    expect(states(day('2026-12-28T14:00:00Z', empty))[0]).toEqual([pre, live, pre])
+    expect(day('2026-12-28T14:00:00Z', empty).next(at('2026-12-28T14:00:00Z')).slice(1).map((it) => it.id)).toEqual(['105'])
+    expect(states(day('2026-12-28T16:26:00Z', empty))[0]).toEqual([pre, pre, pre])
+    // The evening began: nothing of the afternoon is on any more.
+    expect(states(day('2026-12-28T19:05:00Z'))).toEqual([[done, done, pre], [live, pre, pre]])
+    // A match under way in the bracket.
+    const under = day('2026-12-28T13:00:00Z', drawn.replace('| RD3-score01= 4\n| RD3-seed02 = 30', '| RD3-score01= 2\n| RD3-seed02 = 30')).sessions[0]!.bouts[0]!
+    expect([under.state, under.sides.map((it) => it.score)]).toEqual([live, [2, 1]])
   })
 
   it('aSessionThatRunsLate', () => {
