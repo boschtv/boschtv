@@ -4,6 +4,8 @@ import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.FavoriteEntity
+import nl.boschtv.tv.data.db.ProfileEntity
+import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.data.listingScore
 import nl.boschtv.tv.data.Listing
@@ -70,6 +72,21 @@ class UserDataTest {
         assertEquals("m:m:t278", ContentIds.fromLegacy("m:m:t278", "m:t278", episodeId = null, season = null, number = null))
         assertEquals("e:s:t1399:2:5", ContentIds.fromLegacy("e:48213", "s:t1399", episodeId = "48213", season = 2, number = 5))
         assertNull(ContentIds.fromLegacy("e:48213", "s:t1399", episodeId = "48213", season = null, number = 5))
+    }
+
+    /** Profiles are numbered per TV; [ProfileEntity.syncId] is what another TV knows one by, also after a rename. */
+    @Test fun aProfileHasOneIdOnEveryTv() {
+        val a = ProfileEntity(name = "A", avatar = "x", color = 0, createdAt = 5)
+        assertTrue(a.syncId.matches(Regex("[0-9a-f]{32}")))
+        assertFalse(a.syncId == ProfileEntity(name = "A", avatar = "x", color = 0).syncId)
+        assertEquals(a.syncId, a.copy(name = "B").syncId)
+        assertEquals(5L, a.changedAt)
+    }
+
+    @Test fun progressWasChangedWhenItWasSavedUnlessSaidOtherwise() {
+        val p = ProgressEntity(1, "m:a", "a", null, null, null, null, null, null, 1, 2, false, 50)
+        assertEquals(50L, p.changedAt)
+        assertEquals("a new time shown is not a new change", 50L, p.copy(updatedAt = 90).changedAt)
     }
 
     @Test fun favouritesFollowTheChannelName() {

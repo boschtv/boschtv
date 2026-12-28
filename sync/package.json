@@ -1,0 +1,32 @@
+{
+  "name": "boschtv-sync",
+  "private": true,
+  "description": "The sync server of BoschTV (a Cloudflare Worker with D1) and the format of what it stores.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB1 --local && wrangler dev",
+    "online": "node scripts/online.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "vectors": "VECTORS_OUT=1 vitest run test/vectors.test.ts",
+    "measure": "MEASURE=1 vitest run test/measure.test.ts --disable-console-intercept"
+  },
+  "dependencies": {
+    "@stablelib/aes": "^2.0.1",
+    "@stablelib/gcm": "^2.0.1",
+    "@stablelib/hmac": "^2.0.3",
+    "@stablelib/pbkdf2": "^2.0.3",
+    "@stablelib/sha256": "^2.0.3",
+    "@stablelib/x25519": "^2.0.1",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

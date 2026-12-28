@@ -28,7 +28,16 @@ data class ProfileEntity(
     val createdAt: Long = System.currentTimeMillis(),
     /** A child's profile: Home, Films, Series and Genres only show titles from children's categories. */
     @androidx.room.ColumnInfo(defaultValue = "0") val kids: Boolean = false,
-)
+    /** Who this is on every TV of the household; [id] only counts on this one. Never changes. */
+    @androidx.room.ColumnInfo(defaultValue = "") val syncId: String = newSyncId(),
+    /** When the name, avatar, colour or kids switch was last changed. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val changedAt: Long = createdAt,
+) {
+    companion object {
+        /** 32 hexadecimal characters, as the migration to version 5 makes them. */
+        fun newSyncId(): String = java.util.UUID.randomUUID().toString().replace("-", "")
+    }
+}
 
 /**
  * Playback position per profile and film or episode. Finished rows are kept: they feed the recommendations.
@@ -54,8 +63,32 @@ data class ProgressEntity(
     val durationMs: Long,
     val finished: Boolean,
     val updatedAt: Long,
+    /**
+     * When somebody did this. [updatedAt] is what the app shows and sorts by, and differs on purpose: an
+     * earlier episode ticked off keeps an old one. Two TVs compare this one. [SUGGESTED]: nobody did
+     * anything, the app put the next episode ready, so whatever another TV knows of it wins.
+     */
+    @androidx.room.ColumnInfo(defaultValue = "0") val changedAt: Long = updatedAt,
 ) {
     val isEpisode get() = season != null && number != null
+
+    companion object { const val SUGGESTED = 1L }
+}
+
+/**
+ * Something one profile took away, and when: without it another TV that still has it would bring it back.
+ * Gone again as soon as the same thing is added again. [what] is a title key ([LIST], [RATING]), a channel
+ * ([FAVORITE]), "" for the whole watch history ([HISTORY]), or a [ProfileEntity.syncId] ([PROFILE], under profile 0).
+ */
+@Entity(tableName = "removed", primaryKeys = ["profileId", "kind", "what"])
+data class RemovedEntity(val profileId: Long, val kind: String, val what: String, val at: Long) {
+    companion object {
+        const val LIST = "list"
+        const val RATING = "rating"
+        const val FAVORITE = "favorite"
+        const val HISTORY = "history"
+        const val PROFILE = "profile"
+    }
 }
 
 @Entity(tableName = "my_list", primaryKeys = ["profileId", "titleKey"])
@@ -127,11 +160,17 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun addFavorite(f: FavoriteEntity)
     @Query("DELETE FROM favorites WHERE profileId = :profile AND channel = :channel") suspend fun removeFavorite(profile: Long, channel: String)
     @Query("DELETE FROM favorites WHERE profileId = :profile") suspend fun clearFavorites(profile: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun noteRemoved(e: RemovedEntity)
+    @Query("DELETE FROM removed WHERE profileId = :profile AND kind = :kind AND what = :what") suspend fun forgetRemoved(profile: Long, kind: String, what: String)
+    @Query("SELECT * FROM removed WHERE profileId = :profile") suspend fun removed(profile: Long): List<RemovedEntity>
+    @Query("DELETE FROM removed WHERE profileId = :profile") suspend fun clearRemoved(profile: Long)
 }
 
 @Dao
 interface ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY createdAt, id") fun observe(): Flow<List<ProfileEntity>>
+    @Query("SELECT syncId FROM profiles WHERE id = :id") suspend fun syncId(id: Long): String?
     @Query("SELECT id FROM profiles") suspend fun ids(): List<Long>
     @Query("SELECT COUNT(*) FROM profiles") suspend fun count(): Int
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(p: ProfileEntity): Long
@@ -148,10 +187,10 @@ interface ProfileDao {
  */
 @Database(
     entities = [
-        ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class,
+        ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class, RemovedEntity::class,
         ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -188,6 +227,16 @@ abstract class UserDatabase : RoomDatabase() {
                     // A profile can be a child's profile.
                     override fun migrate(db: SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `profiles` ADD COLUMN `kids` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }, object : androidx.room.migration.Migration(4, 5) {
+                    // Ready for more than one TV: who a profile is everywhere, when something was done, and what was taken away.
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `syncId` TEXT NOT NULL DEFAULT ''")
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("UPDATE `profiles` SET `syncId` = lower(hex(randomblob(16))), `changedAt` = `createdAt`")
+                        db.execSQL("ALTER TABLE `progress` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("UPDATE `progress` SET `changedAt` = CASE WHEN `positionMs` = 0 AND `finished` = 0 THEN 1 ELSE `updatedAt` END")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `removed` (`profileId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `what` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `kind`, `what`))")
                     }
                 })
                 .build()

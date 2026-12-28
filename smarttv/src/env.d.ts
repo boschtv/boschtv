@@ -4,6 +4,8 @@ declare const __VERSION_NAME__: string
 declare const __VERSION_CODE__: number
 declare const __TMDB_TOKEN__: string
 declare const __OPENSUBTITLES_KEY__: string
+declare const __SYNC_URL__: string
+declare const __SYNC_APP_KEY__: string
 declare const __UPDATE_LIST__: string
 declare const __TEXT_GRID__: boolean
 /** The owner's own service logos in this build (the phone's only), as file names: netflix.png. Empty in every other build. */
