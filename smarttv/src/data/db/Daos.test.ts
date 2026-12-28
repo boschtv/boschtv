@@ -207,6 +207,53 @@ describe('ChannelDao', () => {
     await dao.clearProgrammes(2)
     expect(await dao.guideEnd()).toBeNull()
   })
+
+  it('brings the guide of every copy together on the first, without showing anything twice', async () => {
+    const db = await fresh()
+    const dao = db.channels()
+    await dao.insertChannels([
+      ch(1, 'A HD', { family: '0/a', sort: 2 }), ch(2, 'A 4K', { family: '0/a', sort: 1 }), ch(3, 'A SD', { family: '0/a', sort: 3 }),
+      ch(4, 'B', { sort: 4 }), ch(5, 'B HD', { sort: 5 }),
+    ])
+    await dao.insertProgrammes([
+      pr(2, 10, 20, 'first'), pr(1, 10, 20, 'same'), pr(1, 15, 25, 'shifted'), pr(1, 20, 30, 'next'), pr(3, 20, 30, 'next again'), pr(3, 30, 40, 'last'),
+      pr(4, 10, 20, 'b'), pr(5, 10, 20, 'b'),
+    ])
+    await dao.gatherProgrammes()
+    expect((await dao.programmes(2, 0, 10)).map((p) => p.title)).toEqual(['first', 'next', 'last'])
+    expect(db.programmeTable.channels().sort()).toEqual([2, 4, 5])
+    expect(db.programmeTable.size).toBe(5)
+  })
+
+  it('moves the guide along when a sync puts another copy first, or drops the first one', async () => {
+    const db = await fresh()
+    const dao = db.channels()
+    await dao.insertChannels([ch(1, 'A HD', { family: '0/a', sort: 1 }), ch(2, 'A 4K', { family: '0/a', sort: 2 })])
+    await dao.insertProgrammes([pr(1, 10, 20, 'x')])
+    // Channel 1 is not in the new list; 3 is new and comes first.
+    await dao.insertChannels([ch(3, 'A FHD', { family: '0/a', sort: 1, gen: 2 }), ch(2, 'A 4K', { family: '0/a', sort: 2, gen: 2 })])
+    await dao.gatherProgrammes(2)
+    await dao.pruneChannels(2)
+    expect((await dao.programmes(3, 0, 10)).map((p) => p.title)).toEqual(['x'])
+    expect(db.programmeTable.channels()).toEqual([3])
+  })
+
+  it('counts the archive and the name of every copy for a guide kept on the first', async () => {
+    const db = await fresh()
+    const dao = db.channels()
+    const now = 1000 * H
+    await dao.insertChannels([
+      ch(1, 'Sport FHD', { family: '0/s' }), ch(2, 'Sport HD', { family: '0/s', archive: true }), ch(3, 'Sport Oud', { family: '0/s', archive: true, archiveDays: 5 }), ch(4, 'Kids', { family: '0/k' }),
+    ])
+    await dao.insertProgrammes([
+      pr(1, now - 100 * H, now - 99 * H, 'Match'), pr(1, now - 130 * H, now - 129 * H, 'Match'), pr(4, now - 100 * H, now - 99 * H, 'Match'), pr(1, now, now + H, 'Studio'),
+    ])
+    expect((await dao.missed(['Match'], now, 10)).map((a) => [a.channelId, a.start])).toEqual([[1, now - 100 * H]])
+    expect((await dao.searchAirings('oud', now, now + H, 0, false, 5)).map((a) => [a.channelId, a.title])).toEqual([[1, 'Studio']])
+    await dao.pruneProgrammes(now - 6 * H, now - 192 * H)
+    expect((await dao.programmes(1, 0, 10)).length).toBe(3)
+    expect(await dao.programmes(4, 0, 10)).toEqual([])
+  })
 })
 
 describe('TrendDao', () => {
@@ -289,7 +336,7 @@ describe('saving and loading the catalog', () => {
     expect(d.persistenceProblem).toMatch(/newer version/)
   })
 
-  it("upgrades a catalog saved at Room's version 17 to 18 (film series) with every row kept, and without rewriting it", async () => {
+  it("upgrades a catalog saved at Room's version 17 (film series, title texts) with every row kept, and rewrites only the titles", async () => {
     ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
     // The layout before 2.32.0: no collections table.
     const a = await AppDatabase.create(0, { saveDelayMs: 0, rowsPerChunk: 100, schema: 17, migrations: {} })
@@ -302,7 +349,7 @@ describe('saving and loading the catalog', () => {
     await a.trends().insert([{ listId: 'trend', rank: 1, titleKey: 'm:t3' }, { listId: 'rec:m:t1', rank: 1, titleKey: 'm:t2' }])
     await a.close()
 
-    expect(AppDatabase.VERSION).toBe(18)
+    expect(AppDatabase.VERSION).toBe(19)
     const b = await AppDatabase.create(0, { saveDelayMs: 0, rowsPerChunk: 100 })
     expect(b.persistenceProblem).toBeNull()
     expect(await b.catalog().titleCount()).toBe(250)
@@ -325,8 +372,8 @@ describe('saving and loading the catalog', () => {
       { titleKey: 'm:t9', id: 0, name: '', parts: '', at: 5 }, { titleKey: 'm:t1', id: 1241, name: 'Series', parts: 'm:t1,m:t2', at: 5 },
     ])
     await c.close()
-    // On disk: the new schema, and the titles still in the chunks written at version 17 (generation 1),
-    // so the upgrade did not rewrite a catalog of perhaps 150,000 titles.
+    // On disk: the new schema, the titles written once more without their texts, and the rest still in the
+    // chunks written at version 17 (generation 1).
     const raw = await new Promise<IDBDatabase>((res, rej) => {
       const r = indexedDB.open(AppDatabase.NAME)
       r.onsuccess = () => res(r.result)
@@ -337,8 +384,9 @@ describe('saving and loading the catalog', () => {
       r.onsuccess = () => res(r.result)
     })
     raw.close()
-    expect(manifest.schema).toBe(18)
-    expect(manifest.tables.titles).toMatchObject({ gen: 1, rows: 250 })
+    expect(manifest.schema).toBe(19)
+    expect(manifest.tables.titles).toMatchObject({ gen: 2, rows: 250 })
+    expect(manifest.tables.episodes).toMatchObject({ gen: 1, rows: 1 })
     expect(manifest.tables.collections.rows).toBe(2)
   })
 

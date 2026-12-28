@@ -288,6 +288,17 @@ describe('detail', () => {
   })
 })
 
+/** Lets the faked clock run until [work] is done. The disk answers in real time, so it gets its turn in between. */
+async function whileWaiting(work: Promise<unknown>): Promise<void> {
+  let busy = true
+  const done = work.then(() => { busy = false }, (e) => { busy = false; throw e })
+  while (busy) {
+    await vi.advanceTimersByTimeAsync(500)
+    await new Promise((r) => setImmediate(r))
+  }
+  await done
+}
+
 describe('Enricher', () => {
   it('retries a film that failed before and fills in a whole batch of ten (the limit is checked between batches)', async () => {
     const { db, catalog } = await setup({ get_vod_info: () => ({ info: { plot: 'x' } }) })
@@ -296,8 +307,7 @@ describe('Enricher', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       const run = new Enricher(db, catalog).run(2)
-      await vi.advanceTimersByTimeAsync(10_000)
-      await run
+      await whileWaiting(run)
       const done = (await Promise.all(['m:t1', 'm:t2', 'm:t3'].map((k) => db.catalog().title(k)))).map((t) => t!.enriched)
       expect(done).toEqual([1, 1, 1])
     } finally {
@@ -311,8 +321,7 @@ describe('Enricher', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       const run = new Enricher(db, catalog).run(100)
-      await vi.advanceTimersByTimeAsync(20_000)
-      await run
+      await whileWaiting(run)
       expect(asked.length).toBe(3)
     } finally {
       vi.useRealTimers()

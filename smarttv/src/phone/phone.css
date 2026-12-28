@@ -224,12 +224,33 @@ input {
   background: none !important;
 }
 
-[data-see-through] .phone-screens:not(.under-player) {
+body[data-see-through]:not([data-film-drags]) .phone-screens:not(.under-player) {
   visibility: hidden;
 }
 
-/* While the film goes from small to big or back (Player.tsx) it passes under the pages: they come back after. */
-[data-film-moves] .phone-screens {
+/* Beside a film that keeps clear of the camera it is black, and over a small one the page's colour, in the app too:
+   shadows, which are never drawn over the film itself. */
+[data-see-through] .phone-player-big .phone-player-box {
+  box-shadow: calc(-1 * env(safe-area-inset-left, 0px)) 0 0 0 #000, env(safe-area-inset-right, 0px) 0 0 0 #000;
+}
+
+[data-see-through] .phone-player-turned .phone-player-box {
+  box-shadow: calc(-1 * env(safe-area-inset-top, 0px)) 0 0 0 #000, env(safe-area-inset-top, 0px) 0 0 0 #000;
+}
+
+body[data-see-through]:not([data-film-moves]) .phone-player-small .phone-player-box {
+  box-shadow: 0 calc(-1 * var(--phone-top)) 0 0 var(--phone-under);
+}
+
+/* A film pulled down, or going back to small, has the page behind it (in the app with a hole where the film is,
+   underFilm.ts), and the page's colour where the small player goes. */
+[data-film-drags] .phone-screens.under-player,
+[data-film-moves='small'] .phone-screens.under-player {
+  box-shadow: 0 0 0 calc(env(safe-area-inset-top, 0px) + var(--phone-small)) var(--phone-under);
+}
+
+/* Going big it passes over where the pages are: they are gone at once. */
+[data-film-moves='big'] .phone-screens {
   visibility: hidden;
 }
 

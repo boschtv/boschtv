@@ -13,6 +13,7 @@ import { useContainer } from '../ui/Components'
 import { t, type StringKey } from '../ui/Texts'
 import { dragArea, PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
+import { FILM_MOVES_TO, followFilm } from './underFilm'
 import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
 import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
 import { EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
@@ -153,9 +154,10 @@ export function PlayerLayer(): JSX.Element {
     const from = { ...before.place, x: before.place.x + dragged.e, y: before.place.y + dragged.f }
     const at = (p: FilmPlace) => `translate(${p.x}px, ${p.y}px) rotate(${p.angle}deg) scale(${p.width / place.width}) translate(${-place.boxX}px, ${-place.boxY}px)`
     const run = el.animate([{ transformOrigin: '0 0', transform: at(from) }, { transformOrigin: '0 0', transform: at(place) }], { duration: MOVE_MS, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' })
-    // The pages wait: the film passes under them (phone.css).
-    document.body.setAttribute('data-film-moves', '')
-    const done = () => document.body.removeAttribute('data-film-moves')
+    // Going small, the page is behind it all the way; going big, the pages are gone at once (phone.css).
+    document.body.setAttribute(FILM_MOVES_TO, big ? 'big' : 'small')
+    followFilm()
+    const done = () => document.body.removeAttribute(FILM_MOVES_TO)
     run.onfinish = done
     return () => {
       run.cancel()

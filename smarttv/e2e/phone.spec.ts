@@ -27,8 +27,8 @@ async function logIn(page: Page): Promise<void> {
 /** The player layer over the screens: shown while a player is open. */
 const player = (page: Page) => page.locator('.phone-player')
 
-/** A finger over the screen, as the browser gets it from a real one. */
-async function swipe(page: Page, from: [number, number], to: [number, number], ms: number): Promise<void> {
+/** A finger over the screen, as the browser gets it from a real one. [held]: done before it lets go. */
+async function swipe(page: Page, from: [number, number], to: [number, number], ms: number, held?: () => Promise<void>): Promise<void> {
   const cdp = await page.context().newCDPSession(page)
   const steps = 12
   const at = (i: number) => ({ x: from[0] + ((to[0] - from[0]) * i) / steps, y: from[1] + ((to[1] - from[1]) * i) / steps })
@@ -37,6 +37,7 @@ async function swipe(page: Page, from: [number, number], to: [number, number], m
     await page.waitForTimeout(ms / steps)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i)] })
   }
+  await held?.()
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await cdp.detach()
 }
@@ -175,13 +176,84 @@ test.describe('phone app', () => {
     await expect(search.locator('input[type="search"]')).toHaveValue('sintel')
   })
 
+  test('a full-screen film pulled down has its own page behind it, in the app with a hole where the film is', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Search' }).tap()
+    const search = page.locator('[data-tab="search"]')
+    await search.locator('input[type="search"]').fill('sintel')
+    await search.getByRole('button', { name: 'Sintel' }).first().tap()
+    const detail = page.locator('[data-page="detail"]')
+    await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    const controls = page.getByTestId('phone-controls')
+    const big = async () => {
+      if (!(await controls.getAttribute('class'))!.includes('shown')) await page.locator('.phone-player-box').tap()
+      await page.getByTestId('phone-big').tap()
+      await expect(page.locator('.phone-player-big')).toHaveCount(1)
+      await expect(page.locator('body')).not.toHaveAttribute('data-film-moves')
+    }
+    const screens = page.locator('.phone-screens')
+    const look = () => screens.evaluate((el) => ({ shown: getComputedStyle(el).visibility, hole: getComputedStyle(el).clipPath }))
+    /** Every look the pages have while the film goes back to small. */
+    const watch = () =>
+      page.evaluate(() => {
+        const seen: { shown: string; hole: string }[] = []
+        ;(window as unknown as { seen: typeof seen }).seen = seen
+        const step = () => {
+          const s = getComputedStyle(document.querySelector('.phone-screens')!)
+          if (document.body.getAttribute('data-film-moves') === 'small') seen.push({ shown: s.visibility, hole: s.clipPath })
+          requestAnimationFrame(step)
+        }
+        step()
+      })
+    const seen = () => page.evaluate(() => (window as unknown as { seen: { shown: string; hole: string }[] }).seen.splice(0))
+    await watch()
+
+    // In a browser the film lies over the page. (Drawn a quarter turn: down is left.)
+    await big()
+    await swipe(page, [300, 420], [80, 420], 250, async () => {
+      expect(await look()).toEqual({ shown: 'visible', hole: 'none' })
+    })
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    await expect(page.locator('body')).not.toHaveAttribute('data-film-moves')
+    let went = await seen()
+    expect(went.length).toBeGreaterThan(3)
+    expect(went.every((s) => s.shown === 'visible' && s.hole === 'none')).toBe(true)
+
+    // In the app it lies under it (NativeEngine marks what is over it).
+    await page.evaluate(() => {
+      for (let el = document.querySelector('.phone-player-box'); el; el = el.parentElement) el.setAttribute('data-see-through', '')
+    })
+    await big()
+    expect((await look()).shown).toBe('hidden')
+    await swipe(page, [300, 420], [80, 420], 250, async () => {
+      const now = await look()
+      expect(now.shown).toBe('visible')
+      // The film's right side: 0.6 of the finger's way.
+      expect(now.hole).toContain('L 258 0')
+    })
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    await expect(page.locator('body')).not.toHaveAttribute('data-film-moves')
+    went = await seen()
+    expect(went.length).toBeGreaterThan(3)
+    expect(went.every((s) => s.shown === 'visible' && s.hole.startsWith('path('))).toBe(true)
+    // At rest there is nothing over the film to keep clear of it.
+    await expect.poll(look).toEqual({ shown: 'visible', hole: 'none' })
+    // Let go too soon, it stays, and the page is gone again.
+    await big()
+    await swipe(page, [300, 420], [260, 420], 600)
+    await expect.poll(async () => (await look()).shown).toBe('hidden')
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+  })
+
   test('Live TV has the TV\u2019s rows; a tap plays a channel, holding one opens its menu', async ({ page }) => {
     test.setTimeout(180_000)
     await logIn(page)
     // The light in the bar slides to the tab that was tapped, and that tab comes in from its side.
     const under = async (name: string) => {
       const tab = (await page.locator('nav').getByRole('button', { name }).boundingBox())!
-      await expect.poll(async () => Math.round((await page.getByTestId('bar-on').boundingBox())!.x - tab.x)).toBe(0)
+      await expect.poll(async () => Math.abs(Math.round((await page.getByTestId('bar-on').boundingBox())!.x - tab.x))).toBe(0)
     }
     await under('Home')
     await page.getByRole('button', { name: 'Live TV' }).tap()

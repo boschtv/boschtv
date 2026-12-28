@@ -2,7 +2,7 @@
  * The catalog's DAOs (Daos.kt). Room runs SQL against SQLite; here every query is hand-written over the
  * in-memory tables ([AppDatabase]) and gives the rows Room gives, in the order Room gives them. The SQL is kept
  * in a comment above each method. Every method is `async`, as the Kotlin ones are `suspend`, though it
- * answers from memory.
+ * answers from memory (the texts of a title come from disk, see TitleTexts.ts).
  *
  * Where SQL leaves the order open (rows that compare equal, a bare column in a GROUP BY) SQLite answers
  * in the order it stored them. These queries answer in the order the rows were first inserted, which is the same
@@ -17,6 +17,7 @@ import {
   type GuideHit, type KeyHash, type KnownTitle, type ProgrammeEntity, type ProviderArt, type TitleCore, type TitleEntity,
   type TitleRow, type TrendEntity, type CollectionEntity, titleDefaults,
 } from './Entities'
+import { HAS_BACKDROP, HAS_PLOT, HAS_POSTER, HAS_TMDB_POSTER, bare, textOf, whole, type TitleLite } from './TitleTexts'
 import { ProgrammeTable, asciiLower, likeMatch, likePattern, scan, smallest, substrChars } from './Table'
 
 // ---- the title query that Catalog.kt builds as SQL -------------------------------------------------
@@ -79,7 +80,7 @@ function sortedKeys(keys: readonly string[]): string[] {
 
 export class CatalogDao {
   /** Titles ordered for one kind of query, rebuilt when the table changes. */
-  private orders = new Map<string, { at: number; list: TitleEntity[] }>()
+  private orders = new Map<string, { at: number; list: TitleLite[] }>()
 
   constructor(private readonly db: AppDatabase) {}
 
@@ -87,12 +88,32 @@ export class CatalogDao {
     return this.db.titleTable
   }
 
-  private update(key: string, change: (t: TitleEntity) => Partial<TitleEntity>): void {
+  private update(key: string, change: (t: TitleLite) => Partial<TitleLite>): void {
     const t = this.titlesTable.get(key)
     if (t) this.titlesTable.set({ ...t, ...change(t) })
   }
 
-  private updateAll(test: (t: TitleEntity) => boolean, change: (t: TitleEntity) => Partial<TitleEntity>): void {
+  /** An update that reads or writes texts. */
+  private updateText(key: string, change: (t: TitleEntity) => Partial<TitleEntity>): Promise<void> {
+    return this.db.texts.edit([key], (row, text) => {
+      if (!row) return null
+      const t = whole(row, text)
+      const to = { ...t, ...change(t) }
+      return { row: bare(to), text: textOf(to) }
+    })
+  }
+
+  /** The stored titles among [keys], in key order. */
+  private lites(keys: readonly string[]): TitleLite[] {
+    const out: TitleLite[] = []
+    sortedKeys(keys).forEach((k) => {
+      const t = this.titlesTable.get(k)
+      if (t) out.push(t)
+    })
+    return out
+  }
+
+  private updateAll(test: (t: TitleLite) => boolean, change: (t: TitleLite) => Partial<TitleLite>): void {
     this.titlesTable.values().forEach((t) => {
       if (test(t)) this.titlesTable.set({ ...t, ...change(t) })
     })
@@ -102,11 +123,13 @@ export class CatalogDao {
   /** Insert, or update the sync's own columns and leave the detail columns alone. */
   async upsertTitles(items: readonly TitleCore[]): Promise<void> {
     const slice = new TimeSlicer()
-    for (let i = 0; i < items.length; i++) {
-      if ((i & 255) === 0 && slice.due()) await slice.rest()
-      const core = items[i]
-      const old = this.titlesTable.get(core.key)
-      this.titlesTable.set(old ? { ...old, ...core } : ({ ...titleDefaults(), ...core } as TitleEntity))
+    for (let i = 0; i < items.length; i += 256) {
+      if (slice.due()) await slice.rest()
+      const part = items.slice(i, i + 256)
+      await this.db.texts.edit(part.map((core) => core.key), (old, text, at) => {
+        const to: TitleEntity = { ...(old ? whole(old, text) : titleDefaults()), ...part[at] }
+        return { row: bare(to), text: textOf(to) }
+      })
     }
   }
 
@@ -154,22 +177,17 @@ export class CatalogDao {
 
   // SELECT `key`, poster, pBackdrop, pPlot FROM titles WHERE `key` IN (:keys)
   async providerArt(keys: readonly string[]): Promise<ProviderArt[]> {
-    const out: ProviderArt[] = []
-    sortedKeys(keys).forEach((k) => {
-      const t = this.titlesTable.get(k)
-      if (t) out.push({ key: t.key, poster: t.poster, pBackdrop: t.pBackdrop, pPlot: t.pPlot })
-    })
-    return out
+    return (await this.titles(keys)).map((t) => ({ key: t.key, poster: t.poster, pBackdrop: t.pBackdrop, pPlot: t.pPlot }))
   }
 
   // SELECT * FROM titles WHERE `key` IN (:keys)
   async titles(keys: readonly string[]): Promise<TitleEntity[]> {
-    const out: TitleEntity[] = []
-    sortedKeys(keys).forEach((k) => {
-      const t = this.titlesTable.get(k)
-      if (t) out.push(t)
-    })
-    return out
+    return this.db.texts.fill(this.lites(keys))
+  }
+
+  /** What [titles] says without the texts: nothing is read from disk for it. */
+  async known(keys: readonly string[]): Promise<Array<KnownTitle & { kind: number }>> {
+    return this.lites(keys).map((t) => ({ key: t.key, kind: t.kind, search: t.search, year: t.year }))
   }
 
   /*
@@ -186,7 +204,7 @@ export class CatalogDao {
     key: string, poster: string | null, pBackdrop: string | null, pPlot: string | null, tPoster: string | null, tBackdrop: string | null,
     tGenres: number, dPlot: string | null, dBackdrop: string | null, lPlot: string | null, lPlotLocale: string | null,
   ): Promise<void> {
-    this.update(key, (t) => ({
+    await this.updateText(key, (t) => ({
       poster: t.poster !== null && t.poster !== '' ? t.poster : poster,
       pBackdrop: t.pBackdrop ?? pBackdrop,
       pPlot: t.pPlot ?? pPlot,
@@ -217,13 +235,13 @@ export class CatalogDao {
 
   // UPDATE titles SET lPlot = :plot, lPlotLocale = :locale WHERE `key` = :key
   async setLocalPlot(key: string, plot: string | null, locale: string): Promise<void> {
-    this.update(key, () => ({ lPlot: plot, lPlotLocale: locale }))
+    await this.updateText(key, () => ({ lPlot: plot, lPlotLocale: locale }))
   }
 
   // SELECT `key` FROM titles WHERE kind = :kind AND (poster IS NULL OR poster = '')
   /** The stored titles of [kind] the provider gave no poster for. */
   async withoutPoster(kind: number): Promise<string[]> {
-    return this.titlesTable.values().filter((t) => t.kind === kind && (t.poster === null || t.poster === '')).map((t) => t.key)
+    return this.titlesTable.values().filter((t) => t.kind === kind && (t.has & HAS_POSTER) === 0).map((t) => t.key)
   }
 
   /*
@@ -234,8 +252,8 @@ export class CatalogDao {
    * blank tile), then the provider's top list, then the newest, then home language.
    */
   async withoutTmdb(limit: number): Promise<string[]> {
-    const hasPoster = (t: TitleEntity) => ((t.tPoster !== null && t.tPoster !== '') || (t.poster !== null && t.poster !== '') ? 1 : 0)
-    const order = compareBy<TitleEntity>(hasPoster, (t) => (t.topRank === 0 ? 1 : 0), (t) => t.topRank, (t) => -t.addedTs, (t) => t.lang)
+    const hasPoster = (t: TitleLite) => ((t.has & (HAS_POSTER | HAS_TMDB_POSTER)) !== 0 ? 1 : 0)
+    const order = compareBy<TitleLite>(hasPoster, (t) => (t.topRank === 0 ? 1 : 0), (t) => t.topRank, (t) => -t.addedTs, (t) => t.lang)
     const rows = this.titlesTable.values().filter((t) => t.tmdbAt === 0 && hasTmdbKey(t.key))
     return smallest(rows, order, limit).map((t) => t.key)
   }
@@ -243,7 +261,7 @@ export class CatalogDao {
   // UPDATE titles SET tPoster = :url WHERE `key` = :key
   /** A poster from a TMDB list; the full lookup ([setTmdb]) still follows for the rest. */
   async setTmdbPoster(key: string, url: string): Promise<void> {
-    this.update(key, () => ({ tPoster: url }))
+    await this.updateText(key, () => ({ tPoster: url }))
   }
 
   /*
@@ -258,7 +276,7 @@ export class CatalogDao {
     key: string, poster: string, backdrop: string | null, genres: number, plot: string | null, locale: string, english: string | null,
     runtime: number, logo: string, keyArt: string, alt: string, at: number,
   ): Promise<void> {
-    this.update(key, (t) => ({
+    await this.updateText(key, (t) => ({
       tPoster: poster, tBackdrop: backdrop, tGenres: genres, genres: bitOr(bitOr(t.pGenres, t.dGenres), genres),
       lPlot: plot, lPlotLocale: locale, dPlot: t.dPlot ?? english, tRuntime: runtime, tLogo: logo, tCard: keyArt, tAlt: alt, tmdbAt: at,
     }))
@@ -275,25 +293,25 @@ export class CatalogDao {
     if (text !== null) {
       // ORDER BY (search LIKE ?) DESC, lang, rating DESC   with ? = "text%": titles that start with it first.
       const prefix = likePattern(text, false, true)
-      const first: TitleEntity[] = []
-      const rest: TitleEntity[] = []
+      const first: TitleLite[] = []
+      const rest: TitleLite[] = []
       await scan(this.ordered('TEXT', false), (t) => {
         if (!test(t)) return
         ;(likeMatch(asciiLower(t.search), prefix) ? first : rest).push(t)
       }, slicer)
-      return first.concat(rest).slice(offset, offset + limit).map(toRow)
+      return (await this.db.texts.fill(first.concat(rest).slice(offset, offset + limit))).map(toRow)
     }
     const list = this.ordered(q.sort ?? 'NEW', q.dutchFirst ?? true)
-    const out: TitleRow[] = []
+    const out: TitleLite[] = []
     let skipped = 0
     for (let i = 0; i < list.length && out.length < limit; i++) {
       if ((i & 1023) === 0 && slicer.due()) await slicer.rest()
       const t = list[i]
       if (!test(t)) continue
       if (skipped < offset) skipped++
-      else out.push(toRow(t))
+      else out.push(t)
     }
-    return out
+    return (await this.db.texts.fill(out)).map(toRow)
   }
 
   // @RawQuery suspend fun count(query: SupportSQLiteQuery): Int
@@ -308,19 +326,19 @@ export class CatalogDao {
   }
 
   /** All titles in the order of a query's ORDER BY, kept until the table changes. */
-  private ordered(sort: SortName | 'TEXT', dutchFirst: boolean): TitleEntity[] {
+  private ordered(sort: SortName | 'TEXT', dutchFirst: boolean): TitleLite[] {
     const id = sort + (dutchFirst ? ':lang' : '')
     const have = this.orders.get(id)
     if (have && have.at === this.titlesTable.version) return have.list
-    const lead = dutchFirst ? [(t: TitleEntity) => t.lang] : []
-    let order: Comparator<TitleEntity>
+    const lead = dutchFirst ? [(t: TitleLite) => t.lang] : []
+    let order: Comparator<TitleLite>
     switch (sort) {
-      case 'TEXT': order = thenByDescending(compareBy<TitleEntity>((t) => t.lang), (t) => t.rating); break
-      case 'NEW': order = thenByDescending(compareBy<TitleEntity>(...lead), (t) => t.addedTs); break
-      case 'RATING': order = thenByDescending(thenByDescending(compareBy<TitleEntity>(...lead), (t) => t.rating), (t) => t.addedTs); break
-      case 'YEAR': order = thenByDescending(compareByDescending<TitleEntity>((t) => t.year), (t) => t.addedTs); break
+      case 'TEXT': order = thenByDescending(compareBy<TitleLite>((t) => t.lang), (t) => t.rating); break
+      case 'NEW': order = thenByDescending(compareBy<TitleLite>(...lead), (t) => t.addedTs); break
+      case 'RATING': order = thenByDescending(thenByDescending(compareBy<TitleLite>(...lead), (t) => t.rating), (t) => t.addedTs); break
+      case 'YEAR': order = thenByDescending(compareByDescending<TitleLite>((t) => t.year), (t) => t.addedTs); break
       case 'AZ': order = (a, b) => byText(a.search, b.search); break
-      default: order = compareBy<TitleEntity>((t) => t.topRank)
+      default: order = compareBy<TitleLite>((t) => t.topRank)
     }
     const list = sortedWith(this.titlesTable.values(), order)
     this.orders.set(id, { at: this.titlesTable.version, list })
@@ -329,7 +347,8 @@ export class CatalogDao {
 
   // SELECT * FROM titles WHERE `key` = :key
   async title(key: string): Promise<TitleEntity | null> {
-    return this.titlesTable.get(key) ?? null
+    const t = this.titlesTable.get(key)
+    return t ? (await this.db.texts.fill([t]))[0]! : null
   }
 
   // SELECT $ROW_COLUMNS FROM titles WHERE `key` IN (:keys)
@@ -355,8 +374,8 @@ export class CatalogDao {
    * picture (TMDB had none, or was not asked yet), then home language before English, newest first.
    */
   async toEnrich(limit: number): Promise<EnrichTarget[]> {
-    const complete = (t: TitleEntity) => ((t.lPlot ?? t.dPlot ?? t.pPlot) !== null && (t.dBackdrop ?? t.pBackdrop ?? t.tBackdrop) !== null ? 1 : 0)
-    const order = compareBy<TitleEntity>(complete, (t) => t.lang, (t) => -t.addedTs)
+    const complete = (t: TitleLite) => ((t.has & HAS_PLOT) !== 0 && (t.has & HAS_BACKDROP) !== 0 ? 1 : 0)
+    const order = compareBy<TitleLite>(complete, (t) => t.lang, (t) => -t.addedTs)
     const rows = this.titlesTable.values().filter((t) => t.kind === 0 && t.enriched === 0)
     return smallest(rows, order, limit).map((t) => ({ key: t.key, sourceId: t.sourceId }))
   }
@@ -370,7 +389,7 @@ export class CatalogDao {
     key: string, plot: string | null, backdrop: string | null, genres: number, durationSecs: number,
     actors: string | null, director: string | null, trailer: string | null, at: number,
   ): Promise<void> {
-    this.update(key, (t) => ({
+    await this.updateText(key, (t) => ({
       dPlot: plot ?? t.dPlot, dBackdrop: backdrop ?? t.dBackdrop, dGenres: genres, genres: bitOr(bitOr(t.pGenres, genres), t.tGenres),
       durationSecs, actors, director, trailer, enriched: 1, detailAt: at,
     }))
@@ -428,7 +447,7 @@ function hasTmdbKey(key: string): boolean {
 }
 
 /** The WHERE of `TitleQuery.where()`. */
-function titleFilter(q: TitleSelect): (t: TitleEntity) => boolean {
+function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
   const all = q.genresAll ?? 0
   const any = q.genresAny ?? 0
   // "Not sport" must not hide a title that is sport plus something else we asked for.
@@ -464,6 +483,14 @@ const channelOrder = compareBy<ChannelEntity>((c) => c.sort)
 
 /** COALESCE(NULLIF(c.family, ''), c.id): a channel's family, or for a catalog from before families were kept, the channel itself. */
 const familyOf = (c: ChannelEntity) => (c.family !== '' ? c.family : String(c.id))
+
+/** Whether one of [list] (in start order) is on at some time [p] is. */
+function overlaps(list: readonly ProgrammeEntity[], p: ProgrammeEntity): boolean {
+  for (let i = ProgrammeTable.firstFrom(list, p.stop) - 1; i >= 0 && list[i].start > p.start - LONGEST_PROGRAMME; i--) {
+    if (list[i].stop > p.start) return true
+  }
+  return false
+}
 
 export class ChannelDao {
   constructor(private readonly db: AppDatabase) {}
@@ -597,15 +624,53 @@ export class ChannelDao {
     ids.forEach((id) => this.guide.removeOf(id, (p) => p.stop > after))
   }
 
-  // DELETE FROM programmes WHERE stop < :archived OR (stop < :before AND channelId NOT IN (SELECT id FROM channels WHERE archive = 1))
-  /** Past programmes go, except on channels the provider keeps an archive of: those stay to watch back, up to [archived]. */
+  // DELETE FROM programmes WHERE stop < :archived OR (stop < :before AND channelId NOT IN (SELECT id FROM channels WHERE archive = 1
+  //   OR (family != '' AND family IN (SELECT family FROM channels WHERE archive = 1))))
+  /** Past programmes go, except on channels the provider keeps an archive of (any copy of it): those stay to watch back, up to [archived]. */
   async pruneProgrammes(before: number, archived: number): Promise<void> {
     await this.db.guide()
+    const days = this.archiveDays()
     const keeps = new Set<number>()
     this.db.channelTable.values().forEach((c) => {
-      if (c.archive) keeps.add(c.id)
+      if (days.has(familyOf(c))) keeps.add(c.id)
     })
     this.guide.removeWhere((p) => p.stop < archived || (p.stop < before && !keeps.has(p.channelId)))
+  }
+
+  /** Per family with an archive on any of its copies: how many days back the longest goes (0: the provider doesn't say). */
+  private archiveDays(): Map<string, number> {
+    const out = new Map<string, number>()
+    this.db.channelTable.values().forEach((c) => {
+      if (c.archive) out.set(familyOf(c), Math.max(out.get(familyOf(c)) ?? 0, c.archiveDays))
+    })
+    return out
+  }
+
+  /**
+   * The guide is kept once per channel: on the first of its copies in channel order. This brings listings
+   * that are on another copy there: from a version that stored them on every copy, or because a sync put
+   * another copy first. What the first copy already has at that time stays, so nothing shows twice.
+   * [gen]: only channels of this sync count as first; the others are about to go.
+   */
+  async gatherProgrammes(gen: number | null = null): Promise<void> {
+    await this.db.guide()
+    const channels = this.channelsInOrder()
+    const homes = new Map<string, number>()
+    channels.forEach((c) => {
+      if (c.family !== '' && (gen === null || c.gen === gen) && !homes.has(c.family)) homes.set(c.family, c.id)
+    })
+    const slice = new TimeSlicer()
+    for (const c of channels) {
+      const home = homes.get(c.family)
+      if (home === undefined || home === c.id) continue
+      const rows = this.guide.of(c.id)
+      if (rows.length === 0) continue
+      const there = this.guide.of(home)
+      const missing = rows.filter((p) => !overlaps(there, p))
+      this.guide.removeOf(c.id)
+      missing.forEach((p) => this.guide.replace({ ...p, channelId: home }))
+      if (slice.due()) await slice.rest()
+    }
   }
 
   /** The programmes joined with their channel (an inner join: a programme of a channel that is gone does not count). */
@@ -632,18 +697,21 @@ export class ChannelDao {
     return Array.from(groups.values())
   }
 
-  // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId WHERE p.stop <= :now AND c.archive = 1 AND p.title IN (:titles)
-  //   AND p.start > :now - (CASE WHEN c.archiveDays > 0 THEN c.archiveDays ELSE 2 END) * 86400000
+  // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId
+  //   JOIN (SELECT $FAMILY AS fam, MAX(c.archiveDays) AS days FROM channels c WHERE c.archive = 1 GROUP BY fam) a ON a.fam = $FAMILY
+  //   WHERE p.stop <= :now AND p.title IN (:titles) AND p.start > :now - (CASE WHEN a.days > 0 THEN a.days ELSE 2 END) * 86400000
   //   GROUP BY $FAMILY, p.start ORDER BY p.start DESC, MIN(c.sort) LIMIT :limit
-  /** What already aired on these titles and is still in the provider's archive: missed episodes. */
+  /** What already aired on these titles and is still in the provider's archive (of any copy of the channel): missed episodes. */
   async missed(titles: readonly string[], now: number, limit: number): Promise<Airing[]> {
     await this.db.guide()
     const wanted = new Set(titles)
+    const archives = this.archiveDays()
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.guide.channels().forEach((id) => {
       const c = this.db.channelTable.get(String(id))
-      if (!c || !c.archive) return
-      const cutoff = now - (c.archiveDays > 0 ? c.archiveDays : 2) * 86400000
+      const days = c && archives.get(familyOf(c))
+      if (!c || days === undefined) return
+      const cutoff = now - (days > 0 ? days : 2) * 86400000
       const list = this.guide.of(id)
       for (let i = ProgrammeTable.firstFrom(list, cutoff); i < list.length; i++) {
         const p = list[i]
@@ -723,20 +791,26 @@ export class ChannelDao {
 
   // SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId
   //   WHERE p.stop > :from AND p.start < :to AND (p.genres & :exclude) = 0 AND (p.title LIKE '%' || :q || '%' OR p.subtitle LIKE '%' || :q || '%'
-  //   OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%')
+  //   OR p.categories LIKE '%' || :q || '%' OR c.name LIKE '%' || :q || '%'
+  //   OR c.family IN (SELECT family FROM channels WHERE family != '' AND name LIKE '%' || :q || '%'))
   //   GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit
   /**
    * What the guide has with [q] in its title, its second line (the competition, the episode), its kind or its
-   * channel's name, from [from] to [to], soonest first ([latest]: latest first). Once per channel and time.
+   * channel's name (that of any copy: "NPO 1 4K"), from [from] to [to], soonest first ([latest]: latest first).
+   * Once per channel and time.
    */
   async searchAirings(q: string, from: number, to: number, exclude: number, latest: boolean, limit: number): Promise<Airing[]> {
     await this.db.guide()
     const pattern = likePattern(q)
     const like = (v: string | null) => v !== null && likeMatch(asciiLower(v), pattern)
+    const named = new Set<string>()
+    this.db.channelTable.values().forEach((c) => {
+      if (like(c.name)) named.add(familyOf(c))
+    })
     const hits: Array<{ p: ProgrammeEntity; c: ChannelEntity }> = []
     this.joined((p, c) => {
       if (bitsOverlap(p.genres, exclude)) return
-      if (like(p.title) || like(p.subtitle) || like(p.categories) || like(c.name)) hits.push({ p, c })
+      if (like(p.title) || like(p.subtitle) || like(p.categories) || named.has(familyOf(c))) hits.push({ p, c })
     }, from, to)
     return smallest(this.grouped(hits), (a, b) => (latest ? b.p.start - a.p.start : a.p.start - b.p.start) || a.c.sort - b.c.sort, limit).map(toAiring)
   }
