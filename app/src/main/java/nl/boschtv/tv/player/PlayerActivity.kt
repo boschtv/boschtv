@@ -1748,7 +1748,7 @@ private fun VodScreen(
                                 .background(Color(0xB3000000)).padding(horizontal = 12.dp, vertical = 4.dp))
                     }
                     val n = ui.next
-                    if (n != null) NextCard(n, n.image ?: ui.seriesImage, shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
+                    if (n != null) NextCard(n, n.image, ui.seriesImage, shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
                     else OverPicture(stringResource(R.string.next_episode), shown.inSeconds, onNext, Modifier.focusRequester(floatFocus))
                     // The credits were guessed too early, or you want to see them: stay in this episode.
                     MainButton(stringResource(R.string.keep_watching_this), { ui.stayInCredits = true; ui.onKeep = false },
@@ -1979,7 +1979,7 @@ private fun OverPicture(text: String, seconds: Int?, onClick: () -> Unit, modifi
  * while the control bar has the remote, white once it has it itself.
  */
 @Composable
-private fun NextCard(next: EpisodeEntity, image: String?, seconds: Int?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NextCard(next: EpisodeEntity, image: String?, seriesImage: String?, seconds: Int?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     val filled by androidx.compose.animation.core.animateFloatAsState(
         if (seconds == null) 0f else (1f - seconds * 1000f / AUTO_NEXT_MS).coerceIn(0f, 1f),
@@ -2001,7 +2001,7 @@ private fun NextCard(next: EpisodeEntity, image: String?, seconds: Int?, onClick
         Column {
             Box(Modifier.fillMaxWidth().height(169.dp)) {
                 // As sharp as the card is wide on a 4K screen; w300 looked soft.
-                nl.boschtv.tv.ui.Art(image, next.name, Modifier.fillMaxSize(), size = "w780")
+                nl.boschtv.tv.ui.Art(image?.ifBlank { null } ?: seriesImage, next.name, Modifier.fillMaxSize(), size = "w780", instead = seriesImage)
                 if (seconds != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(filled).background(Ink.Accent))
                 }

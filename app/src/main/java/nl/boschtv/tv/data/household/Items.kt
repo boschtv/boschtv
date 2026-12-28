@@ -15,6 +15,10 @@ import java.util.zip.Inflater
  *
  * Two times on everything: `at` is what the app shows and sorts by, `changed` is when somebody did it. They
  * differ: "mark as seen" keeps an old `at` on purpose. The newest `changed` wins. All times are the server's.
+ *
+ * A film or episode has two things that are each decided on their own: how far it was watched (the newest `changed`)
+ * and whether it is finished (the newest `marked`). So watching a part of a finished episode on a device that did not
+ * know it was finished leaves it finished, and taking the mark off counts everywhere.
  */
 const val FORMAT = 1
 
@@ -30,7 +34,12 @@ data class Seen(
     val finished: Boolean,
     val at: Long,
     override val changed: Long,
+    /** When it was finished, or when that was taken off again; 0: neither. Never later than [changed]. */
+    val marked: Long = usualMark(finished, positionMs, changed),
 ) : Changed
+
+/** What `marked` is when an item does not say: made by an app from before it, or simply this. */
+fun usualMark(finished: Boolean, positionMs: Long, changed: Long): Long = if (finished || positionMs == 0L) changed else 0
 
 /** Something that is on or off (My List: 1/0) or up, down or neither (thumbs: 1/-1/0). Off is kept, so that it wins. */
 data class Mark(val value: Int, override val changed: Long) : Changed
@@ -85,6 +94,11 @@ fun idOf(ids: ByteArray, item: Item): String = when (item) {
 private fun bit(b: Boolean) = if (b) 1 else 0
 private fun pack(m: Mark?): Any = if (m == null) 0 else listOf(m.value, m.changed)
 
+private fun pack(s: Seen): List<Any> {
+    val row = listOf(s.season, s.number, s.positionMs, s.durationMs, bit(s.finished), s.at, s.changed - s.at)
+    return if (s.marked == usualMark(s.finished, s.positionMs, s.changed)) row else row + (s.changed - s.marked)
+}
+
 /** The item as the text that is kept, also on this device. */
 fun packed(i: Item): String = json(
     when (i) {
@@ -92,7 +106,7 @@ fun packed(i: Item): String = json(
         is ChannelsItem -> listOf("c", i.profile, i.channels.map { listOf(it.channel, it.epgId, bit(it.on), it.at, it.changed - it.at) })
         is TitleItem -> listOf(
             "t", i.profile, i.key, i.name, i.year, i.tmdb, pack(i.list), pack(i.thumb), i.hidden, i.cleared,
-            i.seen.map { listOf(it.season, it.number, it.positionMs, it.durationMs, bit(it.finished), it.at, it.changed - it.at) },
+            i.seen.map(::pack),
         )
     },
 )
@@ -118,7 +132,8 @@ fun unpacked(text: String): Item? = runCatching {
             list = j[6].mark(), thumb = j[7].mark(), hidden = j[8].long(), cleared = j[9].long(),
             seen = (j[10] as List<*>).map { s ->
                 s as List<*>
-                Seen(s[0].int(), s[1].int(), s[2].long(), s[3].long(), s[4].on(), s[5].long(), s[5].long() + s[6].long())
+                val seen = Seen(s[0].int(), s[1].int(), s[2].long(), s[3].long(), s[4].on(), s[5].long(), s[5].long() + s[6].long())
+                if (s.size > 7) seen.copy(marked = seen.changed - s[7].long()) else seen
             },
         )
         else -> null
@@ -202,14 +217,30 @@ private inline fun <T : Changed, K> eachNewest(a: List<T>, b: List<T>, key: (T) 
 private fun marks(a: Mark?, b: Mark?): Mark? = if (a != null && b != null) newest(a, b) { listOf(it.value) } else a ?: b
 private fun <T : Comparable<T>> greater(a: T?, b: T?): T? = if (a == null) b else if (b == null || a >= b) a else b
 
+private fun both(a: Seen, b: Seen): Seen {
+    val place = newest(a, b) { listOf(it.positionMs, it.durationMs, it.at) }
+    val sign = if (a.marked != b.marked) (if (a.marked > b.marked) a else b) else if (a.finished) a else b
+    return place.copy(finished = sign.finished, marked = sign.marked)
+}
+
+private fun allSeen(a: List<Seen>, b: List<Seen>, cleared: Long): List<Seen> {
+    val all = LinkedHashMap<Pair<Int, Int>, Seen>()
+    for (list in arrayOf(a, b)) for (s in list) {
+        val k = s.season to s.number
+        all[k] = all[k]?.let { both(it, s) } ?: s
+    }
+    return all.values.filter { it.changed > cleared }
+        // A mark from before the history was erased is gone with it.
+        .map { if (it.marked > cleared || (!it.finished && it.marked == 0L)) it else it.copy(finished = false, marked = 0) }
+        .sortedWith(compareBy({ it.season }, { it.number }))
+}
+
 /** Two versions of the same item (the same id) as one. */
 fun merge(a: TitleItem, b: TitleItem): TitleItem {
     val cleared = maxOf(a.cleared, b.cleared)
     return TitleItem(
         a.profile, a.key, name = greater(a.name, b.name)!!, year = greater(a.year, b.year), tmdb = greater(a.tmdb, b.tmdb),
-        seen = eachNewest(a.seen, b.seen, { it.season to it.number }) { listOf(bit(it.finished), it.positionMs, it.durationMs, it.at) }
-            .filter { it.changed > cleared }
-            .sortedWith(compareBy({ it.season }, { it.number })),
+        seen = allSeen(a.seen, b.seen, cleared),
         list = marks(a.list, b.list), thumb = marks(a.thumb, b.thumb),
         hidden = maxOf(a.hidden, b.hidden), cleared = cleared,
     )

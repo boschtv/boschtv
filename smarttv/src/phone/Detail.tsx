@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Genre } from '../core/Taxonomy'
+import { photoOf } from '../data/EpisodePhotos'
 import { backdrop as backdropOf, Card, filmLength, TitleQuery, toCard } from '../data/Catalog'
 import type { EpisodeEntity, TitleEntity } from '../data/db/Entities'
 import { KIND_MOVIE } from '../data/db/Entities'
@@ -306,13 +307,15 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 /** One episode in a season's list: its still with how far it was watched, its name and length, its plot. Also the player's episode list (PlayerPanels). */
 export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefined; fallback: string | null; isNew: boolean; on?: boolean; onTap: () => void; /** At the end of its line. */ end?: ReactNode }): JSX.Element {
   const { e, progress: pr } = p
+  const c = useContainer()
+  const photos = useFlow(c.episodePhotos.instead)
   const frac = pr ? (pr.finished ? 1 : pr.durationMs > 0 ? pr.positionMs / pr.durationMs : 0) : 0
   const line = [duration(e.durationSecs) || null, pr?.finished === true ? t('watched') : p.isNew ? t('new_episodes') : null].filter((x): x is string => x != null).join(' · ')
   return (
     <li className={css.episodeItem}>
       <button className={css.episode + (p.on ? ' ' + css.episodeOn : '')} onClick={p.onTap} aria-current={p.on ? 'true' : undefined}>
         <span className={css.still}>
-          <Picture src={firstPicture(e.image, p.fallback)} />
+          <Picture src={firstPicture(photoOf(e, photos), p.fallback)} instead={p.fallback} onMissing={() => c.episodePhotos.missing(e)} />
           {frac > 0 ? <Progress value={frac} className={css.stillProgress} /> : null}
         </span>
         <span className={css.episodeText}>

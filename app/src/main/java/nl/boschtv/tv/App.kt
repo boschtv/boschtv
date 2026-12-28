@@ -79,7 +79,8 @@ class AppContainer(private val app: Application) {
     val homeCache = nl.boschtv.tv.data.HomeCache(app)
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
-    init { catalog.completeEpisodes = trends::completeEpisodes }
+    val episodePhotos = nl.boschtv.tv.data.EpisodePhotos(scope, trends::completeEpisodes, catalog::saveEpisodes)
+    init { catalog.completeEpisodes = { trends.completeEpisodes(episodePhotos.without(it)) } }
     val epg = Epg(db, client, prefs, nl.boschtv.tv.data.ExtraGuide(http, java.io.File(app.cacheDir, "guide")))
     val live = nl.boschtv.tv.data.LiveChannels(app, db, user, prefs)
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
