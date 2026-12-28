@@ -78,6 +78,8 @@ export interface ProgressEntity {
    * anything, the app put the next episode ready, so whatever another TV knows of it wins.
    */
   changedAt: number
+  /** When it was finished, or when that was taken off again; 0: neither. Two devices compare this one for the checkmark. */
+  markedAt: number
 }
 
 /** `ProgressEntity.SUGGESTED`. */
@@ -492,13 +494,17 @@ export class UserDatabase {
     return db
   }
 
-  /** What Android's migration 4 to 5 does. Goes by the rows, not the version: what is missing is filled in once and saved. */
+  /** What Android's migrations 4 to 5 and 5 to 6 do. Goes by the rows, not the version: what is missing is filled in once and saved. */
   private upgrade(): void {
     for (const p of this.profileTable.values()) {
       if (!p.syncId) this.profileTable.set({ ...p, syncId: newSyncId(), changedAt: p.createdAt })
     }
     for (const p of this.progressTable.values()) {
-      if (p.changedAt === undefined) this.progressTable.set({ ...p, changedAt: p.positionMs === 0 && !p.finished ? SUGGESTED : p.updatedAt })
+      if (p.changedAt !== undefined && p.markedAt !== undefined) continue
+      const changedAt = p.changedAt ?? (p.positionMs === 0 && !p.finished ? SUGGESTED : p.updatedAt)
+      // The same as what an item from before it stands for (usualMark), so that nothing is sent because of this.
+      const markedAt = changedAt !== SUGGESTED && (p.finished || p.positionMs === 0) ? changedAt : 0
+      this.progressTable.set({ ...p, changedAt, markedAt })
     }
   }
 

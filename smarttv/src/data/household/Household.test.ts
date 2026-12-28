@@ -195,7 +195,7 @@ describe.skipIf(!there)('the household', () => {
     await a.h.sync()
     for (const x of [a, b]) {
       expect(x.names()).toEqual(['Floris', 'Kid'])
-      expect([await x.minutes('m:t1'), await x.minutes('m:t2'), await x.minutes('m:t5')]).toEqual([20, 5, 30])
+      expect([await x.minutes('m:t1'), await x.minutes('m:t2'), await x.minutes('m:t5')]).toEqual([20, 50, 30])
       expect(await x.lib.inList('m:t6')).toBe(true)
       expect(await x.lib.inList('m:t7')).toBe(true)
     }
@@ -329,6 +329,24 @@ describe.skipIf(!there)('the household', () => {
     await a.h.sync()
     await b.h.sync()
     expect(await b.minutes('m:t1')).toBe(2)
+  })
+
+  it('leaves an episode finished that was only partly watched on the other device', async () => {
+    const { a, b } = await pair([title('s:t9', 'some series')])
+    const state = async (x: Tv, i: number) => { const p = await x.lib.progress(ContentIds.of(x.ep('s:t9', i))); return p && [p.positionMs / 60_000, p.finished] }
+    // The phone begins without knowing that the TV has seen it to the end.
+    await a.lib.saveEpisode(a.ep('s:t9', 1), 2_390_000, 2_400_000)
+    await b.lib.saveEpisode(b.ep('s:t9', 1), 5 * 60_000, 2_400_000)
+    await a.h.sync(); await b.h.sync(); await a.h.sync()
+    for (const x of [a, b]) expect(await state(x, 1)).toEqual([5, true])
+    // Taken off on purpose: everywhere, also while the other one goes on watching.
+    await a.lib.markNotWatched(a.ep('s:t9', 1))
+    await b.lib.saveEpisode(b.ep('s:t9', 1), 9 * 60_000, 2_400_000)
+    await b.h.sync(); await a.h.sync(); await b.h.sync()
+    for (const x of [a, b]) expect(await state(x, 1)).toEqual([9, false])
+    calls.length = 0
+    await a.h.sync(); await b.h.sync(); await a.h.sync()
+    expect(calls.filter((c) => c === 'push')).toEqual([])
   })
 
   it('merges what both did while they could not reach each other', async () => {

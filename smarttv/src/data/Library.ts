@@ -144,7 +144,7 @@ export class Library {
   async saveMovie(t: TitleEntity, streamId: number, container: string | null, positionMs: number, durationMs: number): Promise<void> {
     await this.save({
       profileId: await this.pid(), contentId: ContentIds.movie(t.key), titleKey: t.key, season: null, number: null, label: null,
-      image: backdrop(t), streamId, container, positionMs, durationMs, finished: false, updatedAt: 0, changedAt: 0,
+      image: backdrop(t), streamId, container, positionMs, durationMs, finished: false, updatedAt: 0, changedAt: 0, markedAt: 0,
     }, null, t.durationSecs * 1000)
   }
 
@@ -156,7 +156,7 @@ export class Library {
     return {
       profileId: profile, contentId: ContentIds.of(e), titleKey: e.titleKey, season: e.season, number: e.number,
       label: t('episode_line', e.season, e.number, e.name), image: e.image, streamId: null, container: null,
-      positionMs, durationMs, finished: false, updatedAt: 0, changedAt: 0,
+      positionMs, durationMs, finished: false, updatedAt: 0, changedAt: 0, markedAt: 0,
     }
   }
 
@@ -181,7 +181,7 @@ export class Library {
     const rewatch = before !== null && rewatching(before)
     if (seen && !rewatch && !end && glimpsed(p.positionMs, dur)) return
     const now = Clock.after(before?.changedAt)
-    await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: now, changedAt: now })
+    await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: now, changedAt: now, markedAt: end ? now : before?.markedAt ?? 0 })
     if (end && episode !== null) await this.queueNext(p.profileId, episode, rewatch)
     this.changed()
   }
@@ -221,7 +221,7 @@ export class Library {
         ...(before ?? this.episodeRow(profile, e, 0, 0)),
         positionMs: dur, durationMs: dur, finished: true,
         updatedAt: later.length > 0 ? Math.min(before?.updatedAt ?? now, ...later.map((p) => p.updatedAt)) : now,
-        changedAt: now,
+        changedAt: now, markedAt: now,
       })
       if (later.length === 0) await this.queueNext(profile, e)
       this.changed()
@@ -233,7 +233,8 @@ export class Library {
     return this.writing.withLock(async () => {
       const before = await this.dao.progress(await this.pid(), ContentIds.of(e))
       if (before === null || !before.finished) return
-      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false, changedAt: Clock.after(before.changedAt) })
+      const now = Clock.after(before.changedAt)
+      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false, changedAt: now, markedAt: now })
       this.changed()
     })
   }

@@ -48,6 +48,7 @@ internal object LegacyImport {
                         put("streamId", if (c.isNull(8)) null else c.getLong(8)); put("container", c.stringOrNull(9))
                         put("positionMs", c.getLong(10)); put("durationMs", c.getLong(11))
                         put("finished", c.getInt(12)); put("updatedAt", c.getLong(13)); put("changedAt", c.getLong(13))
+                        put("markedAt", if (c.getInt(12) == 1) c.getLong(13) else 0)
                     }
                 }
             }
