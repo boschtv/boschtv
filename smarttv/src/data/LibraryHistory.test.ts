@@ -203,6 +203,14 @@ describe('Library after an old episode was opened again', () => {
     return { ...made, all }
   }
 
+  it('opens a series seen to its end at the last episode, until a new one is in', async () => {
+    const { lib, all } = await strayed()
+    expect((await lib.seenAllOf('s:t1'))!.id).toBe(all[all.length - 1]!.id)
+    expect(await lib.seenAllOf('s:none')).toBeNull()
+    all.push(ep(2, 3))
+    expect(await lib.seenAllOf('s:t1')).toBeNull()
+  })
+
   it('leaves the series out of Continue watching, and brings a new episode in', async () => {
     const { lib, all } = await strayed()
     expect(await lib.rawContinue(10)).toEqual([])

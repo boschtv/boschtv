@@ -1,4 +1,5 @@
 import { t } from '../ui/Texts'
+import type { Soon } from './EpisodeDates'
 import { EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
 import { Language } from '../core/Language'
@@ -46,6 +47,8 @@ export class Card {
     readonly keyArt: string | null = null,
     /** A second backdrop without text, so a wide tile does not show the same picture as the big one above. */
     readonly altBackdrop: string | null = null,
+    /** An episode you cannot watch yet: its tile says so, and OK on it tells when it comes. */
+    readonly soon: Soon | null = null,
   ) {}
 
   copy(c: Partial<{ [K in keyof Card as Card[K] extends (...a: never[]) => unknown ? never : K]: Card[K] }>): Card {
@@ -55,7 +58,7 @@ export class Card {
       pick(c.backdrop, this.backdrop), pick(c.rating, this.rating), pick(c.genres, this.genres), pick(c.services, this.services),
       pick(c.flags, this.flags), pick(c.lang, this.lang), pick(c.addedTs, this.addedTs), pick(c.plot, this.plot),
       pick(c.progress, this.progress), pick(c.label, this.label), pick(c.wideImage, this.wideImage), pick(c.logo, this.logo),
-      pick(c.keyArt, this.keyArt), pick(c.altBackdrop, this.altBackdrop),
+      pick(c.keyArt, this.keyArt), pick(c.altBackdrop, this.altBackdrop), pick(c.soon, this.soon),
     )
   }
 

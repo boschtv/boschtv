@@ -9,7 +9,7 @@ import { MemoryKeyValue } from './KeyValue'
 const row = (id: string, cards: Card[], style = RowStyle.POSTER, services: Service[] = []): HomeRow => new HomeRow(id, 'Title ' + id, cards, style, services)
 
 describe('HomeCache', () => {
-  const full = new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo', 'http://keyart', 'http://alt')
+  const full = new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo', 'http://keyart', 'http://alt', { day: 20_450, code: 'S1 E2', name: 'Pilot' })
   const bare = new Card('s:n:x:0', 1, 'X', null, null, null, 0, 0, 0, 0, 0, 0, null)
 
   it('gives back the rows it was given, with what a tile shows', async () => {
@@ -21,7 +21,7 @@ describe('HomeCache', () => {
     expect(back[0]!.style).toBe(RowStyle.WIDE)
     const [a, b] = back[0]!.cards as [Card, Card]
     // The wide key art and the second backdrop are not kept (as on Android); the logo is.
-    expect(a).toEqual(new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo'))
+    expect(a).toEqual(new Card('m:t1', 0, 'The Matrix', 1999, 'http://p', 'http://b', 8.7, 5, 3, 2, 1, 1_700_000_000, 'Plot', 0.25, 'S1 · A2', 'http://w', 'http://logo', null, null, { day: 20_450, code: 'S1 E2', name: 'Pilot' }))
     expect(b).toEqual(bare)
   })
 

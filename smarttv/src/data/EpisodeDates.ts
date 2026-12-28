@@ -4,7 +4,7 @@
  * Differences from Kotlin: a `LocalDate` is its epoch day (days since 1 January 1970), with [parseDay],
  * [isoDay] and [today] for what Kotlin asks of `LocalDate`; `Dispatchers.IO` is gone.
  */
-import { t } from '../ui/Texts'
+import { plural, t } from '../ui/Texts'
 import { Texts } from '../ui/Texts'
 import { Mutex, Scope, orNull } from '../kit/scope'
 import { associate, distinct, distinctBy, groupBy, sortedBy, sortedWith } from '../kit/collections'
@@ -30,6 +30,13 @@ export interface DatedEpisode {
   airs: AirDate
   here: boolean
   seen: boolean
+}
+
+/** An episode you cannot watch yet: the epoch day it comes out (or came out, and this line has it not), which one it is, and its name. */
+export interface Soon {
+  day: number
+  code: string
+  name: string
 }
 
 /** The episodes of one series that come out on one day: a tile on the calendar. */
@@ -71,6 +78,11 @@ export const EpisodeDates = {
   AHEAD: 42,
   /** In the row on the home screen: an episode of up to this many days ago you did not see yet. */
   RECENT: 3,
+
+  /** Whether there is nothing to watch of [tile] yet: not out, or out and not on this line. */
+  waits(tile: DayTile): boolean {
+    return !tile.last.seen && !tile.first.here
+  },
 
   /** How an episode is kept in a list of [Trends]; the name last, as it can hold anything. */
   line(a: AirDate): string {
@@ -152,17 +164,42 @@ export function episodeCode(tile: DayTile): string {
   return a.season === b.season ? `${first}–${b.number}` : first + ' – ' + t('episode_code', b.season, b.number)
 }
 
+/** The word on the picture of an episode you cannot watch yet: "Tomorrow", "In 3 days"; out already: "Not here yet". */
+export function soonWord(s: Soon, today: number): string {
+  const days = s.day - today
+  return days <= 0 ? t('episode_not_here') : days === 1 ? t('tomorrow').trim() : plural('in_n_days', days)
+}
+
+/** "Thursday 14 January". */
+export function fullDay(day: number): string {
+  const name = dayName(day, 'weekday')
+  return `${name.charAt(0).toUpperCase() + name.slice(1)} ${new Date(day * 86_400_000).getUTCDate()} ${dayName(day, 'month')}`
+}
+
+/** An episode's own name; "" for several together, and for a name that only counts ("Episode 10"). */
+export function episodeName(tile: DayTile): string {
+  const a = tile.first.airs
+  const b = tile.last.airs
+  if (a.season !== b.season || a.number !== b.number) return ''
+  const counts = ' ' + a.number
+  return a.name.slice(-counts.length) === counts ? '' : a.name.trim()
+}
+
 /**
- * The tile of an episode: the series' name with the episode's own picture, where there is one. Under it [day] (not
- * on the calendar itself, where the day stands beside it), which episode, and whether you can watch it already.
+ * The tile of an episode: the series' name with the episode's own picture, where there is one. Under it the day (when
+ * [dated]: not on the calendar itself, where it stands beside it), which episode, and whether you can watch it already.
+ * One you cannot watch yet has [Card.soon], which puts that on the picture; what is said there is not said again below.
  */
-export function episodeCard(tile: DayTile, today: number, day: string | null = null): Card {
-  const out = tile.first.airs.day <= today
-  const state = tile.last.seen ? null : out && tile.first.here ? t('episode_ready') : out ? t('episode_not_here') : null
+export function episodeCard(tile: DayTile, today: number, dated = false): Card {
+  const on = tile.first.airs.day
+  const soon: Soon | null = EpisodeDates.waits(tile) ? { day: on, code: episodeCode(tile), name: episodeName(tile) } : null
+  const state = soon === null && !tile.last.seen ? t('episode_ready') : null
+  // "Tomorrow" is on the picture already.
+  const day = !dated ? null : soon !== null && on === today + 1 ? fullDay(on).split(' ')[0] : dayWord(on, today)
   const art = isBlank(tile.first.airs.still) ? tile.series.wideImage : tile.first.airs.still
   // Without the progress of the series: a bar here would be of another episode.
   const label = [day, episodeCode(tile), state].filter((x): x is string => x !== null).join(' · ')
-  return tile.series.copy({ label, wideImage: art, progress: tile.last.seen ? 1 : null })
+  return tile.series.copy({ label, wideImage: art, progress: tile.last.seen ? 1 : null, soon })
 }
 
 /** The episode calendar of the active profile: its series, when their episodes come out, and which of them this line has. */

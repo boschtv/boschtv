@@ -294,17 +294,25 @@ test('pictures are fetched ahead: the row below before it is reached, and none t
 
 // 2.32.0: a film series row, on Home and on a film's page. The demo provider's films are in no film series at
 // TMDB, so the benches store a made-up one (Home.bench.tsx madeUpFilmSeries) as TMDB's answer would be stored.
-test('a film series row: on Home after the recommendations, on a film page above More like this', async ({ page }) => {
+test('a film series row: further down on Home, on a film page above More like this', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = watchErrors(page)
   await page.goto('/#bench/home-series')
   const row = page.locator('[data-row^="col-"]')
-  await expect(row).toHaveCount(1, { timeout: 30_000 })
+  const first = page.locator('[data-row="continue"] [data-key]').first()
+  await expect(first).toBeVisible({ timeout: 30_000 })
+  const cont = await first.getAttribute('data-key')
+  await page.waitForTimeout(1500)
+  // Below the other rows, and only built once the remote comes near.
+  for (let i = 0; i < 16 && (await row.count()) === 0; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(400)
+  }
+  await expect(row).toHaveCount(1)
   await expect(row).toHaveAttribute('data-row', 'col-4242')
   await expect(row.locator('[data-key]')).toHaveCount(4)
-  // Its own order: the film half watched first, though it is in view in Continue watching above.
+  // Its own order: the film half watched first, though it is in Continue watching above as well.
   const keys = await row.locator('[data-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
-  const cont = await page.locator('[data-row="continue"] [data-key]').first().getAttribute('data-key')
   expect(keys[0]).toBe(cont)
   // A poster row like every other: title 26 dp, tiles 118 x 177 dp.
   const tile = await row.locator('[data-key]').nth(1).boundingBox()

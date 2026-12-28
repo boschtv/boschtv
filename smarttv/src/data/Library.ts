@@ -62,6 +62,8 @@ export class Taste {
     readonly parts: ReadonlyArray<number[] | null> = new Array<number[] | null>(DAYPARTS).fill(null),
     /** Seen to the end a good while ago and liked: worth offering again. */
     readonly again: readonly string[] = [],
+    /** Watched in the last month and not left after a look, the latest first: what someone is busy with now. */
+    readonly lately: ReadonlySet<string> = new Set(),
   ) {}
 
   get hasHistory(): boolean {
@@ -356,9 +358,14 @@ export class Library {
     const current = inProgress(rows)
     const far = furthestSeen(rows)
     const goesOn = far !== null && eps.some((e) => episodeAt(e.season, e.number) > rowAt(far))
-    const lastDone = goesOn ? far : maxByOrNull(rows.filter((p) => p.finished), (p) => p.updatedAt)
+    const lastDone = goesOn ? far : lastSeen(rows)
     const [e, isCurrent] = resumeEpisode(eps, current?.season ?? null, current?.number ?? null, lastDone?.season ?? null, lastDone?.number ?? null)
     return [e, isCurrent ? (current as ProgressEntity).positionMs : 0]
+  }
+
+  /** The last episode of a series that is seen to its end ([seenAll]), where its page opens; null while there is something to go on with. */
+  async seenAllOf(titleKey: string): Promise<EpisodeEntity | null> {
+    return seenAll(await this.catalog.episodes(titleKey), await this.dao.progressOf(await this.pid(), titleKey))
   }
 
   /**
@@ -619,6 +626,7 @@ export class Library {
       era,
       partPos.map((p, i) => ((partCount[i] as number) >= 4 ? genreAffinity(p, new Array<number>(n).fill(0), base) : null)),
       again,
+      new Set(Array.from(byTitle.keys()).filter((k) => (weight.get(k) ?? 0) > 0 && now - (lastAt.get(k) ?? 0) < 30 * 86_400_000)),
     )
   }
 }
@@ -702,6 +710,24 @@ function rowAt(p: ProgressEntity): number {
 /** Of the [rows] of one series: the episode furthest in it that was seen to the end. */
 export function furthestSeen(rows: readonly ProgressEntity[]): ProgressEntity | null {
   return maxByOrNull(rows.filter((p) => p.finished), rowAt)
+}
+
+/** The episode seen to the end most lately; ticked off at the same moment, the furthest of those. */
+function lastSeen(rows: readonly ProgressEntity[]): ProgressEntity | null {
+  let last: ProgressEntity | null = null
+  for (const p of rows) if (p.finished && (last === null || p.updatedAt > last.updatedAt || (p.updatedAt === last.updatedAt && rowAt(p) > rowAt(last)))) last = p
+  return last
+}
+
+/**
+ * The last of [eps] when the viewer has seen them all and is not watching any of it again; else null. There is
+ * nothing to go on with then, and that is not the same as being at the first episode.
+ */
+export function seenAll(eps: readonly EpisodeEntity[], rows: readonly ProgressEntity[]): EpisodeEntity | null {
+  if (inProgress(rows) !== null) return null
+  const seen = lastSeen(rows)
+  const last = eps[eps.length - 1]
+  return seen !== null && last !== undefined && episodeAt(last.season, last.number) <= rowAt(seen) ? last : null
 }
 
 /** Far enough to count as seen: the credits. */

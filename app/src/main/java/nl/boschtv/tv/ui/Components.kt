@@ -824,10 +824,18 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
     val ctx = LocalContext.current
     val me = remember { FocusRequester() }
     Column(Modifier.width(WIDE_W)) {
-        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).focusRequester(me).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus,
+        // An episode that is not here yet: nothing to open, so OK says when it comes.
+        val press = card.soon?.let { s -> { EpisodePanel.open(card, s, me, onClick) } } ?: onClick
+        Tile(press, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).focusRequester(me).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus,
             onLongClick = onLongClick ?: menuRow?.let { r -> { CardMenu.open(card, r, me) } }, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
+                // Not to be watched yet: the picture steps back, and says when it comes.
+                card.soon?.let { s ->
+                    Box(Modifier.fillMaxSize().background(Color(0x99000000)))
+                    Text(nl.boschtv.tv.data.soonWord(s, java.time.LocalDate.now()), style = MaterialTheme.typography.labelLarge, color = Ink.Bg, maxLines = 1,
+                        modifier = Modifier.padding(8.dp).background(Ink.Text, RoundedCornerShape(6.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
+                }
                 card.progress?.let { p ->
                     val done = p >= 0.999f
                     // Seen to the end: the picture steps back a little, so what is still to watch stands out,

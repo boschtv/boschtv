@@ -22,6 +22,9 @@ data class DatedEpisode(val series: Card, val airs: AirDate, val here: Boolean, 
 /** The episodes of one series that come out on one day: a tile on the calendar. */
 data class DayTile(val series: Card, val first: DatedEpisode, val last: DatedEpisode)
 
+/** An episode you cannot watch yet: the epoch day it comes out (or came out, and this line has it not), which one it is, and its name. */
+data class Soon(val day: Long, val code: String, val name: String)
+
 /**
  * When the episodes of your series come out. Pure rules, the same in both apps; [Trends.fetchAirDates] asks for the
  * dates and [EpisodeCalendar] knows which series are yours and what of them this line has.
@@ -32,6 +35,9 @@ object EpisodeDates {
     const val AHEAD = 42L
     /** In the row on the home screen: an episode of up to this many days ago you did not see yet. */
     private const val RECENT = 3L
+
+    /** Whether there is nothing to watch of [t] yet: not out, or out and not on this line. */
+    fun waits(t: DayTile): Boolean = !t.last.seen && !t.first.here
 
     /** How an episode is kept in a list of [Trends]; the name last, as it can hold anything. */
     fun line(a: AirDate) = "${a.day}|${a.season}|${a.number}|${a.still}|${a.name}"
@@ -80,21 +86,34 @@ fun episodeCode(t: DayTile): String {
     return if (a == b) first else if (a.season == b.season) "$first–${b.number}" else first + " – " + Texts.get(R.string.episode_code, b.season, b.number)
 }
 
+/** The word on the picture of an episode you cannot watch yet: "Tomorrow", "In 3 days"; out already: "Not here yet". */
+fun soonWord(s: Soon, today: LocalDate): String = when (val days = s.day - today.toEpochDay()) {
+    in Long.MIN_VALUE..0L -> Texts.get(R.string.episode_not_here)
+    1L -> Texts.get(R.string.tomorrow).trim()
+    else -> Texts.plural(R.plurals.in_n_days, days.toInt())
+}
+
+/** "Thursday 14 January". */
+fun fullDay(day: LocalDate): String =
+    "${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar(Char::uppercase)} ${day.dayOfMonth} ${day.month.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
+
+/** An episode's own name; "" for several together, and for a name that only counts ("Episode 10"). */
+fun episodeName(t: DayTile): String = t.first.airs.let { a -> if (a != t.last.airs || a.name.endsWith(" ${a.number}")) "" else a.name.trim() }
+
 /**
- * The tile of an episode: the series' name with the episode's own picture, where there is one. Under it [day] (not
- * on the calendar itself, where the day stands beside it), which episode, and whether you can watch it already.
+ * The tile of an episode: the series' name with the episode's own picture, where there is one. Under it the day (when
+ * [dated]: not on the calendar itself, where it stands beside it), which episode, and whether you can watch it already.
+ * One you cannot watch yet has [Card.soon], which puts that on the picture; what is said there is not said again below.
  */
-fun episodeCard(t: DayTile, today: LocalDate, day: String? = null): Card {
-    val out = t.first.airs.day <= today
-    val state = when {
-        t.last.seen -> null
-        out && t.first.here -> Texts.get(R.string.episode_ready)
-        out -> Texts.get(R.string.episode_not_here)
-        else -> null
-    }
+fun episodeCard(t: DayTile, today: LocalDate, dated: Boolean = false): Card {
+    val on = t.first.airs.day
+    val soon = if (EpisodeDates.waits(t)) Soon(on.toEpochDay(), episodeCode(t), episodeName(t)) else null
+    val state = if (soon == null && !t.last.seen) Texts.get(R.string.episode_ready) else null
+    // "Tomorrow" is on the picture already.
+    val day = if (!dated) null else if (soon != null && on == today.plusDays(1)) fullDay(on).substringBefore(' ') else dayWord(on, today)
     val art = t.first.airs.still.ifBlank { null } ?: t.series.wideImage
     // Without the progress of the series: a bar here would be of another episode.
-    return t.series.copy(label = listOfNotNull(day, episodeCode(t), state).joinToString(" · "), wideImage = art, progress = if (t.last.seen) 1f else null)
+    return t.series.copy(label = listOfNotNull(day, episodeCode(t), state).joinToString(" · "), wideImage = art, progress = if (t.last.seen) 1f else null, soon = soon)
 }
 
 /** The episode calendar of the active profile: its series, when their episodes come out, and which of them this line has. */

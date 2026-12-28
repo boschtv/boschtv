@@ -98,6 +98,11 @@ class MainActivity : ComponentActivity() {
         window.decorView.post { window.setBackgroundDrawable(null) }
     }
 
+    // Lint wrongly flags the documented super.dispatchKeyEvent call as restricted (androidx.core marker).
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        nl.boschtv.tv.player.BackGuard.skips(event) || super.dispatchKeyEvent(event)
+
     /** A replay fetched from here: the Live TV page's preview gives up its stream meanwhile. */
     private val replayHolder = object : nl.boschtv.tv.player.Replays.Holder {
         val session get() = (application as App).container.liveSession
@@ -353,6 +358,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
             }
         }
         nl.boschtv.tv.ui.CardMenuHost(nav)
+        nl.boschtv.tv.ui.EpisodePanelHost()
         nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
         nl.boschtv.tv.ui.ReplayCard()

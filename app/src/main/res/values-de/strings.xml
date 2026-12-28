@@ -407,6 +407,8 @@
     <string name="live_missed">Verpasst? Jetzt nachholen</string>
     <string name="live_popular">Beliebte Sender</string>
     <string name="live_sport">Sport heute</string>
+    <string name="all_sports">Alle Sportarten</string>
+    <string name="all_sports_line">Alles, was läuft, nach Sportart</string>
     <string name="now_films">Filme jetzt im TV</string>
     <string name="now_sport">Sport jetzt im TV</string>
     <string name="now_series">Serien jetzt im TV</string>
@@ -504,11 +506,14 @@
     <string name="episode_code">S%1$d F%2$d</string>
     <string name="episode_ready">Jetzt ansehen</string>
     <string name="episode_not_here">Noch nicht da</string>
+    <plurals name="in_n_days"><item quantity="one">In %d Tag</item><item quantity="other">In %d Tagen</item></plurals>
+    <string name="episode_came_out">Erschienen am %1$s, aber dein Anbieter hat die Folge noch nicht.</string>
+    <string name="go_to_series">Zur Serie</string>
     <string name="row_film_series">Filmreihen</string>
     <string name="kind_film_series">Filmreihe</string>
     <string name="clubs">Dein Sport</string>
-    <string name="clubs_line">Sportarten, Vereine und Fahrer zuerst</string>
-    <string name="clubs_detail">Was du auswählst, steht bei Live-TV ganz vorne.</string>
+    <string name="clubs_line">Nur deine Sportarten, Vereine und Fahrer</string>
+    <string name="clubs_detail">Live-TV zeigt, was du auswählst. Alles andere steht unter Alle Sportarten.</string>
     <string name="clubs_choose">Einem Verein oder Fahrer folgen</string>
     <string name="clubs_alerts">Hinweise zu ihren Spielen</string>
     <string name="clubs_alerts_detail">Anpfiff, Tore und Endstand</string>
@@ -516,7 +521,7 @@
     <string name="clubs_none">Kann gerade nicht geladen werden</string>
     <string name="clubs_sports">Sportarten</string>
     <string name="clubs_sports_all">Alle</string>
-    <string name="clubs_sports_detail">Die gewählten Sportarten stehen bei Live-TV ganz vorne.</string>
+    <string name="clubs_sports_detail">Live-TV zeigt nur die gewählten Sportarten. Die anderen stehen unter Alle Sportarten.</string>
     <string name="sport_football">Fußball</string>
     <string name="sport_motorsport">Motorsport</string>
     <string name="sport_tennis">Tennis</string>
@@ -532,6 +537,7 @@
     <string name="sport_fighting">Boxen und Kampfsport</string>
     <string name="sport_winter">Wintersport</string>
     <string name="sport_athletics">Leichtathletik</string>
+    <string name="sport_other">Weiterer Sport</string>
     <string name="follow_club">%1$s folgen</string>
     <string name="scores_hide">Ergebnisse ausblenden</string>
     <string name="scores_hide_hint">Keine Spoiler: Du entscheidest bei jedem Spiel, wann du das Ergebnis siehst</string>
@@ -573,6 +579,7 @@
     <string name="at_show_end">Wenn diese Sendung endet</string>
     <string name="moment_added">Zu Momente hinzugefügt · ansehen, wann du willst</string>
     <string name="break_half_time">Halbzeit</string>
+    <string name="alert_second_half">Die zweite Halbzeit läuft</string>
     <string name="show_ended">%1$s ist zu Ende</string>
     <string name="break_ready">Deine gemerkten Momente sind bereit (%1$d) · jetzt ansehen</string>
     <string name="n_moments">%1$d Momente</string>

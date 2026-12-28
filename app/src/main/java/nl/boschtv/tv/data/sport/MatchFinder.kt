@@ -280,11 +280,8 @@ object MatchFinder {
      * so "Arsenal FC" is Arsenal), or a word only that club has ("Dortmund" for Borussia Dortmund).
      */
     private fun named(team: Team, p: Programme, strict: Boolean = false): Boolean {
-        val names = team.aliases.map { a -> Names.fold(a).split(' ').filter { it.isNotEmpty() && it !in Names.clubWords } }
-        if (names.any { it.isNotEmpty() && p.words.containsAll(it) }) return true
-        if (strict) return false
-        return listOf(team.name, team.shortName).flatMap { Names.fold(it).split(' ') }
-            .any { it.length >= 4 && it !in Names.clubWords && it !in Names.commonWords && it in p.words }
+        if (team.names.any { p.words.containsAll(it) }) return true
+        return !strict && team.onlyIts.any { it in p.words }
     }
 
     /**

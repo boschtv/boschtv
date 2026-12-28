@@ -407,6 +407,8 @@
     <string name="live_missed">Gemist? Kijk terug</string>
     <string name="live_popular">Populaire zenders</string>
     <string name="live_sport">Sport vandaag</string>
+    <string name="all_sports">Alle sporten</string>
+    <string name="all_sports_line">Alles wat er is, per sport</string>
     <string name="now_films">Films nu op tv</string>
     <string name="now_sport">Sport nu op tv</string>
     <string name="now_series">Series nu op tv</string>
@@ -504,11 +506,14 @@
     <string name="episode_code">S%1$d A%2$d</string>
     <string name="episode_ready">Klaar om te kijken</string>
     <string name="episode_not_here">Nog niet beschikbaar</string>
+    <plurals name="in_n_days"><item quantity="one">Over %d dag</item><item quantity="other">Over %d dagen</item></plurals>
+    <string name="episode_came_out">Uitgekomen op %1$s, maar je aanbieder heeft hem nog niet.</string>
+    <string name="go_to_series">Naar de serie</string>
     <string name="row_film_series">Filmreeksen</string>
     <string name="kind_film_series">Filmreeks</string>
     <string name="clubs">Jouw sporten</string>
-    <string name="clubs_line">Sporten, clubs en coureurs eerst</string>
-    <string name="clubs_detail">Wat je kiest staat vooraan bij Live TV.</string>
+    <string name="clubs_line">Alleen jouw sporten, clubs en coureurs</string>
+    <string name="clubs_detail">Live TV toont wat je kiest. De rest staat onder Alle sporten.</string>
     <string name="clubs_choose">Volg een club of coureur</string>
     <string name="clubs_alerts">Meldingen bij hun wedstrijden</string>
     <string name="clubs_alerts_detail">Aftrap, doelpunten en eindstand</string>
@@ -516,7 +521,7 @@
     <string name="clubs_none">Kan nu niet geladen worden</string>
     <string name="clubs_sports">Sporten</string>
     <string name="clubs_sports_all">Alle</string>
-    <string name="clubs_sports_detail">De sporten die je kiest staan vooraan bij Live TV.</string>
+    <string name="clubs_sports_detail">Live TV toont alleen de sporten die je kiest. De rest staat onder Alle sporten.</string>
     <string name="sport_football">Voetbal</string>
     <string name="sport_motorsport">Motorsport</string>
     <string name="sport_tennis">Tennis</string>
@@ -532,6 +537,7 @@
     <string name="sport_fighting">Boksen en vechtsport</string>
     <string name="sport_winter">Wintersport</string>
     <string name="sport_athletics">Atletiek</string>
+    <string name="sport_other">Andere sport</string>
     <string name="follow_club">%1$s volgen</string>
     <string name="scores_hide">Scores verbergen</string>
     <string name="scores_hide_hint">Geen spoilers: je kiest zelf per wedstrijd wanneer je de score ziet</string>
@@ -573,6 +579,7 @@
     <string name="at_show_end">Als dit afgelopen is</string>
     <string name="moment_added">Toegevoegd aan Momenten · kijk wanneer je wilt</string>
     <string name="break_half_time">Rust</string>
+    <string name="alert_second_half">De tweede helft is begonnen</string>
     <string name="show_ended">%1$s is afgelopen</string>
     <string name="break_ready">Je bewaarde momenten staan klaar (%1$d) · nu bekijken</string>
     <string name="n_moments">%1$d momenten</string>

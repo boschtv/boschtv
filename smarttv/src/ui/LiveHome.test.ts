@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { GuideGenre } from '../core/GuideGenre'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel, Snapshot } from '../data/LiveChannels'
+import { follow, Follows } from '../data/sport/Follows'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { sortedBy } from '../kit/collections'
-import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow } from './LiveHome'
+import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow, allSports, LiveRowData, matchNow, mySport, todayRow } from './LiveHome'
 import { airingKind } from './ProgrammePage'
 
 const ch = (family: string, name: string = family) => ({ family, name, archive: false }) as unknown as LiveChannel
@@ -43,13 +44,44 @@ describe('sport on now', () => {
     expect(sortedBy(['favorites', 'now/tv', 'now/sport', 'continue'], rowRank)).toEqual(['continue', 'now/sport', 'now/tv', 'favorites'])
   })
 
-  it('leaves out the matches and puts your sports first', () => {
+  it('leaves out the matches, and with sports chosen the other sports', () => {
     const show = (n: number, title: string) => new ProgrammeTile(airing({ title, family: `0/c${n}`, genres: GuideGenre.SPORT, stop: 120 * 60_000 }), ch(`0/c${n}`))
     const rows = [show(1, 'Premier League'), show(2, 'Tennis: ATP'), show(3, 'NFL Total Access'), show(4, 'Darts: Premier League')]
     const matches = [match(EventState.LIVE, [new LiveSport.Version(ch('0/c1'), 'nl', 5 * 60_000, 115 * 60_000)])]
     const titles = (chosen: SportKind[]) => sportRow(rows, matches, new Set(chosen)).map((it) => (it as ProgrammeTile).a.title)
     expect(titles([])).toEqual(['Tennis: ATP', 'NFL Total Access', 'Darts: Premier League'])
-    expect(titles([SportKind.DARTS, SportKind.FOOTBALL])).toEqual(['Darts: Premier League', 'Tennis: ATP', 'NFL Total Access'])
+    expect(titles([SportKind.DARTS, SportKind.FOOTBALL])).toEqual(['Darts: Premier League'])
+  })
+})
+
+describe('all sports', () => {
+  const football = match(EventState.LIVE, [new LiveSport.Version(ch('0/c1'), 'nl', 5 * 60_000, 115 * 60_000)])
+  const darts = [follow(1, Follows.sportKey(SportKind.DARTS), '')]
+  const show = (n: number, title: string, start = 0) => new ProgrammeTile(airing({ title, family: `0/c${n}`, genres: GuideGenre.SPORT, start, stop: 115 * 60_000 }), ch(`0/c${n}`))
+
+  it('the matches are of your sports, and all of them with none chosen', () => {
+    expect(mySport([football], [])).toEqual([football])
+    expect(mySport([football], darts)).toEqual([])
+    expect(mySport([football], [follow(1, Follows.sportKey(SportKind.FOOTBALL), '')])).toEqual([football])
+  })
+
+  it('today ends with the way to all sports, also when nothing of your own is on', () => {
+    expect(todayRow([football], [])!.items.map((it) => it.key)).toEqual(['m/1', 's/sports'])
+    expect(todayRow([football], darts)!.items.map((it) => it.key)).toEqual(['s/sports'])
+    expect(todayRow([], darts, true)!.items.map((it) => it.key)).toEqual(['s/sports'])
+    expect(todayRow([], darts)).toBeNull()
+  })
+
+  it('has a row for each sport, with a match once and a tile once', () => {
+    const tennis = show(2, 'Tennis: ATP')
+    const rows = [
+      new LiveRowData('now/sport', '', [show(1, 'Premier League', 5 * 60_000), tennis, tennis, show(4, 'Darts: Premier League')]),
+      new LiveRowData('now/tv', '', [show(5, 'Darts: World Cup')]),
+    ]
+    const all = allSports(rows, [football])
+    expect(all.map((it) => it.id).sort()).toEqual(['all/DARTS', 'all/FOOTBALL', 'all/TENNIS'])
+    expect(all.find((it) => it.id === 'all/FOOTBALL')!.items.map((it) => it.key)).toEqual(['m/1'])
+    expect(all.every((it) => it.items.length === 1)).toBe(true)
   })
 })
 
@@ -60,6 +92,7 @@ describe('tile keys', () => {
     expect(new ShortcutTile(true).key).toBe('s/guide')
     expect(new ShortcutTile(false).key).toBe('s/channels')
     expect(new ShortcutTile(false, true).key).toBe('s/search')
+    expect(new ShortcutTile(false, false, false, true).key).toBe('s/sports')
     expect(new MatchTile(match(EventState.PRE, [])).key).toBe('m/1')
   })
 
@@ -86,6 +119,15 @@ describe('matchOn', () => {
     expect(matchOn([m], '0/espn', 10 * 60_000, 120 * 60_000)).toBe(m)
     // After the match no more.
     expect(matchOn([m], '0/espn', 120 * 60_000, 150 * 60_000)).toBeNull()
+  })
+
+  it('a match that runs late stays on its channel past the guide', () => {
+    const late = match(EventState.LIVE, LiveSport.runningLate(m.versions, 130 * 60_000))
+    expect(matchNow([late], '0/espn', 130 * 60_000)).toBe(late)
+    expect(matchNow([late], '0/espn', 150 * 60_000)).toBeNull()
+    expect(matchNow([late], '0/other', 130 * 60_000)).toBeNull()
+    // The next programme in the guide is a tile of its own.
+    expect(matchOn([late], '0/espn', 120 * 60_000, 180 * 60_000)).toBeNull()
   })
 })
 

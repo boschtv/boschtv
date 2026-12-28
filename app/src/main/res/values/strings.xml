@@ -408,6 +408,8 @@
     <string name="live_missed">Missed? Watch it back</string>
     <string name="live_popular">Popular channels</string>
     <string name="live_sport">Sport today</string>
+    <string name="all_sports">All sports</string>
+    <string name="all_sports_line">Everything that is on, sport by sport</string>
     <string name="now_films">Films on now</string>
     <string name="now_sport">Sport on now</string>
     <string name="now_series">Series on now</string>
@@ -505,11 +507,14 @@
     <string name="episode_code">S%1$d E%2$d</string>
     <string name="episode_ready">Ready to watch</string>
     <string name="episode_not_here">Not here yet</string>
+    <plurals name="in_n_days"><item quantity="one">In %d day</item><item quantity="other">In %d days</item></plurals>
+    <string name="episode_came_out">It came out on %1$s, but your provider does not have it yet.</string>
+    <string name="go_to_series">Go to the series</string>
     <string name="row_film_series">Film series</string>
     <string name="kind_film_series">Film series</string>
     <string name="clubs">Your sports</string>
-    <string name="clubs_line">Sports, clubs and drivers first</string>
-    <string name="clubs_detail">What you choose comes first on Live TV.</string>
+    <string name="clubs_line">Only your sports, clubs and drivers</string>
+    <string name="clubs_detail">Live TV shows what you choose. Everything else is under All sports.</string>
     <string name="clubs_choose">Follow a club or driver</string>
     <string name="clubs_alerts">Alerts for their matches</string>
     <string name="clubs_alerts_detail">Kick-off, goals and the final score</string>
@@ -517,7 +522,7 @@
     <string name="clubs_none">Can’t be loaded right now</string>
     <string name="clubs_sports">Sports</string>
     <string name="clubs_sports_all">All</string>
-    <string name="clubs_sports_detail">The sports you choose come first on Live TV.</string>
+    <string name="clubs_sports_detail">Live TV shows only the sports you choose. The others are under All sports.</string>
     <string name="sport_football">Football</string>
     <string name="sport_motorsport">Motorsport</string>
     <string name="sport_tennis">Tennis</string>
@@ -533,6 +538,7 @@
     <string name="sport_fighting">Boxing and martial arts</string>
     <string name="sport_winter">Winter sports</string>
     <string name="sport_athletics">Athletics</string>
+    <string name="sport_other">Other sport</string>
     <string name="follow_club">Follow %1$s</string>
     <string name="scores_hide">Hide scores</string>
     <string name="scores_hide_hint">No spoilers: you choose per match when to see the score</string>
@@ -574,6 +580,7 @@
     <string name="at_show_end">When this show ends</string>
     <string name="moment_added">Added to Moments · watch it whenever you like</string>
     <string name="break_half_time">Half time</string>
+    <string name="alert_second_half">Second half has started</string>
     <string name="show_ended">%1$s has ended</string>
     <string name="break_ready">Your saved moments are ready (%1$d) · watch them now</string>
     <string name="n_moments">%1$d moments</string>
