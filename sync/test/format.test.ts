@@ -1,8 +1,9 @@
 import { createCipheriv, pbkdf2Sync } from 'node:crypto'
+import { inflateSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { cleanCode, fromBase64, text, toBase64, utf8 } from '../format/bytes'
 import * as c from '../format/crypto'
-import { decode, encode, idOf, merge, type Item, type TitleItem } from '../format/items'
+import { decode, encode, idOf, merge, withMarks, type Item, type TitleItem } from '../format/items'
 import { channels, clash, dice, film, profile, series } from './samples'
 
 const keys = c.householdKeys(c.random(32))
@@ -91,5 +92,36 @@ describe('items', () => {
     const one = merge(here, there) as TitleItem
     expect([one.seen[0]!.positionMs, one.list!.value, one.thumb!.value]).toEqual([300_000, 0, 1])
     expect((merge(one, { ...film, seen: [], cleared: at + 20 }) as TitleItem).seen).toEqual([])
+  })
+
+  it('keep the checkmark apart from the place', () => {
+    const with_ = (s: Partial<TitleItem['seen'][0]>, cleared = 0): TitleItem => ({ ...film, seen: [{ ...film.seen[0]!, ...s }], cleared })
+    const finished = with_({ positionMs: 590_000, finished: true, at: 100, changed: 100, marked: 100 })
+    const later = with_({ positionMs: 60_000, at: 200, changed: 200 })
+    const seen = (a: Item, b: Item) => { const s = (merge(a, b) as TitleItem).seen[0]!; return [s.positionMs, s.finished, s.changed, s.marked] }
+    // A part watched by who did not know that it was finished.
+    expect(seen(finished, later)).toEqual([60_000, true, 200, 100])
+    // Taken off on purpose, also when somebody who did not know went on watching.
+    const off = with_({ positionMs: 0, at: 100, changed: 150, marked: 150 })
+    expect(seen(finished, off)).toEqual([0, false, 150, 150])
+    expect(seen(merge(finished, later), off)).toEqual([60_000, false, 200, 150])
+    // The history was erased between the two.
+    expect(seen(merge(finished, later), { ...film, seen: [], cleared: 120 })).toEqual([60_000, false, 200, 0])
+  })
+
+  it('from an app without a time for the checkmark are read, and are written as they were', () => {
+    const id = idOf(keys.ids, film), old = [
+      { ...film.seen[0]!, finished: true, marked: film.seen[0]!.changed }, { ...film.seen[0]!, positionMs: 0, marked: film.seen[0]!.changed }, film.seen[0]!,
+    ]
+    for (const s of old) {
+      const item: TitleItem = { ...film, seen: [s] }, data = encode(keys.lock, id, item)
+      const json = text(inflateSync(c.open(keys.lock, data.subarray(1), `1:${id}`)!))
+      expect(JSON.parse(json)[10][0]).toHaveLength(7)
+      expect(decode(keys.lock, id, data)).toEqual(item)
+    }
+    const { marked: _, ...without } = old[0]!
+    expect(withMarks({ ...film, seen: [without as (typeof old)[0]] }).seen[0]).toEqual(old[0])
+    const own: TitleItem = { ...film, seen: [{ ...old[0]!, changed: old[0]!.changed + 7 }] }
+    expect(decode(keys.lock, id, encode(keys.lock, id, own))).toEqual(own)
   })
 })

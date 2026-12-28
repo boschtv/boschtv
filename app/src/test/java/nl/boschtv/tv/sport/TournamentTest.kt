@@ -9,6 +9,7 @@ import nl.boschtv.tv.data.sport.GuideItem
 import nl.boschtv.tv.data.sport.MatchFinder
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.Stage
+import nl.boschtv.tv.data.sport.Tournament
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -50,6 +51,39 @@ class TournamentTest {
         assertNull(DartsParser.worlds(2027, "== Schedule ==\nTo be announced.\n== Draw ==", on))
     }
 
+    /** 28 December, 16:26: two results in the bracket, none in the schedule yet, and the third match being played. */
+    @Test fun resultsFromTheBracket() {
+        val drawn = TournamentTest::class.java.getResourceAsStream("/darts/drawn.txt")!!.reader().readText()
+        fun day(now: String, text: String = drawn) = DartsParser.worlds(2027, text, at(now))!!
+        fun states(t: Tournament) = t.sessions.map { s -> s.bouts.map { it.state } }
+        val (pre, live, done) = listOf(EventState.PRE, EventState.LIVE, EventState.DONE)
+        val now = "2026-12-28T16:26:00Z"
+        val t = day(now)
+        assertEquals(listOf(listOf(done, done, live), listOf(pre, pre, pre)), states(t))
+        val (soutar, self, hood) = t.sessions[0].bouts
+        assertEquals(listOf(4, 1), soutar.sides.map { it.score })
+        assertEquals(listOf(99.41, 87.54), soutar.sides.map { it.average })
+        assertTrue(soutar.one!!.winner && !soutar.two!!.winner)
+        assertEquals(listOf("Archie Self" to 2, "Andrew Gilding" to 4), self.sides.map { it.name to it.score })
+        assertTrue(self.two!!.winner && !self.one!!.winner)
+        assertEquals(listOf<Int?>(null, null), hood.sides.map { it.score })
+        assertEquals(listOf("Hood", "Anderson"), t.featured(at(now))!!.sides.map { it.last })
+        assertEquals(EventState.LIVE, t.event(at(now))!!.state)
+        assertEquals("Alan Soutar", t.averages.first().name)
+        // Nobody wrote anything down: by the clock. Never a result, and what must be over is not what comes next.
+        val empty = drawn.substringBefore("==Draw==")
+        assertEquals(listOf(pre, pre, pre), states(day("2026-12-28T12:29:00Z", empty))[0])
+        assertEquals(listOf(live, pre, pre), states(day("2026-12-28T12:31:00Z", empty))[0])
+        assertEquals(listOf(pre, live, pre), states(day("2026-12-28T14:00:00Z", empty))[0])
+        assertEquals(listOf("105"), day("2026-12-28T14:00:00Z", empty).next(at("2026-12-28T14:00:00Z")).drop(1).map { it.id })
+        assertEquals(listOf(pre, pre, pre), states(day("2026-12-28T16:26:00Z", empty))[0])
+        // The evening began: nothing of the afternoon is on any more.
+        assertEquals(listOf(listOf(done, done, pre), listOf(live, pre, pre)), states(day("2026-12-28T19:05:00Z")))
+        // A match under way in the bracket.
+        val under = day("2026-12-28T13:00:00Z", drawn.replace("| RD3-score01= 4\n| RD3-seed02 = 30", "| RD3-score01= 2\n| RD3-seed02 = 30"))
+        assertEquals(EventState.LIVE to listOf(2, 1), under.sessions[0].bouts[0].let { b -> b.state to b.sides.map { it.score } })
+    }
+
     @Test fun aSessionThatRunsLate() {
         val hour = 3_600_000L
         val t = worlds("2027-01-01T13:00:00Z")
@@ -87,6 +121,10 @@ class TournamentTest {
         // Two programmes on one channel are one version, from the first to the last.
         val v = MatchFinder.find(listOf(e), listOf(item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T14:00:00Z"), item("WK Darts", "2027-01-01T14:00:00Z", "2027-01-01T16:00:00Z")))[e.id]!!.single()
         assertEquals(at("2027-01-01T12:30:00Z") to at("2027-01-01T16:00:00Z"), v.start to v.stop)
+        // A row of event channels with the same programme is no choice.
+        fun on(vararg names: String) = MatchFinder.find(listOf(e), names.map { item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T16:30:00Z").copy(channelKey = it, channelName = it) })[e.id]!!.map { it.channelName }
+        assertEquals(listOf("Viaplay TV+", "Sky Sports Darts"), on("SKY SPORTS+ EVENT 1", "Viaplay TV+", "SKY SPORTS+ EVENT 2", "Sky Sports Darts"))
+        assertEquals(listOf("SKY SPORTS+ EVENT 1"), on("SKY SPORTS+ EVENT 1", "SKY SPORTS+ EVENT 2"))
     }
 
     @Test fun tennis() {

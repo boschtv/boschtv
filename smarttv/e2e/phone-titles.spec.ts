@@ -159,6 +159,43 @@ test.describe('phone titles', () => {
     await expect(dots).toHaveCount(0)
   })
 
+  test('an episode whose photo does not load shows the series’ picture, then TMDB’s photo of it', async ({ page }) => {
+    // The provider links to photos that are not there; one episode's photo is fine.
+    const own = 'https://photos.test/fine.jpg'
+    await page.route(/photos\.test\/gone/, (route) => route.fulfill({ status: 404, body: '' }))
+    await page.route(/photos\.test\/fine/, (route) => route.fulfill({ contentType: 'image/png', body: png(20, 160, 60) }))
+    await page.route(/image\.tmdb\.org/, (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: png(200, 40, 30) }))
+    let seasons = 0
+    await page.route(/api\.themoviedb\.org.*\/season\//, (route) => {
+      seasons++
+      return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { episodes: [1, 2, 3, 4, 5, 6].map((n) => ({ episode_number: n, name: 'E' + n, overview: 'o', still_path: `/still${n}.jpg` })) } })
+    })
+    await page.route(/get_series_info/, async (route) => {
+      const answer = await route.fetch()
+      const json = (await answer.json()) as { episodes: Record<string, Array<{ info: Record<string, unknown> }>> }
+      Object.values(json.episodes).forEach((list) => list.forEach((e, i) => (e.info.movie_image = i === 1 ? own : `https://photos.test/gone${i}.jpg`)))
+      await route.fulfill({ response: answer, json })
+    })
+    await logIn(page)
+    await page.getByRole('button', { name: 'Search' }).tap()
+    await page.locator('[data-tab="search"] input').fill('pioneer')
+    await page.locator('[data-tab="search"]').getByRole('button', { name: 'Pioneer One' }).first().tap()
+    const photos = page.locator('[data-page="detail"] li img')
+    await expect(photos.nth(1)).toBeAttached({ timeout: 20_000 })
+    // The pictures are replaced while the page settles: their rows stay.
+    await page.locator('[data-page="detail"] li').first().scrollIntoViewIfNeeded()
+    const first = () => photos.evaluateAll((all) => all.slice(0, 2).map((x) => ((x as HTMLImageElement).naturalWidth > 0 && getComputedStyle(x).visibility === 'visible' ? (x as HTMLImageElement).src : '')))
+    await expect.poll(async () => (await first())[0], { timeout: 15_000 }).toContain('image.tmdb.org')
+    expect((await first())[1]).toBe(own)
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'episode-photos.png' })
+    // Without a TMDB token (a build of your own) it stays the series' picture. With one: one request for the row.
+    if (seasons > 0) {
+      await expect.poll(async () => (await first())[0]).toContain('/still1.jpg')
+      expect(seasons).toBeLessThanOrEqual(2)
+    }
+  })
+
   test('a title with several files asks which one to download', async ({ page }) => {
     const start = readFileSync(fileURLToPath(new URL('../tools/provider/.cache/subtitle-test.mkv', import.meta.url))).subarray(0, 256 * 1024)
     await page.addInitScript(() => {

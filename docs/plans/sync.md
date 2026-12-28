@@ -92,7 +92,9 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 
 ## Merging
 
-- Per episode or film, the newest update wins. The same goes for My List, thumbs, hidden titles, favourites and profiles.
+- Per episode or film, the newest place wins, and apart from that the newest checkmark: an episode that was finished on
+  the TV stays finished when a part of it is watched on the phone, until somebody takes the checkmark off.
+- The newest update also wins for My List, thumbs, hidden titles, favourites and profiles.
 - Removing something has to be saved as "removed at", otherwise another TV brings it back. A removal
   still deletes the row; the `removed` table keeps what it was and when.
 - "Clear watch history" is saved as a moment too: everything older is gone on all TVs.
@@ -100,16 +102,17 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 
 ## Changes needed in the apps
 
-1, 2 and 4 are built (`UserDatabase` version 5 on Android, version 2 of the smart TV's). 3 and 5 came with step 3.
+1, 2 and 4 are built (`UserDatabase` versions 5 and 6 on Android, version 2 of the smart TV's). 3 and 5 came with step 3.
 
 1. **A profile id that is the same on every TV.** Profiles are numbered per TV; `syncId` is an extra random id.
 2. **"Removed at" times**, as above.
 3. **Matching titles between providers.** A title's key holds the TMDB number when the provider gives one
    (`m:t123`) and otherwise the name and year (`m:n:name:2025`). The same film can therefore have two keys. Items
    carry kind, name, year and TMDB number, and a TV tries both. If nothing matches, the item is kept, not dropped.
-4. **Two times per film or episode.** `updatedAt` is not always when something changed: "mark as seen" keeps an old
+4. **Three times per film or episode.** `updatedAt` is not always when something changed: "mark as seen" keeps an old
    time on purpose, and "mark as not seen" keeps the time as it was. `changedAt` is the real moment.
-   An episode the app only put ready as the next one has `changedAt` 1: whatever another TV knows of it wins.
+   An episode the app only put ready as the next one has `changedAt` 1: whatever another TV knows of it wins. `markedAt` is when it was finished, or when the checkmark
+   was taken off (0: neither); an item leaves it out when it says nothing new, so apps from before it can read all items.
 5. **A changed password or server address.** A TV that already syncs links the new login by itself when it is
    the same subscription with a new password; a new address asks the link question.
 
@@ -143,7 +146,7 @@ server; their TVs keep their own copy and can upload it again.
 5. **Joining profiles (built)** of two devices that both already had history. A device that was logged in before asks once,
    in a window over Home, whether to share; a device that is on shows a window when another one wants to join. After that
    the new device asks for each of its used profiles who it is: the same person as one in the household (My List and history
-   are put together, the newest place counts, and the household's name and settings stay) or someone else (a profile of its
+   are put together, of a film or episode both have seen the finished one or else the furthest place counts, and the household's name and settings stay) or someone else (a profile of its
    own). Until that is answered nothing of that profile is shared; "Not now" keeps the question in Settings, Your devices.
    Two profiles that both are in the household already cannot be put together afterwards.
 

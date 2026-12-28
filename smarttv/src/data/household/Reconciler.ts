@@ -66,6 +66,8 @@ export class Reconciler {
   /** What changed since the last time: "pid NUL key" of the tables, and ids of items. Null: look at everything. */
   private dirty: Set<string> | null = null
   private applying = false
+  /** Profiles that were just joined with somebody of the household, by their id here: see [further]. */
+  private readonly joined = new Set<number>()
   private index: Map<string, Rows> = new Map()
   private indexAt = ''
   private readonly stops: Array<() => void> = []
@@ -188,6 +190,7 @@ export class Reconciler {
         if (!it) return
         // What was taken away or erased here was about this TV's own copy, not about what the others have.
         u.removedTable.removeWhere((r) => r.profileId === id)
+        this.joined.add(id)
         u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed })
       })
     })
@@ -213,7 +216,7 @@ export class Reconciler {
     if (by === 0 && latest <= now) return
     const fix = (n: number) => Math.min(n + by, now)
     this.quietly(() => {
-      for (const p of u.progressTable.values()) u.progressTable.set({ ...p, updatedAt: fix(p.updatedAt), changedAt: p.changedAt === SUGGESTED ? SUGGESTED : fix(p.changedAt) })
+      for (const p of u.progressTable.values()) u.progressTable.set({ ...p, updatedAt: fix(p.updatedAt), changedAt: p.changedAt === SUGGESTED ? SUGGESTED : fix(p.changedAt), markedAt: p.markedAt === 0 ? 0 : fix(p.markedAt) })
       for (const p of u.myListTable.values()) u.myListTable.set({ ...p, addedAt: fix(p.addedAt) })
       for (const p of u.ratingTable.values()) u.ratingTable.set({ ...p, at: fix(p.at) })
       for (const p of u.favoriteTable.values()) u.favoriteTable.set({ ...p, addedAt: fix(p.addedAt) })
@@ -264,6 +267,7 @@ export class Reconciler {
       const id = idOf(this.ids, { kind: 'channels', profile, channels: [] })
       if (isDirty(id) || isDirty('channels' + NUL + pid)) this.quietly(() => this.channels(profile, pid, id, out))
     }
+    this.joined.clear()
     return out
   }
 
@@ -426,11 +430,18 @@ export class Reconciler {
     }
     const entity = this.titles.get(g.home)
     const named = server ?? (entity ? { name: entity.name, year: entity.year, tmdb: namedByKey(g.home).tmdb } : namedByKey(g.home))
+    const cleared = this.clearedAt(g.pid)
+    // Two histories of one person become one.
+    const theirs = this.joined.has(g.pid) && server ? server : null
+    const joining = (s: Seen): Seen => {
+      const other = theirs?.seen.find((o) => o.season === s.season && o.number === s.number)
+      return theirs && other && Math.min(s.changed, other.changed) > Math.max(theirs.cleared, cleared) ? further(s, other) : s
+    }
     let merged: TitleItem | null = server
     for (const [, r] of mine) {
       const item: TitleItem = {
         kind: 'title', profile: g.profile, key: g.home, name: named.name, year: named.year, tmdb: named.tmdb,
-        seen: r.progress.filter((p) => p.changedAt !== SUGGESTED).map(seenOf),
+        seen: r.progress.filter((p) => p.changedAt !== SUGGESTED).map((p) => joining(seenOf(p))),
         list: mark(r.list ? { value: 1, changed: r.list.addedAt } : null, r.noList),
         thumb: mark(r.rating ? { value: r.rating.liked ? 1 : -1, changed: r.rating.at } : null, r.noRating),
         hidden: r.hidden?.at ?? 0, cleared: 0,
@@ -438,7 +449,6 @@ export class Reconciler {
       merged = merge(merged ?? item, item) as TitleItem
     }
     if (merged === null) return
-    const cleared = this.clearedAt(g.pid)
     if (merged.seen.some((s) => s.changed <= cleared)) {
       merged = { ...merged, cleared: Math.max(merged.cleared, cleared) }
       merged = merge(merged, merged) as TitleItem
@@ -490,7 +500,7 @@ export class Reconciler {
         // "New episode" is no longer what it is; an episode without a name gets one from the library.
         label: old && old.changedAt !== SUGGESTED ? old.label : null,
         image: old?.image ?? null, streamId: old?.streamId ?? null, container: old?.container ?? null,
-        positionMs: s.positionMs, durationMs: s.durationMs, finished: s.finished, updatedAt: s.at, changedAt: s.changed,
+        positionMs: s.positionMs, durationMs: s.durationMs, finished: s.finished, updatedAt: s.at, changedAt: s.changed, markedAt: s.marked,
       })
       news = true
     }
@@ -584,7 +594,22 @@ const starOf = (f: Pick<FavoriteEntity, 'epgId' | 'addedAt'>) => [f.epgId, f.add
 function seenOf(p: ProgressEntity): Seen {
   return {
     season: p.season ?? -1, number: p.number ?? -1, positionMs: p.positionMs, durationMs: p.durationMs, finished: p.finished, at: p.updatedAt, changed: p.changedAt,
+    marked: p.markedAt,
   }
+}
+
+/**
+ * [mine] as it goes into the household when somebody's history here is joined with the one there: of what both have,
+ * the one that is finished counts, or else the furthest place. Only then: after this the newest counts, or nobody
+ * could ever go back in a film.
+ */
+function further(mine: Seen, theirs: Seen): Seen {
+  if (mine.finished === theirs.finished && (mine.finished || mine.positionMs === theirs.positionMs)) return mine
+  const ahead = mine.finished !== theirs.finished ? mine.finished : mine.positionMs > theirs.positionMs
+  const [first, other] = ahead ? [mine, theirs] : [theirs, mine]
+  if (first.changed > other.changed && first.marked >= other.marked) return mine
+  const changed = Math.max(mine.changed, theirs.changed) + 1
+  return { ...first, at: Math.max(mine.at, theirs.at), changed, marked: first.finished ? changed : Math.max(mine.marked, theirs.marked) }
 }
 
 /** On, or taken away: whichever was last. */

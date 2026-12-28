@@ -557,14 +557,18 @@ private val tmdbSize = Regex("""(image\.tmdb\.org/t/p/)[^/]+/""")
 fun sized(url: String?, size: String): String? = url?.let { tmdbSize.replace(it, "$1$size/") }
 
 @Composable
-fun Art(url: String?, title: String, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, size: String = "w342") {
-    if (url.isNullOrBlank()) {
+fun Art(url: String?, title: String, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, size: String = "w342",
+        /** Shown when [url] does not load. */ instead: String? = null, onMissing: (() -> Unit)? = null) {
+    var missing by remember(url) { mutableStateOf(false) }
+    val shown = if (missing) instead?.takeIf { it != url } else url
+    if (shown.isNullOrBlank()) {
         Box(modifier.background(Ink.SurfaceHi), contentAlignment = Alignment.Center) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = Ink.Soft, textAlign = TextAlign.Center,
                 maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
         }
     } else {
-        AsyncImage(model = remember(url, size) { sized(url, size) }, contentDescription = title, contentScale = scale, modifier = modifier.background(Ink.Surface))
+        AsyncImage(model = remember(shown, size) { sized(shown, size) }, contentDescription = title, contentScale = scale, modifier = modifier.background(Ink.Surface),
+            onError = { if (!missing) { missing = true; onMissing?.invoke() } })
     }
 }
 
@@ -820,7 +824,8 @@ val WIDE_H = 133.dp
 @Composable
 fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false, isNew: Boolean = false,
              /** Seen before: keeps the tick while it is being watched again, next to the bar. */ seen: Boolean = false,
-             /** Holding OK opens the film/series menu ([CardMenu]), told this row. */ menuRow: String? = null) {
+             /** Holding OK opens the film/series menu ([CardMenu]), told this row. */ menuRow: String? = null,
+             /** Its picture did not load; the title's own is shown. */ onMissing: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val me = remember { FocusRequester() }
     Column(Modifier.width(WIDE_W)) {
@@ -829,7 +834,7 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
         Tile(press, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).focusRequester(me).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus,
             onLongClick = onLongClick ?: menuRow?.let { r -> { CardMenu.open(card, r, me) } }, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
-                Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500")
+                Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500", instead = card.backdrop ?: card.poster, onMissing = onMissing)
                 // Not to be watched yet: the picture steps back, and says when it comes.
                 card.soon?.let { s ->
                     Box(Modifier.fillMaxSize().background(Color(0x99000000)))

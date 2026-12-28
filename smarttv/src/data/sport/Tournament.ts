@@ -138,7 +138,10 @@ export class Tournament {
   /** What is being played, else what comes next: what the tile has room for. */
   next(now: number): Bout[] {
     const bouts = this.session(now)?.bouts ?? []
-    return bouts.filter((it) => it.state === EventState.LIVE).concat(bouts.filter((it) => it.state === EventState.PRE && it.sides.length === 2))
+    // Darts has one stage: what comes before a match that has begun is over, also without its result.
+    let begun = 0
+    if (this.kind === SportKind.DARTS) bouts.forEach((it, i) => { if (it.state !== EventState.PRE) begun = i + 1 })
+    return bouts.filter((it) => it.state === EventState.LIVE).concat(bouts.slice(begun).filter((it) => it.state === EventState.PRE && it.sides.length === 2))
   }
 
   /** The match to name on the tile: a night's main event, else what is played now or next. Says nothing about a result. */

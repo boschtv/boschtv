@@ -24,7 +24,11 @@ export function clash(d: Dice, kind: Item['kind']): Item {
   }
   const cleared = d(3)
   const seen: Seen[] = []
-  for (let n = 1; n <= 4; n++) if (d(2)) seen.push({ season: 1, number: n, positionMs: d(3), durationMs: 9, finished: d(2) === 1, at: d(4), changed: cleared + 1 + d(3) })
+  for (let n = 1; n <= 4; n++) if (d(2)) {
+    const changed = cleared + 1 + d(3)
+    const marked = d(3) ? cleared + 1 + d(changed - cleared) : 0
+    seen.push({ season: 1, number: n, positionMs: d(3), durationMs: 9, finished: marked > 0 && d(2) === 1, at: d(4), changed, marked })
+  }
   return { kind, profile: 'p', key: 'k', name: 'AB'[d(2)]!, year: d(2) ? 2020 + d(2) : null, tmdb: d(2) ? d(2) : null, seen, list: mark(), thumb: mark(), hidden: d(4), cleared }
 }
 
@@ -36,7 +40,7 @@ export const channels: ChannelsItem = { kind: 'channels', profile: ME, channels:
   { channel: 'example one', epgId: 'one.example', on: true, at: T, changed: T }, { channel: 'voorbeeld twee', epgId: null, on: false, at: T, changed: T + 90 },
 ] }
 export const film: TitleItem = { kind: 'title', profile: ME, key: 'm:n:big buck bunny:2008', name: 'Big Buck Bunny', year: 2008, tmdb: null,
-  seen: [{ season: -1, number: -1, positionMs: 123_456, durationMs: 596_000, finished: false, at: T, changed: T }],
+  seen: [{ season: -1, number: -1, positionMs: 123_456, durationMs: 596_000, finished: false, at: T, changed: T, marked: 0 }],
   list: { value: 1, changed: T }, thumb: null, hidden: 0, cleared: 0 }
 
 /** A series with [n] episodes seen, ten a season. */
@@ -46,7 +50,7 @@ export function series(d: Dice, n: number, name: string, tmdb: number, from = T)
   for (let i = 0; i < n; i++) {
     const durationMs = 2_400_000 + d(1_200_000)
     at += durationMs + d(80_000_000)
-    seen.push({ season: 1 + Math.floor(i / 10), number: 1 + (i % 10), positionMs: durationMs - d(90_000), durationMs, finished: true, at, changed: at })
+    seen.push({ season: 1 + Math.floor(i / 10), number: 1 + (i % 10), positionMs: durationMs - d(90_000), durationMs, finished: true, at, changed: at, marked: at })
   }
   return { kind: 'title', profile: ME, key: `s:t${tmdb}`, name, year: 1990 + d(36), tmdb, seen, list: null, thumb: null, hidden: 0, cleared: 0 }
 }

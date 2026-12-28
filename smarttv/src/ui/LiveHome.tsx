@@ -14,6 +14,7 @@ import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import { COUNTRY, Category, FIRST_COUNTRY, type LiveChannel, type Snapshot } from '../data/LiveChannels'
 import { on } from '../data/LiveLibrary'
 import type { LiveSavedEntity, ReminderEntity } from '../data/db/LiveUser'
+import { EventChannels } from '../data/sport/EventChannels'
 import { FightNight } from '../data/sport/FightNight'
 import { LiveSport } from '../data/sport/LiveSport'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
@@ -372,10 +373,33 @@ export const ROW_ORDER: readonly string[] = [
  */
 export function sportRow(items: readonly LiveItem[], matches: readonly LiveSport.Match[], chosen: Set<SportKind>): LiveItem[] {
   const list = items.filter((it): it is ProgrammeTile => it instanceof ProgrammeTile).filter((it) => matchOn(matches, it.ch?.family, it.a.start, it.a.stop) === null)
-  return take(list.filter((it) => {
+  return take(oneStage(list, matches).filter((it) => {
     const kind = sportOf(it.a)
     return chosen.size === 0 || (kind !== null && chosen.has(kind))
   }), 30)
+}
+
+/**
+ * [items] with every evening of darts once: there is one stage, so the same programme on several channels is the same
+ * darts. Gone are the numbered event channels when a match in [matches] is that evening, and of the rest an ordinary
+ * channel is kept before one of those. Other sports play several matches at a time under one title: those all stay.
+ */
+function oneStage(items: readonly ProgrammeTile[], matches: readonly LiveSport.Match[]): ProgrammeTile[] {
+  const numbered = (it: ProgrammeTile): boolean => EventChannels.isNumbered(it.ch?.name ?? it.a.channelName ?? '')
+  const evenings = matches.map((it) => it.event).filter((it) => SportTile.kindOfEvent(it) === SportKind.DARTS)
+  const kept: ProgrammeTile[] = []
+  items.forEach((it) => {
+    if (sportOf(it.a) !== SportKind.DARTS) {
+      kept.push(it)
+      return
+    }
+    if (numbered(it) && evenings.some((e) => e.start < it.a.stop && e.end > it.a.start)) return
+    const title = it.a.title.toLowerCase()
+    const same = kept.findIndex((k) => k.a.title.toLowerCase() === title && k.a.start < it.a.stop && k.a.stop > it.a.start && sportOf(k.a) === SportKind.DARTS)
+    if (same < 0) kept.push(it)
+    else if (numbered(kept[same]!) && !numbered(it)) kept[same] = it
+  })
+  return kept
 }
 
 /** The matches for you: with sports chosen only those, and whatever your clubs and drivers play in. The others are under All sports. */
@@ -405,7 +429,7 @@ export function allSports(rows: readonly LiveRowData[], sport: LiveSport.Match[]
     if (!SPORT_ROWS.has(r.id)) continue
     for (const it of r.items) if (it instanceof ProgrammeTile && matchOn(sport, it.ch?.family, it.a.start, it.a.stop) === null) programmes.push(it)
   }
-  const others = groupBy(programmes, (it) => sportOf(it.a) ?? SportKind.OTHER)
+  const others = groupBy(oneStage(programmes, sport), (it) => sportOf(it.a) ?? SportKind.OTHER)
   return mapNotNull(SPORTS.concat(SportKind.OTHER), (k) => {
     const items = (matches.get(k) ?? []).map((m): LiveItem => new MatchTile(m)).concat(others.get(k) ?? [])
     return items.length > 0 ? new LiveRowData('all/' + k.name, t(nameOf(k)), items).once() : null

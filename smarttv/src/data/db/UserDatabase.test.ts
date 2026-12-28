@@ -30,7 +30,7 @@ describe('ContentIds', () => {
 
 const progress = (profileId: number, contentId: string, titleKey: string, updatedAt: number): ProgressEntity => ({
   profileId, contentId, titleKey, season: null, number: null, label: null, image: null, streamId: null, container: null,
-  positionMs: 5, durationMs: 10, finished: false, updatedAt, changedAt: updatedAt,
+  positionMs: 5, durationMs: 10, finished: false, updatedAt, changedAt: updatedAt, markedAt: 0,
 })
 
 describe('UserDatabase', () => {
@@ -148,7 +148,7 @@ describe('UserDatabase', () => {
     newFactory()
     const old = await openIdb({ name: UserDatabase.NAME, version: 1, stores: USER_STORES.filter((s) => s.name !== 'removed') })
     await old.put('profiles', { id: 1, name: 'Me', avatar: 'x', color: 0, createdAt: 100, kids: false })
-    const { changedAt: _, ...seen } = progress(1, 'm:a', 'a', 50)
+    const { changedAt: _, markedAt: __, ...seen } = progress(1, 'm:a', 'a', 50)
     await old.putMany('progress', [seen, { ...seen, contentId: 'e:s:1:2', positionMs: 0 }, { ...seen, contentId: 'e:s:1:1', positionMs: 0, finished: true }])
     await old.put('my_list', { profileId: 1, titleKey: 'a', addedAt: 7 })
     old.close()
@@ -158,9 +158,11 @@ describe('UserDatabase', () => {
     const me = a.profiles().observe().value[0]
     expect([me.name, me.changedAt]).toEqual(['Me', 100])
     expect(me.syncId).toMatch(/^[0-9a-f]{32}$/)
-    expect(await a.library().progress(1, 'm:a')).toEqual({ ...seen, changedAt: 50 })
+    expect(await a.library().progress(1, 'm:a')).toEqual({ ...seen, changedAt: 50, markedAt: 0 })
     expect((await a.library().progress(1, 'e:s:1:2'))!.changedAt).toBe(SUGGESTED)
+    expect((await a.library().progress(1, 'e:s:1:2'))!.markedAt).toBe(0)
     expect((await a.library().progress(1, 'e:s:1:1'))!.changedAt).toBe(50)
+    expect((await a.library().progress(1, 'e:s:1:1'))!.markedAt).toBe(50)
     expect(await a.library().myList(1)).toEqual(['a'])
     await a.library().noteRemoved({ profileId: 1, kind: 'list', what: 'b', at: 9 })
     await a.close()
