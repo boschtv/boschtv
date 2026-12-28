@@ -152,6 +152,7 @@
 }
 
 .chips {
+  position: relative;
   display: flex;
   gap: 8px;
   padding: 0 var(--phone-edge);
@@ -247,7 +248,7 @@
   overflow: hidden;
 }
 
-/* The episode playing, in the player's episode list. */
+/* The episode playing in the player's episode list, and on a series' page the one the viewer is at. */
 .episodeOn {
   background: rgba(255, 255, 255, 0.08);
   border-radius: 10px;

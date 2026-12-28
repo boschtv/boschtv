@@ -62,6 +62,12 @@ export interface Platform {
    */
   holdSideways?(on: boolean): void
 
+  /**
+   * The phone app: turn the screen itself, however the phone is held ('wide', 'upright'), or leave it to the
+   * phone again ('free'). False: it cannot (a browser).
+   */
+  turnScreen?(to: 'wide' | 'upright' | 'free'): boolean
+
   /** What this TV is and can show. */
   device(): Promise<Device>
 

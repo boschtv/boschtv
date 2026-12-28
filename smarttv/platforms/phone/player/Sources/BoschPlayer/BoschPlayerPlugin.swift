@@ -6,6 +6,8 @@ import UIKit
 public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Posted with a Bool.
     public static let fullScreenChanged = Notification.Name("BoschPlayerFullScreen")
+    /// The ways the screen may stand while the app has turned it itself; nil: as the phone is held (AppDelegate.swift).
+    public private(set) static var orientations: UIInterfaceOrientationMask?
     public let identifier = "BoschPlayerPlugin"
     public let jsName = "BoschPlayer"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -14,6 +16,7 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fullScreen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "turn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "downloads", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "download", returnType: CAPPluginReturnPromise)
     ]
@@ -29,6 +32,7 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             self.players = [:]
             self.waiting = [:]
             UIApplication.shared.isIdleTimerDisabled = false
+            self.hold(nil)
             call.resolve()
         }
     }
@@ -61,6 +65,54 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             NotificationCenter.default.post(name: BoschPlayerPlugin.fullScreenChanged, object: on)
             call.resolve()
         }
+    }
+
+    /// Turns the screen itself, also when the phone's turning is locked: what iOS draws over a film (the volume) then
+    /// stands as the film does. "wide", "upright", or "free": as the phone is held again.
+    @objc func turn(_ call: CAPPluginCall) {
+        let to = call.getString("to")
+        DispatchQueue.main.async {
+            switch to {
+            case "wide":
+                self.hold(.landscape)
+                self.ask(.landscapeRight)
+                // Held sideways already, there will be no turn to hear of.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.heldSideways() }
+            case "upright":
+                self.hold(nil)
+                self.ask(.portrait)
+            default:
+                // The phone was turned by hand: it stays as it is.
+                guard BoschPlayerPlugin.orientations != nil else { break }
+                self.hold(nil)
+                self.ask(.portrait)
+            }
+            call.resolve()
+        }
+    }
+
+    private func hold(_ ways: UIInterfaceOrientationMask?) {
+        guard ways != BoschPlayerPlugin.orientations else { return }
+        BoschPlayerPlugin.orientations = ways
+        webView?.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        let device = UIDevice.current
+        NotificationCenter.default.removeObserver(self, name: UIDevice.orientationDidChangeNotification, object: device)
+        guard ways != nil else { return device.endGeneratingDeviceOrientationNotifications() }
+        device.beginGeneratingDeviceOrientationNotifications()
+        NotificationCenter.default.addObserver(self, selector: #selector(heldSideways), name: UIDevice.orientationDidChangeNotification, object: device)
+    }
+
+    private func ask(_ way: UIInterfaceOrientationMask) {
+        webView?.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: way)) { [weak self] _ in
+            // It may not turn (an iPad next to another app): the page turns the player.
+            DispatchQueue.main.async { self?.hold(nil) }
+        }
+    }
+
+    /// Turned by hand too by now: from here on it follows the hand, and upright is small again. (With the phone's
+    /// turning locked iOS does not tell how it is held, and the screen stays wide until the page gives it back.)
+    @objc private func heldSideways() {
+        if BoschPlayerPlugin.orientations != nil, UIDevice.current.orientation.isLandscape { hold(nil) }
     }
 
     /// What is kept on the phone, and how far each is; from now on `downloads` tells of every change.
