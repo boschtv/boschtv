@@ -22,7 +22,8 @@ npm run measure     # what a year of a household costs in storage and writes
 
 It can see: how many households, TVs and items there are, their sizes, when they were saved, and which login code
 belongs to which household. While a new TV waits to be let in (at most ten minutes, removed that night) it also has
-that TV's name, such as "LG TV". Cloudflare sees internet addresses, as with any website; the server does not store them.
+that TV's name, such as "LG TV". While something plays it knows which device of a household is playing, not what; that
+is never written to a database. Cloudflare sees internet addresses, as with any website; the server does not store them.
 
 It cannot see: titles, profiles, names of TVs and subscriptions, or the provider login. Those are locked on the TV
 with AES-256-GCM and a household key the server never gets. That does not depend on this code being secret.
@@ -70,9 +71,14 @@ The rest also sends `device` and `secret`:
 | `removeDevice` | `id` (its own: stop syncing; the last TV erases the household) | |
 | `link`, `unlink` | `login`, `label`? | |
 | `erase` | | everything of the household is gone |
+| `live` | | `ticket`, for `GET /v1/live/<ticket>` within 30 seconds |
 
 `base` is the revision the TV last saw of the item, 0 for a new one. An item in `conflicts` was not saved: merge
 it with the `data` there, and save again with that `rev`. `data: null` with `rev: 0` means the server does not have it.
+
+`GET /v1/live/<ticket>` opens a WebSocket to the room of the household (`src/room.ts`, a Durable Object), where devices
+that play something find each other: "Watch here instead?" on a subscription with one stream. The room passes messages
+on, locked with the household key, and keeps none. Without it everything plays as before.
 
 Errors: `bad_request`, `unknown_call`, `post_only`, `too_big`, `unknown_device` (removed, or never there: ask to join
 again, keep the local copy), `login_taken`, `login_unknown`, `join_unknown`, `recovery_unknown`, `too_many`,

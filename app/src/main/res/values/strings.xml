@@ -720,6 +720,10 @@
     <string name="devices_first">Use your profiles and history on your other devices too?</string>
     <string name="devices_yes">Yes</string>
     <string name="devices_not_now">Not now</string>
+    <string name="elsewhere_watching">%1$s is watching</string>
+    <string name="elsewhere_here">Watch here instead? It stops there and goes on here.</string>
+    <string name="elsewhere_now">Now watching on %1$s</string>
+    <string name="elsewhere_here_again">Watch here again</string>
     <string name="devices_later">You can change this later in Settings, under Your devices.</string>
     <string name="devices_used">This subscription is already used on another device. Continue with those profiles?</string>
     <string name="devices_separate">Start separately</string>
