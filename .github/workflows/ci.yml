@@ -66,6 +66,7 @@ jobs:
             smarttv/package-lock.json
             smarttv/platforms/webos/package-lock.json
             smarttv/platforms/vidaa/package-lock.json
+            sync/package-lock.json
       # The fonts are cut from the Android app's font file with fonttools.
       - uses: actions/setup-python@v7
         with:
@@ -77,6 +78,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix platforms/webos
           npm ci --no-audit --no-fund --prefix platforms/vidaa
+          # The household tests run against the real sync server; without its packages they are skipped.
+          npm ci --no-audit --no-fund --prefix ../sync
       - name: Generate from the Android resources
         run: npm run gen
       - name: Type check

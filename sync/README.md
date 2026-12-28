@@ -1,8 +1,8 @@
 # The sync server, and the format of what it keeps
 
 The same profiles and Continue watching on every TV, phone and computer of a household, recognised by the provider login. The plan is
-in [docs/plans/sync.md](../docs/plans/sync.md). The smart TV, phone and
-desktop apps use it (`smarttv/src/data/household/`); the Google TV app follows. A build without `SYNC_URL` has none of it.
+in [docs/plans/sync.md](../docs/plans/sync.md). Every app uses it: the smart TV, phone and desktop apps
+(`smarttv/src/data/household/`) and the Google TV app (`data/household/` in `app/`). A build without `SYNC_URL` has none of it.
 
 - `src/`: the server, a Cloudflare Worker with a D1 database.
 - `format/`: the data format in TypeScript: keys, codes, items, and how two versions of an item become one. It

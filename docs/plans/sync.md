@@ -4,8 +4,8 @@
 any other, with the same question at login, and can let each other in.
 
 Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is
-online since 28 December 2026, with its ten databases. Step 3 works in the smart TV, phone and desktop apps, not yet in
-the Google TV app, and is not released.
+online since 28 December 2026, with its ten databases. Step 3 works in every app (Google TV,
+smart TV, phone and desktop) and is not released.
 
 ## Goal
 
@@ -100,7 +100,7 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 
 ## Changes needed in the apps
 
-1, 2 and 4 are built (`UserDatabase` version 5 on Android, version 2 of the smart TV's). 3 and 5 come with step 3.
+1, 2 and 4 are built (`UserDatabase` version 5 on Android, version 2 of the smart TV's). 3 and 5 came with step 3.
 
 1. **A profile id that is the same on every TV.** Profiles are numbered per TV; `syncId` is an extra random id.
 2. **"Removed at" times**, as above.
@@ -137,8 +137,8 @@ server; their TVs keep their own copy and can upload it again.
 
 1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
 2. **Groundwork in both apps (built).** Shared profile ids, "removed at", the moment of a change. Nothing visible changes.
-3. **Same provider on two TVs.** Matching titles between providers, the question at login, approval, recovery code, sync, "Your devices", on TV, phone and computer. First release.
-   Built in the shared TypeScript app (smart TV, phone, desktop); the Google TV app is next.
+3. **Same provider on two TVs (built, not released).** Matching titles between providers, the question at login, approval, recovery code, sync, "Your devices", on TV, phone and computer. First release.
+   Tried on 28 December 2026 with the Google TV app and the phone app against the online server.
 4. **Linking a second provider**, and a new TV that only has that provider.
 5. **Joining profiles** of two TVs that both already had history.
 
