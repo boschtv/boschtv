@@ -6,6 +6,7 @@
     <string name="tab_series">Diziler</string>
     <string name="tab_genres">Türler</string>
     <string name="tab_my_list">Listem</string>
+    <string name="my_list_empty">Listeme eklediğin filmler ve diziler burada durur.</string>
     <string name="tab_live">Canlı TV</string>
     <string name="search">Ara</string>
     <string name="settings">Ayarlar</string>
@@ -456,7 +457,6 @@
     <string name="films_now">Şu an yayındaki filmler</string>
     <string name="now_on_tv">Şimdi televizyonda</string>
     <string name="tonight_on_tv">Bu akşam 20:30\'da</string>
-    <string name="channels_in">Kanallar: %1$s</string>
     <string name="more_films_on_tv">TV\'de daha fazla film</string>
     <string name="sharper_no_subs">Daha net sürümde dilinde altyazı yok: normal sürüm oynatılıyor</string>
     <string name="match_stats">Maç istatistikleri</string>

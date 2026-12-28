@@ -6,6 +6,7 @@
     <string name="tab_series">Series</string>
     <string name="tab_genres">Genres</string>
     <string name="tab_my_list">Mijn lijst</string>
+    <string name="my_list_empty">Films en series die je aan Mijn lijst toevoegt, vind je hier.</string>
     <string name="tab_live">Live TV</string>
     <string name="search">Zoeken</string>
     <string name="settings">Instellingen</string>
@@ -456,7 +457,6 @@
     <string name="films_now">Films die nu op tv zijn</string>
     <string name="now_on_tv">Nu op tv</string>
     <string name="tonight_on_tv">Vanavond om 20:30</string>
-    <string name="channels_in">Zenders: %1$s</string>
     <string name="more_films_on_tv">Meer films op tv</string>
     <string name="sharper_no_subs">De scherpere versie heeft geen ondertiteling in jouw taal: de gewone speelt</string>
     <string name="match_stats">Wedstrijdstatistieken</string>

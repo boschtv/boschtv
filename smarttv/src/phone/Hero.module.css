@@ -1,0 +1,249 @@
+/* The titles side by side at the top of Home and Live TV (Hero.tsx). */
+
+/* Up to the phone's own edge, under the tab's top line. */
+.hero {
+  position: relative;
+  margin-top: calc(-60px - var(--phone-top));
+}
+
+/* The colours of the one in view behind the top of the page, as Netflix's phone app tints it. */
+.glow {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% + 160px);
+  object-fit: cover;
+  filter: blur(48px) saturate(1.3);
+  opacity: 0.45;
+  transform: scale(1.15);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 40%, transparent);
+  mask-image: linear-gradient(#000 40%, transparent);
+  animation: glow-in 600ms ease-out;
+}
+
+@keyframes glow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* One slide in view, across the whole phone; the dots under it say there are more. */
+.track {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* It has no lower edge: it ends in the glow of its own colours, and that in the page. */
+.picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: min(124vw, 62vh);
+  -webkit-touch-callout: none;
+  -webkit-mask-image: linear-gradient(#000 52%, rgba(0, 0, 0, 0.7) 70%, rgba(0, 0, 0, 0.25) 87%, transparent);
+  mask-image: linear-gradient(#000 52%, rgba(0, 0, 0, 0.7) 70%, rgba(0, 0, 0, 0.25) 87%, transparent);
+}
+
+/* Key art has the title's name in it: whole, under the top line, never cut off at the sides. */
+.imageNamed {
+  top: calc(var(--phone-top) + 56px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.corner {
+  position: absolute;
+  top: calc(var(--phone-top) + 66px);
+  left: var(--phone-edge);
+  max-width: 56px;
+  max-height: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+
+/* Without a picture: the channel's logo large in the upper part of a plain card. */
+.bare .picture {
+  background: linear-gradient(160deg, var(--ink-surface-hi), var(--ink-surface));
+}
+
+.mark {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translateX(-50%);
+  max-width: 38%;
+  max-height: 22%;
+  object-fit: contain;
+}
+
+/* Dark from the left and the bottom, so the name, the line and the buttons read on any picture. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(10, 10, 36, 0.78), rgba(10, 10, 36, 0.42) 16%, rgba(10, 10, 36, 0) 34%),
+    linear-gradient(rgba(10, 10, 36, 0) 45%, rgba(10, 10, 36, 0.55) 80%);
+}
+
+.info {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 var(--phone-edge) 8px;
+  pointer-events: none;
+}
+
+.info > * {
+  pointer-events: auto;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logo {
+  max-width: 70%;
+  max-height: 84px;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+
+.name {
+  margin: 0;
+  max-width: 100%;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* For a screen reader only: the name that is in the picture already. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.meta {
+  margin: 0;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.progress {
+  width: 40%;
+}
+
+.buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 18px 0 13px;
+  border-radius: var(--phone-corner);
+  background: rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--ink-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.buttonMain {
+  background: var(--ink-text);
+  color: var(--ink-bg);
+}
+
+.button:active {
+  opacity: 0.8;
+}
+
+.dots {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 0 2px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: width 200ms, background-color 200ms;
+}
+
+.dotOn {
+  width: 18px;
+  background: var(--ink-text);
+}
+
+/* Held sideways: a wide strip, so the rows still show under it. */
+@media (orientation: landscape) {
+  .picture {
+    height: 78vh;
+  }
+}

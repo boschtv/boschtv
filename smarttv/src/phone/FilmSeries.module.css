@@ -1,0 +1,143 @@
+/* A film series' page (FilmSeries.tsx). */
+
+.body {
+  position: relative;
+  margin-top: calc(-1 * min(34vw, 17vh));
+  padding: 0 var(--phone-edge);
+}
+
+.name {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.facts {
+  margin: 10px 0 16px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.films {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 0 var(--phone-edge) 0 14px;
+}
+
+/* A line runs from film to film, through each one's number: the order to watch them in. */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.item + .item::before {
+  content: '';
+  position: absolute;
+  left: 13.5px;
+  top: calc(-50% + 18px);
+  height: calc(100% - 36px);
+  width: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.mark {
+  position: relative;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.markDone {
+  background: #1f1e5a;
+  color: var(--ink-accent-soft);
+}
+
+.here .mark {
+  background: var(--ink-accent);
+  color: var(--ink-text);
+}
+
+.film {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px;
+  border-radius: 14px;
+  text-align: start;
+  transition: transform 140ms;
+}
+
+.film:active {
+  transform: scale(0.98);
+}
+
+.here .film {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.poster {
+  position: relative;
+  flex: 0 0 auto;
+  width: 84px;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ink-surface);
+}
+
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+
+.text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.22;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.plot {
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

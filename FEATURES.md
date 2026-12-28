@@ -6,6 +6,8 @@ This is the one page that shows what each platform can do. Google TV is the Andr
 
 Nothing of the smart TV app has run on a real LG, Samsung or VIDAA TV, so those three columns never have a ✅. The desktop app has run on a Mac: its 🟡 means the code is there, but that line was not checked in the desktop app itself; ✅ only where the desktop app's own tests check it. 🟡 means the code is there and was run on a laptop: in Chrome, in LG's and Samsung's simulators, and in old Chromium versions, and compared screen by screen with the Android app. "Built" in the table below counts ✅ and 🟡: the code is there. It does not say "works on a TV".
 
+The phone app (iPhone) has no column yet: it runs on the smart TV app's data and players with its own touch screens, and has not been checked line by line against this list. See [its README](smarttv/platforms/phone/README.md).
+
 VIDAA is on hold. Whether the app can reach a provider at all on a VIDAA TV is unknown, because the TV applies web rules that most providers do not allow for (see [the VIDAA notes](smarttv/platforms/vidaa/README.md), "Verdict"). Its 🟡 marks only say the shared code has the feature, not that anyone can use it there.
 
 The same list, for the people who maintain it: [how to add a feature](smarttv/docs/adding-a-feature.md) and [what to check on a real TV](smarttv/docs/real-tv-checklist.md).

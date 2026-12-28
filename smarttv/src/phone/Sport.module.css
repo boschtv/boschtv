@@ -1,0 +1,496 @@
+/* A match, a race, a tournament (Sport.tsx). Sizes are CSS pixels, as in all of the phone's screens. */
+.page {
+  padding: 0 var(--phone-edge) 24px;
+}
+
+.live {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.league {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.title {
+  margin: 4px 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.none, .bench {
+  margin: 8px 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.source {
+  margin: 20px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+
+.score {
+  display: flex;
+  align-items: flex-start;
+  margin: 18px 0 14px;
+}
+
+.team {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.crest {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.teamName {
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.middle {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 0;
+}
+
+.result {
+  font-size: 34px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.clockLive {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e5484d;
+}
+
+.events {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.homeEvents {
+  flex: 1 1 0;
+  text-align: end;
+}
+
+.awayEvents {
+  flex: 1 1 0;
+}
+
+.stat {
+  padding: 9px 0;
+}
+
+.statWords {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.statWords > span {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.bar {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+  margin-top: 7px;
+}
+
+.bar > span {
+  flex-basis: 0;
+  border-radius: 3px;
+}
+
+.barHome {
+  background: var(--ink-accent);
+}
+
+.barAway {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.sides {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.formation {
+  margin-inline-start: auto;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.pitch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  min-height: 430px;
+  padding: 12px 4px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(#1d5a3a, #174a30);
+}
+
+.pitchRow {
+  position: relative;
+  display: flex;
+  justify-content: space-around;
+}
+
+.box {
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  bottom: -2px;
+  height: 17%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+}
+
+.circle {
+  position: absolute;
+  left: 50%;
+  top: -52px;
+  width: 104px;
+  height: 104px;
+  margin-left: -52px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+}
+
+.player {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.shirt {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.goals {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  font-size: 13px;
+}
+
+.card {
+  position: absolute;
+  left: -7px;
+  top: -4px;
+  width: 9px;
+  height: 13px;
+  border-radius: 2px;
+}
+
+.playerName {
+  max-width: 100%;
+  margin-top: 3px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.off {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.line > .grow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.minute {
+  width: 34px;
+  color: var(--ink-muted);
+}
+
+.rank {
+  width: 22px;
+  text-align: end;
+  color: var(--ink-muted);
+}
+
+.points {
+  min-width: 34px;
+  text-align: end;
+}
+
+.track {
+  width: 52px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.dot {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+
+.teamDot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin: 0 9px;
+  border-radius: 50%;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.podium {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: 14px;
+}
+
+.photo {
+  width: 84px;
+  height: 84px;
+}
+
+.block {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+  border-radius: 8px 8px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.highlights {
+  display: flex;
+  gap: 8px;
+}
+
+.highlight {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ink-surface);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.who > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.driver {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 76px;
+  padding: 8px 12px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ink-surface);
+  text-align: start;
+}
+
+.driver > strong {
+  position: relative;
+  font-size: 18px;
+}
+
+.driver:active {
+  opacity: 0.7;
+}
+
+.driverOn {
+  outline: 2px solid var(--ink-accent);
+}
+
+.driverName {
+  position: relative;
+  max-width: 62%;
+  font-size: 12px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.glow {
+  position: absolute;
+  inset: 0 0 0 45%;
+  opacity: 0.55;
+}
+
+.driverPhoto {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 72px;
+  height: 72px;
+}
+
+.bout {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ink-surface);
+}
+
+.about {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.side > .grow {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flag {
+  width: 22px;
+  height: 15px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.part {
+  min-width: 16px;
+  text-align: center;
+}
+

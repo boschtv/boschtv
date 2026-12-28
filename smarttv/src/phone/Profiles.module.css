@@ -1,0 +1,312 @@
+/* Who's watching (Profiles.tsx). */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px 12px;
+  justify-items: center;
+  padding: 20px var(--phone-edge) 8px;
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+}
+
+.picture {
+  position: relative;
+  display: block;
+  width: 80px;
+  height: 80px;
+  border-radius: 22px;
+  box-sizing: content-box;
+  border: 3px solid transparent;
+  padding: 0;
+  margin: -3px;
+}
+
+.profile:active .picture {
+  opacity: 0.8;
+}
+
+/* The one watching now. */
+.current {
+  border-color: var(--ink-text);
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  background: rgba(10, 10, 36, 0.55);
+  color: var(--ink-text);
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink-surface);
+  color: var(--ink-soft);
+}
+
+.name {
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.manage {
+  display: flex;
+  justify-content: center;
+  padding: 24px var(--phone-edge) 0;
+}
+
+.own {
+  margin: 16px var(--phone-edge) 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+/* The editor. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  padding: 8px var(--phone-edge) 0;
+}
+
+.preview {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 12px;
+}
+
+.label {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.input {
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ink-line);
+  background: var(--ink-surface);
+  color: var(--ink-text);
+  font-size: 16px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--ink-accent-soft);
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-accent-soft);
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+
+.tab {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 23px;
+}
+
+.tabOn {
+  background: var(--ink-surface-hi);
+}
+
+.letterTab {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.choice {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--ink-surface);
+}
+
+.choiceOn {
+  background: var(--ink-accent);
+}
+
+.art {
+  display: block;
+}
+
+.letterNote {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  justify-items: center;
+}
+
+.swatch {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.kidsRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ink-line);
+  border-bottom: 1px solid var(--ink-line);
+}
+
+.kidsText {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kidsTitle {
+  font-size: 16px;
+  color: var(--ink-text);
+}
+
+.kidsHint {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 51px;
+  height: 31px;
+  border-radius: 16px;
+  background: var(--ink-line);
+  transition: background-color 160ms;
+}
+
+.switchOn {
+  background: var(--ink-accent);
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms;
+}
+
+.switchOn .knob {
+  transform: translateX(20px);
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 0 0;
+}
+
+/* The confirmation: a small centred sheet over a dimmed page. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 340px;
+  padding: 20px 18px 18px;
+  border-radius: 20px;
+  background: var(--ink-surface-hi);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sheetText {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.sheetButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

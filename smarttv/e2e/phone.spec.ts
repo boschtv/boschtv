@@ -1,0 +1,273 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { devices, expect, test, type Page } from '@playwright/test'
+
+// The phone app (src/phone, `npm run build -- phone`) on an iPhone-sized screen with touch, against the demo
+// provider on 8189. Its build is served on PHONE_PORT (playwright.config.ts). Skipped when it is not built.
+
+const BUILT = existsSync(fileURLToPath(new URL('../dist/phone/index.html', import.meta.url)))
+const PORT = Number(process.env.PHONE_PORT ?? 5196)
+// Chrome with an iPhone's screen, touch and pixel density (the device's own browser is WebKit).
+const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 14']
+
+test.use({ ...iphone, baseURL: `http://127.0.0.1:${PORT}`, locale: 'en-US' })
+
+async function logIn(page: Page): Promise<void> {
+  // No OpenSubtitles from a test (an answer, not a refusal).
+  await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
+  await page.goto('/')
+  await page.getByTestId('login-server').fill('http://127.0.0.1:8189')
+  await page.getByTestId('login-username').fill('demo')
+  await page.getByTestId('login-password').fill('demo')
+  await page.getByTestId('login-submit').tap()
+  await page.getByRole('button', { name: 'Continue' }).tap()
+  await expect(page.locator('nav')).toBeVisible({ timeout: 120_000 })
+}
+
+/** The player layer over the screens: shown while a player is open. */
+const player = (page: Page) => page.locator('.phone-player')
+
+/** A finger over the screen, as the browser gets it from a real one. */
+async function swipe(page: Page, from: [number, number], to: [number, number], ms: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  const steps = 12
+  const at = (i: number) => ({ x: from[0] + ((to[0] - from[0]) * i) / steps, y: from[1] + ((to[1] - from[1]) * i) / steps })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0)] })
+  for (let i = 1; i <= steps; i++) {
+    await page.waitForTimeout(ms / steps)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i)] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+}
+
+test.describe('phone app', () => {
+  test.skip(!BUILT, 'the phone app is not built (npm run build -- phone)')
+
+  test('finds a film, plays it over its page, and the phone\u2019s Back closes the player, then the page', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    const home = page.locator('[data-tab="home"]')
+    await expect(home.getByRole('button', { name: 'Play' }).first()).toBeVisible()
+
+    await page.getByRole('button', { name: 'Search' }).tap()
+    const search = page.locator('[data-tab="search"]')
+    await search.locator('input[type="search"]').fill('sintel')
+    await search.getByRole('button', { name: 'Sintel' }).first().tap()
+
+    const detail = page.locator('[data-page="detail"]')
+    await expect(detail).toBeVisible()
+    await expect(detail.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 20_000 })
+    await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await expect(player(page)).toBeVisible()
+    await expect(page.getByTestId('vod-player')).toBeVisible()
+
+    // Held upright it plays small at the top, where the title's picture was; the page's Play is its Pause.
+    const video = page.locator('.phone-player video')
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.5)
+    const viewport = page.viewportSize()!
+    const box = (await page.locator('.phone-player').boundingBox())!
+    expect(box.height).toBeLessThan(viewport.height / 2)
+    await expect(detail.getByRole('button', { name: 'Pause', exact: true })).toBeInViewport()
+    await expect(page.getByTestId('vod-controls')).toBeHidden()
+
+    // The phone's controls follow the player's: they go by themselves while it plays; a tap on the film
+    // brings them, a tap beside the buttons puts them away; neither pauses it. The play button does.
+    const controls = page.getByTestId('phone-controls')
+    const tapFilm = async () => {
+      // Two taps at once at a side are a skip.
+      await page.waitForTimeout(350)
+      const b = (await page.locator('.phone-player-box').boundingBox())!
+      await page.touchscreen.tap(b.x + 24, b.y + b.height / 2)
+    }
+    await expect(controls).not.toHaveClass(/shown/, { timeout: 15_000 })
+    await tapFilm()
+    await expect(controls).toHaveClass(/shown/)
+    await tapFilm()
+    await expect(controls).not.toHaveClass(/shown/)
+    expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
+    await tapFilm()
+    await page.getByTestId('phone-play').tap()
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+    // Paused, they stay; the page's Pause is Play again.
+    await page.waitForTimeout(4000)
+    await expect(controls).toHaveClass(/shown/)
+    await expect(detail.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+
+    // Its choices, small: a list of subjects, each its own sheet (here the speeds); the phone's Back closes
+    // the sheet, not the film.
+    await page.getByTestId('phone-options').tap()
+    const menu = page.getByTestId('phone-options-sheet')
+    await expect(menu).toBeVisible()
+    await menu.getByTestId('menu-speed').tap()
+    const speeds = page.getByTestId('phone-speed')
+    await expect(speeds.getByRole('button', { name: 'Normal' })).toBeVisible()
+    await expect(menu).toBeHidden()
+    await page.goBack()
+    await expect(speeds).toBeHidden()
+    await expect(player(page)).toBeVisible()
+
+    // Full screen: the same controls, larger, with a row of labelled buttons; each opens a panel over the
+    // film that its cross or the phone's Back closes (not the film).
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await page.getByTestId('phone-big').tap()
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await expect(page.getByTestId('phone-play')).toBeVisible()
+    await expect(page.getByTestId('vod-controls')).toBeHidden()
+    // Every button fits: none is cut off at the edge.
+    const row = page.getByTestId('action-tracks').locator('..')
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // Two fingers apart fill the screen, together shows the whole film again.
+    const pinch = (from: number, to: number) =>
+      page.locator('.phone-player-box').evaluate((el, [a, b]) => {
+        const touch = (d: number) => [-d, d].map((x, identifier) => new Touch({ identifier, target: el, clientX: 195 + x, clientY: 420 }))
+        const send = (type: string, d: number) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: touch(d) }))
+        send('touchstart', a)
+        send('touchmove', b)
+        el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }))
+      }, [from, to])
+    await pinch(40, 90)
+    await expect(page.locator('.phone-player-zoomed')).toHaveCount(1)
+    expect(await video.evaluate((v) => getComputedStyle(v).objectFit)).toBe('cover')
+    await pinch(90, 40)
+    await expect(page.locator('.phone-player-zoomed')).toHaveCount(0)
+    expect(await video.evaluate((v) => getComputedStyle(v).objectFit)).toBe('contain')
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await page.getByTestId('action-tracks').tap()
+    const tracks = page.getByTestId('phone-tracks')
+    await expect(tracks).toBeVisible()
+    await tracks.getByTestId('tab-audio').tap()
+    await expect(tracks.getByTestId('option-audio').first()).toBeVisible()
+    await tracks.getByTestId('tab-subtitles').tap()
+    await expect(tracks.getByTestId('option-subtitles').first()).toBeVisible()
+    await tracks.getByTestId('panel-close').tap()
+    await expect(tracks).toBeHidden()
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await page.getByTestId('action-speed').tap()
+    await expect(speeds).toBeVisible()
+    await page.goBack()
+    await expect(speeds).toBeHidden()
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await page.getByTestId('phone-small').tap()
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    if (!(await controls.getAttribute('class'))!.includes('shown')) await tapFilm()
+    await page.getByTestId('phone-play').tap()
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false)
+
+    // Tapped twice at the right side: ten seconds on, and it says so.
+    const from = await video.evaluate((v: HTMLVideoElement) => v.currentTime)
+    const side = (await page.locator('.phone-player-box').boundingBox())!
+    await page.waitForTimeout(350)
+    await page.touchscreen.tap(side.x + side.width - 24, side.y + side.height / 3)
+    await page.touchscreen.tap(side.x + side.width - 24, side.y + side.height / 3)
+    await expect(page.getByTestId('phone-skipped')).toContainText('+10 s')
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 }).toBeGreaterThan(from + 8)
+
+    // Back (the phone's gesture): the player goes, and the title page is still there.
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await expect(detail).toBeVisible()
+    // Back again: the title page goes, and Search is where it was.
+    await page.goBack()
+    await expect(detail).toHaveCount(0)
+    await expect(search.locator('input[type="search"]')).toHaveValue('sintel')
+  })
+
+  test('Live TV has the TV\u2019s rows; a tap plays a channel, holding one opens its menu', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Live TV' }).tap()
+    const live = page.locator('[data-tab="live"]')
+    // The TV's rows (useLiveRows): Browse first, then the channel groups, with the first one big on top.
+    await expect(live.getByTestId('live-row-browse')).toBeVisible({ timeout: 30_000 })
+    await expect(live.getByTestId('live-featured')).toBeVisible()
+    const channel = live.locator('[data-testid^="live-row-g/"] [data-key^="c/"]').first()
+    await expect(channel).toBeVisible()
+
+    // Holding a tile: the TV's menu as a sheet; the phone's Back closes only the sheet.
+    await channel.scrollIntoViewIfNeeded()
+    const box = (await channel.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+    await page.mouse.down()
+    await page.waitForTimeout(800)
+    await page.mouse.up()
+    await expect(page.getByTestId('menu-line').first()).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('menu-line')).toHaveCount(0)
+    await expect(live).toBeVisible()
+
+    await channel.tap()
+    await expect(player(page)).toBeVisible()
+    await expect(page.getByTestId('live-screen')).toBeVisible()
+    // Small on top, Live TV still under it; the ✕ of the phone's controls closes it.
+    await expect(live.getByTestId('live-row-browse')).toBeInViewport()
+    await page.getByTestId('phone-close').tap()
+    await expect(player(page)).toBeHidden()
+    await expect(live).toBeVisible()
+
+    // Turned sideways it fills the screen, with the guide among its buttons: a panel over the picture that
+    // Back closes (not the player); Back again closes the player.
+    await channel.tap()
+    await expect(page.getByTestId('live-screen')).toBeVisible()
+    const upright = page.viewportSize()!
+    await page.setViewportSize({ width: upright.height, height: upright.width })
+    await expect(page.locator('.phone-player-small')).toHaveCount(0)
+    const liveControls = page.getByTestId('phone-controls')
+    if (!(await liveControls.getAttribute('class'))!.includes('shown')) await page.locator('.phone-player-box').tap({ position: { x: 300, y: 40 } })
+    await page.getByTestId('action-guide').tap()
+    const guide = page.getByTestId('phone-guide')
+    await expect(guide.getByTestId('guide-grid')).toBeVisible()
+    await expect(guide.locator('[data-testid="guide-grid"] button').first()).toBeVisible({ timeout: 20_000 })
+    await page.goBack()
+    await expect(guide).toBeHidden()
+    await expect(player(page)).toBeVisible()
+    // As fast as a finger can.
+    await page.waitForTimeout(250)
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await page.setViewportSize(upright)
+
+    // The guide and the channel list are pages of their own: nothing plays until a channel is tapped.
+    await live.getByRole('button', { name: /All channels/ }).first().evaluate((b: HTMLElement) => b.click())
+    const list = page.locator('[data-page="channels"]')
+    await expect(list.getByTestId('guide-row').first()).toBeVisible({ timeout: 20_000 })
+    await expect(player(page)).toBeHidden()
+    await list.getByTestId('guide-row').first().tap()
+    await expect(page.getByTestId('live-screen')).toBeVisible()
+    await page.goBack()
+    await expect(player(page)).toBeHidden()
+    await page.goBack()
+    await expect(list).toHaveCount(0)
+  })
+
+  test('profiles and settings open from Home, and Back closes them', async ({ page }) => {
+    test.setTimeout(150_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Switch profile' }).tap()
+    await expect(page.locator('[data-page="profiles"]').getByText('Who\u2019s watching?').or(page.locator('[data-page="profiles"]').getByText("Who's watching?"))).toBeVisible()
+    await page.goBack()
+    await expect(page.locator('[data-page="profiles"]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Settings' }).tap()
+    const settings = page.locator('[data-page="settings"]')
+    await expect(settings.getByText('Log out')).toBeVisible()
+    await settings.getByRole('button', { name: 'Back' }).tap()
+    await expect(settings).toHaveCount(0)
+  })
+
+  test('a swipe from the left edge goes back, and a short one does not', async ({ page }) => {
+    test.setTimeout(180_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Settings' }).tap()
+    const settings = page.locator('[data-page="settings"]')
+    await expect(settings.getByText('Log out')).toBeVisible()
+    await page.waitForTimeout(400) // the page has slid in
+    await swipe(page, [4, 400], [60, 402], 900)
+    await page.waitForTimeout(500)
+    await expect(settings).toHaveCount(1)
+    await expect(settings).toBeInViewport({ ratio: 1 })
+    await swipe(page, [4, 400], [300, 405], 200)
+    await expect(settings).toHaveCount(0)
+  })
+})

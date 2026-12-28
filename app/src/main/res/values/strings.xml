@@ -7,6 +7,7 @@
     <string name="tab_series">Series</string>
     <string name="tab_genres">Genres</string>
     <string name="tab_my_list">My List</string>
+    <string name="my_list_empty">Films and series you add to My List are kept here.</string>
     <string name="tab_live">Live TV</string>
     <string name="search">Search</string>
     <string name="settings">Settings</string>
@@ -457,7 +458,6 @@
     <string name="films_now">Films on now</string>
     <string name="now_on_tv">On TV now</string>
     <string name="tonight_on_tv">Tonight at 20:30</string>
-    <string name="channels_in">Channels: %1$s</string>
     <string name="more_films_on_tv">More films on TV</string>
     <string name="sharper_no_subs">The sharper version has no subtitles in your language: playing the regular one</string>
     <string name="match_stats">Match stats</string>
