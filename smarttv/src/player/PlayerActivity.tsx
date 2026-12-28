@@ -459,6 +459,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         else if (f !== null && f.width > 0 && this.title !== null && this.inFile === this.playingListing(this.title) && this.fileOf(this.title, this.inFile)?.resolution !== fileInfoOf(f, 0).resolution) this.showVersions()
       }),
       player.cues.subscribe((cues) => this.hear(cues)),
+      player.loadFailed.collect((e) => {
+        if (maybeRefused(e)) this.elsewhere?.loadFailed()
+      }),
       player.renderedFirstFrame.collect(() => {
         this.awaitingFrame = false
         ui.curtain.value = false
@@ -477,7 +480,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         onRestart={() => this.restart()}
         onNext={() => this.nextPressed()}
         onSeek={(it) => this.scrub(it > 0, 0)}
-        actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s), () => void this.elsewhere?.here())}
+        actions={new VodActions(() => this.keepWatching(), (s) => this.setSpeed(s), () => this.watchHere())}
         onClose={() => this.finish()}
       />
     ))
@@ -1710,6 +1713,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         if (it !== null) this.stillJob?.cancel()
       }),
     )
+  }
+
+  watchHere(): void {
+    void this.elsewhere?.here()
   }
 
   /** What is on, for the device that takes over. */

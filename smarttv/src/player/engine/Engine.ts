@@ -313,6 +313,8 @@ export interface Engine {
   readonly cues: StateFlow<Cue[]>
   /** Emits when the first picture after a prepare or a seek is on screen (onRenderedFirstFrame). */
   readonly renderedFirstFrame: SharedFlow<void>
+  /** A load failed and is tried again (Media3's AnalyticsListener.onLoadError): the player is still buffering. */
+  readonly loadFailed: SharedFlow<PlayerError>
 
   /** Chooses a track ([id] from [tracks]); null for 'text' turns subtitles off. */
   selectTrack(type: TrackType, id: string | null): void
@@ -339,6 +341,7 @@ export class EngineFlows {
   readonly videoFormat = new MutableStateFlow<VideoFormat | null>(null)
   readonly cues = new MutableStateFlow<Cue[]>([])
   readonly renderedFirstFrame = new SharedFlow<void>()
+  readonly loadFailed = new SharedFlow<PlayerError>()
 
   fail(e: PlayerError): void {
     this.error.value = e

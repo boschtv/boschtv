@@ -250,6 +250,9 @@ export class LiveSession {
           })
         }
       }),
+      p.loadFailed.collect((e) => {
+        if (maybeRefused(e)) this.others?.loadFailed()
+      }),
       p.tracks.subscribe((tracks) => {
         // A picture this box can't decode (a real 8K copy): the next copy at once, not after three tries.
         if (tracks.video.length > 0 && !tracks.video.some((it) => it.supported)) this.beyondBox()

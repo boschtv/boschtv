@@ -15,7 +15,7 @@ import { dragArea, PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
 import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
 import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
-import { EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
+import { ElsewhereSheet, EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
 import css from './Player.module.css'
 
 type AnyActivity = Activity<unknown>
@@ -364,6 +364,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   const duration = useFlow(ui.duration)
   const scrubTo = useFlow(ui.scrubTo)
   const stillWatching = useFlow(ui.stillWatching)
+  const elsewhere = useFlow(ui.elsewhere)
   const open = useFlow(ui.tracksOpen)
   const speedOpen = useFlow(ui.speedOpen)
   const title = useFlow(ui.title)
@@ -389,8 +390,8 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
   }, [open])
   // "Still watching?" asks for an answer the small player has no room for: the whole screen.
   useEffect(() => {
-    if (stillWatching) setBig(true)
-  }, [stillWatching, setBig])
+    if (stillWatching && elsewhere === null) setBig(true)
+  }, [stillWatching, elsewhere, setBig])
   // The TV's speed panel is not drawn on a phone: speed is one of the phone's own subjects.
   useEffect(() => {
     if (speedOpen) {
@@ -488,6 +489,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
       {panel === 'speed' ? <SpeedPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'versions' ? <VersionsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'episodes' ? <EpisodesPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
+      {elsewhere !== null && !big ? <ElsewhereSheet shown={elsewhere} onHere={() => p.activity.watchHere()} onStop={p.onClose} /> : null}
     </>
   )
 }
@@ -555,11 +557,6 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   useEffect(() => {
     if (otherPanel) setBig(true)
   }, [otherPanel, setBig])
-  // The question about the other device needs the whole screen too.
-  const asked = elsewhere !== null
-  useEffect(() => {
-    if (asked) setBig(true)
-  }, [asked, setBig])
   const now = Date.now()
   const on = replay ?? programmes.find((it) => it.start <= now && it.stop > now) ?? null
   const press = (action: () => void) => () => {
@@ -638,6 +635,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
       {panel === 'moments' ? <LiveMomentsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'picture' ? <PicturePanel big={big} onClose={closePanel} /> : null}
       {panel === 'versions' ? <LiveVersionsPanel big={big} onClose={closePanel} /> : null}
+      {elsewhere !== null && !big ? <ElsewhereSheet shown={elsewhere} onHere={() => p.activity.watchHere()} onStop={p.onClose} /> : null}
       {otherPanel ? (
         <button className={css.panelClose} onClick={() => p.activity.close()} aria-label={t('back')} data-testid="phone-panel-close">
           <PhoneIcon name="close" size={28} />

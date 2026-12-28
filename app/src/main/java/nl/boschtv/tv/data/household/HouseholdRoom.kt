@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 /** Another device with a stream of the subscription in use here. */
 data class Watcher(
     val id: String, val name: String,
-    /** Only the silent picture of its Live TV page: it stops for somebody who watches, without a question. */
+    /** Only the silent picture of its Live TV page or Home: it stops for somebody who watches, without a question. */
     val quiet: Boolean,
 )
 

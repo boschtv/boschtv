@@ -118,6 +118,35 @@ class ElsewhereTest {
         }
     }
 
+    @Test fun `asks after a few refusals in a row, while the player still tries`() = world(tv) {
+        e.playback(Player.STATE_BUFFERING)
+        repeat(2) { e.loadFailed() }
+        delay(20)
+        assertNull(screen)
+        e.loadFailed()
+        delay(20)
+        assertEquals(Kind.ASK, screen?.kind)
+        assertEquals(0, stops.size)
+        e.playback(Player.STATE_READY)
+        assertNull(screen)
+        // Counted anew after a picture.
+        e.playback(Player.STATE_BUFFERING)
+        repeat(2) { e.loadFailed() }
+        delay(20)
+        assertNull(screen)
+    }
+
+    @Test fun `asks as soon as somebody starts to watch while the player still tries`() = world {
+        e.playback(Player.STATE_BUFFERING)
+        repeat(4) { e.loadFailed() }
+        delay(20)
+        assertNull(screen)
+        others = listOf(tv)
+        e.loadFailed()
+        delay(20)
+        assertEquals(Kind.ASK, screen?.kind)
+    }
+
     @Test fun `takes the question back when the provider was only slow`() = world(tv) {
         e.playback(Player.STATE_BUFFERING)
         delay(LOADING * 3 / 2)

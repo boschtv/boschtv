@@ -12,7 +12,7 @@ export interface ElsewhereWindow {
 }
 
 export interface ElsewherePlayer {
-  /** Only a silent picture (the Live TV page): never a question about it, and it gives way to one who watches. */
+  /** Only a silent picture (the Live TV page, a preview on Home): never a question about it, and it gives way to one who watches. */
   quiet(): boolean
   /** Closes the stream. What was on and where, or null when nothing was. */
   stop(): Given | null
@@ -27,6 +27,11 @@ export interface ElsewherePlayer {
 const LOADING_MS = 12_000
 /** The same once the provider has refused before. */
 const LOADING_KNOWN_MS = 4_000
+/**
+ * Refused this often in a row (a second or so) while another device watches: asked without waiting for the last
+ * try. Not at once: after a jump a provider can still count the connection that was just closed.
+ */
+const FAILURES = 3
 /** Two devices that take the stream from each other: neither fails for long, both keep stopping. */
 const STALLS = 3
 const STALLS_MS = 45_000
@@ -46,6 +51,7 @@ export class Elsewhere {
   private state: PlaybackState = 'idle'
   private timer: ReturnType<typeof setTimeout> | null = null
   private stalls: number[] = []
+  private failures = 0
   private checking: Promise<boolean> | null = null
   private left = true
 
@@ -58,6 +64,11 @@ export class Elsewhere {
     if (!this.left) return
     this.left = false
     this.seat = this.room.enter((by) => this.give(by))
+  }
+
+  /** Somebody watches, and the provider turned out to give no second stream: no silent picture now. */
+  static full(room: Room | undefined): boolean {
+    return Elsewhere.refused && room !== undefined && room.taken
   }
 
   /** For tests. */
@@ -73,8 +84,10 @@ export class Elsewhere {
       this.shown.value = null // it was only slow (or "play" was said to the TV)
       this.seen()
     } else if (state !== 'buffering') this.seat?.uses('nothing')
-    if (state !== 'buffering') this.calm()
-    else if (this.timer === null && this.room.possible && this.shown.value === null) {
+    if (state !== 'buffering') {
+      this.calm()
+      this.failures = 0
+    } else if (this.timer === null && this.room.possible && this.shown.value === null) {
       this.timer = setTimeout(() => {
         this.timer = null
         if (this.state === 'buffering') void this.refusal(true)
@@ -85,6 +98,11 @@ export class Elsewhere {
   /** From the small picture to the full screen, or back. */
   seen(): void {
     if (this.state === 'ready') this.seat?.uses(this.player.quiet() ? 'quietly' : 'watching')
+  }
+
+  /** The provider did not give the stream, and the player tries again by itself: that goes on behind the question. */
+  loadFailed(): void {
+    if (++this.failures >= FAILURES && this.state === 'buffering') void this.refusal(true)
   }
 
   /** The picture stopped to load in the middle of playing (not after a jump). */
@@ -145,7 +163,7 @@ export class Elsewhere {
   /** Before the silent picture opens a stream: not while somebody watches and the provider allows only one. */
   makesWay(): boolean {
     if (this.yielded) return true
-    if (!Elsewhere.refused || !this.room.taken || !this.player.quiet()) return false
+    if (!Elsewhere.full(this.room) || !this.player.quiet()) return false
     this.yield()
     return true
   }

@@ -1,9 +1,13 @@
 package nl.boschtv.tv.player
 
 import android.view.KeyEvent
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -15,6 +19,7 @@ import nl.boschtv.tv.data.household.Given
 import nl.boschtv.tv.data.household.Seat
 import nl.boschtv.tv.data.household.SharedStream
 import nl.boschtv.tv.data.household.Using
+import java.io.IOException
 
 /** The question in front of the stopped picture, or what became of it. */
 data class ElsewhereWindow(
@@ -28,7 +33,7 @@ data class ElsewhereWindow(
 }
 
 interface ElsewherePlayer {
-    /** Only a silent picture (the Live TV page): never a question about it, and it gives way to one who watches. */
+    /** Only a silent picture (the Live TV page, a preview on Home): never a question about it, and it gives way to one who watches. */
     fun quiet(): Boolean
 
     /** Closes the stream. What was on and where, or null when nothing was. */
@@ -75,6 +80,7 @@ class Elsewhere(
     private var state = Player.STATE_IDLE
     private var timer: Job? = null
     private var stalls = emptyList<Long>()
+    private var failures = 0
     private var checking: Deferred<Boolean>? = null
     private var left = true
 
@@ -97,8 +103,10 @@ class Elsewhere(
             window = null // it was only slow (or "play" was said to the TV)
             seen()
         } else if (state != Player.STATE_BUFFERING) seat?.uses(Using.NOTHING)
-        if (state != Player.STATE_BUFFERING) calm()
-        else if (timer == null && room.possible && window == null) {
+        if (state != Player.STATE_BUFFERING) {
+            calm()
+            failures = 0
+        } else if (timer == null && room.possible && window == null) {
             timer = scope.launch {
                 delay(if (refused) loadingKnownMs else loadingMs)
                 timer = null
@@ -110,6 +118,11 @@ class Elsewhere(
     /** From the small picture to the full screen, or back. */
     fun seen() {
         if (state == Player.STATE_READY) seat?.uses(if (player.quiet()) Using.QUIETLY else Using.WATCHING)
+    }
+
+    /** The provider did not give the stream, and the player tries again by itself: that goes on behind the question. */
+    fun loadFailed() {
+        if (++failures >= FAILURES && state == Player.STATE_BUFFERING) scope.launch { refusal(slow = true) }
     }
 
     /** The picture stopped to load in the middle of playing (not after a jump). */
@@ -170,7 +183,7 @@ class Elsewhere(
     /** Before the silent picture opens a stream: not while somebody watches and the provider allows only one. */
     fun makesWay(): Boolean {
         if (yielded) return true
-        if (!refused || !room.taken || !player.quiet()) return false
+        if (!full(room) || !player.quiet()) return false
         yieldIt()
         return true
     }
@@ -257,12 +270,21 @@ class Elsewhere(
     }
 
     companion object {
+        /**
+         * Refused this often in a row (a second or so) while another device watches: asked without waiting for the
+         * last try. Not at once: after a jump a provider can still count the connection that was just closed.
+         */
+        private const val FAILURES = 3
+
         /** Two devices that take the stream from each other: neither fails for long, both keep stopping. */
         private const val STALLS = 3
         private const val STALLS_MS = 45_000L
 
         /** The provider turned out to give no second stream. */
         private var refused = false
+
+        /** Somebody watches, and the provider turned out to give no second stream: no silent picture now. */
+        fun full(room: SharedStream) = refused && room.taken
 
         /** For tests. */
         fun forget() {
@@ -275,10 +297,23 @@ class Elsewhere(
 fun startsPlayer(key: Int) = key == KeyEvent.KEYCODE_MEDIA_PLAY || key == KeyEvent.KEYCODE_MEDIA_PAUSE ||
     key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || key == KeyEvent.KEYCODE_MEDIA_STOP || key == KeyEvent.KEYCODE_HEADSETHOOK
 
+/** The HTTP status behind an error, if that is what it was. */
+private fun answered(e: Throwable): Int? =
+    generateSequence(e) { it.cause }.take(8).filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+
+/** The same for one failed load of a film or channel, which the player tries again by itself. */
+fun maybeRefused(e: IOException): Boolean = answered(e)?.let { it != 404 && it != 416 } ?: (e is HttpDataSource.HttpDataSourceException)
+
+/** Tells of every load of the picture that the provider did not give (Playback.player tries it 12 times more). */
+class LoadFailures(private val refused: () -> Unit) : AnalyticsListener {
+    override fun onLoadError(at: AnalyticsListener.EventTime, load: LoadEventInfo, data: MediaLoadData, error: IOException, canceled: Boolean) {
+        if (!canceled && data.trackType != C.TRACK_TYPE_TEXT && maybeRefused(error)) refused()
+    }
+}
+
 /** Whether a provider that gives no second stream could be behind this. Never a film it does not have. */
 fun maybeRefused(e: PlaybackException): Boolean {
-    val answer = generateSequence<Throwable>(e) { it.cause }.take(8).filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
-    if (answer != null) return answer.responseCode != 404 && answer.responseCode != 416
+    answered(e)?.let { return it != 404 && it != 416 }
     return when (e.errorCode) {
         PlaybackException.ERROR_CODE_UNSPECIFIED,
         PlaybackException.ERROR_CODE_TIMEOUT,

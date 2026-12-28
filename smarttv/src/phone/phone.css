@@ -177,6 +177,7 @@ body {
 .phone-player-small [data-testid='vod-over'],
 .phone-player-small [data-testid='vod-next-card'],
 .phone-player-small [data-testid='vod-notice'],
+.phone-player-small [data-testid='watching-elsewhere'],
 .phone-player-small [data-testid='live-note'] {
   visibility: hidden;
 }

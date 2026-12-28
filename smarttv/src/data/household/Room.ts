@@ -13,7 +13,7 @@ import type { Household } from './Household'
 export interface Other {
   id: string
   name: string
-  /** Only the silent picture of its Live TV page: it stops for somebody who watches, without a question. */
+  /** Only the silent picture of its Live TV page or Home: it stops for somebody who watches, without a question. */
   quiet: boolean
 }
 

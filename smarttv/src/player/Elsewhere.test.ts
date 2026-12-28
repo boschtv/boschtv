@@ -74,6 +74,39 @@ describe('one stream, several devices', () => {
     expect(second.e.shown.value?.kind).toBe('ask')
   })
 
+  it('asks after a few refusals in a row, while the player still tries', async () => {
+    const { e, seen } = setup({ others: [TV] })
+    e.playback('buffering')
+    e.loadFailed()
+    e.loadFailed()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(e.shown.value).toBeNull()
+    e.loadFailed()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(e.shown.value?.kind).toBe('ask')
+    expect(seen.stops).toBe(0)
+    e.playback('ready')
+    expect(e.shown.value).toBeNull()
+    // Counted anew after a picture.
+    e.playback('buffering')
+    e.loadFailed()
+    e.loadFailed()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(e.shown.value).toBeNull()
+  })
+
+  it('asks as soon as somebody starts to watch while the player still tries', async () => {
+    const { e, world } = setup()
+    e.playback('buffering')
+    for (let i = 0; i < 4; i++) e.loadFailed()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(e.shown.value).toBeNull()
+    world.others = [TV]
+    e.loadFailed()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(e.shown.value?.kind).toBe('ask')
+  })
+
   it('takes the question back when the provider was only slow', async () => {
     const { e, seen } = setup({ others: [TV] })
     e.playback('buffering')

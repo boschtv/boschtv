@@ -362,6 +362,7 @@ class PlayerActivity : ComponentActivity() {
         keepScreenOnWhilePlaying(player)
         frameRate = FrameRateMatch(this, player)
         shareStream()
+        player.addAnalyticsListener(LoadFailures { elsewhere?.loadFailed() })
         // Lets the TV and a voice assistant ("pause the TV") see and steer what is playing.
         session = androidx.media3.session.MediaSession.Builder(this, player).setId("film").build()
         player.addListener(object : Player.Listener {

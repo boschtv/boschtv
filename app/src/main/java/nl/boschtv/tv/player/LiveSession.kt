@@ -137,6 +137,7 @@ class LiveSession(private val c: AppContainer) {
     /** The player, made the first time live TV is shown. */
     val player: ExoPlayer get() = made ?: Playback.player(c.context, live = true).also { p ->
         made = p
+        p.addAnalyticsListener(LoadFailures { others?.loadFailed() })
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(s: Int) {
                 state.buffering = s == Player.STATE_BUFFERING
