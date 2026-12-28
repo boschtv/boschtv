@@ -38,16 +38,43 @@ function deviceLanguages(): readonly string[] {
   return nav.languages && nav.languages.length ? nav.languages : nav.language ? [nav.language] : []
 }
 
-let current: Lang = resolveLanguage(deviceLanguages())
+/** Each language in its own words: whoever ended up in the wrong one finds theirs. */
+export const LANGUAGE_NAMES: Readonly<Record<Lang, string>> = { en: 'English', nl: 'Nederlands', de: 'Deutsch', fr: 'Français', es: 'Español', tr: 'Türkçe' }
+
+/** Beside the settings and not in them (data/Prefs.ts): it is this device's, and there before the first text. */
+const CHOSEN = 'boschtv-language'
+
+function chosen(): Lang | null {
+  try {
+    const it = localStorage.getItem(CHOSEN)
+    return it !== null && (LANGS as readonly string[]).includes(it) ? (it as Lang) : null
+  } catch (_e) {
+    return null
+  }
+}
+
+const own = (): Lang => chosen() ?? resolveLanguage(deviceLanguages())
+
+let current: Lang = own()
 
 export const Texts = {
-  /** Picks the language: a tag or a list of tags (the TV's own languages when left out). Returns the language chosen. */
+  /** Picks the language: a tag or a list of tags (when left out: the one from Settings, else the TV's own). Returns the language chosen. */
   init(tags?: string | readonly string[]): Lang {
-    const list = tags === undefined ? deviceLanguages() : typeof tags === 'string' ? [tags] : tags
-    current = resolveLanguage(list)
+    current = tags === undefined ? own() : resolveLanguage(typeof tags === 'string' ? [tags] : tags)
     return current
   },
   get language(): Lang { return current },
+  /** The language chosen in Settings; null: the device's own. */
+  get chosen(): Lang | null { return chosen() },
+  /** Keeps the choice; the app starts again to show it (App.ts, setLanguage). What is watched keeps the languages of Prefs.content. */
+  choose(lang: Lang | null): void {
+    try {
+      if (lang === null) localStorage.removeItem(CHOSEN)
+      else localStorage.setItem(CHOSEN, lang)
+    } catch (_e) {
+      // Not kept: it stays as it is.
+    }
+  },
   get(key: StringKey, ...args: unknown[]): string { return format(current, strings[current].s[key], args) },
   plural(key: PluralKey, n: number): string { return pluralText(current, key, n) },
 }

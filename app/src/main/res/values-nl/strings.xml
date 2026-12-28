@@ -126,6 +126,9 @@
     <string name="history_cleared">Kijkgeschiedenis gewist.</string>
     <string name="sure_again">Zeker weten? Druk nog eens</string>
     <string name="log_out">Uitloggen</string>
+    <string name="app_language">Taal van de app</string>
+    <string name="app_language_device">Zelfde als dit apparaat</string>
+    <string name="app_language_hint">Alleen de menu\'s en teksten van de app. Films, series en ondertitels houden je eigen talen.</string>
     <string name="app">App</string>
     <string name="version">Versie</string>
     <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · licenties van gebruikte software staan daar.</string>

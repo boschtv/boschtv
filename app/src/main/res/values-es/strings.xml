@@ -126,6 +126,9 @@
     <string name="history_cleared">Historial borrado.</string>
     <string name="sure_again">¿Seguro? Pulsa otra vez</string>
     <string name="log_out">Cerrar sesión</string>
+    <string name="app_language">Idioma de la app</string>
+    <string name="app_language_device">Igual que este dispositivo</string>
+    <string name="app_language_hint">Solo los menús y textos de la app. Películas, series y subtítulos conservan tus idiomas.</string>
     <string name="app">App</string>
     <string name="version">Versión</string>
     <string name="open_source">Código abierto (MIT) · github.com/boschtv/boschtv · allí están las licencias del software utilizado.</string>

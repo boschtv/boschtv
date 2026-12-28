@@ -79,6 +79,8 @@ import nl.boschtv.tv.ui.rememberContainer
 import nl.boschtv.tv.ui.focusRing
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(nl.boschtv.tv.ui.AppLanguage.wrap(newBase))
+
     private var deepLink by mutableStateOf<android.net.Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

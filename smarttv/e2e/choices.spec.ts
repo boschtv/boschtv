@@ -88,3 +88,22 @@ test('a language is added, moved with the arrows and stays after a reload; a cou
   await expect(page.locator('[data-testid="countries"]')).toContainText('Iran · Sport only')
   expect(errors).toEqual([])
 })
+
+test.describe('a TV in Dutch', () => {
+  test.use({ locale: 'nl-NL' })
+  test('the app in English: only its own texts, what is watched stays Dutch', async ({ page }) => {
+    await page.goto('/#bench/settings')
+    await expect(page.getByText(/^Instellingen$/)).toBeVisible()
+    await page.waitForTimeout(500)
+    await press(page, 'ArrowDown', 5)
+    await expect(page.getByText('Zelfde als dit apparaat', { exact: true })).toBeVisible()
+    await press(page, 'ArrowRight')
+    await goTo(page, /^English$/)
+    await page.screenshot({ path: SHOTS + 'app-language.png' })
+    await press(page, 'Enter')
+    await expect(page.getByText(/^Settings$/)).toBeVisible()
+    await page.waitForTimeout(500)
+    await press(page, 'ArrowDown', 2)
+    expect((await pills(page, 'languages')).join('|')).toMatch(/1 Dutch/)
+  })
+})

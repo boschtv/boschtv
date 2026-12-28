@@ -60,6 +60,8 @@ import { dayTime } from './player/TimelineClock'
 import { platform } from './platform'
 import type { Device, SelfUpdate } from './platform/Platform'
 import { Updater } from './system/Updater'
+import type { Lang } from './gen/strings'
+import { Texts } from './ui/Texts'
 
 /** What a test (or main.tsx) hands in instead of the real thing. Everything left out is made here. */
 export interface ContainerOptions {
@@ -248,6 +250,14 @@ export class AppContainer {
     const id = await this.prefs.addSubscription(src)
     this.adding.value = false
     if (id !== this.subscription) await this.switchTo(id)
+  }
+
+  /** The app's own texts in [lang] (null: the device's language). It starts again, as rows made before carry the old texts. */
+  async setLanguage(lang: Lang | null): Promise<void> {
+    if (lang === Texts.chosen) return
+    Texts.choose(lang)
+    for (const it of this.prefs.subscriptions.value) await orNull(() => this.homeCache.forget(it.id))
+    await this.restart()
   }
 
   private async restart(): Promise<void> {
