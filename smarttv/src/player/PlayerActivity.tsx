@@ -339,6 +339,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     episode: (): EpisodeEntity | null => this.episode,
     /** The file behind each of [ui]'s allVersions, in the same order; no address where it is not known yet. */
     files: (): Array<{ address: string | null; file: FileInfo | null }> => this.versionFiles(),
+    engine: (): Engine => this.player,
     /** The next episode now, as the remote's next button. */
     next: (): void => this.playNext(),
   }
@@ -438,7 +439,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
 
   override onCreate(): void {
     countAsWatching(this)
-    const player = Playback.player(false)
+    const player = Playback.player(false, true)
     this.player = player
     this.shareStream()
     keepScreenOnWhilePlaying(this, player)
@@ -2274,6 +2275,11 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     }
     ui.visible.value = true
     return super.dispatchKeyEvent(event)
+  }
+
+  /** The film goes on without the app: iOS may end the app meanwhile. */
+  override onUserLeaveHint(): void {
+    this.save()
   }
 
   private releasePlayer(): void {

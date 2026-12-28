@@ -39,7 +39,7 @@ The material icons in the app come from Google's Material Symbols (Apache Licens
 
 ## In the iPhone app
 
-- [VLCKit](https://code.videolan.org/videolan/VLCKit) (MobileVLCKit 3.7.3) by VideoLAN, under the
+- [VLCKit](https://code.videolan.org/videolan/VLCKit) (4.0.0 beta 1) by VideoLAN, under the
   [LGPL 2.1](licenses/VLCKit-LGPL-2.1.txt). It is VideoLAN's own unchanged build, linked as a framework of its own and
   fetched by `smarttv/platforms/phone/player/fetch-vlckit.mjs`; its source is at the link.
 - [Capacitor](https://capacitorjs.com) by Ionic, under the MIT license.
