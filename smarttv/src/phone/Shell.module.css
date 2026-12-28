@@ -11,7 +11,11 @@
 }
 
 .tab[hidden] {
-  display: none;
+  display: block;
+  /* Kept as it was laid out, only not drawn: coming back to it costs nothing. */
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
 }
 
 /* Another tab comes in from its side of the bar. */

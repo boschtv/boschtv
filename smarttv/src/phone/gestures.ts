@@ -32,6 +32,30 @@ export const SKIPPED = 'phone-skipped'
 /** Two fingers moved apart (true) or together (false) on the player that fills the screen. */
 export const PINCHED = 'phone-pinched'
 
+/** What the areas that can be dragged tell ([dragArea]), while the gestures are on. */
+let dragging: { move: (e: TouchEvent) => void; end: (e: TouchEvent) => void } | null = null
+/** One area may lie in another: an event counts once. */
+let counted: TouchEvent | null = null
+const areaMoved = (e: TouchEvent) => {
+  if (e !== counted) dragging?.move((counted = e))
+}
+const areaLeft = (e: TouchEvent) => {
+  if (e !== counted) dragging?.end((counted = e))
+}
+
+/**
+ * [el] can be dragged (a sheet, the player, a page to go back from); returns what ends that. Only on these does the
+ * phone ask the page before it scrolls: everywhere else a scroll starts at once, however busy the page is.
+ */
+export function dragArea(el: HTMLElement): () => void {
+  el.addEventListener('touchmove', areaMoved, { passive: false })
+  el.addEventListener('touchend', areaLeft, { passive: false })
+  return () => {
+    el.removeEventListener('touchmove', areaMoved)
+    el.removeEventListener('touchend', areaLeft)
+  }
+}
+
 /** Starts listening; returns what stops it. */
 export function phoneGestures(): () => void {
   let drags: Drag[] = []
@@ -156,13 +180,11 @@ export function phoneGestures(): () => void {
   }
   const cancel = () => stop(false)
   document.addEventListener('touchstart', start, { passive: true })
-  document.addEventListener('touchmove', move, { passive: false })
-  document.addEventListener('touchend', end, { passive: false })
+  dragging = { move, end }
   document.addEventListener('touchcancel', cancel)
   return () => {
     document.removeEventListener('touchstart', start)
-    document.removeEventListener('touchmove', move)
-    document.removeEventListener('touchend', end)
+    dragging = null
     document.removeEventListener('touchcancel', cancel)
   }
 }

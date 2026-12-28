@@ -1,13 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Children, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { soonWord, today } from '../data/EpisodeDates'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
-import { useFlow, useLatest } from '../kit/hooks'
+import { useFlow, useFlowEntry, useLatest } from '../kit/hooks'
 import { useContainer } from '../ui/Components'
 import { Avatar } from '../ui/Profiles'
 import { DrawableIcon, SymIcon } from '../ui/Sym'
 import { t } from '../ui/Texts'
+import { haptic } from '../platform/phone'
+import { dragArea } from './gestures'
 import { useNav } from './nav'
 import css from './parts.module.css'
 
@@ -96,12 +98,13 @@ export function Progress(p: { value: number; className?: string }): JSX.Element 
 
 /** The poster a title has, or the one found for it since its row was built (Prefetch.needPosters). */
 function usePoster(card: Card): string | null {
-  const found = useFlow(useContainer().prefetch.posters)
-  return firstPicture(card.poster, found.get(card.key))
+  // Only its own: a poster found for another title draws nothing here again.
+  const found = useFlowEntry(useContainer().prefetch.posters, card.key)
+  return firstPicture(card.poster, found)
 }
 
 /** A film's or series' poster; a tap opens its page. [width]: a CSS length, the row's poster width by default. */
-export function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
+export const Poster = memo(function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
   const nav = useNav()
   const poster = usePoster(p.card)
   return (
@@ -116,7 +119,7 @@ export function Poster(p: { card: Card; width?: string; onTap?: () => void }): J
       {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} className={css.posterProgress} /> : null}
     </button>
   )
-}
+})
 
 /** A wide tile (Continue watching): the episode's still or the title's backdrop, how far it got, and what it is. */
 export function WideTile(p: { card: Card; onTap: () => void }): JSX.Element {
@@ -145,6 +148,9 @@ export function RankedPoster(p: { card: Card; rank: number }): JSX.Element {
   )
 }
 
+/** So many tiles fill a row on any phone, also sideways; the rest are made once a finger is on it. */
+const FIRST_TILES = 12
+
 /**
  * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger. Tiles
  * without a poster are looked up right away (Prefetch.needPosters), as on the TV.
@@ -157,8 +163,11 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
     const missing = cards.filter((x) => x.poster == null).map((x) => x.key)
     if (missing.length > 0) c.prefetch.needPosters(missing)
   }, [c, cards])
+  const [touched, setTouched] = useState(false)
+  const all = () => setTouched(true)
+  const tiles = Children.toArray(p.children)
   return (
-    <section className={css.row}>
+    <section className={css.row + (cards ? ' ' + css.rowFar : '')}>
       <header className={css.rowHead}>
         <h2 className={css.rowTitle}>{p.title}</h2>
         {p.onMore ? (
@@ -168,7 +177,7 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
           </button>
         ) : null}
       </header>
-      <div className={css.rowTrack}>{p.children}</div>
+      <div className={css.rowTrack} onPointerDown={all} onTouchStart={all} onScroll={all}>{touched ? tiles : tiles.slice(0, FIRST_TILES)}</div>
     </section>
   )
 }
@@ -311,7 +320,14 @@ export function Button(p: { label: string; icon?: SymName; kind?: 'main' | 'plai
 /** A round button with only an icon and a short word under it (My List, Like, Trailer). */
 export function IconButton(p: { icon: SymName; label: string; on?: boolean; onTap: () => void }): JSX.Element {
   return (
-    <button className={css.iconButton} onClick={p.onTap} aria-pressed={p.on}>
+    <button
+      className={css.iconButton}
+      onClick={() => {
+        if (p.on !== undefined) haptic('tick')
+        p.onTap()
+      }}
+      aria-pressed={p.on}
+    >
       <Icon sym={p.icon} size={26} filled={p.on} />
       <span className={css.iconLabel}>{p.label}</span>
     </button>
@@ -382,6 +398,7 @@ export function Sheet(p: { title: string; subtitle?: string | null; onClose: () 
 export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
   const el = useRef<HTMLDivElement>(null)
   useSlideOut(el)
+  useEffect(() => (el.current ? dragArea(el.current) : undefined), [])
   return (
     <div ref={el} className={css.sheetBackdrop} onClick={p.onClose}>
       <div className={css.sheet} data-sheet role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
@@ -505,6 +522,7 @@ export function useHold(onHold: () => void): {
       st.current.timer = setTimeout(() => {
         st.current.timer = null
         st.current.held = true
+        haptic('press')
         latest.current()
       }, 500)
     },

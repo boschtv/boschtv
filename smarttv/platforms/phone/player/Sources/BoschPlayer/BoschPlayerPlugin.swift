@@ -11,6 +11,7 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "call", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fullScreen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "downloads", returnType: CAPPluginReturnPromise),
@@ -28,6 +29,19 @@ public class BoschPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             self.players = [:]
             self.waiting = [:]
             UIApplication.shared.isIdleTimerDisabled = false
+            call.resolve()
+        }
+    }
+
+    /// A tick the hand feels, for a tap that does something.
+    @objc func haptic(_ call: CAPPluginCall) {
+        let kind = call.getString("kind")
+        DispatchQueue.main.async {
+            switch kind {
+            case "select": UISelectionFeedbackGenerator().selectionChanged()
+            case "press": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
             call.resolve()
         }
     }

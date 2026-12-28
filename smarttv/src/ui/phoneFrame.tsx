@@ -9,7 +9,7 @@ export async function phoneFrame(c: AppContainer, page: ReactNode): Promise<Reac
   if (__PLATFORM__ !== 'phone') return null
   const { NavContext } = await import('../phone/nav')
   const log = (line: string) => (window.__alerts ?? (window.__alerts = { log: [] })).log.push(line)
-  const nav: PhoneNav = { tab: 'live', setTab() {}, open: (to) => log('open ' + to.kind), back: () => log('back'), closeAll() {}, openTitle: (key) => log('title ' + key), overlay: () => () => {} }
+  const nav: PhoneNav = { setTab() {}, open: (to) => log('open ' + to.kind), back: () => log('back'), closeAll() {}, openTitle: (key) => log('title ' + key), overlay: () => () => {} }
   return createPortal(
     <LocalContainer.Provider value={c}>
       <NavContext.Provider value={nav}>

@@ -29,6 +29,12 @@
   overflow: hidden;
   background: var(--ink-surface);
   scroll-snap-align: start;
+  transition: transform 180ms;
+}
+
+/* It gives way under the finger. */
+.poster:active {
+  transform: scale(0.96);
 }
 
 .posterImage {
@@ -143,6 +149,12 @@
 /* A row: title, See all, and the tiles moved sideways with a finger. */
 .row {
   margin-top: 22px;
+}
+
+/* A row of posters is not laid out until it comes near the screen (Live TV's rows see to that themselves). */
+.rowFar {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
 }
 
 .rowHead {

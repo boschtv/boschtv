@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { TitleQuery, type Card } from '../data/Catalog'
 import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
 import { CALENDAR_ROW, RowStyle, SERIES_ROW, type HomeRow } from '../data/Recommender'
@@ -8,6 +8,7 @@ import { Playback } from '../player/Playback'
 import { useContainer } from '../ui/Components'
 import { BrowseArgs, serviceLogoOf } from '../ui/Home'
 import { genreLine, t } from '../ui/Texts'
+import { haptic } from '../platform/phone'
 import { useNav } from './nav'
 import { Hero, HeroButton, HeroSlide, type HeroPicture } from './Hero'
 import { ClearChip, Empty, firstPicture, Icon, Loading, PageBar, Poster, RankedPoster, Row, Scroller, TabTop, TopTab, WideTile } from './parts'
@@ -75,7 +76,7 @@ function KindWords(p: { kind: number | null; setKind: (kind: number | null) => v
 }
 
 /** The titles at the top and the rows under them; while they load, the loading sign. */
-function HomeFeed(p: { rows: readonly HomeRow[] | null }): JSX.Element {
+const HomeFeed = memo(function HomeFeed(p: { rows: readonly HomeRow[] | null }): JSX.Element {
   const { rows } = p
   const picks = useMemo(() => heroCards(rows ?? []), [rows])
   if (rows == null) return <Loading />
@@ -95,7 +96,7 @@ function HomeFeed(p: { rows: readonly HomeRow[] | null }): JSX.Element {
       ))}
     </>
   )
-}
+})
 
 /**
  * The rows for [kind] (null: films and series) and [service] (null: all of them), as the TV app's HomeScreen
@@ -226,6 +227,7 @@ function HomeSlide(p: { card: Card }): JSX.Element {
         icon={<Icon sym={inList ? 'Check' : 'Add'} size={20} />}
         label={t('tab_my_list')}
         onTap={() => scope.launch(async () => {
+          haptic('tick')
           await c.library.toggleList(key)
         })}
       />
@@ -253,7 +255,7 @@ export function ServiceIcon(p: { service: Service; small?: boolean }): JSX.Eleme
   )
 }
 
-export function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
+export const HomeRowView = memo(function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
   const c = useContainer()
   const nav = useNav()
   const row = p.row
@@ -296,4 +298,4 @@ export function HomeRowView(p: { row: HomeRow }): JSX.Element | null {
       {row.style === RowStyle.TOP ? row.cards.map((card, i) => <RankedPoster key={card.key} card={card} rank={i + 1} />) : row.cards.map((card) => <Poster key={card.key} card={card} />)}
     </Row>
   )
-}
+})

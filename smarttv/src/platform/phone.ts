@@ -28,6 +28,11 @@ const native = (): Shell | null => {
   return it?.isPluginAvailable?.(PLUGIN) === true ? it : null
 }
 
+/** A tick you feel: a tab chosen ('select'), something switched on or off ('tick'), a menu that opens under a finger ('press'). */
+export function haptic(kind: 'select' | 'tick' | 'press'): void {
+  void native()?.nativePromise(PLUGIN, 'haptic', { kind }).catch(() => {})
+}
+
 /** An address through the shell's own connections: a page may not read a provider's plain-HTTP answers. */
 const NET = '/__net?url='
 /** Those are there when the page is the app's own copy; one from a computer (developing) has that one's proxy. */

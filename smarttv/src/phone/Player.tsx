@@ -11,7 +11,7 @@ import { platform } from '../platform'
 import { FILM_MOVES } from '../player/engine/NativeEngine'
 import { useContainer } from '../ui/Components'
 import { t, type StringKey } from '../ui/Texts'
-import { PINCHED, SKIPPED } from './gestures'
+import { dragArea, PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
 import { Icon, PhoneIcon, SheetLine, SheetSection, SheetView } from './parts'
 import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
@@ -96,6 +96,7 @@ export function PlayerLayer(): JSX.Element {
   // phone turns the screen itself, with a movement of its own.
   const player = useRef<HTMLDivElement | null>(null)
   const turn = useRef<HTMLDivElement | null>(null)
+  useEffect(() => (player.current ? dragArea(player.current) : undefined), [])
   const was = useRef<{ place: FilmPlace; big: boolean; sideways: boolean } | null>(null)
   const moved = useRef(false)
   if (!open) moved.current = false

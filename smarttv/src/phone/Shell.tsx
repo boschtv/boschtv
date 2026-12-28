@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { activities } from '../kit/activity'
 import { pressForPointer } from '../kit/focus/react'
 import { useFlow, useLatest } from '../kit/hooks'
 import { Key } from '../kit/keys'
 import { downloads } from '../platform/downloads'
+import { haptic } from '../platform/phone'
 import { useContainer } from '../ui/Components'
 import { t } from '../ui/Texts'
 import { SeriesList } from '../data/SeriesList'
@@ -18,6 +19,7 @@ import { ChannelsPage, GuidePage } from './LivePanels'
 import { ClubsPage } from './Clubs'
 import { LiveTab, SportsPage } from './Live'
 import { MyListTab } from './MyList'
+import { dragArea } from './gestures'
 import { NavContext, type Page, type PhoneNav, type Tab } from './nav'
 import { Icon, PhoneIcon } from './parts'
 import { ProfilesPage } from './Profiles'
@@ -66,7 +68,6 @@ export function Shell(): JSX.Element {
       setPages((list) => list.concat([page]))
     }
     return {
-      tab,
       setTab(next) {
         closeAll()
         if (next === latest.current.tab) setTop((n) => n + 1)
@@ -96,16 +97,21 @@ export function Shell(): JSX.Element {
         }
       },
     }
-  }, [tab, latest, history])
+  }, [latest, history])
 
   const c = useContainer()
   const subscriptions = useFlow(c.prefs.subscriptions)
   useEffect(() => downloads.use(c.subscription, subscriptions.map((it) => it.id)), [c, subscriptions])
   const offline = useOffline() && downloads.available
+  // Only while there is something to go back from: the tabs scroll without waiting for the gestures.
+  const root = useRef<HTMLDivElement | null>(null)
+  const playing = useFlow(activities.stack).length > 0
+  const canGoBack = pages.length > 0 || playing
+  useEffect(() => (canGoBack && root.current ? dragArea(root.current) : undefined), [canGoBack])
 
   return (
     <NavContext.Provider value={nav}>
-      <div className={css.shell}>
+      <div ref={root} className={css.shell}>
         {offline ? (
           <div className={css.page + ' ' + css.offline} data-page="offline">
             <OfflineScreen />
@@ -118,7 +124,10 @@ export function Shell(): JSX.Element {
             </div>
           ) : null,
         )}
-        <TabBar tab={tab} onTab={(id) => nav.setTab(id)} />
+        <TabBar tab={tab} onTab={(id) => {
+          haptic('select')
+          nav.setTab(id)
+        }} />
         {pages.map((page, i) => (
           <div key={keyOf(page)} className={css.page} style={{ zIndex: 10 + i }} data-page={page.kind}>
             <PageView page={page} />
@@ -147,7 +156,7 @@ function keyOf(page: Page): number {
 const TABS: readonly Tab[] = ['home', 'search', 'live', 'mylist']
 
 /** [toTop]: grows when the tab that is shown is tapped again: back to its top. */
-function TabView(p: { id: Tab; toTop: number }): JSX.Element {
+const TabView = memo(function TabView(p: { id: Tab; toTop: number }): JSX.Element {
   switch (p.id) {
     case 'home':
       return <HomeTab toTop={p.toTop} />
@@ -158,9 +167,9 @@ function TabView(p: { id: Tab; toTop: number }): JSX.Element {
     case 'mylist':
       return <MyListTab toTop={p.toTop} />
   }
-}
+})
 
-function PageView(p: { page: Page }): JSX.Element {
+const PageView = memo(function PageView(p: { page: Page }): JSX.Element {
   const page = p.page
   switch (page.kind) {
     case 'detail':
@@ -190,7 +199,7 @@ function PageView(p: { page: Page }): JSX.Element {
     case 'settings':
       return page.part ? <SettingsPart part={page.part} /> : <SettingsPage />
   }
-}
+})
 
 function TabBar(p: { tab: Tab; onTab: (tab: Tab) => void }): JSX.Element {
   const item = (id: Tab, label: string, icon: JSX.Element) => (
