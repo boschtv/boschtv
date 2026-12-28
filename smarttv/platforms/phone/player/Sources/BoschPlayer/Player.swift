@@ -254,7 +254,7 @@ private enum SubtitleStyle {
             "--freetype-shadow-angle=-53", "--freetype-shadow-distance=0.1",
             // As far from the bottom as the app's own: in pixels of the screen, however sharp the film is. Small at
             // the top that is a larger part of the picture, clear of where it runs into the page.
-            "--sub-margin=\(Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height) * 0.093))"
+            "--sub-margin=\(Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height) * 0.072))"
         ]
     }()
 }
