@@ -122,6 +122,12 @@ class HouseholdApi(private val line: Line, url: String, private val appKey: Stri
         )
     }
 
+    /** A way into the household's room, for once; null when there is no other device. */
+    suspend fun live(m: Member): String? = call(m, "live")["ticket"] as? String
+
+    /** Where the room of [ticket] is. */
+    fun liveAddress(ticket: String) = "${base.replaceFirst("http", "ws")}/v1/live/$ticket"
+
     suspend fun rename(m: Member, name: String) { call(m, "rename", "name" to name) }
     suspend fun removeDevice(m: Member, id: String) { call(m, "removeDevice", "id" to id) }
     suspend fun link(m: Member, login: String, label: String) { call(m, "link", "login" to login, "label" to label) }

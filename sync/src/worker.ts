@@ -11,6 +11,8 @@ import { Refusal, type Env, type RateLimiter } from './env'
 import { same, sha256, type Body } from './input'
 import { pull, push } from './items'
 
+export { Room } from './room'
+
 const MAX_BODY = 1_000_000
 
 /** Calls of a TV that is in no household yet. */
@@ -23,8 +25,8 @@ const members: Record<string, (env: Env, me: d.Device, body: Body, now: number) 
   push,
   joins: d.joins, approve: d.approve, refuse: d.refuse, setRecovery: d.setRecovery,
   household: d.household, rename: (_, me, body) => d.rename(me, body), removeDevice: d.removeDevice,
-  link: d.link, unlink: d.unlink,
-  erase: async (env, me) => { await d.erase(env, me.shard, me.db, me.household); return {} },
+  link: d.link, unlink: d.unlink, live: d.live,
+  erase: async (env, me) => { await d.erase(env, me.shard, me.db, me.household); await d.putOut(env, me); return {} },
 }
 
 async function allow(limiter: RateLimiter | undefined, key: string) {
@@ -58,6 +60,15 @@ async function read(request: Request): Promise<Body> {
   return body as Body
 }
 
+/** `GET /v1/live/<ticket>`: a socket to the other devices of the household. The ticket names the room and opens it once. */
+async function enter(request: Request, env: Env, room: string): Promise<Response> {
+  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Refusal(426, 'sockets_only')
+  await allow(env.STRANGERS, request.headers.get('CF-Connecting-IP') ?? '')
+  const r = await env.ROOMS.getByName(room).fetch(request)
+  if (r.status !== 101) throw new Refusal(403, 'ticket_unknown')
+  return r
+}
+
 async function answer(request: Request, env: Env, now: number): Promise<object> {
   const name = /^\/v1\/([a-zA-Z]+)$/.exec(new URL(request.url).pathname)?.[1] ?? ''
   const open = Object.hasOwn(strangers, name) ? strangers[name] : undefined
@@ -81,6 +92,8 @@ export default {
     const now = Date.now()
     let status = 200, result: object
     try {
+      const room = /^\/v1\/live\/(\d{1,2}\.\d{1,12})\.[A-Za-z0-9_-]{22}$/.exec(new URL(request.url).pathname)?.[1]
+      if (room) return await enter(request, env, room)
       result = await answer(request, env, now)
     } catch (e) {
       // Not a word about what went wrong inside: the TV keeps its changes and tries again later.

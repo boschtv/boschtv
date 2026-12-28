@@ -2,13 +2,20 @@ package nl.boschtv.tv.household
 
 import nl.boschtv.tv.data.household.json
 import nl.boschtv.tv.data.household.parseJson
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /** The sync server (sync/src) as far as a device notices, in memory: the same calls, answers and refusals. */
 class FakeServer(private val appKey: String) {
     private class No(val status: Int, val code: String) : Exception(code)
-    private class Item(val rev: Long, val data: String)
-    private class Device(val id: String, val secret: String, var name: String?)
+    internal class Item(val rev: Long, val data: String)
+    internal class Device(val id: String, val secret: String, var name: String?)
     private class Join(val id: String, val secret: String, val home: Home?, val name: String, val publicKey: String, val code: String) {
         var state = "waiting"
         var device: String? = null
@@ -16,12 +23,63 @@ class FakeServer(private val appKey: String) {
         var wrapped: String? = null
     }
 
-    private class Home {
+    class Home internal constructor() {
         var rev = 0L
-        val items = LinkedHashMap<String, Item>()
-        val devices = LinkedHashMap<String, Device>()
+        internal val items = LinkedHashMap<String, Item>()
+        internal val devices = LinkedHashMap<String, Device>()
         val logins = LinkedHashMap<String, String?>()
         var recovery: Pair<String, String>? = null
+        val sockets = ArrayList<Socket>()
+    }
+
+    /** One end of the household's room (sync/src/room.ts). What it hears comes from another thread, as in the app. */
+    inner class Socket(private val home: Home, private val id: String, private val listener: WebSocketListener) : WebSocket {
+        private var play: String? = null
+
+        /** For tests: this device no longer hears anything, or nothing it says arrives. */
+        @Volatile var deaf = false
+        @Volatile var mute = false
+
+        internal fun enter() = synchronized(this@FakeServer) {
+            home.sockets.filter { it.id == id }.forEach { it.end() }
+            home.sockets += this
+            wire.execute { listener.onOpen(this, Response.Builder().request(request()).protocol(Protocol.HTTP_1_1).code(101).message("").build()) }
+            here()
+        }
+
+        private fun hear(m: Map<String, Any?>) = wire.execute { if (!deaf) listener.onMessage(this, json(m)) }
+        private fun here() = hear(mapOf("here" to home.sockets.filter { it !== this && it.play != null }.map { mapOf("id" to it.id, "play" to it.play) }))
+        private fun toOthers() = home.sockets.forEach { if (it !== this) it.hear(mapOf("from" to id, "play" to play)) }
+
+        override fun send(text: String): Boolean = synchronized(this@FakeServer) {
+            if (mute || this !in home.sockets) return false
+            if (text == "ping") { wire.execute { if (!deaf) listener.onMessage(this, "pong") }; return true }
+            val m = parseJson(text) as Map<*, *>
+            if ("play" in m) { play = m["play"] as String?; toOthers() }
+            if (m["who"] == true) here()
+            (m["to"] as String?)?.let { to -> home.sockets.filter { it.id == to }.forEach { it.hear(mapOf("from" to id, "data" to m["data"])) } }
+            true
+        }
+
+        fun end() = synchronized(this@FakeServer) {
+            if (!home.sockets.remove(this)) return@synchronized
+            if (play != null) { play = null; toOthers() }
+            wire.execute { listener.onClosed(this, 4000, "") }
+        }
+
+        override fun send(bytes: ByteString) = false
+        override fun close(code: Int, reason: String?): Boolean { end(); return true }
+        override fun cancel() { end() }
+        override fun queueSize() = 0L
+        override fun request() = Request.Builder().url("https://sync.test/").build()
+    }
+
+    private val tickets = HashMap<String, Pair<Home, String>>()
+    private val wire = Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }
+
+    @Synchronized fun connect(address: String, listener: WebSocketListener): Socket {
+        val (home, id) = tickets.remove(address.substringAfterLast('/'))!!
+        return Socket(home, id, listener).also { it.enter() }
     }
 
     private val homes = ArrayList<Home>()
@@ -115,6 +173,7 @@ class FakeServer(private val appKey: String) {
             "removeDevice" -> { home.devices -= b.s("id"); if (home.devices.isEmpty()) homes -= home }
             "rename" -> me.name = b.s("name")
             "link" -> byLogin(b.s("login")).let { if (it != null && it !== home) throw No(409, "login_taken"); home.logins[b.s("login")] = b["label"] as? String }
+            "live" -> return mapOf("ticket" to if (home.devices.size < 2) null else UUID.randomUUID().toString().also { tickets[it] = home to me.id })
             "unlink" -> home.logins -= b.s("login")
             "erase" -> homes -= home
             else -> throw No(404, "unknown_call")

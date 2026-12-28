@@ -1,5 +1,7 @@
 package nl.boschtv.tv.player
 
+import androidx.compose.ui.draw.alpha
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.boschtv.tv.ui.floatingPanel
 import nl.boschtv.tv.ui.Sym
 import nl.boschtv.tv.ui.vector
@@ -79,6 +81,7 @@ import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.TitleEntity
+import nl.boschtv.tv.data.household.Given
 import nl.boschtv.tv.data.resumeMs
 import nl.boschtv.tv.ui.BoschTheme
 import nl.boschtv.tv.ui.Ink
@@ -153,6 +156,8 @@ class VodUi {
     var episodes by mutableStateOf(false)
     /** Several episodes went by without anyone touching the remote: ask before starting another. */
     var stillWatching by mutableStateOf(false)
+    /** The stream is on another device, or wanted there. [stillWatching] is on as well: a question, and nothing else on screen. */
+    var elsewhere by mutableStateOf<ElsewhereWindow?>(null)
     /** Subtitles downloaded from OpenSubtitles for this file (the file had none in the viewer's language). */
     var online by mutableStateOf<OnlineSubs?>(null)
     /** The downloaded subtitles are the ones on screen (not a track of the file, not off). */
@@ -274,6 +279,12 @@ class PlayerActivity : ComponentActivity() {
     /** Whether it was playing when the screen was left (Home, the TV's screensaver): only then does it play on return. */
     private var wasPlaying = true
     private var onScreen = false
+    /** Other devices with the same subscription (one stream). */
+    private var elsewhere: Elsewhere? = null
+    /** This film or episode has been on screen here: its place here counts, not the one on another device. */
+    private var playedHere = false
+    /** The stream was given up for another device and the place kept: from there on that device knows better. */
+    private var handed = false
     private var scrubJob: kotlinx.coroutines.Job? = null
     private var scrubStreak = 0
     private var frameWatch: kotlinx.coroutines.Job? = null
@@ -350,12 +361,16 @@ class PlayerActivity : ComponentActivity() {
         player = Playback.player(this, live = false, sound = sound, sizes = sizes)
         keepScreenOnWhilePlaying(player)
         frameRate = FrameRateMatch(this, player)
+        shareStream()
+        player.addAnalyticsListener(LoadFailures { elsewhere?.loadFailed() })
         // Lets the TV and a voice assistant ("pause the TV") see and steer what is playing.
         session = androidx.media3.session.MediaSession.Builder(this, player).setId("film").build()
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { ui.playing = isPlaying }
             override fun onPlaybackStateChanged(state: Int) {
                 ui.buffering = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_READY) { playedHere = true; handed = false }
+                elsewhere?.playback(state)
                 if (state == Player.STATE_BUFFERING && settled && player.playWhenReady) stalled()
                 if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) settled = false
                 if (state == Player.STATE_READY) {
@@ -394,37 +409,15 @@ class PlayerActivity : ComponentActivity() {
             override fun onCues(group: androidx.media3.common.text.CueGroup) = hear(group.cues)
             override fun onRenderedFirstFrame() { awaitingFrame = false; ui.curtain = false }
             override fun onPlayerError(error: PlaybackException) {
-                // Network hiccups are common on IPTV lines: retry from where we were a few times before giving up.
                 if (!onScreen || released) return
-                // A lighter copy that will not play at all (a kind of video this TV cannot show): back to
-                // the one before, and never offer it again for this episode.
-                val back = previous
-                val ep = episode
-                if (filmSharp() && unproven) { toRegularFilm(null); return }
-                if (unproven && back != null && ep != null) {
-                    unproven = false; previous = null
-                    // This TV cannot show it: not for the next episodes either.
-                    copy?.let { triedCopies += it.id; if (it.listing == chosen) { chosen = null; if (autoSharp) title?.let { t -> Playback.Quality.choose(this@PlayerActivity, t.key, Playback.Quality.REGULAR) } } }
-                    showVersions()
-                    Playback.lighter.remove(seasonKey(ep))
-                    copy = back.takeIf { it.id != ep.id }
-                    ui.notice = null
-                    val at = player.currentPosition
-                    lifecycleScope.launch { start(c.prefs.source().episode(back.id, back.container), at) }
-                    return
-                }
-                if (retries++ < 3) {
-                    val at = player.currentPosition
-                    lifecycleScope.launch {
-                        delay(1200L * retries)
-                        if (onScreen && !released) { player.prepare(); player.seekTo(at); player.play() }
-                    }
-                } else if (move?.back == false) tryVersion()
-                else ui.error = Texts.get(R.string.play_failed)
+                val others = elsewhere
+                if (others == null || !maybeRefused(error)) return failed()
+                val gen = fileGen
+                lifecycleScope.launch { if (!others.refusal() && gen == fileGen && onScreen && !released) failed() }
             }
         })
         setContent { BoschTheme { VodScreen(player, ui, ::toggle, ::restart, ::nextPressed, { scrub(it > 0, 0) }, { frameRate.view = it },
-            VodActions(::keepWatching, ::setSpeed)) { finish() } } }
+            VodActions(::keepWatching, ::setSpeed) { lifecycleScope.launch { elsewhere?.here() } }) { finish() } } }
         lifecycleScope.launch { load() }
         lifecycleScope.launch { sleepCheck = c.prefs.sleepCheck.first() }
         lifecycleScope.launch {
@@ -466,6 +459,36 @@ class PlayerActivity : ComponentActivity() {
                 if (++tick % 20 == 0 && ui.playing) save()
             }
         }
+    }
+
+    /** The file does not play, and not because another device has the stream. */
+    private fun failed() {
+        // Network hiccups are common on IPTV lines: retry from where we were a few times before giving up.
+        // A lighter copy that will not play at all (a kind of video this TV cannot show): back to
+        // the one before, and never offer it again for this episode.
+        val back = previous
+        val ep = episode
+        if (filmSharp() && unproven) { toRegularFilm(null); return }
+        if (unproven && back != null && ep != null) {
+            unproven = false; previous = null
+            // This TV cannot show it: not for the next episodes either.
+            copy?.let { triedCopies += it.id; if (it.listing == chosen) { chosen = null; if (autoSharp) title?.let { t -> Playback.Quality.choose(this@PlayerActivity, t.key, Playback.Quality.REGULAR) } } }
+            showVersions()
+            Playback.lighter.remove(seasonKey(ep))
+            copy = back.takeIf { it.id != ep.id }
+            ui.notice = null
+            val at = player.currentPosition
+            lifecycleScope.launch { start(c.prefs.source().episode(back.id, back.container), at) }
+            return
+        }
+        if (retries++ < 3) {
+            val at = player.currentPosition
+            lifecycleScope.launch {
+                delay(1200L * retries)
+                if (onScreen && !released && ui.elsewhere == null) { player.prepare(); player.seekTo(at); player.play() }
+            }
+        } else if (move?.back == false) tryVersion()
+        else ui.error = Texts.get(R.string.play_failed)
     }
 
     private suspend fun load() {
@@ -850,6 +873,8 @@ class PlayerActivity : ComponentActivity() {
      * carry on there, at the same spot.
      */
     private fun stalled() {
+        elsewhere?.stalled()
+        if (ui.elsewhere != null) return
         // A film started on its sharper file by the player itself: the regular one, at the same moment.
         if (episode == null && filmSharp()) {
             val now = android.os.SystemClock.elapsedRealtime()
@@ -1239,17 +1264,91 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun start(url: String, positionMs: Long) {
-        retries = 0; ui.error = null; settled = false
+        retries = 0; ui.error = null; settled = false; playedHere = false; handed = false
         gapChecked = false; fileGen++; dropOnline(); ui.onlineResults = null
         inPlayer = episode; inFile = title?.let(::playingListing)
         // Films play in their original sound (Playback), a dubbed version in its own language; the sound chosen in the panel first.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages(*((wantAudio ?: keptSound())?.let { codes(it) } ?: emptyArray()), *codes(nl.boschtv.tv.data.dubbedIn(playingSound()) ?: "en")).build()
         player.setMediaItem(Playback.item(url, ui.title, ui.subtitle), positionMs.coerceAtLeast(0))
-        player.prepare()
+        // The stream went to another device while this file was being looked up: it waits behind the question.
+        val here = ui.elsewhere == null
+        if (here) player.prepare()
         ui.position = positionMs.coerceAtLeast(0); ui.duration = 0; ui.switching = false
         player.playWhenReady = true
+        if (here) show()
+    }
+
+    /* ---------- one stream, several devices ---------- */
+
+    private fun shareStream() {
+        elsewhere = Elsewhere(c.room, lifecycleScope, object : ElsewherePlayer {
+            override fun quiet() = false
+
+            override fun stop(): Given? {
+                val at = place()
+                if (at != null) ui.position = at.at ?: 0
+                if (playedHere) save()
+                handed = true
+                scrubJob?.cancel(); longStall?.cancel()
+                ui.scrubTo = null; ui.notice = null; ui.error = null
+                ui.visible = false; ui.tracksOpen = false; ui.speedOpen = false
+                player.stop()
+                return at
+            }
+
+            override fun go(given: Given?, back: Boolean) { lifecycleScope.launch { goOn(given, back) } }
+
+            override fun shown(window: ElsewhereWindow?) {
+                ui.elsewhere = window
+                ui.stillWatching = window != null
+                if (window != null) stillJob?.cancel()
+            }
+        })
+    }
+
+    /** What is on, for the device that takes over. */
+    private fun place(): Given? {
+        val what = contentId() ?: return null
+        val now = if (playedHere) player.currentPosition else 0
+        // The next episode is on its way, and the player still holds the one before.
+        val at = if (episode?.id != inPlayer?.id) 0 else if (now > 0) now else ui.position
+        return Given(what, c.profiles.active.value?.syncId, at.coerceAtLeast(0))
+    }
+
+    private fun contentId(): String? = episode?.let { ContentIds.of(it) } ?: title?.takeIf { it.kind == KIND_MOVIE }?.let { ContentIds.movie(it.key) }
+
+    /** The stream is this device's (again): on from where the other one was, when that was the same title and person. */
+    private suspend fun goOn(given: Given?, back: Boolean) {
+        val t = title ?: return
+        val mine = given?.takeIf { it.at != null && it.who == c.profiles.active.value?.syncId }
+        val own = ui.position
+        var ep = episode
+        var at = own
+        if (mine != null && mine.what == contentId()) {
+            if (back || !playedHere && !intent.getBooleanExtra(Playback.RESTART, false)) at = mine.at ?: own
+        } else if (back && ep != null) {
+            // They went on to another episode, or have closed it by now.
+            val there = mine?.let { m -> c.catalog.episodes(t.key).firstOrNull { ContentIds.of(it) == m.what } }
+            if (there != null) { ep = there; at = mine.at ?: 0 }
+            else if (mine == null) later { c.library.resumePoint(t.key) }?.let { ep = it.first; at = it.second }
+        } else if (back && mine == null) {
+            later { c.library.progress(ContentIds.movie(t.key)) }?.takeIf { it.positionMs > own }?.let { at = it.resumeMs }
+        }
+        if (released) return
+        val next = ep
+        if (next != null && next.id != episode?.id) return startEpisode(next, at)
+        ui.position = at
+        retries = 0; settled = false
+        player.prepare(); player.seekTo(at); player.play()
         show()
+    }
+
+    /** [read] once what the other devices watched has come in, or without it when that takes long. */
+    private suspend fun <T> later(read: suspend () -> T): T {
+        val news = c.scope.launch { runCatching { c.household.sync() } }
+        withTimeoutOrNull(2_500) { news.join() }
+        return read()
     }
 
     private fun onEnded() {
@@ -1364,7 +1463,7 @@ class PlayerActivity : ComponentActivity() {
         awaitingFrame = true
         frameWatch?.cancel()
         frameWatch = lifecycleScope.launch {
-            fun stuck() = awaitingFrame && onScreen && !released && !ui.scrubbing
+            fun stuck() = awaitingFrame && onScreen && !released && !ui.scrubbing && ui.elsewhere == null
             delay(5000)
             if (!stuck()) return@launch
             // Decoder came back without a picture: rebuild it. Still loading: give the stream a little longer.
@@ -1380,7 +1479,7 @@ class PlayerActivity : ComponentActivity() {
     private fun cancelScrub() { scrubJob?.cancel(); ui.scrubTo = null }
 
     private fun save(ended: Boolean = false) {
-        if (released) return
+        if (released || handed || ui.elsewhere != null && !playedHere) return
         val t = title ?: return
         val ep = inPlayer
         if (ep == null && episode != null) return   // still being looked up: there is no place to keep yet
@@ -1539,6 +1638,7 @@ class PlayerActivity : ComponentActivity() {
         unattended = 0
         if (ui.stillWatching) {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) { finish(); return true }
+            if (ui.elsewhere != null && startsPlayer(event.keyCode)) return true
             return super.dispatchKeyEvent(event)
         }
         // Presses after "Next episode", while that one is on its way: none of them is for the new episode.
@@ -1600,6 +1700,7 @@ class PlayerActivity : ComponentActivity() {
         if (released) return
         save()
         released = true
+        elsewhere?.leave()
         scrubJob?.cancel()
         session?.release(); session = null
         player.release()
@@ -1608,7 +1709,7 @@ class PlayerActivity : ComponentActivity() {
     /** A replay fetched from a notification: the film stops for the download, and goes on after the replay. */
     private val replayHolder = object : Replays.Holder {
         override fun hold() { if (!released) { wasPlaying = player.playWhenReady; save(); player.stop() } }
-        override fun release() { if (!released && player.playbackState == Player.STATE_IDLE) { player.playWhenReady = wasPlaying; player.prepare() } }
+        override fun release() { if (!released && ui.elsewhere == null && player.playbackState == Player.STATE_IDLE) { player.playWhenReady = wasPlaying; player.prepare() } }
         override fun forget() = Unit   // onStart picks it up when the replay is closed
     }
 
@@ -1616,8 +1717,9 @@ class PlayerActivity : ComponentActivity() {
         super.onStart()
         onScreen = true
         Replays.holder = replayHolder
+        if (!released) elsewhere?.enter()
         // Coming back to a player that was stopped in the background: pick the stream up again.
-        if (!released && title != null && player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
+        if (!released && ui.elsewhere == null && title != null && player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
             // Paused when the screensaver came on: back on the same frame, still paused.
             player.playWhenReady = wasPlaying
             player.prepare()
@@ -1634,14 +1736,14 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         onScreen = false
         if (Replays.holder === replayHolder) Replays.holder = null
-        if (!released) { wasPlaying = player.playWhenReady; save(); player.stop() }   // stop, not pause: pause keeps the connection open
+        if (!released) { wasPlaying = player.playWhenReady; save(); player.stop(); elsewhere?.leave() }   // stop, not pause: pause keeps the connection open
         c.scope.launch { delay(600); c.watchNext.publish() }
     }
 
     override fun onDestroy() { super.onDestroy(); releasePlayer() }
 }
 
-class VodActions(val keepWatching: () -> Unit, val speed: (Float) -> Unit)
+class VodActions(val keepWatching: () -> Unit, val speed: (Float) -> Unit, val watchHere: () -> Unit = {})
 
 @Composable
 private fun VodScreen(
@@ -1763,7 +1865,9 @@ private fun VodScreen(
 
         if (ui.tracksOpen) TrackPanel(ui, Modifier.align(Alignment.CenterEnd))
         if (ui.speedOpen) SpeedPanel(ui, actions.speed, Modifier.align(Alignment.CenterEnd))
-        if (ui.stillWatching) StillWatching(ui, actions.keepWatching, onClose)
+        val elsewhere = ui.elsewhere
+        if (elsewhere != null) WatchingElsewhere(elsewhere, ui.title, actions.watchHere, onClose)
+        else if (ui.stillWatching) StillWatching(ui, actions.keepWatching, onClose)
         // A match you asked alerts for: a goal, the score, also while a film plays.
         // At the top: over a film or series the subtitles are at the bottom.
         nl.boschtv.tv.ui.AlertToast(top = true)
@@ -2032,6 +2136,29 @@ private fun StillWatching(ui: VodUi, onContinue: () -> Unit, onStop: () -> Unit)
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MainButton(stringResource(R.string.keep_watching), onContinue, Modifier.focusRequester(focus), icon = Sym.PlayArrow)
                 MainButton(stringResource(R.string.stop_watching), onStop, primary = false)
+            }
+        }
+    }
+}
+
+/**
+ * In front of a stopped film or channel, with the look of "Still watching?": another device has the one stream
+ * the subscription allows. Either the question whether to watch here instead, or what became of the stream.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun WatchingElsewhere(window: ElsewhereWindow, title: String, onHere: () -> Unit, onStop: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val ask = window.kind == ElsewhereWindow.Kind.ASK
+    LaunchedEffect(window.kind) { delay(120); runCatching { focus.requestFocus() } }
+    Box(Modifier.fillMaxSize().background(Color(0xD9000000)).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(if (ask) R.string.elsewhere_watching else R.string.elsewhere_now, window.name), style = MaterialTheme.typography.displayMedium, color = Ink.Text)
+            Text(if (ask) stringResource(R.string.elsewhere_here) else title,
+                style = MaterialTheme.typography.titleLarge, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 18.dp).alpha(if (window.busy) 0.5f else 1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MainButton(stringResource(if (ask) R.string.devices_yes else R.string.elsewhere_here_again), onHere, Modifier.focusRequester(focus), icon = Sym.PlayArrow)
+                MainButton(stringResource(if (ask) R.string.devices_not_now else R.string.stop_watching), onStop, primary = false)
             }
         }
     }

@@ -429,6 +429,7 @@ export class Html5Engine implements Engine {
   readonly videoFormat = this.f.videoFormat
   readonly cues = this.f.cues
   readonly renderedFirstFrame = this.f.renderedFirstFrame
+  readonly loadFailed = this.f.loadFailed
 
   stats(): EngineStats {
     const v = this.video
@@ -807,6 +808,7 @@ export class Html5Engine implements Engine {
       if (gen !== this.generation || !this.prepared) return
       this.load(item, gen)
     }, wait)
+    this.f.loadFailed.emit(e)
   }
 
   private cancelRetry(): void {

@@ -183,6 +183,10 @@ export class FakeEngine implements Engine {
     return this.flows.renderedFirstFrame
   }
 
+  get loadFailed() {
+    return this.flows.loadFailed
+  }
+
   selectTrack(type: TrackType, id: string | null): void {
     this.calls.push(`selectTrack ${type} ${id}`)
     const list = this.flows.tracks.value[type].map((t) => ({ ...t, selected: t.id === id }))
