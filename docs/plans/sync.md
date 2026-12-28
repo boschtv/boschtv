@@ -1,7 +1,11 @@
-# Plan: the same profiles and Continue watching on every TV
+# Plan: the same profiles and Continue watching on every device
+
+"TV" below also means a phone (`smarttv/src/phone/`) and a computer (`smarttv/platforms/desktop/`): they are devices like
+any other, with the same question at login, and can let each other in.
 
 Status: steps 1 (server and format, in `sync/`) and 2 (groundwork in both apps) are built. The server is
-online since 28 December 2026, with its ten databases, but no app talks to it yet.
+online since 28 December 2026, with its ten databases. Step 3 works in the smart TV, phone and desktop apps, not yet in
+the Google TV app, and is not released.
 
 ## Goal
 
@@ -133,7 +137,8 @@ server; their TVs keep their own copy and can upload it again.
 
 1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
 2. **Groundwork in both apps (built).** Shared profile ids, "removed at", the moment of a change. Nothing visible changes.
-3. **Same provider on two TVs.** Matching titles between providers, the question at login, approval, recovery code, sync, "Your TVs". First release.
+3. **Same provider on two TVs.** Matching titles between providers, the question at login, approval, recovery code, sync, "Your devices", on TV, phone and computer. First release.
+   Built in the shared TypeScript app (smart TV, phone, desktop); the Google TV app is next.
 4. **Linking a second provider**, and a new TV that only has that provider.
 5. **Joining profiles** of two TVs that both already had history.
 

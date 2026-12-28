@@ -2,7 +2,7 @@
 // (somebody who only works on the TV app) these are skipped.
 import 'fake-indexeddb/auto'
 import { existsSync } from 'node:fs'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 import { Clock } from '../../kit/clock'
 import { Http } from '../../kit/http'
@@ -485,10 +485,15 @@ describe.skipIf(!there)('the household', () => {
     expect(c.h.on).toBe(false)
     const again = c.h.join(login)
     await until(() => again.state.value.step === 'waiting')
+    expect(await a.h.lookForAsking()).toHaveLength(1)
     again.cancel()
     calls.length = 0
+    await vi.waitFor(async () => expect(await a.h.lookForAsking()).toEqual([]), 5000)
+    // Gone back before the server had even answered: taken back all the same.
+    c.h.join(login).cancel()
     await new Promise((r) => setTimeout(r, 400))
-    expect(calls).toEqual([])
+    expect(calls.filter((it) => it === 'joinState')).toEqual([])
+    expect(await a.h.lookForAsking()).toEqual([])
   })
 })
 

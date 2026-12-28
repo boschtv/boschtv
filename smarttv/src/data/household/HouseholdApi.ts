@@ -60,6 +60,7 @@ export class HouseholdApi {
   create = (b: { secret: string; name?: string; login?: string; label?: string }) => this.call<{ device: string }>('create', b)
   join = (b: { publicKey: string; code: string; secret: string; name: string; login?: string }) => this.call<{ join: string; expires: number }>('join', b)
   joinState = (b: { join: string; secret: string }) => this.call<JoinState>('joinState', b)
+  cancelJoin = (b: { join: string; secret: string }) => this.call<object>('cancelJoin', b)
   recover = (b: { recovery: string; secret: string }) => this.call<{ device: string; wrapped: string }>('recover', b)
 
   // ---- In one

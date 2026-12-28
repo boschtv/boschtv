@@ -11,6 +11,7 @@
 import {
   idOf, merge, type ChannelsItem, type Item, type Mark, type ProfileItem, type Seen, type TitleItem,
 } from '../../../../sync/format/items'
+import { sorted } from '../../kit/collections'
 import { TimeSlicer } from '../../kit/scope'
 import {
   ContentIds, newSyncId, ProfileEntity, SUGGESTED, type FavoriteEntity, type HiddenEntity, type MyListEntity, type ProgressEntity,
@@ -381,7 +382,7 @@ export class Reconciler {
     if (server === null && merged.seen.length === 0 && !merged.list && !merged.thumb && merged.hidden === 0) return
     if (server !== null && same(merged, server)) return
     // Into the item of this device's own key, or the one there is.
-    const ids = g.ids.slice().sort()
+    const ids = sorted(g.ids)
     const own = ids.find((id) => (this.known.get(id)!.item as TitleItem).key === g.home) ?? ids[0]
     const key = own === undefined ? g.home : (this.known.get(own)!.item as TitleItem).key
     this.offer(out, { ...merged, key }, null)

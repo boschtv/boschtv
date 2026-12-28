@@ -1,0 +1,82 @@
+/* The question about other devices (SetupSteps.tsx) and "Your devices" in Settings (DevicesSection.tsx). */
+.steps {
+  max-width: 640dp;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.steps > * + * {
+  margin-top: 12dp;
+}
+
+.text {
+  color: var(--ink-text);
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.accentSoft {
+  color: var(--ink-accent-soft);
+}
+
+.code {
+  color: var(--ink-text);
+  letter-spacing: 3dp;
+  white-space: nowrap;
+}
+
+.codeLong {
+  color: var(--ink-text);
+  letter-spacing: 1dp;
+  white-space: nowrap;
+}
+
+.choices {
+  display: flex;
+  flex-direction: row;
+}
+
+.choices > * + * {
+  margin-left: 8dp;
+}
+
+.device {
+  align-self: stretch;
+  max-width: 640dp;
+  min-height: 40dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.deviceText {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16dp;
+}
+
+.asks {
+  align-self: stretch;
+  max-width: 640dp;
+  padding: 14dp 16dp;
+  border-radius: 12dp;
+  background: var(--ink-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.asks > * + * {
+  margin-top: 8dp;
+}
+
+.max640 {
+  max-width: 640dp;
+}

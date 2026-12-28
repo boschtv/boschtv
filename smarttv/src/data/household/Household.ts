@@ -49,7 +49,7 @@ export interface Details { devices: OwnDevice[]; logins: Array<{ login: string; 
 export interface HouseholdOptions {
   user: UserDatabase
   titles: TitleLook
-  /** What this device is called in "Your TVs". */
+  /** What this device is called in "Your devices". */
   deviceName: () => string
   /** The subscriptions of this device, to notice a new password. */
   logins: () => readonly Login[]
@@ -82,6 +82,9 @@ const SOON = 5_000
 const REST = 1_000
 const WHILE_PLAYING = 15 * MINUTE
 const ASK_EVERY = 3_000
+/** A page left open asks less often after a while: the server's free requests are for everybody. */
+const ASK_BRISKLY = 5 * 60_000
+const ASK_SELDOM = 60_000
 const MAX_ITEMS = 100
 const MAX_BYTES = 900_000
 const MAX_NAME = 40
@@ -169,15 +172,25 @@ export class Household {
   /** Asks the devices of the household with [login] to be let in, and waits for that. */
   join(login: Login | null): Joining {
     const state = new MutableStateFlow<JoinStep>({ step: 'asking' })
+    const secret = toBase64(random(32))
+    /** The question that is on the other devices now. */
+    let open: string | null = null
+    // Best effort: without it the question goes away by itself after ten minutes.
+    const takeBack = () => {
+      if (open !== null) this.api.cancelJoin({ join: open, secret }).catch(() => {})
+      open = null
+    }
     const job = this.scope.launch(async (s) => {
       const pair = keyPair()
       const code = joinCode(pair.publicKey)
-      const secret = toBase64(random(32))
       try {
         const found = login ? await s.guard(this.codeOf(login)) : undefined
-        const { join } = await s.guard(this.api.join({
+        // Not given up on halfway: what was asked has to be known to take it back.
+        const { join } = await this.api.join({
           publicKey: toBase64(pair.publicKey), code, secret, name: this.o.deviceName().slice(0, MAX_NAME), login: found,
-        }))
+        })
+        open = join
+        if (!s.active) return takeBack()
         state.value = { step: 'waiting', code: showCode(code) }
         for (;;) {
           await s.delay(this.o.askEvery ?? ASK_EVERY)
@@ -190,6 +203,7 @@ export class Household {
             continue
           }
           if (answer.state === 'waiting') continue
+          open = null
           if (answer.state !== 'approved') {
             state.value = { step: answer.state }
             return
@@ -211,7 +225,11 @@ export class Household {
         state.value = { step: e instanceof Refused && e.code === 'login_unknown' ? 'unknown' : 'offline' }
       }
     })
-    return { state, cancel: () => job.cancel() }
+    const cancel = () => {
+      job.cancel()
+      takeBack()
+    }
+    return { state, cancel }
   }
 
   /** In with the recovery code, when no other device is at hand. */
@@ -299,7 +317,7 @@ export class Household {
     await this.idb.batch([{ op: 'clear', store: 'items' }, { op: 'delete', store: 'meta', keys: ['me'] }])
   }
 
-  // ---- "Your TVs"
+  // ---- "Your devices"
 
   async details(): Promise<Details> {
     const me = this.mine()
@@ -340,12 +358,13 @@ export class Household {
     return out
   }
 
-  /** Keeps looking while [scope] is there: "Your TVs" is open. */
+  /** Keeps looking while [scope] is there: "Your devices" is open. */
   watchAsking(scope: Scope): void {
     scope.launch(async (s) => {
+      const since = Date.now()
       for (;;) {
         await this.lookForAsking().catch(() => {})
-        await s.delay(this.o.askEvery ?? ASK_EVERY)
+        await s.delay(this.o.askEvery ?? (Date.now() - since < ASK_BRISKLY ? ASK_EVERY : ASK_SELDOM))
       }
     })
   }

@@ -59,7 +59,10 @@ export class HouseholdSetup {
       const used = await this.household.isUsed(this.login)
       if (step !== this.step) return
       if (used === null) this.unknown()
-      else this.to({ at: used ? 'used' : 'first' })
+      else if (used) this.to({ at: 'used' })
+      // Settings has already said what it does, and was told to.
+      else if (this.asked) this.yes()
+      else this.to({ at: 'first' })
     })
   }
 
