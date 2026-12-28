@@ -127,7 +127,10 @@ fun LoginScreen(add: Boolean = false) {
     if (asking != null && !busy) {
         val sharing = setup
         if (!languageChosen) LanguageStep { languageChosen = true }
-        else if (sharing != null) DevicesStep(sharing) { load(asking) }
+        else if (sharing != null) DevicesStep(sharing) {
+            if (sharing.wasAsked) c.scope.launch { c.prefs.saveDevicesAsked() }
+            load(asking)
+        }
         return
     }
 

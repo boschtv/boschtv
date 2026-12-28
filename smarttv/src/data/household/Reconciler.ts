@@ -11,7 +11,7 @@
 import {
   idOf, merge, type ChannelsItem, type Item, type Mark, type ProfileItem, type Seen, type TitleItem,
 } from '../../../../sync/format/items'
-import { sorted } from '../../kit/collections'
+import { sorted, sortedBy } from '../../kit/collections'
 import { TimeSlicer } from '../../kit/scope'
 import {
   ContentIds, newSyncId, ProfileEntity, SUGGESTED, type FavoriteEntity, type HiddenEntity, type MyListEntity, type ProgressEntity,
@@ -51,6 +51,12 @@ class Rows {
   noList: RemovedEntity | null = null
   noRating: RemovedEntity | null = null
 }
+
+/** A person of the household. */
+export interface Other { profile: string; name: string }
+
+/** A profile of this device, with [id], that may be one of [others]. */
+export interface Someone { id: number; name: string; others: Other[] }
 
 interface Group { profile: string; pid: number; home: string; keys: Set<string>; ids: string[] }
 
@@ -125,6 +131,66 @@ export class Reconciler {
     const it = first as ProfileItem | null
     if (it === null) return
     this.quietly(() => u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed }))
+    this.dirty = null
+  }
+
+  private people(): ProfileItem[] {
+    const out: ProfileItem[] = []
+    this.known.forEach((k) => {
+      if (k.item && k.item.kind === 'profile' && !k.item.deleted) out.push(k.item)
+    })
+    return sortedBy(out, (p) => p.createdAt)
+  }
+
+  /**
+   * The next person of this TV who may be somebody the household has already; null: that is clear for everybody.
+   * [answers]: what was said before, by profile id: who of the household it is, or null for somebody else.
+   */
+  unsure(answers: ReadonlyMap<number, string | null>): Someone | null {
+    const people = this.people()
+    const said = new Map<number, string | null>()
+    answers.forEach((who, id) => {
+      if (who === null || people.some((p) => p.profile === who)) said.set(id, who)
+    })
+    const taken = Array.from(said.values())
+    const here = this.user.profileTable.values()
+    const others = people.filter((p) => !here.some((h) => h.syncId === p.profile) && taken.indexOf(p.profile) < 0)
+    const me = here.find((h) => !said.has(h.id) && !people.some((p) => p.profile === h.syncId))
+    if (!me || others.length === 0) return null
+    // Most likely the one with the same name.
+    const plain = (name: string) => name.trim().toLowerCase()
+    const same = others.filter((p) => plain(p.name) === plain(me.name))
+    return { id: me.id, name: me.name, others: same.concat(others.filter((p) => same.indexOf(p) < 0)).map((p) => ({ profile: p.profile, name: p.name })) }
+  }
+
+  /**
+   * Does what was answered to [unsure]. Somebody of the household gets its name and settings here as well; the rows
+   * of both come together in [run].
+   */
+  unite(answers: ReadonlyMap<number, string | null>): void {
+    const u = this.user
+    this.quietly(() => {
+      // Deleted here while it was not in the household: no reason to delete it there.
+      u.removedTable.removeWhere((r) => r.kind === 'profile')
+      answers.forEach((who, id) => {
+        const me = u.profileTable.get(String(id))
+        if (!me) return
+        if (who === null) {
+          // Deleted on the other devices, but wanted here.
+          let gone = false
+          this.known.forEach((k) => {
+            if (k.item && k.item.kind === 'profile' && k.item.profile === me.syncId) gone = true
+          })
+          if (gone) u.profileTable.set({ ...me, syncId: newSyncId() })
+          return
+        }
+        const it = this.people().find((p) => p.profile === who)
+        if (!it) return
+        // What was taken away or erased here was about this TV's own copy, not about what the others have.
+        u.removedTable.removeWhere((r) => r.profileId === id)
+        u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed })
+      })
+    })
     this.dirty = null
   }
 

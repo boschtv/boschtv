@@ -243,9 +243,12 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
 
 /** The last question before the catalog: the same profiles as on the other devices? Nothing to see when there is nothing to ask. */
 function DevicesStep(p: { setup: HouseholdSetup; onDone: () => void }): JSX.Element {
+  const c = useContainer()
   const view = useFlow(p.setup.view)
   useLaunched(() => {
-    if (view.at === 'done') p.onDone()
+    if (view.at !== 'done') return
+    if (p.setup.wasAsked) void c.prefs.saveDevicesAsked()
+    p.onDone()
   }, [view.at])
   return (
     <VerticalScroll className={css.language} margin={8}>

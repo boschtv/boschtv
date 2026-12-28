@@ -221,6 +221,11 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     val updating = update is nl.boschtv.tv.system.Updater.State.Downloading ||
         (offered != null && promptAllowed && offered != skipped && offered != snoozed)
     val later = { offered?.let { v -> skipped = v; c.scope.launch { c.prefs.snoozeUpdate(v) } }; Unit }
+    val devices = nl.boschtv.tv.ui.rememberDevicesWindow(
+        quiet = layers.isEmpty() && tab != Tab.SETTINGS && !picker && !notices && !updating && !covered && !profile.kids, fresh = promptAllowed,
+    )
+    /** A window the app opened by itself has the remote. */
+    val asking = updating || devices != null
     val content = remember { FocusRequester() }
     val nav = remember {
         Nav(
@@ -250,22 +255,23 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     var closing by remember { mutableStateOf(false) }
     LaunchedEffect(closing) { if (closing) { delay(3000); closing = false } }
     BackHandler(!covered) { if (closing) (ctx as? android.app.Activity)?.finish() else closing = true }
-    BackHandler(!covered && !notices && (updating || picker || layers.isNotEmpty() || tab != Tab.HOME || scope != null)) {
+    BackHandler(!covered && !notices && (asking || picker || layers.isNotEmpty() || tab != Tab.HOME || scope != null)) {
         when {
             updating -> later()
+            devices != null -> c.devicesWindows.close()
             picker -> picker = false
             layers.isNotEmpty() -> if (leaving == null) leaving = layers.last()
             tab != Tab.HOME -> tab = Tab.HOME
             else -> scope = null   // Back on a service's home page returns to everything
         }
     }
-    LaunchedEffect(picker, notices, covered) { if (!picker && !notices && !covered && layers.isEmpty()) { delay(60); runCatching { content.requestFocus() } } }
+    LaunchedEffect(picker, notices, covered, asking) { if (!picker && !notices && !covered && !asking && layers.isEmpty()) { delay(60); runCatching { content.requestFocus() } } }
     // Coming back from a detail page lands on the tile you left from.
     val depth = layers.size
     LaunchedEffect(depth) { if (depth == 0) { delay(60); runCatching { content.requestFocus() } } }
     // Returning from the player or live TV: put the remote back where it was.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        if (layers.isEmpty() && !covered) runCatching { content.requestFocus() }
+        if (layers.isEmpty() && !covered && !asking) runCatching { content.requestFocus() }
     }
 
     // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
@@ -277,8 +283,8 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         // A reminder in the corner: OK watches it, Back puts it away.
-        if (!picker && !notices && !updating && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
-        if (!picker && !notices && !updating && nl.boschtv.tv.ui.alertKey(ctx, k)) return@onPreviewKeyEvent true
+        if (!picker && !notices && !asking && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
+        if (!picker && !notices && !asking && nl.boschtv.tv.ui.alertKey(ctx, k)) return@onPreviewKeyEvent true
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         nl.boschtv.tv.ui.Holding.active = k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount > 0
         if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount == 0) return@onPreviewKeyEvent false
@@ -292,7 +298,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         // The tab stays composed underneath so its scroll position and focus survive. Once a page has fully
         // come in over it, it is no longer drawn: a whole screen of pictures, fades (and a playing preview)
         // painted every frame under a page that hides it, on a TV's small graphics chip.
-        val front = layers.isEmpty() && !picker && !notices && !updating && !covered
+        val front = layers.isEmpty() && !picker && !notices && !asking && !covered
         // The pages that have finished coming in (and are not going): everything under them is hidden.
         val opaque = remember { mutableStateListOf<Layer>() }
         fun hiddenBelow(i: Int) = opaque.any { o -> layers.indexOf(o) > i }
@@ -323,7 +329,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         // The page in front: on Back the one underneath is in front at once, while the closed one fades out.
         val topAt = layers.indexOfLast { it !== leaving }
         layers.forEachIndexed { i, layer ->
-            val top = i == topAt && !picker && !notices && !updating && !covered
+            val top = i == topAt && !picker && !notices && !asking && !covered
             // A page fades in over the one underneath, and out again on Back. The big picture sits at the same
             // spot on both, so it seems to stay while the rest changes around it.
             val shown = remember(layer) { androidx.compose.animation.core.Animatable(0f) }
@@ -367,6 +373,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         if (notices) nl.boschtv.tv.ui.NotificationsPanel(onDone = { notices = false }, onOpen = { n, ch -> nl.boschtv.tv.ui.openNotice(ctx, n.event, n.moment, ch) })
         if (picker) ScopePicker(scope) { picked -> scope = picked; tab = Tab.HOME; picker = false }
         if (updating) UpdatePrompt(update, onLater = later)
+        else devices?.let { nl.boschtv.tv.ui.DevicesPrompt(it) }
         SyncBadge(Modifier.align(Alignment.BottomEnd))
         androidx.compose.animation.AnimatedVisibility(closing, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp)) {

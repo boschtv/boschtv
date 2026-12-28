@@ -16,7 +16,8 @@ import { Mutex, reportError, type Scope } from '../../kit/scope'
 import type { ProfileEntity, UserDatabase } from '../db/UserDatabase'
 import { Refused, type HouseholdApi, type Member, type ServerItem } from './HouseholdApi'
 import type { TitleLook } from './Homes'
-import { Reconciler, type Known, type ToSend } from './Reconciler'
+import { MAX_DEVICE_NAME } from './deviceName'
+import { Reconciler, type Known, type Someone, type ToSend } from './Reconciler'
 
 /** A subscription, as far as finding a household goes. */
 export interface Login { host: string; username: string; password: string }
@@ -82,17 +83,26 @@ const SOON = 5_000
 const REST = 1_000
 const WHILE_PLAYING = 15 * MINUTE
 const ASK_EVERY = 3_000
+const ASK_NOW_AND_THEN = 15_000
 /** A page left open asks less often after a while: the server's free requests are for everybody. */
 const ASK_BRISKLY = 5 * 60_000
 const ASK_SELDOM = 60_000
 const MAX_ITEMS = 100
 const MAX_BYTES = 900_000
-const MAX_NAME = 40
 
 export class Household {
   readonly state = new MutableStateFlow<HouseholdState>({ on: false, removed: false })
   /** Devices waiting to be allowed in; kept up to date by [watchAsking]. */
   readonly asking = new MutableStateFlow<Asking[]>([])
+
+  /**
+   * Just come in, with somebody who may be in the household already. Nothing is shared until [answer] was given for
+   * everybody; after a restart it is asked again.
+   */
+  readonly unsure = new MutableStateFlow<Someone | null>(null)
+  private readonly answers = new Map<number, string | null>()
+  /** "Not now" to who is who: not asked again by itself while the app is open. */
+  readonly unsureLater = new MutableStateFlow(false)
 
   private me: Me | null = null
   private lock: Uint8Array = new Uint8Array(0)
@@ -187,7 +197,7 @@ export class Household {
         const found = login ? await s.guard(this.codeOf(login)) : undefined
         // Not given up on halfway: what was asked has to be known to take it back.
         const { join } = await this.api.join({
-          publicKey: toBase64(pair.publicKey), code, secret, name: this.o.deviceName().slice(0, MAX_NAME), login: found,
+          publicKey: toBase64(pair.publicKey), code, secret, name: this.o.deviceName().slice(0, MAX_DEVICE_NAME), login: found,
         })
         open = join
         if (!s.active) return takeBack()
@@ -253,6 +263,7 @@ export class Household {
 
   private async enter(m: Member, key: Uint8Array, linked: Me['linked'], joined: boolean): Promise<void> {
     if (this.me) await this.leave(false)
+    this.unsureLater.value = false
     const me: Me = { key: 'me', device: m.device, secret: m.secret, household: toBase64(key), after: '', syncedAt: 0, joining: joined, linked }
     // First of all kept: without its key this device would be a stranger again after a restart.
     await this.idb.batch([{ op: 'clear', store: 'items' }, { op: 'put', store: 'meta', values: [me] }])
@@ -313,6 +324,8 @@ export class Household {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
     this.asking.value = []
+    this.unsure.value = null
+    this.answers.clear()
     this.state.value = { on: false, removed }
     await this.idb.batch([{ op: 'clear', store: 'items' }, { op: 'delete', store: 'meta', keys: ['me'] }])
   }
@@ -358,13 +371,13 @@ export class Household {
     return out
   }
 
-  /** Keeps looking while [scope] is there: "Your devices" is open. */
-  watchAsking(scope: Scope): void {
+  /** Keeps looking while [scope] is there. [near]: "Your devices" is open, so somebody is waiting for it. */
+  watchAsking(scope: Scope, near = true): void {
     scope.launch(async (s) => {
       const since = Date.now()
       for (;;) {
         await this.lookForAsking().catch(() => {})
-        await s.delay(this.o.askEvery ?? (Date.now() - since < ASK_BRISKLY ? ASK_EVERY : ASK_SELDOM))
+        await s.delay(this.o.askEvery ?? (Date.now() - since < ASK_BRISKLY ? (near ? ASK_EVERY : ASK_NOW_AND_THEN) : ASK_SELDOM))
       }
     })
   }
@@ -463,12 +476,17 @@ export class Household {
       if (!me || !rec) return
       try {
         await this.pull(rec)
-        if (this.me?.joining) rec.becomeFirst(this.o.isUntouched)
+        if (this.rec !== rec) return
+        if (this.me?.joining && !(await this.settle(rec))) {
+          this.failures = 0
+          this.state.value = { on: true, syncedAt: this.me!.syncedAt, problem: null }
+          return
+        }
         await this.reconcile(rec)
         if (this.rec !== rec) return
         await this.followPasswords()
         this.failures = 0
-        await this.saveMe({ syncedAt: Clock.now(), joining: false })
+        await this.saveMe({ syncedAt: Clock.now() })
         this.state.value = { on: true, syncedAt: this.me!.syncedAt, problem: null }
       } catch (e) {
         if (this.rec !== rec) return
@@ -482,6 +500,32 @@ export class Household {
         this.soon(0)
       }
     })
+  }
+
+  /** [who] is the household's [other], or null for somebody else. */
+  async answer(who: Someone, other: string | null): Promise<void> {
+    const clear = await this.busy.withLock(async () => {
+      const rec = this.rec
+      if (!rec || this.unsure.value !== who) return false
+      this.answers.set(who.id, other)
+      return this.settle(rec)
+    })
+    if (clear) await this.sync()
+  }
+
+  /** Who is who, before anything is put together. False: that has to be asked first. */
+  private async settle(rec: Reconciler): Promise<boolean> {
+    rec.becomeFirst(this.o.isUntouched)
+    const who = rec.unsure(this.answers)
+    if (who === null) {
+      rec.unite(this.answers)
+      await this.saveMe({ joining: false })
+      this.answers.clear()
+      this.o.onChanged()
+    }
+    // The same question stays the same object: somebody may be looking at it.
+    if (JSON.stringify(who) !== JSON.stringify(this.unsure.value)) this.unsure.value = who
+    return who === null
   }
 
   private async pull(rec: Reconciler): Promise<void> {
@@ -592,7 +636,7 @@ export class Household {
 }
 
 const running = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now())
-const sealName = (lock: Uint8Array, name: string) => toBase64(seal(lock, utf8(name.slice(0, MAX_NAME)), 'label'))
+const sealName = (lock: Uint8Array, name: string) => toBase64(seal(lock, utf8(name.slice(0, MAX_DEVICE_NAME)), 'label'))
 const labelOf = (login: Login) => serverName(login.host)
 const linkOf = (login: Login, code: string) => ({ host: serverName(login.host), username: login.username.trim(), code })
 /** "<database>.<id>" → id. */

@@ -14,6 +14,7 @@ import { BrowseArgs } from '../ui/Home'
 import { BrowsePage, GenresPage } from './Browse'
 import { CalendarPage } from './EpisodeCalendar'
 import { DetailPage } from './Detail'
+import { DevicesSheet } from './Devices'
 import { DownloadsPage, OfflineScreen, useOffline } from './Downloads'
 import { HomeTab, ServicePage } from './Home'
 import { ChannelsPage, GuidePage } from './LivePanels'
@@ -161,6 +162,7 @@ export function Shell(): JSX.Element {
           ),
         )}
         <TitleMenu />
+        <DevicesSheet quiet={pages.length === 0 && leaving === null && !playing && !offline} />
       </div>
     </NavContext.Provider>
   )

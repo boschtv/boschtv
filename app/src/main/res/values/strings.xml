@@ -724,7 +724,7 @@
     <string name="devices_used">This subscription is already used on another device. Continue with those profiles?</string>
     <string name="devices_separate">Start separately</string>
     <string name="devices_wait_title">Allow this device</string>
-    <string name="devices_wait_text">Open boschtv on a device you already use and go to Settings, Your devices. Allow this one when it shows the same code.</string>
+    <string name="devices_wait_text">Open boschtv on a device you already use. It asks there whether this device may join; otherwise look in Settings, Your devices. Allow it when it shows the same code.</string>
     <string name="devices_use_code">Use the recovery code</string>
     <string name="devices_code">Recovery code</string>
     <string name="devices_code_wrong">This code does not work. Check it and try again.</string>
@@ -751,4 +751,10 @@
     <string name="devices_erase">Stop on all devices</string>
     <string name="devices_keep">Every device keeps its own profiles and history.</string>
     <string name="devices_removed">This device was removed on another one. Its profiles and history are still here.</string>
+    <string name="devices_who">Who is “%1$s” on this device?</string>
+    <string name="devices_who_text">Choose the same person to put My List and what was watched together. If both watched the same film, the last place counts.</string>
+    <string name="devices_same">The same person as “%1$s”</string>
+    <string name="devices_someone_else">Someone else</string>
+    <string name="devices_who_later">Nothing is shared until you choose. You can do this later in Settings, under Your devices.</string>
+    <string name="devices_asks_same">Only allow it when the other screen shows this code:</string>
 </resources>

@@ -26,6 +26,11 @@ export function DevicesSection(p: { time: (ms: number) => string; date: (ms: num
     s.begin()
   }
   useLaunched((s) => void s.invokeOnCancel(() => setup?.close()), [setup])
+  // Who is who was not answered yet: that comes before anything else here.
+  const unsure = useFlow(c.household.unsure) !== null
+  useLaunched(() => {
+    if (m.state.on && unsure && setup === null) start()
+  }, [m.state.on, unsure])
 
   useLaunched(async (s) => {
     if (m.state.on || !leaving.current) return

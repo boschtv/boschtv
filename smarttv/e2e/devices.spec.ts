@@ -146,6 +146,85 @@ test('two TVs: the first shares, the second is allowed in, a removed one keeps g
   await c.context().close()
 })
 
+/** The whole app, on a device that was logged in already. */
+async function app(page: Page): Promise<void> {
+  await page.goto('/#bench/main?sync=1')
+  await page.reload()
+}
+const windowOf = (page: Page) => page.getByTestId('devices-window')
+
+test('two TVs that were logged in already: the app asks by itself, and who is who', async ({ browser }) => {
+  test.setTimeout(240_000)
+  const open = async () => {
+    const page = await (await browser.newContext({ locale: 'en-US' })).newPage()
+    await connect(page)
+    return page
+  }
+  const a = await open()
+  const b = await open()
+  // Somebody has used B: something is in My List there.
+  await b.goto('/#bench/detail?sync=1')
+  await expect.poll(() => focused(b), { timeout: 90_000 }).toMatch(/Play/)
+  const label = () => b.evaluate(() => document.querySelector('[data-focused]')?.closest('[aria-label]')?.getAttribute('aria-label') ?? '')
+  for (let i = 0; i < 8 && !/my list/i.test(await label()); i++) await press(b, 'ArrowRight')
+  expect(await label()).toMatch(/my list/i)
+  await press(b, 'Enter')
+  await b.waitForTimeout(1500)
+
+  await app(a)
+  await expect(windowOf(a).getByText('Use your profiles and history on your other devices too?')).toBeVisible({ timeout: 90_000 })
+  await expect.poll(() => focused(a)).toBe('Yes')
+  await a.screenshot({ path: SHOTS + 'tv-window-first.png' })
+  // It lies over the home screen, and the remote cannot leave it.
+  expect(await a.evaluate(() => {
+    const scrim = document.querySelector('[data-testid="devices-window"]')!.parentElement!
+    return [[5, 5], [960, 700], [1915, 1075]].every(([x, y]) => scrim.contains(document.elementFromPoint(x!, y!)))
+  })).toBe(true)
+  await press(a, 'ArrowUp', 3)
+  expect(await focused(a)).toBe('Yes')
+  await press(a, 'Enter')
+  await expect(windowOf(a)).toHaveCount(0)
+  await expect.poll(() => focused(a)).not.toBe(null)
+
+  await app(b)
+  await expect(windowOf(b).getByText(/already used on another device/)).toBeVisible({ timeout: 90_000 })
+  await expect.poll(() => focused(b)).toBe('Yes')
+  await press(b, 'Enter')
+  await expect(windowOf(b).getByText('Allow this device')).toBeVisible()
+
+  // A asks by itself. OK pressed at that very moment lets nobody in.
+  await expect(windowOf(a).getByText(/wants to use your profiles/)).toBeVisible({ timeout: 25_000 })
+  await expect.poll(() => focused(a)).toBe('Not now')
+  await a.screenshot({ path: SHOTS + 'tv-window-asks.png' })
+  const code = await windowOf(a).locator('[class*="code"]').innerText()
+  await expect(windowOf(b).getByText(code, { exact: true })).toBeVisible()
+  await choose(a, 'ArrowLeft', 'Allow')
+  await expect(windowOf(a)).toHaveCount(0)
+
+  await expect(windowOf(b).getByText(/^Who is .* on this device/)).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => focused(b)).toMatch(/^The same person as/)
+  await b.screenshot({ path: SHOTS + 'tv-window-who.png' })
+  // Back puts it off; Settings asks it again.
+  await b.keyboard.press('Escape')
+  await expect(windowOf(b)).toHaveCount(0)
+  await openDevices(b)
+  await expect(b.getByText(/^Who is .* on this device/)).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => focused(b)).toMatch(/^The same person as/)
+  await b.screenshot({ path: SHOTS + 'tv-settings-who.png' })
+  await press(b, 'Enter')
+  await expect(b.getByText(/Last used/)).toBeVisible({ timeout: 15_000 })
+  await expect(b.getByText(/\(Browser\)|^Browser$/).first()).toBeVisible()
+  await b.screenshot({ path: SHOTS + 'tv-settings-devices.png' })
+
+  // It is not asked by itself again, on either.
+  await app(a)
+  await expect.poll(() => focused(a), { timeout: 60_000 }).not.toBe(null)
+  await a.waitForTimeout(3000)
+  await expect(windowOf(a)).toHaveCount(0)
+  await a.context().close()
+  await b.context().close()
+})
+
 test('a server out of reach is in nobody\u2019s way when logging in', async ({ browser }) => {
   test.setTimeout(120_000)
   down = true
@@ -195,6 +274,13 @@ test('a phone comes in, and allows a TV', async ({ browser }) => {
   await press(tv, 'Enter')
   await expect(tv.getByText('Allow this device')).toBeVisible()
 
+  // It asks by itself, over Home. Put away: Settings still has it.
+  const sheet = phone.getByTestId('devices-window')
+  await expect(sheet).toBeVisible({ timeout: 25_000 })
+  await phone.waitForTimeout(500)
+  await phone.screenshot({ path: SHOTS + 'phone-window-asks.png' })
+  await sheet.getByRole('button', { name: 'Not now' }).tap()
+  await expect(sheet).toHaveCount(0)
   await phone.getByRole('button', { name: /settings/i }).first().tap()
   const settings = phone.locator('[data-page="settings"]')
   await expect(settings.first()).toBeVisible()

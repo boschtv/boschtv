@@ -21,6 +21,7 @@ import type { KnownTitle } from './Homes'
 import { Household, type Login } from './Household'
 import { HouseholdApi } from './HouseholdApi'
 import { HouseholdSetup } from './Setup'
+import { DevicesWindows } from './Windows'
 
 const SYNC = process.cwd().replace(/smarttv$/, 'sync')
 const helper = SYNC + '/test/server.ts'
@@ -152,17 +153,165 @@ describe.skipIf(!there)('the household', () => {
     expect(d.logins.map((l) => l.label)).toEqual(['tv.example:8080'])
   })
 
-  it('keeps a new TV’s own profile when somebody already used it', async () => {
+  /** A TV somebody used already, let into the household of Floris and Kid: it has to ask who that was. */
+  async function met() {
     const login = provider()
     const a = await tv('A', [], [login])
     await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2, kids: true }))
+    await a.watch('m:t1', 20)
+    await a.watch('m:t2', 50)
+    await a.lib.toggleList('m:t7')
     await a.h.create(login)
+    await a.h.sync()
+    const b = await tv('B', [], [login])
+    await b.profiles.save({ ...b.profiles.all.value[0]!, name: 'floris' })
+    await new Promise((r) => setTimeout(r, 5))
+    await b.watch('m:t5', 30)
+    await b.lib.toggleList('m:t6')
+    await b.watch('m:t2', 5)
+    // Taken away here, but not on the other TV.
+    await b.lib.toggleList('m:t7')
+    await b.lib.toggleList('m:t7')
+    b.user.removedTable.set({ profileId: b.user.profileTable.values()[0]!.id, kind: 'history', what: '', at: 1 } as never)
+    await letIn(a, b, login)
+    return { a, b }
+  }
+
+  it('makes one of the same person on both TVs, called what the household calls them', async () => {
+    const { a, b } = await met()
+    const who = b.h.unsure.value!
+    expect(who.name).toBe('floris')
+    expect(who.others.map((it) => it.name)).toEqual(['Floris', 'Kid'])
+    // Nothing is shared or changed before the answer.
+    await b.h.sync()
+    await a.h.sync()
+    expect(a.names()).toEqual(['Floris', 'Kid'])
+    expect(b.names()).toEqual(['floris'])
+    expect(await a.minutes('m:t5')).toBe(0)
+
+    await b.h.answer(who, who.others[0]!.profile)
+    expect(b.h.unsure.value).toBe(null)
+    await a.h.sync()
+    for (const x of [a, b]) {
+      expect(x.names()).toEqual(['Floris', 'Kid'])
+      expect([await x.minutes('m:t1'), await x.minutes('m:t2'), await x.minutes('m:t5')]).toEqual([20, 5, 30])
+      expect(await x.lib.inList('m:t6')).toBe(true)
+      expect(await x.lib.inList('m:t7')).toBe(true)
+    }
+  })
+
+  it('keeps the own profile of somebody else', async () => {
+    const { a, b } = await met()
+    await b.h.answer(b.h.unsure.value!, null)
+    expect(b.h.unsure.value).toBe(null)
+    await a.h.sync()
+    expect(a.names()).toEqual(['Floris', 'Kid', 'floris'])
+    expect(b.names()).toEqual(a.names())
+    expect(await a.minutes('m:t5')).toBe(0)
+    expect(await b.minutes('m:t5')).toBe(30)
+  })
+
+  it('asks who is who for everybody, and again after a restart', async () => {
+    const login = provider()
+    const a = await tv('A', [], [login])
+    await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2 }))
+    await a.h.create(login)
+    await a.h.sync()
+    const old = await tv('B', [], [login])
+    await old.profiles.save({ ...old.profiles.all.value[0]!, name: 'Kid' })
+    await old.profiles.save(ProfileEntity({ name: 'Guest', avatar: 'x', color: 3 }))
+    await letIn(a, old, login)
+    // The same name is the first answer.
+    expect(old.h.unsure.value!.others.map((it) => it.name)).toEqual(['Kid', 'Floris'])
+    await old.h.answer(old.h.unsure.value!, old.h.unsure.value!.others[0]!.profile)
+    expect(old.h.unsure.value).toMatchObject({ name: 'Guest', others: [{ name: 'Floris' }] })
+    const b = await old.restart()
+    await b.h.sync()
+    const setup = new HouseholdSetup(b.h, login, b.scope, true)
+    setup.begin()
+    const asked = () => (setup.view.value.at === 'who' ? setup.view.value.who : null)
+    const first = await until(asked, 'the first question')
+    expect(first.name).toBe('Kid')
+    setup.answer(first.others[0]!.profile)
+    const second = await until(() => (asked() !== first ? asked() : null), 'the second question')
+    expect(second.name).toBe('Guest')
+    // Answered without internet: passed on later.
+    line = () => 'down'
+    setup.answer(null)
+    await until(() => setup.view.value.at === 'done')
+    line = () => 'up'
+    await b.h.sync()
+    await a.h.sync()
+    expect(b.h.unsure.value).toBe(null)
+    expect(a.names()).toEqual(['Floris', 'Guest', 'Kid'])
+    expect(b.names()).toEqual(a.names())
+  })
+
+  it('does not ask a TV that comes back, and keeps what it deleted meanwhile on the others', async () => {
+    const { a, b, login } = await pair()
+    await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2 }))
+    await a.h.sync()
+    await b.h.sync()
+    await b.h.stop()
+    await b.profiles.delete(b.user.profileTable.values().find((p) => p.name === 'Kid')!.id)
+    expect(b.names()).toEqual(['Floris'])
+    await letIn(a, b, login)
+    expect(b.h.unsure.value).toBe(null)
+    await a.h.sync()
+    expect(a.names()).toEqual(['Floris', 'Kid'])
+    expect(b.names()).toEqual(a.names())
+  })
+
+  it('opens a window by itself: once to share, for who is who, and for a device that asks', async () => {
+    const login = provider()
+    const saved = { a: false, b: false }
+    const a = await tv('A', [], [login])
+    await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
     const b = await tv('B', [], [login])
     await b.watch('m:t5', 30)
-    await letIn(a, b, login)
-    await a.h.sync()
-    expect(a.names()).toEqual(['Floris', ProfileDefault].sort())
-    expect(b.names()).toEqual(a.names())
+    const of = (x: Tv, name: 'a' | 'b') => new DevicesWindows(x.h, x.scope, () => login, async () => saved[name], async () => { saved[name] = true })
+    const step = (w: DevicesWindows) => (w.window.value?.kind === 'setup' ? w.window.value.setup : null)
+    const wa = of(a, 'a')
+    wa.start()
+    const first = await until(() => step(wa), 'the question')
+    expect(first.view.value.at).toBe('first')
+    first.yes()
+    await until(() => a.h.on && wa.window.value === null && saved.a, 'sharing')
+
+    const wb = of(b, 'b')
+    wb.start()
+    const used = await until(() => step(wb), 'the other question')
+    expect(used.view.value.at).toBe('used')
+    used.yes()
+    await until(() => used.view.value.at === 'waiting')
+    a.h.watchAsking(a.scope, false)
+    const asks = await until(() => (wa.window.value?.kind === 'join' ? wa.window.value : null), 'the window on the first')
+    expect(asks.who.name).toBe('B')
+    // Without an answer, or a connection, nobody comes in.
+    line = (c) => (c === 'approve' ? 'down' : 'up')
+    wa.answer(asks.who, true)
+    await until(() => wa.window.value?.kind === 'join' && wa.window.value.failed, 'saying that it failed')
+    line = () => 'up'
+    wa.answer(asks.who, true)
+    await until(() => used.view.value.at === 'who', 'who is who')
+    expect(wa.window.value).toBe(null)
+    expect(step(wb)).toBe(used)
+    wb.close()
+    await until(() => wb.window.value === null && saved.b)
+    // Not again by itself, but the next time.
+    await b.h.sync()
+    expect(wb.window.value).toBe(null)
+    const b2 = await b.restart()
+    const wb2 = of(b2, 'b')
+    wb2.start()
+    await b2.h.sync()
+    const again = await until(() => step(wb2), 'the question again')
+    expect(again.view.value.at).toBe('who')
+    // Answered in Settings meanwhile: the window goes too.
+    await b2.h.answer(b2.h.unsure.value!, null)
+    await until(() => wb2.window.value === null)
   })
 
   it('goes on where the other TV was, and the last one to watch wins', async () => {

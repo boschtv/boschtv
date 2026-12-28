@@ -73,6 +73,7 @@ const K = {
   /** The channel last watched, by its name (ChannelEntity.family): kept with another provider too. */
   LAST_FAMILY: 'last_family',
   /** The app was last left on the Live TV page: it opens there again. */
+  DEVICES_ASKED: 'devices_asked',
   START_LIVE: 'start_live',
   EXPIRES: 'expires',
   MAX_CONN: 'max_conn',
@@ -628,6 +629,15 @@ export class Prefs {
       p.setStr(K.LAST_FAMILY, family)
       p.setStr(K.LAST_GROUP, group)
     })
+  }
+
+  /** Whether to share profiles with other devices was asked, or turned on: it is not asked by itself again. */
+  async devicesAsked(): Promise<boolean> {
+    return this.data.value.bool(K.DEVICES_ASKED) ?? false
+  }
+
+  async saveDevicesAsked(): Promise<void> {
+    await this.edit((p) => p.setBool(K.DEVICES_ASKED, true))
   }
 
   /** Whether the app opens on the Live TV page: where it was when it was last left. */

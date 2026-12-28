@@ -27,6 +27,8 @@ import { ExtraGuide } from './data/ExtraGuide'
 import { HomeCache } from './data/HomeCache'
 import { Household } from './data/household/Household'
 import { HouseholdApi } from './data/household/HouseholdApi'
+import { nameOf } from './data/household/deviceName'
+import { DevicesWindows } from './data/household/Windows'
 import { IdbKeyValue, type KeyValue } from './data/KeyValue'
 import { Library } from './data/Library'
 import { LiveArt } from './data/LiveArt'
@@ -123,6 +125,8 @@ export class AppContainer {
   readonly sleep = new SleepTimer()
   /** The other devices this one shares profiles and history with. Set by [create]. */
   household!: Household
+  /** What the app asks about them by itself. */
+  devicesWindows!: DevicesWindows
 
   private search: LiveSearch | null = null
 
@@ -210,13 +214,14 @@ export class AppContainer {
       {
         user,
         titles: { get: (key) => db.titleTable.get(key), all: () => db.titleTable.values() },
-        deviceName: () => device.model || 'BoschTV',
+        deviceName: () => nameOf(BuildConfig.PLATFORM, device),
         logins: () => prefs.subscriptions.value.map((s) => s.source),
         isUntouched: (p) => p.name === t('profile_default') && !p.kids,
         onChanged: () => c.library.changed(),
         onSeries: (series) => c.library.watchedElsewhere(series),
       },
     )
+    c.devicesWindows = new DevicesWindows(c.household, c.scope, () => prefs.source.value, () => prefs.devicesAsked(), () => prefs.saveDevicesAsked())
     return c
   }
 

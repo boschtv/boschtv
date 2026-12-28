@@ -723,7 +723,7 @@
     <string name="devices_used">Esta suscripción ya se usa en otro dispositivo. ¿Continuar con esos perfiles?</string>
     <string name="devices_separate">Empezar por separado</string>
     <string name="devices_wait_title">Permite este dispositivo</string>
-    <string name="devices_wait_text">Abre boschtv en un dispositivo que ya uses y ve a Ajustes, Tus dispositivos. Permite este cuando muestre el mismo código.</string>
+    <string name="devices_wait_text">Abre boschtv en un dispositivo que ya uses. Allí te preguntará si este puede unirse; si no, mira en Ajustes, Tus dispositivos. Permítelo cuando muestre el mismo código.</string>
     <string name="devices_use_code">Usar el código de recuperación</string>
     <string name="devices_code">Código de recuperación</string>
     <string name="devices_code_wrong">Este código no funciona. Compruébalo e inténtalo de nuevo.</string>
@@ -750,4 +750,10 @@
     <string name="devices_erase">Dejar de usar en todos los dispositivos</string>
     <string name="devices_keep">Cada dispositivo conserva sus perfiles y su historial.</string>
     <string name="devices_removed">Este dispositivo se quitó desde otro. Sus perfiles y su historial siguen aquí.</string>
+    <string name="devices_who">¿Quién es «%1$s» en este dispositivo?</string>
+    <string name="devices_who_text">Elige la misma persona para juntar Mi lista y lo que se ha visto. Si los dos vieron la misma película, cuenta el último punto.</string>
+    <string name="devices_same">La misma persona que «%1$s»</string>
+    <string name="devices_someone_else">Otra persona</string>
+    <string name="devices_who_later">No se comparte nada hasta que elijas. También puedes hacerlo más tarde en Ajustes, en Tus dispositivos.</string>
+    <string name="devices_asks_same">Permítelo solo si la otra pantalla muestra este código:</string>
 </resources>

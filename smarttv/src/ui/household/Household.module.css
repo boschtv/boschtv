@@ -47,6 +47,17 @@
   margin-left: 8dp;
 }
 
+/* Answers with names in them. */
+.stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.stacked > * + * {
+  margin-top: 8dp;
+}
+
 .device {
   align-self: stretch;
   max-width: 640dp;
@@ -79,4 +90,32 @@
 
 .max640 {
   max-width: 640dp;
+}
+
+/* The window the app opens by itself (DevicesPrompt.tsx), as the one about a new version. */
+.scrim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 36, 0.8);
+}
+
+.card {
+  width: 620dp;
+  box-sizing: border-box;
+  padding: 32dp;
+  border-radius: 24dp;
+  background: var(--ink-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.card > * + * {
+  margin-top: 12dp;
 }

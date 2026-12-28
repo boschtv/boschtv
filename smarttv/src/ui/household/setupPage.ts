@@ -13,6 +13,8 @@ export interface SetupPage {
   ask?: { problem: string | null }
   /** The first one is the expected answer. With a field, that one is the button that sends it. */
   choices: Choice[]
+  /** Under each other: there are names in the answers. Not for so many that they would not fit. */
+  stacked?: boolean
   note?: string
 }
 
@@ -43,6 +45,18 @@ export function setupPage(v: SetupView, s: HouseholdSetup): SetupPage | null {
       return {
         title: t(v.why === 'refused' ? 'devices_refused' : v.why === 'expired' ? 'devices_expired' : 'devices_offline'),
         choices: [{ text: t('devices_try_again'), run: () => s.again() }, ...(v.why === 'offline' ? [] : [code]), notNow],
+      }
+    case 'who':
+      return {
+        title: t('devices_who', v.who.name),
+        text: t('devices_who_text'),
+        choices: [
+          ...v.who.others.map((it) => ({ text: t('devices_same', it.name), run: () => s.answer(it.profile) })),
+          { text: t('devices_someone_else'), run: () => s.answer(null) },
+          notNow,
+        ],
+        stacked: v.who.others.length < 3,
+        note: t('devices_who_later'),
       }
     case 'done':
       return null

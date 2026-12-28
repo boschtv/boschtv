@@ -1,6 +1,7 @@
 import { MutableStateFlow, type StateFlow } from '../../kit/flow'
 import type { Scope } from '../../kit/scope'
 import type { Household, Joining, Login } from './Household'
+import type { Someone } from './Reconciler'
 
 /** What the question about sharing profiles with other devices shows (the login screen, and Settings). */
 export type SetupView =
@@ -17,6 +18,8 @@ export type SetupView =
   | { at: 'recovery'; problem: null | 'wrong' | 'offline' }
   | { at: 'loading' }
   | { at: 'failed'; why: 'refused' | 'expired' | 'offline' }
+  /** In. Is this profile of this device somebody the household has already? */
+  | { at: 'who'; who: Someone }
   /** Nothing more to ask; [Household.on] says what became of it. */
   | { at: 'done' }
 
@@ -32,6 +35,8 @@ export class HouseholdSetup {
   readonly view: StateFlow<SetupView> = this.shown
   private joining: Joining | null = null
   private unsubscribe: (() => void) | null = null
+  /** Somebody was asked something; not when that could not be done now. */
+  wasAsked = false
   /** Counts the steps: an answer to an earlier one is not shown any more. */
   private step = 0
 
@@ -48,7 +53,7 @@ export class HouseholdSetup {
   begin(): void {
     const step = this.to({ at: 'checking' })
     if (!this.household.available || this.household.on) {
-      this.to({ at: 'done' })
+      this.finish()
       return
     }
     this.scope.launch(async (s) => {
@@ -58,7 +63,9 @@ export class HouseholdSetup {
       })
       const used = await this.household.isUsed(this.login)
       if (step !== this.step) return
-      if (used === null) this.unknown()
+      // Turned on somewhere else meanwhile.
+      if (this.household.on) this.finish()
+      else if (used === null) this.unknown()
       else if (used) this.to({ at: 'used' })
       // Settings has already said what it does, and was told to.
       else if (this.asked) this.yes()
@@ -92,7 +99,7 @@ export class HouseholdSetup {
       if (it.step === 'asking') return
       if (it.step === 'waiting') this.shown.value = { at: 'waiting', code: it.code }
       else if (it.step === 'loading') this.shown.value = { at: 'loading' }
-      else if (it.step === 'done') this.to({ at: 'done' })
+      else if (it.step === 'done') this.finish()
       // Gone since the question was asked: then this is the first one.
       else if (it.step === 'unknown') this.to({ at: 'first' })
       else this.to({ at: 'failed', why: it.step })
@@ -118,12 +125,34 @@ export class HouseholdSetup {
     this.scope.launch(async () => {
       const r = await this.household.recover(code)
       if (step !== this.step) return
-      this.to(r === 'done' ? { at: 'done' } : { at: 'recovery', problem: r === 'unknown' ? 'wrong' : 'offline' })
+      if (r === 'done') this.finish()
+      else this.to({ at: 'recovery', problem: r === 'unknown' ? 'wrong' : 'offline' })
     })
   }
 
-  /** "Not now", "Start separately": this device goes on by itself. It can be turned on later in Settings. */
+  /** Nothing more to ask, but perhaps who is who. */
+  private finish(): void {
+    const who = this.household.unsure.value
+    this.to(who ? { at: 'who', who } : { at: 'done' })
+  }
+
+  /** The profile that was asked about is the household's [other], or null for somebody else. */
+  answer(other: string | null): void {
+    const v = this.shown.value
+    if (v.at !== 'who') return
+    const step = this.to({ at: 'loading' })
+    this.scope.launch(async () => {
+      await this.household.answer(v.who, other)
+      if (step === this.step) this.finish()
+    })
+  }
+
+  /**
+   * "Not now", "Start separately": this device goes on by itself. It can be turned on later in Settings. Without an
+   * answer to who is who nothing is shared yet, and it is asked again the next time.
+   */
   skip(): void {
+    if (this.shown.value.at === 'who') this.household.unsureLater.value = true
     this.to({ at: 'done' })
   }
 
@@ -136,6 +165,7 @@ export class HouseholdSetup {
   private to(view: SetupView): number {
     this.drop()
     this.step++
+    if (view.at === 'first' || view.at === 'used' || view.at === 'who') this.wasAsked = true
     this.shown.value = view
     return this.step
   }

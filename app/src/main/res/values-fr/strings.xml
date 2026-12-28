@@ -723,7 +723,7 @@
     <string name="devices_used">Cet abonnement est déjà utilisé sur un autre appareil. Continuer avec ces profils ?</string>
     <string name="devices_separate">Commencer séparément</string>
     <string name="devices_wait_title">Autorisez cet appareil</string>
-    <string name="devices_wait_text">Ouvrez boschtv sur un appareil que vous utilisez déjà et allez dans Paramètres, Vos appareils. Autorisez celui-ci si le même code s\'y affiche.</string>
+    <string name="devices_wait_text">Ouvrez boschtv sur un appareil que vous utilisez déjà. Il y est demandé si celui-ci peut se joindre ; sinon, allez dans Paramètres, Vos appareils. Autorisez-le si le même code s\'y affiche.</string>
     <string name="devices_use_code">Utiliser le code de récupération</string>
     <string name="devices_code">Code de récupération</string>
     <string name="devices_code_wrong">Ce code ne fonctionne pas. Vérifiez-le et réessayez.</string>
@@ -750,4 +750,10 @@
     <string name="devices_erase">Arrêter sur tous les appareils</string>
     <string name="devices_keep">Chaque appareil garde ses propres profils et son historique.</string>
     <string name="devices_removed">Cet appareil a été retiré depuis un autre. Ses profils et son historique sont toujours là.</string>
+    <string name="devices_who">Qui est « %1$s » sur cet appareil ?</string>
+    <string name="devices_who_text">Choisissez la même personne pour réunir Ma liste et ce qui a été regardé. Si le même film a été vu des deux côtés, le dernier endroit compte.</string>
+    <string name="devices_same">La même personne que « %1$s »</string>
+    <string name="devices_someone_else">Quelqu\'un d\'autre</string>
+    <string name="devices_who_later">Rien n\'est partagé avant votre choix. Vous pouvez aussi le faire plus tard dans Paramètres, sous Vos appareils.</string>
+    <string name="devices_asks_same">N\'autorisez que si l\'autre écran affiche ce code :</string>
 </resources>
