@@ -118,8 +118,15 @@ let ids = 0
 /** How many players a page element is over: it is see-through while there is one. */
 const seeThrough = new Map<Element, number>()
 
-function lookThrough(host: Element, by: 1 | -1): void {
-  for (let el: Element | null = host; el !== null; el = el.parentElement) {
+/** [host] and all it is in. */
+function upFrom(host: Element): Element[] {
+  const list: Element[] = []
+  for (let el: Element | null = host; el !== null; el = el.parentElement) list.push(el)
+  return list
+}
+
+function lookThrough(els: readonly Element[], by: 1 | -1): void {
+  for (const el of els) {
     const n = (seeThrough.get(el) ?? 0) + by
     if (n > 0) {
       seeThrough.set(el, n)
@@ -173,6 +180,8 @@ export class NativeEngine implements Engine {
   private readonly f = new EngineFlows()
   private readonly unlisten: () => void
   private host: HTMLElement | null = null
+  /** What is see-through for this player. Kept: a host that has left the page is no longer in any of it. */
+  private through: readonly Element[] = []
   private follow = 0
   private placed = ''
   /** Until then the film is on its way, and the page's own movement is not followed. */
@@ -226,7 +235,8 @@ export class NativeEngine implements Engine {
 
   setDisplay(host: HTMLElement | null): void {
     if (this.host === host) return
-    if (this.host) lookThrough(this.host, -1)
+    lookThrough(this.through, -1)
+    this.through = host ? upFrom(host) : []
     cancelAnimationFrame(this.follow)
     window.removeEventListener(FILM_MOVES, this.moves)
     this.host = host
@@ -235,7 +245,7 @@ export class NativeEngine implements Engine {
       this.call('place', { w: 0, h: 0 })
       return
     }
-    lookThrough(host, 1)
+    lookThrough(this.through, 1)
     window.addEventListener(FILM_MOVES, this.moves)
     // The box moves with a finger, an animation or a turned phone, without anybody saying so.
     const step = () => {
