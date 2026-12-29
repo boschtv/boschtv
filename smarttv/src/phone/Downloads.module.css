@@ -183,7 +183,7 @@
   position: relative;
   flex: 0 0 128px;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
+  border-radius: var(--phone-tile-small);
   overflow: hidden;
   background: var(--ink-surface);
 }
@@ -204,10 +204,9 @@
 
 .watched {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
+  left: 8px;
+  right: 8px;
+  bottom: 7px;
 }
 
 .itemName {

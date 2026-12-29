@@ -31,7 +31,7 @@
   flex: 0 0 auto;
   width: var(--phone-poster);
   aspect-ratio: 2 / 3;
-  border-radius: 6px;
+  border-radius: var(--phone-tile);
   overflow: hidden;
   background: var(--ink-surface);
   scroll-snap-align: start;
@@ -66,9 +66,9 @@
 
 .posterProgress {
   position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
+  left: 10px;
+  right: 10px;
+  bottom: 9px;
 }
 
 /* A wide tile: 16:9 picture, the title and what is next under it. */
@@ -121,18 +121,18 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 6px;
+  border-radius: var(--phone-tile);
   overflow: hidden;
   background: var(--ink-surface);
   margin-bottom: 6px;
 }
 
+/* Inside the picture, as on the TV: along the edge the round corners would cut its ends off. */
 .wideProgress {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
+  left: 10px;
+  right: 10px;
+  bottom: 9px;
 }
 
 .wideTitle {
