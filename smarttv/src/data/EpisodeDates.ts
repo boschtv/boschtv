@@ -15,13 +15,21 @@ import type { Profiles } from './Profiles'
 import type { Trends } from './Trends'
 import { Watching } from './Watching'
 
-/** An episode of a series as TMDB has it, with the day it comes out. */
+/** An episode of a series as TMDB has it, with the day it comes out ([EpisodeDates.better]). */
 export interface AirDate {
   season: number
   number: number
   day: number
   name: string
   still: string
+}
+
+/** When TVmaze says an episode comes out: the day where it is made, and the moment itself (ms) for a channel (a streaming service gives none). */
+export interface MazeDate {
+  season: number
+  number: number
+  day: number
+  at: number | null
 }
 
 /** An episode on the calendar. [here]: this line has it; [seen]: watched to the end, or one after it was. */
@@ -87,6 +95,19 @@ export const EpisodeDates = {
   /** How an episode is kept in a list of [Trends]; the name last, as it can hold anything. */
   line(a: AirDate): string {
     return `${isoDay(a.day)}|${a.season}|${a.number}|${a.still}|${a.name}`
+  },
+
+  /**
+   * The day an episode comes out here. TMDB only has a day, filled in by volunteers: the one in America, and for many
+   * series of Apple TV a day too early. So TVmaze ([maze]) is asked too:
+   *  - it knows the moment: the day that is here ([dayOf]: on the TV's own clock);
+   *  - a series of Apple TV ([apple]) it has a day later: that day;
+   *  - anything else, and dates further apart (another way of counting the episodes): TMDB's.
+   */
+  better(tmdb: number, maze: MazeDate | null, apple: boolean, dayOf: (at: number) => number = today): number {
+    if (maze === null || Math.abs(maze.day - tmdb) > 1) return tmdb
+    if (maze.at !== null) return dayOf(maze.at)
+    return apple && maze.day === tmdb + 1 ? maze.day : tmdb
   },
 
   parse(line: string): AirDate | null {

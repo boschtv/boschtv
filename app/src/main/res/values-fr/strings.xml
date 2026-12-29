@@ -132,7 +132,7 @@
     <string name="app">Application</string>
     <string name="version">Version</string>
     <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · les licences des logiciels utilisés y figurent.</string>
-    <string name="tmdb_credit">Utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB. Données sur les services de streaming : JustWatch. Repères d\'intro et de récap : TheIntroDB et IntroDB.</string>
+    <string name="tmdb_credit">Utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB. Données sur les services de streaming : JustWatch. Repères d\'intro et de récap : TheIntroDB et IntroDB. Dates des épisodes : TMDB et TVmaze (CC BY-SA).</string>
     <string name="update_to">Mettre à jour vers %1$s</string>
     <string name="check_updates">Rechercher des mises à jour</string>
     <string name="checking">Vérification…</string>

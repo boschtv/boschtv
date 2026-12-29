@@ -7,6 +7,7 @@ import { AppDatabase } from './db/AppDatabase'
 import { EpisodeEntity, TitleCore } from './db/Entities'
 import { MemoryStorage, Prefs } from './Prefs'
 import { Trends, tmdbGenres, youtubeId } from './Trends'
+import { isoDay, today } from './EpisodeDates'
 
 // tmdbGenres is tested in Kotlin's LighterSyncTest; the rest below is new (Kotlin has no test for Trends).
 describe('tmdbGenres', () => {
@@ -73,6 +74,43 @@ describe('Trends', () => {
     expect(await trends.collection('m:t1')).toBeNull()
     expect(asked).toEqual([])
   })
+
+  it('asks TVmaze too when episodes come out, and keeps what it said when it does not answer', async () => {
+    const day = today()
+    const tmdb = { season_number: 2, episode_number: 10, air_date: isoDay(day), name: 'Ten' }
+    let maze: 'has it' | 'fails' | 'no such series' = 'fails'
+    const { trends, db, asked } = await make((p) => {
+      if (p.endsWith('/season/2')) return { episodes: [tmdb] }
+      if (p === 'tv/7') return { next_episode_to_air: tmdb, external_ids: { imdb_id: 'tt7' } }
+      if (maze === 'no such series') return 404
+      if (maze === 'fails') return 429
+      if (p.includes('/lookup/')) return { id: 70, webChannel: { name: 'Apple TV' } }
+      return [{ season: 2, number: 10, airdate: isoDay(day + 1), airtime: '', airstamp: isoDay(day + 1) + 'T12:00:00+00:00' }]
+    })
+    const dates = async () => (await trends.airDates('s:t7')).map((a) => a.day - day)
+    const again = async () => {
+      // As long ago as it takes to ask again.
+      const rows = (await db.trends().keys('air:s:t7')).map((l) => (l.startsWith('checked=') ? 'checked=0' : l))
+      await db.trends().clear('air:s:t7')
+      await db.trends().insert(rows.map((titleKey, rank) => ({ listId: 'air:s:t7', rank, titleKey })))
+      return trends.fetchAirDates('s:t7')
+    }
+    // A date from before TVmaze was asked: looked up again at once.
+    await db.trends().insert([{ listId: 'air:s:t7', rank: 0, titleKey: `asked=${Date.now()}` }])
+    expect(await trends.fetchAirDates('s:t7')).toBe(true)
+    expect(await dates()).toEqual([0]) // TVmaze never answered: TMDB's
+    maze = 'has it'
+    expect(await trends.fetchAirDates('s:t7')).toBe(false) // not due
+    expect(await again()).toBe(true)
+    expect(await dates()).toEqual([1])
+    expect(asked.slice(-2)).toEqual(['https://api.tvmaze.com/lookup/shows?imdb=tt7', 'https://api.tvmaze.com/shows/70/episodes'])
+    maze = 'fails'
+    expect(await again()).toBe(false)
+    expect(await dates()).toEqual([1])
+    maze = 'no such series'
+    expect(await again()).toBe(true)
+    expect(await dates()).toEqual([0])
+  }, 15_000)
 
   it('stores the recommendations once, in TMDB order, and the posters of the list', async () => {
     const { trends, db, asked } = await make((p) => (p.endsWith('/recommendations') ? { results: [{ id: 5, poster_path: '/a.jpg' }, { id: 6 }, { id: 5 }] } : {}))

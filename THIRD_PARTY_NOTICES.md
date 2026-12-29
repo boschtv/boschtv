@@ -98,6 +98,8 @@ The full license texts are in `licenses/dicebear-*.txt`. The app also names the 
 - **TheIntroDB and IntroDB.** "Skip intro", "Skip recap" and the next-episode countdown use community
   timestamps from [TheIntroDB](https://theintrodb.org) (by TMDB id) and [IntroDB](https://introdb.app)
   (by IMDb id, looked up through TMDB), combined so that one source's mistake does not skip any story.
+- **TVmaze.** The days new episodes come out are TMDB's, corrected with data from [TVmaze](https://www.tvmaze.com)
+  (by IMDb id, looked up through TMDB), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Your IPTV provider.** BoschTV contains no content; everything it shows comes from the
   subscription you log in with.
 

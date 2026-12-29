@@ -158,7 +158,7 @@ Plans are in [ROADMAP.md](ROADMAP.md).
   a title belongs to. The logos are loaded from TMDB at runtime; this repository contains none.
   BoschTV is not affiliated with any of these services.
 - This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming-service data by
-  JustWatch.
+  JustWatch. Episode dates corrected with data from [TVmaze](https://www.tvmaze.com) (CC BY-SA).
 - Licenses of the software BoschTV is built with: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Use BoschTV only with a subscription that holds the rights to what it streams where you live. That
   is your responsibility; the authors have no knowledge of or control over what a provider offers.

@@ -20,9 +20,13 @@ import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.TrendEntity
 import nl.boschtv.tv.data.sport.FightNight
+import nl.boschtv.tv.data.xtream.USER_AGENT
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * What is hot right now, from TMDB. The provider only knows what exists and when it was added; this adds
@@ -208,7 +212,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         return SeriesLook(e.id, e.name, e.parts.split(',').filter { it.isNotEmpty() }, art["poster"], art["backdrop"], art["plot"])
     }
 
-    /** The dates of the episodes of [key] that TMDB gave last time. */
+    /** The dates of the episodes of [key], as found last time. */
     suspend fun airDates(key: String): List<AirDate> = withContext(Dispatchers.IO) { db.trends().keys("air:$key").mapNotNull(EpisodeDates::parse) }
 
     /** Whether TMDB was ever asked for the dates of [key]. */
@@ -216,30 +220,71 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
 
     /**
      * Asks TMDB when the episodes of series [key] around today come out: twice a day, and every few days for a series
-     * without a date around now (it ended, or the next season is not announced). Returns true when the dates changed.
+     * without a date around now (it ended, or the next season is not announced). TVmaze corrects them ([EpisodeDates.better]).
+     * Returns true when the dates changed.
      */
     suspend fun fetchAirDates(key: String): Boolean = withContext(Dispatchers.IO) {
         val id = tmdbKey.find(key)?.takeIf { it.groupValues[1] == "s" }?.groupValues?.get(2)
         if (!enabled || id == null) return@withContext false
         val now = System.currentTimeMillis()
         val stored = db.trends().keys("air:$key")
-        val asked = stored.firstOrNull { it.startsWith("asked=") }?.substringAfter('=')?.toLongOrNull() ?: 0L
+        val asked = stored.firstOrNull { it.startsWith("checked=") }?.substringAfter('=')?.toLongOrNull() ?: 0L
         val today = LocalDate.now()
         val was = stored.mapNotNull(EpisodeDates::parse)
         if (now - asked < (if (was.any { it.day >= today }) 12 * 3600_000L else if (was.isNotEmpty()) 24 * 3600_000L else 3 * 86_400_000L)) return@withContext false
         val lang = prefs.content().home.locale
-        val tv = runCatching { item("tv/$id?language=$lang") }.getOrNull() ?: return@withContext false
+        val tv = runCatching { item("tv/$id?language=$lang&append_to_response=external_ids") }.getOrNull() ?: return@withContext false
         fun near(o: JsonObj?) = o?.str("air_date")?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }?.let { EpisodeDates.near(it, today) } == true
         val seasons = listOfNotNull(tv.obj("last_episode_to_air"), tv.obj("next_episode_to_air")).filter { near(it) }.mapNotNull { it.int("season_number") }.distinct()
-        val found = seasons.flatMap { n ->
+        val listed = seasons.flatMap { n ->
             val s = runCatching { item("tv/$id/season/$n?language=$lang") }.getOrNull() ?: return@withContext false
             s.list("episodes").mapNotNull { it.asObj() }.filter { near(it) }.mapNotNull { e ->
                 AirDate(n, e.int("episode_number") ?: return@mapNotNull null, LocalDate.parse(e.str("air_date")), e.str("name").orEmpty(),
                     e.str("still_path")?.takeIf { it.isNotBlank() }?.let { "https://image.tmdb.org/t/p/w500$it" }.orEmpty())
             }
         }
-        store("air:$key", listOf("asked=$now") + found.map(EpisodeDates::line))
+        val maze = if (listed.isEmpty()) null else runCatching { mazeDates(tv.obj("external_ids")?.str("imdb_id").orEmpty()) }.getOrNull()
+        val zone = ZoneId.systemDefault()
+        val found = listed.map { a ->
+            fun same(season: Int, number: Int) = season == a.season && number == a.number
+            // TVmaze gave no answer: what it said last time still counts.
+            if (maze == null) was.firstOrNull { same(it.season, it.number) && ChronoUnit.DAYS.between(a.day, it.day) in -1L..1L }?.let { a.copy(day = it.day) } ?: a
+            else a.copy(day = EpisodeDates.better(a.day, maze.dates.firstOrNull { same(it.season, it.number) }, maze.apple, zone))
+        }
+        // "checked", no longer "asked": the dates from before TVmaze was asked are looked up again at once.
+        store("air:$key", listOf("checked=$now") + found.map(EpisodeDates::line))
         found.toSet() != was.toSet()
+    }
+
+    /** What TVmaze has on a series: whether it is one of Apple TV, and when its episodes come out. */
+    private class Maze(val apple: Boolean, val dates: List<MazeDate>)
+
+    /** Asks TVmaze (free, no key) about the series with this IMDb id; nothing in it when TVmaze does not know the series. Throws without an answer. */
+    private suspend fun mazeDates(imdb: String): Maze {
+        val none = Maze(false, emptyList())
+        if (imdb.isBlank()) return none
+        delay(MAZE_PAUSE_MS)
+        val show = maze("lookup/shows?imdb=$imdb").asObj() ?: return none
+        delay(MAZE_PAUSE_MS)
+        val episodes = maze("shows/${show.long("id") ?: return none}/episodes") as? List<*> ?: return none
+        return Maze(show.obj("webChannel")?.str("name").orEmpty().startsWith("Apple TV"), episodes.mapNotNull { x ->
+            val e = x.asObj() ?: return@mapNotNull null
+            runCatching {
+                // Without a time of its own, TVmaze's moment is noon: that says nothing.
+                val at = if (e.str("airtime").isNullOrBlank()) null else e.str("airstamp")?.let { OffsetDateTime.parse(it).toInstant() }
+                MazeDate(e.int("season")!!, e.int("number")!!, LocalDate.parse(e.str("airdate")), at)
+            }.getOrNull()
+        })
+    }
+
+    /** One answer of TVmaze, which never gets TMDB's token; null for what it does not have. */
+    private fun maze(path: String): Any? {
+        val req = Request.Builder().url("https://api.tvmaze.com/$path").header("User-Agent", USER_AGENT).build()
+        http.newCall(req).execute().use { resp ->
+            if (resp.code == 404) return null
+            if (!resp.isSuccessful) error("TVmaze ${resp.code}")
+            return JsonReader.of(resp.body!!.source()).readJsonValue()
+        }
     }
 
     /** Asks TMDB for the look of a film series, once a month: a new film may have come out. Returns true when something was stored. */
@@ -317,6 +362,8 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     private val TMDB_FRESH_MS = 30L * 24 * 3600_000
+    /** Before each question to TVmaze, which allows 20 in ten seconds. */
+    private val MAZE_PAUSE_MS = 1000L
 
     /** Looks one title up when it was not yet, in another language, or over a month ago. True when something new was stored. */
     suspend fun lookUpOne(key: String): Boolean = withContext(Dispatchers.IO) {

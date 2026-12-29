@@ -16,6 +16,26 @@ describe('EpisodeDatesTest', () => {
     expect(EpisodeDates.parse('')).toBe(null)
   })
 
+  /** TMDB's day, put right by TVmaze: the moment of a channel, and Apple TV's day that TMDB has too early. */
+  it('better', () => {
+    const better = (tmdb: string, maze: string | null, at: string | null = null, apple = false, hours = 1) => isoDay(EpisodeDates.better(
+      day(tmdb), maze === null ? null : { season: 2, number: 10, day: day(maze), at: at === null ? null : Date.parse(at) }, apple,
+      (ms) => Math.floor((ms + hours * 3600_000) / 86_400_000)))
+    // Stick: Apple's own date is the 30th.
+    expect(better('2026-12-29', '2026-12-30', null, true)).toBe('2026-12-30')
+    expect(better('2026-12-30', '2026-12-30', null, true)).toBe('2026-12-30')
+    expect(better('2026-12-30', '2026-12-29', null, true)).toBe('2026-12-30')
+    // Another streaming service: TMDB's.
+    expect(better('2026-12-29', '2026-12-30')).toBe('2026-12-29')
+    // The Gilded Age: Sunday evening in New York is Monday here.
+    expect(better('2026-12-20', '2026-12-20', '2026-12-21T02:00:00Z')).toBe('2026-12-21')
+    expect(better('2026-12-20', '2026-12-20', '2026-12-21T02:00:00Z', false, -5)).toBe('2026-12-20')
+    // TVmaze does not have it, or counts the episodes in another way.
+    expect(better('2026-12-29', null, null, true)).toBe('2026-12-29')
+    expect(better('2026-12-29', '2027-01-06', null, true)).toBe('2026-12-29')
+    expect(better('2026-12-20', '2026-12-27', '2026-12-28T02:00:00Z')).toBe('2026-12-20')
+  })
+
   /** Oldest day first, one tile per series; not the specials, nor what is too long ago or too far ahead. */
   it('days', () => {
     const all = [

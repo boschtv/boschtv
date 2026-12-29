@@ -132,7 +132,7 @@
     <string name="app">Uygulama</string>
     <string name="version">Sürüm</string>
     <string name="open_source">Açık kaynak (MIT) · github.com/boschtv/boschtv · kullanılan yazılımların lisansları orada listelenir.</string>
-    <string name="tmdb_credit">TMDB API\'sini kullanır, ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. Yayın servisi verileri: JustWatch. Atlama süreleri: TheIntroDB ve IntroDB.</string>
+    <string name="tmdb_credit">TMDB API\'sini kullanır, ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. Yayın servisi verileri: JustWatch. Atlama süreleri: TheIntroDB ve IntroDB. Bölüm tarihleri: TMDB ve TVmaze (CC BY-SA).</string>
     <string name="update_to">%1$s sürümüne güncelle</string>
     <string name="check_updates">Güncellemeleri denetle</string>
     <string name="checking">Denetleniyor…</string>
