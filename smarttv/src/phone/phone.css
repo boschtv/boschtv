@@ -25,6 +25,10 @@
   --phone-bar: 64px;
   /* A button's corners, as the TV's (Components.module.css): rounded, no pill. Round is for icons alone. */
   --phone-corner: 14px;
+  /* The corners of a poster or a wide picture, as the TV's tiles (CORNER in Components.kt); those of the smaller
+     pictures beside a text, as round for their size. */
+  --phone-tile: 14px;
+  --phone-tile-small: 10px;
   --phone-top: env(safe-area-inset-top, 0px);
   --phone-bottom: env(safe-area-inset-bottom, 0px);
   /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */

@@ -202,17 +202,9 @@
   position: relative;
   flex: 0 0 38%;
   aspect-ratio: 16 / 9;
-  border-radius: 6px;
+  border-radius: var(--phone-tile-small);
   overflow: hidden;
   background: var(--ink-surface);
-}
-
-.stillProgress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
 }
 
 .episodeText {
