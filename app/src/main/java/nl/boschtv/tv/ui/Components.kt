@@ -871,8 +871,8 @@ val WIDE_H = 133.dp
  */
 @Composable
 fun TileProgress(f: Float, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF))) {
-        Box(Modifier.widthIn(min = 18.dp).fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(Ink.Text))
+    Box(modifier.fillMaxWidth().height(4.dp).background(Color(0x66000000))) {
+        Box(Modifier.widthIn(min = 18.dp).fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(Ink.Accent))
     }
 }
 
@@ -909,9 +909,7 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                         }
                     }
                     if (!done && p > 0f) {
-                        // How far you are, on a shade so it reads on any image.
-                        // Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
-                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(44.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+                        // How far you are. Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
                         TileProgress(p, Modifier.align(Alignment.BottomStart))
                     }
                 }

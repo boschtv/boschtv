@@ -439,14 +439,8 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
             <SymIcon sym="Check" size={19} />
           </div>
         ) : null}
-        {/* How far you are, on a shade so it reads on any image.
-            Not started yet (the next episode), or the length is unknown: no bar, rather than a stub. */}
-        {!done && progress > 0 ? (
-          <>
-            <div className={css.progressShade} />
-            <TileProgress f={progress} />
-          </>
-        ) : null}
+        {/* How far you are. Not started yet (the next episode), or the length is unknown: no bar, rather than a stub. */}
+        {!done && progress > 0 ? <TileProgress f={progress} /> : null}
       </>
     )
   }
