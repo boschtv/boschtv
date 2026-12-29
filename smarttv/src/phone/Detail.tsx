@@ -19,7 +19,7 @@ import { BrowseArgs } from '../ui/Home'
 import { format, genreLine, t, Texts, versionLabel } from '../ui/Texts'
 import { EpisodeDownload, FilmDownload, SeasonDownload } from './Downloads'
 import { useNav } from './nav'
-import { Button, Chip, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller, Sheet, SheetLine } from './parts'
+import { Button, Chip, Edge, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller, Sheet, SheetLine } from './parts'
 import { usePlayingHere } from './Player'
 import { filmFile, filmWeight, weightLine } from './versions'
 import css from './Detail.module.css'
@@ -335,6 +335,7 @@ export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefi
       <button className={css.episode + (p.on ? ' ' + css.episodeOn : '')} onClick={p.onTap} aria-current={p.on ? 'true' : undefined}>
         <span className={css.still}>
           <Picture src={firstPicture(photoOf(e, photos), p.fallback)} instead={p.fallback} onMissing={() => c.episodePhotos.missing(e)} />
+          <Edge />
           {frac > 0 ? <Progress value={frac} edge /> : null}
         </span>
         <span className={css.episodeText}>

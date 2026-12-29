@@ -65,6 +65,7 @@ import {
   ROW_PAD_TOP,
   ROW_TITLE_H,
   Tile,
+  TileEdge,
   useContainer,
   WIDE_H,
   WIDE_W,
@@ -1731,6 +1732,7 @@ function FilmPoster(p: { item: ProgrammeTile; focus: FocusProps; onFocus: () => 
             <Lines max={3} className={'text-titleSmall ' + css.posterTitle}>{a.title}</Lines>
           </>
         )}
+        <TileEdge />
         <span className={'text-labelSmall ' + css.chip + (onAir ? ' ' + css.chipLive : '')}>{whenText.toUpperCase()}</span>
         {onAir ? <Progress a={a} /> : null}
       </Tile>
@@ -1794,6 +1796,7 @@ function Shortcut(p: { item: ShortcutTile; focus: FocusProps; onFocus: () => voi
     return (
       <Tile onClick={p.onClick} onFocus={p.onFocus} scale={1} ring={false} focusRing={CORNER} focus={p.focus} className={css.wideTile} data={data}>
         <SportsFan item={p.item} />
+        <TileEdge />
       </Tile>
     )
   }
@@ -1873,6 +1876,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
             <SymIcon sym="Star" filled size={18} />
           </span>
         ) : null}
+        <TileEdge />
         {item.now != null ? <Progress a={item.now} /> : null}
         {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
@@ -1897,6 +1901,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
         )}
         <div className={css.topStart}>{live ? <LiveBadge /> : item.missed ? <OverTag text={t('watch_back')} /> : <OverTag text={dayTime(a.start)} />}</div>
         {(img != null || art != null) && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
+        <TileEdge />
         {live ? <Progress a={a} /> : null}
         {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
@@ -1912,6 +1917,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
     content = (
       <>
         <SportArt event={e} />
+        <TileEdge />
         <SportScore m={item.m} clock={false} raised={false} />
         <div className={css.topStart + ' ' + css.tagRow}>
           {e.state === EventState.LIVE ? (

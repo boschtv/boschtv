@@ -76,6 +76,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -333,6 +335,17 @@ fun Tile(
     ) { content() }
 }
 
+/**
+ * The edge of a tile with a picture: a hairline of see-through white just inside it, so a dark picture stands out from
+ * the page. Put over the picture, under the bar that says how far it is.
+ */
+@Composable
+fun TileEdge(corner: Dp = CORNER) = Box(Modifier.fillMaxSize().drawBehind {
+    // Twice as wide and right on the tile's outline: the tile cuts off the outer half. A line that ends at the outline
+    // itself is softened twice in the corners, and gets thin and faint there.
+    drawRoundRect(Color.White.copy(alpha = 0.28f), cornerRadius = CornerRadius(corner.toPx()), style = Stroke(1.dp.toPx()))
+})
+
 /** The calm grey of a tile without a picture ([EndTile], the slim buttons of Live TV), and a little lighter under the remote. */
 val CalmTile = Ink.Text.copy(alpha = 0.07f)
 val CalmTileHi = Ink.Text.copy(alpha = 0.14f)
@@ -373,6 +386,7 @@ fun FanTile(name: String, line: String?, cards: Int, look: Brush, onClick: () ->
                 Text(name, style = MaterialTheme.typography.titleMedium.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = Ink.Text)
                 if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFFC3C8E0), modifier = Modifier.padding(top = 2.dp))
             }
+            TileEdge()
         }
     }
 }
@@ -654,6 +668,7 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
         }, onFocus = onFocus, scale = 1f, ring = false, onLongClick = onLongClick ?: { CardMenu.open(card, menuRow, me) }) {
         Box(Modifier.fillMaxSize()) {
             if (wide) KeyArt(card.copy(poster = poster)) else Art(poster, card.title, Modifier.fillMaxSize())
+            TileEdge()
             if (badge) card.newBadge?.let { word ->
                 Text(word, style = MaterialTheme.typography.labelSmall, color = Color.White,
                     modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
@@ -833,6 +848,7 @@ fun WideArtCard(card: Card, onClick: () -> Unit, width: Dp, height: Dp, modifier
         onLongClick = onLongClick ?: { CardMenu.open(card, menuRow, me) }) {
         Box(Modifier.fillMaxSize()) {
             KeyArt(card)
+            TileEdge()
             if (badge) card.newBadge?.let { word -> Text(word, style = MaterialTheme.typography.labelSmall, color = Color.White,
                 modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp)) }
         }
@@ -896,6 +912,7 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                     Text(nl.boschtv.tv.data.soonWord(s, java.time.LocalDate.now()), style = MaterialTheme.typography.labelLarge, color = Ink.Bg, maxLines = 1,
                         modifier = Modifier.padding(8.dp).background(Ink.Text, RoundedCornerShape(6.dp)).padding(horizontal = 9.dp, vertical = 4.dp))
                 }
+                TileEdge()
                 card.progress?.let { p ->
                     val done = p >= 0.999f
                     // Seen to the end: the picture steps back a little, so what is still to watch stands out,
@@ -970,6 +987,7 @@ fun ServiceCard(service: Service, onClick: () -> Unit, onFocus: (() -> Unit)? = 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(service.label, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(8.dp))
             if (logo != null) AsyncImage(logo, service.label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            TileEdge(27.dp)
         }
     }
 }

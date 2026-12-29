@@ -18,7 +18,7 @@ import { duration } from '../ui/Format'
 import { format, plural, t, Texts, versionLabel, versionNames } from '../ui/Texts'
 import { useNav } from './nav'
 import { contentKey, fileChoices, has, inOrder, offered, size, wantedLanguages, type FileChoice } from './versions'
-import { Empty, firstPicture, Loading, PageBar, PhoneIcon, Picture, Progress, Scroller, Sheet, SheetLine, TabTop } from './parts'
+import { Edge, Empty, firstPicture, Loading, PageBar, PhoneIcon, Picture, Progress, Scroller, Sheet, SheetLine, TabTop } from './parts'
 import css from './Downloads.module.css'
 
 /* ---------- keeping ---------- */
@@ -351,6 +351,7 @@ function DownloadedList(): JSX.Element {
                 <PhoneIcon name="play" size={20} />
               </span>
             ) : null}
+            <Edge />
             {watched > 0 ? <Progress value={watched} edge /> : null}
           </span>
           <span className={css.itemText}>
