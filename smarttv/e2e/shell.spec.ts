@@ -13,6 +13,8 @@ function watchErrors(page: Page): string[] {
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
     // A picture or stream the network did not give is not an error of the app.
+    // The scoreboards are asked from the browser too, which a desktop browser blocks (CORS).
+    if (/site\.api\.espn\.com.*CORS policy|no scoreboard could be reached/.test(m.text())) return
     if (m.type() === 'error' && m.text().indexOf('Failed to load resource') < 0) errors.push(m.text())
   })
   return errors
@@ -520,8 +522,7 @@ test('Live TV from the bar: Down lands on the first tile, and so does the wheel'
   await page.mouse.wheel(0, 120)
   await expect.poll(row).not.toBe(before)
   expect(await inLive()).toBe(true)
-  // The match scoreboard is asked from the browser too, which a desktop browser blocks (CORS).
-  expect(errors.filter((e) => e.indexOf('CORS policy') < 0)).toEqual([])
+  expect(errors).toEqual([])
 })
 
 test('Remove from Continue watching: the title is gone at once, and still gone after a restart', async ({ page }) => {

@@ -23,6 +23,7 @@ import nl.boschtv.tv.ui.goalText
 import nl.boschtv.tv.ui.matchNow
 import nl.boschtv.tv.ui.matchOn
 import nl.boschtv.tv.ui.mySport
+import nl.boschtv.tv.ui.placeOf
 import nl.boschtv.tv.ui.rowRank
 import nl.boschtv.tv.ui.sportRow
 import nl.boschtv.tv.ui.statLines
@@ -162,6 +163,31 @@ class LiveRowsAndStatsTest {
         assertEquals(setOf("all/FOOTBALL", "all/TENNIS", "all/DARTS"), all.map { it.id }.toSet())
         assertEquals(listOf(MatchTile(football)), all.first { it.id == "all/FOOTBALL" }.items)
         assertTrue(all.all { it.items.size == 1 })
+    }
+
+    @Test fun `the remote goes along with a programme that became a match of today, not to its neighbour`() {
+        val football = onChannel(1, 5, 115)
+        val was = show(1, "Premier League", 5, 115)
+        val other = show(2, "Tennis: ATP", 0, 120)
+        val today = LiveRowData("sport", "", listOf(MatchTile(football)))
+        fun row(vararg t: ProgrammeTile) = LiveRowData("now/sport", "", t.toList())
+        assertEquals("now/sport" to was.key, placeOf(listOf(today, row(was, other)), "now/sport", was.key, 0, was, listOf(football)))
+        assertEquals("sport" to "m/m1", placeOf(listOf(today, row(other)), "now/sport", was.key, 0, was, listOf(football)))
+        assertEquals("sport" to "m/m1", placeOf(listOf(today), "now/sport", was.key, 0, was, listOf(football)))
+        // No match of it: the same place in the row.
+        assertEquals("now/sport" to other.key, placeOf(listOf(today, row(other)), "now/sport", was.key, 3, was, emptyList()))
+        assertNull(placeOf(listOf(today), "now/sport", was.key, 0, was, emptyList()))
+    }
+
+    @Test fun `a match that is on goes to the channel that shows it now`() {
+        fun v(n: Long, start: Long, stop: Long) = LiveSport.Version(channel(n), "nl", start * min, stop * min)
+        val m = onChannel(1, 0, 120).let { it.copy(event = it.event.copy(state = EventState.LIVE), versions = LiveSport.onNowFirst(listOf(v(1, 90, 150), v(2, 0, 120), v(3, 0, 130)), 60 * min)) }
+        assertEquals(listOf("0/c2", "0/c3", "0/c1"), m.versions.map { it.channel.family })
+        assertTrue(m.onAir(60 * min))
+        // The one that starts later shows something else for now: its page, not the channel.
+        assertEquals(listOf(false, false, true), m.versions.map { m.later(it, 60 * min) })
+        assertEquals(false, m.copy(versions = listOf(v(1, 90, 150))).onAir(60 * min))
+        assertEquals(true, m.copy(versions = listOf(v(1, 65, 150))).onAir(60 * min))
     }
 
     @Test fun `a match that runs late stays on its channel past the guide`() {

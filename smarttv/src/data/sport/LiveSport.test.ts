@@ -68,6 +68,32 @@ describe('LiveSport', () => {
     expect(espn.events).toHaveBeenCalledTimes(2)
   })
 
+  it('without any answer keeps the last matches, and asks again soon', async () => {
+    let down = false
+    const { sport, espn } = make({ espn: { events: vi.fn(async () => { if (down) throw new Error('down'); return events }) } })
+    expect((await sport.today(NOW)).length).toBe(1)
+    expect(sport.settled).toBe(true)
+    down = true
+    expect((await sport.today(NOW + 61_000)).length).toBe(1)
+    expect(sport.settled).toBe(false)
+    down = false
+    await sport.today(NOW + 72_000)
+    expect(sport.settled).toBe(true)
+    expect(espn.events).toHaveBeenCalledTimes(3)
+  })
+
+  it('a match that is on goes to the channel that shows it now', () => {
+    const min = 60_000
+    const v = (family: string, start: number, stop: number) => new LiveSport.Version(channel(family, family), 'nl', start * min, stop * min)
+    const m = new LiveSport.Match(arsenal, LiveSport.onNowFirst([v('a', 90, 150), v('b', 0, 120), v('c', 0, 130)], 60 * min))
+    expect(m.versions.map((it) => it.channel.family)).toEqual(['b', 'c', 'a'])
+    expect(m.onAir(60 * min)).toBe(true)
+    // The one that starts later shows something else for now: its page, not the channel.
+    expect(m.versions.map((it) => m.later(it, 60 * min))).toEqual([false, false, true])
+    expect(new LiveSport.Match(arsenal, [v('a', 90, 150)]).onAir(60 * min)).toBe(false)
+    expect(new LiveSport.Match(arsenal, [v('a', 65, 150)]).onAir(60 * min)).toBe(true)
+  })
+
   it('keeps a match that runs late, past the guide', () => {
     const min = 60_000
     const v = (family: string, stop: number, guess: boolean = false) => new LiveSport.Version(channel(family, family), 'nl', 0, stop * min, guess)

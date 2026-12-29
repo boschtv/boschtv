@@ -9,7 +9,7 @@ import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { Tournament } from '../data/sport/Tournament'
 import { sortedBy } from '../kit/collections'
-import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow, allSports, LiveRowData, matchNow, mySport, todayRow } from './LiveHome'
+import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow, allSports, LiveRowData, matchNow, mySport, placeOf, todayRow } from './LiveHome'
 import { airingKind } from './ProgrammePage'
 
 const ch = (family: string, name: string = family) => ({ family, name, archive: false }) as unknown as LiveChannel
@@ -114,6 +114,27 @@ describe('all sports', () => {
     expect(all.map((it) => it.id).sort()).toEqual(['all/DARTS', 'all/FOOTBALL', 'all/TENNIS'])
     expect(all.find((it) => it.id === 'all/FOOTBALL')!.items.map((it) => it.key)).toEqual(['m/1'])
     expect(all.every((it) => it.items.length === 1)).toBe(true)
+  })
+})
+
+describe('placeOf', () => {
+  const show = (n: number, title: string) => new ProgrammeTile(airing({ title, family: `0/c${n}`, stop: 120 * 60_000 }), ch(`0/c${n}`))
+  const darts = show(1, 'WK Darts')
+  const other = show(2, 'Tennis')
+  const m = match(EventState.LIVE, [new LiveSport.Version(ch('0/c1'), 'nl', 0, 120 * 60_000)])
+  const today = new LiveRowData('sport', '', [new MatchTile(m), new ShortcutTile(false, false, false, true)])
+  const row = (...items: ProgrammeTile[]) => new LiveRowData('now/sport', '', items)
+
+  it('goes along with a programme that became a match of today, not to its neighbour', () => {
+    expect(placeOf([today, row(darts, other)], 'now/sport', darts.key, 0, darts, [m])).toEqual(['now/sport', darts.key])
+    expect(placeOf([today, row(other)], 'now/sport', darts.key, 0, darts, [m])).toEqual(['sport', 'm/1'])
+    expect(placeOf([today], 'now/sport', darts.key, 0, darts, [m])).toEqual(['sport', 'm/1'])
+  })
+
+  it('else stays at the same place in the row', () => {
+    expect(placeOf([today, row(other)], 'now/sport', darts.key, 3, darts, [])).toEqual(['now/sport', other.key])
+    expect(placeOf([today, row(other)], 'now/sport', darts.key, 0, null, [m])).toEqual(['now/sport', other.key])
+    expect(placeOf([today], 'now/sport', darts.key, 0, darts, [])).toBeNull()
   })
 })
 

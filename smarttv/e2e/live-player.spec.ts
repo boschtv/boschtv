@@ -23,7 +23,7 @@ function watch(page: Page): string[] {
 }
 
 /** What may fail on this laptop: the sports feed (no CORS), pictures from outside, the 404 channel itself. */
-const real = (errors: string[]) => errors.filter((e) => !/espn|tmdb|image|favicon|logo|\.png|\.jpg|f1api|2007|Loader error|IOException/i.test(e))
+const real = (errors: string[]) => errors.filter((e) => !/espn|no scoreboard could be reached|tmdb|image|favicon|logo|\.png|\.jpg|f1api|2007|Loader error|IOException/i.test(e))
 
 async function open(page: Page, query: string): Promise<void> {
   await page.goto(`/#bench/live?${query}`)

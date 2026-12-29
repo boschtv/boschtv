@@ -27,6 +27,8 @@ object WarmPages {
             delay(AFTER_MS)
             val profile = c.profiles.id()
             turn()
+            // Not waited for: it is mostly waiting for the scoreboards.
+            launch { quietly { warmSport(c) } }
             quietly { warmLiveTv(c) }
             val pages = listOf<Pair<Int?, Service?>>(KIND_MOVIE to null, KIND_SERIES to null) + c.catalog.services().map { null to it }
             for ((kind, service) in pages) {
