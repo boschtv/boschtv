@@ -72,6 +72,12 @@ test('live TV pulled down, closed or gone back from leaves the page it was opene
     await expect(page.locator('body'), how).toHaveAttribute('data-see-through')
     // On its way in it does not take the finger yet.
     await page.waitForTimeout(500)
+    // Full screen is in the corner at the bottom right, however short or long the channel's name is.
+    const at = (await page.getByTestId('phone-big').boundingBox())!
+    const film = (await page.locator('.phone-player-box').boundingBox())!
+    expect(film.x + film.width - (at.x + at.width), how).toBeCloseTo(10, 0)
+    expect(film.y + film.height - (at.y + at.height), how).toBeCloseTo(4, 0)
+    expect(at.width, how).toBe(44)
     await close()
     await expect(page.locator('.phone-player'), how).toBeHidden()
     await expect(page.locator('body'), how).not.toHaveAttribute('data-see-through')

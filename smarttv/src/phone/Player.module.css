@@ -84,6 +84,7 @@
 }
 
 .corner {
+  flex: 0 0 auto;
   width: 44px;
   height: 44px;
   display: flex;
@@ -362,12 +363,13 @@
   background: #fff;
 }
 
+/* As wide as the player: the full screen button is at its end, where a film has it. */
 .liveLine {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding-bottom: 6px;
 }
 
 .live {
