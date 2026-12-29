@@ -34,7 +34,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   margin-bottom: 6px;
-  border-radius: 6px;
+  border-radius: var(--phone-tile);
   overflow: hidden;
   background: var(--ink-surface);
 }
@@ -74,14 +74,6 @@
   text-overflow: ellipsis;
 }
 
-.progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
-}
-
 /* LIVE, as on the TV's tiles. */
 .live {
   display: inline-flex;
@@ -112,8 +104,8 @@
 
 .tags {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 8px;
+  left: 8px;
   display: flex;
   gap: 4px;
 }
@@ -121,8 +113,8 @@
 /* A channel's mark on what it shows now. */
 .logoPill {
   position: absolute;
-  left: 6px;
-  bottom: 8px;
+  left: 8px;
+  bottom: 11px;
   display: flex;
   align-items: center;
   max-width: 60%;
@@ -160,8 +152,8 @@
 
 .logoCorner {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   max-width: 48px;
   max-height: 20px;
   object-fit: contain;
@@ -182,8 +174,8 @@
 
 .star {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   color: #ffc94d;
 }
 
@@ -288,7 +280,7 @@
   width: 100%;
   aspect-ratio: 2 / 3;
   margin-bottom: 6px;
-  border-radius: 6px;
+  border-radius: var(--phone-tile);
   overflow: hidden;
   background: var(--ink-surface);
 }

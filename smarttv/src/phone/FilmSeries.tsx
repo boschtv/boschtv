@@ -109,7 +109,7 @@ function Film(p: { film: Card; number: number; progress: ProgressEntity | undefi
       <button className={css.film} onClick={p.onTap} data-key={film.key}>
         <span className={css.poster}>
           <Picture src={firstPicture(film.poster)} />
-          {way > 0 ? <Progress value={way} className={css.progress} /> : null}
+          {way > 0 ? <Progress value={way} edge /> : null}
         </span>
         <span className={css.text}>
           <span className={css.title}>{film.title}</span>

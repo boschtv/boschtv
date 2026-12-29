@@ -351,7 +351,7 @@ function DownloadedList(): JSX.Element {
                 <PhoneIcon name="play" size={20} />
               </span>
             ) : null}
-            {watched > 0 ? <Progress value={watched} className={css.watched} /> : null}
+            {watched > 0 ? <Progress value={watched} edge /> : null}
           </span>
           <span className={css.itemText}>
             <span className={css.itemName}>{episode ? i.number + '. ' + i.line : i.name}</span>

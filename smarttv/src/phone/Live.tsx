@@ -325,7 +325,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
             <Icon sym="Star" size={16} filled />
           </span>
         ) : null}
-        {item.now != null ? <Progress value={done(item.now, now)} className={css.progress} /> : null}
+        {item.now != null ? <Progress value={done(item.now, now)} edge /> : null}
       </>
     )
   } else if (item instanceof ProgrammeTile) {
@@ -339,7 +339,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
         ) : logo != null ? <img className={css.logoMid} src={logo} alt="" loading="lazy" /> : null}
         <span className={css.tags}>{live ? <LiveBadge /> : <span className={css.tag}>{item.missed ? t('watch_back') : dayTime(a.start)}</span>}</span>
         {a.image && logo != null ? <img className={css.logoCorner} src={logo} alt="" loading="lazy" /> : null}
-        {live ? <Progress value={done(a, now)} className={css.progress} /> : null}
+        {live ? <Progress value={done(a, now)} edge /> : null}
       </>
     )
   } else {
@@ -396,7 +396,7 @@ function FilmPoster(p: { item: ProgrammeTile; onTap: (it: LiveItem) => void; onH
           </>
         )}
         <span className={css.tags}>{onAir ? <LiveBadge /> : <span className={css.tag}>{dayTime(a.start)}</span>}</span>
-        {onAir ? <Progress value={done(a, now)} className={css.progress} /> : null}
+        {onAir ? <Progress value={done(a, now)} edge /> : null}
       </span>
       <span className={css.line}>{item.ch?.name ?? a.channelName}</span>
       {item.art != null && item.art.rating > 0 ? <span className={css.rating}>{format(Texts.language, '★ %.1f', [item.art.rating])}</span> : null}

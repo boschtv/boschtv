@@ -25,13 +25,27 @@
   background: var(--ink-accent);
 }
 
+/* Along the bottom edge of a picture. The picture's round corner cuts off the start of it, so what has just
+   been started is drawn a little further than it is, or nothing of it would show. */
+.progressEdge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+
+.progressEdge .progressBegun {
+  min-width: 18px;
+}
+
 /* A poster: 2:3, rounded, its title on the plain surface while it has no picture. */
 .poster {
   position: relative;
   flex: 0 0 auto;
   width: var(--phone-poster);
   aspect-ratio: 2 / 3;
-  border-radius: 6px;
+  border-radius: var(--phone-tile);
   overflow: hidden;
   background: var(--ink-surface);
   scroll-snap-align: start;
@@ -62,13 +76,6 @@
   text-align: center;
   color: var(--ink-soft);
   overflow: hidden;
-}
-
-.posterProgress {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
 }
 
 /* A wide tile: 16:9 picture, the title and what is next under it. */
@@ -121,18 +128,10 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 6px;
+  border-radius: var(--phone-tile);
   overflow: hidden;
   background: var(--ink-surface);
   margin-bottom: 6px;
-}
-
-.wideProgress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 0;
 }
 
 .wideTitle {
