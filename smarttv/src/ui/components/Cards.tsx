@@ -392,6 +392,18 @@ export function RankNumeral(p: { rank: number }): JSX.Element {
 export const WIDE_W = 236
 export const WIDE_H = 133
 
+/**
+ * How far something is ([f], 0 to 1), along the bottom edge of its tile. The tile's round corner cuts off the
+ * start of the bar, so what has only just begun is drawn a little further than it is, or nothing of it would show.
+ */
+export function TileProgress(p: { f: number }): JSX.Element {
+  return (
+    <div className={css.progressTrack}>
+      <div className={css.progressFill} style={{ width: Math.min(1, Math.max(0, p.f)) * 100 + '%' }} />
+    </div>
+  )
+}
+
 export interface WideCardProps {
   card: Card
   onClick: () => void
@@ -427,16 +439,8 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
             <SymIcon sym="Check" size={19} />
           </div>
         ) : null}
-        {/* How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
-            Not started yet (the next episode), or the length is unknown: no bar, rather than a stub. */}
-        {!done && progress > 0 ? (
-          <>
-            <div className={css.progressShade} />
-            <div className={css.progressTrack}>
-              <div className={css.progressFill} style={{ width: Math.min(1, Math.max(0.03, progress)) * 100 + '%' }} />
-            </div>
-          </>
-        ) : null}
+        {/* How far you are. Not started yet (the next episode), or the length is unknown: no bar, rather than a stub. */}
+        {!done && progress > 0 ? <TileProgress f={progress} /> : null}
       </>
     )
   }
