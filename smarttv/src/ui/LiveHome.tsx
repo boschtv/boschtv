@@ -71,7 +71,7 @@ import {
   WithPivot,
 } from './Components'
 import { GuideImage, GuideImages } from './GuideImage'
-import { Warm } from './components/Cards'
+import { TileProgress, Warm } from './components/Cards'
 import { LiveSearchPanel } from './LiveSearch'
 import { ClubsPanel, nameOf, SPORTS } from './ClubsPanel'
 import { PanelBack } from './LineUps'
@@ -1926,12 +1926,7 @@ export function tileText(item: Exclude<LiveItem, ShortcutTile>, match: LiveSport
 }
 
 function Progress(p: { a: Airing }): JSX.Element {
-  const f = Math.min(1, Math.max(0.03, (Date.now() - p.a.start) / Math.max(p.a.stop - p.a.start, 1)))
-  return (
-    <div className={css.tileProgress}>
-      <div className={css.tileProgressFill} style={{ width: f * 100 + '%' }} />
-    </div>
-  )
+  return <TileProgress f={(Date.now() - p.a.start) / Math.max(p.a.stop - p.a.start, 1)} />
 }
 
 /** One match on several channels: which one to watch, the viewer's own language first. */
