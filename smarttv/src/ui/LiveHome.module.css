@@ -443,11 +443,11 @@
   align-items: center;
 }
 
-/* MatchBand at the bottom of a tile: 8 dp from the left and from the bottom. */
+/* MatchBand at the bottom of a tile: 8 dp from the left, 16 dp from the bottom. */
 .bandAt {
   position: absolute;
   left: 8dp;
-  bottom: 8dp;
+  bottom: 16dp;
   max-width: 220dp;
 }
 

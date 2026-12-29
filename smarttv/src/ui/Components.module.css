@@ -737,6 +737,18 @@
   background: var(--ink-accent);
 }
 
+/* On the tile the remote is on: free of the edge, or it would run along the white ring. */
+.tile[data-focused] .progressTrack {
+  left: 10dp;
+  right: 10dp;
+  bottom: 10dp;
+  border-radius: 2dp;
+}
+
+.tile[data-focused] .progressFill {
+  border-radius: 2dp;
+}
+
 .serviceCard {
   width: 104dp;
   height: 104dp;

@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -868,11 +870,14 @@ val WIDE_H = 133.dp
 /**
  * How far something is ([f], 0 to 1), along the bottom edge of its tile. The tile's round corner cuts off the
  * start of the bar, so what has only just begun is drawn a little further than it is, or nothing of it would show.
+ * On the tile the remote is on ([selected]) it lies free of the edge, or it would run along the white ring.
  */
 @Composable
-fun TileProgress(f: Float, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().height(4.dp).background(Color(0x66000000))) {
-        Box(Modifier.widthIn(min = 18.dp).fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(Ink.Accent))
+fun TileProgress(f: Float, selected: State<Boolean>, modifier: Modifier) {
+    val free = selected.value
+    val shape = if (free) RoundedCornerShape(2.dp) else RectangleShape
+    Box(modifier.padding(if (free) 10.dp else 0.dp).fillMaxWidth().height(4.dp).background(Color(0x66000000), shape)) {
+        Box(Modifier.widthIn(min = 18.dp).fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(Ink.Accent, shape))
     }
 }
 
@@ -883,10 +888,11 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
              /** Its picture did not load; the title's own is shown. */ onMissing: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val me = remember { FocusRequester() }
+    val selected = remember { mutableStateOf(false) }
     Column(Modifier.width(WIDE_W)) {
         // An episode that is not here yet: nothing to open, so OK says when it comes.
         val press = card.soon?.let { s -> { EpisodePanel.open(card, s, me, onClick) } } ?: onClick
-        Tile(press, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).focusRequester(me).onFocusChanged { if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus,
+        Tile(press, modifier.size(WIDE_W, WIDE_H).focusRing(!framed).focusRequester(me).onFocusChanged { selected.value = it.isFocused; if (it.isFocused) GlowTint.select(ctx, card.wideImage ?: card.backdrop ?: card.poster) }, onFocus = onFocus,
             onLongClick = onLongClick ?: menuRow?.let { r -> { CardMenu.open(card, r, me) } }, scale = 1f, ring = false) {
             Box(Modifier.fillMaxSize()) {
                 Art(card.wideImage ?: card.backdrop ?: card.poster, card.title, Modifier.fillMaxSize(), size = "w500", instead = card.backdrop ?: card.poster, onMissing = onMissing)
@@ -910,7 +916,7 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                     }
                     if (!done && p > 0f) {
                         // How far you are. Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
-                        TileProgress(p, Modifier.align(Alignment.BottomStart))
+                        TileProgress(p, selected, Modifier.align(Alignment.BottomStart))
                     }
                 }
             }
