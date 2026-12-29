@@ -46,6 +46,17 @@ body,
   touch-action: pan-x pan-y;
 }
 
+/* A row of tiles goes sideways by itself (rowSwipe.ts); up and down is still the page's. */
+#app [data-row],
+#app [data-row] * {
+  touch-action: pan-y;
+}
+
+/* Moved, not pressed. */
+#app [data-drags] :active {
+  transform: none;
+}
+
 #app input[type='range'] {
   touch-action: none;
 }

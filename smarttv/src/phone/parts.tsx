@@ -13,6 +13,7 @@ import { t } from '../ui/Texts'
 import { haptic } from '../platform/phone'
 import { dragArea } from './gestures'
 import { useNav } from './nav'
+import { useRowSwipe } from './rowSwipe'
 import { episodeSheet, titleMenu } from './heldTitle'
 import css from './parts.module.css'
 
@@ -191,7 +192,7 @@ export function RankedPoster(p: { card: Card; rank: number }): JSX.Element {
 const FIRST_TILES = 12
 
 /**
- * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger. Tiles
+ * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger (rowSwipe.ts). Tiles
  * without a poster are looked up right away (Prefetch.needPosters), as on the TV.
  */
 export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() => void) | null; /** The way to the rest says this instead of "See all": the episode calendar. */ calendar?: boolean; children: ReactNode }): JSX.Element {
@@ -203,7 +204,8 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
     if (missing.length > 0) c.prefetch.needPosters(missing)
   }, [c, cards])
   const [touched, setTouched] = useState(false)
-  const all = () => setTouched(true)
+  const view = useRef<HTMLDivElement>(null)
+  useRowSwipe(view, () => setTouched(true))
   const tiles = Children.toArray(p.children)
   return (
     <section className={css.row + (cards ? ' ' + css.rowFar : '')}>
@@ -216,7 +218,9 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
           </button>
         ) : null}
       </header>
-      <div className={css.rowTrack} onPointerDown={all} onTouchStart={all} onScroll={all}>{touched ? tiles : tiles.slice(0, FIRST_TILES)}</div>
+      <div ref={view} className={css.rowView} data-row>
+        <div className={css.rowTrack}>{touched ? tiles : tiles.slice(0, FIRST_TILES)}</div>
+      </div>
     </section>
   )
 }
@@ -580,8 +584,11 @@ export function useHold(onHold: () => void): {
       st.current.held = false
       st.current.x = e.clientX
       st.current.y = e.clientY
+      const tile = e.currentTarget as Element
       st.current.timer = setTimeout(() => {
         st.current.timer = null
+        // Its row is being moved, however little yet.
+        if (tile.closest('[data-drags]') !== null) return
         st.current.held = true
         haptic('press')
         latest.current()
