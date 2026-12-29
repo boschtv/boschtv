@@ -865,6 +865,17 @@ fun RankNumeral(rank: Int, modifier: Modifier = Modifier) {
 val WIDE_W = 236.dp
 val WIDE_H = 133.dp
 
+/**
+ * How far something is ([f], 0 to 1), along the bottom edge of its tile. The tile's round corner cuts off the
+ * start of the bar, so what has only just begun is drawn a little further than it is, or nothing of it would show.
+ */
+@Composable
+fun TileProgress(f: Float, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF))) {
+        Box(Modifier.widthIn(min = 18.dp).fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(Ink.Text))
+    }
+}
+
 @Composable
 fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, description: String? = null, framed: Boolean = false, isNew: Boolean = false,
              /** Seen before: keeps the tick while it is being watched again, next to the bar. */ seen: Boolean = false,
@@ -898,12 +909,10 @@ fun WideCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, onF
                         }
                     }
                     if (!done && p > 0f) {
-                        // How far you are: a rounded bar that floats inside the picture, on a shade so it reads on any image.
+                        // How far you are, on a shade so it reads on any image.
                         // Not started yet (the next episode), or the length is unknown: no bar, rather than a stub.
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(44.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
-                        Box(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 9.dp).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF), CircleShape)) {
-                            Box(Modifier.fillMaxWidth(p.coerceIn(0.03f, 1f)).height(4.dp).background(Ink.Text, CircleShape))
-                        }
+                        TileProgress(p, Modifier.align(Alignment.BottomStart))
                     }
                 }
             }

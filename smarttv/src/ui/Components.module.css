@@ -733,17 +733,16 @@
 
 .progressTrack {
   position: absolute;
-  left: 10dp;
-  right: 10dp;
-  bottom: 9dp;
+  left: 0;
+  right: 0;
+  bottom: 0;
   height: 4dp;
-  border-radius: 2dp;
   background: rgba(255, 255, 255, 0.349);
 }
 
 .progressFill {
+  min-width: 18dp;
   height: 100%;
-  border-radius: 2dp;
   background: #f2f5fc;
 }
 

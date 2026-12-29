@@ -1148,7 +1148,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
-                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
+                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
                         }
                     }
                     is ProgrammeTile -> {
@@ -1170,7 +1170,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         if (live) Progress(a, Modifier.align(Alignment.BottomStart))
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
-                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
+                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
                         }
                     }
                     is ShortcutTile -> Unit
@@ -1229,10 +1229,7 @@ private fun LogoOr(logo: String?, description: String?, modifier: Modifier, name
 
 @Composable
 private fun Progress(a: Airing, modifier: Modifier) {
-    val f = ((System.currentTimeMillis() - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0.03f, 1f)
-    Box(modifier.padding(start = 10.dp, end = 10.dp, bottom = 9.dp).fillMaxWidth().height(4.dp).background(Color(0x59FFFFFF), CircleShape)) {
-        Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Text, CircleShape))
-    }
+    TileProgress((System.currentTimeMillis() - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1), modifier)
 }
 
 /** One match on several channels: which one to watch, the viewer's own language first. */
