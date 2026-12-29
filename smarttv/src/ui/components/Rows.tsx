@@ -21,7 +21,7 @@ import { Ahead } from '../../kit/pictureQueue'
 import { SymIcon } from '../Sym'
 import { t } from '../Texts'
 import css from '../Components.module.css'
-import { Art, CALENDAR_LOOK, EDGE, EndTile, Fan, fanFaces, railEdge, rememberAheadListState, sized, Tile, useContainer, WithPivot } from './Basics'
+import { Art, CALENDAR_LOOK, EDGE, EndTile, Fan, fanFaces, railEdge, rememberAheadListState, sized, Tile, TileEdge, useContainer, WithPivot } from './Basics'
 import type { AppContainer } from '../../App'
 import {
   FOCUS_WIDE_W,
@@ -523,6 +523,7 @@ const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: Row
     return (
       <Tile {...more} scale={1} ring={false}>
         <Fan name={t('episode_calendar')} line={row.note} look={CALENDAR_LOOK} cards={fanFaces(row.cards).map((c) => <Art key={c.key} url={c.poster} title={c.title} className={css.posterArt} />)} />
+        <TileEdge />
       </Tile>
     )
   }

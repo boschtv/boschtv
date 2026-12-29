@@ -33,8 +33,10 @@
   content: '';
   position: absolute;
   inset: 0;
+  box-sizing: border-box;
+  border: var(--phone-hairline);
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 0 1px var(--phone-hairline-ink);
 }
 
 .serviceSmall {

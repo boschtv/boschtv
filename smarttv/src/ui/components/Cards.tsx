@@ -22,7 +22,7 @@ import { argb } from '../Theme'
 import css from '../Components.module.css'
 import own from './Cards.module.css'
 import type { AppContainer } from '../../App'
-import { Art, CORNER, sized, Tile, useContainer } from './Basics'
+import { Art, CORNER, sized, Tile, TileEdge, useContainer } from './Basics'
 import type { Card, Service } from './types'
 
 export const POSTER_W = 118
@@ -110,6 +110,7 @@ const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: strin
     >
       <Art url={poster} title={card.title} className={css.posterArt} />
       {wide ? <FilledWideArt card={card} /> : null}
+      <TileEdge />
       {p.badge !== false && card.newBadge ? <NewBadge word={card.newBadge} /> : null}
     </Tile>
   )
@@ -464,6 +465,7 @@ export const WideCard = memo(function WideCard(p: WideCardProps): JSX.Element {
         {/* Not to be watched yet: the picture steps back, and says when it comes. */}
         {soon ? <div className={css.soonShade} /> : null}
         {soon ? <span className={'text-labelLarge ' + css.soonWord}>{soonWord(soon, today())}</span> : null}
+        <TileEdge />
         {overlay}
       </Tile>
       <div className={'text-titleMedium wrap ' + css.wideTitle + ' ' + css.oneLine}>{card.title}</div>
@@ -509,6 +511,7 @@ export const ServiceCard = memo(function ServiceCard(p: { service: Service; logo
         <Lines max={2} className="text-titleMedium" style={SERVICE_NAME}>{s.label}</Lines>
         {p.logo ? <Art url={p.logo} title={s.label} className={css.serviceLogo} /> : null}
       </div>
+      <TileEdge />
     </Tile>
   )
 })

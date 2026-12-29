@@ -121,6 +121,11 @@ export function Progress(p: { value: number; className?: string; /** Along the b
   )
 }
 
+/** A hairline of see-through white just inside a picture, so a dark one stands out from the page (the TV's TileEdge). */
+export function Edge(): JSX.Element {
+  return <span className={css.edge} />
+}
+
 /** The poster a title has, or the one found for it since its row was built (Prefetch.needPosters). */
 function usePoster(card: Card): string | null {
   // Only its own: a poster found for another title draws nothing here again.
@@ -143,6 +148,7 @@ export const Poster = memo(function Poster(p: { card: Card; width?: string; onTa
       onClick={p.onTap ?? ((e) => nav.openTitle(p.card.key, e.currentTarget))}
     >
       {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
+      <Edge />
       {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} edge /> : null}
     </button>
   )
@@ -164,6 +170,7 @@ export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; ro
         <div className={css.wideImage}>
           <Picture src={image} instead={firstPicture(card.backdrop, card.poster)} />
           {soon ? <span className={css.wideSoon}>{soonWord(soon, today())}</span> : null}
+          <Edge />
           {card.progress != null ? <Progress value={card.progress} edge /> : null}
         </div>
         <span className={css.wideTitle}>{card.title}</span>

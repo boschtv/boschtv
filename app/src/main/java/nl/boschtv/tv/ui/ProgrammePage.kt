@@ -174,6 +174,7 @@ fun ProgrammePage(
                             Box(Modifier.fillMaxSize().background(Ink.Surface)) {
                                 o.image?.let { GuideImage(it, wide = true, width = 640, modifier = Modifier.fillMaxSize()) }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))))
+                                TileEdge()
                                 Text((if (onNow) Texts.get(R.string.live_badge) else dayTime(o.start)).uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White,
                                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(if (onNow) LiveRed else Color(0xD90A0A24)).padding(horizontal = 6.dp, vertical = 2.dp))
                                 if (!o.logo.isNullOrBlank()) AsyncImage(o.logo, o.channelName, contentScale = ContentScale.Fit,

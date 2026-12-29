@@ -19,7 +19,7 @@ import { KindArt, SportArt, sportLabel, sportOf, SportScore } from '../ui/SportA
 import { format, t, Texts } from '../ui/Texts'
 import { Hero, HeroButton, HeroSlide, type HeroPicture } from './Hero'
 import { useNav } from './nav'
-import { Button, Empty, Icon, Loading, PageBar, Progress, Row, Scroller, Sheet, SheetLine, TabTop, useHold } from './parts'
+import { Button, Edge, Empty, Icon, Loading, PageBar, Progress, Row, Scroller, Sheet, SheetLine, TabTop, useHold } from './parts'
 import css from './Live.module.css'
 
 /**
@@ -279,7 +279,7 @@ function Shortcut(p: { item: ShortcutTile; onTap: (it: LiveItem) => void }): JSX
   if (line == null) {
     return (
       <button className={css.tile} onClick={() => p.onTap(p.item)} data-key={p.item.key}>
-        <span className={css.picture}><span className={css.fan}><SportsFan item={p.item} /></span></span>
+        <span className={css.picture}><span className={css.fan}><SportsFan item={p.item} /></span><Edge /></span>
       </button>
     )
   }
@@ -325,6 +325,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
             <Icon sym="Star" size={16} filled />
           </span>
         ) : null}
+        <Edge />
         {item.now != null ? <Progress value={done(item.now, now)} edge /> : null}
       </>
     )
@@ -339,6 +340,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
         ) : logo != null ? <img className={css.logoMid} src={logo} alt="" loading="lazy" /> : null}
         <span className={css.tags}>{live ? <LiveBadge /> : <span className={css.tag}>{item.missed ? t('watch_back') : dayTime(a.start)}</span>}</span>
         {a.image && logo != null ? <img className={css.logoCorner} src={logo} alt="" loading="lazy" /> : null}
+        <Edge />
         {live ? <Progress value={done(a, now)} edge /> : null}
       </>
     )
@@ -350,6 +352,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
           <SportArt event={e} />
           <SportScore m={item.m} clock={false} raised={false} />
         </SportPicture>
+        <Edge />
         <span className={css.tags}>
           {e.state === EventState.LIVE ? (
             <>
@@ -396,6 +399,7 @@ function FilmPoster(p: { item: ProgrammeTile; onTap: (it: LiveItem) => void; onH
           </>
         )}
         <span className={css.tags}>{onAir ? <LiveBadge /> : <span className={css.tag}>{dayTime(a.start)}</span>}</span>
+        <Edge />
         {onAir ? <Progress value={done(a, now)} edge /> : null}
       </span>
       <span className={css.line}>{item.ch?.name ?? a.channelName}</span>

@@ -28,7 +28,7 @@ import { LiveBadge } from '../player/LiveActivity'
 import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
 import { AlertBell } from './Alerts'
-import { CORNER, duration, EDGE, IconAction, MainButton, MetaLine, pictureFades, Tile, useContainer, WIDE_W } from './Components'
+import { CORNER, duration, EDGE, IconAction, MainButton, MetaLine, pictureFades, Tile, TileEdge, useContainer, WIDE_W } from './Components'
 import { GuideImage } from './GuideImage'
 import { SportWide } from './SportArt'
 import { format, t, Texts } from './Texts'
@@ -293,6 +293,7 @@ export function ProgrammePage(p: {
                     <div className={css.fill + ' ' + css.surface}>
                       {o.image != null ? <GuideImage url={o.image} wide width={640} className={css.fill} /> : null}
                       <div className={css.fill + ' ' + css.shade} />
+                      <TileEdge />
                       <span className={'text-labelSmall ' + css.chip + (onNow ? ' ' + css.chipLive : '')}>{(onNow ? t('live_badge') : dayTime(o.start)).toUpperCase()}</span>
                       {o.logo != null && o.logo.trim() !== '' ? <Image src={o.logo} alt={o.channelName} scale="fit" className={css.logo} /> : null}
                     </div>

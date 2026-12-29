@@ -29,6 +29,9 @@
      pictures beside a text, as round for their size. */
   --phone-tile: 14px;
   --phone-tile-small: 10px;
+  /* The thin see-through edge of a picture: one pixel of the screen, however sharp it is. */
+  --phone-hairline-ink: rgba(255, 255, 255, 0.28);
+  --phone-hairline: 0.5px solid var(--phone-hairline-ink);
   --phone-top: env(safe-area-inset-top, 0px);
   --phone-bottom: env(safe-area-inset-bottom, 0px);
   /* A poster in a row: three and a bit across a phone held upright, so it shows the row goes on. */

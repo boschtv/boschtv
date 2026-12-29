@@ -39,6 +39,18 @@
   min-width: 18px;
 }
 
+/* Edge: over a picture, under its progress bar. The shadow goes on past the picture's outline, where the picture cuts
+   it off: without it the line is softened twice in the corners, and thin and faint there. */
+.edge {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: var(--phone-hairline);
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px var(--phone-hairline-ink);
+  pointer-events: none;
+}
+
 /* A poster: 2:3, rounded, its title on the plain surface while it has no picture. */
 .poster {
   position: relative;
