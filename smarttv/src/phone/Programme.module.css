@@ -70,7 +70,6 @@
   align-items: flex-start;
   gap: 2px;
   text-align: start;
-  scroll-snap-align: start;
 }
 
 .otherPicture {

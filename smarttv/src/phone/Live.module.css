@@ -23,7 +23,6 @@
   align-items: flex-start;
   gap: 2px;
   text-align: start;
-  scroll-snap-align: start;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -202,7 +201,6 @@
   border-radius: 14px;
   background: rgba(242, 245, 252, 0.07);
   text-align: start;
-  scroll-snap-align: start;
 }
 
 .slimText {
@@ -277,7 +275,6 @@
   align-items: flex-start;
   gap: 2px;
   text-align: start;
-  scroll-snap-align: start;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

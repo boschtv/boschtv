@@ -34,7 +34,6 @@
   border-radius: 6px;
   overflow: hidden;
   background: var(--ink-surface);
-  scroll-snap-align: start;
   transition: transform 180ms;
   -webkit-touch-callout: none;
 }
@@ -76,7 +75,6 @@
   position: relative;
   flex: 0 0 auto;
   width: min(62vw, 300px);
-  scroll-snap-align: start;
 }
 
 .wide {
@@ -172,7 +170,6 @@
   display: flex;
   align-items: flex-end;
   padding-left: 34px;
-  scroll-snap-align: start;
 }
 
 .rank {
@@ -226,17 +223,19 @@
   color: var(--ink-accent-soft);
 }
 
+/* What is seen of a row; its tiles lie on one long strip that moves under it (rowSwipe.ts). */
+.rowView {
+  overflow: hidden;
+}
+
 .rowTrack {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   gap: var(--phone-gap);
-  overflow-x: auto;
-  overflow-y: hidden;
+  width: max-content;
+  min-width: 100%;
   padding: 0 var(--phone-edge) 4px;
-  scroll-padding: 0 var(--phone-edge);
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
 }
 
 .grid {
