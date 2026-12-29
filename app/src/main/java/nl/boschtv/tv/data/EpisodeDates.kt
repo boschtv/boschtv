@@ -8,13 +8,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.R
 import nl.boschtv.tv.ui.Texts
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** An episode of a series as TMDB has it, with the day it comes out. */
+/** An episode of a series as TMDB has it, with the day it comes out ([EpisodeDates.better]). */
 data class AirDate(val season: Int, val number: Int, val day: LocalDate, val name: String, val still: String)
+
+/** When TVmaze says an episode comes out: the day where it is made, and the moment itself for a channel (a streaming service gives none). */
+data class MazeDate(val season: Int, val number: Int, val day: LocalDate, val at: Instant?)
 
 /** An episode on the calendar. [here]: this line has it; [seen]: watched to the end, or one after it was. */
 data class DatedEpisode(val series: Card, val airs: AirDate, val here: Boolean, val seen: Boolean)
@@ -46,6 +51,23 @@ object EpisodeDates {
         val p = line.split('|', limit = 5)
         AirDate(p[1].toInt(), p[2].toInt(), LocalDate.parse(p[0]), p[4], p[3])
     }.getOrNull()
+
+    /**
+     * The day an episode comes out here. TMDB only has a day, filled in by volunteers: the one in America, and for many
+     * series of Apple TV a day too early. So TVmaze ([maze]) is asked too:
+     *  - it knows the moment: the day that is in [zone];
+     *  - a series of Apple TV ([apple]) it has a day later: that day;
+     *  - anything else, and dates further apart (another way of counting the episodes): TMDB's.
+     */
+    fun better(tmdb: LocalDate, maze: MazeDate?, apple: Boolean, zone: ZoneId): LocalDate {
+        val apart = ChronoUnit.DAYS.between(tmdb, (maze ?: return tmdb).day)
+        return when {
+            apart !in -1L..1L -> tmdb
+            maze.at != null -> maze.at.atZone(zone).toLocalDate()
+            apple && apart == 1L -> maze.day
+            else -> tmdb
+        }
+    }
 
     fun near(day: LocalDate, today: LocalDate): Boolean = ChronoUnit.DAYS.between(today, day) in -BACK..AHEAD
 
