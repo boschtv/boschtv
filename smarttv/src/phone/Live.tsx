@@ -134,7 +134,7 @@ function useLiveTaps(live: LiveRows): {
               setVersionsOf(null)
               // What is over comes back from catch-up; what is not on yet opens its page.
               if (m.over && v.channel.archive) Playback.liveReplay(v.channel.main.id, v.start)
-              else if (v.start > Date.now() && !m.onAir()) page(v.channel, sportAiring(v, m))
+              else if (m.later(v)) page(v.channel, sportAiring(v, m))
               else watch(v.channel)
             }}
           />

@@ -18,6 +18,7 @@ function fakeHttp(answer: (url: string) => unknown | Error) {
       if (a instanceof Error) throw a
       return { json: async () => a }
     },
+    withTimeout: () => http,
   } as unknown as Http
   return { http, urls }
 }
@@ -62,7 +63,7 @@ describe('Espn', () => {
     expect(urls.some((u) => u.indexOf('/nba/') >= 0 || u.indexOf('/rugby/') >= 0)).toBe(false)
   })
 
-  it('aFailedRequestGivesTheLastAnswerOrNothing', async () => {
+  it('aFailedRequestGivesTheLastAnswer, and with none of any league it says so', async () => {
     let down = false
     const { http } = fakeHttp(() => (down ? new HttpError(503, 'x') : championsLeague))
     const espn = new Espn(http)
@@ -71,13 +72,18 @@ describe('Espn', () => {
     down = true
     vi.setSystemTime(NOW + 10 * 60_000)
     expect((await espn.events(day)).length).toBeGreaterThan(0)
-    expect(await new Espn(http).events(day)).toEqual([])
+    await expect(new Espn(http).events(day)).rejects.toThrow()
+  })
+
+  it('one league that answers is enough', async () => {
+    const { http } = fakeHttp((u) => (u.indexOf('/ned.1/') >= 0 ? {} : new HttpError(503, 'x')))
+    expect(await new Espn(http).events(new Date(NOW))).toEqual([])
   })
 
   it('anAnswerThatCannotBeReadIsNotKept', async () => {
     const { http } = fakeHttp(() => 'oops')
     const espn = new Espn(http)
-    expect(await espn.events(new Date(NOW))).toEqual([])
+    await expect(espn.events(new Date(NOW))).rejects.toThrow()
     expect(await espn.table('ned.1')).toEqual([])
     expect(await espn.f1Standings()).toBeNull()
   })

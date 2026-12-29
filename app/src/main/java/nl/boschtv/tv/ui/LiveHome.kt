@@ -348,7 +348,7 @@ internal fun allSports(rows: List<LiveRowData>, sport: List<LiveSport.Match>, te
 }
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. [rows] are those of [profile]. */
-private object LiveRowsCache { @Volatile var rows: List<LiveRowData>? = null; @Volatile var profile: Long? = null; var sport: List<LiveSport.Match> = emptyList(); var repeats: List<LiveSport.Repeat> = emptyList() }
+private object LiveRowsCache { @Volatile var rows: List<LiveRowData>? = null; @Volatile var profile: Long? = null; @Volatile var sport: List<LiveSport.Match> = emptyList(); @Volatile var asked = false; var repeats: List<LiveSport.Repeat> = emptyList() }
 
 /** Makes the rows before the page is opened the first time (see [WarmPages]). */
 internal suspend fun warmLiveTv(c: AppContainer) {
@@ -358,6 +358,9 @@ internal suspend fun warmLiveTv(c: AppContainer) {
     val built = buildRows(c, c.live.snapshot().all.filter { ch -> ch.copies.any { it.id in mine } }.mapTo(HashSet()) { it.family })
     if (built.isNotEmpty() && c.profiles.id() == profile) { LiveRowsCache.rows = built; LiveRowsCache.profile = profile }
 }
+
+/** Today's sport before the page is opened: the scoreboards and the search through the guide take a TV seconds. */
+internal suspend fun warmSport(c: AppContainer) { LiveRowsCache.sport = c.sport.today(); LiveRowsCache.asked = true }
 
 /**
  * The Live TV page: like Home, with the channel playing in the big picture at the top and rows of
@@ -378,6 +381,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var rows by remember { mutableStateOf(LiveRowsCache.rows?.takeIf { LiveRowsCache.profile == profile }) }
     var sport by remember { mutableStateOf(LiveRowsCache.sport) }
     var repeats by remember { mutableStateOf(LiveRowsCache.repeats) }
+    // Today's matches were asked for: only then an empty list means there are none.
+    var asked by remember { mutableStateOf(LiveRowsCache.asked) }
     // Made again only when the rows or today's sport change: new row objects would redraw every row.
     val follows by c.follows.mine.collectAsState()
     val chosen = remember(follows) { Follows.sports(follows) }
@@ -385,11 +390,11 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var sportsOpen by remember { mutableStateOf(false) }
     val everySport = remember(rows, sport, sportsOpen) { if (sportsOpen) allSports(rows.orEmpty(), sport) else emptyList() }
     val inSports = everySport.isNotEmpty()
-    val page = remember(rows, sport, follows) { rows.orEmpty().mapNotNull { r ->
+    val page = remember(rows, sport, follows, asked) { rows.orEmpty().mapNotNull { r ->
         if (r.id != "now/sport" && r.id != "tomorrow/sport") r else sportRow(r.items, sport, chosen).takeIf { it.isNotEmpty() }?.let { r.copy(items = it) }
     }.toMutableList().apply {
         // Today's sport goes right under Continue watching, when there is any.
-        todayRow(sport, follows, rows.orEmpty().any { it.id in SPORT_ROWS })?.let { add(if (firstOrNull()?.id == "continue") 1 else 0, it) }
+        todayRow(sport, follows, asked && rows.orEmpty().any { it.id in SPORT_ROWS })?.let { add(if (firstOrNull()?.id == "continue") 1 else 0, it) }
         // The whole guide and every channel, near the top: the rows only show a selection.
         add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true), ShortcutTile(false, clubs = true))))
     } }
@@ -451,16 +456,21 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val artVersion by c.liveArt.version.collectAsState()
     // The rows follow the clock: once a show on them has ended they are made again, the next one in its place.
     // Not more than every five minutes, so moving through the rows stays smooth.
+    // And at once when the TV comes back from standby, where the waiting stood still: what ended meanwhile is gone.
     var tick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(rows) {
-        val now = System.currentTimeMillis()
+    var woke by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var builtAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { woke++ }
+    LaunchedEffect(rows, builtAt, woke) {
+        if (builtAt == 0L) return@LaunchedEffect   // being made
         val next = rows.orEmpty().asSequence().flatMap { it.items }.mapNotNull { when (it) { is ProgrammeTile -> it.a.stop; is ChannelTile -> it.now?.stop; else -> null } }
-            .filter { it > now }.minOrNull() ?: return@LaunchedEffect
-        delay((next - now + 5_000L).coerceAtLeast(5 * 60_000L))
+            .filter { it > builtAt }.minOrNull() ?: return@LaunchedEffect
+        delay((maxOf(next + 5_000L, builtAt + 5 * 60_000L) - System.currentTimeMillis()).coerceAtLeast(0L))
         tick++
     }
     LaunchedEffect(catalogVersion, savedVersion, s.favorites, artVersion, tick) {
         val was = rows == null
+        val began = System.currentTimeMillis()
         WarmPages.pause()   // this page first: the others wait for it
         // Nothing on screen yet: the channels first, the rest joins below and between them.
         val built = try {
@@ -474,7 +484,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             return@LaunchedEffect
         }
         val waited = rows == null
-        rows = built; LiveRowsCache.rows = built; LiveRowsCache.profile = profile
+        rows = built; builtAt = began; LiveRowsCache.rows = built; LiveRowsCache.profile = profile
         WarmPages.start(c, c.profiles.active.value?.kids == true)
         if (waited && active) { delay(60); runCatching { first.requestFocus() } }
         // Posters and ratings for the films in the rows: looked up once, then the rows are built again with them.
@@ -482,9 +492,20 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         val films = built.flatMap { r -> r.items.mapNotNull { val a = airingOf(it); a?.takeIf { _ -> (r.posters && it is ProgrammeTile) || (a.image == null && FightNight.isOne(a)) } } }
         try { c.liveArt.fetch(films) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("BoschTV", "live art: ${e.message}") }
     }
-    LaunchedEffect(Unit) {
+    // Again at once when the TV comes back from standby.
+    LaunchedEffect(woke) {
         while (true) {
-            withTimeoutOrNull(10_000) { c.sport.today() }?.let { sport = it; LiveRowsCache.sport = it }
+            // A slow answer is waited for: it is still today's sport.
+            val soon = withTimeoutOrNull(10_000) { c.sport.today() }
+            if (soon == null) { asked = true; LiveRowsCache.asked = true }
+            sport = soon ?: c.sport.today()
+            LiveRowsCache.sport = sport
+            asked = true; LiveRowsCache.asked = true
+            delay(if (c.sport.settled) 60_000 else 10_000)
+        }
+    }
+    LaunchedEffect(woke) {
+        while (true) {
             withTimeoutOrNull(20_000) { c.sport.repeats() }?.let { repeats = it; LiveRowsCache.repeats = it }
             delay(60_000)
         }
@@ -593,7 +614,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     var backAt by remember { mutableStateOf(0L) }
     fun focusedTile(row: LiveRowData, item: LiveItem) {
         val now = System.currentTimeMillis()
-        spot[1] = spot[0]; spot[0] = Spot(row.id, item.key, row.items.indexOf(item), now, byRemote = now - keyAt < 700)
+        spot[1] = spot[0]; spot[0] = Spot(row.id, item.key, row.items.indexOf(item), now, byRemote = now - keyAt < 700, item)
         leftRows = false
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
@@ -605,16 +626,15 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || !active || overlay || searching || leftRows) return@LaunchedEffect
         val now = System.currentTimeMillis()
         android.util.Log.i("BoschTV", "live focus: back=${leftAt?.replace('\n', '|')} now=${spot[0]?.let { "${it.row}|${it.key}|${it.index}|${it.byRemote}" }}")
-        val back = leftAt?.split('\n')?.takeIf { it.size == 3 && now - backAt < 10_000 }?.let { Spot(it[0], it[1], it[2].toIntOrNull() ?: 0, 0L, true) }
+        val back = leftAt?.split('\n')?.takeIf { it.size == 3 && now - backAt < 10_000 }?.let { p -> Spot(p[0], p[1], p[2].toIntOrNull() ?: 0, 0L, true, spot.firstOrNull { it?.key == p[1] }?.item) }
         // The last move not made with the remote, while the tile before it is gone: the page moved the remote
         // to a neighbour when that tile went. The tile before counts.
         val prev = spot[1]
         val prevGone = prev != null && list.firstOrNull { it.id == prev.row }?.items?.none { it.key == prev.key } != false
         val want = back ?: spot[0]?.let { if (!it.byRemote && prevGone) prev else it } ?: return@LaunchedEffect
-        val i = list.indexOfFirst { it.id == want.row }.takeIf { it >= 0 } ?: return@LaunchedEffect
+        val (rowId, key) = placeOf(list, want.row, want.key, want.index, want.item, sport) ?: return@LaunchedEffect
+        val i = list.indexOfFirst { it.id == rowId }
         val row = list[i]
-        if (row.items.isEmpty()) return@LaunchedEffect
-        val key = row.items.firstOrNull { it.key == want.key }?.key ?: row.items[want.index.coerceIn(0, row.items.size - 1)].key
         val cur = spot[0]
         if (back == null && cur != null && cur.row == row.id && cur.key == key) return@LaunchedEffect   // there already
         if (back != null && cur != null && cur.row == row.id && cur.key == key && cur.time > backAt - 100) { leftAt = null; return@LaunchedEffect }
@@ -706,14 +726,14 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 when {
                     m.over && v.channel.archive -> Playback.liveReplay(ctx, v.channel.main.id, v.start)
                     // Not on yet: that channel shows something else now, so its page, to be reminded.
-                    v.start > now && !m.onAir(now) -> actions = v.channel to airing(m, v)
+                    m.later(v, now) -> actions = v.channel to airing(m, v)
                     else -> watch(v.channel)
                 }
             }
             if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true, ::pick) }
             else if (m.whole) WeekendPanel(m, { versionsOf = null }, ::pick, onCamera = { versionsOf = null; watch(it) },
                 onReplay = { v -> versionsOf = null; Playback.liveReplay(ctx, v.channel.main.id, v.start) })
-            else MatchVersions(m, onDone = { versionsOf = null }) { v -> versionsOf = null; watch(v.channel) }
+            else MatchVersions(m, onDone = { versionsOf = null }, ::pick)
         }
         menuOf?.let { item ->
             LiveTileMenu(item, s.favorites, onDone = { menuOf = null }, onWatch = ::watch,
@@ -1255,7 +1275,19 @@ fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Ver
 
 
 /** A tile the remote was on: its row, its key, its place in the row; [byRemote]: moved there with the remote. */
-private class Spot(val row: String, val key: String, val index: Int, val time: Long, val byRemote: Boolean)
+private class Spot(val row: String, val key: String, val index: Int, val time: Long, val byRemote: Boolean, val item: LiveItem?)
+
+/**
+ * Where the remote goes back to in [list], as row and tile: the tile it was on ([row], [key]). A programme that went
+ * because today's sport has it as a match now: that match, not the neighbour. Else the same place in the row.
+ */
+internal fun placeOf(list: List<LiveRowData>, row: String, key: String, index: Int, item: LiveItem?, sport: List<LiveSport.Match>): Pair<String, String>? {
+    val items = list.firstOrNull { it.id == row }?.items.orEmpty()
+    if (items.any { it.key == key }) return row to key
+    val match = (item as? ProgrammeTile)?.let { matchOn(sport, it.ch?.family, it.a.start, it.a.stop) }?.let { MatchTile(it).key }
+    if (match != null) list.firstOrNull { r -> r.id != row && r.items.any { it.key == match } }?.let { return it.id to match }
+    return items.getOrNull(index.coerceIn(0, maxOf(items.size - 1, 0)))?.let { row to it.key }
+}
 
 /** What holding OK on a tile of the Live TV page offers. */
 private class Act(val label: String, val icon: Sym, val on: Boolean = false, val run: () -> Unit)

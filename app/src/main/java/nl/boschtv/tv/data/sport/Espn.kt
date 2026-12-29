@@ -12,6 +12,7 @@ import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.asObj
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
@@ -19,19 +20,23 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Scores, tables and F1 results from ESPN's free JSON API (unofficial, no key). Answers are kept in
  * memory for a minute while something is live and longer otherwise. A failed request gives the last
- * answer we had, or nothing: callers never see an exception.
+ * answer we had, or nothing. Only [events] says so when not one league could be reached: no answer is not "no matches".
  */
-class Espn(private val http: OkHttpClient) {
+class Espn(http: OkHttpClient) {
+    /** A request that hangs does not hold up the others behind it. */
+    private val http = http.newBuilder().callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
+
     private class Entry(val at: Long, val ttl: Long, val value: Any)
 
     private val cache = ConcurrentHashMap<String, Entry>()
 
     /** One request per league: a few at a time is plenty and keeps ESPN friendly. */
-    private val gate = Semaphore(4)
+    private val gate = Semaphore(8)
 
     /**
      * Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend.
      * Today also those in [Leagues.other]: other days are only asked for repeats, which are football.
+     * Throws when there is no answer at all, not even an older one.
      */
     suspend fun events(date: LocalDate = LocalDate.now()): List<SportEvent> = withContext(Dispatchers.IO) {
         val day = date.format(DateTimeFormatter.BASIC_ISO_DATE)
@@ -49,7 +54,9 @@ class Espn(private val http: OkHttpClient) {
                 val on = if (lg.kind == SportKind.RUGBY) day else american
                 async { cached("$SITE/${lg.path}/scoreboard?dates=$on", ::eventsTtl) { EspnParser.other(it, lg) } }
             }
-            (soccer + f1 + other).awaitAll().flatMap { it.orEmpty() }
+            val answers = (soccer + f1 + other).awaitAll().filterNotNull()
+            if (answers.isEmpty()) throw IOException("no scoreboard could be reached")
+            answers.flatten()
         }
     }
 

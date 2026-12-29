@@ -6,8 +6,8 @@ import { MemoryKeyValue } from '../data/KeyValue'
 import { HomeRow } from '../data/Recommender'
 import { Scope } from '../kit/scope'
 
-const live = vi.hoisted(() => ({ made: 0 }))
-vi.mock('./LiveHome', () => ({ warmLiveTv: async () => void live.made++ }))
+const live = vi.hoisted(() => ({ made: 0, sport: 0 }))
+vi.mock('./LiveHome', () => ({ warmLiveTv: async () => void live.made++, warmSport: () => (live.sport++, new Promise(() => {})) }))
 import { WarmPages } from './WarmPages'
 
 function container(home: (kind: number | null, service: number) => Promise<HomeRow[]>): AppContainer {
@@ -27,6 +27,7 @@ describe('WarmPages', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     live.made = 0
+    live.sport = 0
   })
   afterEach(() => {
     WarmPages.pause()
@@ -38,9 +39,10 @@ describe('WarmPages', () => {
     const c = container(async (kind, service) => (made.push(kind + '/' + service), [row('a')]))
     WarmPages.start(c, false)
     await vi.advanceTimersByTimeAsync(2_000)
-    expect(live.made + made.length).toBe(0) // the page in front first
+    expect(live.made + live.sport + made.length).toBe(0) // the page in front first
     await vi.advanceTimersByTimeAsync(20_000)
     expect(live.made).toBe(1)
+    expect(live.sport).toBe(1) // and a slow scoreboard holds up nothing
     expect(made).toEqual(['0/0', '1/0', 'null/' + Service.NETFLIX.bit])
     expect(await c.homeCache.load('s0-p7-0-any-main')).toHaveLength(1)
     WarmPages.start(c, false)

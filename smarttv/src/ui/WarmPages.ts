@@ -4,7 +4,7 @@ import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
 import { Watching } from '../data/Watching'
 import { remoteBusy } from '../kit/keys'
 import { Cancelled, type Scope } from '../kit/scope'
-import { warmLiveTv } from './LiveHome'
+import { warmLiveTv, warmSport } from './LiveHome'
 
 /** The name a page's rows are kept under: per subscription, profile, films or series, streaming service. */
 export function pageName(c: AppContainer, profile: number | null | undefined, kind: number | null, service: Service | null, kids: boolean): string {
@@ -39,6 +39,8 @@ export const WarmPages = {
       await s.delay(AFTER_MS)
       const profile = await s.guard(c.profiles.id())
       await turn()
+      // Not waited for: it is mostly waiting for the scoreboards.
+      void quietly(() => s.guard(warmSport(c))).catch(() => {})
       await quietly(() => s.guard(warmLiveTv(c)))
       const pages: Array<[number | null, Service | null]> = [[KIND_MOVIE, null], [KIND_SERIES, null]]
       for (const service of await s.guard(c.catalog.services())) pages.push([null, service])

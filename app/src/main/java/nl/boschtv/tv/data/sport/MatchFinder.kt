@@ -107,11 +107,21 @@ object MatchFinder {
     private val saysWho = Regex("""\s(?:-|–|—|@|at|v|vs\.?|x|/)\s""", RegexOption.IGNORE_CASE)
 
     /** The channels showing each event, by event id, in the order to offer them. Events nobody shows are left out. */
-    fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
-        if (events.isEmpty()) return emptyMap()
-        val from = events.minOf { it.start } - 30 * MIN
-        val to = events.maxOf { if (it.sport == Sport.TOURNAMENT) it.end else it.start } + 20 * MIN
-        val near = guide.filter { it.stop > from && it.start <= to }.map(::Programme)
+    fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> =
+        named(events, during(events, guide), language, then)
+
+    /** [find], and [round] for the matches it did not find. */
+    fun all(events: List<SportEvent>, guide: List<GuideItem>, language: String, then: List<String>): Map<String, List<EventVersion>> {
+        val near = during(events, guide)
+        val named = named(events, near, language, then)
+        return named + guessed(events, near, named, language, then)
+    }
+
+    /** The programmes on at the time of one of [events]: only those are read, the rest of a day's guide is not. */
+    private fun during(events: List<SportEvent>, guide: List<GuideItem>): List<Programme> =
+        guide.filter { item -> events.any { inTime(it, item) } }.map(::Programme)
+
+    private fun named(events: List<SportEvent>, near: List<Programme>, language: String, then: List<String>): Map<String, List<EventVersion>> {
         val tennis = events.mapNotNull { it.tournament?.takeIf { t -> t.kind == SportKind.TENNIS } }
         return events.associate { e ->
             // A guide that says no more than "Tennis" means the only tournament there is.
@@ -144,10 +154,11 @@ object MatchFinder {
      * no programme names, the league's programmes on at kick-off that no named match took: the channels it may
      * be on. Not sure, so they are marked [EventVersion.guess] and offered together.
      */
-    fun round(events: List<SportEvent>, guide: List<GuideItem>, found: Map<String, List<EventVersion>>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> {
+    fun round(events: List<SportEvent>, guide: List<GuideItem>, found: Map<String, List<EventVersion>>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> =
+        guessed(events, during(events, guide), found, language, then)
+
+    private fun guessed(events: List<SportEvent>, programmes: List<Programme>, found: Map<String, List<EventVersion>>, language: String, then: List<String>): Map<String, List<EventVersion>> {
         val open = events.filter { it.sport == Sport.SOCCER && it.id !in found && it.home != null && it.away != null }
-        if (open.isEmpty()) return emptyMap()
-        val programmes = guide.map(::Programme)
         return open.associate { e ->
             val league = Names.fold(e.leagueName).split(' ').filter { it.isNotEmpty() }
             val taken = events.filter { it.league == e.league && it.id in found && kotlin.math.abs(it.start - e.start) < 3 * 60 * MIN }
@@ -171,6 +182,11 @@ object MatchFinder {
     /** On at the start: begins at most twenty minutes after it, and is not over by then. */
     private fun onTime(e: SportEvent, item: GuideItem) =
         item.start <= e.start + 20 * MIN && item.stop > e.start
+
+    /** The same for a tournament's session, which is hours long, so a channel may join halfway: on for a good part of it. */
+    private fun inTime(e: SportEvent, item: GuideItem) =
+        if (e.tournament == null) onTime(e, item)
+        else minOf(item.stop, e.end) - maxOf(item.start, e.start) >= 30 * MIN && item.start >= e.start - 90 * MIN
 
     /**
      * Played matches that the guide shows again later: each programme with the match it is, when it began at
@@ -246,25 +262,19 @@ object MatchFinder {
     private val otherDarts = listOf("premier league", "matchplay", "grand slam", "players championship", "uk open", "european championship", "world cup",
         "masters", "wdf", "lakeside", "world series", "grand prix", "seniors", "youth", "modus", "helden")
 
-    /**
-     * Whether the programme shows (a part of) this session: on for a good part of it, the same sport, and not
-     * naming another tournament. A session is hours long, so a channel may join halfway.
-     */
-    private fun isTournament(e: SportEvent, t: Tournament, p: Programme, alone: Boolean): Boolean {
-        if (minOf(p.item.stop, e.end) - maxOf(p.item.start, e.start) < 30 * MIN || p.item.start < e.start - 90 * MIN) return false
-        return when (t.kind) {
-            SportKind.DARTS -> p.kind == SportKind.DARTS && otherDarts.none(p::has)
-            SportKind.TENNIS -> p.kind == SportKind.TENNIS && (alone || t.words.any(p::has)) || t.words.first().let { ' ' in it && p.has(it) }
-            SportKind.FIGHTING -> FightNight.shows(t, p.item.title + " " + p.item.subtitle.orEmpty())
-            else -> false
-        }
+    /** Whether the programme shows (a part of) this session: the same sport, and not naming another tournament. */
+    private fun isTournament(t: Tournament, p: Programme, alone: Boolean): Boolean = when (t.kind) {
+        SportKind.DARTS -> p.kind == SportKind.DARTS && otherDarts.none(p::has)
+        SportKind.TENNIS -> p.kind == SportKind.TENNIS && (alone || t.words.any(p::has)) || t.words.first().let { ' ' in it && p.has(it) }
+        SportKind.FIGHTING -> FightNight.shows(t, p.item.title + " " + p.item.subtitle.orEmpty())
+        else -> false
     }
 
     private fun matches(e: SportEvent, p: Programme, alone: Boolean = true): Boolean {
         val item = p.item
         val minutes = (item.stop - item.start) / MIN
-        e.tournament?.let { return minutes >= 40 && p.aboutTheMatch && isTournament(e, it, p, alone) }
-        if (!onTime(e, item)) return false
+        if (!inTime(e, item)) return false
+        e.tournament?.let { return minutes >= 40 && p.aboutTheMatch && isTournament(it, p, alone) }
         return when (e.sport) {
             Sport.F1 -> minutes >= 30 && p.aboutTheMatch && isSession(e.f1 ?: return false, e.start, p)
             else -> {

@@ -175,10 +175,17 @@ export class LiveSport {
     const clock = new Date(now)
     const yesterday = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() - 1)
     const late = clock.getHours() >= 4 ? null : orNull(() => this.espn.events(yesterday))
-    const today = (await this.espn.events()).concat(((await late) ?? []).filter((it) => it.sport === Sport.SOCCER))
+    let failed: unknown = null
+    const scores = await this.espn.events().catch((e: unknown): SportEvent[] => {
+      failed = e ?? new Error('no scoreboard')
+      return []
+    })
     const tournaments = ((await other) ?? []).slice()
     const darts = await worlds
     if (darts !== null) tournaments.push(darts)
+    // Nothing from anywhere is no answer: the last list stays, and it is asked again soon.
+    if (failed !== null && tournaments.length === 0) throw failed
+    const today = scores.concat(((await late) ?? []).filter((it) => it.sport === Sport.SOCCER))
     const content = await this.prefs.contentNow()
     const snap = await this.live.snapshot()
     const scoreboard = SportRanking.rank(today.concat(mapNotNull(tournaments, (it) => it.event(now))), now)
@@ -205,7 +212,7 @@ export class LiveSport {
     const versions = await MatchFinder.inTurns(events, guide, viewer, then, slice)
     const found = mapNotNull(events, (e) => {
       const list = this.onChannels(versions.get(e.id) ?? [], snap)
-      return list.length === 0 ? null : new LiveSport.Match(e, e.state === EventState.LIVE ? LiveSport.runningLate(list, now) : list)
+      return list.length === 0 ? null : new LiveSport.Match(e, e.state === EventState.LIVE ? LiveSport.onNowFirst(LiveSport.runningLate(list, now), now) : list)
     })
     return this.weekend(found, today, now, snap, content, viewer, then)
   }
@@ -257,6 +264,9 @@ export class LiveSport {
 }
 
 export namespace LiveSport {
+  /** A channel this close to its start is as good as on. */
+  const SOON = 10 * 60_000
+
   /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
   export class Version {
     constructor(
@@ -304,9 +314,14 @@ export namespace LiveSport {
       return this.event.tournament !== null || this.event.f1 !== null
     }
 
-    /** On the channel now: live, or its channel has begun the build-up. */
+    /** On the channel now: its channel has begun, or is about to while the match is being played. */
     onAir(now: number = Date.now()): boolean {
-      return !this.over && (this.event.state === EventState.LIVE || this.best.start <= now)
+      return !this.over && this.best.start <= now + (this.event.state === EventState.LIVE ? SOON : 0)
+    }
+
+    /** [v] shows something else still, also when the match itself is on already. */
+    later(v: Version, now: number = Date.now()): boolean {
+      return !this.over && v.start > now + (this.onAir(now) ? SOON : 0)
     }
 
     /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
@@ -319,6 +334,11 @@ export namespace LiveSport {
     get again(): Version | null {
       return this.versions.find((it) => it.channel.archive) ?? null
     }
+  }
+
+  /** The channels that show it at [now] before those that start later or are done with it; further as they were. */
+  export function onNowFirst(list: Version[], now: number): Version[] {
+    return sortedBy(list, (it) => (it.start <= now && it.until > now ? 0 : 1))
   }
 
   /**

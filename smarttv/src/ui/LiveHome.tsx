@@ -463,7 +463,7 @@ export function rowRank(id: string): number {
 }
 
 /** Rows kept from the last time, so the page comes up at once when you come back to it. */
-const LiveRowsCache: { rows: LiveRowData[] | null; profile: number | null; sport: LiveSport.Match[]; repeats: LiveSport.Repeat[] } = { rows: null, profile: null, sport: [], repeats: [] }
+const LiveRowsCache: { rows: LiveRowData[] | null; profile: number | null; sport: LiveSport.Match[]; asked: boolean; repeats: LiveSport.Repeat[] } = { rows: null, profile: null, sport: [], asked: false, repeats: [] }
 
 /** Makes the rows before the page is opened the first time (see [WarmPages]). */
 export async function warmLiveTv(c: AppContainer): Promise<void> {
@@ -476,6 +476,12 @@ export async function warmLiveTv(c: AppContainer): Promise<void> {
     LiveRowsCache.rows = built
     LiveRowsCache.profile = profile
   }
+}
+
+/** Today's sport before the page is opened: the scoreboards and the search through the guide take a TV seconds. */
+export async function warmSport(c: AppContainer): Promise<void> {
+  LiveRowsCache.sport = await c.sport.today()
+  LiveRowsCache.asked = true
 }
 
 /** What the Live TV page shows: the same on the TV and the phone (useLiveRows). */
@@ -508,6 +514,8 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
   const [rows, setRows] = useState<LiveRowData[] | null>(LiveRowsCache.profile === profile ? LiveRowsCache.rows : null)
   const [sport, setSport] = useState<LiveSport.Match[]>(LiveRowsCache.sport)
   const [repeats, setRepeats] = useState<LiveSport.Repeat[]>(LiveRowsCache.repeats)
+  // Today's matches were asked for: only then an empty list means there are none.
+  const [asked, setAsked] = useState(LiveRowsCache.asked)
   // Made again only when the rows or today's sport change: new row objects would redraw every row.
   const follows = useFlow(c.follows.mine)
   const chosen = useMemo(() => Follows.sports(follows), [follows])
@@ -521,36 +529,41 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
       }
     }
     // Today's sport goes right under Continue watching, when there is any.
-    const today = todayRow(sport, follows, (rows ?? []).some((it) => SPORT_ROWS.has(it.id)))
+    const today = todayRow(sport, follows, asked && (rows ?? []).some((it) => SPORT_ROWS.has(it.id)))
     if (today !== null) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, today)
     // The whole guide and every channel, near the top: the rows only show a selection.
     out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true), new ShortcutTile(false, false, true)]))
     return out
-  }, [rows, sport, follows]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, sport, follows, asked]) // eslint-disable-line react-hooks/exhaustive-deps
   // The rows follow the clock: once a show on them has ended they are made again, the next one in its place.
   // Not more than every five minutes, so moving through the rows stays smooth.
+  // And at once when the TV comes back from standby, where the waiting stood still: what ended meanwhile is gone.
   const [tick, setTick] = useState(0)
+  const [woke, setWoke] = useState(0)
+  const builtAt = useRef(0)
+  useLifecycleEventEffect('ON_RESUME', () => setWoke((x) => x + 1))
   useLaunched(
     async (sc) => {
-      const now = Date.now()
+      if (builtAt.current === 0) return // being made
       let next: number | null = null
       for (const r of rows ?? []) {
         for (const it of r.items) {
           const stop = it instanceof ProgrammeTile ? it.a.stop : it instanceof ChannelTile ? it.now?.stop ?? null : null
-          if (stop != null && stop > now && (next == null || stop < next)) next = stop
+          if (stop != null && stop > builtAt.current && (next == null || stop < next)) next = stop
         }
       }
       if (next == null) return
-      await sc.delay(Math.max(next - now + 5_000, 5 * 60_000))
+      await sc.delay(Math.max(Math.max(next + 5_000, builtAt.current + 5 * 60_000) - Date.now(), 0))
       setTick((x) => x + 1)
     },
-    [rows],
+    [rows, woke],
   )
   const firstRef = useLatest(onFirst)
   const warmRef = useLatest(warm)
   useLaunched(
     async (sc) => {
       let waiting = rows == null
+      const began = Date.now()
       WarmPages.pause() // this page first: the others wait for it
       const show = async (list: LiveRowData[]) => {
         setRows(list)
@@ -576,6 +589,7 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
         setTick((t) => t + 1)
         return
       }
+      builtAt.current = began
       LiveRowsCache.rows = built
       LiveRowsCache.profile = profile
       if (warmRef.current) WarmPages.start(c, c.profiles.active.value?.kids === true)
@@ -592,13 +606,25 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
     },
     [catalogVersion, savedVersion, favorites, artVersion, tick],
   )
+  // Again at once when the TV comes back from standby.
+  useLaunched(async (sc) => {
+    const known = () => {
+      setAsked(true)
+      LiveRowsCache.asked = true
+    }
+    for (;;) {
+      // A slow answer is waited for: it is still today's sport.
+      const soon = await sc.guard(withTimeoutOrNull(10_000, c.sport.today()))
+      if (soon == null) known()
+      const m = soon ?? (await sc.guard(c.sport.today()))
+      setSport(m)
+      LiveRowsCache.sport = m
+      known()
+      await sc.delay(c.sport.settled ? 60_000 : 10_000)
+    }
+  }, [woke])
   useLaunched(async (sc) => {
     for (;;) {
-      const m = await sc.guard(withTimeoutOrNull(10_000, c.sport.today()))
-      if (m != null) {
-        setSport(m)
-        LiveRowsCache.sport = m
-      }
       const r = await sc.guard(withTimeoutOrNull(20_000, c.sport.repeats()))
       if (r != null) {
         setRepeats(r)
@@ -606,13 +632,29 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
       }
       await sc.delay(60_000)
     }
-  }, [])
+  }, [woke])
   return { rows, list, sport, repeats, favorites }
 }
 
 /** A tile the remote was on: its row, its key, its place in the row; [byRemote]: moved there with the remote. */
 class Spot {
-  constructor(readonly row: string, readonly key: string, readonly index: number, readonly time: number, readonly byRemote: boolean) {}
+  constructor(readonly row: string, readonly key: string, readonly index: number, readonly time: number, readonly byRemote: boolean, readonly item: LiveItem | null) {}
+}
+
+/**
+ * Where the remote goes back to in [list], as row and tile: the tile it was on ([row], [key]). A programme that went
+ * because today's sport has it as a match now: that match, not the neighbour. Else the same place in the row.
+ */
+export function placeOf(list: readonly LiveRowData[], row: string, key: string, index: number, item: LiveItem | null, sport: readonly LiveSport.Match[]): [string, string] | null {
+  const items = firstOrNull(list, (it) => it.id === row)?.items ?? []
+  if (items.some((it) => it.key === key)) return [row, key]
+  const m = item instanceof ProgrammeTile ? matchOn(sport, item.ch?.family, item.a.start, item.a.stop) : null
+  if (m != null) {
+    const match = new MatchTile(m).key
+    const at = firstOrNull(list, (r) => r.id !== row && r.items.some((it) => it.key === match))
+    if (at != null) return [at.id, match]
+  }
+  return items.length === 0 ? null : [row, items[Math.min(Math.max(index, 0), items.length - 1)].key]
 }
 
 /** Lifecycle states in order, for `currentState.isAtLeast(…)`. */
@@ -818,7 +860,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
     if (m == null) return
     setVersionsOf(null)
     if (m.over && v.channel.archive) Playback.liveReplay(v.channel.main.id, v.start)
-    else if (v.start > Date.now() && !m.onAir()) setActions([v.channel, sportAiring(v, m)])
+    else if (m.later(v)) setActions([v.channel, sportAiring(v, m)])
     else watch(v.channel)
   }
 
@@ -838,7 +880,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const focusedTile = (row: LiveRowData, item: LiveItem) => {
     const now = Date.now()
     spot[1] = spot[0]
-    spot[0] = new Spot(row.id, item.key, row.items.indexOf(item), now, now - keyAt.current < 700)
+    spot[0] = new Spot(row.id, item.key, row.items.indexOf(item), now, now - keyAt.current < 700, item)
     leftRows.current = false
   }
   useLifecycleEventEffect('ON_STOP', () => {
@@ -852,7 +894,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       if (!atLeast(lifecycle.currentState, 'RESUMED') || !activeRef.current || overlayRef.current || searchingRef.current || leftRows.current) return
       const now = Date.now()
       const parts = leftAt.current?.split('\n') ?? null
-      const back = parts != null && parts.length === 3 && now - backAt < 10_000 ? new Spot(parts[0], parts[1], parseInt(parts[2], 10) || 0, 0, true) : null
+      const back = parts != null && parts.length === 3 && now - backAt < 10_000 ? new Spot(parts[0], parts[1], parseInt(parts[2], 10) || 0, 0, true, firstOrNull(spot, (it) => it?.key === parts[1])?.item ?? null) : null
       // The last move not made with the remote, while the tile before it is gone: the page moved the remote
       // to a neighbour when that tile went. The tile before counts.
       const prev = spot[1]
@@ -861,11 +903,11 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
       const cur0 = spot[0]
       const want = back ?? (cur0 != null ? (!cur0.byRemote && prevGone ? prev : cur0) : null)
       if (want == null) return
-      const i = list.findIndex((it) => it.id === want.row)
-      if (i < 0) return
+      const place = placeOf(list, want.row, want.key, want.index, want.item, sport)
+      if (place == null) return
+      const key = place[1]
+      const i = list.findIndex((it) => it.id === place[0])
       const row = list[i]
-      if (row.items.length === 0) return
-      const key = firstOrNull(row.items, (it) => it.key === want.key)?.key ?? row.items[Math.min(Math.max(want.index, 0), row.items.length - 1)].key
       const cur = spot[0]
       if (back == null && cur != null && cur.row === row.id && cur.key === key) return // there already
       if (back != null && cur != null && cur.row === row.id && cur.key === key && cur.time > backAt - 100) {

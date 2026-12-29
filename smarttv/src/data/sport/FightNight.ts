@@ -29,6 +29,7 @@ export interface Ask {
 }
 
 function number(title: string): string | null {
+  if (!/[0-9]/.test(title)) return null
   const m = numbered.exec(Names.fold(title))
   return m !== null ? m[2]! : null
 }
@@ -107,7 +108,8 @@ export const FightNight = {
 
   /** What [nights] looks at, by itself: for a guide too long to go through in one go. */
   maybe(it: GuideItem, taken: Tournament[], now: number): boolean {
-    return it.stop - it.start >= 60 * 60_000 && it.stop > now - 2 * 3_600_000 && !around.test(Names.fold(it.title)) &&
+    // The two names or the number first: few programmes have them, and which sport it is takes longer to find out.
+    return it.stop - it.start >= 60 * 60_000 && it.stop > now - 2 * 3_600_000 && key(it.title) !== null && !around.test(Names.fold(it.title)) &&
       (kindOf(it) ?? SportKind.FIGHTING) === SportKind.FIGHTING && !taken.some((t) => FightNight.shows(t, it.title))
   },
 

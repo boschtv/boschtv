@@ -163,6 +163,12 @@ function onTime(e: SportEvent, item: GuideItem): boolean {
   return item.start <= e.start + 20 * MIN && item.stop > e.start
 }
 
+/** The same for a tournament's session, which is hours long, so a channel may join halfway: on for a good part of it. */
+function inTime(e: SportEvent, item: GuideItem): boolean {
+  if (e.tournament === null) return onTime(e, item)
+  return Math.min(item.stop, e.end) - Math.max(item.start, e.start) >= 30 * MIN && item.start >= e.start - 90 * MIN
+}
+
 /** The viewer's own language first, then a regional form of it (Flemish for Dutch), then their next ones ([then]), English and the rest. */
 function order(lang: string | null, viewer: string, then: readonly string[]): number {
   const next = distinct([...then, 'en'])
@@ -179,12 +185,8 @@ function order(lang: string | null, viewer: string, then: readonly string[]): nu
 const otherDarts = ['premier league', 'matchplay', 'grand slam', 'players championship', 'uk open', 'european championship', 'world cup',
   'masters', 'wdf', 'lakeside', 'world series', 'grand prix', 'seniors', 'youth', 'modus', 'helden']
 
-/**
- * Whether the programme shows (a part of) this session: on for a good part of it, the same sport, and not
- * naming another tournament. A session is hours long, so a channel may join halfway.
- */
-function isTournament(e: SportEvent, t: Tournament, p: Programme, alone: boolean): boolean {
-  if (Math.min(p.item.stop, e.end) - Math.max(p.item.start, e.start) < 30 * MIN || p.item.start < e.start - 90 * MIN) return false
+/** Whether the programme shows (a part of) this session: the same sport, and not naming another tournament. */
+function isTournament(t: Tournament, p: Programme, alone: boolean): boolean {
   if (t.kind === SportKind.DARTS) return p.kind === SportKind.DARTS && !otherDarts.some((it) => p.has(it))
   if (t.kind === SportKind.TENNIS) {
     const first = t.words[0]!
@@ -197,9 +199,9 @@ function isTournament(e: SportEvent, t: Tournament, p: Programme, alone: boolean
 function matchesProgramme(e: SportEvent, p: Programme, alone: boolean = true): boolean {
   const item = p.item
   const minutes = minutesOf(item)
+  if (!inTime(e, item)) return false
   const t = e.tournament
-  if (t !== null) return minutes >= 40 && p.aboutTheMatch && isTournament(e, t, p, alone)
-  if (!onTime(e, item)) return false
+  if (t !== null) return minutes >= 40 && p.aboutTheMatch && isTournament(t, p, alone)
   if (e.sport === Sport.F1) {
     if (e.f1 === null) return false
     return minutes >= 30 && p.aboutTheMatch && isSession(e.f1, e.start, p)
@@ -303,24 +305,9 @@ function isSession(s: F1Session, start: number, p: Programme): boolean {
   return s.kind !== SessionKind.PRACTICE || number === null || s.number === 0 || number === s.number
 }
 
-function minStart(events: SportEvent[]): number {
-  let m = events[0]!.start
-  events.forEach((e) => { if (e.start < m) m = e.start })
-  return m
-}
-
-/** The last moment a programme may begin: a tournament's session can be joined until it ends. */
-function maxStart(events: SportEvent[]): number {
-  let m = 0
-  events.forEach((e) => { m = Math.max(m, e.sport === Sport.TOURNAMENT ? e.end : e.start) })
-  return m
-}
-
-/** The programmes that may show one of [events], by their time. */
+/** The programmes on at the time of one of [events]: only those are read, the rest of a day's guide is not. */
 function during(events: SportEvent[]): (it: GuideItem) => boolean {
-  const from = minStart(events) - 30 * MIN
-  const to = maxStart(events) + 20 * MIN
-  return (it) => it.stop > from && it.start <= to
+  return (it) => events.some((e) => inTime(e, it))
 }
 
 /** A guide that says no more than "Tennis" means the only tournament there is. */
@@ -442,7 +429,7 @@ export const MatchFinder = {
     const out = new Map<string, EventVersion[]>()
     const open = unnamed(events, found)
     if (open.length === 0) return out
-    const programmes = guide.map((it) => new Programme(it))
+    const programmes = guide.filter(during(events)).map((it) => new Programme(it))
     open.forEach((e) => {
       const all = guessesOf(e, events, programmes, found, language, then)
       if (all.length > 0) out.set(e.id, all)
