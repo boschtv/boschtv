@@ -25,6 +25,20 @@
   background: var(--ink-accent);
 }
 
+/* Along the bottom edge of a picture. The picture's round corner cuts off the start of it, so what has just
+   been started is drawn a little further than it is, or nothing of it would show. */
+.progressEdge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+}
+
+.progressEdge .progressBegun {
+  min-width: 18px;
+}
+
 /* A poster: 2:3, rounded, its title on the plain surface while it has no picture. */
 .poster {
   position: relative;
@@ -62,13 +76,6 @@
   text-align: center;
   color: var(--ink-soft);
   overflow: hidden;
-}
-
-.posterProgress {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 9px;
 }
 
 /* A wide tile: 16:9 picture, the title and what is next under it. */
@@ -125,14 +132,6 @@
   overflow: hidden;
   background: var(--ink-surface);
   margin-bottom: 6px;
-}
-
-/* Inside the picture, as on the TV: along the edge the round corners would cut its ends off. */
-.wideProgress {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 9px;
 }
 
 .wideTitle {

@@ -335,7 +335,7 @@ export function Episode(p: { e: EpisodeEntity; progress: ProgressEntity | undefi
       <button className={css.episode + (p.on ? ' ' + css.episodeOn : '')} onClick={p.onTap} aria-current={p.on ? 'true' : undefined}>
         <span className={css.still}>
           <Picture src={firstPicture(photoOf(e, photos), p.fallback)} instead={p.fallback} onMissing={() => c.episodePhotos.missing(e)} />
-          {frac > 0 ? <Progress value={frac} className={css.stillProgress} /> : null}
+          {frac > 0 ? <Progress value={frac} edge /> : null}
         </span>
         <span className={css.episodeText}>
           <span className={css.episodeName}>{e.number + '. ' + e.name}</span>

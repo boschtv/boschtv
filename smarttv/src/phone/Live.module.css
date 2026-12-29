@@ -74,14 +74,6 @@
   text-overflow: ellipsis;
 }
 
-.progress {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 9px;
-  z-index: 1;
-}
-
 /* LIVE, as on the TV's tiles. */
 .live {
   display: inline-flex;
@@ -121,8 +113,8 @@
 /* A channel's mark on what it shows now. */
 .logoPill {
   position: absolute;
-  left: 10px;
-  bottom: 18px;
+  left: 8px;
+  bottom: 11px;
   display: flex;
   align-items: center;
   max-width: 60%;
@@ -252,12 +244,12 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 6px 6px 16px;
+  padding: 6px;
   background: linear-gradient(rgba(10, 10, 36, 0), rgba(10, 10, 36, 0.85) 40%);
   font-size: 14px;
   font-weight: 700;

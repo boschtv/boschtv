@@ -101,13 +101,6 @@
   background: var(--ink-surface);
 }
 
-.progress {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 7px;
-}
-
 .text {
   flex: 1 1 auto;
   min-width: 0;

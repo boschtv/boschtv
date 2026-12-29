@@ -207,13 +207,6 @@
   background: var(--ink-surface);
 }
 
-.stillProgress {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 7px;
-}
-
 .episodeText {
   flex: 1 1 auto;
   min-width: 0;

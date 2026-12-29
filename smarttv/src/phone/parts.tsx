@@ -112,10 +112,10 @@ export function Picture(p: { src: string | null | undefined; className?: string;
 }
 
 /** A thin bar of how far a film or episode was watched; [value] 0..1. */
-export function Progress(p: { value: number; className?: string }): JSX.Element {
+export function Progress(p: { value: number; className?: string; /** Along the bottom edge of a picture. */ edge?: boolean }): JSX.Element {
   return (
-    <div className={css.progress + (p.className ? ' ' + p.className : '')}>
-      <div className={css.progressDone} style={{ width: Math.max(0, Math.min(1, p.value)) * 100 + '%' }} />
+    <div className={css.progress + (p.edge ? ' ' + css.progressEdge : '') + (p.className ? ' ' + p.className : '')}>
+      <div className={css.progressDone + (p.value > 0 ? ' ' + css.progressBegun : '')} style={{ width: Math.max(0, Math.min(1, p.value)) * 100 + '%' }} />
     </div>
   )
 }
@@ -142,7 +142,7 @@ export const Poster = memo(function Poster(p: { card: Card; width?: string; onTa
       onClick={p.onTap ?? ((e) => nav.openTitle(p.card.key, e.currentTarget))}
     >
       {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
-      {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} className={css.posterProgress} /> : null}
+      {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} edge /> : null}
     </button>
   )
 })
@@ -163,7 +163,7 @@ export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; ro
         <div className={css.wideImage}>
           <Picture src={image} instead={firstPicture(card.backdrop, card.poster)} />
           {soon ? <span className={css.wideSoon}>{soonWord(soon, today())}</span> : null}
-          {card.progress != null ? <Progress value={card.progress} className={css.wideProgress} /> : null}
+          {card.progress != null ? <Progress value={card.progress} edge /> : null}
         </div>
         <span className={css.wideTitle}>{card.title}</span>
         {card.label ? <span className={css.wideLabel}>{card.label}</span> : null}

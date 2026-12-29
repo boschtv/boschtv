@@ -202,13 +202,6 @@
   background: rgba(10, 10, 36, 0.62);
 }
 
-.watched {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 7px;
-}
-
 .itemName {
   font-size: 15px;
   font-weight: 600;
