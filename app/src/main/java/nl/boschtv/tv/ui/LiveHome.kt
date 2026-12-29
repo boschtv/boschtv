@@ -29,7 +29,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -1054,10 +1053,9 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
     val a = item.a
     val now = System.currentTimeMillis()
     val on = a.start <= now && a.stop > now
-    val selected = remember { mutableStateOf(false) }
     Column(Modifier.width(POSTER_W)) {
         // The tile's own surface is its background (a second one under the picture was a whole tile drawn for nothing).
-        Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(true).onFocusChanged { selected.value = it.isFocused }, onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
+        Tile(onClick, modifier.size(POSTER_W, POSTER_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
             Box(Modifier.fillMaxSize()) {
                 val poster = item.art?.poster
                 if (poster != null) AsyncImage(poster, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -1071,7 +1069,7 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
                 Text(whenText.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
                         .background(if (on) LiveRed else Color(0xD90A0A24)).padding(horizontal = 6.dp, vertical = 2.dp))
-                if (on) Progress(a, selected, Modifier.align(Alignment.BottomStart))
+                if (on) Progress(a, Modifier.align(Alignment.BottomStart))
             }
         }
         Text(item.ch?.name ?: a.channelName, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
@@ -1119,9 +1117,8 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
     val fight = remember(bare, event, artVersion) { if (event == null) c.liveArt.fight(bare) else null }
     val kind = remember(bare, event) { if (event == null) bare?.let(::sportOf) else null }
     val art = event != null || kind != null
-    val selected = remember { mutableStateOf(false) }
     Column(Modifier.width(WIDE_W)) {
-        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true).onFocusChanged { selected.value = it.isFocused }, onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
+        Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
             Box(Modifier.fillMaxSize()) {
                 if (event != null) SportArt(event) else if (kind != null) KindArt(kind)
                 // Over the sport's own design, which stays when the picture does not come.
@@ -1148,10 +1145,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         }
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
-                        item.now?.let { a -> Progress(a, selected, Modifier.align(Alignment.BottomStart)) }
+                        item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
-                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
+                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
                         }
                     }
                     is ProgrammeTile -> {
@@ -1170,10 +1167,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                             }
                         }
                         if ((img != null || art) && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
-                        if (live) Progress(a, selected, Modifier.align(Alignment.BottomStart))
+                        if (live) Progress(a, Modifier.align(Alignment.BottomStart))
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
-                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 16.dp))
+                            else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
                         }
                     }
                     is ShortcutTile -> Unit
@@ -1231,8 +1228,8 @@ private fun LogoOr(logo: String?, description: String?, modifier: Modifier, name
 }
 
 @Composable
-private fun Progress(a: Airing, selected: State<Boolean>, modifier: Modifier) {
-    TileProgress((System.currentTimeMillis() - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1), selected, modifier)
+private fun Progress(a: Airing, modifier: Modifier) {
+    TileProgress((System.currentTimeMillis() - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1), modifier)
 }
 
 /** One match on several channels: which one to watch, the viewer's own language first. */
