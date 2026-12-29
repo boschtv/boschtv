@@ -153,6 +153,24 @@ describe('NativeEngine', () => {
     expect(t.calls[t.calls.length - 1]![0]).toBe('release')
   })
 
+  it('the page is back too when the film\u2019s box left it before the player heard of it (live TV keeps its player)', () => {
+    const t = make()
+    const screen = document.createElement('div')
+    const host = screen.appendChild(document.createElement('div'))
+    document.body.appendChild(screen)
+    t.engine.setDisplay(host)
+    screen.remove()
+    t.engine.setDisplay(null)
+    expect(document.querySelectorAll('[data-see-through]').length).toBe(0)
+    // And once more on the next channel.
+    document.body.appendChild(screen)
+    t.engine.setDisplay(host)
+    expect(document.body.hasAttribute('data-see-through')).toBe(true)
+    screen.remove()
+    t.engine.setDisplay(null)
+    expect(document.body.hasAttribute('data-see-through')).toBe(false)
+  })
+
   it('follows play and pause in the small window without telling the player again', () => {
     const t = make()
     const asked: boolean[] = []

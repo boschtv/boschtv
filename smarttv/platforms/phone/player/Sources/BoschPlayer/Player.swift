@@ -239,8 +239,8 @@ final class Player: NSObject, VLCMediaPlayerDelegate {
     private func shape() {
         let w = max(1, Int(picture.bounds.width)), h = max(1, Int(picture.bounds.height))
         vlc.videoAspectRatio = fit == "fill" ? "\(w):\(h)" : nil
-        // 0: nothing cut off.
-        vlc.setCropRatioWithNumerator(fit == "cover" ? UInt32(w) : 0, denominator: fit == "cover" ? UInt32(h) : 0)
+        // Not VLC's crop: what draws the film since VLC 4 (it can go in the small window) shows all of it anyway.
+        vlc.videoFitMode = fit == "cover" ? .larger : .smaller
     }
 
     // MARK: how it stands
