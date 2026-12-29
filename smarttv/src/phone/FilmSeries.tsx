@@ -7,7 +7,7 @@ import { useContainer } from '../ui/Components'
 import { duration } from '../ui/Format'
 import { format, plural, t, Texts } from '../ui/Texts'
 import { useNav } from './nav'
-import { Button, Empty, firstPicture, Icon, Loading, PageBar, Picture, PictureTop, Progress, Scroller } from './parts'
+import { Button, Edge, Empty, firstPicture, Icon, Loading, PageBar, Picture, PictureTop, Progress, Scroller } from './parts'
 import css from './FilmSeries.module.css'
 
 /** What TMDB puts behind the name of every film series; the page says it is one already. */
@@ -109,6 +109,7 @@ function Film(p: { film: Card; number: number; progress: ProgressEntity | undefi
       <button className={css.film} onClick={p.onTap} data-key={film.key}>
         <span className={css.poster}>
           <Picture src={firstPicture(film.poster)} />
+          <Edge />
           {way > 0 ? <Progress value={way} edge /> : null}
         </span>
         <span className={css.text}>

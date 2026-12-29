@@ -1085,6 +1085,7 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
                     Text(a.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 3, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
                 }
+                TileEdge()
                 val whenText = if (on) Texts.get(R.string.live_badge) else dayTime(a.start)
                 Text(whenText.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
@@ -1165,6 +1166,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         }
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
+                        TileEdge()
                         item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
@@ -1187,6 +1189,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                             }
                         }
                         if ((img != null || art) && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
+                        TileEdge()
                         if (live) Progress(a, Modifier.align(Alignment.BottomStart))
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
@@ -1197,6 +1200,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     is MatchTile -> {
                         val e = item.m.event
                         SportArt(e)
+                        TileEdge()
                         SportScore(item.m, clock = false, raised = false)
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             if (e.state == EventState.LIVE) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

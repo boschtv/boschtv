@@ -69,6 +69,21 @@
   pointer-events: none;
 }
 
+/* TileEdge: a hairline of see-through white just inside a tile with a picture. The shadow goes on past the tile's
+   outline, where the tile cuts it off: without it the line is softened twice in the corners, and thin and faint there. */
+.edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border: 0.5dp solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--shape);
+  box-shadow: 0 0 0 1dp rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+
 /* focusRing: 3 dp ring 1.5 dp outside the tile; fades in over 120 ms. */
 .focusRing::after {
   content: '';

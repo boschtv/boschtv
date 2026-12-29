@@ -238,6 +238,14 @@ export function Tile(p: TileProps): JSX.Element {
   )
 }
 
+/**
+ * The edge of a tile with a picture: a hairline of see-through white just inside it, so a dark picture stands out from
+ * the page. Put over the picture, under the bar that says how far it is.
+ */
+export function TileEdge(): JSX.Element {
+  return <div className={css.edge} />
+}
+
 /** The calm grey of a tile without a picture ([EndTile], the slim buttons of Live TV), and a little lighter under the remote. */
 export const CALM_TILE = 'rgba(242, 245, 252, 0.07)'
 export const CALM_TILE_HI = 'rgba(242, 245, 252, 0.14)'

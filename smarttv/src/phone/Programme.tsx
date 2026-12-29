@@ -10,7 +10,7 @@ import { useContainer } from '../ui/Components'
 import { airingKind, useProgramme } from '../ui/ProgrammePage'
 import { t } from '../ui/Texts'
 import { GuidePicture, LiveBadge } from './Live'
-import { Button, IconButton, PictureTop, Row, Scroller } from './parts'
+import { Button, Edge, IconButton, PictureTop, Row, Scroller } from './parts'
 import css from './Programme.module.css'
 
 /**
@@ -114,6 +114,7 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
                 <span className={css.otherPicture}>
                   <GuidePicture url={o.image} wide width={640} />
                   <span className={css.otherShade} />
+                  <Edge />
                   <span className={css.otherTag}>{onNow ? <LiveBadge /> : <span className={css.tag}>{dayTime(o.start)}</span>}</span>
                   {logo != null ? <img className={css.otherLogo} src={logo} alt="" loading="lazy" /> : null}
                 </span>
