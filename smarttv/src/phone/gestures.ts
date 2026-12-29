@@ -58,6 +58,10 @@ export function dragArea(el: HTMLElement): () => void {
   }
 }
 
+/** A finger that comes down at [x] may be on its way back: nothing else there moves with it. */
+export const goesBack = (x: number): boolean =>
+  x <= EDGE && document.querySelector('[data-page], [data-sheet], .phone-player:not([hidden])') !== null
+
 /** Starts listening; returns what stops it. */
 export function phoneGestures(): () => void {
   let drags: Drag[] = []
