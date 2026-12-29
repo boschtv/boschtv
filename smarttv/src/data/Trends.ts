@@ -23,7 +23,7 @@ import { KIND_MOVIE, type CollectionEntity, type EpisodeEntity, type TrendEntity
 import type { Prefs } from './Prefs'
 import { Watching } from './Watching'
 import { SeriesList } from './SeriesList'
-import { EpisodeDates, parseDay, today, type AirDate } from './EpisodeDates'
+import { EpisodeDates, parseDay, today, type AirDate, type MazeDate } from './EpisodeDates'
 import { FightNight } from './sport/FightNight'
 
 /** A film on TV with its picture, as LiveArt.Art in Kotlin. */
@@ -87,6 +87,9 @@ const tmdbKey = new Regex('^([ms]):t(\\d+)')
 const TMDB_FRESH_MS = 30 * 24 * 3600_000
 
 const TMDB = 'https://api.themoviedb.org/3/'
+
+/** Before each question to TVmaze, which allows 20 in ten seconds. */
+const MAZE_PAUSE_MS = 1000
 
 /** "Disney+" and "Disney Plus" alike: lower case, letters and digits only, "+" as "plus". */
 function norm(name: string): string {
@@ -332,7 +335,7 @@ export class Trends {
     return new SeriesLook(e.id, e.name, e.parts.split(',').filter((p) => p.length > 0), art.get('poster') ?? null, art.get('backdrop') ?? null, art.get('plot') ?? null)
   }
 
-  /** The dates of the episodes of [key] that TMDB gave last time. */
+  /** The dates of the episodes of [key], as found last time. */
   async airDates(key: string): Promise<AirDate[]> {
     return mapNotNull(await this.db.trends().keys(`air:${key}`), EpisodeDates.parse)
   }
@@ -344,7 +347,8 @@ export class Trends {
 
   /**
    * Asks TMDB when the episodes of series [key] around today come out: twice a day, and every few days for a series
-   * without a date around now (it ended, or the next season is not announced). Returns true when the dates changed.
+   * without a date around now (it ended, or the next season is not announced). TVmaze corrects them ([EpisodeDates.better]).
+   * Returns true when the dates changed.
    */
   async fetchAirDates(key: string): Promise<boolean> {
     const m = tmdbKey.find(key)
@@ -352,12 +356,12 @@ export class Trends {
     if (!this.enabled || id === null) return false
     const now = Date.now()
     const stored = await this.db.trends().keys(`air:${key}`)
-    const asked = toLongOrNull(substringAfter(firstOrNull(stored, (l) => l.startsWith('asked=')) ?? '', '=')) ?? 0
+    const asked = toLongOrNull(substringAfter(firstOrNull(stored, (l) => l.startsWith('checked=')) ?? '', '=')) ?? 0
     const day = today()
     const was = mapNotNull(stored, EpisodeDates.parse)
     if (now - asked < (was.some((a) => a.day >= day) ? 12 * 3600_000 : was.length > 0 ? 24 * 3600_000 : 3 * 86_400_000)) return false
     const lang = (await this.prefs.contentNow()).home.locale
-    const tv = await orNull(() => this.item(`tv/${id}?language=${lang}`))
+    const tv = await orNull(() => this.item(`tv/${id}?language=${lang}&append_to_response=external_ids`))
     if (!tv) return false
     const near = (o: JsonObj | null): boolean => {
       const d = o?.str('air_date') ?? null
@@ -367,7 +371,7 @@ export class Trends {
     const seasons = distinct(
       mapNotNull([tv.obj('last_episode_to_air'), tv.obj('next_episode_to_air')].filter((o) => near(o)), (o) => o?.int('season_number') ?? null),
     )
-    const found: AirDate[] = []
+    const listed: AirDate[] = []
     for (const n of seasons) {
       const season = await orNull(() => this.item(`tv/${id}/season/${n}?language=${lang}`))
       if (!season) return false
@@ -377,16 +381,62 @@ export class Trends {
         const number = e.int('episode_number')
         if (number === null) continue
         const still = e.str('still_path')
-        found.push({
+        listed.push({
           season: n, number, day: parseDay(e.str('air_date') as string) as number, name: e.str('name') ?? '',
           still: still !== null && !isBlank(still) ? `https://image.tmdb.org/t/p/w500${still}` : '',
         })
       }
     }
-    await this.storeList(`air:${key}`, [`asked=${now}`, ...found.map((a) => EpisodeDates.line(a))])
+    const maze = listed.length === 0 ? null : await orNull(() => this.mazeDates(tv.obj('external_ids')?.str('imdb_id') ?? ''))
+    const found = listed.map((a): AirDate => {
+      const same = (o: { season: number; number: number }) => o.season === a.season && o.number === a.number
+      if (maze !== null) return { ...a, day: EpisodeDates.better(a.day, firstOrNull(maze.dates, same), maze.apple) }
+      // TVmaze gave no answer: what it said last time still counts.
+      const last = firstOrNull(was, (o) => same(o) && Math.abs(o.day - a.day) <= 1)
+      return last !== null ? { ...a, day: last.day } : a
+    })
+    // "checked", no longer "asked": the dates from before TVmaze was asked are looked up again at once.
+    await this.storeList(`air:${key}`, [`checked=${now}`, ...found.map((a) => EpisodeDates.line(a))])
     const before = new Set(was.map((a) => EpisodeDates.line(a)))
     const after = new Set(found.map((a) => EpisodeDates.line(a)))
     return before.size !== after.size || Array.from(after).some((l) => !before.has(l))
+  }
+
+  /**
+   * Asks TVmaze (free, no key) about the series with this IMDb id: whether it is one of Apple TV, and when its episodes
+   * come out. Nothing in it when TVmaze does not know the series. Throws without an answer.
+   */
+  private async mazeDates(imdb: string): Promise<{ apple: boolean; dates: MazeDate[] }> {
+    const none = { apple: false, dates: [] }
+    if (isBlank(imdb)) return none
+    await delay(MAZE_PAUSE_MS)
+    const show = asObj(await this.maze(`lookup/shows?imdb=${imdb}`))
+    const id = show?.long('id') ?? null
+    if (show === null || id === null) return none
+    await delay(MAZE_PAUSE_MS)
+    const episodes = await this.maze(`shows/${id}/episodes`)
+    if (!Array.isArray(episodes)) return none
+    const dates = mapNotNull(episodes as unknown[], (x): MazeDate | null => {
+      const e = asObj(x)
+      const season = e?.int('season') ?? null
+      const number = e?.int('number') ?? null
+      const day = parseDay(e?.str('airdate') ?? '')
+      if (e === null || season === null || number === null || day === null) return null
+      // Without a time of its own, TVmaze's moment is noon: that says nothing.
+      const at = isBlank(e.str('airtime') ?? '') ? NaN : Date.parse(e.str('airstamp') ?? '')
+      return { season, number, day, at: isNaN(at) ? null : at }
+    })
+    return { apple: (show.obj('webChannel')?.str('name') ?? '').startsWith('Apple TV'), dates }
+  }
+
+  /** One answer of TVmaze, which never gets TMDB's token; null for what it does not have. */
+  private async maze(path: string): Promise<unknown> {
+    try {
+      return await this.http.json(`https://api.tvmaze.com/${path}`)
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) return null
+      throw e
+    }
   }
 
   /** Asks TMDB for the look of a film series, once a month: a new film may have come out. Returns true when something was stored. */

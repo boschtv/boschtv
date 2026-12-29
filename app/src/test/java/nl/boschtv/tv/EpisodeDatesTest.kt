@@ -5,11 +5,14 @@ import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.DatedEpisode
 import nl.boschtv.tv.data.DayTile
 import nl.boschtv.tv.data.EpisodeDates
+import nl.boschtv.tv.data.MazeDate
 import nl.boschtv.tv.data.episodeName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 class EpisodeDatesTest {
     private val today = LocalDate.parse("2026-12-27")
@@ -22,6 +25,25 @@ class EpisodeDatesTest {
         assertEquals(a, EpisodeDates.parse(EpisodeDates.line(a)))
         assertNull(EpisodeDates.parse("asked=1766800000000"))
         assertNull(EpisodeDates.parse(""))
+    }
+
+    /** TMDB's day, put right by TVmaze: the moment of a channel, and Apple TV's day that TMDB has too early. */
+    @Test fun better() {
+        fun day(tmdb: String, maze: String?, at: String? = null, apple: Boolean = false, zone: String = "Europe/Amsterdam") = EpisodeDates.better(
+            LocalDate.parse(tmdb), maze?.let { MazeDate(2, 10, LocalDate.parse(it), at?.let(Instant::parse)) }, apple, ZoneId.of(zone)).toString()
+        // Stick: Apple's own date is the 30th.
+        assertEquals("2026-12-30", day("2026-12-29", "2026-12-30", apple = true))
+        assertEquals("2026-12-30", day("2026-12-30", "2026-12-30", apple = true))
+        assertEquals("2026-12-30", day("2026-12-30", "2026-12-29", apple = true))
+        // Another streaming service: TMDB's.
+        assertEquals("2026-12-29", day("2026-12-29", "2026-12-30"))
+        // The Gilded Age: Sunday evening in New York is Monday here.
+        assertEquals("2026-12-21", day("2026-12-20", "2026-12-20", at = "2026-12-21T02:00:00Z"))
+        assertEquals("2026-12-20", day("2026-12-20", "2026-12-20", at = "2026-12-21T02:00:00Z", zone = "America/New_York"))
+        // TVmaze does not have it, or counts the episodes in another way.
+        assertEquals("2026-12-29", day("2026-12-29", null, apple = true))
+        assertEquals("2026-12-29", day("2026-12-29", "2027-01-06", apple = true))
+        assertEquals("2026-12-20", day("2026-12-20", "2026-12-27", at = "2026-12-28T02:00:00Z"))
     }
 
     /** Oldest day first, one tile per series; not the specials, nor what is too long ago or too far ahead. */
