@@ -5,7 +5,6 @@ import java.text.Normalizer
 /** Club names as guides write them: folded for comparing, and the other names a club goes by. */
 object Names {
     private val marks = Regex("""\p{Mn}+""")
-    private val nonAlnum = Regex("""[^a-z0-9]+""")
 
     // Letters that are not an accent on a plain letter, so NFD leaves them alone ("Bodø", "Kraków").
     private val special = mapOf('ø' to "o", 'æ' to "ae", 'œ' to "oe", 'ß' to "ss", 'ł' to "l", 'đ' to "d", 'ı' to "i", 'þ' to "th", 'ð' to "d")
@@ -14,7 +13,11 @@ object Names {
     fun fold(s: String): String {
         val lower = s.lowercase()
         val plain = if (lower.any { it in special }) buildString { lower.forEach { c -> append(special[c] ?: c) } } else lower
-        return nonAlnum.replace(marks.replace(Normalizer.normalize(plain, Normalizer.Form.NFD), ""), " ").trim()
+        // Most titles have no accents, and looking for them is slow: a guide has tens of thousands.
+        val bare = if (plain.all { it.code < 128 }) plain else marks.replace(Normalizer.normalize(plain, Normalizer.Form.NFD), "")
+        val out = StringBuilder(bare.length)
+        for (c in bare) if (c in 'a'..'z' || c in '0'..'9') out.append(c) else if (out.isNotEmpty() && out.last() != ' ') out.append(' ')
+        return out.trimEnd().toString()
     }
 
     /** Words that say what kind of club it is rather than which one. */

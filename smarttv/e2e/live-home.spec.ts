@@ -14,7 +14,7 @@ function watchErrors(page: Page): string[] {
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
     // The match scoreboard is asked from the browser too, which a desktop browser blocks (CORS); a TV app is not held to that.
-    if (m.type() === 'error' && m.text().indexOf('Failed to load resource') < 0 && m.text().indexOf('CORS policy') < 0) errors.push(m.text())
+    if (m.type() === 'error' && !/Failed to load resource|CORS policy|no scoreboard could be reached/.test(m.text())) errors.push(m.text())
   })
   return errors
 }

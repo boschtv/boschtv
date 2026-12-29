@@ -43,7 +43,7 @@ export function SportPage(p: { m: LiveSport.Match }): JSX.Element {
   // What is over comes back from catch-up; what is not on yet opens its page.
   const pick = (v: LiveSport.Version) => {
     if (m.over && v.channel.archive) Playback.liveReplay(v.channel.main.id, v.start)
-    else if (v.start > Date.now() && !m.onAir()) nav.open({ kind: 'programme', ch: v.channel, a: sportAiring(v, m), art: null })
+    else if (m.later(v)) nav.open({ kind: 'programme', ch: v.channel, a: sportAiring(v, m), art: null })
     else Playback.live(v.channel.main.id)
   }
   return (

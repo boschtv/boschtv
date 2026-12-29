@@ -33,7 +33,11 @@ class Darts(http: OkHttpClient) {
             val fresh = withContext(Dispatchers.IO) { runCatching { get(year) }.getOrNull() }
             if (fresh != null) text = year to fresh
             val on = text?.let { DartsParser.worlds(year, it.second, now) }?.session(now)?.let { it.state(now) == EventState.LIVE || it.start - now in 0..30 * MINUTE } == true
-            again = now + if (fresh == null || on) 4 * MINUTE else 30 * MINUTE
+            again = now + when {
+                fresh == null && text?.first != year -> MINUTE   // nothing to show yet: soon again
+                fresh == null || on -> 4 * MINUTE
+                else -> 30 * MINUTE
+            }
         }
         // Read again each time: what is on goes by the clock as well.
         text?.takeIf { it.first == year }?.let { DartsParser.worlds(year, it.second, now) }

@@ -2,7 +2,6 @@ import { Regex, isBlank, trim } from '../../core/Kt'
 import { distinctBy } from '../../kit/collections'
 
 const marks = new Regex('\\p{Mn}+')
-const nonAlnum = new Regex('[^a-z0-9]+')
 
 // Letters that are not an accent on a plain letter, so NFD leaves them alone ("Bodø", "Kraków").
 const special: { [c: string]: string } = { 'ø': 'o', 'æ': 'ae', 'œ': 'oe', 'ß': 'ss', 'ł': 'l', 'đ': 'd', 'ı': 'i', 'þ': 'th', 'ð': 'd' }
@@ -76,12 +75,10 @@ export const Names = {
   /** Lower case, no accents, only letters and digits separated by single spaces: "Bodø/Glimt" -> "bodo glimt". */
   fold(s: string): string {
     const lower = s.toLowerCase()
-    let plain = ''
-    for (let i = 0; i < lower.length; i++) {
-      const c = lower.charAt(i)
-      plain += Object.prototype.hasOwnProperty.call(special, c) ? special[c] : c
-    }
-    return trim(nonAlnum.replace(marks.replace(plain.normalize('NFD'), ''), ' '))
+    const plain = lower.replace(/[øæœßłđıþð]/g, (c) => special[c]!)
+    // Most titles have no accents, and looking for them is slow: a guide has tens of thousands.
+    const bare = /^[\x00-\x7f]*$/.test(plain) ? plain : marks.replace(plain.normalize('NFD'), '')
+    return trim(bare.replace(/[^a-z0-9]+/g, ' '))
   },
 
   /** Words that say what kind of club it is rather than which one. */

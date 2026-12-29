@@ -37,8 +37,10 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         val over: Boolean get() = event.state == EventState.DONE
         /** A tournament or a Grand Prix: more than one thing to watch, so its tile opens all of it. */
         val whole: Boolean get() = event.tournament != null || event.f1 != null
-        /** On the channel now: live, or its channel has begun the build-up. */
-        fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && (event.state == EventState.LIVE || best.start <= now)
+        /** On the channel now: its channel has begun, or is about to while the match is being played. */
+        fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && best.start <= now + if (event.state == EventState.LIVE) SOON else 0L
+        /** [v] shows something else still, also when the match itself is on already. */
+        fun later(v: Version, now: Long = System.currentTimeMillis()): Boolean = !over && v.start > now + if (onAir(now)) SOON else 0L
         /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
         fun channelsNow(family: String?, now: Long = System.currentTimeMillis()): List<Version> {
             val on = versions.filter { it.start <= now && it.until > now && (!it.guess || it.channel.family == family) }
@@ -142,8 +144,11 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         // A match that began late in the evening is on after midnight too, and the scoreboard goes by the day.
         val clock = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
         val late = async { if (clock.hour >= 4) emptyList() else runCatching { espn.events(clock.toLocalDate().minusDays(1)) }.getOrDefault(emptyList()).filter { it.sport == Sport.SOCCER } }
-        val today = espn.events() + late.await()
+        val scores = runCatching { espn.events() }
         val tournaments = other.await() + listOfNotNull(worlds.await())
+        // Nothing from anywhere is no answer: the last list stays, and it is asked again soon.
+        if (tournaments.isEmpty()) scores.getOrThrow()
+        val today = scores.getOrDefault(emptyList()) + late.await()
         val content = prefs.content()
         val snap = live.snapshot()
         val scoreboard = SportRanking.rank(today + tournaments.mapNotNull { it.event(now) }, now)
@@ -157,11 +162,10 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         if (events.isEmpty()) { android.util.Log.i("BoschTV", "sport: no events"); return@coroutineScope emptyList() }
         val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.iso
         val then = content.steps.drop(1).map { it.iso }
-        val named = MatchFinder.find(events, guide, viewer, then)
         // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
-        val versions = named + MatchFinder.round(events, guide, named, viewer, then)
+        val versions = MatchFinder.all(events, guide, viewer, then)
         android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
-        val found = events.mapNotNull { e -> onChannels(versions[e.id].orEmpty(), snap).ifEmpty { null }?.let { Match(e, if (e.state == EventState.LIVE) runningLate(it, now) else it) } }
+        val found = events.mapNotNull { e -> onChannels(versions[e.id].orEmpty(), snap).ifEmpty { null }?.let { Match(e, if (e.state == EventState.LIVE) onNowFirst(runningLate(it, now), now) else it) } }
         weekend(found, today, now, snap, content, viewer, then)
     }
 
@@ -195,6 +199,12 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     }
 
     companion object {
+        /** A channel this close to its start is as good as on. */
+        private const val SOON = 10 * 60_000L
+
+        /** The channels that show it at [now] before those that start later or are done with it; further as they were. */
+        fun onNowFirst(list: List<Version>, now: Long): List<Version> = list.sortedBy { if (it.start <= now && it.until > now) 0 else 1 }
+
         /**
          * The channels of a match that is being played at [now], when the guide says some are done with it: a match takes
          * as long as it takes. A channel that was among the last to show it is taken to show it still; one that stopped

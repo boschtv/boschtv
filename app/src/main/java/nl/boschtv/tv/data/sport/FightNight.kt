@@ -18,6 +18,7 @@ object FightNight {
     private val versus = Regex(" +(vs\\.?|v\\.?|tegen|gegen|contre|contra|-|–) +", RegexOption.IGNORE_CASE)
     /** A programme around the night, not the night. */
     private val around = Regex("(^| )(countdown|kickoff|pre show|post show|weigh in|press conference)( |$)")
+    private val ufc = Regex("(^| )ufc( |$)")
 
     /** What to ask TMDB, and the year when the title alone names a night of every year. */
     data class Ask(val query: String, val year: Int?)
@@ -41,7 +42,7 @@ object FightNight {
     fun shows(t: Tournament, title: String): Boolean {
         val name = Names.fold(title)
         if (t.id.startsWith("fight.")) return key(title) == t.words.first()
-        if (!Regex("(^| )ufc( |$)").containsMatchIn(name)) return mainEvent(t)?.let { (one, other) -> " vs " in name && " $one " in " $name " && " $other " in " $name " } == true
+        if (!ufc.containsMatchIn(name)) return mainEvent(t)?.let { (one, other) -> " vs " in name && " $one " in " $name " && " $other " in " $name " } == true
         val no = number(title)?.takeIf { it.startsWith("ufc ") && !it.startsWith("ufc fight night") }
         return no == null || no == t.words.first()
     }
@@ -56,9 +57,10 @@ object FightNight {
      * channel often gives only the two names. [taken]: the UFC nights, which have a tile already.
      */
     fun nights(guide: List<GuideItem>, taken: List<Tournament>, now: Long): List<Tournament> =
-        guide.filter { it.stop - it.start >= 60 * 60_000L && it.stop > now - 2 * 3_600_000L && !around.containsMatchIn(Names.fold(it.title)) }
-            .filter { (kindOf(it) ?: SportKind.FIGHTING) == SportKind.FIGHTING && taken.none { t -> shows(t, it.title) } }
+        guide.filter { it.stop - it.start >= 60 * 60_000L && it.stop > now - 2 * 3_600_000L }
+            // The two names or the number first: few programmes have them, and which sport it is takes longer to find out.
             .mapNotNull { item -> key(item.title)?.let { it to item } }
+            .filter { (_, it) -> !around.containsMatchIn(Names.fold(it.title)) && (kindOf(it) ?: SportKind.FIGHTING) == SportKind.FIGHTING && taken.none { t -> shows(t, it.title) } }
             .groupBy({ it.first }, { it.second })
             .filterValues { items -> items.any { kindOf(it) == SportKind.FIGHTING } }
             .mapNotNull { (key, items) ->
@@ -87,7 +89,7 @@ object FightNight {
         return days != null && abs(days) <= 7 && words.containsAll(Names.fold(title).split(' '))
     }
 
-    private fun number(title: String): String? = numbered.find(Names.fold(title))?.groupValues?.get(2)
+    private fun number(title: String): String? = if (title.none { it in '0'..'9' }) null else numbered.find(Names.fold(title))?.groupValues?.get(2)
 
     /** The last names on both sides of "vs": "Boksen: Tyson Fury - Anthony Joshua 2 (herhaling)" is fury, joshua. */
     private fun fighters(title: String): Pair<String, String>? {

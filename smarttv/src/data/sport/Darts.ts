@@ -33,7 +33,9 @@ export class Darts {
         if (fresh !== null) this.text = [year, fresh]
         const session = this.text === null ? null : DartsParser.worlds(year, this.text[1], now)?.session(now) ?? null
         const on = session !== null && (session.state(now) === EventState.LIVE || (session.start - now >= 0 && session.start - now <= 30 * MINUTE))
-        this.again = now + (fresh === null || on ? 4 * MINUTE : 30 * MINUTE)
+        // Nothing to show yet: soon again.
+        const none = fresh === null && this.text?.[0] !== year
+        this.again = now + (none ? MINUTE : fresh === null || on ? 4 * MINUTE : 30 * MINUTE)
       }
       // Read again each time: what is on goes by the clock as well.
       return this.text !== null && this.text[0] === year ? DartsParser.worlds(year, this.text[1], now) : null

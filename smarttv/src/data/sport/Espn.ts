@@ -58,21 +58,26 @@ function eventsTtl(events: SportEvent[]): number {
 /**
  * Scores, tables and F1 results from ESPN's free JSON API (unofficial, no key). Answers are kept in
  * memory for a minute while something is live and longer otherwise. A failed request gives the last
- * answer we had, or nothing: callers never see an exception.
+ * answer we had, or nothing. Only [events] says so when not one league could be reached: no answer is not "no matches".
  *
  * A day is a JavaScript `Date` (its date in the TV's time zone) where Kotlin has a `LocalDate`.
  */
 export class Espn {
+  private readonly http: Http
   private readonly cache = new Map<string, Entry>()
 
   /** One request per league: a few at a time is plenty and keeps ESPN friendly. */
-  private readonly gate = new Semaphore(4)
+  private readonly gate = new Semaphore(8)
 
-  constructor(private readonly http: Http) {}
+  constructor(http: Http) {
+    // A request that hangs does not hold up the others behind it.
+    this.http = http.withTimeout(15_000)
+  }
 
   /**
    * Matches of the leagues in [Leagues.soccer] on [date], plus the sessions of the current Grand Prix weekend.
    * Today also those in [Leagues.other]: other days are only asked for repeats, which are football.
+   * Throws when there is no answer at all, not even an older one.
    */
   async events(date: Date = new Date()): Promise<SportEvent[]> {
     const day = basicIsoDate(date)
@@ -89,6 +94,7 @@ export class Espn {
       this.cached(`${SITE}/${lg.path}/scoreboard?dates=${lg.kind === SportKind.RUGBY ? day : american}`, eventsTtl, (it) => EspnParser.other(it, lg)),
     )
     const all = await Promise.all(soccer.concat([f1], other))
+    if (all.every((list) => list === null)) throw new Error('no scoreboard could be reached')
     const out: SportEvent[] = []
     all.forEach((list) => (list ?? []).forEach((e) => out.push(e)))
     return out
