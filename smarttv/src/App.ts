@@ -312,29 +312,44 @@ export class AppContainer {
    * The free guide for your country ([ExtraGuide]): every few hours and after a catalog update ([force]),
    * also while something plays. It is one small file and it is what gives the Live TV page its pictures,
    * its film and series rows and four days ahead, so it never waits for the provider's.
+   * Each country counts by itself: the app may be closed halfway, and then the rest is still due.
    */
-  async refreshFreeGuide(force: boolean = false): Promise<void> {
-    if (!force && Date.now() - (await this.prefs.lastFreeGuide()) < 6 * HOUR) return
-    await this.prefs.markFreeGuide()
-    const stored = await orDefault(0, async () => this.epg.fillExtra(await this.prefs.contentNow(), false))
-    // Not reached (no network): try again in an hour rather than in six.
-    if (stored === 0) await this.prefs.markFreeGuide(Date.now() - 5 * HOUR)
-    else {
-      // New pictures and kinds: the Live TV page rebuilds.
-      this.live.invalidate()
-      this.sync.version.value++
-    }
+  refreshFreeGuide(force: boolean = false): Promise<void> {
+    // One at a time: the next finds what this one has done.
+    const run = this.freeGuide.then(() => orNull(() => this.readFreeGuide(force)))
+    this.freeGuide = run.then(() => undefined)
+    return this.freeGuide
+  }
+
+  private freeGuide: Promise<void> = Promise.resolve()
+
+  private async readFreeGuide(force: boolean): Promise<void> {
+    const read = await this.prefs.freeGuides()
+    const stored = await this.epg.fillExtra(
+      await this.prefs.contentNow(), false,
+      (code) => force || Date.now() - (read.get(code) ?? 0) >= 6 * HOUR,
+      // Closed before it is in: due again ten minutes later. Not at once, should reading it be what closed the app.
+      (code) => this.prefs.markFreeGuide(code, Date.now() - 6 * HOUR + 10 * 60_000),
+      // Not reached (no network): try again in an hour rather than in six.
+      (code, whole) => this.prefs.markFreeGuide(code, whole ? Date.now() : Date.now() - 5 * HOUR),
+    )
+    if (stored === 0) return
+    // New pictures and kinds: the Live TV page rebuilds.
+    this.live.invalidate()
+    this.sync.version.value++
   }
 
   /** The provider's whole programme guide, twice a day at most: it is one large download. Stops when something starts playing. */
   async refreshGuide(): Promise<void> {
     if (Date.now() - (await this.prefs.lastGuide()) < 12 * HOUR) return
     await Watching.awaitIdle()
-    await this.prefs.markGuide() // also when it fails: a provider without a guide file is not asked again and again
+    await this.prefs.markGuide(Date.now() - 11 * HOUR) // the app closed before it is in: due again in an hour
     try {
       await this.epg.fillAll(true)
+      await this.prefs.markGuide()
     } catch (e) {
       if (e instanceof Watching.Started) await this.prefs.unmarkGuide() // cut off, not failed: due again
+      else await this.prefs.markGuide() // a provider without a guide file is not asked again and again
       throw e
     }
   }

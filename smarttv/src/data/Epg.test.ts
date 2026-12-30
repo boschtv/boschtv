@@ -237,6 +237,32 @@ describe('Epg.fillExtra (the free guide)', () => {
     expect((await db.channels().programmes(3, 0, 10)).map((p) => p.title)).toEqual(['Free ESPN'])
   })
 
+  it('counts each country by itself: one that does not come in is asked again, the others are not', async () => {
+    const now = Date.now()
+    const gz = new Uint8Array(gzipSync(Buffer.from(guideXml(now))))
+    let down = 'BE2'
+    const asked: string[] = []
+    const http = {
+      async get(url: string) {
+        asked.push(url.slice(-10, -7))
+        if (url.indexOf(down) >= 0) throw new HttpError(500, 'x')
+        return { bytes: async () => gz, close() {} }
+      },
+    } as unknown as Http
+    const { epg } = await setup([ch(1, 'NPO 1', { family: '0/npo1' }), ch(2, 'NPO 1', { family: '1/npo1' }), ch(3, 'NPO 1', { family: '2/npo1' })],
+      fakeClient(''), new ExtraGuide(http, new MemoryKeyValue()))
+    const content = new ContentPrefs([Language.DUTCH], [Country.NETHERLANDS, Country.BELGIUM, Country.UK].map((c) => new TvCountry(c)))
+    const whole = new Map<string, boolean>()
+    const read = () => epg.fillExtra(content, false, (code) => whole.get(code) !== true, async (code) => void whole.set(code, false), async (code, ok) => void whole.set(code, ok))
+    await read()
+    expect(Array.from(whole)).toEqual([['NL1', true], ['BE2', false], ['UK1', true]])
+    down = 'none'
+    asked.length = 0
+    await read()
+    expect(asked).toEqual(['BE2'])
+    expect(whole.get('BE2')).toBe(true)
+  })
+
   it('does nothing without a free guide, and survives a file that cannot be had or read', async () => {
     const content = new ContentPrefs([Language.DUTCH, Language.ENGLISH], [new TvCountry(Country.NETHERLANDS)])
     const { epg: none } = await setup([ch(1, 'A')], fakeClient(''), null)

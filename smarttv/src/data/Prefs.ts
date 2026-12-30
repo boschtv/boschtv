@@ -58,7 +58,8 @@ const K = {
   LAST_GUIDE: 'last_guide_v3',
   // v2: matches stored under their clubs (SportTitles): a new name reads the free guide again once after the update.
   // v3: ESPN 1 found under the guide's "ESPN": read again once.
-  LAST_FREE_GUIDE: 'last_free_guide_v3',
+  // Now per country ("NL1:1798650000000,BE2:0"): one that did not come in is not taken for done with the others.
+  FREE_GUIDES: 'free_guides',
   LAST_CHANNEL: 'last_channel',
   /** Matches with alerts on: "<ESPN id>@<until, ms>", one per line. */
   MATCH_ALERTS: 'match_alerts',
@@ -103,10 +104,19 @@ const K = {
   ACTIVE_SUB: 'active_subscription',
 } as const
 
+function readMarks(stored: string): Map<string, number> {
+  const marks = new Map<string, number>()
+  for (const part of stored.split(',')) {
+    const [code, at] = part.split(':')
+    if (code && Number(at) > 0) marks.set(code, Number(at))
+  }
+  return marks
+}
+
 /** Everything learned about one provider: forgotten when another subscription takes over. */
 const LEARNED: string[] = [
   K.EXPIRES, K.MAX_CONN, K.TRIAL, K.PROBLEM, K.SERVER_ZONE, K.LIVE_EXT, K.LAST_SYNC, K.SYNCED_BY, K.CATALOG_FORMAT, K.SYNC_UNFINISHED,
-  K.LAST_TRENDS, K.LAST_GUIDE, K.LAST_FREE_GUIDE, K.SYNC_REPORT, K.COUNTRY_COUNTS, K.LANGUAGE_COUNTS, K.LAST_CHANNEL, K.LAST_GROUP,
+  K.LAST_TRENDS, K.LAST_GUIDE, K.FREE_GUIDES, K.SYNC_REPORT, K.COUNTRY_COUNTS, K.LANGUAGE_COUNTS, K.LAST_CHANNEL, K.LAST_GROUP,
 ]
 
 /** The settings as they are at one moment (DataStore's `Preferences`). It never changes: an edit makes a new one. */
@@ -578,8 +588,8 @@ export class Prefs {
     return this.data.value.long(K.LAST_GUIDE) ?? 0
   }
 
-  async markGuide(): Promise<void> {
-    await this.edit((p) => p.setLong(K.LAST_GUIDE, this.now()))
+  async markGuide(at: number = this.now()): Promise<void> {
+    await this.edit((p) => p.setLong(K.LAST_GUIDE, at))
   }
 
   /** The guide download was cut off because something started playing: it is due again. */
@@ -587,12 +597,17 @@ export class Prefs {
     await this.edit((p) => p.remove(K.LAST_GUIDE))
   }
 
-  async lastFreeGuide(): Promise<number> {
-    return this.data.value.long(K.LAST_FREE_GUIDE) ?? 0
+  /** When each country's free guide was last read, by its code. */
+  async freeGuides(): Promise<Map<string, number>> {
+    return readMarks(this.data.value.str(K.FREE_GUIDES) ?? '')
   }
 
-  async markFreeGuide(at: number = this.now()): Promise<void> {
-    await this.edit((p) => p.setLong(K.LAST_FREE_GUIDE, at))
+  async markFreeGuide(code: string, at: number = this.now()): Promise<void> {
+    await this.edit((p) => {
+      const marks = readMarks(p.str(K.FREE_GUIDES) ?? '')
+      marks.set(code, at)
+      p.setStr(K.FREE_GUIDES, Array.from(marks).map(([c, t]) => `${c}:${t}`).join(','))
+    })
   }
 
   async markSynced(catalogFormat: number): Promise<void> {

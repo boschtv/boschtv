@@ -142,9 +142,15 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
     /**
      * The free guide for this viewer's country over the provider's ([ExtraGuide]): for each channel it
      * knows by name, its listings replace the provider's, four days ahead. Returns how many were stored.
+     * [due]: which countries to read. [onStart] and [onDone] are told of each: done is only one that came in whole.
      */
-    suspend fun fillExtra(content: nl.boschtv.tv.core.ContentPrefs, interruptible: Boolean = false): Int = withContext(Dispatchers.IO) {
+    suspend fun fillExtra(
+        content: nl.boschtv.tv.core.ContentPrefs, interruptible: Boolean = false, due: (String) -> Boolean = { true },
+        onStart: suspend (String) -> Unit = {}, onDone: suspend (String, Boolean) -> Unit = { _, _ -> },
+    ): Int = withContext(Dispatchers.IO) {
         val guide = extra ?: return@withContext 0
+        val sources = guide.files(content).filter { due(it.code) }
+        if (sources.isEmpty()) return@withContext 0
         val all = db.channels().all()
         if (all.isEmpty()) return@withContext 0
         db.channels().gatherProgrammes()
@@ -156,8 +162,11 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
         val archived = all.filter { it.archive }.mapTo(HashSet(), homeOf)
         val past = from - 7 * 86_400_000L
         var stored = 0
-        for (source in guide.files(content)) {
-            val file = guide.fetch(source) ?: continue
+        for (source in sources) {
+            onStart(source.code)
+            val file = guide.fetch(source)
+            if (file == null) { onDone(source.code, false); continue }
+            val before = stored
             val ids = HashMap<String, List<Long>>()
             val firstOf = HashMap<String, List<Long>>()
             val batch = ArrayList<ProgrammeEntity>(2000)
@@ -172,7 +181,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
                 }
                 stored += rows.size
             }
-            runCatching {
+            val read = runCatching {
                 java.util.zip.GZIPInputStream(file.inputStream().buffered()).use { input ->
                     kotlinx.coroutines.runBlocking {
                         var n = 0
@@ -206,6 +215,7 @@ class Epg(private val db: AppDatabase, private val client: XtreamClient, private
             }.onFailure { if (it is Watching.Started) throw it }
             val now = System.currentTimeMillis()
             cleared.forEach { fetchedAt[it] = now }
+            onDone(source.code, read.isSuccess && stored > before)
         }
         stored
     }

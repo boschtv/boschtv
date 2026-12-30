@@ -244,10 +244,16 @@ export class Epg {
   /**
    * The free guide for this viewer's country over the provider's ([ExtraGuide]): for each channel it
    * knows by name, its listings replace the provider's, four days ahead. Returns how many were stored.
+   * [due]: which countries to read. [onStart] and [onDone] are told of each: done is only one that came in whole.
    */
-  async fillExtra(content: ContentPrefs, interruptible: boolean = false): Promise<number> {
+  async fillExtra(
+    content: ContentPrefs, interruptible: boolean = false, due: (code: string) => boolean = () => true,
+    onStart: (code: string) => Promise<void> = async () => {}, onDone: (code: string, whole: boolean) => Promise<void> = async () => {},
+  ): Promise<number> {
     const guide = this.extra
     if (guide === null) return 0
+    const sources = guide.files(content).filter((it) => due(it.code))
+    if (sources.length === 0) return 0
     const all = await this.db.channels().all()
     if (all.length === 0) return 0
     await this.db.channels().gatherProgrammes()
@@ -266,9 +272,14 @@ export class Epg {
     const archived = new Set(all.filter((it) => it.archive).map(homeOf))
     const past = from - 7 * 86_400_000
     let stored = 0
-    for (const source of guide.files(content)) {
+    for (const source of sources) {
+      await onStart(source.code)
       const file = await guide.fetch(source)
-      if (file === null) continue
+      if (file === null) {
+        await onDone(source.code, false)
+        continue
+      }
+      let whole = false
       const ids = new Map<string, number[]>()
       const firstOf = new Map<string, number[]>()
       const store = this.store(from)
@@ -317,12 +328,14 @@ export class Epg {
           },
         })
         await store.flush()
+        whole = store.stored > 0
       } catch (e) {
         if (e instanceof Watching.Started) throw e
       }
       stored += store.stored
       const now = Date.now()
       store.cleared.forEach((it) => this.fetchedAt.set(it, now))
+      await onDone(source.code, whole)
     }
     return stored
   }
