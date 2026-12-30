@@ -447,7 +447,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     const ui = this.ui
     this.stops.push(
       player.isPlaying.subscribe((isPlaying) => {
+        const was = ui.playing.value
         ui.playing.value = isPlaying
+        if (was && !isPlaying && !player.playWhenReady) this.paused()
       }),
       player.playbackState.subscribe((state) => this.onPlaybackStateChanged(state)),
       // Loading after a skip is expected; only loading in the middle of playing counts as a stall.
@@ -1806,8 +1808,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     if (ui.stillWatching.value) return
     if (this.sleepCheck && ++this.unattended >= 3) {
       this.save(true)
-      this.player.pause()
       ui.stillWatching.value = true
+      this.player.pause()
       ui.visible.value = false
       ui.tracksOpen.value = false
       ui.speedOpen.value = false
@@ -1960,6 +1962,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private cancelScrub(): void {
     this.scrubJob?.cancel()
     this.ui.scrubTo.value = null
+  }
+
+  /** Paused, not loading or stopped: the place is kept and passed on, to go on with on another device. */
+  private paused(): void {
+    // "Are you still watching?" pauses too: that episode was kept as finished.
+    if (!this.ui.stillWatching.value) this.save()
+    this.c.household.paused()
   }
 
   private save(ended: boolean = false): void {

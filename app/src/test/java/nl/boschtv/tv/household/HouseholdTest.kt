@@ -573,6 +573,25 @@ class HouseholdTest {
         assertEquals(11, b.minutes("m:t1"))
     }
 
+    @Test fun `a pause is passed on at once, but pausing again and again only once a minute`() = test {
+        val (a, b) = pair()
+        calls.clear()
+        a.watch("m:t1", 10)
+        a.h.changed(Did.PROGRESS)
+        a.h.paused()
+        untilTrue("saving") { "push" in calls }
+        a.h.sync(); b.h.sync()
+        assertEquals(10, b.minutes("m:t1"))
+        calls.clear()
+        for (minute in 11..13) {
+            a.watch("m:t1", minute)
+            a.h.changed(Did.PROGRESS)
+            a.h.paused()
+        }
+        delay(1500)
+        assertEquals(emptyList<String>(), calls.toList())
+    }
+
     @Test fun `films are found when the catalog only comes after the profiles`() = test {
         val (a, _, login) = pair(listOf(title("m:t27205", "inception")))
         a.watch("m:t27205", 45)

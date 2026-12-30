@@ -75,6 +75,8 @@ interface Fake {
   sharper: Version[]
   progress: Map<string, unknown>
   saved: string[]
+  /** How often a pause was passed on to the other devices. */
+  pauses: number
   episodes: EpisodeEntity[]
   copies: EpisodeCopy[]
   /** How long the provider takes to answer with [copies]. */
@@ -99,6 +101,7 @@ function container(): void {
     sharper: [],
     progress: new Map(),
     saved: [],
+    pauses: 0,
     episodes: [ep(1), ep(2), ep(3)],
     copies: [],
     copiesWaitMs: 0,
@@ -165,6 +168,7 @@ function container(): void {
       offset: async () => 0,
       setOffset: async () => {},
     },
+    household: { sync: async () => {}, paused: () => void fake.pauses++ },
     sleep: { due: () => false },
     reminders: { due: new MutableStateFlow(null) },
     prefs: {
@@ -692,6 +696,27 @@ describe('saving', () => {
     expect(engine.released).toBe(true)
   })
 
+  it('a pause is saved and passed on at once; loading, stopping and the end are no pause', async () => {
+    await open({ key: film.key })
+    read(engine)
+    engine.currentPosition = 30_000
+    engine.state('buffering')
+    engine.state('ready')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.pauses).toBe(0)
+    engine.pause()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.saved).toEqual(['movie 1000 30000/600000'])
+    expect(fake.pauses).toBe(1)
+    engine.play()
+    activities.setVisible(false)
+    activities.setVisible(true)
+    read(engine)
+    engine.state('ended')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(fake.pauses).toBe(1)
+  })
+
   it('stops (closing the connection) when the screen is left, and picks up on return as it was', async () => {
     await open({ key: film.key })
     read(engine)
@@ -716,7 +741,6 @@ describe('one stream, several devices', () => {
     there = []
     Object.assign(App.container, {
       profiles: { active: new MutableStateFlow({ syncId: 'floris' }) },
-      household: { sync: async () => {} },
       room: {
         possible: true,
         get taken() {
