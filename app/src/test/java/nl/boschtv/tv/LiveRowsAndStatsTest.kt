@@ -4,15 +4,19 @@ import nl.boschtv.tv.core.GuideGenre
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.ChannelEntity
+import nl.boschtv.tv.data.sport.Bout
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Follow
 import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.Goal
 import nl.boschtv.tv.data.sport.LiveSport
+import nl.boschtv.tv.data.sport.Session
+import nl.boschtv.tv.data.sport.Side
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
+import nl.boschtv.tv.data.sport.Stage
 import nl.boschtv.tv.data.sport.Tournament
 import nl.boschtv.tv.ui.LiveRowData
 import nl.boschtv.tv.ui.MatchTile
@@ -127,6 +131,18 @@ class LiveRowsAndStatsTest {
         val evening = onChannel(20, 0, 240).let { m -> m.copy(event = m.event.copy(sport = Sport.TOURNAMENT, tournament = Tournament("pdc", worlds, SportKind.DARTS, null, emptyList(), emptyList()))) }
         assertEquals(emptyList<String>(), keys(events, listOf(evening)))
         assertEquals(listOf(MatchTile(evening)), allSports(listOf(LiveRowData("now/sport", "", events)), listOf(evening)) { "" }.single().items)
+    }
+
+    @Test fun `a championship whose matches are known has the guide's picture`() {
+        val bout = Bout("b", Stage.ROUND, 1, 0, EventState.PRE, Side("Michael Smith"), Side("Stephen Bunting"))
+        fun evening(vararg bouts: Bout) = onChannel(1, 0, 240).let { m ->
+            m.copy(event = m.event.copy(sport = Sport.TOURNAMENT, tournament = Tournament("pdc", "PDC World Darts Championship", SportKind.DARTS, null, emptyList(), listOf(Session(0, 240 * min, bouts.toList())))),
+                versions = listOf(null, "poster.jpg", "other.jpg").mapIndexed { n, image -> LiveSport.Version(channel(n + 1L), "nl", 0, 240 * min, image = image) })
+        }
+        assertEquals("poster.jpg", evening(bout).picture)
+        // A night only the guide knows, and a match: they are drawn.
+        assertEquals(null, evening().picture)
+        assertEquals(null, evening(bout).let { m -> m.copy(event = m.event.copy(tournament = null)) }.picture)
     }
 
     private val darts = listOf(Follow(1, Follows.sportKey(SportKind.DARTS), ""))

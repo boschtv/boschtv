@@ -844,11 +844,11 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
             // Not before the channel has played: until then the surface holds the last frame of the one before.
             val video by androidx.compose.animation.core.animateFloatAsState(if (playing && showVideo && !s.buffering && s.started) 1f else 0f, tween(400), label = "liveVideo")
             if (video < 1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - video }.then(if (playing) Modifier.background(Ink.Bg) else Modifier)) {
-                // A match has no picture of its own: its clubs' colours and crests.
-                val event = (item as? MatchTile)?.m?.event ?: if (image == null) matchOf(item)?.event else null
-                Crossfade(event?.let { "sport/${it.id}" } ?: image, animationSpec = tween(350), label = "liveBackdrop") { url ->
-                    val match = remember { event }
-                    if (match != null) SportWide(match)
+                // A match has no picture of its own: its clubs' colours and crests. A tournament may have the guide's.
+                val shown = (item as? MatchTile)?.m ?: if (image == null) matchOf(item) else null
+                Crossfade(shown?.let { "sport/${it.event.id}" } ?: image, animationSpec = tween(350), label = "liveBackdrop") { url ->
+                    val match = remember { shown }
+                    if (match != null) SportWide(match.event, match.picture)
                     else if (url != null) GuideImage(url, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
                     else Box(Modifier.fillMaxSize().background(Ink.Surface))
                 }
@@ -1033,6 +1033,7 @@ private fun warmTile(ctx: android.content.Context, row: LiveRowData, item: LiveI
         row.posters && item is ProgrammeTile -> item.art?.poster?.let { Warm.picture(ctx, it) } ?: GuideImages.warm(ctx, item.a.image, wide = false, width = 480)
         item is ChannelTile -> GuideImages.warm(ctx, item.now?.image, wide = true, width = 640)
         item is ProgrammeTile -> GuideImages.warm(ctx, item.a.image, wide = true, width = 640)
+        item is MatchTile -> GuideImages.warm(ctx, item.m.picture, wide = true, width = 640)
     }
 }
 
@@ -1141,7 +1142,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
     Column(Modifier.width(WIDE_W)) {
         Tile(onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onLongClick = onLongClick, onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
             Box(Modifier.fillMaxSize()) {
-                if (event != null) SportArt(event) else if (kind != null) KindArt(kind)
+                if (event != null) SportArt(event, tileMatch?.picture) else if (kind != null) KindArt(kind)
                 // Over the sport's own design, which stays when the picture does not come.
                 if (fight != null) {
                     GuideImage(fight, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = bare?.title)
@@ -1199,13 +1200,14 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                     is ShortcutTile -> Unit
                     is MatchTile -> {
                         val e = item.m.event
-                        SportArt(e)
+                        val picture = item.m.picture
+                        SportArt(e, picture)
                         TileEdge()
                         SportScore(item.m, clock = false, raised = false)
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             if (e.state == EventState.LIVE) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 LiveBadge(); if (e.clock.isNotBlank()) nl.boschtv.tv.player.Tag(e.clock)
-                            } else nl.boschtv.tv.player.Tag(sportLabel(e))
+                            } else if (picture == null) nl.boschtv.tv.player.Tag(sportLabel(e)) // Its picture says it already.
                         }
                         // Alerts on for this match: a bell in the corner.
                         val alertsOn = rememberContainer().alerts.on.collectAsState().value
@@ -1222,9 +1224,10 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
         } else when (item) {
             is ChannelTile -> item.ch.name to item.now?.title
             is ProgrammeTile -> item.a.title to listOfNotNull(item.ch?.name ?: item.a.channelName, item.a.episode ?: item.a.subtitle).joinToString(" · ")
-            is MatchTile -> item.m.event.title to (item.m.again?.takeIf { item.m.over }?.let { listOf(it.name, Texts.get(R.string.row_watch_again)) }
+            // Who meets, when the tile shows the tournament's picture instead of their names.
+            is MatchTile -> item.m.event.title to listOfNotNull(if (item.m.picture != null) item.m.event.tournament?.pair(now) else null, (item.m.again?.takeIf { item.m.over }?.let { listOf(it.name, Texts.get(R.string.row_watch_again)) }
                 ?: if (item.m.unsure) listOf(item.m.versions.take(3).joinToString(" / ") { it.name } + "?")
-                else listOfNotNull(item.m.best.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")
+                else listOfNotNull(item.m.best.name, item.m.versions.size.takeIf { it > 1 }?.let { Texts.get(R.string.live_versions, it) })).joinToString(" · ")).joinToString(" · ")
             is ShortcutTile -> "" to null
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))

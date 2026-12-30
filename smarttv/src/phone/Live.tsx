@@ -217,7 +217,7 @@ function LiveSlide(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: 
     e != null && e.home != null && e.away != null ? e.home.name + '  ' + scoreLine(match!, scoreShown) + '  ' + e.away.name
     : e != null ? e.title
     : a?.title ?? chan.name
-  const pictures: HeroPicture[] = (art?.backdrop ? [art.backdrop] : GuideImages.choices(a?.image, true, 1280)).map((url) => ({ url, named: false }))
+  const pictures: HeroPicture[] = (art?.backdrop ? [art.backdrop] : GuideImages.choices(a?.image ?? match?.picture, true, 1280)).map((url) => ({ url, named: false }))
   const when = a != null ? dayTime(a.start) + ' – ' + hm(a.stop) : e != null && e.state === EventState.LIVE && e.clock.trim() !== '' ? e.clock : null
   const meta = [
     a?.episode, a?.subtitle, a?.categories != null ? take(a.categories.split('|'), 2).join(', ') : null, a?.year != null ? String(a.year) : null,
@@ -336,7 +336,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
     content = (
       <>
         {a.image ? <GuidePicture url={a.image} wide width={640} /> : match != null || sportOf(a) != null ? (
-          <SportPicture>{match != null ? <SportArt event={match.event} /> : <KindArt kind={sportOf(a)!} />}</SportPicture>
+          <SportPicture>{match != null ? <SportArt event={match.event} picture={match.picture} /> : <KindArt kind={sportOf(a)!} />}</SportPicture>
         ) : logo != null ? <img className={css.logoMid} src={logo} alt="" loading="lazy" /> : null}
         <span className={css.tags}>{live ? <LiveBadge /> : <span className={css.tag}>{item.missed ? t('watch_back') : dayTime(a.start)}</span>}</span>
         {a.image && logo != null ? <img className={css.logoCorner} src={logo} alt="" loading="lazy" /> : null}
@@ -349,7 +349,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
     content = (
       <>
         <SportPicture>
-          <SportArt event={e} />
+          <SportArt event={e} picture={item.m.picture} />
           <SportScore m={item.m} clock={false} raised={false} />
         </SportPicture>
         <Edge />
@@ -359,9 +359,9 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
               <LiveBadge />
               {e.clock.trim() !== '' ? <span className={css.tag}>{e.clock}</span> : null}
             </>
-          ) : (
+          ) : item.m.picture == null ? (
             <span className={css.tag}>{sportLabel(e)}</span>
-          )}
+          ) : null /* Its picture says it already. */}
         </span>
       </>
     )
