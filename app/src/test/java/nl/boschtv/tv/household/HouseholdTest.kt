@@ -1,11 +1,13 @@
 package nl.boschtv.tv.household
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -71,6 +73,8 @@ class HouseholdTest {
     private val server = FakeServer(APP)
     private val calls: MutableList<String> = Collections.synchronizedList(ArrayList())
     @Volatile private var down = false
+    /** Keeps the answer to "who is asking" on its way. */
+    @Volatile private var late: (suspend () -> Unit)? = null
     private val scopes = ArrayList<CoroutineScope>()
     private val reported: MutableList<Throwable> = Collections.synchronizedList(ArrayList())
 
@@ -78,7 +82,7 @@ class HouseholdTest {
         val name = url.substringAfterLast('/')
         calls += name
         if (down) throw IOException("no connection")
-        real?.second?.post(url, body) ?: server.answer(name, body)
+        (real?.second?.post(url, body) ?: server.answer(name, body)).also { if (name == "joins") late?.invoke() }
     }
 
     @After fun clean() {
@@ -645,6 +649,26 @@ class HouseholdTest {
         a.h.sync()
         assertEquals(true, a.h.isUsed(new))
         assertEquals(false, a.h.isUsed(login))
+    }
+
+    @Test fun `a TV that was answered while a look was still on its way is not asked about again`() = test {
+        val (a, _, login) = pair()
+        for (allow in listOf(true, false)) {
+            val c = tv("C $allow", logins = listOf(login))
+            val j = c.h.join(login)
+            untilTrue("waiting") { j.state.value is JoinStep.Waiting }
+            val asks = a.h.lookForAsking().first()
+            val hold = CompletableDeferred<Unit>()
+            val held = CompletableDeferred<Unit>()
+            late = { held.complete(Unit); hold.await() }
+            val look = a.scope.launch { a.h.lookForAsking() }
+            held.await()
+            late = null
+            if (allow) a.h.approve(asks) else a.h.refuse(asks)
+            hold.complete(Unit)
+            look.join()
+            assertEquals(emptyList<Asking>(), a.h.asking.value)
+        }
     }
 
     @Test fun `a TV that is refused stays out, and one that goes back stops asking`() = test {
