@@ -199,19 +199,22 @@ describe('Warm and GuideImages.warm', () => {
     expect(asked.length).toBe(2)
   })
 
-  it('a guide tile asks for the wide version first, and the picture itself only when that is not there; never that wide one again', async () => {
+  it('a guide tile asks for the wide versions first, and the picture itself only when those are not there; never those again', async () => {
     const poster = `https://staticqbr-prod-nl.gnp.cloud.ziggogo.tv/image-service/ImagesEPG/EventImages/p${n}_b_v12_aa.jpg`
-    const wide = GuideImages.wide(poster, 640)!
+    const [first, second] = GuideImages.wide(poster, 640) as [string, string]
     GuideImages.warm(poster, true, 640)
     await Promise.resolve()
-    expect(asked).toEqual([wide])
-    finish(wide, false)
+    expect(asked).toEqual([first])
+    finish(first, false)
     await Promise.resolve()
-    expect(asked).toEqual([wide, GuideImages.sized(poster, 640)])
+    expect(asked).toEqual([first, second])
+    finish(second, false)
+    await Promise.resolve()
+    expect(asked).toEqual([first, second, GuideImages.sized(poster, 640)])
     expect(GuideImages.choices(poster, true, 640)).toEqual([GuideImages.sized(poster, 640)])
     GuideImages.warm(poster, true, 640)
     await drain()
-    expect(asked.length).toBe(2)
+    expect(asked.length).toBe(3)
   })
 })
 

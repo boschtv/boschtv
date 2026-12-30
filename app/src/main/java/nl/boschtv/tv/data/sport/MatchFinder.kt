@@ -19,6 +19,8 @@ data class GuideItem(
     val category: String?,
     /** Not from the guide but from the name of a pay-per-view channel ([EventChannels]). */
     val eventChannel: Boolean = false,
+    /** The programme's picture in the guide. */
+    val image: String? = null,
 )
 
 /** A channel that shows the event: one of the "versions" of its tile. [language] is a code like "nl", "nl-BE", "en". */
@@ -33,6 +35,8 @@ data class EventVersion(
     val guess: Boolean = false,
     /** A show that switches between all the matches of the round. */
     val switching: Boolean = false,
+    /** The picture the guide has of it on this channel. */
+    val image: String? = null,
 )
 
 /**
@@ -135,7 +139,7 @@ object MatchFinder {
                         e.sport == Sport.TOURNAMENT -> on.minOf { p -> p.item.start } to on.maxOf { p -> p.item.stop }
                         else -> it.item.start to it.item.stop
                     }
-                    EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), start, stop)
+                    EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), start, stop, image = on.firstNotNullOfOrNull { p -> p.item.image })
                 }
                 .sortedBy { order(it.language, language, then) }
                 .let { if (e.tournament?.kind == SportKind.DARTS) oneStage(it) else it }

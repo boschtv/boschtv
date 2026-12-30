@@ -1330,9 +1330,9 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
   const video = playing && showVideo && !buffering && started
 
   const heroMatch = useMatchOf(item)
-  // A match has no picture of its own: its clubs' colours and crests.
-  const event = item instanceof MatchTile ? item.m.event : image == null ? heroMatch?.event ?? null : null
-  const backdrop = { key: event != null ? 'sport/' + event.id : image ?? '', event, image }
+  // A match has no picture of its own: its clubs' colours and crests. A tournament may have the guide's.
+  const shown = item instanceof MatchTile ? item.m : image == null ? heroMatch : null
+  const backdrop = { key: shown != null ? 'sport/' + shown.event.id : image ?? '', match: shown, image }
   const heroRepeat = repeatOfIn(useContext(LocalRepeats), item, current?.family ?? null)
   let text: ReactNode
   if (item instanceof MatchTile) text = <MatchHero m={item.m} />
@@ -1400,7 +1400,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
         <div className={css.fill + ' ' + css.still + (video ? ' ' + css.stillOff : '') + (playing ? ' ' + css.bg : '')} data-testid="live-still">
           <Crossfade targetState={backdrop} stateKey={(b) => b.key} ms={350} className={css.fill}>
             {(b) =>
-              b.event != null ? <SportWide event={b.event} />
+              b.match != null ? <SportWide event={b.match.event} picture={b.match.picture} />
               : b.image != null ? <GuideImage url={b.image} wide width={1280} className={css.fill} />
               : <div className={css.fill + ' ' + css.surface} />
             }
@@ -1632,6 +1632,7 @@ function warmTile(row: LiveRowData, item: LiveItem): void {
     else GuideImages.warm(item.a.image, false, 480)
   } else if (item instanceof ChannelTile) GuideImages.warm(item.now?.image, true, 640)
   else if (item instanceof ProgrammeTile) GuideImages.warm(item.a.image, true, 640)
+  else if (item instanceof MatchTile) GuideImages.warm(item.m.picture, true, 640)
 }
 
 interface RowHandlers {
@@ -1831,7 +1832,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
   const artVersion = useFlow(c.liveArt.version)
   const fight = useMemo(() => (event == null ? c.liveArt.fight(bare) : null), [bare, event, artVersion]) // eslint-disable-line react-hooks/exhaustive-deps
   const art =
-    event != null ? <SportArt event={event} />
+    event != null ? <SportArt event={event} picture={tileMatch?.picture} />
     : kind != null ? (
       <>
         <KindArt kind={kind} />
@@ -1916,7 +1917,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
     const bell = MatchAlerts.keysOf(item.m).some((k) => alertsOn.has(k))
     content = (
       <>
-        <SportArt event={e} />
+        <SportArt event={e} picture={item.m.picture} />
         <TileEdge />
         <SportScore m={item.m} clock={false} raised={false} />
         <div className={css.topStart + ' ' + css.tagRow}>
@@ -1925,9 +1926,9 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
               <LiveBadge />
               {e.clock.trim() !== '' ? <Tag text={e.clock} className={css.gapLeft6} /> : null}
             </>
-          ) : (
+          ) : item.m.picture == null ? (
             <Tag text={sportLabel(e)} />
-          )}
+          ) : null /* Its picture says it already. */}
         </div>
         {bell ? (
           <span className={css.bell}>
@@ -1963,6 +1964,8 @@ export function tileText(item: Exclude<LiveItem, ShortcutTile>, match: LiveSport
     return { title: item.a.title, line: [item.ch?.name ?? item.a.channelName, item.a.episode ?? item.a.subtitle].filter((x): x is string => x != null).join(' · ') }
   }
   const again = item.m.over ? item.m.again : null
+  // Who meets, when the tile shows the tournament's picture instead of their names.
+  const pair = item.m.picture != null ? item.m.event.tournament?.pair(Date.now()) ?? null : null
   const line = (
     again != null
       ? [again.name, t('row_watch_again')]
@@ -1970,7 +1973,7 @@ export function tileText(item: Exclude<LiveItem, ShortcutTile>, match: LiveSport
         ? [take(item.m.versions, 3).map((it) => it.name).join(' / ') + '?']
         : [item.m.best.name, item.m.versions.length > 1 ? t('live_versions', item.m.versions.length) : null].filter((x): x is string => x != null)
   ).join(' · ')
-  return { title: item.m.event.title, line }
+  return { title: item.m.event.title, line: pair != null ? pair + ' · ' + line : line }
 }
 
 function Progress(p: { a: Airing }): JSX.Element {

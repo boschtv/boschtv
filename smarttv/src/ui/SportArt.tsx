@@ -14,6 +14,7 @@ import { SportTile } from '../data/sport/SportTile'
 import { Image } from '../kit/Image'
 import { hm } from '../player/TimelineClock'
 import { CircuitLine, DriverPhoto } from './Cameras'
+import { GuideImage } from './GuideImage'
 import { scoreLine, useScoreShown } from './LiveHome'
 import { SymIcon, type Sym } from './Sym'
 import { t } from './Texts'
@@ -25,11 +26,21 @@ export function sportOf(a: Airing): SportKind | null {
   return SportTile.kindOf((a.categories ?? '').split('|'), a.title, a.subtitle) ?? SportKind.OTHER
 }
 
-/** A match or a session, as a picture. */
-export function SportArt(p: { event: SportEvent }): JSX.Element {
+/** A match or a session, as a picture. [picture]: the guide's own of a tournament, over the drawn one, which stays when it does not come. */
+export function SportArt(p: { event: SportEvent; picture?: string | null }): JSX.Element {
   const e = p.event
   if (e.home !== null && e.away !== null) return <ClubsArt home={e.home} away={e.away} />
-  return e.tournament !== null ? <TournamentArt tournament={e.tournament} /> : <RaceArt event={e} />
+  const drawn = e.tournament !== null ? <TournamentArt tournament={e.tournament} /> : <RaceArt event={e} />
+  if (p.picture == null) return drawn
+  return (
+    <>
+      {drawn}
+      <div className={css.art} data-testid="art-picture">
+        <GuideImage url={p.picture} wide width={640} className={css.guide} contentDescription={e.title} />
+        <div className={css.shade + ' ' + css.shadePicture} />
+      </div>
+    </>
+  )
 }
 
 /** A tournament or fight night as its poster: the two who meet, large, over the sport's own design. */
@@ -76,8 +87,9 @@ export function sportLabel(e: SportEvent): string {
 /**
  * A match or session as the big picture at the top of the Live TV page: the clubs' halves with their crests large,
  * a race's circuit, a sport's sign. The left of it fades into the page and carries the text, so all of it stands right.
+ * [picture]: as in [SportArt].
  */
-export function SportWide({ event: e }: { event: SportEvent }): JSX.Element {
+export function SportWide({ event: e, picture }: { event: SportEvent; picture?: string | null }): JSX.Element {
   if (e.home !== null && e.away !== null) {
     const [left, right] = SportTile.colours(e.home, e.away)
     return (
@@ -100,6 +112,7 @@ export function SportWide({ event: e }: { event: SportEvent }): JSX.Element {
           <SymIcon sym={signOf(kind)} filled size={300} />
         </span>
       )}
+      {picture != null ? <GuideImage url={picture} wide width={1280} className={css.guide} /> : null}
     </div>
   )
 }

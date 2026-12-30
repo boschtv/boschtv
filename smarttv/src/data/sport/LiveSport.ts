@@ -27,7 +27,7 @@ const HOUR = 3_600_000
 function guideItem(a: Airing, content: ContentPrefs): GuideItem {
   return new GuideItem(
     a.family.length === 0 ? String(a.channelId) : a.family, a.channelName, content.countryOf(a.family)?.code ?? null, a.start, a.stop, a.title,
-    a.subtitle, a.description, a.categories === null ? null : a.categories.split('|').join(' '),
+    a.subtitle, a.description, a.categories === null ? null : a.categories.split('|').join(' '), false, a.image,
   )
 }
 
@@ -225,7 +225,7 @@ export class LiveSport {
     return distinctBy(
       mapNotNull(list, (v) => {
         const ch = snap.byFamily.get(v.channelKey) ?? this.channelById(snap, v.channelKey)
-        return ch === null ? null : new LiveSport.Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
+        return ch === null ? null : new LiveSport.Version(ch, v.language, v.start, v.stop, v.guess, v.switching, v.stop, v.image)
       }),
       (it) => it.channel.family,
     )
@@ -278,6 +278,8 @@ export namespace LiveSport {
       readonly switching: boolean = false,
       /** Until when it is taken to be on this channel: later than the guide's [stop] when the match runs late. */
       readonly until: number = stop,
+      /** The picture the guide has of it on this channel. */
+      readonly image: string | null = null,
     ) {}
 
     /** The channel's name as it is shown: a pay-per-view channel without the event it carries. */
@@ -312,6 +314,14 @@ export namespace LiveSport {
     /** A tournament or a Grand Prix: more than one thing to watch, so its tile opens all of it. */
     get whole(): boolean {
       return this.event.tournament !== null || this.event.f1 !== null
+    }
+
+    /**
+     * The guide's picture of a tournament: its own poster, from the first channel that has one. None for a match
+     * (its clubs are its picture) or a night known only by its two fighters.
+     */
+    get picture(): string | null {
+      return this.event.tournament?.known === true ? this.versions.find((it) => it.image !== null)?.image ?? null : null
     }
 
     /** On the channel now: its channel has begun, or is about to while the match is being played. */
@@ -349,7 +359,7 @@ export namespace LiveSport {
   export function runningLate(list: Version[], now: number): Version[] {
     const last = Math.max(...list.filter((it) => !it.guess).map((it) => Math.min(it.stop, now)))
     return list.map((it) => (it.stop <= now && !it.guess && last - it.stop <= 1.5 * HOUR && now - it.stop <= 4 * HOUR
-      ? new Version(it.channel, it.language, it.start, it.stop, it.guess, it.switching, now + 15 * 60_000) : it))
+      ? new Version(it.channel, it.language, it.start, it.stop, it.guess, it.switching, now + 15 * 60_000, it.image) : it))
   }
 
   /** A match shown again after it was played: the guide says only "UEFA Europa League". */

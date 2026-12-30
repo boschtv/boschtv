@@ -75,6 +75,19 @@
   background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 55%, rgba(5, 5, 20, 0.5));
 }
 
+/* The guide's own picture of a tournament. */
+.guide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.shadePicture {
+  background: linear-gradient(to bottom, rgba(5, 5, 20, 0) 55%, rgba(5, 5, 20, 0.75));
+}
+
 .track {
   position: absolute;
   left: 43dp;

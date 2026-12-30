@@ -68,6 +68,7 @@ class TournamentTest {
         assertTrue(self.two!!.winner && !self.one!!.winner)
         assertEquals(listOf<Int?>(null, null), hood.sides.map { it.score })
         assertEquals(listOf("Hood", "Anderson"), t.featured(at(now))!!.sides.map { it.last })
+        assertEquals("Hood – Anderson", t.pair(at(now)))
         assertEquals(EventState.LIVE, t.event(at(now))!!.state)
         assertEquals("Alan Soutar", t.averages.first().name)
         // Nobody wrote anything down: by the clock. Never a result, and what must be over is not what comes next.
@@ -121,6 +122,8 @@ class TournamentTest {
         // Two programmes on one channel are one version, from the first to the last.
         val v = MatchFinder.find(listOf(e), listOf(item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T14:00:00Z"), item("WK Darts", "2027-01-01T14:00:00Z", "2027-01-01T16:00:00Z")))[e.id]!!.single()
         assertEquals(at("2027-01-01T12:30:00Z") to at("2027-01-01T16:00:00Z"), v.start to v.stop)
+        // With the picture of the first that has one.
+        assertEquals("poster.jpg", MatchFinder.find(listOf(e), listOf(item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T14:00:00Z"), item("WK Darts", "2027-01-01T14:00:00Z", "2027-01-01T16:00:00Z").copy(image = "poster.jpg")))[e.id]!!.single().image)
         // A row of event channels with the same programme is no choice.
         fun on(vararg names: String) = MatchFinder.find(listOf(e), names.map { item("WK Darts", "2027-01-01T12:30:00Z", "2027-01-01T16:30:00Z").copy(channelKey = it, channelName = it) })[e.id]!!.map { it.channelName }
         assertEquals(listOf("Viaplay TV+", "Sky Sports Darts"), on("SKY SPORTS+ EVENT 1", "Viaplay TV+", "SKY SPORTS+ EVENT 2", "Sky Sports Darts"))

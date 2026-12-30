@@ -62,10 +62,14 @@ fun sportOf(a: Airing): SportKind? =
     if (!GuideGenre.any(a.genres, GuideGenre.SPORT) || GuideGenre.any(a.genres, GuideGenre.FILM)) null
     else SportTile.kindOf(a.categories.orEmpty().split('|'), a.title, a.subtitle) ?: SportKind.OTHER
 
-/** A match or a session, as a picture. */
+/** A match or a session, as a picture. [picture]: the guide's own of a tournament, over the drawn one, which stays when it does not come. */
 @Composable
-fun SportArt(e: SportEvent) {
+fun SportArt(e: SportEvent, picture: String? = null) {
     if (e.home != null && e.away != null) ClubsArt(e.home, e.away) else if (e.tournament != null) TournamentArt(e.tournament) else RaceArt(e)
+    if (picture != null) {
+        GuideImage(picture, wide = true, width = 640, modifier = Modifier.fillMaxSize(), contentDescription = e.title)
+        Shade(0.55f, 0.75f)
+    }
 }
 
 /** A tournament or fight night as its poster: the two who meet, large, over the sport's own design. */
@@ -120,9 +124,10 @@ fun sportLabel(e: SportEvent): String = if (e.tournament?.known == false) Texts.
 /**
  * A match or session as the big picture at the top of the Live TV page: the clubs' halves with their crests large,
  * a race's circuit, a sport's sign. The left of it fades into the page and carries the text, so all of it stands right.
+ * [picture]: as in [SportArt].
  */
 @Composable
-fun SportWide(e: SportEvent) {
+fun SportWide(e: SportEvent, picture: String? = null) {
     if (e.home != null && e.away != null) {
         val (left, right) = remember(e.home, e.away) { SportTile.colours(e.home, e.away).let { (h, a) -> colourOf(h) to colourOf(a) } }
         BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().drawBehind {
@@ -143,6 +148,7 @@ fun SportWide(e: SportEvent) {
     Box(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
         if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-50).dp).size(300.dp, 200.dp), Ink.Text, 3.dp)
         else Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 20.dp).requiredSize(300.dp).rotate(-12f), tint = Color(0x26FFFFFF))
+        if (picture != null) GuideImage(picture, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
     }
 }
 

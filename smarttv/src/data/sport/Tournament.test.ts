@@ -62,6 +62,7 @@ describe('TournamentTest', () => {
     expect(self.two!.winner && !self.one!.winner).toBe(true)
     expect(hood.sides.map((it) => it.score)).toEqual([null, null])
     expect(t.featured(at(now))!.sides.map((it) => it.last)).toEqual(['Hood', 'Anderson'])
+    expect(t.pair(at(now))).toBe('Hood – Anderson')
     expect(t.event(at(now))!.state).toBe(live)
     expect(t.averages[0]!.name).toBe('Alan Soutar')
     // Nobody wrote anything down: by the clock. Never a result, and what must be over is not what comes next.
@@ -116,6 +117,9 @@ describe('TournamentTest', () => {
     // Two programmes on one channel are one version, from the first to the last.
     const versions = MatchFinder.find([e], [item('WK Darts', '2027-01-01T12:30:00Z', '2027-01-01T14:00:00Z'), item('WK Darts', '2027-01-01T14:00:00Z', '2027-01-01T16:00:00Z')]).get(e.id)!
     expect(versions.map((v) => [v.start, v.stop])).toEqual([[at('2027-01-01T12:30:00Z'), at('2027-01-01T16:00:00Z')]])
+    // With the picture of the first that has one.
+    const pictured = (t: string, start: string, stop: string, image: string | null) => new GuideItem('a', 'A', 'NL', at(start), at(stop), t, null, null, null, false, image)
+    expect(MatchFinder.find([e], [pictured('WK Darts', '2027-01-01T12:30:00Z', '2027-01-01T14:00:00Z', null), pictured('WK Darts', '2027-01-01T14:00:00Z', '2027-01-01T16:00:00Z', 'poster.jpg')]).get(e.id)!.map((v) => v.image)).toEqual(['poster.jpg'])
     // A row of event channels with the same programme is no choice.
     const on = (...names: string[]) => MatchFinder.find([e], names.map((n) => new GuideItem(n, n, null, at('2027-01-01T12:30:00Z'), at('2027-01-01T16:30:00Z'), 'WK Darts', null, null, null))).get(e.id)!.map((it) => it.channelName)
     expect(on('SKY SPORTS+ EVENT 1', 'Viaplay TV+', 'SKY SPORTS+ EVENT 2', 'Sky Sports Darts')).toEqual(['Viaplay TV+', 'Sky Sports Darts'])
