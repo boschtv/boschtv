@@ -423,9 +423,10 @@ private enum SubtitleStyle {
             "--freetype-background-opacity=0", "--freetype-outline-color=0", "--freetype-outline-opacity=255",
             "--freetype-outline-thickness=3", "--freetype-shadow-color=0", "--freetype-shadow-opacity=230",
             "--freetype-shadow-angle=-53", "--freetype-shadow-distance=0.1",
-            // As far from the bottom as the app's own: in pixels of the screen, however sharp the film is. Small at
-            // the top that is a larger part of the picture, clear of where it runs into the page.
-            "--sub-margin=\(Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height) * 0.072))"
+            // As far from the bottom as the app's own (phone.css): in pixels of the screen, however sharp the film is.
+            // VLC adds 4% of the picture itself. Small at the top it is a larger part of the picture, just clear of
+            // where that runs into the page: not less than this.
+            "--sub-margin=\(Int(min(UIScreen.main.nativeBounds.width, UIScreen.main.nativeBounds.height) * 0.05))"
         ]
     }()
 }
