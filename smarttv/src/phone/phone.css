@@ -205,6 +205,11 @@ body {
   zoom: 1.36;
 }
 
+/* The larger letters take their distance from the bottom along: that much is too high on a full screen. */
+.phone-player-big [data-testid='subtitles'] > [style*='padding-bottom'] {
+  bottom: -2.2%;
+}
+
 .phone-player-small [data-testid='subtitles'] {
   zoom: 1.68;
   /* Clear of where the picture fades out. */

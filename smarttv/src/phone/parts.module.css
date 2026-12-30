@@ -153,7 +153,14 @@
   text-overflow: ellipsis;
 }
 
-/* An episode that is not out yet: when it comes, on its picture. */
+/* An episode that is not to be watched yet: its picture steps back, as on the TV (.soonShade), */
+.wideShade {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* and says when it comes. */
 .wideSoon {
   position: absolute;
   left: 8px;
