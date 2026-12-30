@@ -42,7 +42,8 @@ class Prefs(private val context: Context) {
         val LAST_GUIDE = longPreferencesKey("last_guide_v3")
         // v2: matches stored under their clubs (SportTitles): a new name reads the free guide again once after the update.
         // v3: ESPN 1 found under the guide's "ESPN": read again once.
-        val LAST_FREE_GUIDE = longPreferencesKey("last_free_guide_v3")
+        // Now per country ("NL1:1798650000000,BE2:0"): one that did not come in is not taken for done with the others.
+        val FREE_GUIDES = stringPreferencesKey("free_guides")
         val LAST_CHANNEL = longPreferencesKey("last_channel")
         /** Matches with alerts on: "<ESPN id>@<until, ms>", one per line. */
         val MATCH_ALERTS = stringPreferencesKey("match_alerts")
@@ -86,7 +87,7 @@ class Prefs(private val context: Context) {
         val SUBS = stringPreferencesKey("subscriptions")
         val ACTIVE_SUB = longPreferencesKey("active_subscription")
         /** Everything learned about one provider: forgotten when another subscription takes over. */
-        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, LAST_FREE_GUIDE, SYNC_REPORT, COUNTRY_COUNTS, LANGUAGE_COUNTS, LAST_CHANNEL, LAST_GROUP)
+        val LEARNED get() = listOf(EXPIRES, MAX_CONN, TRIAL, PROBLEM, SERVER_ZONE, LIVE_EXT, LAST_SYNC, SYNCED_BY, CATALOG_FORMAT, SYNC_UNFINISHED, LAST_TRENDS, LAST_GUIDE, FREE_GUIDES, SYNC_REPORT, COUNTRY_COUNTS, LANGUAGE_COUNTS, LAST_CHANNEL, LAST_GROUP)
     }
 
     /** The profile that is watching; null before one was ever chosen. */
@@ -278,11 +279,18 @@ class Prefs(private val context: Context) {
     suspend fun noticesSeen(): Long = context.store.data.first()[K.NOTICES_SEEN] ?: 0L
     suspend fun saveNotices(v: String, seen: Long) = context.store.edit { it[K.NOTICES] = v; it[K.NOTICES_SEEN] = seen }
     suspend fun lastGuide(): Long = context.store.data.first()[K.LAST_GUIDE] ?: 0L
-    suspend fun markGuide() = context.store.edit { it[K.LAST_GUIDE] = System.currentTimeMillis() }
+    suspend fun markGuide(at: Long = System.currentTimeMillis()) = context.store.edit { it[K.LAST_GUIDE] = at }
     /** The guide download was cut off because something started playing: it is due again. */
     suspend fun unmarkGuide() = context.store.edit { it.remove(K.LAST_GUIDE) }
-    suspend fun lastFreeGuide(): Long = context.store.data.first()[K.LAST_FREE_GUIDE] ?: 0L
-    suspend fun markFreeGuide(at: Long = System.currentTimeMillis()) = context.store.edit { it[K.LAST_FREE_GUIDE] = at }
+    /** When each country's free guide was last read, by its code. */
+    suspend fun freeGuides(): Map<String, Long> = readMarks(context.store.data.first()[K.FREE_GUIDES].orEmpty())
+    suspend fun markFreeGuide(code: String, at: Long = System.currentTimeMillis()) = context.store.edit { p ->
+        p[K.FREE_GUIDES] = (readMarks(p[K.FREE_GUIDES].orEmpty()) + (code to at)).entries.joinToString(",") { "${it.key}:${it.value}" }
+    }
+    private fun readMarks(stored: String): Map<String, Long> = stored.split(',').mapNotNull { part ->
+        val at = part.substringAfter(':', "").toLongOrNull() ?: return@mapNotNull null
+        part.substringBefore(':') to at
+    }.toMap()
 
     suspend fun markSynced() = context.store.edit {
         it[K.LAST_SYNC] = System.currentTimeMillis()
