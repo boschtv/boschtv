@@ -7,8 +7,6 @@ export interface Choice { text: string; run: () => void }
 export interface SetupPage {
   title: string
   text?: string
-  /** To compare with the code on the other device. */
-  code?: string
   /** A field for the recovery code, with what was wrong with the last one. */
   ask?: { problem: string | null }
   /** The first one is the expected answer. With a field, that one is the button that sends it. */
@@ -31,20 +29,18 @@ export function setupPage(v: SetupView, s: HouseholdSetup): SetupPage | null {
       return { title: t('devices_used'), text: t('devices_about'), choices: [{ text: t('devices_yes'), run: () => s.yes() }, separate], note: t('devices_later') }
     case 'busy':
       return { title: t('busy'), choices: [] }
-    case 'waiting':
-      return { title: t('devices_wait_title'), text: t('devices_wait_text'), code: v.code, choices: [code, separate] }
     case 'recovery':
       return {
         title: t('devices_code'),
-        ask: { problem: v.problem === null ? null : t(v.problem === 'wrong' ? 'devices_code_wrong' : 'devices_offline') },
+        ask: { problem: v.problem === null ? null : t(v.problem === 'wrong' ? 'devices_code_wrong' : v.problem === 'many' ? 'devices_many' : 'devices_offline') },
         choices: [{ text: t('language_continue'), run: () => {} }, { text: t('back'), run: () => s.again() }],
       }
     case 'loading':
       return { title: t('devices_loading'), choices: [] }
     case 'failed':
       return {
-        title: t(v.why === 'refused' ? 'devices_refused' : v.why === 'expired' ? 'devices_expired' : 'devices_offline'),
-        choices: [{ text: t('devices_try_again'), run: () => s.again() }, ...(v.why === 'offline' ? [] : [code]), notNow],
+        title: t(v.why === 'old' ? 'devices_old_app' : v.why === 'many' ? 'devices_many' : 'devices_offline'),
+        choices: [{ text: t('devices_try_again'), run: () => s.again() }, ...(v.why === 'old' ? [code] : []), notNow],
       }
     case 'who':
       return {

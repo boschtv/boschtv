@@ -1,4 +1,4 @@
-import { createCipheriv, pbkdf2Sync } from 'node:crypto'
+import { createCipheriv, createHmac, pbkdf2Sync } from 'node:crypto'
 import { inflateSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { cleanCode, fromBase64, text, toBase64, utf8 } from '../format/bytes'
@@ -23,7 +23,10 @@ describe('keys and codes', () => {
     const theirs = Buffer.concat([nonce, cipher.update('hello'), cipher.final(), cipher.getAuthTag()])
     expect(Buffer.from(c.seal(key, utf8('hello'), 'about', nonce))).toEqual(theirs)
     const i = c.loginInput('http://example.com', 'john', 'secret')
-    expect(c.loginCode('http://example.com', 'john', 'secret')).toBe(pbkdf2Sync(i.password, i.salt, c.LOGIN_ROUNDS, 16, 'sha256').toString('base64url'))
+    const slow = pbkdf2Sync(i.password, i.salt, c.LOGIN_ROUNDS, 32, 'sha256'), l = c.login('http://example.com', 'john', 'secret')
+    expect(l).toEqual(c.loginKeys(slow))
+    expect(l.code).toBe(slow.subarray(0, 16).toString('base64url'))
+    expect(toBase64(l.key)).toBe(createHmac('sha256', slow.subarray(16)).update('boschtv sync login key 1').digest('base64url'))
   })
 
   it('give one login one code, however the server is typed', () => {

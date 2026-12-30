@@ -26,12 +26,6 @@
   color: var(--ink-accent-soft);
 }
 
-.code {
-  color: var(--ink-text);
-  letter-spacing: 3dp;
-  white-space: nowrap;
-}
-
 .codeLong {
   color: var(--ink-text);
   letter-spacing: 1dp;
@@ -71,21 +65,6 @@
   flex: 1;
   min-width: 0;
   margin-right: 16dp;
-}
-
-.asks {
-  align-self: stretch;
-  max-width: 640dp;
-  padding: 14dp 16dp;
-  border-radius: 12dp;
-  background: var(--ink-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.asks > * + * {
-  margin-top: 8dp;
 }
 
 .max640 {

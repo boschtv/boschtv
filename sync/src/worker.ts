@@ -17,7 +17,9 @@ const MAX_BODY = 1_000_000
 
 /** Calls of a TV that is in no household yet. */
 const strangers: Record<string, (env: Env, body: Body, now: number) => Promise<object>> = {
-  lookup: d.lookup, create: d.create, join: d.join, joinState: d.joinState, cancelJoin: d.cancelJoin, recover: d.recover,
+  lookup: d.lookup, create: d.create, enter: d.enter, recover: d.recover,
+  // Apps of before 2.44 ask another device.
+  join: d.join, joinState: d.joinState, cancelJoin: d.cancelJoin,
 }
 
 const members: Record<string, (env: Env, me: d.Device, body: Body, now: number) => Promise<object>> = {

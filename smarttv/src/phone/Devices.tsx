@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { Asking } from '../data/household/Household'
 import { HouseholdSetup, type SetupView } from '../data/household/Setup'
 import { MutableStateFlow } from '../kit/flow'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
@@ -35,7 +34,6 @@ export function SetupSteps(p: { setup: HouseholdSetup; sheet?: boolean }): JSX.E
     >
       {p.sheet ? null : <h1 className={login.title}>{page.title}</h1>}
       {page.text ? <p className={login.text}>{page.text}</p> : null}
-      {page.code ? <p className={css.code}>{page.code}</p> : null}
       {page.ask ? (
         <>
           <input className={login.field} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={page.title} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" data-testid="recovery-code" />
@@ -60,8 +58,7 @@ export function DevicesSheet(p: { quiet: boolean }): JSX.Element | null {
     setFresh(false)
   }, [])
   const window = useDevicesWindow(p.quiet && !kids, fresh)
-  if (window === null) return null
-  return window.kind === 'setup' ? <SetupSheet setup={window.setup} /> : <JoinSheet key={window.who.join} who={window.who} failed={window.failed} />
+  return window === null ? null : <SetupSheet setup={window.setup} />
 }
 
 function SetupSheet(p: { setup: HouseholdSetup }): JSX.Element | null {
@@ -72,22 +69,6 @@ function SetupSheet(p: { setup: HouseholdSetup }): JSX.Element | null {
     <Sheet title={page.title} onClose={() => windows.close()}>
       <div className={css.inSheet} data-testid="devices-window">
         <SetupSteps setup={p.setup} sheet />
-      </div>
-    </Sheet>
-  )
-}
-
-function JoinSheet(p: { who: Asking; failed: boolean }): JSX.Element {
-  const windows = useContainer().devicesWindows
-  return (
-    <Sheet title={t('devices_asks', p.who.name)} onClose={() => windows.close()}>
-      <div className={css.inSheet} data-testid="devices-window">
-        <p className={login.text}>{t('devices_asks_same')}</p>
-        <p className={css.code}>{p.who.code}</p>
-        {p.failed ? <p className={login.status}>{t('devices_offline')}</p> : null}
-        <Button kind="main" wide label={t('devices_allow')} onTap={() => windows.answer(p.who, true)} />
-        <Button wide label={t('devices_refuse')} onTap={() => windows.answer(p.who, false)} />
-        <Button wide label={t('devices_not_now')} onTap={() => windows.close()} />
       </div>
     </Sheet>
   )
@@ -140,16 +121,6 @@ export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number
     <>
       <div className={css.inSettings}>
         <p className={m.state.problem === null ? login.note : login.status}>{line}</p>
-        {m.asking.map((a) => (
-          <div key={a.join} className={css.asks}>
-            <p className={css.asksTitle}>{t('devices_asks', a.name)}</p>
-            <p className={login.text}>{t('devices_asks_code', a.code)}</p>
-            <div className={css.answers}>
-              <Button wide label={t('devices_refuse')} onTap={() => m.refuse(a)} />
-              <Button kind="main" wide label={t('devices_allow')} onTap={() => m.allow(a)} />
-            </div>
-          </div>
-        ))}
         {m.note !== null ? <p className={login.status}>{m.note}</p> : null}
       </div>
       {m.details !== null ? (

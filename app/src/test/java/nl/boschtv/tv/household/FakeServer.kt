@@ -15,19 +15,14 @@ import java.util.concurrent.Executors
 class FakeServer(private val appKey: String) {
     private class No(val status: Int, val code: String) : Exception(code)
     internal class Item(val rev: Long, val data: String)
+    /** [wrapped]: the household key, for whoever has the login; null when an app of before 2.44 linked it. */
+    internal class Login(val label: String?, val wrapped: String?)
     internal class Device(val id: String, val secret: String, var name: String?)
-    private class Join(val id: String, val secret: String, val home: Home?, val name: String, val publicKey: String, val code: String) {
-        var state = "waiting"
-        var device: String? = null
-        var theirs: String? = null
-        var wrapped: String? = null
-    }
-
     class Home internal constructor() {
         var rev = 0L
         internal val items = LinkedHashMap<String, Item>()
         internal val devices = LinkedHashMap<String, Device>()
-        val logins = LinkedHashMap<String, String?>()
+        internal val logins = LinkedHashMap<String, Login>()
         var recovery: Pair<String, String>? = null
         val sockets = ArrayList<Socket>()
     }
@@ -83,7 +78,9 @@ class FakeServer(private val appKey: String) {
     }
 
     private val homes = ArrayList<Home>()
-    private val joins = ArrayList<Join>()
+
+    /** For tests: the logins as an app of before 2.44 left them. */
+    @Synchronized fun forgetKeys() = homes.forEach { h -> h.logins.replaceAll { _, l -> Login(l.label, null) } }
 
     @Synchronized fun answer(name: String, body: String): Pair<Int, String> = try {
         val b = parseJson(body) as Map<*, *>
@@ -95,7 +92,10 @@ class FakeServer(private val appKey: String) {
 
     private fun Map<*, *>.s(k: String) = this[k] as? String ?: throw No(400, "bad_request")
     private fun byLogin(login: String) = homes.find { login in it.logins }
-    private fun Home.enter(secret: String, name: String?): String = "1." + UUID.randomUUID().toString().take(8).also { devices[it] = Device(it, secret, name) }
+    private fun Home.enter(secret: String, name: String?): String {
+        if (devices.size >= 20) throw No(409, "too_many")
+        return "1." + UUID.randomUUID().toString().take(8).also { devices[it] = Device(it, secret, name) }
+    }
 
     private fun call(name: String, b: Map<*, *>): Map<String, Any?> {
         when (name) {
@@ -104,18 +104,13 @@ class FakeServer(private val appKey: String) {
                 val login = b["login"] as? String
                 if (login != null && byLogin(login) != null) throw No(409, "login_taken")
                 val home = Home().also(homes::add)
-                if (login != null) home.logins[login] = b["label"] as? String
+                if (login != null) home.logins[login] = Login(b["label"] as? String, b["wrapped"] as? String)
                 return mapOf("device" to home.enter(b.s("secret"), b["name"] as? String))
             }
-            "join" -> {
-                val home = (b["login"] as? String)?.let { byLogin(it) ?: throw No(404, "login_unknown") }
-                val j = Join(UUID.randomUUID().toString(), b.s("secret"), home, b.s("name"), b.s("publicKey"), b.s("code")).also(joins::add)
-                return mapOf("join" to j.id, "expires" to 0)
-            }
-            "joinState", "cancelJoin" -> {
-                val j = joins.find { it.id == b["join"] && it.secret == b["secret"] } ?: throw No(404, "join_unknown")
-                if (name == "cancelJoin") { joins -= j; return emptyMap() }
-                return mapOf("state" to j.state, "device" to j.device, "publicKey" to j.theirs, "wrapped" to j.wrapped).filterValues { it != null }
+            "enter" -> {
+                val home = byLogin(b.s("login")) ?: throw No(404, "login_unknown")
+                val wrapped = home.logins.getValue(b.s("login")).wrapped ?: throw No(409, "not_open")
+                return mapOf("device" to home.enter(b.s("secret"), null), "wrapped" to wrapped)
             }
             "recover" -> {
                 val home = homes.find { it.recovery?.first == b.s("recovery") } ?: throw No(404, "recovery_unknown")
@@ -153,26 +148,14 @@ class FakeServer(private val appKey: String) {
                 }
                 return mapOf("rev" to rev, "saved" to saved, "conflicts" to conflicts)
             }
-            "joins" -> {
-                val code = b["code"] as? String
-                val waiting = joins.filter { it.state == "waiting" && if (code != null) it.code == code else it.home === home }
-                return mapOf("joins" to waiting.map { mapOf("join" to it.id, "code" to it.code, "name" to it.name, "publicKey" to it.publicKey, "expires" to 0) })
-            }
-            "approve", "refuse" -> {
-                val j = joins.find { it.id == b["join"] && it.state == "waiting" } ?: throw No(404, "join_unknown")
-                if (name == "refuse") { j.state = "refused"; return emptyMap() }
-                j.theirs = b.s("publicKey"); j.wrapped = b.s("wrapped")
-                j.device = home.enter(j.secret, b["name"] as? String)
-                j.state = "approved"
-            }
             "setRecovery" -> home.recovery = b.s("recovery") to b.s("wrapped")
             "household" -> return mapOf(
                 "devices" to home.devices.values.map { mapOf("id" to it.id, "name" to it.name, "created" to 0, "used" to 0, "me" to (it === me)) },
-                "logins" to home.logins.map { mapOf("login" to it.key, "label" to it.value) }, "recovery" to (home.recovery != null),
+                "logins" to home.logins.map { mapOf("login" to it.key, "label" to it.value.label) }, "recovery" to (home.recovery != null),
             )
             "removeDevice" -> { home.devices -= b.s("id"); if (home.devices.isEmpty()) homes -= home }
             "rename" -> me.name = b.s("name")
-            "link" -> byLogin(b.s("login")).let { if (it != null && it !== home) throw No(409, "login_taken"); home.logins[b.s("login")] = b["label"] as? String }
+            "link" -> byLogin(b.s("login")).let { if (it != null && it !== home) throw No(409, "login_taken"); home.logins[b.s("login")] = Login(b["label"] as? String, b["wrapped"] as? String) }
             "live" -> return mapOf("ticket" to if (home.devices.size < 2) null else UUID.randomUUID().toString().also { tickets[it] = home to me.id })
             "unlink" -> home.logins -= b.s("login")
             "erase" -> homes -= home

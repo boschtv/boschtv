@@ -45,16 +45,30 @@ export function serverName(host: string): string {
   return host.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '').replace(/:(80|443)$/, '')
 }
 
-/** What to hash slowly for a login; the slow part ([LOGIN_ROUNDS] of PBKDF2-SHA256, 16 bytes) may be done by the platform. */
+/** What to hash slowly for a login; the slow part ([LOGIN_ROUNDS] of PBKDF2-SHA256, 32 bytes) may be done by the platform. */
 export function loginInput(host: string, username: string, password: string): { password: Uint8Array; salt: Uint8Array } {
   return { password: utf8([serverName(host), username.trim(), password.trim()].join('\0')), salt: utf8('boschtv sync login 1') }
 }
 
-/** The code a provider login is found by. It finds a household and never opens it. */
-export function loginCode(host: string, username: string, password: string): string {
-  const input = loginInput(host, username, password)
-  return toBase64(deriveKey(SHA256, input.password, input.salt, LOGIN_ROUNDS, 16))
+/**
+ * What the slow hash of a login gives. The `code` finds a household on the server. The `key` opens the household key
+ * the server keeps with that code, and is never sent: whoever has the login gets in, the server does not.
+ */
+export function loginKeys(slow: Uint8Array): { code: string; key: Uint8Array } {
+  return { code: toBase64(slow.subarray(0, 16)), key: mac(slow.subarray(16, 32), 'boschtv sync login key 1') }
 }
+
+export function login(host: string, username: string, password: string): { code: string; key: Uint8Array } {
+  const input = loginInput(host, username, password)
+  return loginKeys(deriveKey(SHA256, input.password, input.salt, LOGIN_ROUNDS, 32))
+}
+
+/** The household key as the server keeps it with a login. */
+export const wrapForLogin = (loginKey: Uint8Array, householdKey: Uint8Array, nonce = random(NONCE)) => seal(loginKey, householdKey, 'login', nonce)
+
+export const unwrapLogin = (loginKey: Uint8Array, wrapped: Uint8Array) => open(loginKey, wrapped, 'login')
+
+// Letting a device in from another one: only apps up to 2.43 still do this.
 
 export const keyPair = (seed = random(32)) => generateKeyPairFromSeed(seed)
 

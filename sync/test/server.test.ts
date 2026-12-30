@@ -25,7 +25,7 @@ describe('the app key', () => {
     const secret = bytes(32), made = await own.call('create', { secret, app: now })
     expect(made.status).toBe(200)
     for (const app of [undefined, '', ',', bytes(32), now + ' ', `${now},${old}`, 5, null]) {
-      for (const name of ['lookup', 'create', 'join', 'joinState', 'cancelJoin', 'recover', 'pull', 'push', 'household', 'erase']) {
+      for (const name of ['lookup', 'create', 'join', 'joinState', 'cancelJoin', 'enter', 'recover', 'pull', 'push', 'household', 'erase']) {
         expect(await own.call(name, { device: made.device, secret, after: '', app })).toMatchObject({ status: 403, error: 'app_unknown' })
       }
     }
@@ -117,6 +117,36 @@ describe('getting in', () => {
     const waiting = await s.call('joinState', { join: asked.join, secret })
     expect(waiting).toEqual({ status: 200, state: 'waiting', now: waiting.now })
     expect((await a.call('joins')).joins).toMatchObject([{ join: asked.join, name: 'LG', code: c.joinCode(me.publicKey) }])
+  })
+
+  it('lets a TV with the same login in at once, with the household key only that login opens', async () => {
+    const l = c.login('example.com', bytes(8), 'secret'), household = c.random(32), secret = bytes(32)
+    expect(await s.call('enter', { login: l.code, secret })).toMatchObject({ status: 404, error: 'login_unknown' })
+    const a = await newTv(s, { login: l.code, wrapped: toBase64(c.wrapForLogin(l.key, household)) })
+    const inside = await s.call('enter', { login: l.code, secret })
+    expect(c.unwrapLogin(l.key, fromBase64(inside.wrapped)!)).toEqual(household)
+    expect(c.unwrapLogin(c.random(32), fromBase64(inside.wrapped)!)).toBeNull()
+    const b = tv(s, inside.device, secret), id = bytes(16)
+    await a.call('push', { items: [item(id, 0)] })
+    expect((await b.call('pull', { after: '' })).items).toHaveLength(1)
+    expect((await a.call('household')).devices).toHaveLength(2)
+    // Out is out, until it logs in again.
+    await a.call('removeDevice', { id: inside.device.split('.')[1] })
+    expect((await b.call('pull', { after: '' })).status).toBe(401)
+    expect((await s.call('enter', { login: l.code, secret: bytes(32) })).status).toBe(200)
+  })
+
+  it('has no key for a login of an older app, until a device links it again', async () => {
+    const l = login(), a = await newTv(s, { login: l, label: bytes(40) }), wrapped = bytes(60)
+    expect(await s.call('enter', { login: l, secret: bytes(32) })).toMatchObject({ status: 409, error: 'not_open' })
+    expect((await a.call('household')).devices).toHaveLength(1)
+    await a.call('link', { login: l, wrapped })
+    expect(await s.call('enter', { login: l, secret: bytes(32) })).toMatchObject({ status: 200, wrapped })
+    // An older app links without one: that takes nothing away. Neither does another household.
+    await a.call('link', { login: l })
+    expect((await (await newTv(s)).call('link', { login: l, wrapped: bytes(60) })).error).toBe('login_taken')
+    expect(await s.call('enter', { login: l, secret: bytes(32) })).toMatchObject({ status: 200, wrapped })
+    expect((await a.call('link', { login: l, wrapped: bytes(59) })).status).toBe(400)
   })
 
   it('hands over the household key so that only the new TV can open it', async () => {

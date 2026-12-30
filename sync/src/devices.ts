@@ -32,15 +32,18 @@ const addDevice = (db: D1Database, id: string, household: number, secret: string
      SELECT ?1, id, ?3, unhex(?4), ?5, ?5 FROM households WHERE id = ?2 AND (SELECT count(*) FROM devices WHERE household = ?2) < ${MAX_DEVICES}`,
   ).bind(id, household, secret, name, now)
 
-/** A login code belongs to one household: whoever links it first. */
-const addLogin = (env: Env, at: { shard: number; household: number }, code: string, label: string | null, now: number) =>
+/** A login code belongs to one household: whoever links it first. `wrapped` is its household key, for who has the login. */
+const addLogin = (env: Env, at: { shard: number; household: number }, code: string, label: string | null, wrapped: string | null, now: number) =>
   env.DB1.prepare(
-    `INSERT INTO logins (code, shard, household, label, created)
-     SELECT ?1, ?2, ?3, unhex(?4), ?5 WHERE (SELECT count(*) FROM logins WHERE shard = ?2 AND household = ?3) < ${MAX_LOGINS}
-     ON CONFLICT (code) DO UPDATE SET label = excluded.label WHERE shard = excluded.shard AND household = excluded.household`,
-  ).bind(code, at.shard, at.household, label, now)
+    `INSERT INTO logins (code, shard, household, label, created, wrapped)
+     SELECT ?1, ?2, ?3, unhex(?4), ?5, unhex(?6) WHERE (SELECT count(*) FROM logins WHERE shard = ?2 AND household = ?3) < ${MAX_LOGINS}
+     ON CONFLICT (code) DO UPDATE SET label = excluded.label, wrapped = coalesce(excluded.wrapped, wrapped)
+       WHERE shard = excluded.shard AND household = excluded.household`,
+  ).bind(code, at.shard, at.household, label, now, wrapped)
 
 const loginOf = (body: Body) => b64(body.login, 16)
+/** The locked household key that goes with a login; apps of before 2.44 send none. */
+const wrappedOf = (body: Body) => (body.wrapped === undefined ? null : hex(b64(body.wrapped, 60)))
 const blob = (v: unknown, max = LABEL) => (v === undefined || v === null ? null : hex(b64(v, 1, max)))
 
 /** Is this provider login somebody's? */
@@ -73,19 +76,31 @@ async function addHousehold(env: Env, now: number): Promise<{ n: number; db: D1D
 /** A new household with this TV in it. Without a `login` nobody is recognised by it ("start separately"). */
 export async function create(env: Env, body: Body, now: number) {
   const secret = await sha256(b64(body.secret, 32))
-  const name = blob(body.name), login = body.login === undefined ? null : loginOf(body), label = blob(body.label)
+  const name = blob(body.name), login = body.login === undefined ? null : loginOf(body), label = blob(body.label), wrapped = wrappedOf(body)
   const made = await addHousehold(env, now)
   if (!made) throw new Refusal(503, 'busy')
   const { n, db, household } = made, id = newId(9)
   await addDevice(db, id, household, secret, name, now).run()
-  if (login !== null && (await addLogin(env, { shard: n, household }, login, label, now).run()).meta.changes === 0) {
+  if (login !== null && (await addLogin(env, { shard: n, household }, login, label, wrapped, now).run()).meta.changes === 0) {
     await erase(env, n, db, household)
     throw new Refusal(409, 'login_taken')
   }
   return { device: `${n}.${id}` }
 }
 
-// ---- Letting another TV in
+/** A TV with the same login: it is in at once, and opens the household key with its login. */
+export async function enter(env: Env, body: Body, now: number) {
+  const secret = await sha256(b64(body.secret, 32))
+  const row = await env.DB1.prepare('SELECT shard, household, hex(wrapped) AS wrapped, wrapped IS NULL AS old FROM logins WHERE code = ?')
+    .bind(loginOf(body)).first<{ shard: number; household: number; wrapped: string; old: number }>()
+  if (!row) throw new Refusal(404, 'login_unknown')
+  if (row.old) throw new Refusal(409, 'not_open')
+  const id = newId(9)
+  if ((await addDevice(shard(env, row.shard), id, row.household, secret, null, now).run()).meta.changes === 0) throw new Refusal(409, 'too_many')
+  return { device: `${row.shard}.${id}`, wrapped: unhex(row.wrapped) }
+}
+
+// ---- Letting another TV in from this one: only apps of before 2.44 do this
 
 const JOIN_MS = 600_000
 const MAX_WAITING = 5
@@ -230,7 +245,7 @@ export async function removeDevice(env: Env, me: Device, body: Body) {
 
 export async function link(env: Env, me: Device, body: Body, now: number) {
   const code = loginOf(body)
-  if ((await addLogin(env, me, code, blob(body.label), now).run()).meta.changes > 0) return {}
+  if ((await addLogin(env, me, code, blob(body.label), wrappedOf(body), now).run()).meta.changes > 0) return {}
   const taken = await env.DB1.prepare('SELECT 1 FROM logins WHERE code = ?').bind(code).first()
   throw new Refusal(409, taken ? 'login_taken' : 'too_many')
 }

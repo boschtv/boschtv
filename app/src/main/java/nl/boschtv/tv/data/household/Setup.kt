@@ -1,7 +1,6 @@
 package nl.boschtv.tv.data.household
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,18 +19,15 @@ sealed interface SetupView {
     data object Used : SetupView
     data object Busy : SetupView
 
-    /** To be allowed on another device, which shows the same [code]. */
-    data class Waiting(val code: String) : SetupView
-
-    /** Typing the recovery code. [problem]: what was wrong with the last one (UNKNOWN or OFFLINE). */
+    /** Typing the recovery code. [problem]: what was wrong with the last one (UNKNOWN, MANY or OFFLINE). */
     data class Recovery(val problem: Recovering?) : SetupView
     data object Loading : SetupView
 
     /** In. Is this profile of this device somebody the household has already? */
     data class Who(val who: Someone) : SetupView
 
-    /** [why]: Refused, Expired or Offline. */
-    data class Failed(val why: JoinStep) : SetupView
+    /** [why]: OLD, MANY or OFFLINE. */
+    data class Failed(val why: Joined) : SetupView
 
     /** Nothing more to ask; [Household.on] says what became of it. */
     data object Done : SetupView
@@ -49,8 +45,6 @@ class HouseholdSetup(
 ) {
     private val shown = MutableStateFlow<SetupView>(SetupView.Checking)
     val view: StateFlow<SetupView> = shown
-    private var joining: Joining? = null
-    private var watching: Job? = null
 
     /** Somebody was asked something; not when that could not be done now. */
     var wasAsked = false
@@ -96,7 +90,7 @@ class HouseholdSetup(
         }
     }
 
-    private fun unknown() { show(if (asked) SetupView.Failed(JoinStep.Offline) else SetupView.Done) }
+    private fun unknown() { show(if (asked) SetupView.Failed(Joined.OFFLINE) else SetupView.Done) }
 
     /** "Yes" to either question. */
     fun yes() {
@@ -109,28 +103,22 @@ class HouseholdSetup(
                     Created.DONE -> SetupView.Done
                     // Another device was just before this one.
                     Created.USED -> SetupView.Used
-                    Created.OFFLINE -> SetupView.Failed(JoinStep.Offline)
+                    Created.OFFLINE -> SetupView.Failed(Joined.OFFLINE)
                 },
             )
         }
     }
 
     private fun join() {
-        val step = show(SetupView.Busy)
-        val new = household.join(login)
-        joining = new
-        watching = scope.launch {
-            new.state.collect {
-                if (step != this@HouseholdSetup.step) return@collect
-                when (it) {
-                    JoinStep.Asking -> Unit
-                    is JoinStep.Waiting -> shown.value = SetupView.Waiting(it.code)
-                    JoinStep.Loading -> shown.value = SetupView.Loading
-                    JoinStep.Done -> finish()
-                    // Gone since the question was asked: then this is the first one.
-                    JoinStep.Unknown -> show(SetupView.First)
-                    JoinStep.Refused, JoinStep.Expired, JoinStep.Offline -> show(SetupView.Failed(it))
-                }
+        val step = show(SetupView.Loading)
+        scope.launch {
+            val r = household.join(login)
+            if (step != this@HouseholdSetup.step) return@launch
+            when (r) {
+                Joined.DONE -> finish()
+                // Gone since the question was asked: then this is the first one.
+                Joined.UNKNOWN -> show(SetupView.First)
+                Joined.OLD, Joined.MANY, Joined.OFFLINE -> show(SetupView.Failed(r))
             }
         }
     }
@@ -138,7 +126,7 @@ class HouseholdSetup(
     /** From the start again, after it failed. */
     fun again() = begin()
 
-    /** No other device at hand. */
+    /** Not let in by the login. */
     fun useCode() { show(SetupView.Recovery(null)) }
 
     fun enter(code: String) {
@@ -159,24 +147,13 @@ class HouseholdSetup(
     }
 
     /** The screen was left. */
-    fun close() {
-        step++
-        drop()
-    }
+    fun close() { step++ }
 
     /** Not called "to": inside a launch that is Kotlin's own, which makes a pair. */
     private fun show(view: SetupView): Int {
-        drop()
         step++
         if (view == SetupView.First || view == SetupView.Used || view is SetupView.Who) wasAsked = true
         shown.value = view
         return step
-    }
-
-    private fun drop() {
-        watching?.cancel()
-        watching = null
-        joining?.cancel()
-        joining = null
     }
 }

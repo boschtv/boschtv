@@ -21,8 +21,7 @@ npm run measure     # what a year of a household costs in storage and writes
 ## What the server knows
 
 It can see: how many households, TVs and items there are, their sizes, when they were saved, and which login code
-belongs to which household. While a new TV waits to be let in (at most ten minutes, removed that night) it also has
-that TV's name, such as "LG TV". While something plays it knows which device of a household is playing, not what; that
+belongs to which household. While something plays it knows which device of a household is playing, not what; that
 is never written to a database. Cloudflare sees internet addresses, as with any website; the server does not store them.
 
 It cannot see: titles, profiles, names of TVs and subscriptions, or the provider login. Those are locked on the TV
@@ -30,15 +29,17 @@ with AES-256-GCM and a household key the server never gets. That does not depend
 
 | Somebody has | They can |
 | --- | --- |
-| The whole database | Read nothing. Someone who already knows a provider login can check whether it is in there |
-| A provider login (the provider too) | See that it is known, and ask to be let in. A TV of the household has to say yes |
+| The whole database | Read nothing, except of a household whose provider login they know or guess; a slow hash (PBKDF2, 100,000 rounds) makes guessing expensive |
+| A provider login (the provider too) | Get in, as a new device: nobody has to say yes. It shows up in "Your devices", and can be removed there |
 | The recovery code | Get in. That is what it is for: 120 random bits, so it cannot be guessed |
 | A TV that was removed | Nothing new, but it still has what it had |
 | Only the address | Nothing: every call needs the app key |
-| The app key (it can be dug out of an app) | Make empty households, up to the limit of the day, and ask to be let in. No way into a household |
+| The app key (it can be dug out of an app) | Make empty households, up to the limit of the day. No way into a household |
 
-The code on both screens is made from the new TV's public key, so a server that swaps the key shows another code.
-**The app must compute the code itself from `publicKey`** and never show the one the server sends.
+The slow hash of a login gives two halves. One is the code the household is found by; from the other comes a key that
+is never sent, and that locks the household key kept with the login. An app of before 2.44 linked its login without
+that: then `enter` says `not_open`, until one of the household's devices has the new app and links it again. Until
+then the old way is still there for old apps: `join`, and a device that is in answers with `approve`.
 
 ## Calls
 
@@ -50,8 +51,9 @@ without a right one the answer is 403 `app_unknown`, before any database is touc
 | Call | Sends | Gets |
 | --- | --- | --- |
 | `lookup` | `login` | `known` |
-| `create` | `secret`, `name`?, `login`?, `label`? | `device` |
-| `join` | `secret`, `publicKey`, `code`, `name`, `login`? | `join`, `expires` |
+| `create` | `secret`, `name`?, `login`?, `label`?, `wrapped`? | `device` |
+| `enter` | `login`, `secret` | `device`, `wrapped` |
+| `join` (old apps) | `secret`, `publicKey`, `code`, `name`, `login`? | `join`, `expires` |
 | `joinState` | `join`, `secret` | `state`: waiting, approved (with `device`, `publicKey`, `wrapped`), refused, expired |
 | `cancelJoin` | `join`, `secret` | |
 | `recover` | `recovery`, `secret` | `device`, `wrapped` |
@@ -69,7 +71,8 @@ The rest also sends `device` and `secret`:
 | `household` | | `devices`, `logins`, `recovery` (is there a code) |
 | `rename` | `name` | |
 | `removeDevice` | `id` (its own: stop syncing; the last TV erases the household) | |
-| `link`, `unlink` | `login`, `label`? | |
+| `link` | `login`, `label`?, `wrapped`? | |
+| `unlink` | `login` | |
 | `erase` | | everything of the household is gone |
 | `live` | | `ticket`, for `GET /v1/live/<ticket>` within 30 seconds |
 
@@ -81,7 +84,7 @@ that play something find each other: "Watch here instead?" on a subscription wit
 on, locked with the household key, and keeps none. Without it everything plays as before.
 
 Errors: `bad_request`, `unknown_call`, `post_only`, `too_big`, `unknown_device` (removed, or never there: ask to join
-again, keep the local copy), `login_taken`, `login_unknown`, `join_unknown`, `recovery_unknown`, `too_many`,
+again, keep the local copy), `login_taken`, `login_unknown`, `not_open`, `join_unknown`, `recovery_unknown`, `too_many`,
 `household_full`, `slow_down` and `busy` (try later).
 
 ## Your own server

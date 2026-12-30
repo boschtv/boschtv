@@ -19,7 +19,7 @@ function make() {
   return {
     household: { key: toBase64(household), lock: toBase64(keys.lock), ids: toBase64(keys.ids) },
     logins: [['http://example.com:80/', 'john', 'secret'], ['Example.com', ' john ', 'secret'], ['https://tv.example.com:8443', 'zoë', 'p@ss wörd']]
-      .map(([host, user, pass]) => ({ host, user, pass, code: c.loginCode(host!, user!, pass!) })),
+      .map(([host, user, pass]) => { const l = c.login(host!, user!, pass!); return { host, user, pass, code: l.code, key: toBase64(l.key), wrapped: toBase64(c.wrapForLogin(l.key, household, nonce)) } }),
     join: {
       newTv: { secret: toBase64(newTv.secretKey), public: toBase64(newTv.publicKey) }, oldTv: { secret: toBase64(oldTv.secretKey), public: toBase64(oldTv.publicKey) },
       code: c.joinCode(newTv.publicKey), wrapped: toBase64(w.wrapped),

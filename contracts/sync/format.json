@@ -9,19 +9,25 @@
    "host": "http://example.com:80/",
    "user": "john",
    "pass": "secret",
-   "code": "NtjqeTdfJNvbwDU9PbZQEw"
+   "code": "NtjqeTdfJNvbwDU9PbZQEw",
+   "key": "WpdMI2gifq7PAXb_bzLZMjIEHTm1LTCjl1koMEQ7O34",
+   "wrapped": "MjlAR05VXGNqcXh_GphfTgvnT2cJMcB9HpxuJATCWUu4cq0WRRKYeoSnLUmdV5Nig6NRXzqZCf334eR3"
   },
   {
    "host": "Example.com",
    "user": " john ",
    "pass": "secret",
-   "code": "NtjqeTdfJNvbwDU9PbZQEw"
+   "code": "NtjqeTdfJNvbwDU9PbZQEw",
+   "key": "WpdMI2gifq7PAXb_bzLZMjIEHTm1LTCjl1koMEQ7O34",
+   "wrapped": "MjlAR05VXGNqcXh_GphfTgvnT2cJMcB9HpxuJATCWUu4cq0WRRKYeoSnLUmdV5Nig6NRXzqZCf334eR3"
   },
   {
    "host": "https://tv.example.com:8443",
    "user": "zoë",
    "pass": "p@ss wörd",
-   "code": "ah_xoCwTTuvoGykGwmqEsg"
+   "code": "ah_xoCwTTuvoGykGwmqEsg",
+   "key": "LBT5wsyBVMfAQ8GD6HMFcCqsGraqnVChOFpjfGdO0hc",
+   "wrapped": "MjlAR05VXGNqcXh_93DbSPTG6GXDDS6p0-kP3urDLENbCikBEjfEq70TJQywu8oQQG4ypGM20AsBGosD"
   }
  ],
  "join": {
