@@ -62,8 +62,13 @@ test.describe('phone app', () => {
     await detail.getByRole('button', { name: 'Play', exact: true }).tap()
     await expect(player(page)).toBeVisible()
     await expect(page.getByTestId('vod-player')).toBeVisible()
+    // Play is the whole screen at once, never small first.
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    await page.getByTestId('phone-small').evaluate((b: HTMLElement) => b.click())
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    await expect(page.locator('body')).not.toHaveAttribute('data-film-moves')
 
-    // Held upright it plays small at the top, where the title's picture was; the page's Play is its Pause.
+    // Made small it plays at the top, where the title's picture was; the page's Play is its Pause.
     const video = page.locator('.phone-player video')
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(0.5)
     const viewport = page.viewportSize()!
@@ -185,6 +190,8 @@ test.describe('phone app', () => {
     await search.getByRole('button', { name: 'Sintel' }).first().tap()
     const detail = page.locator('[data-page="detail"]')
     await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    await page.getByTestId('phone-small').evaluate((b: HTMLElement) => b.click())
     await expect(page.locator('.phone-player-small')).toHaveCount(1)
     const controls = page.getByTestId('phone-controls')
     const big = async () => {
@@ -245,6 +252,47 @@ test.describe('phone app', () => {
     await swipe(page, [300, 420], [260, 420], 600)
     await expect.poll(async () => (await look()).shown).toBe('hidden')
     await expect(page.locator('.phone-player-big')).toHaveCount(1)
+    // What the finger is on goes meanwhile (the spinner does): the film still goes back to its place.
+    await swipe(page, [300, 420], [260, 420], 600, () => page.evaluate(() => {
+      const on = document.elementFromPoint(270, 420)!
+      const mark = document.createElement('span')
+      on.replaceWith(mark)
+      setTimeout(() => mark.replaceWith(on), 600)
+    }))
+    await expect(page.locator('body')).not.toHaveAttribute('data-film-drags')
+    await expect(page.locator('.phone-player')).toHaveCSS('transform', 'none')
+  })
+
+  test('the small film pulled down has the title\u2019s picture under it, where the page has it after', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.route(/image\.tmdb\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="780" height="439"><rect width="780" height="439" fill="#c33"/><circle cx="390" cy="200" r="120" fill="#fc3"/></svg>' }))
+    await logIn(page)
+    await page.getByRole('button', { name: 'Search' }).tap()
+    const search = page.locator('[data-tab="search"]')
+    await search.locator('input[type="search"]').fill('sintel')
+    await search.getByRole('button', { name: 'Sintel' }).first().tap()
+    const detail = page.locator('[data-page="detail"]')
+    await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await page.getByTestId('phone-small').evaluate((b: HTMLElement) => b.click())
+    const under = page.getByTestId('under-film')
+    await expect(page.locator('.phone-player-small')).toHaveCount(1)
+    await expect(page.locator('body')).not.toHaveAttribute('data-film-moves')
+    // Not while the film lies there: in the app that is under the pages.
+    await expect(under).toBeHidden()
+    const picture = under.locator('img').last()
+    let at: { x: number; y: number; width: number; height: number } | null = null
+    await swipe(page, [195, 60], [195, 330], 400, async () => {
+      await expect(under).toBeVisible()
+      expect(await picture.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+      expect(await page.locator('.phone-player').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+      at = await picture.boundingBox()
+      await page.waitForTimeout(250)
+      await page.screenshot({ path: 'test-results/shots/phone/small-pulled.png' })
+    })
+    await expect(player(page)).toBeHidden()
+    await expect(under).toHaveCount(0)
+    expect(await detail.locator('img[class*="picture"]:not([class*="Tint"])').first().boundingBox()).toEqual(at)
+    await page.screenshot({ path: 'test-results/shots/phone/small-gone.png' })
   })
 
   test('Live TV has the TV\u2019s rows; a tap plays a channel, holding one opens its menu', async ({ page }) => {

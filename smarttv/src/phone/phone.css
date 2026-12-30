@@ -67,6 +67,7 @@ body,
 body {
   font-size: 15px;
   -webkit-tap-highlight-color: transparent;
+  /* An iPhone makes text larger by itself once the screen has been sideways: not here. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overscroll-behavior: none;
@@ -163,6 +164,7 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  transition: opacity 160ms;
   background:
     linear-gradient(to top, var(--phone-under) 0, color-mix(in srgb, var(--phone-under) 62%, transparent) 6%, color-mix(in srgb, var(--phone-under) 22%, transparent) 13%, color-mix(in srgb, var(--phone-under) 0%, transparent) 26%),
     linear-gradient(to bottom, var(--phone-under) 0, color-mix(in srgb, var(--phone-under) 40%, transparent) 7%, color-mix(in srgb, var(--phone-under) 0%, transparent) 18%);
@@ -262,7 +264,7 @@ body[data-see-through]:not([data-film-drags]) .phone-screens:not(.under-player) 
   box-shadow: calc(-1 * env(safe-area-inset-top, 0px)) 0 0 0 #000, env(safe-area-inset-top, 0px) 0 0 0 #000;
 }
 
-body[data-see-through]:not([data-film-moves]) .phone-player-small .phone-player-box {
+body[data-see-through]:not([data-film-moves]):not([data-film-drags]) .phone-player-small .phone-player-box {
   box-shadow: 0 calc(-1 * var(--phone-top)) 0 0 var(--phone-under);
 }
 
@@ -271,6 +273,48 @@ body[data-see-through]:not([data-film-moves]) .phone-player-small .phone-player-
 [data-film-drags] .phone-screens.under-player,
 [data-film-moves='small'] .phone-screens.under-player {
   box-shadow: 0 0 0 calc(env(safe-area-inset-top, 0px) + var(--phone-small)) var(--phone-under);
+}
+
+/* There, the picture of the film (Player.tsx, UnderFilm), as large and as high as on its page. Only while the film is
+   not over it: in the app the film lies under the pages. */
+.phone-under-film {
+  --phone-top: env(safe-area-inset-top, 0px);
+  --phone-page: var(--phone-under);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * (var(--phone-top) + var(--phone-small)));
+  height: calc(var(--phone-top) + var(--phone-small));
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--phone-under);
+  visibility: hidden;
+}
+
+/* It runs into the page, as the film there does. */
+.phone-under-film::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--phone-under) 0, color-mix(in srgb, var(--phone-under) 62%, transparent) 14%, color-mix(in srgb, var(--phone-under) 22%, transparent) 30%, color-mix(in srgb, var(--phone-under) 0%, transparent) 50%);
+}
+
+.phone-screens:not(.under-player) > .phone-under-film {
+  display: none;
+}
+
+[data-film-drags] .phone-under-film,
+[data-film-moves='small'] .phone-under-film {
+  visibility: visible;
+}
+
+/* Pulled down, the small film is a picture by itself: nothing of the page's colour goes with it. */
+[data-film-drags] .phone-player-small {
+  background: none;
+}
+
+body[data-film-drags] .phone-player-small .phone-player-box::after {
+  opacity: 0;
 }
 
 /* Going big it passes over where the pages are: they are gone at once. */
