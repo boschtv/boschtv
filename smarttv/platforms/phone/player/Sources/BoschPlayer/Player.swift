@@ -380,6 +380,13 @@ private final class Screen: UIView, VLCPictureInPictureDrawable {
     /// VLC asks for this one by name when it makes the picture; its headers do not have it.
     @objc func canStartPictureInPictureAutomaticallyFromInline() -> Bool { mayShrink }
 
+    /// VLC takes this view's size when it opens an address, and puts its own view in only once it has a picture. Made
+    /// larger or smaller in between (full screen while a channel loads), the picture would keep the wrong size.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        for view in subviews where view.frame != bounds { view.frame = bounds }
+    }
+
     func mediaController() -> VLCPictureInPictureMediaControlling { remote }
 
     func pictureInPictureReady() -> ((VLCPictureInPictureWindowControlling?) -> Void)? {
