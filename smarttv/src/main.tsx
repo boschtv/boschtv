@@ -59,8 +59,10 @@ async function main(): Promise<void> {
   // Another app or the TV's home screen in front: the screens stop, as Android's do.
   platform.onVisibility((visible) => {
     activities.setVisible(visible)
-    if (visible) App.container.household.look()
-    else App.container.household.rested()
+    if (visible) {
+      App.container.household.look()
+      App.container.calendar.look()
+    } else App.container.household.rested()
   })
   startActivity(MainActivity, {})
 }

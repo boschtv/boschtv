@@ -43,8 +43,10 @@ async function main(): Promise<void> {
   platform.onVisibility((visible, playsOn) => {
     if (!playsOn) activities.setVisible(visible)
     else if (!visible) activities.top?.onUserLeaveHint()
-    if (visible) App.container.household.look()
-    else App.container.household.rested()
+    if (visible) {
+      App.container.household.look()
+      App.container.calendar.look()
+    } else App.container.household.rested()
   })
   createRoot(root).render(
     <FocusRoot>

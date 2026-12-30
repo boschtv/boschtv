@@ -80,7 +80,10 @@ class AppContainer(private val app: Application) {
     /** The home rows of every page seen this session: switching tab or streaming service shows them at once. */
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
     val episodePhotos = nl.boschtv.tv.data.EpisodePhotos(scope, trends::completeEpisodes, catalog::saveEpisodes)
-    init { catalog.completeEpisodes = { trends.completeEpisodes(episodePhotos.without(it)) } }
+    init {
+        catalog.completeEpisodes = { trends.completeEpisodes(episodePhotos.without(it)) }
+        catalog.newEpisodes = { key, added -> scope.launch { runCatching { calendar.arrived(key, added) } } }
+    }
     val epg = Epg(db, client, prefs, nl.boschtv.tv.data.ExtraGuide(http, java.io.File(app.cacheDir, "guide")))
     val live = nl.boschtv.tv.data.LiveChannels(app, db, user, prefs)
     val liveLibrary = nl.boschtv.tv.data.LiveLibrary(user, profiles)
@@ -356,7 +359,7 @@ class App : Application(), ImageLoaderFactory {
         nl.boschtv.tv.system.UpdateWorker.schedule(this)
         // Whether the app is on screen; when it leaves, a new version may go in (see Updater.autoUpdate).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(a: android.app.Activity) { if (shown++ == 0) container.household.look() }
+            override fun onActivityStarted(a: android.app.Activity) { if (shown++ == 0) { container.household.look(); container.calendar.look() } }
             override fun onActivityStopped(a: android.app.Activity) {
                 shown = (shown - 1).coerceAtLeast(0)
                 if (shown == 0) container.household.rested()
