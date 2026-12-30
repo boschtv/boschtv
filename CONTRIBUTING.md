@@ -43,7 +43,8 @@ works, minus what the setting is for.
 
 The owner's own values are in Infisical. On a new laptop: `brew install infisical`,
 `infisical login --domain https://eu.infisical.com`, then `tools/keys.py pull` writes `local.properties` and the
-release key. After changing one: `tools/keys.py push`.
+release key. After changing one: `tools/keys.py push`. `tools/release.sh` and the phone build
+(`npm run build -- phone`) do that `pull` themselves; `KEYS=local` keeps the phone build from doing so.
 
 ## 3. Run it
 

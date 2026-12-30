@@ -15,6 +15,7 @@
 # night). The app reads
 #   https://github.com/<repo>/releases/latest/download/update.json
 # so local.properties needs:  update.url=https://github.com/<repo>/releases/latest/download/update.json
+# For boschtv/boschtv the script first writes local.properties from Infisical (tools/keys.py pull), and stops when it cannot.
 #
 # The same release carries the app for the other TVs (smarttv/, one shared app), built from the same
 # version: boschtv-lg.ipk, boschtv-samsung.wgt (not signed: a Samsung TV takes only what its owner signed
@@ -38,6 +39,9 @@ REPO="${RELEASE_REPO:-boschtv/boschtv}"
 : "${ANDROID_HOME:=/opt/homebrew/share/android-commandlinetools}"
 export JAVA_HOME ANDROID_HOME PATH="$JAVA_HOME/bin:$PATH"
 
+# The official builds always take their keys fresh from Infisical: 2.43.0 was built with an older local.properties and
+# went out without the sync server. A fork has keys of its own, in its own local.properties.
+if [ "$REPO" = boschtv/boschtv ]; then tools/keys.py pull; fi
 grep -q '^update.url=' local.properties 2>/dev/null || { echo "local.properties has no update.url; the released app would never look for updates. The owner's keys: tools/keys.py pull" >&2; exit 1; }
 
 # Every release gets a higher versionCode: that is what the app compares.

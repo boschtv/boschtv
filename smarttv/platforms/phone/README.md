@@ -26,6 +26,9 @@ npx cap sync ios
 npx cap open ios    # choose your team under Signing, then Run
 ```
 
+The build takes the owner's keys from Infisical when its command line is installed (CONTRIBUTING.md); with
+`KEYS=local` in front it uses `local.properties` as it is.
+
 With a free Apple account the app stops opening after 7 days and has to be installed again.
 
 ## Known limits
