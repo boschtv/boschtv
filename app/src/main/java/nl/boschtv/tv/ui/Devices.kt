@@ -39,8 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.CancellationException
@@ -50,12 +48,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
-import nl.boschtv.tv.data.household.Asking
 import nl.boschtv.tv.data.household.Details
 import nl.boschtv.tv.data.household.DevicesWindow
 import nl.boschtv.tv.data.household.HouseholdSetup
 import nl.boschtv.tv.data.household.HouseholdState
-import nl.boschtv.tv.data.household.JoinStep
+import nl.boschtv.tv.data.household.Joined
 import nl.boschtv.tv.data.household.Problem
 import nl.boschtv.tv.data.household.Recovering
 import nl.boschtv.tv.data.household.SetupView
@@ -131,7 +128,6 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean, window: Boolean = 
     val enter = { if (typed.isNotBlank()) setup.enter(typed) }
 
     var text: String? = null
-    var code: String? = null
     var note: Int? = null
     var problem: String? = null
     var choices = emptyList<Choice>()
@@ -146,12 +142,8 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean, window: Boolean = 
             choices = listOf(Choice(R.string.devices_yes, setup::yes), separate); R.string.devices_used
         }
         SetupView.Busy -> R.string.busy
-        is SetupView.Waiting -> {
-            text = stringResource(R.string.devices_wait_text); code = v.code
-            choices = listOf(useCode, separate); R.string.devices_wait_title
-        }
         is SetupView.Recovery -> {
-            problem = v.problem?.let { stringResource(if (it == Recovering.OFFLINE) R.string.devices_offline else R.string.devices_code_wrong) }
+            problem = v.problem?.let { stringResource(when (it) { Recovering.OFFLINE -> R.string.devices_offline; Recovering.MANY -> R.string.devices_many; else -> R.string.devices_code_wrong }) }
             choices = listOf(Choice(R.string.language_continue, enter), Choice(R.string.back, setup::again)); R.string.devices_code
         }
         SetupView.Loading -> R.string.devices_loading
@@ -162,8 +154,8 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean, window: Boolean = 
             R.string.devices_who
         }
         is SetupView.Failed -> {
-            choices = listOfNotNull(Choice(R.string.devices_try_again, setup::again), useCode.takeIf { v.why != JoinStep.Offline }, notNow)
-            when (v.why) { JoinStep.Refused -> R.string.devices_refused; JoinStep.Expired -> R.string.devices_expired; else -> R.string.devices_offline }
+            choices = listOfNotNull(Choice(R.string.devices_try_again, setup::again), useCode.takeIf { v.why == Joined.OLD }, notNow)
+            when (v.why) { Joined.OLD -> R.string.devices_old_app; Joined.MANY -> R.string.devices_many; else -> R.string.devices_offline }
         }
         SetupView.Done -> null
     }
@@ -172,7 +164,6 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean, window: Boolean = 
             if (title != null) Text(stringResource(title, (view as? SetupView.Who)?.who?.name.orEmpty()), style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = Ink.Text)
         }
         text?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft) }
-        code?.let { Text(it, style = MaterialTheme.typography.displayMedium.copy(letterSpacing = 3.sp), color = Ink.Text) }
         val field = view is SetupView.Recovery
         if (field) Field(typed, { typed = it }, stringResource(R.string.devices_code), Modifier.widthIn(max = 480.dp).focusRequester(keeper.next), last = true, onDone = enter)
         problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft) }
@@ -254,11 +245,9 @@ internal fun rememberDevicesWindow(quiet: Boolean, fresh: Boolean): DevicesWindo
     val window by c.devicesWindows.window.collectAsState()
     var open by remember { mutableStateOf<DevicesWindow?>(null) }
     LaunchedEffect(Unit) { c.devicesWindows.start() }
-    val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { c.household.watchAsking(near = false) } }
     // Once it is open it stays, whatever step it is at.
-    val same = open.let { o -> o != null && ((o as? DevicesWindow.Join)?.who?.join == (window as? DevicesWindow.Join)?.who?.join) && window != null }
-    val view = (window as? DevicesWindow.Setup)?.setup?.let { key(it) { it.view.collectAsState().value } }
+    val same = open != null && window != null
+    val view = window?.setup?.let { key(it) { it.view.collectAsState().value } }
     val may = quiet && (fresh || (view != SetupView.First && view != SetupView.Used))
     LaunchedEffect(window, may) { open = if (same || may) window else null }
     return open.takeIf { window != null }
@@ -271,36 +260,20 @@ internal fun DevicesPrompt(window: DevicesWindow) {
     Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
         Column(Modifier.width(620.dp).background(Ink.Surface, RoundedCornerShape(24.dp)).padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Image(painterResource(R.drawable.ic_logo), null, Modifier.size(48.dp))
-            when (window) {
-                is DevicesWindow.Setup -> key(window.setup) { SetupSteps(window.setup, large = false, window = true) }
-                is DevicesWindow.Join -> key(window.who.join) {
-                    val calm = remember { FocusRequester() }
-                    val owner = LocalLifecycleOwner.current
-                    // Not at once: a button that gets the focus while it is being made does not light up.
-                    LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { delay(80); runCatching { calm.requestFocus() } } }
-                    Text(stringResource(R.string.devices_asks, window.who.name), style = MaterialTheme.typography.titleLarge, color = Ink.Text)
-                    Text(stringResource(R.string.devices_asks_same), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft)
-                    Text(window.who.code, style = MaterialTheme.typography.displayMedium.copy(letterSpacing = 3.sp), color = Ink.Text)
-                    if (window.failed) Text(stringResource(R.string.devices_offline), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft)
-                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(stringResource(R.string.devices_allow), { windows.answer(window.who, true) }, selected = true, primary = true, height = 40.dp)
-                        Pill(stringResource(R.string.devices_refuse), { windows.answer(window.who, false) }, selected = true, height = 40.dp)
-                        // The remote starts here: it may open just when somebody presses OK, and that must not let anybody in.
-                        Pill(stringResource(R.string.devices_not_now), windows::close, Modifier.focusRequester(calm), selected = true, height = 40.dp)
-                    }
-                }
-            }
+            key(window.setup) { SetupSteps(window.setup, large = false, window = true) }
         }
     }
 }
 
-/** Your devices while it is on: who asks to join, who has the profiles, and how to stop. */
+private const val LOOK_EVERY = 15_000L
+private const val LOOKS = 20
+
+/** Your devices while it is on: who has the profiles, and how to stop. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Sharing(keeper: FocusKeeper, date: SimpleDateFormat) {
     val household = rememberContainer().household
     val scope = rememberCoroutineScope()
-    val asking by household.asking.collectAsState()
     var details by remember { mutableStateOf<Details?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var code by remember { mutableStateOf<String?>(null) }
@@ -314,31 +287,13 @@ private fun Sharing(keeper: FocusKeeper, date: SimpleDateFormat) {
         catch (e: Exception) { if (household.on) note = Texts.get(R.string.devices_offline) }
     }
     suspend fun read() = attempt { details = household.details() }
-    LaunchedEffect(Unit) { read() }
-    LaunchedEffect(Unit) { household.watchAsking() }
+    // A device that logs in meanwhile shows up by itself; not looked for all day.
+    LaunchedEffect(Unit) {
+        read()
+        repeat(LOOKS) { delay(LOOK_EVERY); runCatching { details = household.details() } }
+    }
 
     fun twice(what: String, run: () -> Unit) { if (sure == what) { sure = null; run() } else sure = what }
-    fun answer(a: Asking, allow: Boolean) {
-        scope.launch {
-            // The button goes away with the question.
-            keeper.during { }
-            attempt { if (allow) household.approve(a) else household.refuse(a) }
-            // The new device is on the list once it has fetched the key.
-            if (allow) for (s in listOf(1, 3, 5)) { delay(s * 1000L); read() }
-        }
-    }
-
-    for (a in asking) Column(
-        Modifier.widthIn(max = TEXT_WIDTH).background(Ink.Surface, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.devices_asks, a.name), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
-        Text(stringResource(R.string.devices_asks_code, a.code), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.devices_allow), { answer(a, true) }, selected = true, primary = true)
-            Pill(stringResource(R.string.devices_refuse), { answer(a, false) }, selected = true)
-        }
-    }
     for (d in details?.devices.orEmpty()) Row(Modifier.widthIn(max = TEXT_WIDTH).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
             Text(d.name ?: "BoschTV", style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1)

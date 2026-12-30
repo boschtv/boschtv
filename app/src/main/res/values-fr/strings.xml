@@ -716,7 +716,7 @@
     <string name="country_AFRICA">Afrique</string>
     <string name="country_INTERNATIONAL">International</string>
     <string name="devices_title">Vos appareils</string>
-    <string name="devices_about">Reprenez où vous en étiez sur chaque télé, téléphone et ordinateur : profils, historique, Ma liste et chaînes favorites restent les mêmes partout. Tout est verrouillé avec une clé que seuls vos appareils possèdent.</string>
+    <string name="devices_about">Reprenez où vous en étiez sur chaque télé, téléphone et ordinateur : profils, historique, Ma liste et chaînes favorites restent les mêmes partout. Tout est verrouillé et ne s\'ouvre qu\'avec vos identifiants.</string>
     <string name="devices_turn_on">Synchroniser avec d\'autres appareils</string>
     <string name="devices_checking">Recherche de vos autres appareils…</string>
     <string name="devices_first">Utiliser vos profils et votre historique sur vos autres appareils aussi ?</string>
@@ -729,15 +729,13 @@
     <string name="devices_later">Vous pourrez changer cela dans Paramètres, sous Vos appareils.</string>
     <string name="devices_used">Cet abonnement est déjà utilisé sur un autre appareil. Continuer avec ces profils ?</string>
     <string name="devices_separate">Commencer séparément</string>
-    <string name="devices_wait_title">Autorisez cet appareil</string>
-    <string name="devices_wait_text">Ouvrez boschtv sur un appareil que vous utilisez déjà. Il y est demandé si celui-ci peut se joindre ; sinon, allez dans Paramètres, Vos appareils. Autorisez-le si le même code s\'y affiche.</string>
     <string name="devices_use_code">Utiliser le code de récupération</string>
     <string name="devices_code">Code de récupération</string>
     <string name="devices_code_wrong">Ce code ne fonctionne pas. Vérifiez-le et réessayez.</string>
     <string name="devices_loading">Récupération de vos profils…</string>
-    <string name="devices_refused">Votre autre appareil n\'a pas autorisé celui-ci.</string>
-    <string name="devices_expired">Cela a pris trop de temps. Réessayez.</string>
     <string name="devices_offline">Vos autres appareils sont injoignables pour le moment. Réessayez plus tard.</string>
+    <string name="devices_old_app">Vos autres appareils ont besoin d\'une version plus récente. Mettez boschtv à jour sur l\'un d\'eux, ouvrez-le une fois et réessayez ici.</string>
+    <string name="devices_many">Il y a déjà 20 appareils. Retirez-en un ancien depuis un autre appareil, dans Paramètres, sous Vos appareils.</string>
     <string name="devices_try_again">Réessayer</string>
     <string name="devices_synced">Dernière synchronisation : %1$s</string>
     <string name="devices_waiting">Synchronisation impossible pour le moment. Nouvel essai automatique.</string>
@@ -745,10 +743,6 @@
     <string name="devices_this">Cet appareil</string>
     <string name="devices_last_used">Dernière utilisation : %1$s</string>
     <string name="devices_remove">Retirer</string>
-    <string name="devices_asks">%1$s souhaite utiliser vos profils</string>
-    <string name="devices_asks_code">Autorisez-le seulement si son écran affiche %1$s</string>
-    <string name="devices_allow">Autoriser</string>
-    <string name="devices_refuse">Refuser</string>
     <string name="devices_add_hint">Pour ajouter un appareil, connectez-vous-y avec le même abonnement. Il apparaîtra ici.</string>
     <string name="devices_new_code">Créer un code de récupération</string>
     <string name="devices_new_code_hint">Pour les fois où vous n\'avez pas d\'autre appareil sous la main. Un nouveau code remplace le précédent.</string>
@@ -762,5 +756,4 @@
     <string name="devices_same">La même personne que « %1$s »</string>
     <string name="devices_someone_else">Quelqu\'un d\'autre</string>
     <string name="devices_who_later">Rien n\'est partagé avant votre choix. Vous pouvez aussi le faire plus tard dans Paramètres, sous Vos appareils.</string>
-    <string name="devices_asks_same">N\'autorisez que si l\'autre écran affiche ce code :</string>
 </resources>

@@ -77,7 +77,7 @@ async function openDevices(page: Page): Promise<void> {
   await press(page, 'ArrowRight')
 }
 
-test('two TVs: the first shares, the second is allowed in, a removed one keeps going', async ({ browser }) => {
+test('two TVs: the first shares, the second comes in by logging in, a removed one keeps going', async ({ browser }) => {
   test.setTimeout(240_000)
   const a = await tvAtQuestion(browser)
   await expect(a.getByText('Use your profiles and history on your other devices too?')).toBeVisible()
@@ -91,31 +91,25 @@ test('two TVs: the first shares, the second is allowed in, a removed one keeps g
   await expect.poll(() => focused(b)).toBe('Yes')
   await b.screenshot({ path: SHOTS + 'tv-used.png' })
   await press(b, 'Enter')
-  await expect(b.getByText('Allow this device')).toBeVisible()
-  await b.screenshot({ path: SHOTS + 'tv-waiting.png' })
+  await loggedIn(b)
 
   await openDevices(a)
-  await expect(a.getByText(/wants to use your profiles/)).toBeVisible({ timeout: 10_000 })
-  const code = (await a.getByText(/Only allow it when its screen shows/).innerText()).replace(/.*shows /, '')
-  await expect(b.getByText(code, { exact: true })).toBeVisible()
-  await a.screenshot({ path: SHOTS + 'tv-asks.png' })
-  await choose(a, 'ArrowUp', 'Allow')
-  // Its button is gone; the remote stays on the page.
-  await expect.poll(() => focused(a)).toBe('Make a recovery code')
-  await loggedIn(b)
   await expect(a.getByText(/Last used/)).toBeVisible({ timeout: 15_000 })
   await a.screenshot({ path: SHOTS + 'tv-devices.png' })
 
-  // The recovery code brings a third one in without anybody at the others.
+  // The recovery code brings a third one in when the login does not: here nobody has the new app yet.
   await choose(a, 'ArrowDown', 'Make a recovery code')
   await expect(a.getByText(/Write this code down/)).toBeVisible()
   const recovery = await a.locator('[class*="codeLong"]').innerText()
   await a.screenshot({ path: SHOTS + 'tv-code.png' })
   const c = await tvAtQuestion(browser)
+  await c.route('https://sync.test/v1/enter', (route) => route.fulfill({ status: 409, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"error":"not_open"}' }))
   await expect.poll(() => focused(c)).toBe('Yes')
   await press(c, 'Enter')
-  await expect.poll(() => focused(c), { timeout: 10_000 }).toBe('Use the recovery code')
-  await press(c, 'Enter')
+  await expect(c.getByText(/need a newer version first/)).toBeVisible({ timeout: 10_000 })
+  await expect.poll(() => focused(c)).toBe('Try again')
+  await c.screenshot({ path: SHOTS + 'tv-old-app.png' })
+  await choose(c, 'ArrowRight', 'Use the recovery code')
   await expect(c.locator('input')).toHaveCount(1)
   await c.waitForTimeout(300)
   await press(c, 'Enter')
@@ -128,10 +122,9 @@ test('two TVs: the first shares, the second is allowed in, a removed one keeps g
   await choose(c, 'ArrowDown', 'Continue')
   await loggedIn(c)
 
-  // Taken out on A (where the question C took back is gone): B says so, and still has everything.
+  // Taken out on A: B says so, and still has everything.
   await openDevices(a)
   await expect(a.getByText(/Last used/)).toHaveCount(2)
-  await expect(a.getByText(/wants to use your profiles/)).toHaveCount(0)
   await choose(a, 'ArrowUp', 'Remove')
   expect(await focused(a)).toMatch(/Sure/)
   await press(a, 'Enter')
@@ -190,17 +183,6 @@ test('two TVs that were logged in already: the app asks by itself, and who is wh
   await expect(windowOf(b).getByText(/already used on another device/)).toBeVisible({ timeout: 90_000 })
   await expect.poll(() => focused(b)).toBe('Yes')
   await press(b, 'Enter')
-  await expect(windowOf(b).getByText('Allow this device')).toBeVisible()
-
-  // A asks by itself. OK pressed at that very moment lets nobody in.
-  await expect(windowOf(a).getByText(/wants to use your profiles/)).toBeVisible({ timeout: 25_000 })
-  await expect.poll(() => focused(a)).toBe('Not now')
-  await a.screenshot({ path: SHOTS + 'tv-window-asks.png' })
-  const code = await windowOf(a).locator('[class*="code"]').innerText()
-  await expect(windowOf(b).getByText(code, { exact: true })).toBeVisible()
-  await choose(a, 'ArrowLeft', 'Allow')
-  await expect(windowOf(a)).toHaveCount(0)
-
   await expect(windowOf(b).getByText(/^Who is .* on this device/)).toBeVisible({ timeout: 15_000 })
   await expect.poll(() => focused(b)).toMatch(/^The same person as/)
   await b.screenshot({ path: SHOTS + 'tv-window-who.png' })
@@ -247,7 +229,7 @@ test('a server out of reach is in nobody\u2019s way when logging in', async ({ b
   await page.context().close()
 })
 
-test('a phone comes in, and allows a TV', async ({ browser }) => {
+test('a phone comes in, and a TV after it', async ({ browser }) => {
   test.skip(!PHONE, 'the phone app is not built (npm run build -- phone)')
   test.setTimeout(240_000)
   const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 14']
@@ -272,25 +254,13 @@ test('a phone comes in, and allows a TV', async ({ browser }) => {
   const tv = await tvAtQuestion(browser)
   await expect.poll(() => focused(tv)).toBe('Yes')
   await press(tv, 'Enter')
-  await expect(tv.getByText('Allow this device')).toBeVisible()
-
-  // It asks by itself, over Home. Put away: Settings still has it.
-  const sheet = phone.getByTestId('devices-window')
-  await expect(sheet).toBeVisible({ timeout: 25_000 })
-  await phone.waitForTimeout(500)
-  await phone.screenshot({ path: SHOTS + 'phone-window-asks.png' })
-  await sheet.getByRole('button', { name: 'Not now' }).tap()
-  await expect(sheet).toHaveCount(0)
+  await loggedIn(tv)
+  await expect(phone.getByTestId('devices-window')).toHaveCount(0)
   await phone.getByRole('button', { name: /settings/i }).first().tap()
   const settings = phone.locator('[data-page="settings"]')
   await expect(settings.first()).toBeVisible()
   await phone.screenshot({ path: SHOTS + 'phone-settings.png' })
   await settings.getByRole('button', { name: /Your devices/ }).tap()
-  await expect(phone.getByText(/wants to use your profiles/)).toBeVisible({ timeout: 10_000 })
-  await phone.waitForTimeout(500)
-  await phone.screenshot({ path: SHOTS + 'phone-asks.png' })
-  await phone.getByRole('button', { name: 'Allow', exact: true }).tap()
-  await loggedIn(tv)
   await expect(phone.getByText(/Last used/)).toBeVisible({ timeout: 15_000 })
   await phone.getByRole('button', { name: /Make a recovery code/ }).tap()
   await expect(phone.getByText(/Write this code down/)).toBeVisible()

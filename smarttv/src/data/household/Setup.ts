@@ -1,6 +1,6 @@
 import { MutableStateFlow, type StateFlow } from '../../kit/flow'
 import type { Scope } from '../../kit/scope'
-import type { Household, Joining, Login } from './Household'
+import type { Household, Login } from './Household'
 import type { Someone } from './Reconciler'
 
 /** What the question about sharing profiles with other devices shows (the login screen, and Settings). */
@@ -12,12 +12,11 @@ export type SetupView =
   /** Another device was first: go on with its profiles? */
   | { at: 'used' }
   | { at: 'busy' }
-  /** To be allowed on another device, which shows the same [code]. */
-  | { at: 'waiting'; code: string }
   /** Typing the recovery code. */
-  | { at: 'recovery'; problem: null | 'wrong' | 'offline' }
+  | { at: 'recovery'; problem: null | 'wrong' | 'many' | 'offline' }
   | { at: 'loading' }
-  | { at: 'failed'; why: 'refused' | 'expired' | 'offline' }
+  /** [why] "old": no other device has an app yet that lets this one in. "many": there are too many devices already. */
+  | { at: 'failed'; why: 'old' | 'many' | 'offline' }
   /** In. Is this profile of this device somebody the household has already? */
   | { at: 'who'; who: Someone }
   /** Nothing more to ask; [Household.on] says what became of it. */
@@ -33,8 +32,6 @@ const PATIENCE = 8_000
 export class HouseholdSetup {
   private readonly shown = new MutableStateFlow<SetupView>({ at: 'checking' })
   readonly view: StateFlow<SetupView> = this.shown
-  private joining: Joining | null = null
-  private unsubscribe: (() => void) | null = null
   /** Somebody was asked something; not when that could not be done now. */
   wasAsked = false
   /** Counts the steps: an answer to an earlier one is not shown any more. */
@@ -90,24 +87,14 @@ export class HouseholdSetup {
   }
 
   private join(): void {
-    const step = this.to({ at: 'busy' })
-    const joining = this.household.join(this.login)
-    this.joining = joining
-    const show = () => {
+    const step = this.to({ at: 'loading' })
+    this.scope.launch(async () => {
+      const r = await this.household.join(this.login)
       if (step !== this.step) return
-      const it = joining.state.value
-      if (it.step === 'asking') return
-      if (it.step === 'waiting') this.shown.value = { at: 'waiting', code: it.code }
-      else if (it.step === 'loading') this.shown.value = { at: 'loading' }
-      else if (it.step === 'done') this.finish()
+      if (r === 'done') this.finish()
       // Gone since the question was asked: then this is the first one.
-      else if (it.step === 'unknown') this.to({ at: 'first' })
-      else this.to({ at: 'failed', why: it.step })
-    }
-    const stop = joining.state.subscribe(show)
-    // It may have ended while subscribing.
-    if (step === this.step) this.unsubscribe = stop
-    else stop()
+      else this.to(r === 'unknown' ? { at: 'first' } : { at: 'failed', why: r })
+    })
   }
 
   /** From the start again, after it failed. */
@@ -115,7 +102,7 @@ export class HouseholdSetup {
     this.begin()
   }
 
-  /** No other device at hand. */
+  /** Not let in by the login. */
   useCode(): void {
     this.to({ at: 'recovery', problem: null })
   }
@@ -126,7 +113,7 @@ export class HouseholdSetup {
       const r = await this.household.recover(code)
       if (step !== this.step) return
       if (r === 'done') this.finish()
-      else this.to({ at: 'recovery', problem: r === 'unknown' ? 'wrong' : 'offline' })
+      else this.to({ at: 'recovery', problem: r === 'unknown' ? 'wrong' : r })
     })
   }
 
@@ -159,23 +146,12 @@ export class HouseholdSetup {
   /** The screen was left. */
   close(): void {
     this.step++
-    this.drop()
   }
 
   private to(view: SetupView): number {
-    this.drop()
     this.step++
     if (view.at === 'first' || view.at === 'used' || view.at === 'who') this.wasAsked = true
     this.shown.value = view
     return this.step
-  }
-
-  private drop(): void {
-    this.unsubscribe?.()
-    this.unsubscribe = null
-    // Once it is in, leaving the screen must not undo that; before, nobody waits for it any more.
-    const at = this.joining?.state.value.step
-    if (at === 'asking' || at === 'waiting') this.joining!.cancel()
-    this.joining = null
   }
 }

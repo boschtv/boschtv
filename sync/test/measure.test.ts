@@ -38,7 +38,7 @@ it.skipIf(!process.env.MEASURE)('a year of a household', async () => {
   const one = page.items[70]!
   await push({} as Env, me, { items: [{ id: one.id, base: one.rev, data: one.data }] })
   const soap = series(d, 2000, 'Soap', 1)
-  const t = performance.now(); c.loginCode('a', 'b', 'c'); const login = performance.now() - t
+  const t = performance.now(); c.login('a', 'b', 'c'); const login = performance.now() - t
   console.log({
     titles: items.length, episodesAndFilms: episodes, kilobytesPerHousehold: Math.round(perHousehold / 1000),
     rowsWrittenPerSave: written, rowsReadPerSave: read, soapOf2000EpisodesInKilobytes: Math.round(encode(keys.lock, 'x', soap).length / 1000),

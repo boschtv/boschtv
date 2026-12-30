@@ -37,7 +37,6 @@ export function SetupSteps(p: { setup: HouseholdSetup; heading: string; window?:
     <div className={css.steps}>
       <span className={p.heading + ' lines ' + css.text}>{page.title}</span>
       {page.text ? <span className={'text-bodyMedium lines ' + css.soft}>{page.text}</span> : null}
-      {page.code ? <span className={'text-displayMedium ' + css.code}>{page.code}</span> : null}
       {page.ask ? (
         <>
           <Field value={typed} onChange={setTyped} hint={page.title} width={480} last onDone={send} focus={{ requester: first, down: go }} />

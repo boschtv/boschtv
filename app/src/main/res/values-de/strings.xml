@@ -716,7 +716,7 @@
     <string name="country_AFRICA">Afrika</string>
     <string name="country_INTERNATIONAL">International</string>
     <string name="devices_title">Deine Geräte</string>
-    <string name="devices_about">Schau auf jedem Fernseher, Handy und Computer dort weiter, wo du warst: Profile, Verlauf, Meine Liste und Lieblingssender bleiben überall gleich. Alles ist mit einem Schlüssel gesperrt, den nur deine eigenen Geräte haben.</string>
+    <string name="devices_about">Schau auf jedem Fernseher, Handy und Computer dort weiter, wo du warst: Profile, Verlauf, Meine Liste und Lieblingssender bleiben überall gleich. Alles ist gesperrt und lässt sich nur mit deinen Zugangsdaten öffnen.</string>
     <string name="devices_turn_on">Mit anderen Geräten synchronisieren</string>
     <string name="devices_checking">Deine anderen Geräte werden gesucht…</string>
     <string name="devices_first">Deine Profile und deinen Verlauf auch auf deinen anderen Geräten nutzen?</string>
@@ -729,15 +729,13 @@
     <string name="devices_later">Du kannst das später in den Einstellungen unter Deine Geräte ändern.</string>
     <string name="devices_used">Dieses Abo wird schon auf einem anderen Gerät genutzt. Mit diesen Profilen weitermachen?</string>
     <string name="devices_separate">Getrennt anfangen</string>
-    <string name="devices_wait_title">Erlaube dieses Gerät</string>
-    <string name="devices_wait_text">Öffne boschtv auf einem Gerät, das du schon nutzt. Dort wird gefragt, ob dieses Gerät dazukommen darf; sonst schau in Einstellungen, Deine Geräte. Erlaube es, wenn dort derselbe Code steht.</string>
     <string name="devices_use_code">Wiederherstellungscode nutzen</string>
     <string name="devices_code">Wiederherstellungscode</string>
     <string name="devices_code_wrong">Dieser Code funktioniert nicht. Prüf ihn und versuch es noch einmal.</string>
     <string name="devices_loading">Deine Profile werden geholt…</string>
-    <string name="devices_refused">Dein anderes Gerät hat dieses nicht erlaubt.</string>
-    <string name="devices_expired">Es hat zu lange gedauert. Versuch es noch einmal.</string>
     <string name="devices_offline">Deine anderen Geräte sind gerade nicht erreichbar. Versuch es später noch einmal.</string>
+    <string name="devices_old_app">Deine anderen Geräte brauchen zuerst eine neuere Version. Aktualisiere boschtv auf einem davon, öffne es einmal und versuch es hier noch einmal.</string>
+    <string name="devices_many">Es gibt schon 20 Geräte. Entferne ein altes auf einem anderen Gerät in den Einstellungen unter Deine Geräte.</string>
     <string name="devices_try_again">Noch einmal versuchen</string>
     <string name="devices_synced">Zuletzt synchronisiert: %1$s</string>
     <string name="devices_waiting">Synchronisieren geht gerade nicht. Es wird automatisch erneut versucht.</string>
@@ -745,10 +743,6 @@
     <string name="devices_this">Dieses Gerät</string>
     <string name="devices_last_used">Zuletzt genutzt %1$s</string>
     <string name="devices_remove">Entfernen</string>
-    <string name="devices_asks">%1$s möchte deine Profile nutzen</string>
-    <string name="devices_asks_code">Erlaube es nur, wenn dort %1$s steht</string>
-    <string name="devices_allow">Erlauben</string>
-    <string name="devices_refuse">Nicht erlauben</string>
     <string name="devices_add_hint">Melde dich auf einem anderen Gerät mit demselben Abo an, um es hinzuzufügen. Es erscheint dann hier.</string>
     <string name="devices_new_code">Wiederherstellungscode erstellen</string>
     <string name="devices_new_code_hint">Für den Fall, dass kein anderes Gerät zur Hand ist. Ein neuer Code ersetzt den vorigen.</string>
@@ -762,5 +756,4 @@
     <string name="devices_same">Dieselbe Person wie „%1$s“</string>
     <string name="devices_someone_else">Jemand anderes</string>
     <string name="devices_who_later">Bis du wählst, wird nichts geteilt. Das geht auch später in den Einstellungen unter Deine Geräte.</string>
-    <string name="devices_asks_same">Erlaube es nur, wenn der andere Bildschirm diesen Code zeigt:</string>
 </resources>

@@ -61,7 +61,7 @@ async function tv(name: string, catalog: KnownTitle[] = [], logins: Login[] = [P
   const h = await Household.open(new HouseholdApi(new Http({ transport: 'fetch' }), 'https://sync.test', APP), scope, {
     user, titles: { get: (k) => titles.get(k), all: () => Array.from(titles.values()) },
     deviceName: () => name, logins: () => logins, isUntouched: (p) => p.name === 'Me' || p.name === ProfileDefault,
-    onChanged: () => lib.changed(), onSeries: (s) => lib.watchedElsewhere(s), askEvery: 40,
+    onChanged: () => lib.changed(), onSeries: (s) => lib.watchedElsewhere(s),
   })
   households.push(h)
   const film = (key: string) => ({ key, durationSecs: 6000 }) as never
@@ -96,14 +96,8 @@ async function until<T>(get: () => T | null | undefined | false, what = 'it'): P
 let logins = 0
 const provider = (): Login => ({ ...PROVIDER, username: 'u' + logins++ })
 
-async function letIn(old: Tv, fresh: Tv, login: Login | null): Promise<void> {
-  const j = fresh.h.join(login)
-  const waiting = await until(() => (j.state.value.step === 'waiting' ? j.state.value : null), 'waiting')
-  const [a] = await old.h.lookForAsking(login ? undefined : waiting.code.replace('-', ''))
-  expect(a!.code).toBe(waiting.code)
-  expect(a!.name).toBe(fresh.name)
-  await old.h.approve(a!)
-  await until(() => j.state.value.step === 'done', 'coming in')
+async function letIn(fresh: Tv, login: Login): Promise<void> {
+  expect(await fresh.h.join(login)).toBe('done')
 }
 
 /** Two TVs of one household. */
@@ -113,7 +107,7 @@ async function pair(catalogA: KnownTitle[] = [], catalogB = catalogA) {
   await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
   expect(await a.h.create(login)).toBe('done')
   const b = await tv('Bedroom', catalogB, [login])
-  await letIn(a, b, login)
+  await letIn(b, login)
   return { a, b, login }
 }
 
@@ -153,7 +147,7 @@ describe.skipIf(!there)('the household', () => {
 
     const b = await tv('Bedroom', [], [login])
     expect(await b.h.create(login)).toBe('used')
-    await letIn(a, b, login)
+    await letIn(b, login)
     expect(b.names()).toEqual(['Floris', 'Kid'])
     expect(b.user.profileTable.values().find((p) => p.name === 'Kid')!.kids).toBe(true)
     expect(await b.minutes('m:t1')).toBe(20)
@@ -185,7 +179,7 @@ describe.skipIf(!there)('the household', () => {
     await b.lib.toggleList('m:t7')
     await b.lib.toggleList('m:t7')
     b.user.removedTable.set({ profileId: b.user.profileTable.values()[0]!.id, kind: 'history', what: '', at: 1 } as never)
-    await letIn(a, b, login)
+    await letIn(b, login)
     return { a, b }
   }
 
@@ -233,7 +227,7 @@ describe.skipIf(!there)('the household', () => {
     const old = await tv('B', [], [login])
     await old.profiles.save({ ...old.profiles.all.value[0]!, name: 'Kid' })
     await old.profiles.save(ProfileEntity({ name: 'Guest', avatar: 'x', color: 3 }))
-    await letIn(a, old, login)
+    await letIn(old, login)
     // The same name is the first answer.
     expect(old.h.unsure.value!.others.map((it) => it.name)).toEqual(['Kid', 'Floris'])
     await old.h.answer(old.h.unsure.value!, old.h.unsure.value!.others[0]!.profile)
@@ -268,14 +262,14 @@ describe.skipIf(!there)('the household', () => {
     await b.h.stop()
     await b.profiles.delete(b.user.profileTable.values().find((p) => p.name === 'Kid')!.id)
     expect(b.names()).toEqual(['Floris'])
-    await letIn(a, b, login)
+    await letIn(b, login)
     expect(b.h.unsure.value).toBe(null)
     await a.h.sync()
     expect(a.names()).toEqual(['Floris', 'Kid'])
     expect(b.names()).toEqual(a.names())
   })
 
-  it('opens a window by itself: once to share, for who is who, and for a device that asks', async () => {
+  it('opens a window by itself: once to share, and for who is who', async () => {
     const login = provider()
     const saved = { a: false, b: false }
     const a = await tv('A', [], [login])
@@ -283,7 +277,7 @@ describe.skipIf(!there)('the household', () => {
     const b = await tv('B', [], [login])
     await b.watch('m:t5', 30)
     const of = (x: Tv, name: 'a' | 'b') => new DevicesWindows(x.h, x.scope, () => login, async () => saved[name], async () => { saved[name] = true })
-    const step = (w: DevicesWindows) => (w.window.value?.kind === 'setup' ? w.window.value.setup : null)
+    const step = (w: DevicesWindows) => w.window.value?.setup ?? null
     const wa = of(a, 'a')
     wa.start()
     const first = await until(() => step(wa), 'the question')
@@ -296,16 +290,6 @@ describe.skipIf(!there)('the household', () => {
     const used = await until(() => step(wb), 'the other question')
     expect(used.view.value.at).toBe('used')
     used.yes()
-    await until(() => used.view.value.at === 'waiting')
-    a.h.watchAsking(a.scope, false)
-    const asks = await until(() => (wa.window.value?.kind === 'join' ? wa.window.value : null), 'the window on the first')
-    expect(asks.who.name).toBe('B')
-    // Without an answer, or a connection, nobody comes in.
-    line = (c) => (c === 'approve' ? 'down' : 'up')
-    wa.answer(asks.who, true)
-    await until(() => wa.window.value?.kind === 'join' && wa.window.value.failed, 'saying that it failed')
-    line = () => 'up'
-    wa.answer(asks.who, true)
     await until(() => used.view.value.at === 'who', 'who is who')
     expect(wa.window.value).toBe(null)
     expect(step(wb)).toBe(used)
@@ -512,7 +496,7 @@ describe.skipIf(!there)('the household', () => {
     await a.h.create(login)
     expect(calls.filter((c) => c === 'push').length).toBe(11)
     const b = await tv('B', [], [login])
-    await letIn(a, b, login)
+    await letIn(b, login)
     expect(b.user.progressTable.size).toBe(1000)
     calls.length = 0
     await a.watch('m:t3', 9)
@@ -533,14 +517,54 @@ describe.skipIf(!there)('the household', () => {
     expect((await c.h.details()).devices.map((d) => d.name)).toContain('Kitchen')
   })
 
-  it('comes in with a code when it has another subscription, and links that', async () => {
+  it('comes in with the recovery code when it has another subscription, and links that', async () => {
     const { a } = await pair()
     const other = provider()
     const c = await tv('Phone', [], [other])
-    await letIn(a, c, null)
+    expect(await c.h.join(other)).toBe('unknown')
+    expect(await c.h.recover(await a.h.newRecoveryCode())).toBe('done')
     expect(await c.h.link(other)).toBe('done')
-    const d = await tv('Tablet', [], [other])
-    expect(await d.h.isUsed(other)).toBe(true)
+    await letIn(await tv('Tablet', [], [other]), other)
+    expect((await a.h.details()).devices).toHaveLength(4)
+  })
+
+  it('comes in by itself after an older app only once that one is updated', async () => {
+    const login = provider()
+    const a = await tv('A', [], [login])
+    const inside = a.h as unknown as { api: HouseholdApi; me: { linked: Array<{ open?: boolean }> } }
+    // As 2.43 did it: without the key others come in with.
+    const create = inside.api.create
+    vi.spyOn(inside.api, 'create').mockImplementationOnce(({ wrapped: _, ...b }) => create(b))
+    expect(await a.h.create(login)).toBe('done')
+    delete inside.me.linked[0]!.open
+    const b = await tv('B', [], [login])
+    const setup = new HouseholdSetup(b.h, login, b.scope, false)
+    setup.begin()
+    await until(() => setup.view.value.at === 'used')
+    setup.yes()
+    expect(await until(() => (setup.view.value.at === 'failed' ? setup.view.value.why : null))).toBe('old')
+    expect(b.h.on).toBe(false)
+    // Updated: one more call, once.
+    calls.length = 0
+    await a.h.sync()
+    await a.h.sync()
+    expect(calls.filter((c) => c === 'link')).toHaveLength(1)
+    setup.again()
+    await until(() => setup.view.value.at === 'used')
+    setup.yes()
+    await until(() => setup.view.value.at === 'done')
+    expect(b.h.on).toBe(true)
+  })
+
+  it('says so when there are too many devices', async () => {
+    const { a, login } = await pair()
+    const api = (a.h as unknown as { api: HouseholdApi }).api
+    const code = await a.h.codeOf(login)
+    for (let i = 2; i < 20; i++) await api.enter({ login: code, secret: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url') })
+    const c = await tv('One too many', [], [login])
+    expect(await c.h.join(login)).toBe('many')
+    expect(await c.h.recover(await a.h.newRecoveryCode())).toBe('many')
+    expect(c.h.on).toBe(false)
   })
 
   it('goes on by itself when it was taken out, and keeps everything', async () => {
@@ -630,7 +654,7 @@ describe.skipIf(!there)('the household', () => {
     await a.watch('m:t27205', 45)
     await a.h.sync()
     const c = await tv('New', [], [login])
-    await letIn(a, c, login)
+    await letIn(c, login)
     c.titles.set('m:n:inception:2010', title('m:n:inception:2010', 'Inception'))
     c.h.catalogChanged()
     await c.h.sync()
@@ -652,17 +676,16 @@ describe.skipIf(!there)('the household', () => {
     const second = new HouseholdSetup(b.h, login, b.scope, false)
     second.begin()
     await until(() => at(second) === 'used')
-    second.yes()
-    const v = await until(() => (second.view.value.at === 'waiting' ? second.view.value : null))
-    const [who] = await a.h.lookForAsking()
-    expect(who!.code).toBe(v.code)
-    // The other TV is not at hand after all.
+    // Another way in.
     second.useCode()
     second.enter('WRONG')
     await until(() => second.view.value.at === 'recovery' && second.view.value.problem === 'wrong')
-    second.enter(await a.h.newRecoveryCode())
+    second.again()
+    await until(() => at(second) === 'used')
+    second.yes()
     await until(() => at(second) === 'done')
     expect(b.h.on).toBe(true)
+    expect((await a.h.details()).devices.map((d) => d.name)).toEqual(['A', 'B'])
 
     // Already in: nothing to ask.
     const third = new HouseholdSetup(b.h, login, b.scope, false)
@@ -693,47 +716,7 @@ describe.skipIf(!there)('the household', () => {
     await a.h.sync()
     expect(await a.h.isUsed({ ...login, password: 'two' })).toBe(true)
     expect(await a.h.isUsed(login)).toBe(false)
-  })
-
-  it('does not ask again about a TV that was answered while a look was still on its way', async () => {
-    const { a, login } = await pair()
-    const api = (a.h as unknown as { api: HouseholdApi }).api
-    for (const answer of ['approve', 'refuse'] as const) {
-      const c = await tv('C ' + answer, [], [login])
-      const j = c.h.join(login)
-      await until(() => j.state.value.step === 'waiting')
-      const [asks] = await a.h.lookForAsking()
-      const joins = await api.joins((a.h as unknown as { me: never }).me)
-      let arrive = () => {}
-      const late = vi.spyOn(api, 'joins').mockImplementationOnce(() => new Promise((r) => { arrive = () => r(joins) }))
-      const look = a.h.lookForAsking()
-      await a.h[answer](asks!)
-      arrive()
-      await look
-      late.mockRestore()
-      expect(a.h.asking.value).toEqual([])
-    }
-  })
-
-  it('says no to a TV that is refused, and stops asking when the viewer goes back', async () => {
-    const { a, login } = await pair()
-    const c = await tv('Stranger', [], [login])
-    const j = c.h.join(login)
-    await until(() => j.state.value.step === 'waiting')
-    await a.h.refuse((await a.h.lookForAsking())[0]!)
-    await until(() => j.state.value.step === 'refused')
-    expect(c.h.on).toBe(false)
-    const again = c.h.join(login)
-    await until(() => again.state.value.step === 'waiting')
-    expect(await a.h.lookForAsking()).toHaveLength(1)
-    again.cancel()
-    calls.length = 0
-    await vi.waitFor(async () => expect(await a.h.lookForAsking()).toEqual([]), 5000)
-    // Gone back before the server had even answered: taken back all the same.
-    c.h.join(login).cancel()
-    await new Promise((r) => setTimeout(r, 400))
-    expect(calls.filter((it) => it === 'joinState')).toEqual([])
-    expect(await a.h.lookForAsking()).toEqual([])
+    await letIn(await tv('C', [], [{ ...login, password: 'two' }]), { ...login, password: 'two' })
   })
 
   describe('with one stream', () => {

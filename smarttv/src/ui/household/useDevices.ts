@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Asking, Details, HouseholdState, OwnDevice } from '../../data/household/Household'
+import type { Details, HouseholdState, OwnDevice } from '../../data/household/Household'
 import { useFlow, useLaunched, useLatest, useScope } from '../../kit/hooks'
 import { useContainer } from '../Components'
 import { t } from '../Texts'
@@ -9,24 +9,23 @@ export interface DevicesModel {
   state: HouseholdState
   /** Null: not read yet, or no connection. */
   details: Details | null
-  asking: Asking[]
   /** The code just made: shown once. */
   code: string | null
   /** What went wrong with the last button. */
   note: string | null
-  allow(a: Asking): void
-  refuse(a: Asking): void
   remove(d: OwnDevice): void
   makeCode(): void
   stop(): void
   erase(): void
 }
 
+const LOOK_EVERY = 15_000
+const LOOKS = 20
+
 export function useDevices(): DevicesModel {
   const { household } = useContainer()
   const scope = useScope()
   const state = useFlow(household.state)
-  const asking = useFlow(household.asking)
   const [details, setDetails] = useState<Details | null>(null)
   const [code, setCode] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -40,8 +39,11 @@ export function useDevices(): DevicesModel {
     setDetails(null)
     setCode(null)
     if (!on) return
-    household.watchAsking(s)
-    await latest.current()
+    // A device that logs in meanwhile shows up by itself; not looked for all day.
+    for (let i = 0; i < LOOKS; i++) {
+      await s.guard(latest.current())
+      await s.delay(LOOK_EVERY)
+    }
   }, [on])
   const act = (fn: () => Promise<unknown>) => {
     setNote(null)
@@ -55,19 +57,7 @@ export function useDevices(): DevicesModel {
     })
   }
   return {
-    state, details, asking, code, note,
-    allow: (a) =>
-      act(async () => {
-        await household.approve(a)
-        // It fetches its key within a few seconds, and is on the list from then on.
-        scope.launch(async (s) => {
-          for (const wait of [1_000, 3_000, 5_000]) {
-            await s.delay(wait)
-            if (household.on) await latest.current()
-          }
-        })
-      }),
-    refuse: (a) => act(() => household.refuse(a)),
+    state, details, code, note,
     remove: (d) =>
       act(async () => {
         await household.remove(d.id)

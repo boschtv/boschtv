@@ -14,8 +14,6 @@ export class Refused extends Error {
 export interface Member { device: string; secret: string }
 
 export interface ServerItem { id: string; rev: number; data: string | null }
-export interface Waiting { join: string; code: string; name: string; publicKey: string; expires: number }
-export interface JoinState { state: 'waiting' | 'approved' | 'refused' | 'expired'; device?: string; publicKey?: string; wrapped?: string }
 export interface Overview {
   devices: Array<{ id: string; name: string | null; created: number; used: number; me: boolean }>
   logins: Array<{ login: string; label: string | null }>
@@ -57,10 +55,8 @@ export class HouseholdApi {
   // ---- Not in a household yet
 
   lookup = (login: string, scope?: Scope) => this.call<{ known: boolean }>('lookup', { login }, scope)
-  create = (b: { secret: string; name?: string; login?: string; label?: string }) => this.call<{ device: string }>('create', b)
-  join = (b: { publicKey: string; code: string; secret: string; name: string; login?: string }) => this.call<{ join: string; expires: number }>('join', b)
-  joinState = (b: { join: string; secret: string }) => this.call<JoinState>('joinState', b)
-  cancelJoin = (b: { join: string; secret: string }) => this.call<object>('cancelJoin', b)
+  create = (b: { secret: string; name?: string; login?: string; label?: string; wrapped?: string }) => this.call<{ device: string }>('create', b)
+  enter = (b: { login: string; secret: string }) => this.call<{ device: string; wrapped: string }>('enter', b)
   recover = (b: { recovery: string; secret: string }) => this.call<{ device: string; wrapped: string }>('recover', b)
 
   // ---- In one
@@ -68,14 +64,11 @@ export class HouseholdApi {
   pull = (m: Member, after: string) => this.call<{ items: ServerItem[]; next: string; more: boolean }>('pull', { ...who(m), after })
   push = (m: Member, items: Array<{ id: string; base: number; data: string }>) =>
     this.call<{ rev: number; saved: string[]; conflicts: ServerItem[] }>('push', { ...who(m), items })
-  joins = (m: Member, code?: string) => this.call<{ joins: Waiting[] }>('joins', { ...who(m), code })
-  approve = (m: Member, b: { join: string; publicKey: string; wrapped: string; name?: string }) => this.call<object>('approve', { ...who(m), ...b })
-  refuse = (m: Member, join: string) => this.call<object>('refuse', { ...who(m), join })
   setRecovery = (m: Member, b: { recovery: string; wrapped: string }) => this.call<object>('setRecovery', { ...who(m), ...b })
   household = (m: Member) => this.call<Overview>('household', who(m))
   rename = (m: Member, name: string) => this.call<object>('rename', { ...who(m), name })
   removeDevice = (m: Member, id: string) => this.call<object>('removeDevice', { ...who(m), id })
-  link = (m: Member, b: { login: string; label?: string }) => this.call<object>('link', { ...who(m), ...b })
+  link = (m: Member, b: { login: string; label?: string; wrapped?: string }) => this.call<object>('link', { ...who(m), ...b })
   unlink = (m: Member, login: string) => this.call<object>('unlink', { ...who(m), login })
   erase = (m: Member) => this.call<object>('erase', who(m))
   /** A way into the household's room, for once; null when there is no other device. */
