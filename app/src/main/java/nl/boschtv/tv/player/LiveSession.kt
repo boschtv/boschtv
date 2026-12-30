@@ -52,6 +52,8 @@ data class StreamStats(
 private const val STEADY_S = 10
 /** With no version left to try, the screen says the channel is down after this many attempts (and goes on trying). */
 private const val GIVE_UP = 6
+/** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
+private const val DOWN_WAIT_MS = 20_000L
 
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
@@ -127,6 +129,8 @@ class LiveSession(private val c: AppContainer) {
     private var attempt = 0
     private var tried = HashSet<Long>()
     private var ext = "ts"
+    /** The container a picture last came in on this line: the other one may be refused for every channel. */
+    private var works: String? = null
     private var shiftStart: Long? = null
     private var lag = 0L
     private var pausedAt = 0L
@@ -150,7 +154,7 @@ class LiveSession(private val c: AppContainer) {
             override fun onPlaybackStateChanged(s: Int) {
                 state.buffering = s == Player.STATE_BUFFERING
                 others?.playback(s)
-                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++ }
+                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = ext }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) retry()
             }
@@ -216,7 +220,7 @@ class LiveSession(private val c: AppContainer) {
     /** The channel to show when live TV opens: [channelId] if given, else the last one watched, else the first. */
     suspend fun start(channelId: Long? = null) {
         val snap = c.live.snapshot()
-        ext = c.prefs.liveExt()
+        ext = c.prefs.liveExt(); works = null
         val (lastId, lastGroup) = c.prefs.lastChannel()
         val wanted = channelId?.let { snap.of(it) }
         val last = c.prefs.lastFamily()?.let { snap.byFamily[it] } ?: lastId?.let { snap.of(it) }
@@ -256,6 +260,7 @@ class LiveSession(private val c: AppContainer) {
             state.broadcast = main
             if (!immediate) delay(280)
             attempt = 0
+            works?.let { ext = it }
             val versions = c.live.versions(ch)
             state.versions = c.live.offered(ch)
             state.version = version ?: versions.firstOrNull { it.copy.id !in tried } ?: versions.firstOrNull()
@@ -336,6 +341,7 @@ class LiveSession(private val c: AppContainer) {
         attempt++
         if (attempt == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
         if (attempt >= 3) {
+            works?.let { ext = it }   // the other container was no better
             state.version?.let { tried += it.copy.id }
             val next = state.versions.firstOrNull { it.copy.id !in tried }
             if (next != null) {
@@ -344,7 +350,7 @@ class LiveSession(private val c: AppContainer) {
                 state.hint = Texts.get(R.string.version_moved, next.label)
             } else if (attempt > GIVE_UP) state.problem = Texts.get(if (state.broadcast != null) R.string.camera_off else R.string.channel_down)
         }
-        val wait = if (waited && attempt == 1) 0L else minOf(8000L, 900L * attempt.coerceAtLeast(1))
+        val wait = if (waited && attempt == 1) 0L else if (attempt > GIVE_UP) DOWN_WAIT_MS else minOf(8000L, 900L * attempt.coerceAtLeast(1))
         retryJob?.cancel()
         retryJob = scope.launch {
             delay(wait)

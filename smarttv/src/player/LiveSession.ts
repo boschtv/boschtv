@@ -72,6 +72,8 @@ export class StreamStats {
 const STEADY_S = 10
 /** With no version left to try, the screen says the channel is down after this many attempts (and goes on trying). */
 const GIVE_UP = 6
+/** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
+const DOWN_WAIT_MS = 20_000
 
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
@@ -173,6 +175,8 @@ export class LiveSession {
   private attempt = 0
   private tried = new Set<number>()
   private ext = 'ts'
+  /** The container a picture last came in on this line: the other one may be refused for every channel. */
+  private works: string | null = null
   private shiftStart: number | null = null
   private lag = 0
   private pausedAt = 0
@@ -241,6 +245,7 @@ export class LiveSession {
           if (this.attempt <= GIVE_UP) state.problem.value = null
           state.started.value = true
           this.wasReady = true
+          if (state.replay.value === null && this.shiftStart === null) this.works = this.ext
           state.opened.value = state.opened.value + 1
         }
         if (s === 'buffering' && this.wasReady && !state.paused.value) this.stalled()
@@ -335,6 +340,7 @@ export class LiveSession {
     const state = this.state
     const snap = await c.live.snapshot()
     this.ext = await c.prefs.liveExt()
+    this.works = null
     const [lastId, lastGroup] = await c.prefs.lastChannel()
     const wanted = channelId !== null ? snap.of(channelId) : null
     const lastFamily = await c.prefs.lastFamily()
@@ -405,6 +411,7 @@ export class LiveSession {
       state.broadcast.value = main
       if (!immediate) await s.delay(280)
       this.attempt = 0
+      if (this.works !== null) this.ext = this.works
       const versions = await s.guard(c.live.versions(ch))
       state.versions.value = c.live.offered(ch)
       state.version.value = version ?? firstOrNull(versions, (it) => !this.tried.has(it.copy.id)) ?? firstOrNull(versions)
@@ -507,6 +514,7 @@ export class LiveSession {
     this.attempt++
     if (this.attempt === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
     if (this.attempt >= 3) {
+      if (this.works !== null) this.ext = this.works // the other container was no better
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
       const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
@@ -516,7 +524,7 @@ export class LiveSession {
         state.hint.value = t('version_moved', next.label)
       } else if (this.attempt > GIVE_UP) state.problem.value = t(state.broadcast.value !== null ? 'camera_off' : 'channel_down')
     }
-    const wait = waited && this.attempt === 1 ? 0 : Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
+    const wait = waited && this.attempt === 1 ? 0 : this.attempt > GIVE_UP ? DOWN_WAIT_MS : Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
     this.retryJob?.cancel()
     this.retryJob = this.launch(async (s) => {
       if (wait > 0) await s.delay(wait)

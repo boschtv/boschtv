@@ -149,8 +149,10 @@ describe('LiveSession', () => {
     }
     engine.fail(network)
     expect(session.state.problem.value).toBe(t('channel_down'))
-    // Still trying: a channel may come back.
-    await run(8000)
+    // Still trying: a channel may come back. Less often, not to be shut out by the provider.
+    await run(19_000)
+    expect(opened().length).toBe(10)
+    await run(1000)
     expect(opened().length).toBe(11)
   })
 
@@ -333,7 +335,7 @@ describe('LiveSession', () => {
     engine.state('ready')
     await run(seconds * 1000)
     engine.state('buffering')
-    await run(4000 + 8000)
+    await run(4000 + 20_000)
   }
 
   it('aPictureThatKeepsFreezingMovesOnToAnotherCopyThenSaysTheChannelIsDown', async () => {
@@ -350,6 +352,33 @@ describe('LiveSession', () => {
     expect(session.state.problem.value).toBe(t('channel_down'))
     await run(6000)
     expect(session.state.problem.value).toBeNull()
+  })
+
+  it('goesBackToTheContainerThatGaveAPictureAndAsksLessOnceTheChannelIsDown', async () => {
+    engine.state('ready')
+    await run(1000)
+    const from = opened().length
+    engine.state('buffering')
+    await run(4000)
+    // From here on every address is refused, as soon as it is asked for.
+    let answered = from
+    const refuse = async (seconds: number) => {
+      for (let s = 0; s < seconds; s++) {
+        if (opened().length > answered) {
+          answered = opened().length
+          engine.fail(network)
+        }
+        await run(1000)
+      }
+    }
+    await refuse(60)
+    expect(session.state.problem.value).toBe(t('channel_down'))
+    const asked = opened().slice(from).map(String)
+    expect(asked.filter((url) => url.endsWith('.m3u8')).length).toBeLessThanOrEqual(2) // once per copy
+    expect(asked[asked.length - 1]).toMatch(/\.ts$/)
+    const before = opened().length
+    await refuse(60)
+    expect(opened().length - before).toBeLessThanOrEqual(3)
   })
 
   it('aStreamThatNeverSendsAnythingMovesOnToo', async () => {
