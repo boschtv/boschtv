@@ -28,13 +28,15 @@ export class GuideItem {
     readonly category: string | null,
     /** Not from the guide but from the name of a pay-per-view channel ([EventChannels]). */
     readonly eventChannel: boolean = false,
+    /** The programme's picture in the guide. */
+    readonly image: string | null = null,
   ) {}
 
   /** `copy(subtitle = ...)` */
   copy(c: { subtitle?: string | null }): GuideItem {
     return new GuideItem(
       this.channelKey, this.channelName, this.country, this.start, this.stop, this.title,
-      c.subtitle !== undefined ? c.subtitle : this.subtitle, this.description, this.category, this.eventChannel,
+      c.subtitle !== undefined ? c.subtitle : this.subtitle, this.description, this.category, this.eventChannel, this.image,
     )
   }
 }
@@ -52,6 +54,8 @@ export class EventVersion {
     readonly guess: boolean = false,
     /** A show that switches between all the matches of the round. */
     readonly switching: boolean = false,
+    /** The picture the guide has of it on this channel. */
+    readonly image: string | null = null,
   ) {}
 }
 
@@ -330,7 +334,7 @@ function channelsOf(e: SportEvent, shown: Programme[], language: string, then: r
         start = Math.min(...on.map((p) => p.item.start))
         stop = Math.max(...on.map((p) => p.item.stop))
       }
-      return new EventVersion(it.item.channelKey, it.item.channelName, it.item.country, MatchFinder.languageOf(it.item.country, it.item.channelName), start, stop)
+      return new EventVersion(it.item.channelKey, it.item.channelName, it.item.country, MatchFinder.languageOf(it.item.country, it.item.channelName), start, stop, false, false, on.find((p) => p.item.image !== null)?.item.image ?? null)
     }),
     (it) => order(it.language, language, then),
   )

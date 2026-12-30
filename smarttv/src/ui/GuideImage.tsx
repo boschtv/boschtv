@@ -1,7 +1,7 @@
 /**
  * ui/GuideImage.kt: the guide's pictures at the size they are shown. The Dutch guide's pictures come from
  * Ziggo's image service as upright posters of 1920 x 2880; the same picture is there wide (3840 x 2160,
- * "_h8_"), and the service scales on request ("?w=640"). Other guides' pictures are used as they are.
+ * "_h8_", and for one in three only "_h10_"), and the service scales on request ("?w=640"). Other guides' pictures are used as they are.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { distinct, filterNotNull } from '../kit/collections'
@@ -12,11 +12,10 @@ export const GuideImages = {
   ziggo: /^(https?:\/\/[^/]*ziggogo\.tv\/image-service\/[^?]*_[a-z])_v\d+(_[a-z]{2}\.jpg)(\?.*)?$/,
   ziggoAny: /^(https?:\/\/[^/]*ziggogo\.tv\/image-service\/[^?]*)(\?.*)?$/,
 
-  /** The wide version of [url], [width] pixels across; null when there is none to ask for. */
-  wide(url: string | null | undefined, width: number): string | null {
-    if (url == null) return null
-    const m = GuideImages.ziggo.exec(url)
-    return m === null ? null : `${m[1]}_h8${m[2]}?w=${width}`
+  /** The wide versions to ask for of [url], best first, [width] pixels across; none when it has no such versions. */
+  wide(url: string | null | undefined, width: number): string[] {
+    const m = url == null ? null : GuideImages.ziggo.exec(url)
+    return m === null ? [] : ['h8', 'h10'].map((it) => `${m[1]}_${it}${m[2]}?w=${width}`)
   },
 
   /** [url] itself, [width] pixels across where the service can scale it. */
@@ -33,23 +32,25 @@ export const GuideImages = {
     GuideImages.missing.add(url)
   },
 
-  /** What to show for [url], best first: its wide version when [wide] (unless known not to be there), then the picture itself. */
+  /** What to show for [url], best first: its wide versions when [wide] (those not known to be missing), then the picture itself. */
   choices(url: string | null | undefined, wide: boolean, width: number): string[] {
-    const w = wide ? GuideImages.wide(url, width) : null
-    return distinct(filterNotNull([w !== null && !GuideImages.missing.has(w) ? w : null, GuideImages.sized(url, width)]))
+    const wides = wide ? GuideImages.wide(url, width).filter((it) => !GuideImages.missing.has(it)) : []
+    return distinct(wides.concat(filterNotNull([GuideImages.sized(url, width)])))
   },
 
   /** The picture a [GuideImage] with the same arguments shows, into memory before its tile is on screen. */
   warm(url: string | null | undefined, wide: boolean, width: number): void {
-    const c = GuideImages.choices(url, wide, width)
-    const first = c[0]
-    if (first === undefined) return
-    Warm.picture(first, () => {
-      if (c.length > 1) {
-        if (GuideImages.notThere()) GuideImages.noSuch(first)
-        Warm.picture(c[1])
-      }
-    })
+    const from = (left: string[]): void => {
+      const first = left[0]
+      if (first === undefined) return
+      Warm.picture(first, () => {
+        if (left.length > 1) {
+          if (GuideImages.notThere()) GuideImages.noSuch(first)
+          from(left.slice(1))
+        }
+      })
+    }
+    from(GuideImages.choices(url, wide, width))
   },
 
   /**
@@ -64,7 +65,7 @@ export const GuideImages = {
 
 /**
  * A guide picture: [wide] for a wide frame (a tile, the big picture), else the picture as it is (a poster).
- * When the wide version is not there, the picture itself, cropped.
+ * When no wide version is there, the picture itself, cropped.
  */
 export function GuideImage(p: {
   url: string | null | undefined

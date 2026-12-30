@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { GuideGenre } from '../core/GuideGenre'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel, Snapshot } from '../data/LiveChannels'
+import { DartsParser } from '../data/sport/DartsParser'
+import page from '../data/sport/fixtures/worlds.txt?raw'
 import { follow, Follows } from '../data/sport/Follows'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
@@ -77,6 +79,18 @@ describe('the same evening of darts', () => {
     const evening = new LiveSport.Match(e, [new LiveSport.Version(ch('0/c20'), 'nl', 0, 4 * H)])
     expect(names(events, [evening])).toEqual([])
     expect(allSports([new LiveRowData('now/sport', '', events)], [evening]).map((r) => r.items.map((it) => it.key))).toEqual([['m/pdc']])
+  })
+
+  it("has the guide's picture of a championship whose matches are known", () => {
+    const now = Date.parse('2026-12-11T20:00:00Z')
+    const e = DartsParser.worlds(2027, page, now)!.event(now)!
+    const on = (id: string, image: string | null) => new LiveSport.Version(ch(id), 'nl', e.start, e.end, false, false, e.end, image)
+    expect(new LiveSport.Match(e, [on('0/c1', null), on('0/c2', 'poster.jpg'), on('0/c3', 'other.jpg')]).picture).toBe('poster.jpg')
+    expect(new LiveSport.Match(e, [on('0/c1', null)]).picture).toBe(null)
+    // A night only the guide knows, and a match: they are drawn.
+    const night = e.copy({ tournament: new Tournament('n', worlds, SportKind.FIGHTING, null, [], []) })
+    expect(new LiveSport.Match(night, [on('0/c1', 'poster.jpg')]).picture).toBe(null)
+    expect(match(EventState.LIVE, [on('0/c1', 'poster.jpg')]).picture).toBe(null)
   })
 })
 

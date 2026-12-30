@@ -108,6 +108,9 @@ data class Tournament(
     /** The match to name on the tile: a night's main event, else what is played now or next. Says nothing about a result. */
     fun featured(now: Long): Bout? = if (kind == SportKind.FIGHTING) session(now)?.bouts?.lastOrNull() else next(now).firstOrNull()
 
+    /** Who meets in [featured], by their surnames: "Smith – Bunting". */
+    fun pair(now: Long): String? = featured(now)?.let { b -> val one = b.one; val two = b.two; if (one != null && two != null) "${one.last} – ${two.last}" else null }
+
     /** The players by their average, best first: those still in it and those who are out alike. */
     val averages: List<PlayerForm> get() = sessions.flatMap { it.bouts }.filter { it.state == EventState.DONE }.flatMap { it.sides }
         .filter { it.average != null }.groupBy { it.name }

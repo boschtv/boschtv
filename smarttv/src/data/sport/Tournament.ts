@@ -153,6 +153,12 @@ export class Tournament {
     return this.next(now)[0] ?? null
   }
 
+  /** Who meets in [featured], by their surnames: "Smith – Bunting". */
+  pair(now: number): string | null {
+    const b = this.featured(now)
+    return b !== null && b.one !== null && b.two !== null ? `${b.one.last} – ${b.two.last}` : null
+  }
+
   /** False for a night only the guide knows: channels and a time, no card and no results. */
   get known(): boolean {
     return this.averages.length > 0 || this.sessions.some((it) => it.bouts.length > 0)

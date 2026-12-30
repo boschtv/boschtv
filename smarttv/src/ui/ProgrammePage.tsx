@@ -227,7 +227,7 @@ export function ProgrammePage(p: {
     // The remote stays on this page: nothing of the page under it can be reached past an edge.
     <FocusGroup className={css.page} focus={{ exit: () => Cancel }} data={{ 'data-testid': 'programme-page' }}>
       {/* A match, race or tournament has its own picture, as on the Live TV page. */}
-      <div className={css.picture}>{match != null ? <SportWide event={match} /> : picture != null ? <GuideImage url={picture} wide width={1280} className={css.fill} /> : null}</div>
+      <div className={css.picture}>{match != null ? <SportWide event={match} picture={match.tournament?.known === true ? a.image : null} /> : picture != null ? <GuideImage url={picture} wide width={1280} className={css.fill} /> : null}</div>
       <div style={fades} />
 
       <div className={css.column}>

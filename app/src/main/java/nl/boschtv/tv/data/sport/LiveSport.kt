@@ -22,7 +22,9 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
     data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false,
                        /** Until when it is taken to be on this channel: later than the guide's [stop] when the match runs late. */
-                       val until: Long = stop) {
+                       val until: Long = stop,
+                       /** The picture the guide has of it on this channel. */
+                       val image: String? = null) {
         /** The channel's name as it is shown: a pay-per-view channel without the event it carries. */
         val name: String get() = EventChannels.channelName(channel.name)
     }
@@ -37,6 +39,11 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         val over: Boolean get() = event.state == EventState.DONE
         /** A tournament or a Grand Prix: more than one thing to watch, so its tile opens all of it. */
         val whole: Boolean get() = event.tournament != null || event.f1 != null
+        /**
+         * The guide's picture of a tournament: its own poster, from the first channel that has one. None for a match
+         * (its clubs are its picture) or a night known only by its two fighters.
+         */
+        val picture: String? get() = if (event.tournament?.known == true) versions.firstNotNullOfOrNull { it.image } else null
         /** On the channel now: its channel has begun, or is about to while the match is being played. */
         fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && best.start <= now + if (event.state == EventState.LIVE) SOON else 0L
         /** [v] shows something else still, also when the match itself is on already. */
@@ -171,12 +178,12 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
 
     private suspend fun guide(from: Long, to: Long, content: nl.boschtv.tv.core.ContentPrefs): List<GuideItem> =
         db.channels().airings(from, to, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
-            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '))
+            GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '), image = a.image)
         }
 
     private fun onChannels(list: List<EventVersion>, snap: LiveChannels.Snapshot): List<Version> = list.mapNotNull { v ->
         val ch = snap.byFamily[v.channelKey] ?: v.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
-        Version(ch, v.language, v.start, v.stop, v.guess, v.switching)
+        Version(ch, v.language, v.start, v.stop, v.guess, v.switching, image = v.image)
     }.distinctBy { it.channel.family }
 
     /** The channels of a session that is over don't change: looked up once. */
