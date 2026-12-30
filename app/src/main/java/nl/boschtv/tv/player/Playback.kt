@@ -205,8 +205,10 @@ object Playback {
             .setConstantBitrateSeekingEnabled(true)
         // A skip closes one connection and opens another. On a line that allows a single stream the provider
         // can refuse the new one for a moment because it still counts the old one. Retry quickly and for
-        // longer than the default, instead of backing off for many seconds and then giving up.
-        val patient = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(12) {
+        // longer than the default, instead of backing off for many seconds and then giving up. A channel has
+        // its own ladder of attempts ([LiveSession]): there a few are enough, or a refused one is asked for
+        // every second without end.
+        val patient = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(if (live) 3 else 12) {
             override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
                 val base = super.getRetryDelayMsFor(info)
                 return if (base == C.TIME_UNSET) base else minOf(base, 900L)
