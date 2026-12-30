@@ -366,7 +366,11 @@ class PlayerActivity : ComponentActivity() {
         // Lets the TV and a voice assistant ("pause the TV") see and steer what is playing.
         session = androidx.media3.session.MediaSession.Builder(this, player).setId("film").build()
         player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { ui.playing = isPlaying }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val was = ui.playing
+                ui.playing = isPlaying
+                if (was && !isPlaying && !player.playWhenReady) paused()
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 ui.buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) { playedHere = true; handed = false }
@@ -1363,8 +1367,9 @@ class PlayerActivity : ComponentActivity() {
         if (ui.stillWatching) return
         if (sleepCheck && ++unattended >= 3) {
             save(ended = true)
+            ui.stillWatching = true
             player.pause()
-            ui.stillWatching = true; ui.visible = false; ui.tracksOpen = false; ui.speedOpen = false
+            ui.visible = false; ui.tracksOpen = false; ui.speedOpen = false
             // Nobody answers: they are asleep or gone. Leave the app so the stream is freed and the TV can sleep.
             stillJob?.cancel()
             stillJob = lifecycleScope.launch { delay(5 * 60_000L); if (ui.stillWatching) finishAffinity() }
@@ -1477,6 +1482,13 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun cancelScrub() { scrubJob?.cancel(); ui.scrubTo = null }
+
+    /** Paused, not loading or stopped: the place is kept and passed on, to go on with on another device. */
+    private fun paused() {
+        // "Are you still watching?" pauses too: that episode was kept as finished.
+        if (!ui.stillWatching) save()
+        c.household.paused()
+    }
 
     private fun save(ended: Boolean = false) {
         if (released || handed || ui.elsewhere != null && !playedHere) return

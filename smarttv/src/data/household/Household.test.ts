@@ -583,6 +583,48 @@ describe.skipIf(!there)('the household', () => {
     expect(await b.minutes('m:t1')).toBe(11)
   })
 
+  it('passes on a pause at once, but pausing again and again only once a minute', async () => {
+    const { a, b } = await pair()
+    calls.length = 0
+    await a.watch('m:t1', 10)
+    a.h.paused()
+    await until(() => calls.indexOf('push') >= 0, 'saving')
+    await a.h.flush()
+    await b.h.sync()
+    expect(await b.minutes('m:t1')).toBe(10)
+    calls.length = 0
+    for (const minute of [11, 12, 13]) {
+      await a.watch('m:t1', minute)
+      a.h.paused()
+    }
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(calls).toEqual([])
+    // Not forgotten: it goes when the minute is over.
+    const inside = a.h as unknown as { timerAt: number }
+    const wait = inside.timerAt - performance.now()
+    expect(wait).toBeGreaterThan(50_000)
+    expect(wait).toBeLessThan(60_000)
+  })
+
+  it('fetches what others did when Home is looked at, with one request, and not when that was only just done', async () => {
+    const { a, b } = await pair()
+    await a.watch('m:t1', 10)
+    await a.h.sync()
+    await b.h.flush()
+    calls.length = 0
+    b.h.freshen()
+    await new Promise((r) => setTimeout(r, 200))
+    expect(calls).toEqual([])
+    const inside = b.h as unknown as { fetchedAt: number }
+    inside.fetchedAt -= 30_000
+    b.h.freshen()
+    b.h.freshen()
+    await until(() => calls.length > 0, 'fetching')
+    await b.h.flush()
+    expect(calls).toEqual(['pull'])
+    expect(await b.minutes('m:t1')).toBe(10)
+  })
+
   it('finds its films when the catalog only comes after the profiles, as when logging in', async () => {
     const { a, login } = await pair([title('m:t27205', 'Inception')])
     await a.watch('m:t27205', 45)

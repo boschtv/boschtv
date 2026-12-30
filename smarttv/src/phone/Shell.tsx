@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { activities } from '../kit/activity'
 import { pressForPointer } from '../kit/focus/react'
-import { useFlow, useLatest } from '../kit/hooks'
+import { useFlow, useLatest, useLaunched } from '../kit/hooks'
 import { Key } from '../kit/keys'
 import { downloads } from '../platform/downloads'
 import { fillSubtitles } from './versions'
@@ -134,6 +134,11 @@ export function Shell(): JSX.Element {
     if (!playing) downloads.closed()
   }, [playing])
   const canGoBack = pages.length > 0 || playing
+  // What another device was paused at shows on Home without opening the app again.
+  const onHome = tab === 'home' && !canGoBack && !offline
+  useLaunched((s) => {
+    if (onHome) c.household.keepFresh(s)
+  }, [c, onHome])
   useEffect(() => (canGoBack && root.current ? dragArea(root.current) : undefined), [canGoBack])
 
   return (
