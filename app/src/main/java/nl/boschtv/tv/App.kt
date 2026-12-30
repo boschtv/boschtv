@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.data.db.HouseholdDatabase
 import nl.boschtv.tv.data.household.CatalogTitles
 import nl.boschtv.tv.data.household.Did
@@ -221,25 +222,41 @@ class AppContainer(private val app: Application) {
      * The free guide for your country ([nl.boschtv.tv.data.ExtraGuide]): every few hours and after a catalog
      * update ([force]), also while something plays. It is one small file and it is what gives the Live TV
      * page its pictures, its film and series rows and four days ahead, so it never waits for the provider's.
+     * Each country counts by itself: the app may be closed halfway, and then the rest is still due.
      */
-    suspend fun refreshFreeGuide(force: Boolean = false) {
-        if (!force && System.currentTimeMillis() - prefs.lastFreeGuide() < 6 * 3600_000L) return
-        prefs.markFreeGuide()
-        val stored = runCatching { epg.fillExtra(prefs.content(), interruptible = false) }.getOrDefault(0)
-        // Not reached (no network): try again in an hour rather than in six.
-        if (stored == 0) prefs.markFreeGuide(System.currentTimeMillis() - 5 * 3600_000L)
-        else { live.invalidate(); sync.version.value++ }   // new pictures and kinds: the Live TV page rebuilds
+    suspend fun refreshFreeGuide(force: Boolean = false) = freeGuide.withLock {   // one at a time: the next finds what this one has done
+        val read = prefs.freeGuides()
+        val hour = 3600_000L
+        val stored = runCatching {
+            epg.fillExtra(
+                prefs.content(), interruptible = false,
+                due = { force || System.currentTimeMillis() - (read[it] ?: 0L) >= 6 * hour },
+                // Closed before it is in: due again ten minutes later. Not at once, should reading it be what closed the app.
+                onStart = { prefs.markFreeGuide(it, System.currentTimeMillis() - 6 * hour + 10 * 60_000L) },
+                // Not reached (no network): try again in an hour rather than in six.
+                onDone = { code, whole -> prefs.markFreeGuide(code, System.currentTimeMillis() - if (whole) 0 else 5 * hour) },
+            )
+        }.getOrDefault(0)
+        if (stored > 0) { live.invalidate(); sync.version.value++ }   // new pictures and kinds: the Live TV page rebuilds
     }
+
+    private val freeGuide = kotlinx.coroutines.sync.Mutex()
 
     /** The provider's whole programme guide, twice a day at most: it is one large download. Stops when something starts playing. */
     suspend fun refreshGuide() {
         if (System.currentTimeMillis() - prefs.lastGuide() < 12 * 3600_000L) return
         nl.boschtv.tv.data.Watching.awaitIdle()
-        prefs.markGuide()   // also when it fails: a provider without a guide file is not asked again and again
+        prefs.markGuide(System.currentTimeMillis() - 11 * 3600_000L)   // the app closed before it is in: due again in an hour
         try {
             epg.fillAll(interruptible = true)
+            prefs.markGuide()
         } catch (e: nl.boschtv.tv.data.Watching.Started) {
             prefs.unmarkGuide()   // cut off, not failed: due again
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            prefs.markGuide()   // a provider without a guide file is not asked again and again
             throw e
         }
     }
