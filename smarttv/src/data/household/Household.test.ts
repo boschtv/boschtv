@@ -307,7 +307,8 @@ describe.skipIf(!there)('the household', () => {
     line = () => 'up'
     wa.answer(asks.who, true)
     await until(() => used.view.value.at === 'who', 'who is who')
-    expect(wa.window.value).toBe(null)
+    // The two hear of it at the same time: either may be first.
+    await until(() => wa.window.value === null, 'the window on the first to close')
     expect(step(wb)).toBe(used)
     wb.close()
     await until(() => wb.window.value === null && saved.b)

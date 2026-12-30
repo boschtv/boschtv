@@ -169,6 +169,8 @@ export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; ro
       <button className={css.wide + (p.row ? ' ' + css.wideMenu : '')} data-key={card.key} {...hold} onClick={(e) => (soon ? episodeSheet.open(card, soon) : p.onTap(e.currentTarget))}>
         <div className={css.wideImage}>
           <Picture src={image} instead={firstPicture(card.backdrop, card.poster)} />
+          {/* Not to be watched yet: the picture steps back, as on the TV. */}
+          {soon ? <span className={css.wideShade} /> : null}
           {soon ? <span className={css.wideSoon}>{soonWord(soon, today())}</span> : null}
           <Edge />
           {card.progress != null ? <Progress value={card.progress} edge /> : null}
@@ -189,7 +191,7 @@ export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; ro
 export function RankedPoster(p: { card: Card; rank: number }): JSX.Element {
   return (
     <div className={css.ranked}>
-      <span className={css.rank}>{p.rank}</span>
+      <span className={css.rank + (p.rank >= 10 ? ' ' + css.rankTwo : '')}>{p.rank}</span>
       <Poster card={p.card} />
     </div>
   )

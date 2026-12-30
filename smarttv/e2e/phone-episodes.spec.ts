@@ -80,6 +80,8 @@ test.describe('phone new episodes', () => {
   test('opening the series that got its episode updates Home', async ({ page }) => {
     const { late, later } = await waiting(page)
     await home(page).getByText('Not here yet').scrollIntoViewIfNeeded()
+    // Not to be watched yet: its picture is darker than the others, as on the TV.
+    await expect(home(page).locator('[class*="wideShade"]')).toHaveCount(1)
     await page.screenshot({ path: SHOTS + 'before.png' })
     late.here = true
     await later(7)
@@ -87,6 +89,7 @@ test.describe('phone new episodes', () => {
     await page.goBack()
     await page.getByRole('button', { name: 'Home' }).tap()
     await expect(home(page).getByText('Not here yet')).toHaveCount(0, { timeout: 10_000 })
+    await expect(home(page).locator('[class*="wideShade"]')).toHaveCount(0)
     await page.screenshot({ path: SHOTS + 'after.png' })
   })
 
