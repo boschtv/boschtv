@@ -68,6 +68,13 @@ export class StreamStats {
   ) {}
 }
 
+/** A picture that plays this long has really started; one that freezes sooner counts as a failed attempt. */
+const STEADY_S = 10
+/** With no version left to try, the screen says the channel is down after this many attempts (and goes on trying). */
+const GIVE_UP = 6
+/** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
+const DOWN_WAIT_MS = 20_000
+
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
  * (broadcast, then the provider's own restream), and the provider's catch-up has it at that later time.
@@ -168,6 +175,8 @@ export class LiveSession {
   private attempt = 0
   private tried = new Set<number>()
   private ext = 'ts'
+  /** The container a picture last came in on this line: the other one may be refused for every channel. */
+  private works: string | null = null
   private shiftStart: number | null = null
   private lag = 0
   private pausedAt = 0
@@ -177,6 +186,9 @@ export class LiveSession {
   /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
   private stalls: number[] = []
   private wasReady = false
+  /** Seconds the picture has played on without stopping, since it last came. */
+  private steadyFor = 0
+  private retryJob: Job | null = null
   /** Other devices with the same subscription (one stream), while live TV is shown. */
   private others: Elsewhere | null = null
 
@@ -230,10 +242,10 @@ export class LiveSession {
         state.buffering.value = s === 'buffering'
         this.others?.playback(s)
         if (s === 'ready') {
-          this.attempt = 0
-          state.problem.value = null
+          if (this.attempt <= GIVE_UP) state.problem.value = null
           state.started.value = true
           this.wasReady = true
+          if (state.replay.value === null && this.shiftStart === null) this.works = this.ext
           state.opened.value = state.opened.value + 1
         }
         if (s === 'buffering' && this.wasReady && !state.paused.value) this.stalled()
@@ -301,6 +313,7 @@ export class LiveSession {
       if (this.hosts.size > 0) return
       this.others?.leave()
       this.tuneJob?.cancel()
+      this.retryJob?.cancel()
       this.made?.stop() // closes the connection; pausing would keep the stream slot occupied
     }, 0)
   }
@@ -327,6 +340,7 @@ export class LiveSession {
     const state = this.state
     const snap = await c.live.snapshot()
     this.ext = await c.prefs.liveExt()
+    this.works = null
     const [lastId, lastGroup] = await c.prefs.lastChannel()
     const wanted = channelId !== null ? snap.of(channelId) : null
     const lastFamily = await c.prefs.lastFamily()
@@ -391,11 +405,13 @@ export class LiveSession {
       this.wasReady = false
     }
     this.tuneJob?.cancel()
+    this.retryJob?.cancel()
     this.tuneJob = this.launch(async (s) => {
       const main = broadcast ?? (await s.guard(c.live.broadcastOf(ch)))
       state.broadcast.value = main
       if (!immediate) await s.delay(280)
       this.attempt = 0
+      if (this.works !== null) this.ext = this.works
       const versions = await s.guard(c.live.versions(ch))
       state.versions.value = c.live.offered(ch)
       state.version.value = version ?? firstOrNull(versions, (it) => !this.tried.has(it.copy.id)) ?? firstOrNull(versions)
@@ -452,7 +468,8 @@ export class LiveSession {
   /*
    * Streams drop; a TV keeps trying. The second attempt switches container format; after that the next
    * version of the channel is tried (another copy, often on another server), and only when every version
-   * failed does the screen say the channel is down. (Which errors are `undecodable`: engine/Engine.ts.)
+   * failed does the screen say the channel is down. A picture that comes and freezes a second later has
+   * failed too: the count starts over only once it has played on for a while (`steady`). (Which errors are `undecodable`: engine/Engine.ts.)
    */
 
   /** The copy playing is more than this box decodes: the next one in line, without retrying this one. */
@@ -476,7 +493,7 @@ export class LiveSession {
     })
   }
 
-  private retry(): void {
+  private retry(waited = false): void {
     const state = this.state
     const ch = state.current.value
     if (ch === null) return
@@ -497,6 +514,7 @@ export class LiveSession {
     this.attempt++
     if (this.attempt === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
     if (this.attempt >= 3) {
+      if (this.works !== null) this.ext = this.works // the other container was no better
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
       const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
@@ -504,11 +522,12 @@ export class LiveSession {
         this.attempt = 0
         state.version.value = next
         state.hint.value = t('version_moved', next.label)
-      } else if (this.attempt > 6) state.problem.value = t(state.broadcast.value !== null ? 'camera_off' : 'channel_down')
+      } else if (this.attempt > GIVE_UP) state.problem.value = t(state.broadcast.value !== null ? 'camera_off' : 'channel_down')
     }
-    const wait = Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
-    this.launch(async (s) => {
-      await s.delay(wait)
+    const wait = waited && this.attempt === 1 ? 0 : this.attempt > GIVE_UP ? DOWN_WAIT_MS : Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
+    this.retryJob?.cancel()
+    this.retryJob = this.launch(async (s) => {
+      if (wait > 0) await s.delay(wait)
       if (this.shown && state.current.value?.family === ch.family) this.open(ch)
     })
   }
@@ -516,6 +535,7 @@ export class LiveSession {
   /**
    * The picture stopped to load again. Three times within two minutes on a sharp version: the next lighter
    * one takes over (4K to Full HD), as a TV box would rather keep playing than keep the extra sharpness.
+   * Without a lighter one, another copy that is as sharp: it is often on another server.
    */
   private stalled(): void {
     const state = this.state
@@ -527,10 +547,11 @@ export class LiveSession {
     const cur = state.version.value
     if (cur === null) return
     if (this.stalls.length < 3 || state.behind.value || state.replay.value !== null) return
-    const lighter = maxByOrNull(
-      state.versions.value.filter((it) => it.tier < cur.tier && !this.tried.has(it.copy.id)),
-      (it) => it.tier,
-    )
+    const lighter =
+      maxByOrNull(
+        state.versions.value.filter((it) => it.tier < cur.tier && !this.tried.has(it.copy.id)),
+        (it) => it.tier,
+      ) ?? firstOrNull(state.versions.value, (it) => it.tier === cur.tier && it.copy.id !== cur.copy.id && !this.tried.has(it.copy.id))
     if (lighter === null) return
     this.stalls = []
     this.tried.add(cur.copy.id)
@@ -610,6 +631,7 @@ export class LiveSession {
     state.buffering.value = true
     state.started.value = false
     this.tuneJob?.cancel()
+    this.retryJob?.cancel()
     this.tuneJob = this.launch(async (s) => {
       const v = state.version.value
       if (state.versions.value.length === 0 || v === null || !ch.has(v.copy.id)) {
@@ -644,6 +666,7 @@ export class LiveSession {
     const playing = state.version.value?.copy
     const copy = (playing && playing.archive ? playing : null) ?? firstOrNull(ch.copies, (it) => it.archive) ?? ch.main
     this.tuneJob?.cancel()
+    this.retryJob?.cancel()
     this.tuneJob = this.launch(async (s) => {
       const zone = await s.guard(c.prefs.serverZone())
       const player = this.player
@@ -710,6 +733,7 @@ export class LiveSession {
         const at = this.place()
         back = ch === null ? null : this.sameAgain(ch)
         this.tuneJob?.cancel()
+        this.retryJob?.cancel()
         this.attempt = 0
         this.state.problem.value = null
         this.state.started.value = false
@@ -781,6 +805,7 @@ export class LiveSession {
     if (ch === null) return
     this.held = this.sameAgain(ch)
     this.tuneJob?.cancel()
+    this.retryJob?.cancel()
     p.stop()
   }
 
@@ -903,7 +928,20 @@ export class LiveSession {
       p.seekTo(at)
       return
     }
-    this.launch(() => this.open(ch))
+    this.retry(true)
+  }
+
+  /** Once a second. The picture has played on for STEADY_S seconds: the copy works, and earlier failures no longer count. */
+  private steady(): void {
+    const p = this.made
+    if (p === null) return
+    if (p.playbackState.value !== 'ready') {
+      this.steadyFor = 0
+      return
+    }
+    if (!p.playWhenReady || ++this.steadyFor !== STEADY_S) return
+    this.attempt = 0
+    if (this.state.replay.value === null) this.state.problem.value = null
   }
 
   private lastSaved = 0
@@ -923,6 +961,7 @@ export class LiveSession {
     }
     this.readStats()
     this.unstick()
+    this.steady()
     // What is on changed (the next programme began): the banner and the page follow.
     const now = state.programmes.value[0]
     const ch = state.current.value
@@ -1112,6 +1151,7 @@ export class LiveSession {
   close(): void {
     this.scope.cancel()
     this.tuneJob?.cancel()
+    this.retryJob?.cancel()
     if (this.counted) {
       this.counted = false
       Watching.stopped()

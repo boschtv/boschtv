@@ -27,6 +27,7 @@ import { SleepTimer } from '../data/SleepTimer'
 import { LiveSport } from '../data/sport/LiveSport'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { Scores } from '../data/sport/Scores'
 import { EventState, MomentKind, Sport } from '../data/sport/Model'
 import { Activity } from '../kit/activity'
 import { AnimatedVisibility } from '../kit/anim'
@@ -1190,10 +1191,10 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       const list = await sc.guard(orDefault(ui.moments.value, () => c.sport.moments()))
       ui.moments.value = list
       const old: Set<string> | null = seen
-      // A match with alerts on says so itself (below), with the score: not twice.
+      // A match with alerts on says so itself (below), with the score: not twice. Nor with its score hidden.
       if (old !== null) {
         const on = c.alerts.on.value
-        const mm = firstOrNull(list, (it) => !old.has(it.key) && it.moment.kind !== MomentKind.YELLOW && !MatchAlerts.keysOf(it.match).some((k) => on.has(k)))
+        const mm = firstOrNull(list, (it) => !old.has(it.key) && Scores.visible(it.match.event) && it.moment.kind !== MomentKind.YELLOW && !MatchAlerts.keysOf(it.match).some((k) => on.has(k)))
         if (mm !== null) a.note(new LiveNote(a.momentLabel(mm), t('moment_added'), () => a.open(LivePanel.MOMENTS)))
       }
       seen = new Set(list.map((it) => it.key))
