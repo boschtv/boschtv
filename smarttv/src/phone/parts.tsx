@@ -359,6 +359,18 @@ export function PictureTop(p: { title: string; logo?: string | null; picture: Re
   )
 }
 
+/** What PictureTop shows of a title, standing still: under the small player (Player.tsx). */
+export function TopPicture(p: { src: string }): JSX.Element {
+  return (
+    <div className={css.pictureTop}>
+      <Tint src={p.src} />
+      <div className={css.pictureMoves}>
+        <img className={css.picture} src={p.src} alt="" draggable={false} />
+      </div>
+    </div>
+  )
+}
+
 /**
  * A page's or tab's scrolling area, with room for the phone's own edges and, on a tab, for the tab bar.
  * [toTop]: when it grows (the tab tapped again), back to the top.

@@ -107,6 +107,7 @@ test.describe('phone titles', () => {
     await expect.poll(async () => { const [r, g, b] = await colour(); return r! > 30 && r! < 60 && g! < 20 && b! < 20 }).toBe(true)
     // The film small at the top runs into the same colour.
     await detail.getByRole('button', { name: 'Play', exact: true }).tap()
+    await page.getByTestId('phone-small').evaluate((b: HTMLElement) => b.click())
     await expect(page.locator('.phone-player-small')).toBeVisible()
     await expect.poll(() => page.evaluate(() => {
       const of = (what: string) => getComputedStyle(document.querySelector(what)!).backgroundColor
@@ -296,8 +297,8 @@ test.describe('phone titles', () => {
       const box = (await page.locator('.phone-player-box').boundingBox())!
       await page.touchscreen.tap(box.x + 24, box.y + box.height / 2)
       await expect(controls).toHaveClass(/shown/)
-      await page.getByTestId('phone-options').tap()
-      await page.getByTestId('menu-versions').tap()
+      // The whole screen: its versions are a button of their own.
+      await page.getByTestId('action-versions').tap()
       const lines = page.getByTestId('option-version')
       await expect(lines).toHaveCount(2)
       await expect(lines.nth(0)).toContainText(/± 5\d\d MB/)
