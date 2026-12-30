@@ -307,8 +307,7 @@ describe.skipIf(!there)('the household', () => {
     line = () => 'up'
     wa.answer(asks.who, true)
     await until(() => used.view.value.at === 'who', 'who is who')
-    // The two hear of it at the same time: either may be first.
-    await until(() => wa.window.value === null, 'the window on the first to close')
+    expect(wa.window.value).toBe(null)
     expect(step(wb)).toBe(used)
     wb.close()
     await until(() => wb.window.value === null && saved.b)
@@ -652,6 +651,26 @@ describe.skipIf(!there)('the household', () => {
     await a.h.sync()
     expect(await a.h.isUsed({ ...login, password: 'two' })).toBe(true)
     expect(await a.h.isUsed(login)).toBe(false)
+  })
+
+  it('does not ask again about a TV that was answered while a look was still on its way', async () => {
+    const { a, login } = await pair()
+    const api = (a.h as unknown as { api: HouseholdApi }).api
+    for (const answer of ['approve', 'refuse'] as const) {
+      const c = await tv('C ' + answer, [], [login])
+      const j = c.h.join(login)
+      await until(() => j.state.value.step === 'waiting')
+      const [asks] = await a.h.lookForAsking()
+      const joins = await api.joins((a.h as unknown as { me: never }).me)
+      let arrive = () => {}
+      const late = vi.spyOn(api, 'joins').mockImplementationOnce(() => new Promise((r) => { arrive = () => r(joins) }))
+      const look = a.h.lookForAsking()
+      await a.h[answer](asks!)
+      arrive()
+      await look
+      late.mockRestore()
+      expect(a.h.asking.value).toEqual([])
+    }
   })
 
   it('says no to a TV that is refused, and stops asking when the viewer goes back', async () => {

@@ -106,6 +106,9 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
 
     private val _asking = MutableStateFlow<List<Asking>>(emptyList())
 
+    /** Questions that were answered here: a look that was still on its way then does not bring them back. */
+    private val answered = MutableStateFlow<Set<String>>(emptySet())
+
     /** Devices waiting to be allowed in; kept up to date by [watchAsking]. */
     val asking: StateFlow<List<Asking>> = _asking
 
@@ -385,7 +388,7 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
             // The code comes from the key itself: a server that put another key in shows another code.
             fromBase64(j.publicKey)?.takeIf { it.size == 32 }?.let { Asking(j.join, showCode(joinCode(it)), j.name, it) }
         }
-        if (typed == null) _asking.value = out
+        if (typed == null) _asking.value = out.filter { it.join !in answered.value }
         out
     }
 
@@ -409,12 +412,18 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
             val w = wrapForJoin(fromBase64(it.household)!!, a.publicKey)
             api.approve(it, a.join, toBase64(w.publicKey), toBase64(w.wrapped), sealName(lock, a.name))
         }
-        _asking.update { l -> l.filter { it.join != a.join } }
+        gone(a)
     }
 
     suspend fun refuse(a: Asking) = here {
         _asking.update { l -> l.filter { it.join != a.join } }
         asked { api.refuse(it, a.join) }
+        gone(a)
+    }
+
+    private fun gone(a: Asking) {
+        answered.update { it + a.join }
+        _asking.update { l -> l.filter { it.join != a.join } }
     }
 
     /** Makes [login] a way in as well. False: it is another household's. */

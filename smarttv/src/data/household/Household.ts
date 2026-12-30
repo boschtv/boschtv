@@ -94,6 +94,8 @@ export class Household {
   readonly state = new MutableStateFlow<HouseholdState>({ on: false, removed: false })
   /** Devices waiting to be allowed in; kept up to date by [watchAsking]. */
   readonly asking = new MutableStateFlow<Asking[]>([])
+  /** Questions that were answered here: a look that was still on its way then does not bring them back. */
+  private readonly answered = new Set<string>()
 
   /**
    * Just come in, with somebody who may be in the household already. Nothing is shared until [answer] was given for
@@ -367,7 +369,7 @@ export class Household {
       // The code comes from the key itself: a server that put another key in shows another code.
       if (publicKey && publicKey.length === 32) out.push({ join: j.join, code: showCode(joinCode(publicKey)), name: j.name, publicKey })
     }
-    if (typed === undefined) this.asking.value = out
+    if (typed === undefined) this.asking.value = out.filter((it) => !this.answered.has(it.join))
     return out
   }
 
@@ -386,13 +388,19 @@ export class Household {
     const me = this.mine()
     const { publicKey, wrapped } = wrapForJoin(fromBase64(me.household)!, a.publicKey)
     await this.asked(() => this.api.approve(me, { join: a.join, publicKey: toBase64(publicKey), wrapped: toBase64(wrapped), name: sealName(this.lock, a.name) }))
-    this.asking.update((l) => l.filter((it) => it.join !== a.join))
+    this.gone(a)
   }
 
   async refuse(a: Asking): Promise<void> {
     const me = this.mine()
     this.asking.update((l) => l.filter((it) => it.join !== a.join))
     await this.asked(() => this.api.refuse(me, a.join))
+    this.gone(a)
+  }
+
+  private gone(a: Asking): void {
+    this.answered.add(a.join)
+    this.asking.update((l) => l.filter((it) => it.join !== a.join))
   }
 
   /** Makes [login] a way in as well. "used": it is another household's. */
