@@ -82,6 +82,12 @@ const MINUTE = 60_000
 const SOON = 5_000
 const REST = 1_000
 const WHILE_PLAYING = 15 * MINUTE
+/** Pausing again and again is passed on once in this time: the server's free requests are for everybody. */
+const PAUSES = MINUTE
+/** What was fetched this short ago is new enough. */
+const FRESH = MINUTE / 2
+const LOOK_BRISKLY = MINUTE
+const LOOK_SELDOM = 5 * MINUTE
 const ASK_EVERY = 3_000
 const ASK_NOW_AND_THEN = 15_000
 /** A page left open asks less often after a while: the server's free requests are for everybody. */
@@ -114,6 +120,9 @@ export class Household {
   private timerAt = 0
   private failures = 0
   private restedAt = -SOON
+  /** When the last pause was, or will be, passed on. */
+  private pausedAt = -PAUSES
+  private fetchedAt = -FRESH
   private readonly codes = new Map<string, string>()
 
   private constructor(
@@ -475,10 +484,33 @@ export class Household {
     this.soon(0)
   }
 
-  /** A film or episode was paused or left. */
+  /** A film or episode was left. */
   rested(): void {
     this.restedAt = running()
     if (this.me && this.timer !== null && this.failures === 0) this.soon(REST)
+  }
+
+  /** A film or episode was paused, and its place saved: somebody may go on with it on another device. */
+  paused(): void {
+    const now = running()
+    if (this.pausedAt <= now) this.pausedAt = Math.max(now + REST, this.pausedAt + PAUSES)
+    this.soon(this.pausedAt - now)
+  }
+
+  /** What was watched is on screen: fetches what other devices did, unless that was done only just now. */
+  freshen(): void {
+    if (running() - this.fetchedAt >= FRESH) this.soon(0)
+  }
+
+  /** Keeps fetching while [scope] is there; less often when the screen is left open for longer. */
+  keepFresh(scope: Scope): void {
+    scope.launch(async (s) => {
+      const since = running()
+      for (;;) {
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.freshen()
+        await s.delay(running() - since < ASK_BRISKLY ? LOOK_BRISKLY : LOOK_SELDOM)
+      }
+    })
   }
 
   catalogChanged(): void {
@@ -512,6 +544,7 @@ export class Household {
       const me = this.me
       const rec = this.rec
       if (!me || !rec) return
+      this.fetchedAt = running()
       try {
         await this.pull(rec)
         if (this.rec !== rec) return

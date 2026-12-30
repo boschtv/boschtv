@@ -132,8 +132,11 @@ This adds storage only. The daily limits count for the whole Cloudflare account,
 
 ## When it syncs
 
-- Fetch: when the app opens, when a profile is chosen, and when coming back from standby.
-- Save: on pause, on stop, when an episode ends, and every 15 minutes while playing. Changes to lists are bundled.
+- Fetch: when the app opens, when a profile is chosen, and when coming back from standby. The phone also when Home comes
+  on screen (not when it fetched in the last 30 seconds), once a minute while it stays there, and every 5 minutes after
+  the first five.
+- Save: on pause, on stop, when an episode ends, and every 15 minutes while playing. Pausing again and again is saved
+  once a minute. Changes to lists are bundled.
 - When the server refuses or cannot be reached: wait longer each time, and keep the changes for later.
 
 ## Free limits
@@ -144,6 +147,7 @@ For 800 households, about 3 hours a day, about 16 saves a day each. Measured wit
 | | Needed | Free plan |
 | --- | --- | --- |
 | Requests a day | about 13,000 saves, plus fetching | 100,000 |
+| Phone looking at Home | 1 request a minute, about 16,000 for 20 minutes a day in each of 800 households | the same 100,000 requests |
 | Rows written a day | about 40,000 (item, its index and the counter) | 100,000 |
 | Connections for "Watch here instead" | 2 requests each time a device starts to play | the same 100,000 requests |
 | Storage | about 80 MB a year | 500 MB per database, 5 GB in total |

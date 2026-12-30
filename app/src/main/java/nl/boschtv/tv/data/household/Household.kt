@@ -132,6 +132,8 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
     private var timerAt = 0L
     private var failures = 0
     private var restedAt = Clock.running() - SOON
+    /** When the last pause was, or will be, passed on. */
+    private var pausedAt = Clock.running() - PAUSES
     private val codes = HashMap<String, String>()
 
     init {
@@ -474,11 +476,20 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         }
     }
 
-    /** A film or episode was paused or left. */
+    /** A film or episode was left. */
     fun rested() {
         later {
             restedAt = Clock.running()
             if (timer != null && failures == 0) soon(REST)
+        }
+    }
+
+    /** A film or episode was paused, and its place saved: somebody may go on with it on another device. */
+    fun paused() {
+        later {
+            val now = Clock.running()
+            if (pausedAt <= now) pausedAt = maxOf(now + REST, pausedAt + PAUSES)
+            soon(pausedAt - now)
         }
     }
 
@@ -681,6 +692,9 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         const val SOON = 5_000L
         const val REST = 1_000L
         const val WHILE_PLAYING = 15 * MINUTE
+
+        /** Pausing again and again is passed on once in this time: the server's free requests are for everybody. */
+        const val PAUSES = MINUTE
         const val ASK_EVERY = 3_000L
 
         const val ASK_NOW_AND_THEN = 15_000L
