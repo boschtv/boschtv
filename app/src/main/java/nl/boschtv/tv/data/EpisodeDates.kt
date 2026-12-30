@@ -2,11 +2,13 @@ package nl.boschtv.tv.data
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.R
+import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.ui.Texts
 import java.time.Instant
 import java.time.LocalDate
@@ -147,9 +149,12 @@ class EpisodeCalendar(
     private val library: Library, private val catalog: Catalog, private val trends: Trends, private val profiles: Profiles, private val scope: CoroutineScope,
 ) {
     private val asking = Mutex()
+    /** The day [list] was last asked for: what it says of today is of that day. */
+    @Volatile private var listedOn: LocalDate? = null
 
     /** From what is stored: nothing is waited for. A series never asked about is asked for afterwards; the screens then rebuild. */
     suspend fun list(): List<DatedEpisode> = withContext(Dispatchers.IO) {
+        listedOn = LocalDate.now()
         val keys = library.calendarSeries()
         if (keys.any { !trends.knowsAirDates(it) }) scope.launch { runCatching { refresh() } }
         val dates = keys.associateWith { trends.airDates(it) }.filterValues { it.isNotEmpty() }
@@ -165,15 +170,44 @@ class EpisodeCalendar(
     /** Asks for the dates that are due, for every profile; and for a series with a new episode out, whether this line has it by now. */
     suspend fun refresh() = asking.withLock {
         var news = false
-        val today = LocalDate.now()
         for (key in profiles.ids().flatMap { library.calendarSeries(it) }.distinct()) {
             Watching.awaitIdle()
             news = trends.fetchAirDates(key) || news
-            val out = trends.airDates(key).filter { it.day <= today }.map { episodeAt(it.season, it.number) }
-            suspend fun missing() = out.count { at -> catalog.episodes(key).none { episodeAt(it.season, it.number) == at } }
-            val before = if (out.isEmpty()) 0 else missing()
-            if (before > 0) { catalog.detail(key, maxAgeMs = 3600_000L); news = missing() != before || news }
+            askMissing(key)
         }
         if (news) library.changed()
+    }
+
+    /**
+     * The app came to the screen, perhaps after days in the background: asks only for the series of this profile that
+     * wait for an episode that is out. On another day than the rows were made, "Today" and "Tomorrow" are made again.
+     */
+    fun look() = scope.launch {
+        delay(LOOK_AFTER_MS)   // the screen itself first
+        runCatching {
+            if (listedOn != null && listedOn != LocalDate.now()) library.changed()
+            asking.withLock {
+                for (key in library.calendarSeries()) { Watching.awaitIdle(); askMissing(key) }
+            }
+        }
+    }
+
+    /** Series [key] has the episodes [added] since now ([Catalog.newEpisodes]): the screens rebuild when the calendar has one of them. */
+    suspend fun arrived(key: String, added: List<EpisodeEntity>) {
+        if (trends.airDates(key).any { a -> added.any { it.season == a.season && it.number == a.number } }) library.changed()
+    }
+
+    /** Reads the list of series [key] again, at most once an hour, when an episode of it is out that this line did not have. */
+    private suspend fun askMissing(key: String) {
+        val today = LocalDate.now()
+        val out = trends.airDates(key).filter { it.day <= today }
+        if (out.isEmpty()) return
+        val has = catalog.episodes(key).map { episodeAt(it.season, it.number) }.toSet()
+        if (out.any { episodeAt(it.season, it.number) !in has }) catalog.detail(key, maxAgeMs = 3600_000L)
+    }
+
+    private companion object {
+        /** How long after the app came to the screen [look] begins. */
+        const val LOOK_AFTER_MS = 3000L
     }
 }

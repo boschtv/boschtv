@@ -277,6 +277,8 @@ export class Catalog {
 
   /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
   completeEpisodes: ((episodes: EpisodeEntity[]) => Promise<EpisodeEntity[]>) | null = null
+  /** Told when the list of series [key] was read again and has episodes it did not have, whoever asked for it. */
+  newEpisodes: ((key: string, added: readonly EpisodeEntity[]) => void) | null = null
 
   private get dao() {
     return this.db.catalog()
@@ -567,6 +569,8 @@ export class Catalog {
     if (this.allVersions(t).length > 1) this.sample(t.sourceId, sample)
     const fill = this.completeEpisodes
     const complete = (fill ? await orNull(() => fill(out)) : null) ?? out
+    const had = await this.dao.episodes(t.key)
+    const added = complete.filter((e) => !had.some((it) => it.season === e.season && it.number === e.number))
     // Kotlin does this in one transaction; memory has none, and the writes below do not wait for anything slow.
     if (complete.length > 0) {
       await this.dao.deleteEpisodes(t.key)
@@ -576,6 +580,7 @@ export class Catalog {
     const info = root.obj('info')
     if (info !== null) await this.saveInfo(t.key, info, 0)
     else await this.dao.touchDetail(t.key, Date.now())
+    if (added.length > 0) this.newEpisodes?.(t.key, added)
   }
 
   /** Stream to preview a title with: the film itself, or the first episode of a series. */

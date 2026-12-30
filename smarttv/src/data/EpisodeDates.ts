@@ -14,6 +14,10 @@ import { episodeAt, type Library } from './Library'
 import type { Profiles } from './Profiles'
 import type { Trends } from './Trends'
 import { Watching } from './Watching'
+import type { EpisodeEntity } from './db/Entities'
+
+/** How long after the app came to the screen [EpisodeCalendar.look] begins. */
+const LOOK_AFTER_MS = 3000
 
 /** An episode of a series as TMDB has it, with the day it comes out ([EpisodeDates.better]). */
 export interface AirDate {
@@ -231,6 +235,8 @@ export function episodeCard(tile: DayTile, today: number, dated = false): Card {
 /** The episode calendar of the active profile: its series, when their episodes come out, and which of them this line has. */
 export class EpisodeCalendar {
   private readonly asking = new Mutex()
+  /** The day [list] was last asked for: what it says of today is of that day. */
+  private listedOn: number | null = null
 
   constructor(
     private readonly library: Library,
@@ -242,6 +248,7 @@ export class EpisodeCalendar {
 
   /** From what is stored: nothing is waited for. A series never asked about is asked for afterwards; the screens then rebuild. */
   async list(): Promise<DatedEpisode[]> {
+    this.listedOn = today()
     const keys = await this.library.calendarSeries()
     let unknown = false
     for (const key of keys) if (!(await this.trends.knowsAirDates(key))) unknown = true
@@ -270,24 +277,46 @@ export class EpisodeCalendar {
   refresh(): Promise<void> {
     return this.asking.withLock(async () => {
       let news = false
-      const day = today()
       const keys: string[] = []
       for (const id of await this.profiles.ids()) keys.push(...(await this.library.calendarSeries(id)))
       for (const key of distinct(keys)) {
         await Watching.awaitIdle()
         news = (await this.trends.fetchAirDates(key)) || news
-        const out = (await this.trends.airDates(key)).filter((a) => a.day <= day).map((it) => episodeAt(it.season, it.number))
-        const missing = async (): Promise<number> => {
-          const has = associate(await this.catalog.episodes(key), (it) => [episodeAt(it.season, it.number), true])
-          return out.filter((at) => !has.has(at)).length
-        }
-        const before = out.length === 0 ? 0 : await missing()
-        if (before > 0) {
-          await this.catalog.detail(key, 3600_000)
-          news = (await missing()) !== before || news
-        }
+        await this.askMissing(key)
       }
       if (news) this.library.changed()
     })
+  }
+
+  /**
+   * The app came to the screen, perhaps after days in the background: asks only for the series of this profile that
+   * wait for an episode that is out. On another day than the rows were made, "Today" and "Tomorrow" are made again.
+   */
+  look(): Scope {
+    return this.scope.launch(async (s) => {
+      await s.delay(LOOK_AFTER_MS) // the screen itself first
+      if (this.listedOn !== null && this.listedOn !== today()) this.library.changed()
+      await this.asking.withLock(async () => {
+        for (const key of (await orNull(() => this.library.calendarSeries())) ?? []) {
+          await Watching.awaitIdle()
+          await orNull(() => this.askMissing(key))
+        }
+      })
+    })
+  }
+
+  /** Series [key] has the episodes [added] since now ([Catalog.newEpisodes]): the screens rebuild when the calendar has one of them. */
+  async arrived(key: string, added: readonly EpisodeEntity[]): Promise<void> {
+    const dates = await this.trends.airDates(key)
+    if (dates.some((a) => added.some((e) => e.season === a.season && e.number === a.number))) this.library.changed()
+  }
+
+  /** Reads the list of series [key] again, at most once an hour, when an episode of it is out that this line did not have. */
+  private async askMissing(key: string): Promise<void> {
+    const day = today()
+    const out = (await this.trends.airDates(key)).filter((a) => a.day <= day)
+    if (out.length === 0) return
+    const has = associate(await this.catalog.episodes(key), (it) => [episodeAt(it.season, it.number), true])
+    if (out.some((a) => !has.has(episodeAt(a.season, a.number)))) await this.catalog.detail(key, 3600_000)
   }
 }
