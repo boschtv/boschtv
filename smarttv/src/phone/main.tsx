@@ -40,12 +40,20 @@ async function main(): Promise<void> {
   alertsToNotices(c)
   // Back on the last player closes it: under it are the phone's screens, not the end of the app.
   activities.onLeave = () => activities.top?.finish()
+  // A phone app is open for minutes, not evenings: what the guide lacks is fetched shortly after each opening.
+  let soon = 0
+  const guideSoon = () => {
+    window.clearTimeout(soon)
+    soon = window.setTimeout(() => void App.container.refreshFreeGuide(), 5000)
+  }
+  guideSoon()
   platform.onVisibility((visible, playsOn) => {
     if (!playsOn) activities.setVisible(visible)
     else if (!visible) activities.top?.onUserLeaveHint()
     if (visible) {
       App.container.household.look()
       App.container.calendar.look()
+      guideSoon()
     } else App.container.household.rested()
   })
   createRoot(root).render(
