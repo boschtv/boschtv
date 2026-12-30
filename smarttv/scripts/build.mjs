@@ -21,6 +21,18 @@ for (const p of platforms) {
   }
 }
 
+// The phone app is installed straight from this build, so it takes the owner's keys fresh from Infisical, as
+// tools/release.sh does for the TVs. An old local.properties would quietly leave something out, such as syncing.
+// Without the Infisical command line (everybody else) it builds with what is there; KEYS=local skips it.
+if (platforms.includes('phone') && !process.env.CI && process.env.KEYS !== 'local') {
+  if (spawnSync('infisical', ['--version']).error) {
+    console.warn('Infisical is not installed, so the keys are those in local.properties. The owner: brew install infisical (CONTRIBUTING.md).')
+  } else if (spawnSync('python3', ['tools/keys.py', 'pull'], { cwd: here + '..', stdio: 'inherit' }).status !== 0) {
+    console.error('No keys from Infisical, so nothing was built. To build with local.properties as it is: KEYS=local npm run build -- phone')
+    process.exit(1)
+  }
+}
+
 if (existsSync(here + 'scripts/gen.mjs')) {
   const gen = spawnSync(process.execPath, ['scripts/gen.mjs'], { cwd: here, stdio: 'inherit' })
   if (gen.status !== 0) process.exit(gen.status ?? 1)
