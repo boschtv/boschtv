@@ -1,6 +1,5 @@
 package nl.boschtv.tv.household
 
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +18,6 @@ import nl.boschtv.tv.data.db.ProfileEntity
 import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.db.RatingEntity
 import nl.boschtv.tv.data.db.RemovedEntity
-import nl.boschtv.tv.data.household.Asking
 import nl.boschtv.tv.data.household.Created
 import nl.boschtv.tv.data.household.Did
 import nl.boschtv.tv.data.household.Given
@@ -30,9 +28,10 @@ import nl.boschtv.tv.data.household.HouseholdRoom
 import nl.boschtv.tv.data.household.HouseholdSetup
 import nl.boschtv.tv.data.household.HouseholdState
 import nl.boschtv.tv.data.household.HouseholdStore
-import nl.boschtv.tv.data.household.JoinStep
+import nl.boschtv.tv.data.household.Joined
 import nl.boschtv.tv.data.household.KnownTitle
 import nl.boschtv.tv.data.household.Line
+import nl.boschtv.tv.data.household.LoginKeys
 import nl.boschtv.tv.data.household.Me
 import nl.boschtv.tv.data.household.NotedAt
 import nl.boschtv.tv.data.household.Other
@@ -50,7 +49,9 @@ import nl.boschtv.tv.data.household.TitleLook
 import nl.boschtv.tv.data.household.Using
 import nl.boschtv.tv.data.household.Watcher
 import nl.boschtv.tv.data.household.lineOver
+import nl.boschtv.tv.data.household.random
 import nl.boschtv.tv.data.household.socketsOver
+import nl.boschtv.tv.data.household.toBase64
 import nl.boschtv.tv.data.xtream.Source
 import okhttp3.OkHttpClient
 import okhttp3.WebSocket
@@ -73,8 +74,6 @@ class HouseholdTest {
     private val server = FakeServer(APP)
     private val calls: MutableList<String> = Collections.synchronizedList(ArrayList())
     @Volatile private var down = false
-    /** Keeps the answer to "who is asking" on its way. */
-    @Volatile private var late: (suspend () -> Unit)? = null
     private val scopes = ArrayList<CoroutineScope>()
     private val reported: MutableList<Throwable> = Collections.synchronizedList(ArrayList())
 
@@ -82,7 +81,7 @@ class HouseholdTest {
         val name = url.substringAfterLast('/')
         calls += name
         if (down) throw IOException("no connection")
-        (real?.second?.post(url, body) ?: server.answer(name, body)).also { if (name == "joins") late?.invoke() }
+        real?.second?.post(url, body) ?: server.answer(name, body)
     }
 
     @After fun clean() {
@@ -97,7 +96,7 @@ class HouseholdTest {
         var rows = Tables(listOf(ProfileEntity(id = 1, name = "Me", avatar = "x", color = 0)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 1)
         private var me: Me? = null
         private val items = LinkedHashMap<String, Reconciler.Known>()
-        private val codes = HashMap<String, String>()
+        private val logins = HashMap<String, LoginKeys>()
 
         override suspend fun <T> alone(block: (Tables) -> T): T = mutex.withLock {
             val t = with(rows) { Tables(profiles.all, progress.all, list.all, ratings.all, favorites.all, hidden.all, removed.all, 50) }
@@ -106,8 +105,11 @@ class HouseholdTest {
 
         override suspend fun me() = me
         override suspend fun items() = items.values.toList()
-        override suspend fun codes() = codes.toMap()
-        override suspend fun saveCode(name: String, code: String) { codes[name] = code }
+        override suspend fun logins() = logins.toMap()
+        override suspend fun saveLogin(name: String, keys: LoginKeys) { logins[name] = keys }
+
+        /** As an app of before 2.44 kept it: nothing about the key others come in with. */
+        fun older() { me = me?.let { m -> m.copy(linked = m.linked.map { it.copy(open = false) }) } }
         override suspend fun begin(me: Me) { items.clear(); this.me = me }
         override suspend fun end() { items.clear(); me = null }
         override suspend fun save(me: Me?, items: List<Reconciler.Known>, gone: List<String>) {
@@ -128,7 +130,7 @@ class HouseholdTest {
                     override suspend fun byKeys(keys: Collection<String>) = keys.mapNotNull(catalog::get)
                     override suspend fun byNames(names: Collection<String>) = catalog.values.filter { it.search in names }
                 },
-                deviceName = { name }, logins = { logins }, isUntouched = { it.name == "Me" }, onChanged = {}, onSeries = { series += it }, report = { reported += it }, askEvery = 40,
+                deviceName = { name }, logins = { logins }, isUntouched = { it.name == "Me" }, onChanged = {}, onSeries = { series += it }, report = { reported += it },
             ),
         )
 
@@ -179,15 +181,7 @@ class HouseholdTest {
 
     private suspend fun untilTrue(what: String = "it", get: suspend () -> Boolean) { until(what) { true.takeIf { get() } } }
 
-    private suspend fun letIn(old: Tv, fresh: Tv, login: Source?) {
-        val j = fresh.h.join(login)
-        val waiting = until("waiting") { j.state.value as? JoinStep.Waiting }
-        val a: Asking = old.h.lookForAsking(if (login != null) null else waiting.code.replace("-", "")).first()
-        assertEquals(waiting.code, a.code)
-        assertEquals(fresh.name, a.name)
-        old.h.approve(a)
-        untilTrue("coming in") { j.state.value == JoinStep.Done }
-    }
+    private suspend fun letIn(fresh: Tv, login: Source) { assertEquals(Joined.DONE, fresh.h.join(login)) }
 
     /** Two TVs of one household. */
     private suspend fun pair(catalogA: List<KnownTitle> = emptyList(), catalogB: List<KnownTitle> = catalogA): Triple<Tv, Tv, Source> {
@@ -196,7 +190,7 @@ class HouseholdTest {
         a.rename("Floris")
         assertEquals(Created.DONE, a.h.create(login))
         val b = tv("Bedroom", *catalogB.toTypedArray(), logins = listOf(login))
-        letIn(a, b, login)
+        letIn(b, login)
         return Triple(a, b, login)
     }
 
@@ -213,7 +207,7 @@ class HouseholdTest {
         assertEquals(true, a.h.isUsed(login))
         val b = tv("Bedroom", logins = listOf(login))
         assertEquals(Created.USED, b.h.create(login))
-        letIn(a, b, login)
+        letIn(b, login)
         assertEquals(listOf("Floris", "Kid"), b.names)
         assertTrue(b.disk.rows.profiles.all.first { it.name == "Kid" }.kids)
         assertEquals(20, b.minutes("m:t1"))
@@ -239,7 +233,7 @@ class HouseholdTest {
         // Taken away here, but not on the other TV.
         b.list("m:t7", true); b.list("m:t7", false)
         b.disk.alone { t -> t.removed.put(RemovedEntity(b.first(), RemovedEntity.HISTORY, "", 1)) }
-        letIn(a, b, login)
+        letIn(b, login)
         return a to b
     }
 
@@ -285,7 +279,7 @@ class HouseholdTest {
         val old = tv("B", logins = listOf(login))
         old.rename("Kid")
         old.profile(ProfileEntity(name = "Guest", avatar = "x", color = 3))
-        letIn(a, old, login)
+        letIn(old, login)
         // The same name is the first answer.
         assertEquals(listOf("Kid", "Floris"), old.h.unsure.value!!.others.map { it.name })
         old.h.answer(old.h.unsure.value!!, old.h.unsure.value!!.others.first().profile)
@@ -321,7 +315,7 @@ class HouseholdTest {
             t.profiles.remove(kid.id)
             t.removed.put(RemovedEntity(0, RemovedEntity.PROFILE, kid.syncId, Clock.now()))
         }
-        letIn(a, b, login)
+        letIn(b, login)
         assertEquals(null, b.h.unsure.value)
         a.h.sync()
         assertEquals(listOf("Floris", "Kid"), a.names)
@@ -498,7 +492,7 @@ class HouseholdTest {
         a.h.create(login)
         assertEquals(11, calls.count { it == "push" })
         val b = tv("B", logins = listOf(login))
-        letIn(a, b, login)
+        letIn(b, login)
         assertEquals(1000, b.disk.rows.progress.size)
         calls.clear()
         a.watch("m:t3", 9)
@@ -519,13 +513,55 @@ class HouseholdTest {
         assertTrue("Kitchen" in c.h.details().devices.map { it.name })
     }
 
-    @Test fun `a device with another subscription comes in with a code, and links that`() = test {
+    @Test fun `a device with another subscription comes in with the recovery code, and links that`() = test {
         val (a) = pair()
         val other = provider()
         val c = tv("Phone", logins = listOf(other))
-        letIn(a, c, null)
+        assertEquals(Joined.UNKNOWN, c.h.join(other))
+        assertEquals(Recovering.DONE, c.h.recover(a.h.newRecoveryCode()))
         assertTrue(c.h.link(other))
-        assertEquals(true, tv("Tablet", logins = listOf(other)).h.isUsed(other))
+        letIn(tv("Tablet", logins = listOf(other)), other)
+        assertEquals(4, a.h.details().devices.size)
+    }
+
+    @Test fun `with an older app the login lets others in once that one is updated`() = test {
+        // Only the imitation can be made to forget.
+        if (real != null) return@test
+        val login = provider()
+        val old = tv("A", logins = listOf(login))
+        old.h.create(login)
+        server.forgetKeys()
+        old.disk.older()
+        val b = tv("B", logins = listOf(login))
+        val setup = HouseholdSetup(b.h, login, this, false)
+        setup.begin()
+        untilTrue("used") { setup.view.value == SetupView.Used }
+        setup.yes()
+        untilTrue("too old") { setup.view.value == SetupView.Failed(Joined.OLD) }
+        assertFalse(b.h.on)
+        // Updated: one more call, once.
+        calls.clear()
+        val a = old.restart()
+        a.h.sync()
+        a.h.sync()
+        assertEquals(1, calls.count { it == "link" })
+        setup.again()
+        untilTrue("used again") { setup.view.value == SetupView.Used }
+        setup.yes()
+        untilTrue("in") { setup.view.value == SetupView.Done }
+        assertTrue(b.h.on)
+        setup.close()
+    }
+
+    @Test fun `too many devices is said`() = test {
+        val (a, _, login) = pair()
+        val code = a.h.details().logins.single().login
+        val api = HouseholdApi(line, real?.first ?: "https://sync.test/", APP)
+        for (i in 2 until 20) api.enter(code, toBase64(random(32)))
+        val c = tv("One too many", logins = listOf(login))
+        assertEquals(Joined.MANY, c.h.join(login))
+        assertEquals(Recovering.MANY, c.h.recover(a.h.newRecoveryCode()))
+        assertFalse(c.h.on)
     }
 
     @Test fun `a device that was taken out goes on by itself and keeps everything`() = test {
@@ -597,7 +633,7 @@ class HouseholdTest {
         a.watch("m:t27205", 45)
         a.h.sync()
         val c = tv("New", logins = listOf(login))
-        letIn(a, c, login)
+        letIn(c, login)
         c.catalog["m:n:inception:2010"] = title("m:n:inception:2010", "inception")
         c.h.catalogChanged()
         c.h.sync()
@@ -619,21 +655,25 @@ class HouseholdTest {
         second.begin()
         untilTrue("used") { second.view.value == SetupView.Used }
         second.yes()
-        val v = until("waiting") { second.view.value as? SetupView.Waiting }
-        assertEquals(v.code, a.h.lookForAsking().first().code)
-        // The other TV is not at hand after all.
-        second.useCode()
-        second.enter("WRONG")
-        untilTrue("wrong") { second.view.value == SetupView.Recovery(Recovering.UNKNOWN) }
-        second.enter(a.h.newRecoveryCode())
         untilTrue("in") { second.view.value == SetupView.Done }
         assertTrue(b.h.on)
+        assertEquals(listOf("A", "B"), a.h.details().devices.map { it.name })
+
+        // Another way in.
+        val c = tv("C", logins = listOf(login))
+        val other = HouseholdSetup(c.h, login, this, false)
+        other.useCode()
+        other.enter("WRONG")
+        untilTrue("wrong") { other.view.value == SetupView.Recovery(Recovering.UNKNOWN) }
+        other.enter(a.h.newRecoveryCode())
+        untilTrue("in with the code") { other.view.value == SetupView.Done }
+        assertTrue(c.h.on)
 
         // Already in: nothing to ask.
         val third = HouseholdSetup(b.h, login, this, false)
         third.begin()
         assertEquals(SetupView.Done, third.view.value)
-        listOf(first, second, third).forEach { it.close() }
+        listOf(first, second, other, third).forEach { it.close() }
     }
 
     @Test fun `logging in never waits for the server`() = test {
@@ -644,7 +684,7 @@ class HouseholdTest {
         untilTrue("quiet") { quiet.view.value == SetupView.Done }
         val asked = HouseholdSetup(a.h, PROVIDER, this, true, 500)
         asked.begin()
-        untilTrue("asked") { asked.view.value == SetupView.Failed(JoinStep.Offline) }
+        untilTrue("asked") { asked.view.value == SetupView.Failed(Joined.OFFLINE) }
         // A server that takes forever.
         val forever = Household(HouseholdApi({ _, _ -> awaitCancellation() }, "https://sync.test", APP), Disk(), a.scope, options(a))
         val screen = CoroutineScope(Dispatchers.Default.limitedParallelism(1)).also { scopes += it }
@@ -668,47 +708,7 @@ class HouseholdTest {
         a.h.sync()
         assertEquals(true, a.h.isUsed(new))
         assertEquals(false, a.h.isUsed(login))
-    }
-
-    @Test fun `a TV that was answered while a look was still on its way is not asked about again`() = test {
-        val (a, _, login) = pair()
-        for (allow in listOf(true, false)) {
-            val c = tv("C $allow", logins = listOf(login))
-            val j = c.h.join(login)
-            untilTrue("waiting") { j.state.value is JoinStep.Waiting }
-            val asks = a.h.lookForAsking().first()
-            val hold = CompletableDeferred<Unit>()
-            val held = CompletableDeferred<Unit>()
-            late = { held.complete(Unit); hold.await() }
-            val look = a.scope.launch { a.h.lookForAsking() }
-            held.await()
-            late = null
-            if (allow) a.h.approve(asks) else a.h.refuse(asks)
-            hold.complete(Unit)
-            look.join()
-            assertEquals(emptyList<Asking>(), a.h.asking.value)
-        }
-    }
-
-    @Test fun `a TV that is refused stays out, and one that goes back stops asking`() = test {
-        val (a, _, login) = pair()
-        val c = tv("Stranger", logins = listOf(login))
-        val j = c.h.join(login)
-        untilTrue("waiting") { j.state.value is JoinStep.Waiting }
-        a.h.refuse(a.h.lookForAsking().first())
-        untilTrue("refused") { j.state.value == JoinStep.Refused }
-        assertFalse(c.h.on)
-        val again = c.h.join(login)
-        untilTrue("waiting") { again.state.value is JoinStep.Waiting }
-        assertEquals(1, a.h.lookForAsking().size)
-        again.cancel()
-        untilTrue("taken back") { a.h.lookForAsking().isEmpty() }
-        calls.clear()
-        // Gone back before the server had even answered: taken back all the same.
-        c.h.join(login).cancel()
-        delay(400)
-        assertEquals(0, calls.count { it == "joinState" })
-        assertEquals(0, a.h.lookForAsking().size)
+        letIn(tv("C", logins = listOf(new)), new)
     }
 
     // ---- One stream (HouseholdRoom)

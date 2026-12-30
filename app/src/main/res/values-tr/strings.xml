@@ -716,7 +716,7 @@
     <string name="country_AFRICA">Afrika</string>
     <string name="country_INTERNATIONAL">Uluslararası</string>
     <string name="devices_title">Cihazlarınız</string>
-    <string name="devices_about">Her televizyonda, telefonda ve bilgisayarda kaldığınız yerden devam edin: profiller, geçmiş, Listem ve favori kanallar her yerde aynı kalır. Hepsi yalnızca kendi cihazlarınızda bulunan bir anahtarla kilitlidir.</string>
+    <string name="devices_about">Her televizyonda, telefonda ve bilgisayarda kaldığınız yerden devam edin: profiller, geçmiş, Listem ve favori kanallar her yerde aynı kalır. Hepsi kilitlidir ve yalnızca giriş bilgilerinizle açılır.</string>
     <string name="devices_turn_on">Diğer cihazlarla eşitle</string>
     <string name="devices_checking">Diğer cihazlarınız aranıyor…</string>
     <string name="devices_first">Profilleriniz ve geçmişiniz diğer cihazlarınızda da kullanılsın mı?</string>
@@ -729,15 +729,13 @@
     <string name="devices_later">Bunu daha sonra Ayarlar içindeki Cihazlarınız bölümünden değiştirebilirsiniz.</string>
     <string name="devices_used">Bu abonelik zaten başka bir cihazda kullanılıyor. O profillerle devam edilsin mi?</string>
     <string name="devices_separate">Ayrı başla</string>
-    <string name="devices_wait_title">Bu cihaza izin verin</string>
-    <string name="devices_wait_text">Zaten kullandığınız bir cihazda boschtv\'yi açın. Orada bu cihazın katılıp katılamayacağı sorulur; sorulmazsa Ayarlar, Cihazlarınız bölümüne bakın. Aynı kodu gösteriyorsa izin verin.</string>
     <string name="devices_use_code">Kurtarma kodunu kullan</string>
     <string name="devices_code">Kurtarma kodu</string>
     <string name="devices_code_wrong">Bu kod çalışmıyor. Kontrol edip yeniden deneyin.</string>
     <string name="devices_loading">Profilleriniz alınıyor…</string>
-    <string name="devices_refused">Diğer cihazınız bu cihaza izin vermedi.</string>
-    <string name="devices_expired">Çok uzun sürdü. Yeniden deneyin.</string>
     <string name="devices_offline">Diğer cihazlarınıza şu anda ulaşılamıyor. Daha sonra yeniden deneyin.</string>
+    <string name="devices_old_app">Önce diğer cihazlarınızın daha yeni bir sürüme ihtiyacı var. Birinde boschtv uygulamasını güncelleyin, bir kez açın ve burada yeniden deneyin.</string>
+    <string name="devices_many">Zaten 20 cihaz var. Başka bir cihazda, Ayarlar içindeki Cihazlarınız bölümünden eski bir cihazı kaldırın.</string>
     <string name="devices_try_again">Yeniden dene</string>
     <string name="devices_synced">Son eşitleme: %1$s</string>
     <string name="devices_waiting">Şu anda eşitlenemiyor. Kendiliğinden yeniden denenecek.</string>
@@ -745,10 +743,6 @@
     <string name="devices_this">Bu cihaz</string>
     <string name="devices_last_used">Son kullanım: %1$s</string>
     <string name="devices_remove">Kaldır</string>
-    <string name="devices_asks">%1$s profillerinizi kullanmak istiyor</string>
-    <string name="devices_asks_code">Yalnızca ekranında %1$s yazıyorsa izin verin</string>
-    <string name="devices_allow">İzin ver</string>
-    <string name="devices_refuse">İzin verme</string>
     <string name="devices_add_hint">Bir cihaz eklemek için o cihazda aynı abonelikle giriş yapın. Ardından burada görünür.</string>
     <string name="devices_new_code">Kurtarma kodu oluştur</string>
     <string name="devices_new_code_hint">Yanınızda başka bir cihaz olmadığında kullanılır. Yeni kod öncekinin yerine geçer.</string>
@@ -762,5 +756,4 @@
     <string name="devices_same">“%1$s” ile aynı kişi</string>
     <string name="devices_someone_else">Başka biri</string>
     <string name="devices_who_later">Siz seçene kadar hiçbir şey paylaşılmaz. Bunu daha sonra Ayarlar\'da, Cihazlarınız bölümünde de yapabilirsiniz.</string>
-    <string name="devices_asks_same">Yalnızca diğer ekranda bu kod görünüyorsa izin verin:</string>
 </resources>

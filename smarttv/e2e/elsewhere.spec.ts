@@ -88,14 +88,6 @@ async function two(browser: Browser): Promise<[Page, Page]> {
   const a = await tv(browser)
   await loggedIn(a)
   const b = await tv(browser)
-  await expect(b.getByText('Allow this device')).toBeVisible()
-  await open(a, 'settings')
-  await expect.poll(() => focused(a), { timeout: 60_000 }).toBe('Subscription')
-  await press(a, 'ArrowDown')
-  await press(a, 'ArrowRight')
-  await expect(a.getByText(/wants to use your profiles/)).toBeVisible({ timeout: 10_000 })
-  for (let i = 0; i < 15 && (await focused(a)) !== 'Allow'; i++) await press(a, 'ArrowUp')
-  await press(a, 'Enter')
   await loggedIn(b)
   return [a, b]
 }

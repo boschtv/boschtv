@@ -21,9 +21,7 @@ class ServerItem(val id: String, val rev: Long, val data: String?)
 class Pulled(val items: List<ServerItem>, val next: String, val more: Boolean)
 class Offered(val id: String, val base: Long, val data: String)
 class Pushed(val rev: Long, val saved: List<String>, val conflicts: List<ServerItem>)
-class Waiting(val join: String, val name: String, val publicKey: String)
-class JoinState(val state: String, val device: String?, val publicKey: String?, val wrapped: String?)
-class Recovered(val device: String, val wrapped: String)
+class CameIn(val device: String, val wrapped: String)
 
 /** [name]: locked. */
 class ListedDevice(val id: String, val name: String?, val used: Long, val me: Boolean)
@@ -77,22 +75,16 @@ class HouseholdApi(private val line: Line, url: String, private val appKey: Stri
 
     suspend fun lookup(login: String): Boolean = call("lookup", "login" to login)["known"] == true
 
-    /** The new device. */
-    suspend fun create(secret: String, name: String, login: String?, label: String?): String =
-        call("create", "secret" to secret, "name" to name, "login" to login, "label" to label).text("device")
+    /** The new device. [wrapped]: the household key, for whoever has the login. */
+    suspend fun create(secret: String, name: String, login: String?, label: String?, wrapped: String?): String =
+        call("create", "secret" to secret, "name" to name, "login" to login, "label" to label, "wrapped" to wrapped).text("device")
 
-    /** What the question is called from now on. */
-    suspend fun join(publicKey: String, code: String, secret: String, name: String, login: String?): String =
-        call("join", "publicKey" to publicKey, "code" to code, "secret" to secret, "name" to name, "login" to login).text("join")
+    /** Into the household with [login]. */
+    suspend fun enter(login: String, secret: String): CameIn = cameIn(call("enter", "login" to login, "secret" to secret))
 
-    suspend fun joinState(join: String, secret: String): JoinState = call("joinState", "join" to join, "secret" to secret).let {
-        JoinState(it.text("state"), it["device"] as? String, it["publicKey"] as? String, it["wrapped"] as? String)
-    }
+    suspend fun recover(recovery: String, secret: String): CameIn = cameIn(call("recover", "recovery" to recovery, "secret" to secret))
 
-    suspend fun cancelJoin(join: String, secret: String) { call("cancelJoin", "join" to join, "secret" to secret) }
-
-    suspend fun recover(recovery: String, secret: String): Recovered =
-        call("recover", "recovery" to recovery, "secret" to secret).let { Recovered(it.text("device"), it.text("wrapped")) }
+    private fun cameIn(o: Map<*, *>) = CameIn(o.text("device"), o.text("wrapped"))
 
     // ---- In one
 
@@ -105,14 +97,6 @@ class HouseholdApi(private val line: Line, url: String, private val appKey: Stri
             Pushed(r.long("rev"), (r["saved"] as? List<*>).orEmpty().map { it as String }, r.list("conflicts").map(::item))
         }
 
-    suspend fun joins(m: Member, code: String?): List<Waiting> =
-        call(m, "joins", "code" to code).list("joins").map { Waiting(it.text("join"), it.text("name"), it.text("publicKey")) }
-
-    suspend fun approve(m: Member, join: String, publicKey: String, wrapped: String, name: String) {
-        call(m, "approve", "join" to join, "publicKey" to publicKey, "wrapped" to wrapped, "name" to name)
-    }
-
-    suspend fun refuse(m: Member, join: String) { call(m, "refuse", "join" to join) }
     suspend fun setRecovery(m: Member, recovery: String, wrapped: String) { call(m, "setRecovery", "recovery" to recovery, "wrapped" to wrapped) }
 
     suspend fun household(m: Member): Overview = call(m, "household").let { r ->
@@ -130,7 +114,7 @@ class HouseholdApi(private val line: Line, url: String, private val appKey: Stri
 
     suspend fun rename(m: Member, name: String) { call(m, "rename", "name" to name) }
     suspend fun removeDevice(m: Member, id: String) { call(m, "removeDevice", "id" to id) }
-    suspend fun link(m: Member, login: String, label: String) { call(m, "link", "login" to login, "label" to label) }
+    suspend fun link(m: Member, login: String, label: String, wrapped: String) { call(m, "link", "login" to login, "label" to label, "wrapped" to wrapped) }
     suspend fun unlink(m: Member, login: String) { call(m, "unlink", "login" to login) }
     suspend fun erase(m: Member) { call(m, "erase") }
 

@@ -716,7 +716,7 @@
     <string name="country_AFRICA">Afrika</string>
     <string name="country_INTERNATIONAL">Internationaal</string>
     <string name="devices_title">Je apparaten</string>
-    <string name="devices_about">Ga op elke tv, telefoon en computer verder waar je was: profielen, geschiedenis, Mijn lijst en favoriete zenders blijven overal gelijk. Alles zit op slot met een sleutel die alleen je eigen apparaten hebben.</string>
+    <string name="devices_about">Ga op elke tv, telefoon en computer verder waar je was: profielen, geschiedenis, Mijn lijst en favoriete zenders blijven overal gelijk. Alles zit op slot en gaat alleen open met jouw inloggegevens.</string>
     <string name="devices_turn_on">Synchroniseren met andere apparaten</string>
     <string name="devices_checking">Je andere apparaten zoeken…</string>
     <string name="devices_first">Je profielen en geschiedenis ook op je andere apparaten gebruiken?</string>
@@ -729,15 +729,13 @@
     <string name="devices_later">Je kunt dit later aanpassen bij Instellingen, onder Je apparaten.</string>
     <string name="devices_used">Dit abonnement wordt al op een ander apparaat gebruikt. Verdergaan met die profielen?</string>
     <string name="devices_separate">Apart beginnen</string>
-    <string name="devices_wait_title">Sta dit apparaat toe</string>
-    <string name="devices_wait_text">Open boschtv op een apparaat dat je al gebruikt. Daar wordt gevraagd of dit apparaat mee mag doen; kijk anders bij Instellingen, Je apparaten. Sta het toe als daar dezelfde code staat.</string>
     <string name="devices_use_code">Herstelcode gebruiken</string>
     <string name="devices_code">Herstelcode</string>
     <string name="devices_code_wrong">Deze code werkt niet. Controleer hem en probeer het opnieuw.</string>
     <string name="devices_loading">Je profielen ophalen…</string>
-    <string name="devices_refused">Je andere apparaat heeft dit apparaat niet toegestaan.</string>
-    <string name="devices_expired">Het duurde te lang. Probeer het opnieuw.</string>
     <string name="devices_offline">Je andere apparaten zijn nu niet te bereiken. Probeer het later opnieuw.</string>
+    <string name="devices_old_app">Je andere apparaten hebben eerst een nieuwere versie nodig. Werk boschtv op een ervan bij, open het één keer en probeer het hier opnieuw.</string>
+    <string name="devices_many">Er zijn al 20 apparaten. Verwijder een oud apparaat op een ander apparaat, bij Instellingen onder Je apparaten.</string>
     <string name="devices_try_again">Opnieuw proberen</string>
     <string name="devices_synced">Laatst gesynchroniseerd: %1$s</string>
     <string name="devices_waiting">Synchroniseren lukt nu niet. Het wordt vanzelf opnieuw geprobeerd.</string>
@@ -745,10 +743,6 @@
     <string name="devices_this">Dit apparaat</string>
     <string name="devices_last_used">Laatst gebruikt %1$s</string>
     <string name="devices_remove">Verwijderen</string>
-    <string name="devices_asks">%1$s wil je profielen gebruiken</string>
-    <string name="devices_asks_code">Sta het alleen toe als op dat scherm %1$s staat</string>
-    <string name="devices_allow">Toestaan</string>
-    <string name="devices_refuse">Niet toestaan</string>
     <string name="devices_add_hint">Log op een ander apparaat in met hetzelfde abonnement om het toe te voegen. Het verschijnt dan hier.</string>
     <string name="devices_new_code">Herstelcode maken</string>
     <string name="devices_new_code_hint">Voor als je geen ander apparaat bij de hand hebt. Een nieuwe code vervangt de vorige.</string>
@@ -762,5 +756,4 @@
     <string name="devices_same">Dezelfde persoon als “%1$s”</string>
     <string name="devices_someone_else">Iemand anders</string>
     <string name="devices_who_later">Er wordt niets gedeeld tot je kiest. Het kan ook later bij Instellingen, onder Je apparaten.</string>
-    <string name="devices_asks_same">Sta het alleen toe als het andere scherm deze code laat zien:</string>
 </resources>

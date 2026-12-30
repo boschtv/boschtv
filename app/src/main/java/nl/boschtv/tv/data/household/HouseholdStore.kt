@@ -4,8 +4,8 @@ import nl.boschtv.tv.data.db.HouseholdDatabase
 import nl.boschtv.tv.data.db.MetaEntity
 import nl.boschtv.tv.data.db.SharedItemEntity
 
-/** A login this device linked, to follow a changed password. */
-data class Linked(val host: String, val username: String, val code: String)
+/** A login this device linked, to follow a changed password. [open]: with the key others come in with. */
+data class Linked(val host: String, val username: String, val code: String, val open: Boolean)
 
 /** This device's place in the household. */
 data class Me(
@@ -29,9 +29,9 @@ interface HouseholdStore {
     suspend fun me(): Me?
     suspend fun items(): List<Reconciler.Known>
 
-    /** The codes of logins, which take long to work out. */
-    suspend fun codes(): Map<String, String>
-    suspend fun saveCode(name: String, code: String)
+    /** The keys of logins, which take long to work out. */
+    suspend fun logins(): Map<String, LoginKeys>
+    suspend fun saveLogin(name: String, keys: LoginKeys)
 
     /** In a household: nothing of it is known yet. */
     suspend fun begin(me: Me)
@@ -46,9 +46,15 @@ class RoomHouseholdStore(private val db: HouseholdDatabase) : HouseholdStore {
 
     override suspend fun items(): List<Reconciler.Known> = dao.all().map { Reconciler.Known(it.id, it.rev, it.item?.let(::unpacked), it.newer) }
 
-    override suspend fun codes(): Map<String, String> = dao.metaLike("$LOGIN%").associate { it.key.removePrefix(LOGIN) to it.value }
+    override suspend fun logins(): Map<String, LoginKeys> = buildMap {
+        for (it in dao.metaLike("$LOGIN%")) {
+            // Kept by an app of before 2.44: only the code, so that one is worked out again.
+            val key = fromBase64(it.value.substringAfter(' ', "")).takeIf { k -> k?.size == 32 } ?: continue
+            put(it.key.removePrefix(LOGIN), LoginKeys(it.value.substringBefore(' '), key))
+        }
+    }
 
-    override suspend fun saveCode(name: String, code: String) = dao.save(MetaEntity(LOGIN + name, code))
+    override suspend fun saveLogin(name: String, keys: LoginKeys) = dao.save(MetaEntity(LOGIN + name, "${keys.code} ${toBase64(keys.key)}"))
 
     override suspend fun begin(me: Me) = dao.begin(MetaEntity(ME, written(me)))
 
@@ -64,7 +70,7 @@ class RoomHouseholdStore(private val db: HouseholdDatabase) : HouseholdStore {
         fun written(m: Me): String = json(
             mapOf(
                 "device" to m.device, "secret" to m.secret, "household" to m.household, "after" to m.after, "syncedAt" to m.syncedAt, "joining" to m.joining,
-                "linked" to m.linked.map { listOf(it.host, it.username, it.code) },
+                "linked" to m.linked.map { listOf(it.host, it.username, it.code, it.open) },
             ),
         )
 
@@ -72,7 +78,7 @@ class RoomHouseholdStore(private val db: HouseholdDatabase) : HouseholdStore {
             val o = parseJson(text) as Map<*, *>
             return Me(
                 o["device"] as String, o["secret"] as String, o["household"] as String, o["after"] as String, (o["syncedAt"] as Double).toLong(), o["joining"] == true,
-                (o["linked"] as List<*>).map { it as List<*>; Linked(it[0] as String, it[1] as String, it[2] as String) },
+                (o["linked"] as List<*>).map { it as List<*>; Linked(it[0] as String, it[1] as String, it[2] as String, it.getOrNull(3) == true) },
             )
         }
     }

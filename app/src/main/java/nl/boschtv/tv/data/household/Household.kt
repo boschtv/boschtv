@@ -4,15 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -34,28 +30,11 @@ sealed interface HouseholdState {
     data class On(val syncedAt: Long, val problem: Problem?) : HouseholdState
 }
 
-sealed interface JoinStep {
-    data object Asking : JoinStep
-
-    /** To be allowed on another device, which shows the same [code]. */
-    data class Waiting(val code: String) : JoinStep
-
-    /** Allowed: getting the profiles. */
-    data object Loading : JoinStep
-    data object Done : JoinStep
-    data object Refused : JoinStep
-    data object Expired : JoinStep
-    data object Offline : JoinStep
-
-    /** Nobody uses this login (any more). */
-    data object Unknown : JoinStep
-}
-
-/** [cancel]: nobody waits for it any more. Does nothing once this device is allowed in. */
-class Joining(val state: StateFlow<JoinStep>, val cancel: () -> Unit)
-
-/** A device that wants to come in. */
-class Asking(val join: String, val code: String, val name: String, val publicKey: ByteArray)
+/**
+ * How coming in went. UNKNOWN: no household has this login. OLD: none of its devices has an app yet that lets others in
+ * by the login. MANY: it has as many devices as it can have.
+ */
+enum class Joined { DONE, UNKNOWN, OLD, MANY, OFFLINE }
 
 /** A person of the household. */
 data class Other(val profile: String, val name: String)
@@ -68,7 +47,7 @@ data class OwnLogin(val login: String, val label: String?)
 data class Details(val devices: List<OwnDevice>, val logins: List<OwnLogin>, val recovery: Boolean)
 
 enum class Created { DONE, USED, OFFLINE }
-enum class Recovering { DONE, UNKNOWN, OFFLINE }
+enum class Recovering { DONE, UNKNOWN, MANY, OFFLINE }
 
 /** Something somebody did on this TV. FINISHED: a film or an episode was seen to its end. */
 enum class Did { PROGRESS, FINISHED, OTHER }
@@ -86,8 +65,6 @@ class HouseholdOptions(
     /** Series something was seen of on another device. */
     val onSeries: suspend (Set<TitleAt>) -> Unit,
     val report: (Throwable) -> Unit,
-    /** Milliseconds between two looks at who is asking, or whether this one may come in; null = the usual. */
-    val askEvery: Long? = null,
 )
 
 /**
@@ -103,14 +80,6 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
 
     private val _state = MutableStateFlow<HouseholdState>(HouseholdState.Off(false))
     val state: StateFlow<HouseholdState> = _state
-
-    private val _asking = MutableStateFlow<List<Asking>>(emptyList())
-
-    /** Questions that were answered here: a look that was still on its way then does not bring them back. */
-    private val answered = MutableStateFlow<Set<String>>(emptySet())
-
-    /** Devices waiting to be allowed in; kept up to date by [watchAsking]. */
-    val asking: StateFlow<List<Asking>> = _asking
 
     private val _unsure = MutableStateFlow<Someone?>(null)
 
@@ -134,7 +103,9 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
     private var restedAt = Clock.running() - SOON
     /** When the last pause was, or will be, passed on. */
     private var pausedAt = Clock.running() - PAUSES
-    private val codes = HashMap<String, String>()
+
+    /** What the slow hash of a login gave. */
+    private val keys = HashMap<String, LoginKeys>()
 
     init {
         api.onTime = Clock::heard
@@ -144,7 +115,7 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
     private val opened = scope.launch {
         if (store == null) return@launch
         try {
-            codes += store.codes()
+            keys += store.logins()
             store.me()?.let { begin(it, store.items()) }
         } catch (e: CancellationException) {
             throw e
@@ -170,7 +141,7 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
     /** Whether another device already uses this subscription; null when that cannot be known now. */
     suspend fun isUsed(login: Source): Boolean? = here {
         try {
-            api.lookup(code(login))
+            api.lookup(keysOf(login).code)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -178,15 +149,15 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         }
     }
 
-    /** The first device: its profiles are the household's. USED: another one was first, so ask to join that. */
+    /** The first device: its profiles are the household's. USED: another one was first, so [join] that. */
     suspend fun create(login: Source?): Created = here {
         val key = random(32)
         val lock = HouseholdKeys(key).lock
         val secret = toBase64(random(32))
         try {
-            val code = login?.let { code(it) }
-            val device = api.create(secret, sealName(lock, o.deviceName()), code, login?.let { sealName(lock, labelOf(it)) })
-            enter(device, secret, key, if (login != null && code != null) listOf(linkOf(login, code)) else emptyList(), joined = false)
+            val keys = login?.let { keysOf(it) }
+            val device = api.create(secret, sealName(lock, o.deviceName()), keys?.code, login?.let { sealName(lock, labelOf(it)) }, keys?.let { toBase64(wrapForLogin(it.key, key)) })
+            enter(device, secret, key, if (login != null && keys != null) listOf(linkOf(login, keys.code)) else emptyList(), joined = false)
             Created.DONE
         } catch (e: CancellationException) {
             throw e
@@ -195,71 +166,36 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         }
     }
 
-    /** Asks the devices of the household with [login] to be let in, and waits for that. */
-    fun join(login: Source?): Joining {
-        val step = MutableStateFlow<JoinStep>(JoinStep.Asking)
+    /** Into the household with [login]: whoever has the login may come in. */
+    suspend fun join(login: Source): Joined = here {
         val secret = toBase64(random(32))
-        /** The question that is on the other devices now. */
-        var open: String? = null
-        // Best effort: without it the question goes away by itself after ten minutes.
-        fun takeBack() {
-            val join = open ?: return
-            open = null
-            scope.launch { runCatching { api.cancelJoin(join, secret) } }
-        }
-        val job = later {
-            val pair = keyPair()
-            val code = joinCode(pair.publicKey)
-            try {
-                val found = login?.let { code(it) }
-                // Not given up on halfway: what was asked has to be known to take it back.
-                withContext(NonCancellable) {
-                    open = api.join(toBase64(pair.publicKey), code, secret, o.deviceName().take(MAX_DEVICE_NAME), found)
-                }
-                if (!currentCoroutineContext().isActive) return@later takeBack()
-                step.value = JoinStep.Waiting(showCode(code))
-                val answer = answerTo(open!!, secret)
-                open = null
-                when (answer.state) {
-                    "approved" -> Unit
-                    "expired" -> { step.value = JoinStep.Expired; return@later }
-                    else -> { step.value = JoinStep.Refused; return@later }
-                }
-                val theirs = fromBase64(answer.publicKey.orEmpty())
-                val wrapped = fromBase64(answer.wrapped.orEmpty())
-                val key = if (theirs != null && wrapped != null) unwrapJoin(wrapped, theirs, pair) else null
-                if (key == null || answer.device == null) { step.value = JoinStep.Refused; return@later }
-                step.value = JoinStep.Loading
-                enter(answer.device, secret, key, if (login != null && found != null) listOf(linkOf(login, found)) else emptyList(), joined = true)
-                step.value = JoinStep.Done
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                step.value = if (e is Refused && e.code == "login_unknown") JoinStep.Unknown else JoinStep.Offline
+        try {
+            val keys = keysOf(login)
+            val r = api.enter(keys.code, secret)
+            val key = fromBase64(r.wrapped)?.let { unwrapLogin(keys.key, it) } ?: return@here Joined.OLD
+            enter(r.device, secret, key, listOf(linkOf(login, keys.code)), joined = true)
+            sayName()
+            Joined.DONE
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            when ((e as? Refused)?.code) {
+                "login_unknown" -> Joined.UNKNOWN
+                "not_open" -> Joined.OLD
+                "too_many" -> Joined.MANY
+                else -> { complain(e); Joined.OFFLINE }
             }
         }
-        val cancel: () -> Unit = {
-            scope.launch {
-                // Once it is allowed in, going away must not undo that halfway.
-                if (step.value == JoinStep.Asking || step.value is JoinStep.Waiting) { job.cancel(); takeBack() }
-            }
-        }
-        return Joining(step, cancel)
     }
 
-    private suspend fun answerTo(join: String, secret: String): JoinState {
-        while (true) {
-            delay(o.askEvery ?: ASK_EVERY)
-            try {
-                val answer = api.joinState(join, secret)
-                if (answer.state != "waiting") return answer
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Refused) {
-                throw e
-            } catch (_: Exception) {
-                // A moment without internet: the question still stands.
-            }
+    /** Only what it is called in the list: not worth failing for. */
+    private suspend fun sayName() {
+        val me = me ?: return
+        try {
+            api.rename(me, sealName(lock, o.deviceName()))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
         }
     }
 
@@ -272,13 +208,16 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
             val key = fromBase64(r.wrapped)?.let { open(code.key, it, "recovery") }
             if (key == null) return@here Recovering.UNKNOWN
             enter(r.device, secret, key, emptyList(), joined = true)
-            // Only what it is called in the list: not worth failing for.
-            me?.let { runCatching { api.rename(it, sealName(lock, o.deviceName())) } }
+            sayName()
             Recovering.DONE
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (e is Refused && e.code == "recovery_unknown") Recovering.UNKNOWN else { complain(e); Recovering.OFFLINE }
+            when ((e as? Refused)?.code) {
+                "recovery_unknown" -> Recovering.UNKNOWN
+                "too_many" -> Recovering.MANY
+                else -> { complain(e); Recovering.OFFLINE }
+            }
         }
     }
 
@@ -359,7 +298,6 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         failures = 0
         timer?.cancel()
         timer = null
-        _asking.value = emptyList()
         _unsure.value = null
         answers.clear()
         _state.value = HouseholdState.Off(removed)
@@ -383,58 +321,14 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         showCode(code)
     }
 
-    /** Looks for devices that want to come in with a subscription of this household, or with [typed], the code they show. */
-    suspend fun lookForAsking(typed: String? = null): List<Asking> = here {
-        if (me == null) return@here emptyList()
-        val out = asked { api.joins(it, typed) }.mapNotNull { j ->
-            // The code comes from the key itself: a server that put another key in shows another code.
-            fromBase64(j.publicKey)?.takeIf { it.size == 32 }?.let { Asking(j.join, showCode(joinCode(it)), j.name, it) }
-        }
-        if (typed == null) _asking.value = out.filter { it.join !in answered.value }
-        out
-    }
-
-    /** Keeps looking until it is cancelled. [near]: "Your devices" is open, so somebody is waiting for it. */
-    suspend fun watchAsking(near: Boolean = true) {
-        val since = Clock.running()
-        while (true) {
-            try {
-                if (on) lookForAsking()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The page says itself that there is no connection.
-            }
-            delay(o.askEvery ?: if (Clock.running() - since < ASK_BRISKLY) (if (near) ASK_EVERY else ASK_NOW_AND_THEN) else ASK_SELDOM)
-        }
-    }
-
-    suspend fun approve(a: Asking) = here {
-        asked {
-            val w = wrapForJoin(fromBase64(it.household)!!, a.publicKey)
-            api.approve(it, a.join, toBase64(w.publicKey), toBase64(w.wrapped), sealName(lock, a.name))
-        }
-        gone(a)
-    }
-
-    suspend fun refuse(a: Asking) = here {
-        _asking.update { l -> l.filter { it.join != a.join } }
-        asked { api.refuse(it, a.join) }
-        gone(a)
-    }
-
-    private fun gone(a: Asking) {
-        answered.update { it + a.join }
-        _asking.update { l -> l.filter { it.join != a.join } }
-    }
-
     /** Makes [login] a way in as well. False: it is another household's. */
     suspend fun link(login: Source): Boolean = here { linkNow(login) }
 
     private suspend fun linkNow(login: Source): Boolean {
-        val code = code(login)
+        val keys = keysOf(login)
+        val code = keys.code
         try {
-            asked { api.link(it, code, sealName(lock, labelOf(login))) }
+            asked { api.link(it, code, sealName(lock, labelOf(login)), toBase64(wrapForLogin(keys.key, fromBase64(it.household)!!))) }
         } catch (e: Refused) {
             if (e.code == "login_taken") return false
             throw e
@@ -450,14 +344,14 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         saveMe { it.copy(linked = it.linked.filter { l -> l.code != code }) }
     }
 
-    /** The code [login] is known by in [Details.logins]. Takes a slow TV a second the first time. */
-    private suspend fun code(login: Source): String {
+    /** Its code is what [login] is known by in [Details.logins]. Takes a slow TV a second the first time. */
+    private suspend fun keysOf(login: Source): LoginKeys {
         val all = listOf(serverName(login.host), login.username.trim(), login.password.trim()).joinToString(NUL)
         val name = toBase64(MessageDigest.getInstance("SHA-256").digest(all.toByteArray()))
-        return codes[name] ?: withContext(Dispatchers.Default) { loginCode(login.host, login.username, login.password) }.also {
-            codes[name] = it
+        return keys[name] ?: withContext(Dispatchers.Default) { loginKeys(login.host, login.username, login.password) }.also {
+            keys[name] = it
             try {
-                store?.saveCode(name, it)
+                store?.saveLogin(name, it)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -629,12 +523,17 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         return Reconciler.Known(it.id, it.rev, (opened as? Opened.Is)?.item, opened == Opened.Newer)
     }
 
-    /** The provider gave a new password: the household is found by the new one from now on. */
+    /**
+     * The provider gave a new password: the household is found by the new one from now on. And a login that was linked
+     * by an app of before 2.44 is linked once more, with the key other devices come in with.
+     */
     private suspend fun followPasswords() {
         for (login in o.logins()) {
             val old = me?.linked?.find { it.host == serverName(login.host) && it.username == login.username.trim() } ?: continue
-            if (code(login) == old.code) continue
-            if (linkNow(login)) unlinkNow(old.code) else saveMe { it.copy(linked = it.linked - old) }
+            val code = keysOf(login).code
+            if (code == old.code && old.open) continue
+            if (!linkNow(login)) saveMe { it.copy(linked = it.linked - old) }
+            else if (code != old.code) unlinkNow(old.code)
         }
     }
 
@@ -695,19 +594,12 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
 
         /** Pausing again and again is passed on once in this time: the server's free requests are for everybody. */
         const val PAUSES = MINUTE
-        const val ASK_EVERY = 3_000L
-
-        const val ASK_NOW_AND_THEN = 15_000L
-
-        /** A page left open asks less often after a while: the server's free requests are for everybody. */
-        const val ASK_BRISKLY = 5 * MINUTE
-        const val ASK_SELDOM = MINUTE
         const val MAX_ITEMS = 100
         const val MAX_BYTES = 900_000
 
         val Refused.isGone get() = code == "unknown_device"
         fun sealName(lock: ByteArray, name: String) = toBase64(seal(lock, name.take(MAX_DEVICE_NAME).toByteArray(), "label"))
         fun labelOf(login: Source) = serverName(login.host)
-        fun linkOf(login: Source, code: String) = Linked(serverName(login.host), login.username.trim(), code)
+        fun linkOf(login: Source, code: String) = Linked(serverName(login.host), login.username.trim(), code, open = true)
     }
 }

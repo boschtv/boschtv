@@ -69,16 +69,6 @@ export function DevicesSection(p: { time: (ms: number) => string; date: (ms: num
   return (
     <>
       <span className={'text-titleMedium lines ' + css.max640 + ' ' + (m.state.problem === null ? css.muted : css.accentSoft)}>{line}</span>
-      {m.asking.map((a) => (
-        <div key={a.join} className={css.asks}>
-          <span className={'text-titleMedium lines ' + css.text}>{t('devices_asks', a.name)}</span>
-          <span className={'text-bodyMedium lines ' + css.soft}>{t('devices_asks_code', a.code)}</span>
-          <div className={css.choices}>
-            <Pill text={t('devices_allow')} onClick={andGo(() => m.allow(a))} selected primary />
-            <Pill text={t('devices_refuse')} onClick={andGo(() => m.refuse(a))} selected />
-          </div>
-        </div>
-      ))}
       {(m.details?.devices ?? []).map((d) => (
         <div key={d.id} className={css.device}>
           <div className={css.deviceText}>

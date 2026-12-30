@@ -5,7 +5,7 @@
  */
 import { concat, fromBase64, text, toBase64, utf8 } from '../../../../sync/format/bytes'
 import {
-  householdKeys, joinCode, keyPair, LOGIN_ROUNDS, loginCode, loginInput, newRecoveryCode, open, random, recovery, seal, serverName, showCode, unwrapJoin, wrapForJoin,
+  householdKeys, login as slowLogin, LOGIN_ROUNDS, loginInput, loginKeys, newRecoveryCode, open, random, recovery, seal, serverName, showCode, unwrapLogin, wrapForLogin,
 } from '../../../../sync/format/crypto'
 import { decode, encode, withMarks } from '../../../../sync/format/items'
 import { hash } from '@stablelib/sha256'
@@ -30,19 +30,11 @@ export type HouseholdState =
   /** [syncedAt]: when everything was last the same as on the server; 0 = not yet. */
   | { on: true; syncedAt: number; problem: Problem }
 
-export type JoinStep =
-  | { step: 'asking' }
-  /** To be allowed on another device, which shows the same [code]. */
-  | { step: 'waiting'; code: string }
-  /** Allowed: getting the profiles. */
-  | { step: 'loading' }
-  | { step: 'done' }
-  | { step: 'refused' | 'expired' | 'offline' | 'unknown' }
-
-export interface Joining { state: StateFlow<JoinStep>; cancel(): void }
-
-/** A device that wants to come in. */
-export interface Asking { join: string; code: string; name: string; publicKey: Uint8Array }
+/**
+ * How coming in went. "unknown": no household has this login. "old": none of its devices has an app yet that lets
+ * others in by the login. "many": it has as many devices as it can have.
+ */
+export type Joined = 'done' | 'unknown' | 'old' | 'many' | 'offline'
 
 export interface OwnDevice { id: string; name: string | null; used: number; me: boolean }
 export interface Details { devices: OwnDevice[]; logins: Array<{ login: string; label: string | null }>; recovery: boolean }
@@ -60,8 +52,6 @@ export interface HouseholdOptions {
   /** Series something was seen of on another device. */
   onSeries: (series: Array<[number, string]>) => Promise<void>
   idb?: Idb
-  /** Milliseconds between two looks at who is asking, or whether this one may come in. */
-  askEvery?: number
 }
 
 interface Me extends Member {
@@ -73,9 +63,12 @@ interface Me extends Member {
   syncedAt: number
   /** Came into a household that was there already, and has not had everything of it yet. */
   joining: boolean
-  /** The logins this device linked, to follow a changed password. */
-  linked: Array<{ host: string; username: string; code: string }>
+  /** The logins this device linked, to follow a changed password. [open]: with the key others come in with. */
+  linked: Array<{ host: string; username: string; code: string; open?: boolean }>
 }
+
+/** What a login is found by, and what opens the household key kept with it (never sent). */
+interface LoginKeys { code: string; opens: string }
 
 const STORES = [{ name: 'meta', keyPath: 'key' }, { name: 'items', keyPath: 'id' }]
 const MINUTE = 60_000
@@ -88,21 +81,13 @@ const PAUSES = MINUTE
 const FRESH = MINUTE / 2
 const LOOK_BRISKLY = MINUTE
 const LOOK_SELDOM = 5 * MINUTE
-const ASK_EVERY = 3_000
-const ASK_NOW_AND_THEN = 15_000
 /** A page left open asks less often after a while: the server's free requests are for everybody. */
-const ASK_BRISKLY = 5 * 60_000
-const ASK_SELDOM = 60_000
+const BRISKLY = 5 * MINUTE
 const MAX_ITEMS = 100
 const MAX_BYTES = 900_000
 
 export class Household {
   readonly state = new MutableStateFlow<HouseholdState>({ on: false, removed: false })
-  /** Devices waiting to be allowed in; kept up to date by [watchAsking]. */
-  readonly asking = new MutableStateFlow<Asking[]>([])
-  /** Questions that were answered here: a look that was still on its way then does not bring them back. */
-  private readonly answered = new Set<string>()
-
   /**
    * Just come in, with somebody who may be in the household already. Nothing is shared until [answer] was given for
    * everybody; after a restart it is asked again.
@@ -123,7 +108,8 @@ export class Household {
   /** When the last pause was, or will be, passed on. */
   private pausedAt = -PAUSES
   private fetchedAt = -FRESH
-  private readonly codes = new Map<string, string>()
+  /** What the slow hash of a login gave: its code and its key, both as text. */
+  private readonly keys = new Map<string, LoginKeys>()
 
   private constructor(
     private readonly api: HouseholdApi,
@@ -140,7 +126,8 @@ export class Household {
     const idb = o.idb ?? (await openIdb({ name: 'boschtv-household', version: 1, stores: STORES }))
     const h = new Household(api, idb, scope, o)
     try {
-      for (const c of await idb.getAll<{ key: string; code?: string }>('meta')) if (c.code) h.codes.set(c.key, c.code)
+      // Kept by an app of before 2.44: only the code, so that one is worked out again.
+      for (const c of await idb.getAll<{ key: string; code?: string; opens?: string }>('meta')) if (c.code && c.opens) h.keys.set(c.key, { code: c.code, opens: c.opens })
       const me = await idb.get<Me>('meta', 'me')
       if (me) {
         const items = await idb.getAll<Known>('items')
@@ -172,17 +159,18 @@ export class Household {
     }
   }
 
-  /** The first device: its profiles are the household's. "used": another one was first, so ask to join that. */
+  /** The first device: its profiles are the household's. "used": another one was first, so [join] that. */
   async create(login: Login | null): Promise<'done' | 'used' | 'offline'> {
     const key = random(32)
     const { lock } = householdKeys(key)
     const secret = toBase64(random(32))
     try {
-      const code = login ? await this.codeOf(login) : undefined
+      const keys = login ? await this.keysOf(login) : undefined
       const { device } = await this.api.create({
-        secret, name: sealName(lock, this.o.deviceName()), login: code, label: login ? sealName(lock, labelOf(login)) : undefined,
+        secret, name: sealName(lock, this.o.deviceName()), login: keys?.code, label: login ? sealName(lock, labelOf(login)) : undefined,
+        wrapped: keys ? wrapped(keys, key) : undefined,
       })
-      await this.enter({ device, secret }, key, login && code ? [linkOf(login, code)] : [], false)
+      await this.enter({ device, secret }, key, login && keys ? [linkOf(login, keys.code)] : [], false)
       return 'done'
     } catch (e) {
       if (e instanceof Refused && e.code === 'login_taken') return 'used'
@@ -190,71 +178,28 @@ export class Household {
     }
   }
 
-  /** Asks the devices of the household with [login] to be let in, and waits for that. */
-  join(login: Login | null): Joining {
-    const state = new MutableStateFlow<JoinStep>({ step: 'asking' })
+  /** Into the household with [login]: whoever has the login may come in. */
+  async join(login: Login): Promise<Joined> {
     const secret = toBase64(random(32))
-    /** The question that is on the other devices now. */
-    let open: string | null = null
-    // Best effort: without it the question goes away by itself after ten minutes.
-    const takeBack = () => {
-      if (open !== null) this.api.cancelJoin({ join: open, secret }).catch(() => {})
-      open = null
+    try {
+      const keys = await this.keysOf(login)
+      const { device, wrapped } = await this.api.enter({ login: keys.code, secret })
+      const sealed = fromBase64(wrapped)
+      const key = sealed ? unwrapLogin(fromBase64(keys.opens)!, sealed) : null
+      if (!key) return 'old'
+      await this.enter({ device, secret }, key, [linkOf(login, keys.code)], true)
+      await this.sayName({ device, secret })
+      return 'done'
+    } catch (e) {
+      if (e instanceof Refused && e.code === 'login_unknown') return 'unknown'
+      if (e instanceof Refused && e.code === 'not_open') return 'old'
+      if (e instanceof Refused && e.code === 'too_many') return 'many'
+      return failed(e)
     }
-    const job = this.scope.launch(async (s) => {
-      const pair = keyPair()
-      const code = joinCode(pair.publicKey)
-      try {
-        const found = login ? await s.guard(this.codeOf(login)) : undefined
-        // Not given up on halfway: what was asked has to be known to take it back.
-        const { join } = await this.api.join({
-          publicKey: toBase64(pair.publicKey), code, secret, name: this.o.deviceName().slice(0, MAX_DEVICE_NAME), login: found,
-        })
-        open = join
-        if (!s.active) return takeBack()
-        state.value = { step: 'waiting', code: showCode(code) }
-        for (;;) {
-          await s.delay(this.o.askEvery ?? ASK_EVERY)
-          let answer
-          try {
-            answer = await s.guard(this.api.joinState({ join, secret }))
-          } catch (e) {
-            // A moment without internet: the question still stands.
-            if (e instanceof Refused || !s.active) throw e
-            continue
-          }
-          if (answer.state === 'waiting') continue
-          open = null
-          if (answer.state !== 'approved') {
-            state.value = { step: answer.state }
-            return
-          }
-          const theirs = fromBase64(answer.publicKey ?? '')
-          const wrapped = fromBase64(answer.wrapped ?? '')
-          const key = theirs && wrapped ? unwrapJoin(wrapped, theirs, pair) : null
-          if (!key || !answer.device) {
-            state.value = { step: 'refused' }
-            return
-          }
-          state.value = { step: 'loading' }
-          await this.enter({ device: answer.device, secret }, key, login && found ? [linkOf(login, found)] : [], true)
-          state.value = { step: 'done' }
-          return
-        }
-      } catch (e) {
-        if (!s.active) return
-        state.value = { step: e instanceof Refused && e.code === 'login_unknown' ? 'unknown' : 'offline' }
-      }
-    })
-    const cancel = () => {
-      job.cancel()
-      takeBack()
-    }
-    return { state, cancel }
   }
 
   /** In with the recovery code, when no other device is at hand. */
-  async recover(typed: string): Promise<'done' | 'unknown' | 'offline'> {
+  async recover(typed: string): Promise<'done' | 'unknown' | 'many' | 'offline'> {
     const code = recovery(typed)
     const secret = toBase64(random(32))
     try {
@@ -263,13 +208,18 @@ export class Household {
       const key = sealed ? open(code.key, sealed, 'recovery') : null
       if (!key) return 'unknown'
       await this.enter({ device, secret }, key, [], true)
-      // Only what it is called in the list: not worth failing for.
-      await this.api.rename({ device, secret }, sealName(this.lock, this.o.deviceName())).catch(() => {})
+      await this.sayName({ device, secret })
       return 'done'
     } catch (e) {
       if (e instanceof Refused && e.code === 'recovery_unknown') return 'unknown'
+      if (e instanceof Refused && e.code === 'too_many') return 'many'
       return failed(e)
     }
+  }
+
+  /** Only what it is called in the list: not worth failing for. */
+  private async sayName(m: Member): Promise<void> {
+    if (this.me?.device === m.device) await this.api.rename(m, sealName(this.lock, this.o.deviceName())).catch(() => {})
   }
 
   private async enter(m: Member, key: Uint8Array, linked: Me['linked'], joined: boolean): Promise<void> {
@@ -334,7 +284,6 @@ export class Household {
     this.failures = 0
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
-    this.asking.value = []
     this.unsure.value = null
     this.answers.clear()
     this.state.value = { on: false, removed }
@@ -367,57 +316,12 @@ export class Household {
     return showCode(code)
   }
 
-  /** Looks for devices that want to come in with a subscription of this household, or with [typed], the code they show. */
-  async lookForAsking(typed?: string): Promise<Asking[]> {
-    const me = this.me
-    if (!me) return []
-    const { joins } = await this.asked(() => this.api.joins(me, typed))
-    const out: Asking[] = []
-    for (const j of joins) {
-      const publicKey = fromBase64(j.publicKey)
-      // The code comes from the key itself: a server that put another key in shows another code.
-      if (publicKey && publicKey.length === 32) out.push({ join: j.join, code: showCode(joinCode(publicKey)), name: j.name, publicKey })
-    }
-    if (typed === undefined) this.asking.value = out.filter((it) => !this.answered.has(it.join))
-    return out
-  }
-
-  /** Keeps looking while [scope] is there. [near]: "Your devices" is open, so somebody is waiting for it. */
-  watchAsking(scope: Scope, near = true): void {
-    scope.launch(async (s) => {
-      const since = Date.now()
-      for (;;) {
-        await this.lookForAsking().catch(() => {})
-        await s.delay(this.o.askEvery ?? (Date.now() - since < ASK_BRISKLY ? (near ? ASK_EVERY : ASK_NOW_AND_THEN) : ASK_SELDOM))
-      }
-    })
-  }
-
-  async approve(a: Asking): Promise<void> {
-    const me = this.mine()
-    const { publicKey, wrapped } = wrapForJoin(fromBase64(me.household)!, a.publicKey)
-    await this.asked(() => this.api.approve(me, { join: a.join, publicKey: toBase64(publicKey), wrapped: toBase64(wrapped), name: sealName(this.lock, a.name) }))
-    this.gone(a)
-  }
-
-  async refuse(a: Asking): Promise<void> {
-    const me = this.mine()
-    this.asking.update((l) => l.filter((it) => it.join !== a.join))
-    await this.asked(() => this.api.refuse(me, a.join))
-    this.gone(a)
-  }
-
-  private gone(a: Asking): void {
-    this.answered.add(a.join)
-    this.asking.update((l) => l.filter((it) => it.join !== a.join))
-  }
-
   /** Makes [login] a way in as well. "used": it is another household's. */
   async link(login: Login): Promise<'done' | 'used'> {
     const me = this.mine()
-    const code = await this.codeOf(login)
+    const keys = await this.keysOf(login), code = keys.code
     try {
-      await this.asked(() => this.api.link(me, { login: code, label: sealName(this.lock, labelOf(login)) }))
+      await this.asked(() => this.api.link(me, { login: code, label: sealName(this.lock, labelOf(login)), wrapped: wrapped(keys, fromBase64(me.household)!) }))
     } catch (e) {
       if (e instanceof Refused && e.code === 'login_taken') return 'used'
       throw e
@@ -434,15 +338,20 @@ export class Household {
 
   /** The code [login] is known by in [Details.logins]. */
   async codeOf(login: Login): Promise<string> {
+    return (await this.keysOf(login)).code
+  }
+
+  private async keysOf(login: Login): Promise<LoginKeys> {
     const input = loginInput(login.host, login.username, login.password)
     const name = 'login:' + toBase64(hash(concat(input.salt, input.password)))
-    let code = this.codes.get(name)
-    if (code === undefined) {
-      code = await slowly(login)
-      this.codes.set(name, code)
-      this.idb.put('meta', { key: name, code }).catch(() => {})
+    let keys = this.keys.get(name)
+    if (keys === undefined) {
+      const it = await slowly(login)
+      keys = { code: it.code, opens: toBase64(it.key) }
+      this.keys.set(name, keys)
+      this.idb.put('meta', { key: name, ...keys }).catch(() => {})
     }
-    return code
+    return keys
   }
 
   // ---- The household's room (Room.ts)
@@ -508,7 +417,7 @@ export class Household {
       const since = running()
       for (;;) {
         if (typeof document === 'undefined' || document.visibilityState !== 'hidden') this.freshen()
-        await s.delay(running() - since < ASK_BRISKLY ? LOOK_BRISKLY : LOOK_SELDOM)
+        await s.delay(running() - since < BRISKLY ? LOOK_BRISKLY : LOOK_SELDOM)
       }
     })
   }
@@ -664,15 +573,18 @@ export class Household {
     return { id: it.id, rev: it.rev, item: typeof item === 'string' ? null : item, newer: item === 'newer' }
   }
 
-  /** The provider gave a new password: the household is found by the new one from now on. */
+  /**
+   * The provider gave a new password: the household is found by the new one from now on. And a login that was linked
+   * by an app of before 2.44 is linked once more, with the key other devices come in with.
+   */
   private async followPasswords(): Promise<void> {
     for (const login of this.o.logins()) {
       const old = this.me?.linked.find((l) => l.host === serverName(login.host) && l.username === login.username.trim())
       if (!old) continue
       const code = await this.codeOf(login)
-      if (code === old.code) continue
-      if ((await this.link(login)) === 'done') await this.unlink(old.code)
-      else await this.saveMe({ linked: this.me!.linked.filter((l) => l !== old) })
+      if (code === old.code && old.open) continue
+      if ((await this.link(login)) !== 'done') await this.saveMe({ linked: this.me!.linked.filter((l) => l !== old) })
+      else if (code !== old.code) await this.unlink(old.code)
     }
   }
 
@@ -709,7 +621,8 @@ export class Household {
 const running = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now())
 const sealName = (lock: Uint8Array, name: string) => toBase64(seal(lock, utf8(name.slice(0, MAX_DEVICE_NAME)), 'label'))
 const labelOf = (login: Login) => serverName(login.host)
-const linkOf = (login: Login, code: string) => ({ host: serverName(login.host), username: login.username.trim(), code })
+const linkOf = (login: Login, code: string) => ({ host: serverName(login.host), username: login.username.trim(), code, open: true })
+const wrapped = (keys: LoginKeys, household: Uint8Array) => toBase64(wrapForLogin(fromBase64(keys.opens)!, household))
 /** "<database>.<id>" → id. */
 const idOfDevice = (device: string) => device.slice(device.indexOf('.') + 1)
 const isGone = (e: unknown) => e instanceof Refused && e.code === 'unknown_device'
@@ -720,19 +633,19 @@ function failed(e: unknown): 'offline' {
 }
 
 /** By the TV itself where that can be: a hundred thousand rounds take an old one seconds in JavaScript. */
-async function slowly(login: Login): Promise<string> {
+async function slowly(login: Login): Promise<{ code: string; key: Uint8Array }> {
   const subtle = typeof crypto !== 'undefined' ? crypto.subtle : undefined
   if (subtle) {
     try {
       const { password, salt } = loginInput(login.host, login.username, login.password)
       const key = await subtle.importKey('raw', password as BufferSource, 'PBKDF2', false, ['deriveBits'])
-      const bits = await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: LOGIN_ROUNDS }, key, 128)
-      return toBase64(new Uint8Array(bits))
+      const bits = await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: LOGIN_ROUNDS }, key, 256)
+      return loginKeys(new Uint8Array(bits))
     } catch {
       // Older TVs know some of these words and not others.
     }
   }
   // Lets the screen say that it is busy first.
   await new Promise((r) => setTimeout(r, 50))
-  return loginCode(login.host, login.username, login.password)
+  return slowLogin(login.host, login.username, login.password)
 }

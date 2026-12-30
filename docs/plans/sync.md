@@ -19,13 +19,13 @@ smart TV, phone and desktop). Step 4 is still to do.
 | Situation | What happens |
 | --- | --- |
 | Login on the first TV | One question: "Use your profiles and history on your other TVs too?" Yes makes a household; "Not now" keeps everything on this TV. It can be changed in Settings |
-| Login on a second TV, same provider | "This subscription is already used on another TV. Continue with those profiles?" After yes, it is approved once on the first TV (or with the recovery code) |
+| Login on a second TV, same provider | "This subscription is already used on another TV. Continue with those profiles?" After yes it is in: the login is enough |
 | Adding provider B on a TV that syncs | "Link this subscription to your profiles and history?" After yes, B is recognised on other TVs as well |
-| New TV with only provider B, not linked | "Already using BoschTV on another TV?" Yes shows a code to approve on that TV; no starts fresh |
+| New TV with only provider B, not linked | "Already using BoschTV on another TV?" Yes asks for the recovery code; no starts fresh |
 | Both TVs already have profiles | Choose per profile: join it with one from the household, or keep it as a separate profile |
 | Subscription shared with another family | "Start separately" at the question. That household links its TVs with a code, not by login |
 
-Settings gets a subject "Your TVs": the linked TVs and subscriptions, approve or remove a TV, show the
+Settings gets a subject "Your TVs": the linked TVs and subscriptions, remove a TV, show the
 recovery code, stop syncing, and delete everything on the server.
 
 ### Watching on another device
@@ -61,16 +61,16 @@ costs anyone their place, and every TV can fill a new server from its own copy.
 ## Recognition and privacy
 
 - A household has a random id and a random 256-bit key. The key is made on the TV and never sent readable.
-- From the login (server address, username and password) the TV derives a lookup code with a slow hash. Only
-  that code goes to the server. It finds the household, but **gives no access**: the provider, and anyone else
-  with the login, could derive the same code.
-- Access is given by a TV that is already in: both screens show the same short code, and on approval the
-  household key is encrypted for the new TV's public key. The recovery code does the same without another TV.
+- From the login (server address, username and password) the TV derives, with a slow hash, a lookup code and a key.
+  Only the code goes to the server. The household key is kept there locked with the other one, so **whoever has the
+  login gets in**, the provider in theory too. That is a choice (December 2026): people only log in on their own
+  devices, and one that does not belong can be removed. Before 2.44 a TV that was already in had to approve it.
+- The recovery code opens the household key without a login.
 - Each TV has its own random access token (the server keeps only its hash), so one TV can be removed.
 - Titles, profiles and progress are encrypted on the TV. The server sees ids, sizes and times.
 - Every call carries an app key that is built into our apps (from Infisical), so whoever only finds the address
   gets nothing. It can be dug out of an app, so nothing else depends on it.
-- Join requests expire after 10 minutes, and lookups and joins are rate limited.
+- Lookups and coming in are rate limited.
 
 A removed TV cannot fetch anything new, but it still has what it already had. Replacing the household key is
 not in the first version.
@@ -83,7 +83,7 @@ not in the first version.
 | `logins` | lookup code, household |
 | `devices` | id, household, token hash, encrypted name, last used |
 | `items` | household, item id, revision, encrypted block |
-| `joins` | short-lived requests of new TVs |
+| `joins` | short-lived requests of new TVs, only of apps of before 2.44 |
 
 - One item per profile and title. A series is **one** item with all its episodes packed inside. No pictures or
   episode names: the TV has those in its own catalog. The item id is a keyed hash, so it does not give the title away.
@@ -159,7 +159,7 @@ server; their TVs keep their own copy and can upload it again.
 
 1. **Server and format (built).** Worker, D1 tables, tests, format vectors, and a check of the sizes above.
 2. **Groundwork in both apps (built).** Shared profile ids, "removed at", the moment of a change. Nothing visible changes.
-3. **Same provider on two TVs (built).** Matching titles between providers, the question at login, approval, recovery code, sync, "Your devices", on TV, phone and computer. First release.
+3. **Same provider on two TVs (built).** Matching titles between providers, the question at login, recovery code, sync, "Your devices", on TV, phone and computer. First release.
    Tried on 28 December 2026 with the Google TV app and the phone app against the online server.
 4. **Linking a second provider**, and a new TV that only has that provider.
 5. **Joining profiles (built)** of two devices that both already had history. A device that was logged in before asks once,
@@ -173,6 +173,5 @@ server; their TVs keep their own copy and can upload it again.
 
 - The speed on a real 2018 TV: recognising a login takes about 0.1 second on a computer. The encryption itself needs
   nothing those browsers lack.
-- Android before version 13 has no X25519 of its own (used once, for letting a TV in), so the app brings a small one.
 - Whether the LG, Samsung and VIDAA apps can call the server directly. It allows calls from any page.
 - What the privacy text must say, and who answers requests to delete data.

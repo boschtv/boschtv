@@ -21,26 +21,18 @@ class FormatTest {
         assertArrayEquals(ids, keys.ids)
     }
 
-    @Test fun `the code of a login`() {
+    @Test fun `what a login gives`() {
         val all = root.list("logins").map { it.asObj()!! }
-        assertEquals(3, all.size)
-        for (l in all) assertEquals(l.raw("code"), loginCode(l.raw("host"), l.raw("user"), l.raw("pass")))
-    }
-
-    @Test fun `joining`() {
-        val join = root.obj("join")!!
-        val new = keyPair(join.obj("newTv")!!.bytes("secret"))
-        val old = keyPair(join.obj("oldTv")!!.bytes("secret"))
-        assertArrayEquals(join.obj("newTv")!!.bytes("public"), new.publicKey)
-        assertArrayEquals(join.obj("oldTv")!!.bytes("public"), old.publicKey)
-        assertEquals(join.raw("code"), joinCode(new.publicKey))
         val key = root.obj("household")!!.bytes("key")
-        assertArrayEquals(key, unwrapJoin(join.bytes("wrapped"), old.publicKey, new))
-        val nonce = join.bytes("wrapped").copyOf(12)
-        assertArrayEquals(join.bytes("wrapped"), wrapForJoin(key, new.publicKey, old, nonce).wrapped)
-        assertNull("another device", unwrapJoin(join.bytes("wrapped"), old.publicKey, keyPair()))
-        assertNull("a made-up public key", unwrapJoin(join.bytes("wrapped"), ByteArray(32), new))
-        assertNull("too short", unwrapJoin(join.bytes("wrapped"), ByteArray(3), new))
+        assertEquals(3, all.size)
+        for (l in all) {
+            val made = loginKeys(l.raw("host"), l.raw("user"), l.raw("pass"))
+            assertEquals(l.raw("code"), made.code)
+            assertArrayEquals(l.bytes("key"), made.key)
+            assertArrayEquals(key, unwrapLogin(made.key, l.bytes("wrapped")))
+            assertArrayEquals(l.bytes("wrapped"), wrapForLogin(made.key, key, l.bytes("wrapped").copyOf(12)))
+            assertNull("another login", unwrapLogin(ByteArray(32), l.bytes("wrapped")))
+        }
     }
 
     @Test fun `the recovery code`() {

@@ -12,14 +12,6 @@
   padding: 8px 16px 0;
 }
 
-.code {
-  margin: 0;
-  font-size: 38px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  white-space: nowrap;
-}
-
 .codeLong {
   margin: 0;
   font-size: 20px;
@@ -27,27 +19,6 @@
   letter-spacing: 1px;
   -webkit-user-select: text;
   user-select: text;
-}
-
-.asks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--ink-surface);
-}
-
-.asksTitle {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.answers {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
 }
 
 .inSheet {

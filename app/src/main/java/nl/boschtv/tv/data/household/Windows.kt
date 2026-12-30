@@ -1,6 +1,5 @@
 package nl.boschtv.tv.data.household
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,14 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.data.xtream.Source
 
-/** What the app asks by itself about other devices, in a window over the home screen. */
-sealed interface DevicesWindow {
-    /** Share the profiles from now on, or who is who. */
-    data class Setup(val setup: HouseholdSetup) : DevicesWindow
-
-    /** A device that wants to come in. [failed]: the answer did not arrive. */
-    data class Join(val who: Asking, val failed: Boolean) : DevicesWindow
-}
+/** What the app asks by itself about other devices, in a window over the home screen: to share from now on, or who is who. */
+data class DevicesWindow(val setup: HouseholdSetup)
 
 /**
  * Which window there is to show, without a screen. A window that was put away does not come back until the app is
@@ -30,8 +23,6 @@ class DevicesWindows(
     private var setup: HouseholdSetup? = null
     private var watching: Job? = null
     private var started = false
-    private val putAway = HashSet<String>()
-    private var failed: String? = null
 
     /** The home screen is there. */
     fun start() {
@@ -41,7 +32,6 @@ class DevicesWindows(
             if (!started) {
                 started = true
                 scope.launch { household.unsure.collect(::whoIsWho) }
-                scope.launch { household.asking.collect { show() } }
                 scope.launch { household.unsureLater.collect { show() } }
                 // Turned on in Settings meanwhile.
                 scope.launch { household.state.collect { if (it is HouseholdState.On && setup?.view?.value in QUESTIONS) setup?.begin() } }
@@ -76,12 +66,7 @@ class DevicesWindows(
 
     private fun show() {
         val s = setup
-        val a = household.asking.value.firstOrNull { it.join !in putAway }
-        shown.value = when {
-            s != null && s.wasAsked && !(s.view.value is SetupView.Who && household.unsureLater.value) -> DevicesWindow.Setup(s)
-            a != null -> DevicesWindow.Join(a, failed == a.join)
-            else -> null
-        }
+        shown.value = s?.takeIf { it.wasAsked && !(it.view.value is SetupView.Who && household.unsureLater.value) }?.let(::DevicesWindow)
     }
 
     private companion object {
@@ -89,25 +74,5 @@ class DevicesWindows(
     }
 
     /** Back, or "Not now". */
-    fun close() {
-        when (val w = shown.value) {
-            is DevicesWindow.Setup -> w.setup.skip()
-            is DevicesWindow.Join -> { putAway += w.who.join; show() }
-            null -> Unit
-        }
-    }
-
-    fun answer(a: Asking, allow: Boolean) {
-        scope.launch {
-            failed = null
-            try {
-                if (allow) household.approve(a) else household.refuse(a)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                failed = a.join
-            }
-            show()
-        }
-    }
+    fun close() { shown.value?.setup?.skip() }
 }
