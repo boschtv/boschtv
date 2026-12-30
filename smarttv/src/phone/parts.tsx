@@ -191,7 +191,7 @@ export function WideTile(p: { card: Card; onTap: (tile: HTMLElement) => void; ro
 export function RankedPoster(p: { card: Card; rank: number }): JSX.Element {
   return (
     <div className={css.ranked}>
-      <span className={css.rank}>{p.rank}</span>
+      <span className={css.rank + (p.rank >= 10 ? ' ' + css.rankTwo : '')}>{p.rank}</span>
       <Poster card={p.card} />
     </div>
   )

@@ -181,25 +181,35 @@
   text-overflow: ellipsis;
 }
 
-/* Top 10: the number stands behind the poster's left edge. */
+/* Top 10, as on the TV (.rank in ui/Components.module.css), in parts of the poster's width: a large number behind
+   the poster's left edge, bright at the top and running out towards the bottom. */
 .ranked {
   position: relative;
   flex: 0 0 auto;
-  display: flex;
-  align-items: flex-end;
-  padding-left: 34px;
+  padding-left: calc(var(--phone-poster) * 0.54);
 }
 
 .rank {
   position: absolute;
-  left: -4px;
-  bottom: -14px;
-  font-size: 96px;
+  left: calc(var(--phone-poster) * -0.017);
+  bottom: calc(var(--phone-poster) * -0.153);
+  font-size: calc(var(--phone-poster) * 1.12);
   font-weight: 800;
-  line-height: 1;
-  color: var(--ink-bg);
-  -webkit-text-stroke: 2px var(--ink-soft);
-  letter-spacing: -6px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: transparent;
+  background-image: linear-gradient(to bottom, #f2f5fc 0%, rgba(242, 245, 252, 0.8) 55%, rgba(242, 245, 252, 0.12) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* A little less to the left than on the TV: the poster before it is nearer here. */
+.rankTwo {
+  left: calc(var(--phone-poster) * -0.05);
+  bottom: calc(var(--phone-poster) * -0.051);
+  font-size: calc(var(--phone-poster) * 0.78);
+  letter-spacing: -0.098em;
 }
 
 /* A row: title, See all, and the tiles moved sideways with a finger. */
