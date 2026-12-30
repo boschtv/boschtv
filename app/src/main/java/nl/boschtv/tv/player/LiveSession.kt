@@ -48,6 +48,11 @@ data class StreamStats(
     val bitrate: Long, val buffered: Long, val stalls: Int,
 )
 
+/** A picture that plays this long has really started; one that freezes sooner counts as a failed attempt. */
+private const val STEADY_S = 10
+/** With no version left to try, the screen says the channel is down after this many attempts (and goes on trying). */
+private const val GIVE_UP = 6
+
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
  * (broadcast, then the provider's own restream), and the provider's catch-up has it at that later time.
@@ -131,6 +136,9 @@ class LiveSession(private val c: AppContainer) {
     /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
     private val stalls = ArrayDeque<Long>()
     private var wasReady = false
+    /** Seconds the picture has played on without stopping, since it last came. */
+    private var steadyFor = 0
+    private var retryJob: Job? = null
     /** Other devices with the same subscription (one stream), from the first time live TV is shown. */
     private var others: Elsewhere? = null
 
@@ -142,7 +150,7 @@ class LiveSession(private val c: AppContainer) {
             override fun onPlaybackStateChanged(s: Int) {
                 state.buffering = s == Player.STATE_BUFFERING
                 others?.playback(s)
-                if (s == Player.STATE_READY) { attempt = 0; state.problem = null; state.started = true; wasReady = true; state.opened++ }
+                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++ }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) retry()
             }
@@ -190,7 +198,7 @@ class LiveSession(private val c: AppContainer) {
             others?.seen()
             if (hosts.isNotEmpty()) return@post
             others?.leave()
-            tuneJob?.cancel()
+            tuneJob?.cancel(); retryJob?.cancel()
             made?.stop()   // closes the connection; pausing would keep the stream slot occupied
         }
     }
@@ -242,7 +250,7 @@ class LiveSession(private val c: AppContainer) {
         state.broadcast = broadcast
         state.current = ch; state.problem = null; state.buffering = true; state.started = false; state.hint = null
         if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
-        tuneJob?.cancel()
+        tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
             val main = broadcast ?: c.live.broadcastOf(ch)
             state.broadcast = main
@@ -298,7 +306,8 @@ class LiveSession(private val c: AppContainer) {
     /**
      * Streams drop; a TV keeps trying. The second attempt switches container format; after that the next
      * version of the channel is tried (another copy, often on another server), and only when every version
-     * failed does the screen say the channel is down.
+     * failed does the screen say the channel is down. A picture that comes and freezes a second later has
+     * failed too: the count starts over only once it has played on for a while ([steady]).
      */
     private val undecodable = setOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FAILED)
@@ -317,7 +326,7 @@ class LiveSession(private val c: AppContainer) {
         scope.launch { if (shown && state.current?.family == ch.family) open(ch) }
     }
 
-    private fun retry() {
+    private fun retry(waited: Boolean = false) {
         val ch = state.current ?: return
         if (state.elsewhere != null || others?.yielded == true) return
         if (!shown) return      // never reconnect from the background: it would steal the single stream
@@ -333,10 +342,12 @@ class LiveSession(private val c: AppContainer) {
                 attempt = 0
                 state.version = next
                 state.hint = Texts.get(R.string.version_moved, next.label)
-            } else if (attempt > 6) state.problem = Texts.get(if (state.broadcast != null) R.string.camera_off else R.string.channel_down)
+            } else if (attempt > GIVE_UP) state.problem = Texts.get(if (state.broadcast != null) R.string.camera_off else R.string.channel_down)
         }
-        scope.launch {
-            delay(minOf(8000L, 900L * attempt.coerceAtLeast(1)))
+        val wait = if (waited && attempt == 1) 0L else minOf(8000L, 900L * attempt.coerceAtLeast(1))
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(wait)
             if (shown && state.current?.family == ch.family) open(ch)
         }
     }
@@ -344,6 +355,7 @@ class LiveSession(private val c: AppContainer) {
     /**
      * The picture stopped to load again. Three times within two minutes on a sharp version: the next lighter
      * one takes over (4K to Full HD), as a TV box would rather keep playing than keep the extra sharpness.
+     * Without a lighter one, another copy that is as sharp: it is often on another server.
      */
     private fun stalled() {
         val now = System.currentTimeMillis()
@@ -353,7 +365,8 @@ class LiveSession(private val c: AppContainer) {
         while (stalls.isNotEmpty() && now - stalls.first() > 120_000) stalls.removeFirst()
         val cur = state.version ?: return
         if (stalls.size < 3 || state.behind || state.replay != null) return
-        val lighter = state.versions.filter { it.tier < cur.tier && it.copy.id !in tried }.maxByOrNull { it.tier } ?: return
+        val lighter = state.versions.filter { it.tier < cur.tier && it.copy.id !in tried }.maxByOrNull { it.tier }
+            ?: state.versions.firstOrNull { it.tier == cur.tier && it.copy.id != cur.copy.id && it.copy.id !in tried } ?: return
         stalls.clear()
         tried += cur.copy.id
         state.version = lighter
@@ -405,7 +418,7 @@ class LiveSession(private val c: AppContainer) {
     fun replay(ch: LiveChannel, p: ProgrammeEntity) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
         state.current = ch; state.replay = p; state.problem = null; state.buffering = true; state.started = false
-        tuneJob?.cancel()
+        tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
             if (state.versions.isEmpty() || state.version?.let { ch.has(it.copy.id) } != true) {
                 state.versions = c.live.offered(ch)
@@ -425,7 +438,7 @@ class LiveSession(private val c: AppContainer) {
         val minutes = ((System.currentTimeMillis() - start) / 60_000).toInt().coerceIn(2, 360) + 3
         shiftStart = start; lag = 0; state.behind = true; state.paused = false; state.problem = null; state.buffering = true
         val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: ch.main
-        tuneJob?.cancel()
+        tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
             player.setMediaItem(Playback.item(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone())), fromMs - start)
             player.prepare(); player.playWhenReady = true
@@ -482,7 +495,7 @@ class LiveSession(private val c: AppContainer) {
             override fun stop(): Given? {
                 val at = place()
                 back = state.current?.let(::sameAgain)
-                tuneJob?.cancel()
+                tuneJob?.cancel(); retryJob?.cancel()
                 attempt = 0
                 state.problem = null; state.started = false
                 made?.stop()
@@ -534,7 +547,7 @@ class LiveSession(private val c: AppContainer) {
         val p = made ?: return
         val ch = state.current ?: return
         held = sameAgain(ch)
-        tuneJob?.cancel()
+        tuneJob?.cancel(); retryJob?.cancel()
         p.stop()
     }
 
@@ -613,7 +626,16 @@ class LiveSession(private val c: AppContainer) {
         val ch = state.current ?: return
         android.util.Log.i("BoschTV", "live: stuck loading, opening ${ch.name} again")
         if (state.replay != null || shiftStart != null) { val at = p.currentPosition; p.stop(); p.prepare(); p.seekTo(at); return }
-        scope.launch { open(ch) }
+        retry(waited = true)
+    }
+
+    /** Once a second. The picture has played on for [STEADY_S] seconds: the copy works, and earlier failures no longer count. */
+    private fun steady() {
+        val p = made ?: return
+        if (p.playbackState != Player.STATE_READY) { steadyFor = 0; return }
+        if (!p.playWhenReady || ++steadyFor != STEADY_S) return
+        attempt = 0
+        if (state.replay == null) state.problem = null
     }
 
     private var lastSaved = 0L
@@ -629,6 +651,7 @@ class LiveSession(private val c: AppContainer) {
                 if (!shown || made == null) { watchedSince = 0; stuckFor = 0; continue }
                 readStats()
                 unstick()
+                steady()
                 // What is on changed (the next programme began): the banner and the page follow.
                 state.programmes.firstOrNull()?.let { if (it.stop < System.currentTimeMillis()) state.current?.let { ch -> state.programmes = schedule(ch, 2) } }
                 remember()

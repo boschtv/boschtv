@@ -676,8 +676,8 @@ class LiveActivity : ComponentActivity() {
                 val list = runCatching { c.sport.moments() }.getOrDefault(ui.moments)
                 ui.moments = list
                 val old = seen
-                // A match with alerts on says so itself (below), with the score: not twice.
-                if (old != null) list.firstOrNull { it.key !in old && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } }?.let { mm ->
+                // A match with alerts on says so itself (below), with the score: not twice. Nor with its score hidden.
+                if (old != null) list.firstOrNull { it.key !in old && nl.boschtv.tv.data.sport.Scores.visible(it.match.event) && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } }?.let { mm ->
                     note(LiveNote(momentLabel(mm), Texts.get(R.string.moment_added), { open(LivePanel.MOMENTS) }))
                 }
                 seen = list.mapTo(HashSet()) { it.key }

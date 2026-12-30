@@ -328,6 +328,52 @@ describe('LiveSession', () => {
     expect(opened().length).toBe(2)
   })
 
+  /** The picture comes, plays [seconds] and freezes until the session does something about it. */
+  const freezesAfter = async (seconds: number) => {
+    engine.state('ready')
+    await run(seconds * 1000)
+    engine.state('buffering')
+    await run(4000 + 8000)
+  }
+
+  it('aPictureThatKeepsFreezingMovesOnToAnotherCopyThenSaysTheChannelIsDown', async () => {
+    await freezesAfter(1)
+    expect(session.state.version.value?.copy.id).toBe(1) // once is a hiccup
+    await freezesAfter(1)
+    await freezesAfter(1)
+    expect(session.state.version.value?.copy.id).toBe(2)
+    for (let i = 0; i < 7; i++) await freezesAfter(1)
+    expect(session.state.problem.value).toBe(t('channel_down'))
+    // A second of picture does not take the message away, a picture that stays does.
+    engine.state('ready')
+    await run(5000)
+    expect(session.state.problem.value).toBe(t('channel_down'))
+    await run(6000)
+    expect(session.state.problem.value).toBeNull()
+  })
+
+  it('aStreamThatNeverSendsAnythingMovesOnToo', async () => {
+    for (let i = 0; i < 3; i++) await run(15_000 + 2700)
+    expect(session.state.version.value?.copy.id).toBe(2)
+  })
+
+  it('aPictureThatPlaysOnStartsTheCountOver', async () => {
+    for (let i = 0; i < 4; i++) await freezesAfter(60)
+    expect(session.state.version.value?.copy.id).toBe(1)
+  })
+
+  it('stallsMoveToACopyAsSharpWhenNoneIsLighter', async () => {
+    const c1 = copy(11, 'C HD', false)
+    const c2 = copy(12, 'C HD', false)
+    session.tune(new LiveChannel('c', 'C', null, [c1, c2], 4, ['g']), true)
+    await run()
+    for (let i = 0; i < 3; i++) {
+      engine.state('ready')
+      engine.state('buffering')
+    }
+    expect(session.state.version.value?.copy.id).toBe(12)
+  })
+
   it('aStreamStillArrivingIsNotStuck', async () => {
     engine.state('ready')
     engine.state('buffering')
