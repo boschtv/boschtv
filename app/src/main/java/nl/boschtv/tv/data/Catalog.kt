@@ -201,6 +201,8 @@ class Catalog(
 ) {
     /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
     var completeEpisodes: (suspend (List<EpisodeEntity>) -> List<EpisodeEntity>)? = null
+    /** Told when the list of a series was read again and has episodes it did not have, whoever asked for it. */
+    var newEpisodes: ((key: String, added: List<EpisodeEntity>) -> Unit)? = null
 
     private val dao get() = db.catalog()
 
@@ -400,10 +402,16 @@ class Catalog(
         }
         if (allVersions(t).size > 1) sample(t.sourceId, sample)
         val complete = completeEpisodes?.let { fill -> runCatching { fill(out) }.getOrNull() } ?: out
-        db.withTransaction {
-            if (complete.isNotEmpty()) { dao.deleteEpisodes(t.key); dao.insertEpisodes(complete); refreshWhatsNew() }
-            val info = root.obj("info")
-            if (info != null) saveInfo(t.key, info, 0L) else dao.touchDetail(t.key, System.currentTimeMillis())
+        val had = dao.episodes(t.key).map { it.season to it.number }.toSet()
+        val added = complete.filter { (it.season to it.number) !in had }
+        // Also when its page was left meanwhile: kept but not told, the home screen would never know.
+        withContext(kotlinx.coroutines.NonCancellable) {
+            db.withTransaction {
+                if (complete.isNotEmpty()) { dao.deleteEpisodes(t.key); dao.insertEpisodes(complete); refreshWhatsNew() }
+                val info = root.obj("info")
+                if (info != null) saveInfo(t.key, info, 0L) else dao.touchDetail(t.key, System.currentTimeMillis())
+            }
+            if (added.isNotEmpty()) newEpisodes?.invoke(t.key, added)
         }
     }
 

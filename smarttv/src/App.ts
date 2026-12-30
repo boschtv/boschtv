@@ -162,6 +162,7 @@ export class AppContainer {
     this.homeCache = new HomeCache(store)
     this.episodePhotos = new EpisodePhotos((eps) => this.trends.completeEpisodes(eps), (eps) => this.catalog.saveEpisodes(eps))
     this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(this.episodePhotos.without(episodes))
+    this.catalog.newEpisodes = (key, added) => void orNull(() => this.calendar.arrived(key, added))
     this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store))
     // A TV app is drawn at 1080p also on a 4K panel, so the page cannot see what the panel can show: the TV says.
     this.live = new LiveChannels(db, user, prefs, () => (device.uhd ? 3840 : 1920))
@@ -507,6 +508,7 @@ export const App = {
       c.household.look()
     }))
     c.household.look()
+    c.calendar.look()
     Scores.hide.value = c.prefs.hideScores.value
     c.scope.invokeOnCancel(c.prefs.hideScores.subscribe((it) => { Scores.hide.value = it }))
     c.follows.start()
