@@ -263,6 +263,18 @@ describe('Epg.fillExtra (the free guide)', () => {
     expect(whole.get('BE2')).toBe(true)
   })
 
+  it('knows which countries have lost their listings, also when another still has its own', async () => {
+    const gz = new Uint8Array(gzipSync(Buffer.from(guideXml(Date.now()))))
+    const { db, epg } = await setup([ch(1, 'NPO 1', { family: '0/npo1' }), ch(2, 'NPO 1', { family: '1/npo1' })], fakeClient(''), guideOver(gz))
+    const content = new ContentPrefs([Language.DUTCH], [Country.NETHERLANDS, Country.BELGIUM].map((c) => new TvCountry(c)))
+    const without = async () => Array.from(await epg.withoutExtra(content))
+    expect(await without()).toEqual(['NL1', 'BE2'])
+    await epg.fillExtra(content)
+    expect(await without()).toEqual([])
+    await db.channels().clearProgrammesAfter([1], 0)
+    expect(await without()).toEqual(['NL1'])
+  })
+
   it('does nothing without a free guide, and survives a file that cannot be had or read', async () => {
     const content = new ContentPrefs([Language.DUTCH, Language.ENGLISH], [new TvCountry(Country.NETHERLANDS)])
     const { epg: none } = await setup([ch(1, 'A')], fakeClient(''), null)

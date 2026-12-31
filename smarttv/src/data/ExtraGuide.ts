@@ -148,7 +148,7 @@ export class ExtraGuide {
 
   /**
    * Whether a country's file is to be read, by when it was last marked as read (0: never): every six hours.
-   * [lost]: nothing of any file is in the guide. A mark that says it came in whole (it is less than five hours
+   * [lost]: nothing of this file is in the guide. A mark that says it came in whole (it is less than five hours
    * old, see App.readFreeGuide) is then wrong: the app was closed before the guide was saved.
    */
   static due(readAt: number, lost: boolean, now: number = Date.now()): boolean {

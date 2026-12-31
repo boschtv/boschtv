@@ -241,6 +241,14 @@ export class Epg {
     })
   }
 
+  /** The countries (by the code of their file) of whose channels none has listings of the free guide. */
+  async withoutExtra(content: ContentPrefs): Promise<Set<string>> {
+    const covered = new Set(await this.db.channels().withSource(ExtraGuide.SOURCE, Date.now()))
+    const families = (await this.db.channels().all()).filter((it) => covered.has(it.id)).map((it) => ifBlank(it.family, () => ChannelCopies.family('0', it.name)))
+    const without = (this.extra?.files(content) ?? []).filter((f) => !families.some((it) => it.indexOf(content.prefix(f.country) + '/') === 0))
+    return new Set(without.map((it) => it.code))
+  }
+
   /**
    * The free guide for this viewer's country over the provider's ([ExtraGuide]): for each channel it
    * knows by name, its listings replace the provider's, four days ahead. Returns how many were stored.

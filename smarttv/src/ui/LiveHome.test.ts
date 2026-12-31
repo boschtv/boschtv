@@ -11,7 +11,7 @@ import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { Tournament } from '../data/sport/Tournament'
 import { sortedBy } from '../kit/collections'
-import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow, allSports, LiveRowData, matchNow, mySport, placeOf, todayRow } from './LiveHome'
+import { ChannelTile, continueWatching, languageName, matchOn, ProgrammeTile, programme, rowRank, scoreLine, ShortcutTile, MatchTile, sportRow, allSports, LiveRowData, matchNow, mySport, placeOf, todayRow, withTomorrow } from './LiveHome'
 import { airingKind } from './ProgrammePage'
 
 const ch = (family: string, name: string = family) => ({ family, name, archive: false }) as unknown as LiveChannel
@@ -110,6 +110,23 @@ describe('all sports', () => {
     expect(todayRow([football], darts)!.items.map((it) => it.key)).toEqual(['s/sports'])
     expect(todayRow([], darts, true)!.items.map((it) => it.key)).toEqual(['s/sports'])
     expect(todayRow([], darts)).toBeNull()
+  })
+
+  it('what starts after tonight is not today, but first in the row of tomorrow', () => {
+    const now = new Date(2026, 11, 31, 16, 52).getTime()
+    const on = (day: number, hour: number) => match(EventState.PRE, [new LiveSport.Version(ch('0/c1'), 'nl', 0, 1)], new Date(2026, 11, day, hour, 30).getTime())
+    const today = (m: LiveSport.Match) => todayRow([m], [], false, now)!.items.map((it) => it.key)
+    expect(today(on(31, 20))).toEqual(['m/1', 's/sports'])
+    expect(today(on(32, 1))).toEqual(['m/1', 's/sports']) // tonight, after midnight
+    expect(today(on(32, 13))).toEqual(['s/sports'])
+    expect((todayRow([on(32, 13)], [], false, now)!.items[0] as ShortcutTile).count).toBe(0)
+
+    const rows = [new LiveRowData('now/tv', '', []), new LiveRowData('tomorrow/sport', '', [show(2, 'Tennis: ATP')]), new LiveRowData('g/k/SPORT', '', [])]
+    const keys = (r: LiveRowData[]) => r.map((it) => [it.id, it.items.length, it.items[0]?.key === 'm/1'])
+    expect(keys(withTomorrow(rows, [on(32, 13)], [], now))).toEqual([['now/tv', 0, false], ['tomorrow/sport', 2, true], ['g/k/SPORT', 0, false]])
+    expect(keys(withTomorrow([rows[0]!, rows[2]!], [on(32, 13)], [], now))).toEqual([['now/tv', 0, false], ['tomorrow/sport', 1, true], ['g/k/SPORT', 0, false]])
+    expect(withTomorrow(rows, [on(31, 20)], [], now)).toBe(rows)
+    expect(withTomorrow(rows, [on(32, 13)], darts, now)).toBe(rows)
   })
 
   it('the tile of all sports has the sports of today, or the usual ones without a count', () => {
