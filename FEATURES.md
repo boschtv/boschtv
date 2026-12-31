@@ -17,13 +17,13 @@ To update: change the mark in the table, then run `node smarttv/scripts/features
 <!-- progress:start -->
 | Platform | ✅ works | 🟡 built | ⬜ not built | ➖ n/a | Built |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Google TV | 331 | 0 | 0 | 0 | 100% |
-| LG webOS | 0 | 313 | 6 | 12 | 98% |
-| Samsung Tizen | 0 | 310 | 9 | 12 | 97% |
-| VIDAA | 0 | 305 | 8 | 18 | 97% |
-| Desktop | 1 | 308 | 6 | 16 | 98% |
+| Google TV | 333 | 0 | 0 | 0 | 100% |
+| LG webOS | 0 | 315 | 6 | 12 | 98% |
+| Samsung Tizen | 0 | 312 | 9 | 12 | 97% |
+| VIDAA | 0 | 307 | 8 | 18 | 97% |
+| Desktop | 1 | 310 | 6 | 16 | 98% |
 
-331 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
+333 features. Built = (✅ + 🟡) out of everything except ➖. Built is not the same as checked on a real TV or computer: that is ✅ alone.
 <!-- progress:end -->
 
 ## Getting started
@@ -122,8 +122,10 @@ Type with the on-screen keyboard or speak. Results show as you go.
 | Feature | Google TV | LG webOS | Samsung Tizen | VIDAA | Desktop | Notes |
 | --- | :---: | :---: | :---: | :---: | :---: | --- |
 | On-screen keyboard with A to Z, 1 to 0, Speak, Space, Delete and Clear | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) The Speak key opens the TV's own keyboard; see the Speak row. |
+| Who watches in Persian, Arabic, Russian, Greek or Hebrew (a language of films and series, or a TV country) gets one more key that switches the letters; nobody else sees it, and each profile keeps its last one | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) |
+| Search in those alphabets ignores spelling differences (Persian and Arabic letters and digits, half-spaces, vowel marks, Hebrew final letters, Greek accents, Russian ё) in films, series, channels and the TV guide | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/6-catalog-rules.md#provider-names-become-titles) |
 | Focus starts on the "A" key and returns to the key you were on | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) |
-| Speak uses the TV's own voice recognition, in your content language | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) Different on these TVs: Android's speech recognizer is not there. The key puts the TV's own keyboard on a text field (SearchKeyboard in ui/Search.tsx), and voice typing works only if that keyboard offers it. ui/components/Ime.ts knows the LG and Samsung keyboard keys, not VIDAA's. |
+| Speak uses the TV's own voice recognition, in your content language or that of the letters on the keys | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) Different on these TVs: Android's speech recognizer is not there. The key puts the TV's own keyboard on a text field (SearchKeyboard in ui/Search.tsx), and voice typing works only if that keyboard offers it. ui/components/Ime.ts knows the LG and Samsung keyboard keys, not VIDAA's. |
 | Titles appear as you type, from two letters, after a short pause | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) |
 | Results show as a poster grid next to the keyboard | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) |
 | Live channels are searched too and shown in a "Channels" section above "Films and series" | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | [detail](smarttv/docs/inventory/1-shell-home-browse.md#search---searchkt) |

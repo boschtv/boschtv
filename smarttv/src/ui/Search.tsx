@@ -7,6 +7,7 @@
  * grid has cells of one size only.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Alphabet } from '../core/Alphabet'
 import type { Service } from '../core/Taxonomy'
 import type { Card } from '../data/Catalog'
 import { Hit } from '../data/LiveSearch'
@@ -14,7 +15,7 @@ import { MutableStateFlow } from '../kit/flow'
 import { chunked } from '../kit/collections'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
 import { useFocusRequester } from '../kit/focus/react'
-import { useConst, useFlowAfterStep, useLaunched } from '../kit/hooks'
+import { useConst, useFlow, useFlowAfterStep, useLaunched } from '../kit/hooks'
 import { adaptiveCells } from '../kit/lazy/LazyVerticalGrid'
 import { LazyColumn, type LazyItems } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
@@ -205,9 +206,6 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
 
 // ---- the keyboard -----------------------------------------------------------------------------
 
-/** The keys: letters, then digits, six to a row. */
-export const KEYS = 'abcdefghijklmnopqrstuvwxyz1234567890'.split('')
-
 /** What the text becomes when a key is pressed, and for the four keys under them. */
 export const typeKey = (text: string, key: string): string => text + key
 export const typeSpace = (text: string): string => text + ' '
@@ -229,11 +227,25 @@ export const clearText = (_text: string): string => ''
  * stands where the typed text is and gets the browser's focus, which opens the keyboard (voice typing where
  * the TV has it). What is typed or spoken there is the search text as it changes; Done or Cancel (what each
  * TV sends: components/Ime.ts) ends it and the remote is still on the key.
+ *
+ * Who watches in a language with an alphabet of its own has one more key, that switches the letters
+ * ([Alphabet.offered]); the text stays.
  */
 export function SearchKeyboard(p: { text: string; onText: (s: string) => void; firstKey: FocusRequester; hint: string; className?: string; focus?: FocusProps }): JSX.Element {
   const { text, onText } = p
-  const rowEnds = useConst(() => [0, 1, 2, 3, 4, 5].map(() => new FocusRequester()))
-  const rows = chunked(KEYS, 6)
+  const c = useContainer()
+  const content = useFlow(c.prefs.content)
+  const profile = useFlow(c.profiles.active)?.id ?? null
+  const lastUsed = useFlow(c.prefs.keyboards)
+  const alphabets = useMemo(() => Alphabet.offered(content), [content])
+  // What this profile typed with last time; setKeyboard writes it at once. Without a profile only this keyboard knows.
+  const [pressed, setPressed] = useState<string | null>(null)
+  const alphabet = Alphabet.chosen((profile === null ? pressed : lastUsed.get(profile)) ?? null, alphabets)
+  const next = alphabets[(alphabets.indexOf(alphabet) + 1) % alphabets.length] as Alphabet
+  const rowEnds = useMemo(() => alphabet.rows.map(() => new FocusRequester()), [alphabet])
+  // As wide as the letters together: four keys, or five of which the last has the room of two letters.
+  const more = alphabets.length > 1
+  const bottomKey = more ? css.key : css.wideKey
   const own = p.focus?.requester
   const ownRequesters = Array.isArray(own) ? own : own ? [own as FocusRequester] : []
   const [speaking, setSpeaking] = useState(false)
@@ -286,14 +298,14 @@ export function SearchKeyboard(p: { text: string; onText: (s: string) => void; f
           <span className={'text-headlineMedium ' + css.typedText + (text === '' ? ' ' + css.hint : '')}>{text === '' ? p.hint : text}</span>
         )}
       </div>
-      {rows.map((line, r) => (
+      {alphabet.rows.map((line, r) => (
         <div key={r} className={css.keyRow}>
           {line.map((k, i) => {
             // Left on the first key jumps to the last key of the row. Right on the last key goes to the results.
             const reqs: FocusRequester[] = []
-            if (r === 0 && i === 0) reqs.push(p.firstKey, ...ownRequesters)
+            if (r === 0 && i === alphabet.first) reqs.push(p.firstKey, ...ownRequesters)
             if (i === line.length - 1) reqs.push(rowEnds[r])
-            const f: FocusProps = { requester: reqs, left: i === 0 ? rowEnds[r] : undefined }
+            const f: FocusProps = { requester: reqs, left: i === 0 && line.length > 1 ? rowEnds[r] : undefined }
             return (
               <Tile key={k} onClick={() => onText(typeKey(text, k))} className={css.key} scale={1} ring={false} focus={f} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
                 <div className={css.keyFace}>
@@ -305,22 +317,29 @@ export function SearchKeyboard(p: { text: string; onText: (s: string) => void; f
         </div>
       ))}
       <div className={css.keyRow + ' ' + css.lastRow}>
-        <Tile onClick={() => setSpeaking(true)} className={css.wideKey} scale={1} ring={false} color="var(--ink-accent)" focus={speakFocus} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)" testId="search-speak">
+        {more && (
+          <Tile onClick={() => (profile === null ? setPressed(next.name) : void c.prefs.setKeyboard(profile, next.name))} className={css.key} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)" testId="search-alphabet">
+            <div className={css.keyFace}>
+              <span className="text-labelLarge">{next.label}</span>
+            </div>
+          </Tile>
+        )}
+        <Tile onClick={() => setSpeaking(true)} className={bottomKey} scale={1} ring={false} color="var(--ink-accent)" focus={speakFocus} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)" testId="search-speak">
           <div className={css.keyFace}>
             <SymIcon sym="Mic" />
           </div>
         </Tile>
-        <Tile onClick={() => onText(typeSpace(text))} className={css.wideKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
+        <Tile onClick={() => onText(typeSpace(text))} className={bottomKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
           <div className={css.keyFace}>
             <SymIcon sym="SpaceBar" />
           </div>
         </Tile>
-        <Tile onClick={() => onText(deleteLast(text))} className={css.wideKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
+        <Tile onClick={() => onText(deleteLast(text))} className={bottomKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
           <div className={css.keyFace}>
             <SymIcon sym="Backspace" />
           </div>
         </Tile>
-        <Tile onClick={() => onText(clearText(text))} className={css.wideKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
+        <Tile onClick={() => onText(clearText(text))} className={more ? css.doubleKey : css.wideKey} scale={1} ring={false} focusedColor="var(--ink-text)" focusedContent="var(--ink-bg)">
           <div className={css.keyFace}>
             <span className="text-labelLarge">{t('key_clear')}</span>
           </div>

@@ -99,10 +99,21 @@ const K = {
   PROFILE: 'profile',
   SLEEP_CHECK: 'sleep_check',
   SPORT_FOLLOWS: 'sport_follows',
+  /** The alphabet each profile last typed with: "3:PERSIAN,1:LATIN". */
+  KEYBOARDS: 'keyboards',
   HIDE_SCORES: 'hide_scores',
   SUBS: 'subscriptions',
   ACTIVE_SUB: 'active_subscription',
 } as const
+
+function readKeyboards(stored: string): Map<number, string> {
+  const out = new Map<number, string>()
+  stored.split(',').forEach((e) => {
+    const m = /^(\d+):(.*)$/.exec(e)
+    if (m) out.set(Number(m[1]), m[2] as string)
+  })
+  return out
+}
 
 function readMarks(stored: string): Map<string, number> {
   const marks = new Map<string, number>()
@@ -274,6 +285,8 @@ export class Prefs {
   readonly sleepCheck: StateFlow<boolean>
   /** Scores stay away until asked for, for watching a match later. Off by default. */
   readonly hideScores: StateFlow<boolean>
+  /** The alphabet each profile last had on the search keyboard, by the profile's id. */
+  readonly keyboards: StateFlow<Map<number, string>>
 
   /** [storage] defaults to localStorage, or to memory only where there is none. */
   constructor(
@@ -310,6 +323,7 @@ export class Prefs {
     this.previews = derived(d, (p) => [p.bool(K.PREVIEWS) ?? true, p.bool(K.PREVIEW_SOUND) ?? true] as [boolean, boolean], (a, b) => a[0] === b[0] && a[1] === b[1])
     this.sleepCheck = derived(d, (p) => p.bool(K.SLEEP_CHECK) ?? true)
     this.hideScores = derived(d, (p) => p.bool(K.HIDE_SCORES) ?? false)
+    this.keyboards = derived(d, (p) => readKeyboards(p.str(K.KEYBOARDS) ?? ''))
   }
 
   private readAll(): Record<string, string> {
@@ -417,6 +431,13 @@ export class Prefs {
 
   async setSleepCheck(on: boolean): Promise<void> {
     await this.edit((p) => p.setBool(K.SLEEP_CHECK, on))
+  }
+
+  async setKeyboard(profile: number, name: string): Promise<void> {
+    await this.edit((p) => {
+      const all = readKeyboards(p.str(K.KEYBOARDS) ?? '').set(profile, name)
+      p.setStr(K.KEYBOARDS, Array.from(all).map(([id, n]) => id + ':' + n).join(','))
+    })
   }
 
   async setHideScores(on: boolean): Promise<void> {
