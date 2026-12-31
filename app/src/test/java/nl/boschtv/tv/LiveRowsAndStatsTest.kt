@@ -32,6 +32,7 @@ import nl.boschtv.tv.ui.rowRank
 import nl.boschtv.tv.ui.sportRow
 import nl.boschtv.tv.ui.statLines
 import nl.boschtv.tv.ui.todayRow
+import nl.boschtv.tv.ui.withTomorrow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -160,6 +161,25 @@ class LiveRowsAndStatsTest {
         assertEquals(listOf("s/sports"), todayRow(listOf(football), darts) { "" }!!.items.map { it.key })
         assertEquals(listOf("s/sports"), todayRow(emptyList(), darts, more = true) { "" }!!.items.map { it.key })
         assertNull(todayRow(emptyList(), darts) { "" })
+    }
+
+    @Test fun `what starts after tonight is not today, but first in the row of tomorrow`() {
+        fun at(day: Int, hour: Int) = java.time.LocalDate.of(2026, 12, 31).plusDays(day.toLong()).atTime(hour, 30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val now = at(0, 16)
+        fun on(day: Int, hour: Int) = onChannel(1, 5, 115).let { m -> m.copy(event = m.event.copy(start = at(day, hour), state = EventState.PRE)) }
+        fun today(m: LiveSport.Match) = todayRow(listOf(m), emptyList(), now = now) { "" }!!.items
+        assertEquals(listOf("m/m1", "s/sports"), today(on(0, 20)).map { it.key })
+        assertEquals(listOf("m/m1", "s/sports"), today(on(1, 1)).map { it.key })   // tonight, after midnight
+        assertEquals(listOf("s/sports"), today(on(1, 13)).map { it.key })
+        assertEquals(0, (today(on(1, 13)).single() as ShortcutTile).count)
+
+        val tennis = show(2, "Tennis: ATP", 0, 120)
+        val rows = listOf(LiveRowData("now/tv", "", emptyList()), LiveRowData("tomorrow/sport", "", listOf(tennis)), LiveRowData("g/k/SPORT", "", emptyList()))
+        val match = on(1, 13)
+        assertEquals(listOf(rows[0], rows[1].copy(items = listOf(MatchTile(match), tennis)), rows[2]), withTomorrow(rows, listOf(match), emptyList(), now) { "" })
+        assertEquals(listOf(rows[0], rows[1].copy(items = listOf(MatchTile(match))), rows[2]), withTomorrow(listOf(rows[0], rows[2]), listOf(match), emptyList(), now) { "" })
+        assertEquals(rows, withTomorrow(rows, listOf(on(0, 20)), emptyList(), now) { "" })
+        assertEquals(rows, withTomorrow(rows, listOf(match), darts, now) { "" })
     }
 
     @Test fun `the tile of all sports has the sports of today, or the usual ones without a count`() {

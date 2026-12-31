@@ -325,9 +325,30 @@ private val SPORT_ROWS = setOf("now/sport", "tomorrow/sport")
 private fun watchable(m: LiveSport.Match) = !m.over || m.again != null
 
 /** Today's sport on the page, and at its end the way to all the others: there too when nothing of your own is on. [more]: the guide has sport as well. */
-internal fun todayRow(sport: List<LiveSport.Match>, follows: List<Follow>, more: Boolean = false, text: (Int) -> String = { Texts.get(it) }): LiveRowData? =
-    if (!more && sport.none(::watchable)) null
-    else LiveRowData("sport", text(R.string.live_sport), mySport(sport, follows).filter(::watchable).take(20).map(::MatchTile) + sportsTile(sport))
+internal fun todayRow(
+    sport: List<LiveSport.Match>, follows: List<Follow>, more: Boolean = false, now: Long = System.currentTimeMillis(), text: (Int) -> String = { Texts.get(it) },
+): LiveRowData? {
+    if (!more && sport.none(::watchable)) return null
+    val today = nightEnd(now).let { end -> sport.filter { it.event.start < end } }
+    return LiveRowData("sport", text(R.string.live_sport), mySport(today, follows).filter(::watchable).take(20).map(::MatchTile) + sportsTile(today))
+}
+
+/** When tonight is over: three o'clock in the morning. What starts later is tomorrow's. */
+private fun nightEnd(now: Long): Long = ZoneId.systemDefault().let { zone ->
+    java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1).atTime(LocalTime.of(3, 0)).atZone(zone).toInstant().toEpochMilli()
+}
+
+/** [rows] with the matches of tomorrow first in the row of tomorrow's sport, which is made when the guide has none. */
+internal fun withTomorrow(
+    rows: List<LiveRowData>, sport: List<LiveSport.Match>, follows: List<Follow>, now: Long = System.currentTimeMillis(), text: (Int) -> String = { Texts.get(it) },
+): List<LiveRowData> {
+    val end = nightEnd(now)
+    val matches = mySport(sport, follows).filter { it.event.start >= end }.take(20).map(::MatchTile)
+    if (matches.isEmpty()) return rows
+    if (rows.any { it.id == "tomorrow/sport" }) return rows.map { if (it.id == "tomorrow/sport") it.copy(items = matches + it.items) else it }
+    val at = rows.indexOfFirst { rowRank(it.id) > rowRank("tomorrow/sport") }.let { if (it < 0) rows.size else it }
+    return rows.take(at) + LiveRowData("tomorrow/sport", text(R.string.tomorrow_sport), matches) + rows.drop(at)
+}
 
 /** The sports on the tile of all sports while the scores have no match at all. */
 private val USUAL_SPORTS = listOf(SportKind.FOOTBALL, SportKind.DARTS, SportKind.TENNIS)
@@ -392,7 +413,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val inSports = everySport.isNotEmpty()
     val page = remember(rows, sport, follows, asked) { rows.orEmpty().mapNotNull { r ->
         if (r.id != "now/sport" && r.id != "tomorrow/sport") r else sportRow(r.items, sport, chosen).takeIf { it.isNotEmpty() }?.let { r.copy(items = it) }
-    }.toMutableList().apply {
+    }.let { if (rows == null) it else withTomorrow(it, sport, follows) }.toMutableList().apply {
         // Today's sport goes right under Continue watching, when there is any.
         todayRow(sport, follows, asked && rows.orEmpty().any { it.id in SPORT_ROWS })?.let { add(if (firstOrNull()?.id == "continue") 1 else 0, it) }
         // The whole guide and every channel, near the top: the rows only show a selection.
