@@ -107,3 +107,19 @@ describe('the guide is read after the first screen', () => {
     await again.close()
   })
 })
+
+describe('saving the guide', () => {
+  const programme = (title: string) => ProgrammeEntity({ channelId: 1, start: Date.now(), stop: Date.now() + HOUR, title, description: null, source: 1 })
+
+  it('is on disk when saveGuide says so, long before it would have been by itself', async () => {
+    const id = n++
+    const db = await AppDatabase.create(id, { saveDelayMs: 1e8, guideAfterMs: 1e8 })
+    await db.channels().insertProgrammes([programme('Op Safari')])
+    expect(await db.saveGuide()).toBe(true)
+
+    // The app was closed there and then: nothing more was saved.
+    const again = await AppDatabase.create(id, { guideAfterMs: 1e8 })
+    expect(await again.channels().withSource(1, Date.now())).toEqual([1])
+    await again.close()
+  })
+})

@@ -101,3 +101,20 @@ describe('ExtraGuide', () => {
     }
   })
 })
+
+describe('when a country is due', () => {
+  const now = 1_800_000_000_000
+  const HOUR = 3600_000
+
+  it('every six hours, and at once when it was never read', () => {
+    expect(ExtraGuide.due(0, false, now)).toBe(true)
+    expect(ExtraGuide.due(now - 6 * HOUR, false, now)).toBe(true)
+    expect(ExtraGuide.due(now - HOUR, false, now)).toBe(false)
+  })
+
+  it('at once when it was read and the guide is gone, but not when it failed or was cut short just now', () => {
+    expect(ExtraGuide.due(now - HOUR, true, now)).toBe(true)
+    expect(ExtraGuide.due(now - 5 * HOUR, true, now)).toBe(false)
+    expect(ExtraGuide.due(now - 6 * HOUR + 10 * 60_000, true, now)).toBe(false)
+  })
+})
