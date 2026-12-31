@@ -191,9 +191,10 @@ object Playback {
     /**
      * [software]: a clip over the show, a second picture, which some boxes can only decode in software.
      * [sizes]: told how large each file is that it opens.
+     * [incoming]: told what comes in of a channel, and keeps its clock running forward.
      * [sound]: lets the screen have the sound decoded in the app, for playing at another speed (see [SoundRoute]).
      */
-    fun player(ctx: Context, live: Boolean, software: Boolean = emulator, sound: SoundRoute? = null, sizes: FileSizes? = null): ExoPlayer {
+    fun player(ctx: Context, live: Boolean, software: Boolean = emulator, sound: SoundRoute? = null, sizes: FileSizes? = null, incoming: LiveTracks? = null): ExoPlayer {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -214,7 +215,7 @@ object Playback {
                 return if (base == C.TIME_UNSET) base else minOf(base, 900L)
             }
         }
-        val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http), extractors).setLoadErrorHandlingPolicy(patient)
+        val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http), incoming?.watch(extractors) ?: extractors).setLoadErrorHandlingPolicy(patient)
         val tracks = DefaultTrackSelector(ctx).apply {
             parameters = buildUponParameters().apply {
                 if (live) {

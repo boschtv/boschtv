@@ -156,6 +156,20 @@ describe('LiveSession', () => {
     expect(opened().length).toBe(11)
   })
 
+  it('aSlowChannelThatComesWhileTheNextTryWaitsKeepsItsFormat', async () => {
+    engine.state('buffering')
+    while (opened().length < 2) await run(1000) // stuck: opened again
+    engine.state('buffering')
+    await run(15_500) // stuck again: the other format is next, after a short wait
+    expect(opened().length).toBe(2)
+    engine.state('ready')
+    await run(5000)
+    expect(opened().length).toBe(2)
+    session.tune(B, true)
+    await run(100)
+    expect(opened()[2]).toBe(`${HOST}/live/u/pw/3.ts`)
+  })
+
   it('aPictureBeyondTheBoxMovesOnAtOnce', async () => {
     engine.fail({ kind: 'decoder', message: '' })
     expect(session.state.version.value?.copy.id).toBe(2)

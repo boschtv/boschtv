@@ -417,6 +417,11 @@
     <string name="buffer">Buffer</string>
     <string name="seconds_n">%1$d s</string>
     <string name="stalls">Haperingen</string>
+    <string name="stopped_last">Laatste stop</string>
+    <string name="stopped_nothing">De provider stuurde niets meer</string>
+    <string name="stopped_slow">De provider stuurde het te langzaam</string>
+    <string name="stopped_sound">Het geluid kwam niet meer binnen</string>
+    <string name="sound_gone">Deze zender stuurt nu geen geluid</string>
     <string name="last_unknown_key">Onbekende toets</string>
     <string name="more_actions">Herinner, bewaar, volg</string>
     <string name="watch_now">Nu bekijken</string>
