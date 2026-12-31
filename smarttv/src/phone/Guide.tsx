@@ -89,10 +89,14 @@ export function nowAndNext(list: readonly ProgrammeEntity[], now: number): { cur
 /**
  * The programmes of the channels, by family. A channel is loaded when something asks for it, a few at a time,
  * and kept, so scrolling back does not load again. What is asked for last is loaded first (it is what the
- * finger is at); a row that left the screen before its turn is taken off the line.
+ * finger is at); a row that left the screen before its turn is taken off the line. When a guide has come in
+ * ([renew]) the rows on screen are loaded again, and keep what they show until then.
  */
 export class Schedules {
   private readonly cache = new Map<string, readonly ProgrammeEntity[]>()
+  /** Loaded since the last guide came in: the others are asked for again. */
+  private readonly fresh = new Set<string>()
+  private readonly known = new Map<string, LiveChannel>()
   private readonly inflight = new Set<string>()
   private queue: LiveChannel[] = []
   private readonly listeners = new Set<{ family: string; fn: () => void }>()
@@ -106,7 +110,7 @@ export class Schedules {
 
   /** Asks for one channel; it goes first in line. */
   request(ch: LiveChannel): void {
-    if (this.cache.has(ch.family) || this.inflight.has(ch.family)) return
+    if (this.fresh.has(ch.family) || this.inflight.has(ch.family)) return
     this.queue = [ch, ...this.queue.filter((it) => it.family !== ch.family)]
     this.pump()
   }
@@ -118,9 +122,21 @@ export class Schedules {
 
   /** The channels in view now, in the order they are wanted: replaces the line. */
   want(list: readonly LiveChannel[]): void {
-    this.queue = list.filter((it) => !this.cache.has(it.family) && !this.inflight.has(it.family))
+    this.queue = list.filter((it) => !this.fresh.has(it.family) && !this.inflight.has(it.family))
     this.pump()
   }
+
+  /** A guide came in: what the rows on screen have may be old, or nothing at all. */
+  renew(): void {
+    this.fresh.clear()
+    const shown = new Set(Array.from(this.listeners, (it) => it.family))
+    const again = Array.from(this.known.values()).filter((it) => shown.has(it.family) && !this.queue.some((q) => q.family === it.family))
+    this.queue = this.queue.concat(again)
+    this.turn++
+    this.pump()
+  }
+
+  private turn = 0
 
   subscribe(family: string, fn: () => void): () => void {
     const it = { family, fn }
@@ -137,15 +153,19 @@ export class Schedules {
   private pump(): void {
     while (!this.gone && this.inflight.size < this.parallel && this.queue.length > 0) {
       const ch = this.queue.shift() as LiveChannel
-      if (this.cache.has(ch.family) || this.inflight.has(ch.family)) continue
+      if (this.fresh.has(ch.family) || this.inflight.has(ch.family)) continue
       this.inflight.add(ch.family)
+      this.known.set(ch.family, ch)
+      const turn = this.turn
       this.load(ch)
         // A guide that does not load shows as a channel without guide data, not as an error.
-        .catch(() => [] as ProgrammeEntity[])
+        .catch(() => this.cache.get(ch.family) ?? [])
         .then((list) => {
           this.inflight.delete(ch.family)
           if (this.gone) return
           this.cache.set(ch.family, list)
+          if (turn === this.turn) this.fresh.add(ch.family)
+          else this.queue.push(ch) // a guide came in meanwhile
           this.listeners.forEach((it) => {
             if (it.family === ch.family) it.fn()
           })
@@ -170,6 +190,13 @@ function useSchedules(load: (ch: LiveChannel) => Promise<ProgrammeEntity[]>): Sc
     store.attach(true)
     return () => store.attach(false)
   }, [store])
+  const guide = useFlow(useContainer().sync.version)
+  const seen = useRef(guide)
+  useEffect(() => {
+    if (seen.current === guide) return
+    seen.current = guide
+    store.renew()
+  }, [store, guide])
   return store
 }
 
@@ -304,10 +331,10 @@ export function ChannelList(p: { onChannel: (ch: LiveChannel) => void; playing?:
 function GridRow(p: { ch: LiveChannel; store: Schedules; now: number; start: number; end: number; onProgramme: (ch: LiveChannel, prog: ProgrammeEntity) => void }): JSX.Element {
   const { ch } = p
   const list = useSchedule(p.store, ch.family)
-  if (list != null && list.length === 0) return <span className={css.noGuide}>{ch.name}</span>
+  if (list == null || list.length === 0) return <span className={css.noGuide}>{t(list == null ? 'guide_loading' : 'no_guide_channel')}</span>
   return (
     <>
-      {(list ?? [])
+      {list
         .filter((it) => it.stop > p.start && it.start < p.end)
         .map((it) => {
           const box = blockBox(it.start, it.stop, p.start, p.end)

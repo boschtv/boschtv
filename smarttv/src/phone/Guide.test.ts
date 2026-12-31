@@ -128,4 +128,30 @@ describe('Schedules', () => {
     await later()
     expect(s.get('a')).toEqual([])
   })
+  it('loads the rows on screen again when a guide has come in, also one that was being loaded', async () => {
+    let title: string | null = null
+    const calls: string[] = []
+    const s = new Schedules(async (c) => {
+      calls.push(c.family)
+      const now = title
+      await later()
+      return now === null ? [] : [prog(0, 1, now)]
+    })
+    s.attach(true)
+    const off = s.subscribe('a', () => {})
+    s.subscribe('b', () => {})
+    s.want([ch('a'), ch('gone')])
+    await later()
+    await later()
+    expect(s.get('a')).toEqual([])
+    s.request(ch('b'))
+    title = 'News'
+    s.renew()
+    expect(s.get('a')).toEqual([]) // what it showed, until the new one is there
+    for (let i = 0; i < 5; i++) await later()
+    expect(s.get('a')?.[0].title).toBe('News')
+    expect(s.get('b')?.[0].title).toBe('News')
+    expect(calls.filter((f) => f === 'gone')).toHaveLength(1)
+    off()
+  })
 })
