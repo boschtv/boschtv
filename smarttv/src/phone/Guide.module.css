@@ -277,16 +277,16 @@
 
 /* A channel without guide data: its name across the row. */
 .noGuide {
-  position: absolute;
-  inset: 0;
-  display: flex;
+  /* Beside the logos, wherever the hours are scrolled to. */
+  position: sticky;
+  left: 64px;
+  display: inline-flex;
   align-items: center;
+  height: 100%;
   padding-left: 12px;
   font-size: 13px;
   color: var(--ink-muted);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .nowLine {
