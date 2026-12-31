@@ -325,13 +325,18 @@ export class AppContainer {
 
   private async readFreeGuide(force: boolean): Promise<void> {
     const read = await this.prefs.freeGuides()
+    const lost = read.size > 0 && (await this.db.channels().withSource(ExtraGuide.SOURCE, Date.now())).length === 0
     const stored = await this.epg.fillExtra(
       await this.prefs.contentNow(), false,
-      (code) => force || Date.now() - (read.get(code) ?? 0) >= 6 * HOUR,
+      (code) => force || ExtraGuide.due(read.get(code) ?? 0, lost),
       // Closed before it is in: due again ten minutes later. Not at once, should reading it be what closed the app.
       (code) => this.prefs.markFreeGuide(code, Date.now() - 6 * HOUR + 10 * 60_000),
-      // Not reached (no network): try again in an hour rather than in six.
-      (code, whole) => this.prefs.markFreeGuide(code, whole ? Date.now() : Date.now() - 5 * HOUR),
+      // Not reached (no network): try again in an hour rather than in six. Read only counts once it is saved: a
+      // phone closes the app within seconds, and the guide would be gone while its mark says it is there.
+      async (code, whole) => {
+        const kept = whole && (await this.db.saveGuide())
+        await this.prefs.markFreeGuide(code, kept ? Date.now() : Date.now() - 5 * HOUR)
+      },
     )
     if (stored === 0) return
     // New pictures and kinds: the Live TV page rebuilds.
@@ -346,7 +351,7 @@ export class AppContainer {
     await this.prefs.markGuide(Date.now() - 11 * HOUR) // the app closed before it is in: due again in an hour
     try {
       await this.epg.fillAll(true)
-      await this.prefs.markGuide()
+      if (await this.db.saveGuide()) await this.prefs.markGuide()
     } catch (e) {
       if (e instanceof Watching.Started) await this.prefs.unmarkGuide() // cut off, not failed: due again
       else await this.prefs.markGuide() // a provider without a guide file is not asked again and again

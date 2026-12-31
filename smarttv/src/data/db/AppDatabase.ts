@@ -173,6 +173,12 @@ export class AppDatabase {
     return this.store.flush()
   }
 
+  /** Saves the guide now. False when it could not be: then it is gone when the app closes. */
+  async saveGuide(): Promise<boolean> {
+    await this.guide()
+    return this.store.saveNow(this.programmeTable.name)
+  }
+
   async close(): Promise<void> {
     await this.store.close()
     this.idb.close()

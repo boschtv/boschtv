@@ -242,6 +242,19 @@ export class SnapshotStore {
     } while (this.dirty.size > 0 && !this.failing)
   }
 
+  /** Saves now, until what [table] holds is on disk. False when that could not be done. */
+  async saveNow(table: string): Promise<boolean> {
+    do {
+      if (this.timer !== null) {
+        clearTimeout(this.timer)
+        this.timer = null
+      }
+      this.running = this.running.then(() => this.save())
+      await this.running
+    } while (this.dirty.has(table) && !this.failing)
+    return !this.failing
+  }
+
   async close(): Promise<void> {
     await this.flush()
     this.closed = true
