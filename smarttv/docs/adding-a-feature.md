@@ -1,9 +1,9 @@
 # How to add a feature so every TV gets it
 
-LG, Samsung and VIDAA run one web app. A feature added to it once is added for all three. The Google TV
+LG, Samsung, VIDAA and Titan OS run one web app. A feature added to it once is added for all four. The Google TV
 app stays Kotlin and stays the model: this app copies it, file by file. Work in the order below.
 
-Nothing here has been checked on a real LG, Samsung or VIDAA TV. "It works" below means: on a laptop, in
+Nothing here has been checked on a real LG, Samsung, VIDAA or Titan OS TV. "It works" below means: on a laptop, in
 Chrome, in the simulators and in old Chromium versions, next to the Android app.
 
 Before you start: [../README.md](../README.md) has the commands and what they need, and
@@ -97,7 +97,7 @@ Show the same state on both and put the pictures side by side.
 ## 9. Differences between TVs go in `src/platform/`
 
 When a TV cannot do something, the screen asks the platform object (`src/platform/Platform.ts`), never
-`if (webos)` in a screen. Each platform has its own file: `webos.ts`, `tizen.ts`, `vidaa.ts`, `desktop.ts`. A capability one TV
+`if (webos)` in a screen. Each platform has its own file: `webos.ts`, `tizen.ts`, `vidaa.ts`, `titanos.ts`, `desktop.ts`. A capability one TV
 lacks is `null` or missing there, and the screen shows what Android shows without it. Example: the QR card
 of the login screen shows only when `platform.phoneSetup` is not null (LG).
 
@@ -107,7 +107,7 @@ Add or change the row in `../FEATURES.md`, then run `node smarttv/scripts/featur
 root. It checks the table and rewrites the numbers at the top. Rules for the marks:
 
 - Google TV is ✅ when the Android app has it.
-- LG, Samsung and VIDAA are 🟡 when the shared code has it. Never ✅: nothing ran on a real TV.
+- LG, Samsung, VIDAA and Titan OS are 🟡 when the shared code has it. Never ✅: nothing ran on a real TV.
 - Desktop is 🟡 when the shared code has it, and ✅ only when the desktop app's own tests check it
   (`e2e/desktop.spec.ts`). A feature that exists only for a TV remote or a TV home screen is ➖ there.
 - ⬜ when it is not built or built in part (say what is missing in Notes). ➖ when that TV cannot have it

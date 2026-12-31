@@ -18,6 +18,8 @@ export function nameOf(platform: string, device: { model: string; os: string }):
       return deviceName(model, 'Samsung TV')
     case 'vidaa':
       return deviceName(model, 'VIDAA TV')
+    case 'titanos':
+      return deviceName(model, 'Titan OS TV')
     case 'desktop':
       return deviceName(model, /mac/i.test(os) ? 'macOS' : /windows/i.test(os) ? 'Windows' : 'Linux')
     case 'phone': {

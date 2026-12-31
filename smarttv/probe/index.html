@@ -217,6 +217,11 @@ window.onerror = function (message, source, line, column) {
       p.detail.model = attempt(function () { return W.webapis.productinfo.getRealModel(); }, null);
       p.detail.firmware = attempt(function () { return W.webapis.productinfo.getFirmware(); }, null);
       p.detail.registeredKeys = registerTizenKeys();
+    } else if (/TitanOS\/|WhaleTV\/|SmartTvA\//i.test(UA)) {
+      p.name = 'titanos';
+      t = /TitanOS\/([\d.]+)/i.exec(UA);
+      p.version = t ? t[1] : null;
+      p.detail.smartTvA = typeof SmartTvA_API !== 'undefined';
     } else if (hisense.length || /VIDAA|Hisense/i.test(UA)) {
       p.name = 'vidaa';
       t = /VIDAA\/([\d.]+)/i.exec(UA);

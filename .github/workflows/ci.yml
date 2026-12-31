@@ -47,7 +47,7 @@ jobs:
             app/build/outputs/apk/release/*.apk
           retention-days: 14
 
-  # The app for LG, Samsung and VIDAA TVs (smarttv/, one shared app). Needs no secrets either: without a
+  # The app for LG, Samsung, VIDAA and Titan OS TVs (smarttv/, one shared app). Needs no secrets either: without a
   # TMDB token the packages build and start, they only miss what TMDB would add.
   # Not run here: the browser tests (npm run e2e). They need Chrome, playing video and real waiting
   # time, and are run by hand before a release and after a change in smarttv/src/kit.

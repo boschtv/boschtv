@@ -1,7 +1,7 @@
 {
   "name": "boschtv-smarttv",
   "private": true,
-  "description": "BoschTV for LG webOS, Samsung Tizen and VIDAA: one web app, a thin shell per platform.",
+  "description": "BoschTV for LG webOS, Samsung Tizen, VIDAA and Titan OS: one web app, a thin shell per platform.",
   "type": "module",
   "scripts": {
     "gen": "node scripts/gen.mjs",

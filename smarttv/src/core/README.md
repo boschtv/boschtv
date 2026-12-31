@@ -72,5 +72,5 @@ names, for `SubtitleCheck`), and one file per Kotlin file.
 10. **Whitespace and digits in vectors**: the JVM answers differently for Unicode spaces (`\s`) and non-ASCII
     digits in time codes (`\d`); those vector entries are skipped in `vectors.test.ts` with the reason.
 
-None of these was measured on a real TV or an Android device: the owner has neither a webOS, Tizen nor VIDAA
+None of these was measured on a real TV or an Android device: the owner has neither a webOS, Tizen, VIDAA nor Titan OS
 set here. Points 1, 3 and 7 are worth one look on a real Android device (run the vectors there) when one is handy.

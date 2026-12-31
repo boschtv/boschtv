@@ -19,8 +19,8 @@ username, password), the login nearly every IPTV provider gives out.
 
 ## Install
 
-Pick your TV or computer. Only the Google TV app is in daily use. The app for LG, Samsung and VIDAA has run
-on a laptop only (in a browser and in LG's and Samsung's simulators), never on a real LG, Samsung or VIDAA TV.
+Pick your TV or computer. Only the Google TV app is in daily use. The app for LG, Samsung, VIDAA and Titan OS has
+run on a laptop only (in a browser and in LG's and Samsung's simulators), never on a real TV of those four.
 The desktop app is new: it was started on a Mac, and on Linux in a container, but not yet on Windows.
 
 | Your TV | System | What you need | Full guide |
@@ -29,10 +29,11 @@ The desktop app is new: it was started on a Mac, and on Linux in a container, bu
 | LG | webOS | A computer once, and a free LG developer account | [lg.md](docs/install/lg.md) |
 | Samsung | Tizen | A computer or phone on the same network, and a free Samsung account | [samsung.md](docs/install/samsung.md) |
 | Hisense, and some Toshiba and Sharp TVs | VIDAA | A web host you control | [vidaa.md](docs/install/vidaa.md) |
+| Philips, JVC and Sharp TVs with Titan OS (not the Philips TVs with Google TV) | Titan OS | A web host you control and a Titan OS partner account | [titanos.md](docs/install/titanos.md) |
 | A Mac, Windows PC or Linux PC | Desktop | Nothing else | [desktop.md](docs/install/desktop.md) |
 
 Every release carries one file per TV: `boschtv.apk` (Google TV), `boschtv-lg.ipk` (LG),
-`boschtv-samsung.wgt` (Samsung) and `boschtv-vidaa.zip` (VIDAA), and the desktop app for each computer. If a link below answers "Not Found", the
+`boschtv-samsung.wgt` (Samsung), `boschtv-vidaa.zip` (VIDAA) and `boschtv-titanos.zip` (Titan OS), and the desktop app for each computer. If a link below answers "Not Found", the
 newest release was made before that file was added: build it yourself (the full guide shows how) or wait
 for the next release.
 
@@ -103,6 +104,14 @@ providers will probably refuse calls from a web page. If you only want BoschTV o
 Google TV stick and follow the Google TV steps above. For people who want to help test:
 [docs/install/vidaa.md](docs/install/vidaa.md).
 
+### Titan OS (Philips, JVC, Sharp)
+
+Not tried on a real TV. As on VIDAA the TV opens a web address, so the app's files (`boschtv-titanos.zip`)
+have to be on a web host you control, and nobody knows yet whether a provider can be reached from there. To
+open your own address on the TV you need a Titan OS partner account. If you only want BoschTV on such a TV,
+plug in a Google TV stick and follow the Google TV steps above. For people who want to help test:
+[docs/install/titanos.md](docs/install/titanos.md).
+
 ### Mac, Windows and Linux
 
 The same app in a window, with the mouse and keyboard. Download the file for your computer from the newest
@@ -141,9 +150,9 @@ The app's own texts are in English, Dutch, German, French, Spanish and Turkish, 
 
 ## Other TVs
 
-LG (webOS), Samsung (Tizen) and VIDAA TVs get the same app as one shared web app in [`smarttv/`](smarttv/README.md).
+LG (webOS), Samsung (Tizen), VIDAA and Titan OS TVs get the same app as one shared web app in [`smarttv/`](smarttv/README.md).
 It is built and was compared screen by screen with the Google TV app on a laptop, but it has never run
-on a real LG, Samsung or VIDAA TV. What each TV has, feature by feature: [FEATURES.md](FEATURES.md).
+on a real TV of any of them. What each TV has, feature by feature: [FEATURES.md](FEATURES.md).
 How to put it on a TV: [Install](#install) above.
 
 ## Working on it

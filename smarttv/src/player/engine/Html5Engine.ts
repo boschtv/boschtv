@@ -1,6 +1,6 @@
 /**
- * The engine for TVs whose own media pipeline plays IPTV streams from a plain <video> element: LG webOS
- * and VIDAA. The TV decodes MPEG-TS, HLS, MKV and MP4 with AC3/EAC3/DTS sound itself; this file only
+ * The engine for TVs whose own media pipeline plays IPTV streams from a plain <video> element: LG webOS,
+ * VIDAA and Titan OS. The TV decodes MPEG-TS, HLS, MKV and MP4 with AC3/EAC3/DTS sound itself; this file only
  * turns the element's events into the Engine's state, the way Media3's listener calls come in on Android.
  *
  * MseEngine builds on it for the desktop browser: it only changes how an address is loaded.
@@ -84,7 +84,7 @@ const RESTART_AHEAD_MS = 4_000
 /** Containers whose frame rate Media3 reads from the file (MP4, Matroska, AVI ...): the measured one stands in. */
 const RATE_IN_FILE: readonly Container[] = ['mp4', 'mkv', 'other']
 
-/** The element's track lists, where the engine has them (webOS, VIDAA; Chrome only behind a flag). */
+/** The element's track lists, where the engine has them (webOS, VIDAA, Titan OS; Chrome only behind a flag). */
 interface MediaTrackLike {
   id: string
   kind: string
@@ -186,7 +186,7 @@ export class Html5Engine implements Engine {
     const v = this.video
     return {
       speeds: options.speeds ?? [1],
-      // Only where the TV gives the element its sound tracks (webOS does; VIDAA is not confirmed).
+      // Only where the TV gives the element its sound tracks (webOS does; VIDAA and Titan OS are not confirmed).
       audioSwitch: v.audioTracks ? ALL : [],
       embeddedText: options.embeddedText ?? ['hls'],
       bitmapSubtitles: false,

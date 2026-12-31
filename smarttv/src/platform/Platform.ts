@@ -5,11 +5,11 @@ import type { Engine } from '../player/engine/Engine'
  * What differs between TVs. Everything else in the app is the same code on every platform.
  *
  * One implementation per platform lives next to this file (web.ts for a desktop browser, webos.ts,
- * tizen.ts, vidaa.ts, desktop.ts for the desktop app, phone.ts for the phone app); index.ts picks the one this
+ * tizen.ts, vidaa.ts, titanos.ts, desktop.ts for the desktop app, phone.ts for the phone app); index.ts picks the one this
  * build is for.
  */
 export interface Platform {
-  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa' | 'desktop' | 'phone'
+  readonly name: 'web' | 'webos' | 'tizen' | 'vidaa' | 'titanos' | 'desktop' | 'phone'
 
   /** The remote's own key numbers, laid over the ones every TV shares (kit/keys.ts). */
   readonly keys: Record<number, Key>
@@ -73,22 +73,22 @@ export interface Platform {
   device(): Promise<Device>
 
   /**
-   * A new video player for this TV (player/engine): Html5Engine on webOS and VIDAA, AvplayEngine on
-   * Tizen, MseEngine in a desktop browser. Each screen that plays makes its own and releases it.
+   * A new video player for this TV (player/engine): Html5Engine on webOS, VIDAA and Titan OS,
+   * AvplayEngine on Tizen, MseEngine in a desktop browser. Each screen that plays makes its own and releases it.
    * [smallWindow]: its picture may go to a small window over other apps, where there is one.
    */
   createEngine(smallWindow?: boolean): Engine
 
   /**
    * The small web server on the home network that lets a phone type the login (setup/SetupServer):
-   * on Android the app serves it itself. Null where the TV cannot serve a page: a browser, VIDAA, and
+   * on Android the app serves it itself. Null where the TV cannot serve a page: a browser, VIDAA, Titan OS, and
    * every TV whose app has no background service of its own (only LG's has one so far).
    */
   readonly phoneSetup?: PhoneSetup | null
 
   /**
    * How this TV takes a new version of the app (system/Updater). Null where the app does not look for one:
-   * a browser and VIDAA. See [SelfUpdate].
+   * a browser, VIDAA and Titan OS. See [SelfUpdate].
    */
   readonly selfUpdate?: SelfUpdate | null
 }

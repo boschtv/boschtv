@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Serves a folder the way a VIDAA hosted app is served: a plain page at a URL, no CORS headers.
 
-    devserver.py FOLDER [--port 8195] [--https-port 8196 --cert c.pem --key k.pem] [--shim]
+    devserver.py FOLDER [--port 8195] [--https-port 8196 --cert c.pem --key k.pem] [--shim [KEYS.js]]
 
---shim adds the laptop key map and fake Hisense_* functions (scripts/devkeys.js) to every HTML page.
+--shim adds a laptop key map to every HTML page: scripts/devkeys.js here (with fake Hisense_* functions),
+or another platform's file (platforms/titanos/scripts/devkeys.js).
 It must never be used for a real TV. The server sends no CORS headers on purpose.
 """
 import argparse, http.server, ssl, threading
@@ -15,10 +16,10 @@ ap.add_argument("--port", type=int, default=8195)
 ap.add_argument("--https-port", type=int, default=0)
 ap.add_argument("--cert")
 ap.add_argument("--key")
-ap.add_argument("--shim", action="store_true")
+ap.add_argument("--shim", nargs="?", const=str(Path(__file__).parent / "devkeys.js"))
 a = ap.parse_args()
 root = Path(a.folder).resolve()
-shim = (Path(__file__).parent / "devkeys.js").read_text(encoding="utf-8")
+shim = Path(a.shim).read_text(encoding="utf-8") if a.shim else ""
 
 
 class H(http.server.SimpleHTTPRequestHandler):

@@ -1,20 +1,21 @@
 # BoschTV for smart TVs
 
-One TypeScript web app (React 18, Vite) for LG webOS, Samsung Tizen and VIDAA (Hisense), with a thin
-shell per TV. It is a port of the Google TV app in `../app/`, kept so close to it that a change in a Kotlin
+One TypeScript web app (React 18, Vite) for LG webOS, Samsung Tizen, VIDAA (Hisense) and Titan OS
+(Philips, JVC, Sharp), with a thin shell per TV. It is a port of the Google TV app in `../app/`, kept so close to it that a change in a Kotlin
 file has one obvious place here. The app has no backend of its own and must not get one: it logs in to the
 user's own Xtream provider and uses TMDB.
 
 ## State
 
-**Nothing of this app has run on a real LG, Samsung or VIDAA TV.** It was run on a laptop: in Chrome, in
+**Nothing of this app has run on a real LG, Samsung, VIDAA or Titan OS TV.** It was run on a laptop: in Chrome, in
 LG's webOS Simulator, in Samsung's TV simulator, and in old Chromium versions (53, 56 and 68) in a
 container. It was compared screen by screen with the Android app on an Android TV emulator. Everything a TV
 alone can show (video formats, sound, the TV's keyboard and remote, speed, whether a provider can be reached
 at all) is still a guess. What to try first on each TV: [docs/real-tv-checklist.md](docs/real-tv-checklist.md).
 
 VIDAA is on hold: there is no open way to ship an app there, and whether a page can call a provider on a
-VIDAA TV is unknown (`platforms/vidaa/README.md`, "Verdict").
+VIDAA TV is unknown (`platforms/vidaa/README.md`, "Verdict"). Titan OS does have an open program for app
+makers, but the same question about providers (`platforms/titanos/README.md`, "Verdict").
 
 What is built, feature by feature and TV by TV: [../FEATURES.md](../FEATURES.md).
 
@@ -39,7 +40,7 @@ testing. That has not been built or tried.
 - `src/core`: the catalog rules (names, languages, genres, guide titles), ported from `core/*.kt`.
 - `src/data`: everything the app knows: catalog, database (IndexedDB), library, sync, guide, sport, Xtream.
 - `src/kit`: what Compose and Kotlin coroutines give Android: focus, lazy lists, flows, animation, images.
-- `src/platform`: what differs per TV: `webos.ts`, `tizen.ts`, `vidaa.ts` and `web.ts` (a desktop browser);
+- `src/platform`: what differs per TV: `webos.ts`, `tizen.ts`, `vidaa.ts`, `titanos.ts` and `web.ts` (a desktop browser);
   `desktop.ts` for the desktop app and `phone.ts` for the phone app.
 - `src/phone`: the phone app's own touch screens (tabs, title page, search, Live TV, profiles, settings), on
   the same data, texts and players as the TV app. Its page is `phone.html`; the players open over it.
@@ -61,11 +62,11 @@ Run them in `smarttv/` after `npm ci`.
 | Command | What it does | Needs |
 | --- | --- | --- |
 | `npm run dev` | the app in a desktop browser on `http://127.0.0.1:5183`, keyboard as remote; `#bench/<name>` and `#gallery` for single screens | Node |
-| `npm run build` | `dist/<platform>/` for `web`, `webos`, `tizen`, `vidaa`, `desktop`, `phone` (all, or name one) | Node |
+| `npm run build` | `dist/<platform>/` for `web`, `webos`, `tizen`, `vidaa`, `titanos`, `desktop`, `phone` (all, or name one) | Node |
 | `npm run build -- phone`, then `PLATFORM=phone PORT=5190 npx vite preview` | the phone app on `http://127.0.0.1:5190`, for Chrome's device view at phone size; add `--host` to open it from a phone's browser on the same Wi-Fi (at the laptop's address) | Node |
-| `npm run package -- webos` (or `tizen`, `vidaa`) | builds, then wraps the app the way that TV installs it | Node; webOS and VIDAA also `npm ci` in `platforms/<name>` |
+| `npm run package -- webos` (or `tizen`, `vidaa`, `titanos`) | builds, then wraps the app the way that TV installs it | Node; webOS and VIDAA also `npm ci` in `platforms/<name>` |
 | `npm run package -- tizen --unsigned` | the Samsung package without a signature: `dist/BoschTV-tizen-<version>-unsigned.wgt` | Node; Tizen Studio is not needed |
-| `npm run package -- release` | all three as a release carries them, in `dist/release/`: `boschtv-lg.ipk`, `boschtv-samsung.wgt` (not signed), `boschtv-vidaa.zip` | Node; `npm ci` in `platforms/webos` and `platforms/vidaa` |
+| `npm run package -- release` | all of them as a release carries them, in `dist/release/`: `boschtv-lg.ipk`, `boschtv-samsung.wgt` (not signed), `boschtv-vidaa.zip`, `boschtv-titanos.zip` | Node; `npm ci` in `platforms/webos` and `platforms/vidaa` |
 | `npm run typecheck` | both TypeScript checks (app and tests) | Node |
 | `npm run lint` | old-TV rules (`lint:compat`) and the folder rule (`lint:layers`) | Node |
 | `npm test` | the unit tests (Vitest) | Node |
@@ -79,7 +80,7 @@ Docker is needed only for `tools/engines`.
 
 ## Platforms
 
-Each TV has a shell in `src/platform/` (`webos.ts`, `tizen.ts`, `vidaa.ts`; `index.ts` picks the one the
+Each TV has a shell in `src/platform/` (`webos.ts`, `tizen.ts`, `vidaa.ts`, `titanos.ts`; `index.ts` picks the one the
 build is for, so a build carries only its own) and a folder in `platforms/<name>/` with the manifest,
 scripts, test page and a README that says what was checked and what only a real TV can show.
 
@@ -88,6 +89,7 @@ scripts, test page and a README that says what was checked and what only a real 
 | LG webOS (`platforms/webos`) | `npm run package -- webos` writes `dist/nl.boschtv.tv_<version>_all.ipk`: the app plus a JS service that runs on the TV | `<video>` (`Html5Engine`) | direct first; if the TV blocks it, through the relay service on `127.0.0.1` | yes: the same service listens on port 8765 while the login screen is open |
 | Samsung Tizen (`platforms/tizen`) | `npm run package -- tizen` writes `dist/BoschTV-tizen-<version>.wgt`, signed with a local test certificate (a real TV needs a Samsung one) | AVPlay (`AvplayEngine`) | direct first; if blocked, a GET through the Download API | not built (it would need a Tizen web service) |
 | VIDAA (`platforms/vidaa`) | `npm run package -- vidaa` writes `dist/vidaa-hosting.zip`: static files for a web host, the TV opens a URL | `<video>` (`Html5Engine`) | direct only | no: a hosted page cannot listen |
+| Titan OS (`platforms/titanos`) | `npm run package -- titanos` writes `dist/titanos-hosting.zip`: static files for a web host, the TV opens a URL | `<video>` (`Html5Engine`) | direct only | no: a hosted page cannot listen |
 
 `npm run package` builds first (`--no-build` wraps the existing `dist/<platform>`), checks that the bundle
 holds no other platform's code, runs the platform's script and lists what is in the package.
@@ -97,7 +99,7 @@ holds no other platform's code, runs the platform's script and lists what is in 
 `tools/release.sh <version> "<notes>"` (in the repository root) runs the smart TV checks (`npm run gen`,
 `typecheck`, `test`), then `npm run package -- release` and `npm run lint` (after the build, so the built
 code is checked too), and attaches `boschtv-lg.ipk`, `boschtv-samsung.wgt` (not signed: a Samsung TV takes
-only a package signed for that TV) and `boschtv-vidaa.zip` to the release, next to `boschtv.apk`. Nothing
+only a package signed for that TV), `boschtv-vidaa.zip` and `boschtv-titanos.zip` to the release, next to `boschtv.apk`. Nothing
 is published when one of these fails. CI (`.github/workflows/ci.yml`, job `smarttv`) runs the same steps
 on every pull request. The names carry no version, so
 `https://github.com/boschtv/boschtv/releases/latest/download/<name>` always gives the newest file.
