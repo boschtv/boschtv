@@ -13,6 +13,8 @@ export interface Env {
   /** What our own apps send along, separated by commas: an old key keeps working until its app versions are gone.
    *  Without it anyone may call, for a server on your own computer. */
   APP_KEYS?: string
+  /** Where the TV guides come from, for a test; else src/guide.ts knows. */
+  GUIDES?: string
   NEW_HOUSEHOLDS_PER_DAY?: string
   MAX_HOUSEHOLD_BYTES?: string
 }

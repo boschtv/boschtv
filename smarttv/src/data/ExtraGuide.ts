@@ -21,7 +21,7 @@ import type { Country } from '../core/Country'
 import type { ContentPrefs } from '../core/Taxonomy'
 import { Gunzip } from 'fflate'
 import { mapNotNull } from '../kit/collections'
-import { HttpError, type Http } from '../kit/http'
+import { HttpError, type Http, type HttpResponse } from '../kit/http'
 import { orNull } from '../kit/scope'
 import type { KeyValue } from './KeyValue'
 
@@ -111,8 +111,24 @@ async function* nativeGunzip(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
   }
 }
 
+/** A country's file through our own server (sync/src/guide.ts); [since]: only when there is a newer one. */
+export type GuideRelay = (code: string, since?: number) => Promise<HttpResponse>
+
+/** For where the guide's own site can't be reached. Null in a build without that server. */
+export function guideRelay(http: Http, server: string, app: string): GuideRelay | null {
+  if (server === '') return null
+  return (code, since) =>
+    http.post(server.replace(/\/+$/, '') + '/v1/guide', {
+      binary: true, timeoutMs: NO_ANSWER_MS, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ app, code, since }),
+    })
+}
+
+/** A server that is silent this long won't answer any more. */
+const NO_ANSWER_MS = 30_000
+
 export class ExtraGuide {
-  constructor(private readonly http: Http, private readonly store: KeyValue) {}
+  /** [relay]: the way around when the site can't be reached. */
+  constructor(private readonly http: Http, private readonly store: KeyValue, private readonly relay: GuideRelay | null = null) {}
 
   /** The files for this viewer: one for each country they chose channels of, where there is one. */
   files(content: ContentPrefs): Guide[] {
@@ -129,21 +145,31 @@ export class ExtraGuide {
    */
   async fetch(f: Guide): Promise<GuideFile | null> {
     const kept = await orNull(() => this.store.get<GuideFile>(this.keyOf(f)))
-    if (kept && Date.now() - kept.checkedAt < 6 * 3600_000) return kept
-    try {
-      const res = await this.http.get(f.url, kept ? { binary: true, headers: { 'If-Modified-Since': httpDate(kept.checkedAt) } } : { binary: true })
-      const bytes = await res.bytes()
-      const file: GuideFile = { bytes, checkedAt: Date.now() }
-      await orNull(() => this.store.set(this.keyOf(f), file))
-      return file
-    } catch (e) {
-      if (e instanceof HttpError && e.status === 304 && kept) {
-        const touched: GuideFile = { bytes: kept.bytes, checkedAt: Date.now() }
-        await orNull(() => this.store.set(this.keyOf(f), touched))
-        return touched
+    if (kept && ExtraGuide.fresh(kept)) return kept
+    const ways = [
+      () => this.http.get(f.url, { binary: true, timeoutMs: NO_ANSWER_MS, headers: kept ? { 'If-Modified-Since': httpDate(kept.checkedAt) } : undefined }),
+    ]
+    const relay = this.relay
+    if (relay) ways.push(() => relay(f.code, kept?.checkedAt))
+    for (const ask of ways) {
+      try {
+        const file: GuideFile = { bytes: await (await ask()).bytes(), checkedAt: Date.now() }
+        await orNull(() => this.store.set(this.keyOf(f), file))
+        return file
+      } catch (e) {
+        if (e instanceof HttpError && e.status === 304 && kept) {
+          const touched: GuideFile = { bytes: kept.bytes, checkedAt: Date.now() }
+          await orNull(() => this.store.set(this.keyOf(f), touched))
+          return touched
+        }
       }
-      return kept
     }
+    return kept
+  }
+
+  /** Whether [file] is what the server had a few hours ago. An older one is only what there is while it can't be reached. */
+  static fresh(file: GuideFile, now: number = Date.now()): boolean {
+    return now - file.checkedAt < 6 * 3600_000
   }
 
   /**

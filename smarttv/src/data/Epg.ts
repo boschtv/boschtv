@@ -336,7 +336,8 @@ export class Epg {
           },
         })
         await store.flush()
-        whole = store.stored > 0
+        // An old file, as the server can't be reached: better than nothing, but still due.
+        whole = store.stored > 0 && ExtraGuide.fresh(file)
       } catch (e) {
         if (e instanceof Watching.Started) throw e
       }

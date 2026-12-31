@@ -2,8 +2,8 @@ import { gzipSync, strToU8 } from 'fflate'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Language } from '../core/Language'
 import { ContentPrefs, TvCountry } from '../core/Taxonomy'
-import { Http } from '../kit/http'
-import { ExtraGuide, Guide, gunzipText, libraryGunzip, setGunzip } from './ExtraGuide'
+import { Http, HttpError, type HttpResponse } from '../kit/http'
+import { ExtraGuide, guideRelay, Guide, gunzipText, libraryGunzip, setGunzip } from './ExtraGuide'
 import { MemoryKeyValue } from './KeyValue'
 import { Country } from '../core/Country'
 
@@ -99,6 +99,56 @@ describe('ExtraGuide', () => {
     } finally {
       globalThis.fetch = real
     }
+  })
+
+  describe('with an old file kept', () => {
+    const f = new Guide('NL1', Country.NETHERLANDS)
+    const old = Date.now() - 3 * 86_400_000
+    type Answer = () => Promise<Uint8Array>
+    const dead: Answer = async () => {
+      throw new Error('no answer')
+    }
+    const says = (status: number): Answer => async () => {
+      throw new HttpError(status, f.url)
+    }
+    const file = (n: number): Answer => async () => new Uint8Array([n])
+    const setUp = async (site: Answer, server: Answer | null) => {
+      const store = new MemoryKeyValue()
+      await store.set('extraguide.NL1', { bytes: new Uint8Array([1]), checkedAt: old })
+      const asked: string[] = []
+      const reply = async (who: string, since: unknown, answer: Answer) => {
+        asked.push(who + (since === undefined ? '' : ' since'))
+        const bytes = await answer()
+        return { status: 200, bytes: async () => bytes } as unknown as HttpResponse
+      }
+      const http = { get: (_url: string, o: { headers?: Record<string, string> }) => reply('site', o.headers?.['If-Modified-Since'], site) } as unknown as Http
+      const got = await new ExtraGuide(http, store, server === null ? null : (_code, since) => reply('server', since, server)).fetch(f)
+      return { asked, bytes: Array.from(got!.bytes), fresh: ExtraGuide.fresh(got!) }
+    }
+
+    it('comes from the site, and our own server is left alone', async () => {
+      expect(await setUp(file(2), file(3))).toEqual({ asked: ['site since'], bytes: [2], fresh: true })
+      expect(await setUp(says(304), file(3))).toEqual({ asked: ['site since'], bytes: [1], fresh: true })
+    })
+
+    it('comes through our own server where the site cannot be reached', async () => {
+      expect(await setUp(dead, file(3))).toEqual({ asked: ['site since', 'server since'], bytes: [3], fresh: true })
+      expect(await setUp(says(403), file(3))).toEqual({ asked: ['site since', 'server since'], bytes: [3], fresh: true })
+      expect(await setUp(dead, says(304))).toEqual({ asked: ['site since', 'server since'], bytes: [1], fresh: true })
+    })
+
+    it('stays the old one when neither can be reached, and says it is old', async () => {
+      expect(await setUp(dead, dead)).toEqual({ asked: ['site since', 'server since'], bytes: [1], fresh: false })
+      expect(await setUp(dead, null)).toEqual({ asked: ['site since'], bytes: [1], fresh: false })
+    })
+  })
+
+  it('asks our own server with the app key in the body, and not at all without a server', async () => {
+    const asked: unknown[] = []
+    const http = { post: async (url: string, o: { body: string }) => void asked.push(url, JSON.parse(o.body)) } as unknown as Http
+    expect(guideRelay(http, '', 'k')).toBeNull()
+    await guideRelay(http, 'https://sync.test/', 'k')!('NL1', 5)
+    expect(asked).toEqual(['https://sync.test/v1/guide', { app: 'k', code: 'NL1', since: 5 }])
   })
 })
 

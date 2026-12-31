@@ -23,7 +23,7 @@ import { Catalog, Enricher } from './data/Catalog'
 import { AppDatabase } from './data/db/AppDatabase'
 import { UserDatabase } from './data/db/UserDatabase'
 import { Epg } from './data/Epg'
-import { ExtraGuide } from './data/ExtraGuide'
+import { ExtraGuide, guideRelay } from './data/ExtraGuide'
 import { HomeCache } from './data/HomeCache'
 import { Household } from './data/household/Household'
 import { HouseholdApi } from './data/household/HouseholdApi'
@@ -163,7 +163,7 @@ export class AppContainer {
     this.episodePhotos = new EpisodePhotos((eps) => this.trends.completeEpisodes(eps), (eps) => this.catalog.saveEpisodes(eps))
     this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(this.episodePhotos.without(episodes))
     this.catalog.newEpisodes = (key, added) => void orNull(() => this.calendar.arrived(key, added))
-    this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store))
+    this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store, guideRelay(http, BuildConfig.SYNC_URL, BuildConfig.SYNC_APP_KEY)))
     // A TV app is drawn at 1080p also on a 4K panel, so the page cannot see what the panel can show: the TV says.
     this.live = new LiveChannels(db, user, prefs, () => (device.uhd ? 3840 : 1920))
     this.liveLibrary = new LiveLibrary(user, this.profiles)
@@ -322,6 +322,15 @@ export class AppContainer {
   }
 
   private freeGuide: Promise<void> = Promise.resolve()
+  /** The country whose guide is coming in now. */
+  private guideComing: string | null = null
+  /** How long a guide that could not be had waits for its next try. */
+  guideRetryMs = HOUR
+
+  /** The viewer leaves the app: a guide that is still coming in is due as soon as they are back, as leaving is no crash. */
+  leaveFreeGuide(): void {
+    if (this.guideComing !== null) void this.prefs.markFreeGuide(this.guideComing, 0)
+  }
 
   private async readFreeGuide(force: boolean): Promise<void> {
     const read = await this.prefs.freeGuides()
@@ -331,12 +340,16 @@ export class AppContainer {
       content, false,
       (code) => force || ExtraGuide.due(read.get(code) ?? 0, lost.has(code)),
       // Closed before it is in: due again ten minutes later. Not at once, should reading it be what closed the app.
-      (code) => this.prefs.markFreeGuide(code, Date.now() - 6 * HOUR + 10 * 60_000),
+      (code) => {
+        this.guideComing = code
+        return this.prefs.markFreeGuide(code, Date.now() - 6 * HOUR + 10 * 60_000)
+      },
       // Not reached (no network): try again in an hour rather than in six. Read only counts once it is saved: a
       // phone closes the app within seconds, and the guide would be gone while its mark says it is there.
       async (code, whole) => {
         const kept = whole && (await this.db.saveGuide())
-        await this.prefs.markFreeGuide(code, kept ? Date.now() : Date.now() - 5 * HOUR)
+        this.guideComing = null
+        await this.prefs.markFreeGuide(code, kept ? Date.now() : Date.now() - 6 * HOUR + this.guideRetryMs)
       },
     )
     if (stored === 0) return
