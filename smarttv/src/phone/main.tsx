@@ -4,6 +4,8 @@ import '../global.css'
 import './phone.css'
 import { createRoot } from 'react-dom/client'
 import { App } from '../App'
+import { SyncState } from '../data/Sync'
+import { CatalogUpdate } from '../data/Watching'
 import { activities } from '../kit/activity'
 import { focusEngine } from '../kit/focus/engine'
 import { FocusRoot } from '../kit/focus/react'
@@ -40,13 +42,29 @@ async function main(): Promise<void> {
   alertsToNotices(c)
   // Back on the last player closes it: under it are the phone's screens, not the end of the app.
   activities.onLeave = () => activities.top?.finish()
-  // A phone app is open for minutes, not evenings: what the guide lacks is fetched shortly after each opening.
+  // As the TV app does when it opens: what is old is fetched again, and an update that was cut off is finished.
+  c.refreshIfStale()
+  let askedAt = Date.now()
+  const goOn = async () => {
+    void c.refreshFreeGuide()
+    // An update that still runs goes on by itself. At most one each few minutes: the provider is asked for it.
+    if (c.sync.state.value instanceof SyncState.Running || Date.now() - askedAt < 3 * 60_000) return
+    if ((await c.catalogUpdate()) === CatalogUpdate.NOT_DUE) return
+    askedAt = Date.now()
+    c.refreshIfStale()
+  }
+  // A phone app is open for minutes, not evenings: what is lacking is fetched shortly after each opening, and
+  // looked at again while it stays open.
+  c.guideRetryMs = 0
   let soon = 0
   const guideSoon = () => {
     window.clearTimeout(soon)
-    soon = window.setTimeout(() => void App.container.refreshFreeGuide(), 5000)
+    soon = window.setTimeout(() => void goOn(), 5000)
   }
   guideSoon()
+  window.setInterval(() => {
+    if (!document.hidden) void goOn()
+  }, 10 * 60_000)
   platform.onVisibility((visible, playsOn) => {
     if (!playsOn) activities.setVisible(visible)
     else if (!visible) activities.top?.onUserLeaveHint()
@@ -54,7 +72,10 @@ async function main(): Promise<void> {
       App.container.household.look()
       App.container.calendar.look()
       guideSoon()
-    } else App.container.household.rested()
+    } else {
+      App.container.leaveFreeGuide()
+      App.container.household.rested()
+    }
   })
   createRoot(root).render(
     <FocusRoot>

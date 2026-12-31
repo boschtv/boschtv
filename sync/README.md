@@ -57,6 +57,7 @@ without a right one the answer is 403 `app_unknown`, before any database is touc
 | `joinState` | `join`, `secret` | `state`: waiting, approved (with `device`, `publicKey`, `wrapped`), refused, expired |
 | `cancelJoin` | `join`, `secret` | |
 | `recover` | `recovery`, `secret` | `device`, `wrapped` |
+| `guide` | `code` ("NL1"), `since`? (ms) | the free TV guide of that country (`src/guide.ts`): the file itself, or 304 when it is no newer |
 
 The rest also sends `device` and `secret`:
 
@@ -85,7 +86,7 @@ on, locked with the household key, and keeps none. Without it everything plays a
 
 Errors: `bad_request`, `unknown_call`, `post_only`, `too_big`, `unknown_device` (removed, or never there: ask to join
 again, keep the local copy), `login_taken`, `login_unknown`, `not_open`, `join_unknown`, `recovery_unknown`, `too_many`,
-`household_full`, `slow_down` and `busy` (try later).
+`household_full`, `guide_unknown`, `slow_down` and `busy` (try later).
 
 ## Your own server
 

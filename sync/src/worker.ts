@@ -8,6 +8,7 @@
  */
 import * as d from './devices'
 import { Refusal, type Env, type RateLimiter } from './env'
+import { guide } from './guide'
 import { same, sha256, type Body } from './input'
 import { pull, push } from './items'
 
@@ -71,17 +72,18 @@ async function enter(request: Request, env: Env, room: string): Promise<Response
   return r
 }
 
-async function answer(request: Request, env: Env, now: number): Promise<object> {
+async function answer(request: Request, env: Env, now: number): Promise<object | Response> {
   const name = /^\/v1\/([a-zA-Z]+)$/.exec(new URL(request.url).pathname)?.[1] ?? ''
   const open = Object.hasOwn(strangers, name) ? strangers[name] : undefined
   const member = Object.hasOwn(members, name) ? members[name] : undefined
-  if (!open && !member) throw new Refusal(404, 'unknown_call')
+  const passOn = name === 'guide'
+  if (!open && !member && !passOn) throw new Refusal(404, 'unknown_call')
   if (request.method !== 'POST') throw new Refusal(405, 'post_only')
-  if (open) {
+  if (open || passOn) {
     await allow(env.STRANGERS, request.headers.get('CF-Connecting-IP') ?? '')
     const body = await read(request)
     await fromOurApp(env, body)
-    return open(env, body, now)
+    return open ? open(env, body, now) : guide(env, body)
   }
   const body = await read(request)
   await fromOurApp(env, body)
@@ -97,6 +99,7 @@ export default {
       const room = /^\/v1\/live\/(\d{1,2}\.\d{1,12})\.[A-Za-z0-9_-]{22}$/.exec(new URL(request.url).pathname)?.[1]
       if (room) return await enter(request, env, room)
       result = await answer(request, env, now)
+      if (result instanceof Response) return result
     } catch (e) {
       // Not a word about what went wrong inside: the TV keeps its changes and tries again later.
       const refusal = e instanceof Refusal ? e : new Refusal(503, 'busy')
