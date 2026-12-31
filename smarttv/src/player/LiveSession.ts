@@ -177,6 +177,8 @@ export class LiveSession {
   private ext = 'ts'
   /** The container a picture last came in on this line: the other one may be refused for every channel. */
   private works: string | null = null
+  /** The container the player has open now: [ext] may already be the one to try next. */
+  private container = 'ts'
   private shiftStart: number | null = null
   private lag = 0
   private pausedAt = 0
@@ -245,7 +247,11 @@ export class LiveSession {
           if (this.attempt <= GIVE_UP) state.problem.value = null
           state.started.value = true
           this.wasReady = true
-          if (state.replay.value === null && this.shiftStart === null) this.works = this.ext
+          if (state.replay.value === null && this.shiftStart === null) {
+            // It came after all, while the next try was waiting: that one is off.
+            this.retryJob?.cancel()
+            this.works = this.ext = this.container
+          }
           state.opened.value = state.opened.value + 1
         }
         if (s === 'buffering' && this.wasReady && !state.paused.value) this.stalled()
@@ -447,6 +453,7 @@ export class LiveSession {
     const copy = this.state.version.value?.copy ?? ch.main
     this.toLive()
     this.state.started.value = false
+    this.container = this.ext
     const player = this.player
     player.setMediaItem(Playback.item(this.c.prefs.source.value.live(copy.id, this.ext), ch.name, null, true))
     player.prepare()
@@ -914,7 +921,8 @@ export class LiveSession {
     const loading =
       p.playbackState.value === 'buffering' && p.playWhenReady && !this.state.paused.value && !(this.tuneJob?.isActive ?? false) && !arriving
     this.stuckFor = loading ? this.stuckFor + 1 : 0
-    if (this.stuckFor < (this.wasReady ? 4 : 15)) return
+    // A channel that is starting, also again, gets the longer wait.
+    if (this.stuckFor < (this.wasReady && this.state.started.value ? 4 : 15)) return
     this.stuckFor = 0
     this.wasReady = false // a stream that stays stuck after this gets the longer wait, not a reopen every 4 s
     const ch = this.state.current.value

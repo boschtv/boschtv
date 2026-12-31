@@ -417,6 +417,11 @@
     <string name="buffer">Búfer</string>
     <string name="seconds_n">%1$d s</string>
     <string name="stalls">Cortes</string>
+    <string name="stopped_last">Última parada</string>
+    <string name="stopped_nothing">El proveedor dejó de enviar</string>
+    <string name="stopped_slow">El proveedor enviaba demasiado lento</string>
+    <string name="stopped_sound">El sonido dejó de llegar</string>
+    <string name="sound_gone">Este canal no envía sonido ahora</string>
     <string name="last_unknown_key">Tecla desconocida</string>
     <string name="more_actions">Recordar, guardar, seguir</string>
     <string name="watch_now">Ver ahora</string>

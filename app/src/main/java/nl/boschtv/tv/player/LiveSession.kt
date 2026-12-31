@@ -45,7 +45,7 @@ enum class PictureSize(val label: Int, val detail: Int?) {
 /** What the stream on screen is: for the info panel ("1920×1080 · 50 fps · H.264 · 7.8 Mbit/s"). */
 data class StreamStats(
     val width: Int, val height: Int, val fps: Float, val videoCodec: String?, val audio: String?,
-    val bitrate: Long, val buffered: Long, val stalls: Int,
+    val bitrate: Long, val buffered: Long, val stalls: Int, val cause: StopCause? = null,
 )
 
 /** A picture that plays this long has really started; one that freezes sooner counts as a failed attempt. */
@@ -131,6 +131,8 @@ class LiveSession(private val c: AppContainer) {
     private var ext = "ts"
     /** The container a picture last came in on this line: the other one may be refused for every channel. */
     private var works: String? = null
+    /** The container the player has open now: [ext] may already be the one to try next. */
+    private var opened = "ts"
     private var shiftStart: Long? = null
     private var lag = 0L
     private var pausedAt = 0L
@@ -140,6 +142,17 @@ class LiveSession(private val c: AppContainer) {
     /** Times the picture stopped to load since the version started: too many, and a lighter version takes over. */
     private val stalls = ArrayDeque<Long>()
     private var wasReady = false
+    /** What comes in of the channel, per track. */
+    private val incoming = LiveTracks()
+    /** Why the picture stopped last on this version. */
+    private var cause: StopCause? = null
+    /** The picture plays on without the sound, which stopped coming. */
+    private var soundOff = false
+    /** Seconds the sound that had stopped has been coming in again. */
+    private var soundBack = 0
+    /** Since when the picture stands still, and how far it had come in then. */
+    private var haltedAt = 0L
+    private var haltedPicture = 0L
     /** Seconds the picture has played on without stopping, since it last came. */
     private var steadyFor = 0
     private var retryJob: Job? = null
@@ -147,16 +160,18 @@ class LiveSession(private val c: AppContainer) {
     private var others: Elsewhere? = null
 
     /** The player, made the first time live TV is shown. */
-    val player: ExoPlayer get() = made ?: Playback.player(c.context, live = true).also { p ->
+    val player: ExoPlayer get() = made ?: Playback.player(c.context, live = true, incoming = incoming).also { p ->
         made = p
         p.addAnalyticsListener(LoadFailures { others?.loadFailed() })
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(s: Int) {
                 state.buffering = s == Player.STATE_BUFFERING
                 others?.playback(s)
-                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = ext }
+                // It came after all, while the next try was waiting: that one is off.
+                if (s == Player.STATE_READY && state.replay == null && shiftStart == null) { retryJob?.cancel(); ext = opened }
+                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = opened }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
-                if (s == Player.STATE_ENDED) retry()
+                if (s == Player.STATE_ENDED) { if (state.started) cause = StopCause.NOTHING_CAME; retry() }
             }
             override fun onPlayerError(error: PlaybackException) {
                 val others = others
@@ -253,7 +268,7 @@ class LiveSession(private val c: AppContainer) {
         state.replay = null; others?.dismiss(); toLive()
         state.broadcast = broadcast
         state.current = ch; state.problem = null; state.buffering = true; state.started = false; state.hint = null
-        if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false }
+        if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false; cause = null; incoming.patient = false }
         tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
             val main = broadcast ?: c.live.broadcastOf(ch)
@@ -292,6 +307,9 @@ class LiveSession(private val c: AppContainer) {
         val copy = state.version?.copy ?: ch.main
         toLive()
         state.started = false
+        haltedAt = 0
+        if (soundOff) sound(true)
+        opened = ext
         player.setMediaItem(Playback.item(c.prefs.source().live(copy.id, ext), ch.name))
         player.prepare()
         player.playWhenReady = true
@@ -626,13 +644,73 @@ class LiveSession(private val c: AppContainer) {
         lastBuffered = buffered
         val loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && !state.paused && tuneJob?.isActive != true && !arriving
         stuckFor = if (loading) stuckFor + 1 else 0
-        if (stuckFor < if (wasReady) 4 else 15) return
+        why(p)
+        if (stuckFor >= 2 && wasReady && withoutSilentSound(p)) { stuckFor = 0; return }
+        // A channel that is starting, also again, gets the longer wait.
+        if (stuckFor < if (wasReady && state.started) 4 else 15) return
         stuckFor = 0
         wasReady = false   // a stream that stays stuck after this gets the longer wait, not a reopen every 4 s
         val ch = state.current ?: return
         android.util.Log.i("BoschTV", "live: stuck loading, opening ${ch.name} again")
         if (state.replay != null || shiftStart != null) { val at = p.currentPosition; p.stop(); p.prepare(); p.seekTo(at); return }
         retry(waited = true)
+    }
+
+    /** Notes why the picture stands still, for the stream's details and the log. */
+    private fun why(p: ExoPlayer) {
+        if (p.playbackState != Player.STATE_BUFFERING || !p.playWhenReady || state.paused || !state.started) { haltedAt = 0; return }
+        val now = android.os.SystemClock.elapsedRealtime()
+        val picture = (incoming.picture ?: 0L) / 1000
+        if (haltedAt == 0L) { haltedAt = now; haltedPicture = picture; return }
+        val found = stopCause(now - haltedAt, picture - haltedPicture, chosenSound(p)?.let { incoming.silent(it.id) } == true) ?: return
+        if (found != cause) android.util.Log.i("BoschTV", "live: ${state.current?.name} stopped: $found")
+        cause = found
+    }
+
+    private fun chosenSound(p: ExoPlayer) = p.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let(g::getTrackFormat) }
+
+    /**
+     * The picture keeps coming in but the sound chosen has gone silent, and the player waits for it. Another
+     * sound track that does come in takes over; without one the picture plays on without sound until it is
+     * back. True when something was changed, and the player can go on.
+     */
+    private fun withoutSilentSound(p: ExoPlayer): Boolean {
+        val chosen = chosenSound(p) ?: return false
+        if (!incoming.silent(chosen.id)) return false
+        cause = StopCause.SOUND_STOPPED
+        for (g in p.currentTracks.groups) {
+            if (g.type != C.TRACK_TYPE_AUDIO) continue
+            val i = (0 until g.length).firstOrNull { g.isTrackSupported(it) && !incoming.silent(g.getTrackFormat(it).id) } ?: continue
+            android.util.Log.i("BoschTV", "live: sound ${chosen.language} went silent, ${g.getTrackFormat(i).language} instead")
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+            return true
+        }
+        android.util.Log.i("BoschTV", "live: the sound went silent, the picture plays on")
+        state.hint = Texts.get(R.string.sound_gone)
+        sound(false)
+        return true
+    }
+
+    private fun sound(on: Boolean) {
+        val p = made ?: return
+        soundOff = !on; soundBack = 0
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !on).build()
+    }
+
+    /** The sound that had stopped has been coming in again for a few seconds: on again. */
+    private fun soundAgain() {
+        val p = made ?: return
+        if (incoming.missed && !incoming.patient && state.replay == null && !state.behind) {
+            incoming.patient = true
+            android.util.Log.i("BoschTV", "live: the sound came late, opening again to have it")
+            state.current?.let { ch -> scope.launch { open(ch) } }
+            return
+        }
+        if (!soundOff) return
+        val back = p.currentTracks.groups.any { g -> g.type == C.TRACK_TYPE_AUDIO && (0 until g.length).any { g.isTrackSupported(it) && !incoming.silent(g.getTrackFormat(it).id) } }
+        soundBack = if (back) soundBack + 1 else 0
+        if (soundBack >= 5) sound(true)
     }
 
     /** Once a second. The picture has played on for [STEADY_S] seconds: the copy works, and earlier failures no longer count. */
@@ -657,6 +735,7 @@ class LiveSession(private val c: AppContainer) {
                 if (!shown || made == null) { watchedSince = 0; stuckFor = 0; continue }
                 readStats()
                 unstick()
+                soundAgain()
                 steady()
                 // What is on changed (the next programme began): the banner and the page follow.
                 state.programmes.firstOrNull()?.let { if (it.stop < System.currentTimeMillis()) state.current?.let { ch -> state.programmes = schedule(ch, 2) } }
@@ -705,6 +784,7 @@ class LiveSession(private val c: AppContainer) {
             bitrate = listOf(v?.bitrate ?: 0, v?.averageBitrate ?: 0, v?.peakBitrate ?: 0).firstOrNull { it > 0 }?.toLong() ?: 0L,
             buffered = (p.totalBufferedDuration).coerceAtLeast(0),
             stalls = stalls.size,
+            cause = cause,
         )
     }
 
@@ -762,10 +842,12 @@ class LiveSession(private val c: AppContainer) {
             val p = made ?: return@launch
             val groups = p.currentTracks.groups
             for ((type, lang) in listOf(C.TRACK_TYPE_AUDIO to s.audio, C.TRACK_TYPE_TEXT to s.subtitles)) {
-                if (lang == null) continue
+                if (lang == null || type == C.TRACK_TYPE_AUDIO && soundOff) continue
                 val g = groups.firstOrNull { g -> g.type == type && (0 until g.length).any { g.getTrackFormat(it).language == lang } } ?: continue
                 if ((0 until g.length).any { g.isTrackSelected(it) && g.getTrackFormat(it).language == lang }) continue
                 val i = (0 until g.length).first { g.getTrackFormat(it).language == lang }
+                // Chosen before, but silent now: what plays instead stays.
+                if (type == C.TRACK_TYPE_AUDIO && incoming.silent(g.getTrackFormat(i).id)) continue
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, false)
                     .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
             }
