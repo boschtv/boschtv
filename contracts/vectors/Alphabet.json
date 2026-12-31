@@ -1,0 +1,7974 @@
+[
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["DUTCH", "GREEK"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "RUSSIA:sport", "ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFGHANISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFRICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALBANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALGERIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARGENTINA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARMENIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ASIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRALIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AZERBAIJAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BAHRAIN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BALKANS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BANGLADESH"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BELGIUM"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOLIVIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOSNIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BRAZIL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BULGARIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CANADA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CARIBBEAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHILE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHINA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["COLOMBIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CROATIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CYPRUS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CZECHIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["DENMARK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ECUADOR"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EGYPT"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EMIRATES"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ESTONIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ETHIOPIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FINLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FRANCE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GEORGIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GERMANY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GHANA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GREECE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HONG_KONG"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HUNGARY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ICELAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDONESIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAQ"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRELAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ITALY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JAPAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JORDAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KAZAKHSTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KENYA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KOREA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KURDISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KUWAIT"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATIN_AMERICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATVIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LEBANON"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LIBYA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LITHUANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MACEDONIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MALAYSIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MEXICO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MONTENEGRO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MOROCCO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NEW_ZEALAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NIGERIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NORWAY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["OMAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PAKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PALESTINE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PERU"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PHILIPPINES"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["POLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PORTUGAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["QATAR"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ROMANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["RUSSIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SAUDI_ARABIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SERBIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SINGAPORE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVAKIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVENIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOMALIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOUTH_AFRICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SPAIN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SRI_LANKA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SUDAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWEDEN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWITZERLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SYRIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAIWAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAJIKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["THAILAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TUNISIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TURKEY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UKRAINE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["URUGUAY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["USA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UZBEKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VENEZUELA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VIETNAM"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["YEMEN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["RUSSIAN", "ARABIC", "HEBREW"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK", "IRELAND", "USA", "CANADA", "AUSTRALIA", "NEW_ZEALAND", "GERMANY", "AUSTRIA", "SWITZERLAND", "FRANCE", "SPAIN", "ITALY", "PORTUGAL", "BRAZIL", "MEXICO", "ARGENTINA", "CHILE", "COLOMBIA", "PERU", "ECUADOR", "BOLIVIA", "URUGUAY", "VENEZUELA", "LATIN_AMERICA", "CARIBBEAN", "POLAND", "TURKEY", "GREECE", "CYPRUS", "ALBANIA", "ROMANIA", "BULGARIA", "HUNGARY", "CZECHIA", "SLOVAKIA", "SLOVENIA", "CROATIA", "SERBIA", "BOSNIA", "MACEDONIA", "MONTENEGRO", "BALKANS", "RUSSIA", "UKRAINE", "LITHUANIA", "LATVIA", "ESTONIA", "SWEDEN", "NORWAY", "DENMARK", "FINLAND", "ICELAND", "IRAN", "AFGHANISTAN", "TAJIKISTAN", "KURDISTAN", "ARAB_WORLD", "EMIRATES", "SAUDI_ARABIA", "QATAR", "KUWAIT", "BAHRAIN", "OMAN", "YEMEN", "IRAQ", "SYRIA", "LEBANON", "JORDAN", "PALESTINE", "EGYPT", "LIBYA", "TUNISIA", "ALGERIA", "MOROCCO", "SUDAN", "SOMALIA", "ISRAEL", "ARMENIA", "AZERBAIJAN", "GEORGIA", "KAZAKHSTAN", "UZBEKISTAN", "INDIA", "PAKISTAN", "BANGLADESH", "SRI_LANKA", "CHINA", "HONG_KONG", "TAIWAN", "JAPAN", "KOREA", "THAILAND", "VIETNAM", "PHILIPPINES", "INDONESIA", "MALAYSIA", "SINGAPORE", "ASIA", "SOUTH_AFRICA", "NIGERIA", "KENYA", "GHANA", "ETHIOPIA", "AFRICA", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "NOPE",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["DUTCH", "GREEK"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "RUSSIA:sport", "ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFGHANISTAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFRICA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALBANIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALGERIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARGENTINA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARMENIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ASIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRALIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AZERBAIJAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BAHRAIN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BALKANS"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BANGLADESH"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BELGIUM"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOLIVIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOSNIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BRAZIL"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BULGARIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CANADA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CARIBBEAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHILE"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHINA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["COLOMBIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CROATIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CYPRUS"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CZECHIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["DENMARK"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ECUADOR"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EGYPT"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EMIRATES"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ESTONIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ETHIOPIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FINLAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FRANCE"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GEORGIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GERMANY"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GHANA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GREECE"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HONG_KONG"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HUNGARY"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ICELAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDONESIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INTERNATIONAL"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAQ"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRELAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ISRAEL"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ITALY"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JAPAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JORDAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KAZAKHSTAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KENYA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KOREA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KURDISTAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KUWAIT"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATIN_AMERICA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATVIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LEBANON"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LIBYA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LITHUANIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MACEDONIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MALAYSIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MEXICO"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MONTENEGRO"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MOROCCO"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NEW_ZEALAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NIGERIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NORWAY"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["OMAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PAKISTAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PALESTINE"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PERU"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PHILIPPINES"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["POLAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PORTUGAL"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["QATAR"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ROMANIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["RUSSIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SAUDI_ARABIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SERBIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SINGAPORE"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVAKIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVENIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOMALIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOUTH_AFRICA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SPAIN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SRI_LANKA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SUDAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWEDEN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWITZERLAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SYRIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAIWAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAJIKISTAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["THAILAND"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TUNISIA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TURKEY"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UK"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UKRAINE"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["URUGUAY"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["USA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UZBEKISTAN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VENEZUELA"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VIETNAM"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["YEMEN"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["RUSSIAN", "ARABIC", "HEBREW"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK", "IRELAND", "USA", "CANADA", "AUSTRALIA", "NEW_ZEALAND", "GERMANY", "AUSTRIA", "SWITZERLAND", "FRANCE", "SPAIN", "ITALY", "PORTUGAL", "BRAZIL", "MEXICO", "ARGENTINA", "CHILE", "COLOMBIA", "PERU", "ECUADOR", "BOLIVIA", "URUGUAY", "VENEZUELA", "LATIN_AMERICA", "CARIBBEAN", "POLAND", "TURKEY", "GREECE", "CYPRUS", "ALBANIA", "ROMANIA", "BULGARIA", "HUNGARY", "CZECHIA", "SLOVAKIA", "SLOVENIA", "CROATIA", "SERBIA", "BOSNIA", "MACEDONIA", "MONTENEGRO", "BALKANS", "RUSSIA", "UKRAINE", "LITHUANIA", "LATVIA", "ESTONIA", "SWEDEN", "NORWAY", "DENMARK", "FINLAND", "ICELAND", "IRAN", "AFGHANISTAN", "TAJIKISTAN", "KURDISTAN", "ARAB_WORLD", "EMIRATES", "SAUDI_ARABIA", "QATAR", "KUWAIT", "BAHRAIN", "OMAN", "YEMEN", "IRAQ", "SYRIA", "LEBANON", "JORDAN", "PALESTINE", "EGYPT", "LIBYA", "TUNISIA", "ALGERIA", "MOROCCO", "SUDAN", "SOMALIA", "ISRAEL", "ARMENIA", "AZERBAIJAN", "GEORGIA", "KAZAKHSTAN", "UZBEKISTAN", "INDIA", "PAKISTAN", "BANGLADESH", "SRI_LANKA", "CHINA", "HONG_KONG", "TAIWAN", "JAPAN", "KOREA", "THAILAND", "VIETNAM", "PHILIPPINES", "INDONESIA", "MALAYSIA", "SINGAPORE", "ASIA", "SOUTH_AFRICA", "NIGERIA", "KENYA", "GHANA", "ETHIOPIA", "AFRICA", "INTERNATIONAL"]
+      }
+    ],
+    "result": "PERSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["DUTCH", "GREEK"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "RUSSIA:sport", "ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFGHANISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFRICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALBANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALGERIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARGENTINA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARMENIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ASIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRALIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AZERBAIJAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BAHRAIN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BALKANS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BANGLADESH"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BELGIUM"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOLIVIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOSNIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BRAZIL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BULGARIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CANADA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CARIBBEAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHILE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHINA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["COLOMBIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CROATIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CYPRUS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CZECHIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["DENMARK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ECUADOR"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EGYPT"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EMIRATES"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ESTONIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ETHIOPIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FINLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FRANCE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GEORGIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GERMANY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GHANA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GREECE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HONG_KONG"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HUNGARY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ICELAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDONESIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAQ"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRELAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ITALY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JAPAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JORDAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KAZAKHSTAN"]
+      }
+    ],
+    "result": "RUSSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KENYA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KOREA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KURDISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KUWAIT"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATIN_AMERICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATVIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LEBANON"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LIBYA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LITHUANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MACEDONIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MALAYSIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MEXICO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MONTENEGRO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MOROCCO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NEW_ZEALAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NIGERIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NORWAY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["OMAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PAKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PALESTINE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PERU"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PHILIPPINES"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["POLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PORTUGAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["QATAR"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ROMANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["RUSSIA"]
+      }
+    ],
+    "result": "RUSSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SAUDI_ARABIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SERBIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SINGAPORE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVAKIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVENIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOMALIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOUTH_AFRICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SPAIN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SRI_LANKA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SUDAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWEDEN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWITZERLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SYRIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAIWAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAJIKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["THAILAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TUNISIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TURKEY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UKRAINE"]
+      }
+    ],
+    "result": "RUSSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["URUGUAY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["USA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UZBEKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VENEZUELA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VIETNAM"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["YEMEN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["RUSSIAN", "ARABIC", "HEBREW"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK", "IRELAND", "USA", "CANADA", "AUSTRALIA", "NEW_ZEALAND", "GERMANY", "AUSTRIA", "SWITZERLAND", "FRANCE", "SPAIN", "ITALY", "PORTUGAL", "BRAZIL", "MEXICO", "ARGENTINA", "CHILE", "COLOMBIA", "PERU", "ECUADOR", "BOLIVIA", "URUGUAY", "VENEZUELA", "LATIN_AMERICA", "CARIBBEAN", "POLAND", "TURKEY", "GREECE", "CYPRUS", "ALBANIA", "ROMANIA", "BULGARIA", "HUNGARY", "CZECHIA", "SLOVAKIA", "SLOVENIA", "CROATIA", "SERBIA", "BOSNIA", "MACEDONIA", "MONTENEGRO", "BALKANS", "RUSSIA", "UKRAINE", "LITHUANIA", "LATVIA", "ESTONIA", "SWEDEN", "NORWAY", "DENMARK", "FINLAND", "ICELAND", "IRAN", "AFGHANISTAN", "TAJIKISTAN", "KURDISTAN", "ARAB_WORLD", "EMIRATES", "SAUDI_ARABIA", "QATAR", "KUWAIT", "BAHRAIN", "OMAN", "YEMEN", "IRAQ", "SYRIA", "LEBANON", "JORDAN", "PALESTINE", "EGYPT", "LIBYA", "TUNISIA", "ALGERIA", "MOROCCO", "SUDAN", "SOMALIA", "ISRAEL", "ARMENIA", "AZERBAIJAN", "GEORGIA", "KAZAKHSTAN", "UZBEKISTAN", "INDIA", "PAKISTAN", "BANGLADESH", "SRI_LANKA", "CHINA", "HONG_KONG", "TAIWAN", "JAPAN", "KOREA", "THAILAND", "VIETNAM", "PHILIPPINES", "INDONESIA", "MALAYSIA", "SINGAPORE", "ASIA", "SOUTH_AFRICA", "NIGERIA", "KENYA", "GHANA", "ETHIOPIA", "AFRICA", "INTERNATIONAL"]
+      }
+    ],
+    "result": "RUSSIAN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["DUTCH", "GREEK"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "RUSSIA:sport", "ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFGHANISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFRICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALBANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALGERIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARGENTINA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARMENIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ASIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRALIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AZERBAIJAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BAHRAIN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BALKANS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BANGLADESH"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BELGIUM"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOLIVIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOSNIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BRAZIL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BULGARIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CANADA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CARIBBEAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHILE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHINA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["COLOMBIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CROATIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CYPRUS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CZECHIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["DENMARK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ECUADOR"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EGYPT"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EMIRATES"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ESTONIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ETHIOPIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FINLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FRANCE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GEORGIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GERMANY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GHANA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GREECE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HONG_KONG"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HUNGARY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ICELAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDONESIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAQ"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRELAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ISRAEL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ITALY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JAPAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JORDAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KAZAKHSTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KENYA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KOREA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KURDISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KUWAIT"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATIN_AMERICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATVIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LEBANON"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LIBYA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LITHUANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MACEDONIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MALAYSIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MEXICO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MONTENEGRO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MOROCCO"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NEW_ZEALAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NIGERIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NORWAY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["OMAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PAKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PALESTINE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PERU"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PHILIPPINES"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["POLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PORTUGAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["QATAR"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ROMANIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["RUSSIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SAUDI_ARABIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SERBIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SINGAPORE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVAKIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVENIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOMALIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOUTH_AFRICA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SPAIN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SRI_LANKA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SUDAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWEDEN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWITZERLAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SYRIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAIWAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAJIKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["THAILAND"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TUNISIA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TURKEY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UK"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UKRAINE"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["URUGUAY"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["USA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UZBEKISTAN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VENEZUELA"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VIETNAM"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["YEMEN"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["RUSSIAN", "ARABIC", "HEBREW"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK", "IRELAND", "USA", "CANADA", "AUSTRALIA", "NEW_ZEALAND", "GERMANY", "AUSTRIA", "SWITZERLAND", "FRANCE", "SPAIN", "ITALY", "PORTUGAL", "BRAZIL", "MEXICO", "ARGENTINA", "CHILE", "COLOMBIA", "PERU", "ECUADOR", "BOLIVIA", "URUGUAY", "VENEZUELA", "LATIN_AMERICA", "CARIBBEAN", "POLAND", "TURKEY", "GREECE", "CYPRUS", "ALBANIA", "ROMANIA", "BULGARIA", "HUNGARY", "CZECHIA", "SLOVAKIA", "SLOVENIA", "CROATIA", "SERBIA", "BOSNIA", "MACEDONIA", "MONTENEGRO", "BALKANS", "RUSSIA", "UKRAINE", "LITHUANIA", "LATVIA", "ESTONIA", "SWEDEN", "NORWAY", "DENMARK", "FINLAND", "ICELAND", "IRAN", "AFGHANISTAN", "TAJIKISTAN", "KURDISTAN", "ARAB_WORLD", "EMIRATES", "SAUDI_ARABIA", "QATAR", "KUWAIT", "BAHRAIN", "OMAN", "YEMEN", "IRAQ", "SYRIA", "LEBANON", "JORDAN", "PALESTINE", "EGYPT", "LIBYA", "TUNISIA", "ALGERIA", "MOROCCO", "SUDAN", "SOMALIA", "ISRAEL", "ARMENIA", "AZERBAIJAN", "GEORGIA", "KAZAKHSTAN", "UZBEKISTAN", "INDIA", "PAKISTAN", "BANGLADESH", "SRI_LANKA", "CHINA", "HONG_KONG", "TAIWAN", "JAPAN", "KOREA", "THAILAND", "VIETNAM", "PHILIPPINES", "INDONESIA", "MALAYSIA", "SINGAPORE", "ASIA", "SOUTH_AFRICA", "NIGERIA", "KENYA", "GHANA", "ETHIOPIA", "AFRICA", "INTERNATIONAL"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.chosen",
+    "args": [
+      null,
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "LATIN"
+  },
+  {
+    "fn": "Alphabet.keys",
+    "args": [
+      "ARABIC"
+    ],
+    "result": [
+      "عر",
+      true,
+      5,
+      [
+        ["ح", "ج", "ث", "ت", "ب", "ا"],
+        ["س", "ز", "ر", "ذ", "د", "خ"],
+        ["ع", "ظ", "ط", "ض", "ص", "ش"],
+        ["م", "ل", "ك", "ق", "ف", "غ"],
+        ["ى", "ة", "ي", "و", "ه", "ن"],
+        ["1", "2", "3", "4", "5", "ء"],
+        ["6", "7", "8", "9", "0"]
+      ]
+    ]
+  },
+  {
+    "fn": "Alphabet.keys",
+    "args": [
+      "GREEK"
+    ],
+    "result": [
+      "ΑΒΓ",
+      false,
+      0,
+      [
+        ["α", "β", "γ", "δ", "ε", "ζ"],
+        ["η", "θ", "ι", "κ", "λ", "μ"],
+        ["ν", "ξ", "ο", "π", "ρ", "σ"],
+        ["τ", "υ", "φ", "χ", "ψ", "ω"],
+        ["1", "2", "3", "4", "5", "6"],
+        ["7", "8", "9", "0"]
+      ]
+    ]
+  },
+  {
+    "fn": "Alphabet.keys",
+    "args": [
+      "HEBREW"
+    ],
+    "result": [
+      "אבג",
+      true,
+      5,
+      [
+        ["ו", "ה", "ד", "ג", "ב", "א"],
+        ["ך", "כ", "י", "ט", "ח", "ז"],
+        ["ס", "ן", "נ", "ם", "מ", "ל"],
+        ["ק", "ץ", "צ", "ף", "פ", "ע"],
+        ["1", "2", "3", "ת", "ש", "ר"],
+        ["4", "5", "6", "7", "8", "9"],
+        ["0"]
+      ]
+    ]
+  },
+  {
+    "fn": "Alphabet.keys",
+    "args": [
+      "LATIN"
+    ],
+    "result": [
+      "ABC",
+      false,
+      0,
+      [
+        ["a", "b", "c", "d", "e", "f"],
+        ["g", "h", "i", "j", "k", "l"],
+        ["m", "n", "o", "p", "q", "r"],
+        ["s", "t", "u", "v", "w", "x"],
+        ["y", "z", "1", "2", "3", "4"],
+        ["5", "6", "7", "8", "9", "0"]
+      ]
+    ]
+  },
+  {
+    "fn": "Alphabet.keys",
+    "args": [
+      "PERSIAN"
+    ],
+    "result": [
+      "فا",
+      true,
+      5,
+      [
+        ["ج", "ث", "ت", "پ", "ب", "ا"],
+        ["ر", "ذ", "د", "خ", "ح", "چ"],
+        ["ض", "ص", "ش", "س", "ژ", "ز"],
+        ["ق", "ف", "غ", "ع", "ظ", "ط"],
+        ["و", "ن", "م", "ل", "گ", "ک"],
+        ["1", "2", "3", "4", "ی", "ه"],
+        ["5", "6", "7", "8", "9", "0"]
+      ]
+    ]
+  },
+  {
+    "fn": "Alphabet.keys",
+    "args": [
+      "RUSSIAN"
+    ],
+    "result": [
+      "АБВ",
+      false,
+      0,
+      [
+        ["а", "б", "в", "г", "д", "е"],
+        ["ж", "з", "и", "й", "к", "л"],
+        ["м", "н", "о", "п", "р", "с"],
+        ["т", "у", "ф", "х", "ц", "ч"],
+        ["ш", "щ", "ъ", "ы", "ь", "э"],
+        ["ю", "я", "1", "2", "3", "4"],
+        ["5", "6", "7", "8", "9", "0"]
+      ]
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": [
+      "LATIN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["DUTCH", "GREEK"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "RUSSIA:sport", "ISRAEL"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "GREEK",
+      "HEBREW"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": [
+      "LATIN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": [
+      "LATIN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": [
+      "LATIN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": [
+      "LATIN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFGHANISTAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AFRICA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALBANIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ALGERIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARGENTINA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ARMENIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ASIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRALIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AUSTRIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["AZERBAIJAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BAHRAIN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BALKANS"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BANGLADESH"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BELGIUM"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOLIVIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BOSNIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BRAZIL"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["BULGARIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CANADA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CARIBBEAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHILE"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CHINA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["COLOMBIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CROATIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CYPRUS"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "GREEK"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["CZECHIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["DENMARK"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ECUADOR"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EGYPT"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["EMIRATES"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ESTONIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ETHIOPIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FINLAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["FRANCE"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GEORGIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GERMANY"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GHANA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["GREECE"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "GREEK"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HONG_KONG"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["HUNGARY"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ICELAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INDONESIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["INTERNATIONAL"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRAQ"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["IRELAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ISRAEL"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "HEBREW"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ITALY"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JAPAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["JORDAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KAZAKHSTAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "RUSSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KENYA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KOREA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KURDISTAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["KUWAIT"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATIN_AMERICA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LATVIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LEBANON"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LIBYA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["LITHUANIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MACEDONIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MALAYSIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MEXICO"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MONTENEGRO"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["MOROCCO"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NEW_ZEALAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NIGERIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["NORWAY"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["OMAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PAKISTAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PALESTINE"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PERU"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PHILIPPINES"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["POLAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["PORTUGAL"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["QATAR"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["ROMANIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["RUSSIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "RUSSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SAUDI_ARABIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SERBIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SINGAPORE"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVAKIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SLOVENIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOMALIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SOUTH_AFRICA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SPAIN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SRI_LANKA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SUDAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWEDEN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SWITZERLAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["SYRIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAIWAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TAJIKISTAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["THAILAND"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TUNISIA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["TURKEY"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UK"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UKRAINE"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "RUSSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["URUGUAY"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["USA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["UZBEKISTAN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VENEZUELA"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["VIETNAM"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["PERSIAN"],
+        "legacyHome": "DUTCH",
+        "tv": ["YEMEN"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "PERSIAN",
+      "ARABIC"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["RUSSIAN", "ARABIC", "HEBREW"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK", "IRELAND", "USA", "CANADA", "AUSTRALIA", "NEW_ZEALAND", "GERMANY", "AUSTRIA", "SWITZERLAND", "FRANCE", "SPAIN", "ITALY", "PORTUGAL", "BRAZIL", "MEXICO", "ARGENTINA", "CHILE", "COLOMBIA", "PERU", "ECUADOR", "BOLIVIA", "URUGUAY", "VENEZUELA", "LATIN_AMERICA", "CARIBBEAN", "POLAND", "TURKEY", "GREECE", "CYPRUS", "ALBANIA", "ROMANIA", "BULGARIA", "HUNGARY", "CZECHIA", "SLOVAKIA", "SLOVENIA", "CROATIA", "SERBIA", "BOSNIA", "MACEDONIA", "MONTENEGRO", "BALKANS", "RUSSIA", "UKRAINE", "LITHUANIA", "LATVIA", "ESTONIA", "SWEDEN", "NORWAY", "DENMARK", "FINLAND", "ICELAND", "IRAN", "AFGHANISTAN", "TAJIKISTAN", "KURDISTAN", "ARAB_WORLD", "EMIRATES", "SAUDI_ARABIA", "QATAR", "KUWAIT", "BAHRAIN", "OMAN", "YEMEN", "IRAQ", "SYRIA", "LEBANON", "JORDAN", "PALESTINE", "EGYPT", "LIBYA", "TUNISIA", "ALGERIA", "MOROCCO", "SUDAN", "SOMALIA", "ISRAEL", "ARMENIA", "AZERBAIJAN", "GEORGIA", "KAZAKHSTAN", "UZBEKISTAN", "INDIA", "PAKISTAN", "BANGLADESH", "SRI_LANKA", "CHINA", "HONG_KONG", "TAIWAN", "JAPAN", "KOREA", "THAILAND", "VIETNAM", "PHILIPPINES", "INDONESIA", "MALAYSIA", "SINGAPORE", "ASIA", "SOUTH_AFRICA", "NIGERIA", "KENYA", "GHANA", "ETHIOPIA", "AFRICA", "INTERNATIONAL"]
+      }
+    ],
+    "result": [
+      "LATIN",
+      "RUSSIAN",
+      "ARABIC",
+      "HEBREW",
+      "GREEK",
+      "PERSIAN"
+    ]
+  },
+  {
+    "fn": "Alphabet.offered",
+    "args": [
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": [
+      "LATIN"
+    ]
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "ARABIC",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "ar-AE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "GREEK",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "el-GR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "HEBREW",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "he-IL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "en-US"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "nl-NL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "nl-NL"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "en-US"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "nl-BE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "de-DE"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "en-US"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "LATIN",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "tr-TR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "PERSIAN",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "fa-IR"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["ARABIC"],
+        "legacyHome": "ARABIC",
+        "tv": ["ARAB_WORLD"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["DUTCH", "FLEMISH", "ENGLISH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["DUTCH"],
+        "legacyHome": "DUTCH",
+        "tv": ["NETHERLANDS", "BELGIUM", "UK:sport"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["ENGLISH"],
+        "legacyHome": "ENGLISH",
+        "tv": ["UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["FLEMISH", "DUTCH", "ENGLISH"],
+        "legacyHome": "FLEMISH",
+        "tv": ["BELGIUM", "NETHERLANDS", "UK:sport"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["GERMAN", "ENGLISH"],
+        "legacyHome": "GERMAN",
+        "tv": ["GERMANY", "AUSTRIA", "SWITZERLAND", "UK", "USA", "CANADA", "AUSTRALIA", "IRELAND", "NEW_ZEALAND", "INTERNATIONAL"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["PERSIAN", "ENGLISH"],
+        "legacyHome": "PERSIAN",
+        "tv": ["IRAN", "UK"]
+      }
+    ],
+    "result": "ru-RU"
+  },
+  {
+    "fn": "Alphabet.speech",
+    "args": [
+      "RUSSIAN",
+      {
+        "languages": ["TURKISH", "ENGLISH"],
+        "legacyHome": "TURKISH",
+        "tv": ["TURKEY", "UK:sport"]
+      }
+    ],
+    "result": "ru-RU"
+  }
+]

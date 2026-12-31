@@ -124,6 +124,13 @@ describe('Catalog reads', () => {
     expect(await catalog.count(new TitleQuery({ kind: 0 }))).toBe(2)
     expect((await catalog.search('LÉO')).map((c) => c.key)).toEqual(['m:t1'])
     expect(await catalog.search('l')).toEqual([])
+    // Another alphabet goes by the name as written; the one that starts with it first, then the best rated.
+    await db.catalog().upsertTitles([
+      core('m:t3', { name: 'خانه شهرزاد', search: 'x', rating: 9 }), core('m:t4', { name: 'شهرزاد', search: 'y', rating: 5 }), core('m:t5', { name: 'كتاب', search: 'z' }),
+    ])
+    expect((await catalog.search('شهرزاد')).map((c) => c.key)).toEqual(['m:t4', 'm:t3'])
+    expect((await catalog.search('کتاب')).map((c) => c.key)).toEqual(['m:t5'])
+    expect(await catalog.search('ک')).toEqual([])
     const keys = Array.from({ length: 1200 }, (_v, i) => `x${i}`).concat(['m:t1'])
     expect(Array.from((await catalog.byKeys(keys)).keys())).toEqual(['m:t1'])
     expect(await catalog.isEmpty()).toBe(false)

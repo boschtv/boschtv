@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { Alphabet } from '../core/Alphabet'
 import { Key, type KeyEvent } from '../kit/keys'
 import { IME_CANCEL, IME_DONE, isImeCancel, isImeDone } from './components/Ime'
-import { clearText, deleteLast, KEYS, typeKey, typeSpace } from './Search'
+import { clearText, deleteLast, typeKey, typeSpace } from './Search'
 
 describe('the keyboard text rules', () => {
   it('types a key at the end', () => {
@@ -18,11 +19,12 @@ describe('the keyboard text rules', () => {
     expect(clearText('big buck')).toBe('')
   })
   it('has the letters then the digits, six to a row', () => {
+    const KEYS = Alphabet.LATIN.rows.reduce((a, b) => a.concat(b), [])
     expect(KEYS.length).toBe(36)
     expect(KEYS.slice(0, 3)).toEqual(['a', 'b', 'c'])
     expect(KEYS[25]).toBe('z')
     expect(KEYS[35]).toBe('0')
-    expect(Math.ceil(KEYS.length / 6)).toBe(6)
+    expect(Alphabet.LATIN.rows.map((it) => it.length)).toEqual([6, 6, 6, 6, 6, 6])
   })
 })
 

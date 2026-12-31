@@ -82,6 +82,8 @@ class Prefs(private val context: Context) {
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
         val SPORT_FOLLOWS = stringPreferencesKey("sport_follows")
+        /** The alphabet each profile last typed with: "3:PERSIAN,1:LATIN". */
+        val KEYBOARDS = stringPreferencesKey("keyboards")
         val HIDE_SCORES = booleanPreferencesKey("hide_scores")
         val SLEEP_CHECK = booleanPreferencesKey("sleep_check")
         val SUBS = stringPreferencesKey("subscriptions")
@@ -185,6 +187,14 @@ class Prefs(private val context: Context) {
     val previews: Flow<Pair<Boolean, Boolean>> = context.store.data
         .map { (it[K.PREVIEWS] ?: true) to (it[K.PREVIEW_SOUND] ?: true) }.distinctUntilChanged()
     suspend fun setPreviews(on: Boolean, sound: Boolean) = context.store.edit { it[K.PREVIEWS] = on; it[K.PREVIEW_SOUND] = sound }
+
+    /** The alphabet each profile last had on the search keyboard, by the profile's id. */
+    val keyboards: Flow<Map<Long, String>> = context.store.data.map { keyboards(it[K.KEYBOARDS]) }.distinctUntilChanged()
+    suspend fun setKeyboard(profile: Long, name: String) = context.store.edit { p ->
+        p[K.KEYBOARDS] = (keyboards(p[K.KEYBOARDS]) + (profile to name)).entries.joinToString(",") { "${it.key}:${it.value}" }
+    }
+    private fun keyboards(stored: String?): Map<Long, String> = stored.orEmpty().split(',')
+        .mapNotNull { e -> e.substringBefore(':').toLongOrNull()?.let { it to e.substringAfter(':') } }.toMap()
 
     /** No spoilers: scores stay hidden until asked for ([nl.boschtv.tv.data.sport.Scores]). Off by default. */
     val hideScores: Flow<Boolean> = context.store.data.map { it[K.HIDE_SCORES] ?: false }.distinctUntilChanged()

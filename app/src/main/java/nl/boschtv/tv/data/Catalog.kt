@@ -13,6 +13,7 @@ import nl.boschtv.tv.core.FileInfo
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.core.SearchText
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.core.Titles
 import nl.boschtv.tv.core.asObj
@@ -98,6 +99,8 @@ data class TitleQuery(
     val maxYear: Int? = null,
     val minRating: Double = 0.0,
     val text: String? = null,
+    /** A GLOB on the name as the provider wrote it, for text in another alphabet than A to Z ([SearchText.glob]). */
+    val name: String? = null,
     val sort: Sort = Sort.NEW,
     val limit: Int = 30,
     val offset: Int = 0,
@@ -119,6 +122,7 @@ data class TitleQuery(
         if (minRating > 0) { w += "rating >= ?"; args += minRating }
         if (sort == Sort.TOP) w += "topRank > 0"
         text?.let { w += "search LIKE ?"; args += "%$it%" }
+        name?.let { w += "name GLOB ?"; args += it }
         return if (w.isEmpty()) "" else " WHERE " + w.joinToString(" AND ")
     }
 
@@ -127,6 +131,7 @@ data class TitleQuery(
         val lead = if (dutchFirst) "lang, " else ""
         val order = when {
             text != null -> "(search LIKE ?) DESC, lang, rating DESC".also { }
+            name != null -> "lang, rating DESC"
             sort == Sort.NEW -> "${lead}addedTs DESC"
             sort == Sort.RATING -> "${lead}rating DESC, addedTs DESC"
             sort == Sort.YEAR -> "year DESC, addedTs DESC"
@@ -216,6 +221,16 @@ class Catalog(
     suspend fun title(key: String): TitleEntity? = withContext(Dispatchers.IO) { dao.title(key) }
 
     suspend fun search(text: String, limit: Int = 60, services: Long = 0): List<Card> {
+        val words = SearchText.words(text)
+        SearchText.glob(words)?.let { glob ->
+            if (words.sumOf { it.length } < 2) return emptyList()
+            // The database finds more than was asked: what stays is what the rules of the language say.
+            val found = cards(TitleQuery(name = glob, genresNone = 0, limit = 2000, services = services))
+            return withContext(Dispatchers.Default) {
+                found.map { it to SearchText.fold(it.title) }.filter { (_, name) -> SearchText.all(words, name) }
+                    .sortedBy { (_, name) -> !name.startsWith(words.first()) }.take(limit).map { it.first }
+            }
+        }
         val q = Titles.fold(text)
         if (q.length < 2) return emptyList()
         return cards(TitleQuery(text = q, genresNone = 0, limit = limit, services = services))

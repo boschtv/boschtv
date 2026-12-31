@@ -236,6 +236,14 @@ interface ChannelDao {
         "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit")
     suspend fun searchAirings(q: String, from: Long, to: Long, exclude: Long, latest: Boolean, limit: Int): List<Airing>
 
+    /** The same for text in another alphabet than A to Z, with a pattern of [nl.boschtv.tv.core.SearchText.glob]. */
+    @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
+        "WHERE p.stop > :from AND p.start < :to AND p.start > :from - $LONGEST_PROGRAMME AND (p.genres & :exclude) = 0 AND (p.title GLOB :glob OR p.subtitle GLOB :glob " +
+        "OR p.categories GLOB :glob OR c.name GLOB :glob " +
+        "OR c.family IN (SELECT family FROM channels WHERE family != '' AND name GLOB :glob)) " +
+        "GROUP BY $FAMILY, p.start ORDER BY CASE WHEN :latest THEN -p.start ELSE p.start END, MIN(c.sort) LIMIT :limit")
+    suspend fun searchAiringsGlob(glob: String, from: Long, to: Long, exclude: Long, latest: Boolean, limit: Int): List<Airing>
+
     /** Every coming airing of a programme by its title, once per channel. */
     @Query("SELECT $AIRING FROM programmes p JOIN channels c ON c.id = p.channelId " +
         "WHERE p.stop > :now AND p.title = :title COLLATE NOCASE GROUP BY $FAMILY, p.start ORDER BY p.start, MIN(c.sort) LIMIT :limit")
