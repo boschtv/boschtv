@@ -422,10 +422,29 @@ const SPORT_ROWS: ReadonlySet<string> = new Set(['now/sport', 'tomorrow/sport'])
 const watchable = (m: LiveSport.Match): boolean => !m.over || m.again != null
 
 /** Today's sport on the page, and at its end the way to all the others: there too when nothing of your own is on. [more]: the guide has sport as well. */
-export function todayRow(sport: LiveSport.Match[], follows: Follow[], more: boolean = false): LiveRowData | null {
+export function todayRow(sport: LiveSport.Match[], follows: Follow[], more: boolean = false, now: number = Date.now()): LiveRowData | null {
   if (!more && !sport.some(watchable)) return null
-  const mine: LiveItem[] = take(mySport(sport, follows).filter(watchable), 20).map((m) => new MatchTile(m))
-  return new LiveRowData('sport', t('live_sport'), mine.concat(sportsTile(sport)))
+  const today = sport.filter((it) => it.event.start < nightEnd(now))
+  const mine: LiveItem[] = take(mySport(today, follows).filter(watchable), 20).map((m) => new MatchTile(m))
+  return new LiveRowData('sport', t('live_sport'), mine.concat(sportsTile(today)))
+}
+
+/** When tonight is over: three o'clock in the morning. What starts later is tomorrow's. */
+function nightEnd(now: number): number {
+  const d = new Date(now)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 3).getTime()
+}
+
+/** [rows] with the matches of tomorrow first in the row of tomorrow's sport, which is made when the guide has none. */
+export function withTomorrow(rows: LiveRowData[], sport: LiveSport.Match[], follows: Follow[], now: number = Date.now()): LiveRowData[] {
+  const matches: LiveItem[] = take(mySport(sport, follows).filter((it) => it.event.start >= nightEnd(now)), 20).map((m) => new MatchTile(m))
+  if (matches.length === 0) return rows
+  const at = rows.findIndex((it) => it.id === 'tomorrow/sport')
+  if (at >= 0) return rows.map((it, i) => (i === at ? new LiveRowData(it.id, it.title, matches.concat(it.items)) : it))
+  const after = rows.findIndex((it) => rowRank(it.id) > rowRank('tomorrow/sport'))
+  const out = rows.slice()
+  out.splice(after < 0 ? rows.length : after, 0, new LiveRowData('tomorrow/sport', t('tomorrow_sport'), matches))
+  return out
 }
 
 /** The sports on the tile of all sports while the scores have no match at all. */
@@ -521,7 +540,7 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
   const follows = useFlow(c.follows.mine)
   const chosen = useMemo(() => Follows.sports(follows), [follows])
   const list = useMemo(() => {
-    const out: LiveRowData[] = []
+    let out: LiveRowData[] = []
     for (const r of rows ?? []) {
       if (!SPORT_ROWS.has(r.id)) out.push(r)
       else {
@@ -529,6 +548,7 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
         if (items.length > 0) out.push(new LiveRowData(r.id, r.title, items))
       }
     }
+    if (rows !== null) out = withTomorrow(out, sport, follows)
     // Today's sport goes right under Continue watching, when there is any.
     const today = todayRow(sport, follows, asked && (rows ?? []).some((it) => SPORT_ROWS.has(it.id)))
     if (today !== null) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, today)

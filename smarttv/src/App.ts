@@ -325,10 +325,11 @@ export class AppContainer {
 
   private async readFreeGuide(force: boolean): Promise<void> {
     const read = await this.prefs.freeGuides()
-    const lost = read.size > 0 && (await this.db.channels().withSource(ExtraGuide.SOURCE, Date.now())).length === 0
+    const content = await this.prefs.contentNow()
+    const lost = read.size > 0 ? await this.epg.withoutExtra(content) : new Set<string>()
     const stored = await this.epg.fillExtra(
-      await this.prefs.contentNow(), false,
-      (code) => force || ExtraGuide.due(read.get(code) ?? 0, lost),
+      content, false,
+      (code) => force || ExtraGuide.due(read.get(code) ?? 0, lost.has(code)),
       // Closed before it is in: due again ten minutes later. Not at once, should reading it be what closed the app.
       (code) => this.prefs.markFreeGuide(code, Date.now() - 6 * HOUR + 10 * 60_000),
       // Not reached (no network): try again in an hour rather than in six. Read only counts once it is saved: a
