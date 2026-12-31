@@ -93,6 +93,26 @@ describe('LiveSearch.find', () => {
     expect(hits.again.map((h) => h.airing.title).sort()).toEqual(['Ajax Documentary', 'PSV - Ajax'])
   })
 
+  it('finds Persian, Hebrew, Greek and Russian however the provider spells it', async () => {
+    const { db, search } = await make()
+    await db.channels().insertChannels([ch(5, 'شبكة ٣', '0/shabake3'), ch(6, 'Первый канал', '0/perviy')])
+    await db.channels().insertProgrammes([
+      row(5, 'می\u200Cشود فردا', now + HOUR, now + 2 * HOUR),
+      row(5, 'אח שלום', now + 2 * HOUR, now + 3 * HOUR),
+      row(6, 'ЁЛКИ', now + HOUR, now + 2 * HOUR),
+      row(6, 'Ουρανός', now + 2 * HOUR, now + 3 * HOUR),
+      row(6, 'Новости', now + 3 * HOUR, now + 4 * HOUR),
+    ])
+    const later = async (q: string) => (await search.find(q, now)).later.map((h) => h.airing.title)
+    expect((await search.find('شبکه 3', now)).channels.map((c) => c.name)).toEqual(['شبكة ٣'])
+    expect(await later('میشود')).toEqual(['می\u200Cشود فردا'])
+    expect(await later('שלומ')).toEqual(['אח שלום'])
+    expect(await later('елки')).toEqual(['ЁЛКИ'])
+    expect(await later('ουρανοσ')).toEqual(['Ουρανός'])
+    // By the channel's name: everything on it.
+    expect((await later('первый')).length).toBe(3)
+  })
+
   it("adds today's matches by their clubs, on every channel that shows them", async () => {
     const team = (name: string, aliases: string[] = []) => new Team(name, name, name.slice(0, 3), name.slice(0, 3).toUpperCase(), aliases, null, null)
     const event = new SportEvent('1', Sport.SOCCER, 'ned.1', 'Keuken Kampioen Divisie', now + 2 * HOUR, now + 4 * HOUR, EventState.PRE, '', team('Jong Ajax', ['Ajax 2']), team('Roda JC'))

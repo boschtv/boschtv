@@ -81,6 +81,9 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 | An episode title "┃NL┃ Show (2026) - S01E02 - The title" shows as "The title"; a name that is only a number ("Episode 3", "Aflevering 3", "E03", "3") is a placeholder and replaced | core/Text.kt: Titles.episode, isPlaceholderEpisodeName | same |
 | An episode without a name shows "Episode N" | Catalog.kt: fetchSeries (episode_n) | same |
 | Search text is lower case, accents removed, only letters and digits | core/Text.kt: Titles.fold | same |
+| Search reads Arabic and Persian spellings as one: ي/ی, ك/ک, ة/ه and the forms of alef are the same letter, ۳ and ٣ are 3, vowel marks and the stretch line do not count, and a word is found with or without a (half-)space in it | core/SearchText.kt | same |
+| Search reads a Hebrew final letter as the letter (ם is מ), and skips vowel points and the marks of an abbreviation (צה״ל is צהל); Greek accents and the final ς do not matter; Russian ё is е | core/SearchText.kt | same |
+| These rules are for search only: the folded name that favourites, history and sync go by (Titles.fold) did not change | core/SearchText.kt | same |
 | Only a numeric, non-zero provider TMDB id is trusted; IMDb ids like "tt0111161" and zero are ignored | core/Text.kt: Titles.tmdbId | same |
 | TMDB data is ignored when its title is not the provider's: all words of one must be in the other (ignoring a, the, de, het, en, und, la, le...), roman and spelled numbers read as digits, "Spiderman" equals "Spider-Man"; the viewer's language, original and English names are all tried | core/Text.kt: Titles.sameTitle; Trends.kt: fetch | same |
 

@@ -4,8 +4,7 @@
  * with catch-up. Every word typed must be found ("ajax psv" finds "PSV - Ajax") (LiveSearch.kt).
  */
 import { GuideGenre } from '../core/GuideGenre'
-import { NBmp, Regex } from '../core/Kt'
-import { LBmp } from '../core/UnicodeClasses'
+import { SearchText } from '../core/SearchText'
 import { compareBy, distinctBy, mapNotNull, maxByOrNull, sortedBy, sortedWith, take } from '../kit/collections'
 import { orNull } from '../kit/scope'
 import { toIntOrNull } from '../kit/strings'
@@ -16,11 +15,6 @@ import type { LiveChannel, LiveChannels } from './LiveChannels'
 import type { LiveSport } from './sport/LiveSport'
 
 const DAY = 86_400_000
-// [^\p{L}\p{N}]+ with the classes written out (a negated class cannot hold astral members): letters and numbers
-// of the BMP; astral letters and digits count as separators here.
-const splitter = new RegExp('[^' + LBmp + NBmp + ']+')
-const split = { split: (s: string): string[] => s.split(splitter) }
-const marks = new Regex('\\p{M}+')
 
 export class Hit {
   constructor(readonly channel: LiveChannel, readonly airing: Airing) {}
@@ -62,8 +56,13 @@ export class LiveSearch {
     )
 
     // The longest word asks the database (it narrows most); every word is then checked here, accents folded.
+    // In another alphabet it finds more than was asked, hence the higher limit.
     const q = maxByOrNull(words, (it) => it.length) as string
+    const glob = SearchText.glob(words)
     const exclude = GuideGenre.ADULT
+    const airings = (from: number, to: number, latest: boolean, limit: number): Promise<Airing[]> =>
+      glob !== null ? this.db.channels().searchAiringsGlob(glob, from, to, exclude, latest, 4000)
+        : this.db.channels().searchAirings(q, from, to, exclude, latest, limit)
     const hits = (list: readonly Airing[]): Hit[] => distinctBy(
       mapNotNull(list, (a) => {
         const ch = snap.byFamily.get(a.family) ?? snap.of(a.channelId)
@@ -94,13 +93,13 @@ export class LiveSearch {
       }
     }
     const isMatch = new Set(matches)
-    const coming = matches.concat(hits(await this.db.channels().searchAirings(q, now, now + 8 * DAY, exclude, false, 800)))
+    const coming = matches.concat(hits(await airings(now, now + 8 * DAY, false, 800)))
     const onNow = take(sortedBy(coming.filter((it) => it.airing.start <= now), (it) => it.channel.number), 30)
     // Each show once, at its next time (its page lists the others): a studio on every two hours fills no list.
     const later = take(distinctBy(coming.filter((it) => it.airing.start > now), (it) => it.airing.title.toLowerCase() + (isMatch.has(it) ? it.channel.family : '')), 40)
     // Aired, and still there: a channel with catch-up, within the days it keeps.
     const again = take(distinctBy(
-      hits(await this.db.channels().searchAirings(q, now - 7 * DAY, now, exclude, true, 400)).filter((h) => {
+      hits(await airings(now - 7 * DAY, now, true, 400)).filter((h) => {
         if (h.airing.stop > now || !h.channel.archive) return false
         const days = h.channel.copies.reduce((n, it) => Math.max(n, it.archiveDays), -Infinity)
         return h.airing.start > now - (days > 0 ? days : 2) * DAY
@@ -110,18 +109,16 @@ export class LiveSearch {
     return new Hits(channels, onNow, later, again)
   }
 
+  /** How search reads text: see [SearchText]. */
   static fold(s: string): string {
-    return marks.replace(s.toLowerCase().normalize('NFD'), '')
+    return SearchText.fold(s)
   }
 
-  /** What was typed, as words to find: lower case, accents off, punctuation gone. */
   static words(text: string): string[] {
-    return split.split(LiveSearch.fold(text)).filter((it) => it.length > 0)
+    return SearchText.words(text)
   }
 
-  /** Each word found in [haystack] (already folded), as the start of a word or a whole number. */
   static all(words: readonly string[], haystack: string): boolean {
-    const parts = split.split(haystack)
-    return words.every((w) => parts.some((it) => it.startsWith(w)) || (w.length >= 4 && haystack.indexOf(w) >= 0))
+    return SearchText.all(words, haystack)
   }
 }

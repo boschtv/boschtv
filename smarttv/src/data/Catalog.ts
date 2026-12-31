@@ -3,11 +3,12 @@ import type { Soon } from './EpisodeDates'
 import { EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
 import { Language } from '../core/Language'
+import { SearchText } from '../core/SearchText'
 import { Genre, Service } from '../core/Taxonomy'
 import { Titles } from '../core/Text'
 import { JsonObj, asObj } from '../core/Json'
 import { KEnum, maskOr, maskHas } from '../core/Kt'
-import { distinctBy, sortedBy } from '../kit/collections'
+import { distinctBy, sortedBy, take } from '../kit/collections'
 import { toIntOrNull, toLongOrNull } from '../kit/strings'
 import { Cancelled, Mutex, TimeSlicer, delay, orNull } from '../kit/scope'
 import type { AppDatabase } from './db/AppDatabase'
@@ -141,6 +142,7 @@ export interface TitleQueryInit {
   maxYear?: number | null
   minRating?: number
   text?: string | null
+  name?: string | null
   sort?: Sort
   limit?: number
   offset?: number
@@ -165,6 +167,8 @@ export class TitleQuery {
   readonly maxYear: number | null
   readonly minRating: number
   readonly text: string | null
+  /** A GLOB on the name as the provider wrote it, for text in another alphabet than A to Z ([SearchText.glob]). */
+  readonly name: string | null
   readonly sort: Sort
   readonly limit: number
   readonly offset: number
@@ -183,6 +187,7 @@ export class TitleQuery {
     this.maxYear = init.maxYear ?? null
     this.minRating = init.minRating ?? 0
     this.text = init.text ?? null
+    this.name = init.name ?? null
     this.sort = init.sort ?? Sort.NEW
     this.limit = init.limit ?? 30
     this.offset = init.offset ?? 0
@@ -192,7 +197,7 @@ export class TitleQuery {
     const own: TitleQueryInit = {
       kind: this.kind, genresAll: this.genresAll, genresAny: this.genresAny, genresNone: this.genresNone, services: this.services,
       flags: this.flags, dutchOnly: this.dutchOnly, dutchFirst: this.dutchFirst, year: this.year, minYear: this.minYear,
-      maxYear: this.maxYear, minRating: this.minRating, text: this.text, sort: this.sort, limit: this.limit, offset: this.offset,
+      maxYear: this.maxYear, minRating: this.minRating, text: this.text, name: this.name, sort: this.sort, limit: this.limit, offset: this.offset,
     }
     // `copy(kind = null)` sets null; an absent key keeps the old value.
     const merged = { ...own }
@@ -207,7 +212,7 @@ export class TitleQuery {
     return {
       kind: this.kind, genresAll: this.genresAll, genresAny: this.genresAny, genresNone: this.genresNone, services: this.services,
       flags: this.flags, dutchOnly: this.dutchOnly, dutchFirst: this.dutchFirst, year: this.year, minYear: this.minYear,
-      maxYear: this.maxYear, minRating: this.minRating, text: this.text, sort: this.sort.name, limit: this.limit, offset: this.offset,
+      maxYear: this.maxYear, minRating: this.minRating, text: this.text, name: this.name, sort: this.sort.name, limit: this.limit, offset: this.offset,
     }
   }
 
@@ -309,6 +314,15 @@ export class Catalog {
   }
 
   async search(text: string, limit: number = 60, services: number = 0): Promise<Card[]> {
+    const words = SearchText.words(text)
+    const glob = SearchText.glob(words)
+    if (glob !== null) {
+      if (words.reduce((n, it) => n + it.length, 0) < 2) return []
+      // The database finds more than was asked: what stays is what the rules of the language say.
+      const found = (await this.cards(new TitleQuery({ name: glob, genresNone: 0, limit: 2000, services })))
+        .map((it) => ({ card: it, name: SearchText.fold(it.title) })).filter((it) => SearchText.all(words, it.name))
+      return take(sortedBy(found, (it) => !it.name.startsWith(words[0] as string)), limit).map((it) => it.card)
+    }
     const q = Titles.fold(text)
     if (q.length < 2) return []
     return this.cards(new TitleQuery({ text: q, genresNone: 0, limit, services }))

@@ -383,6 +383,30 @@ class VectorsExport {
         val nameLists = listOf(persianVod, allNames, testNames, allNames.take(10), channelNames, categoryWords, emptyList(), listOf("NL┃ A", "B", "C"), listOf("Movies", "Action", "Comedy", "Kids", "Sports", "News", "Documentaries", "Horror", "Netflix Series", "4K"))
         for (l in nameLists) add("Taxonomy", "ProviderProfile.of", listOf(l, liveGroups), ProviderProfile.of(l, liveGroups))
 
+        // ---- Alphabet.kt
+        val alphabetPrefs = prefsList + ContentPrefs(listOf(Language.DUTCH, Language.GREEK), listOf(TvCountry(Country.NETHERLANDS), TvCountry(Country.RUSSIA, sportOnly = true), TvCountry(Country.ISRAEL))) +
+            ContentPrefs(listOf(Language.RUSSIAN, Language.ARABIC, Language.HEBREW), Country.entries.map { TvCountry(it) }) + Country.entries.map { ContentPrefs(listOf(Language.PERSIAN), listOf(TvCountry(it))) }
+        for (a in Alphabet.entries) {
+            add("Alphabet", "Alphabet.keys", listOf(a), listOf(a.label, a.rtl, a.first, a.rows))
+            for (p in prefsList) add("Alphabet", "Alphabet.speech", listOf(a, p), a.speech(p))
+        }
+        for (p in alphabetPrefs) {
+            add("Alphabet", "Alphabet.offered", listOf(p), Alphabet.offered(p))
+            for (n in listOf(null, "PERSIAN", "RUSSIAN", "NOPE")) add("Alphabet", "Alphabet.chosen", listOf(n, p), Alphabet.chosen(n, Alphabet.offered(p)))
+        }
+
+        // ---- SearchText.kt
+        val spelled = listOf("يك", "یک", "شبكة ٣", "شبکه ۳", "أَحْمَد", "احمد", "آرامش", "ارامش", "محـــمد", "می\u200Cشود", "می شود", "میشود", "کتاب ها", "کتابها", "قناة الجزيرة", "جزيره", "شهرزاد", "شهر بی زاد",
+            "שָׁלוֹם", "שלום", "שלומ", "צה״ל", "צה\"ל", "צהל", "Ουρανός", "ΟΥΡΑΝΟΣ", "ουρανος", "Ёлка", "елка", "йод", "Не никого", "кино", "Ajax ۲", "PSV - Ajax", "az", "Atlético ½", "l'été", "Straße", "İstanbul", "ﻣﺤﻤﺪ", "ﷺ", "")
+        for (s in spelled + allNames) {
+            add("SearchText", "SearchText.fold", listOf(s), SearchText.fold(s))
+            add("SearchText", "SearchText.words", listOf(s), SearchText.words(s))
+        }
+        for (s in spelled) {
+            add("SearchText", "SearchText.glob", listOf(SearchText.words(s)), SearchText.glob(SearchText.words(s)))
+            for (t in spelled) add("SearchText", "SearchText.all", listOf(SearchText.words(s), SearchText.fold(t)), SearchText.all(SearchText.words(s), SearchText.fold(t)))
+        }
+
         // ---- ChannelCopies.kt
         for (n in channelNames + allNames.take(300)) {
             add("ChannelCopies", "ChannelCopies.key", listOf(n), ChannelCopies.key(n))

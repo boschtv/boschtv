@@ -394,3 +394,48 @@ test('the microphone key opens an input in the place of the typed text; typing t
   await expect(page.getByText('big', { exact: true }).first()).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('with Persian among the languages one more key switches the letters: they run from the right, the text stays, and it is kept', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await page.goto('about:blank')
+  await page.goto('/')
+  await page.evaluate(() => {
+    localStorage.setItem('boschtv.languages', 'PERSIAN,ENGLISH')
+    localStorage.setItem('boschtv.tv_countries', 'NL')
+  })
+  await open(page, 'search')
+  await page.reload()
+  const key = page.locator('[data-testid="search-alphabet"]')
+  await expect(key).toHaveText('فا', { timeout: 15_000 })
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: SHOTS + 'e2e-search-latin.png' })
+  // The five keys are as wide as the six letters above them.
+  const box = await page.evaluate(() => {
+    const row = document.querySelector('[data-testid="search-alphabet"]')!.parentElement!
+    const line = row.previousElementSibling!
+    const right = (e: Element) => e.lastElementChild!.getBoundingClientRect().right
+    const first = row.parentElement!.children[1]!
+    return { keys: row.children.length, right: right(row), letters: right(first), bottom: row.getBoundingClientRect().bottom, line: line.children.length }
+  })
+  expect(box.keys).toBe(5)
+  expect(box.right).toBeCloseTo(box.letters, 0)
+  await page.keyboard.press('Enter')
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  await expect(page.locator('[data-testid="search-alphabet"][data-focused]')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(key).toHaveText('ABC')
+  await expect(page.locator('[data-testid="search-alphabet"][data-focused]')).toHaveCount(1)
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: SHOTS + 'e2e-search-persian.png' })
+  // Seven rows now: they still fit on the screen, and the first letter is at the right.
+  const persian = await page.evaluate(() => {
+    const row = document.querySelector('[data-testid="search-alphabet"]')!.parentElement!
+    const first = row.parentElement!.children[1]!
+    return { bottom: row.getBoundingClientRect().bottom, first: Array.from(first.children).map((e) => e.textContent), typed: row.parentElement!.children[0]!.textContent }
+  })
+  expect(persian.bottom).toBeLessThan(1080)
+  expect(persian.first).toEqual(['ج', 'ث', 'ت', 'پ', 'ب', 'ا'])
+  expect(persian.typed).toBe('a')
+  expect(errors).toEqual([])
+})

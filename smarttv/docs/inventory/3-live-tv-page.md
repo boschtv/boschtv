@@ -179,7 +179,8 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Searching starts 200 ms after the last key and needs at least 2 letters in total | rememberLiveHits | same |
 | Nothing matching shows "Nothing found for “<text>”." | LiveSearchPanel | same |
 | Results are grouped under headings: Channels, On now, Later, Watch again; each at most 40 rows in the live search | liveRows | same |
-| Every typed word must be found; a word matches the start of a word, or anywhere in the text when it has 4+ letters; accents and capitals ignored ("ajax psv" finds "PSV - Ajax") | LiveSearch: words/all/fold | same |
+| Every typed word must be found; a word matches the start of a word, or anywhere in the text when it has 4+ letters; accents and capitals ignored ("ajax psv" finds "PSV - Ajax") | LiveSearch: words/all/fold; core/SearchText.kt | same |
+| Persian, Arabic, Hebrew, Greek and Russian follow the spelling rules of 6-catalog-rules.md; a word in Arabic or Hebrew letters is found inside a word from 3 letters | core/SearchText.kt | same |
 | Channels: by name, or by number when only digits typed (exact number first), then names starting with the first word, then by number; max 30 | LiveSearch.find | same |
 | A programme on several copies of one channel (same family and start) shows the listing of the copy that comes first in channel order (lowest sort), in every list and search: the queries grouped by family also order by it | ChannelDao: FAMILY, MIN(c.sort) | same |
 | Programmes are searched on title, subtitle, categories and channel name, in the next 8 days (later) and the last 7 days (watch again); adult programmes left out | LiveSearch.find | same |

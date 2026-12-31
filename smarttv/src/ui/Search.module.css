@@ -56,7 +56,8 @@
   margin-right: 12dp;
 }
 
-/* The keys: 38 dp squares, 4 dp apart; under them space, delete and clear at 59 x 38 dp. */
+/* The keys: 38 dp squares, 4 dp apart; under them speak, space, delete and clear at 59 x 38 dp,
+   or with the alphabet key four of 38 dp and clear at 80 x 38 dp. */
 .keyboardColumn {
   display: block;
 }
@@ -116,6 +117,11 @@
 
 .wideKey {
   width: 59dp;
+  height: 38dp;
+}
+
+.doubleKey {
+  width: 80dp;
   height: 38dp;
 }
 

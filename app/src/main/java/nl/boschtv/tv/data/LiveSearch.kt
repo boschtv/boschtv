@@ -3,9 +3,9 @@ package nl.boschtv.tv.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.GuideGenre
+import nl.boschtv.tv.core.SearchText
 import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.Airing
-import java.text.Normalizer
 
 /**
  * Search over live TV: channels by name or number, and what is on them by title, match, competition, kind
@@ -31,8 +31,13 @@ class LiveSearch(private val db: AppDatabase, private val live: LiveChannels, pr
             .take(30).toList()
 
         // The longest word asks the database (it narrows most); every word is then checked here, accents folded.
+        // In another alphabet it finds more than was asked, hence the higher limit.
         val q = words.maxBy { it.length }
+        val glob = SearchText.glob(words)
         val exclude = GuideGenre.ADULT
+        suspend fun airings(from: Long, to: Long, latest: Boolean, limit: Int) =
+            if (glob != null) db.channels().searchAiringsGlob(glob, from, to, exclude, latest, 4000)
+            else db.channels().searchAirings(q, from, to, exclude, latest, limit)
         fun hits(list: List<Airing>) = list.mapNotNull { a ->
             val ch = snap.byFamily[a.family] ?: snap.of(a.channelId) ?: return@mapNotNull null
             if (!all(words, fold(listOfNotNull(a.title, a.subtitle, a.categories?.replace('|', ' '), ch.name).joinToString(" ")))) return@mapNotNull null
@@ -50,12 +55,12 @@ class LiveSearch(private val db: AppDatabase, private val live: LiveChannels, pr
                     null, GuideGenre.SPORT, null, null, null))
             }
         }
-        val coming = matches + hits(db.channels().searchAirings(q, now, now + 8 * DAY, exclude, false, 800))
+        val coming = matches + hits(airings(now, now + 8 * DAY, false, 800))
         val onNow = coming.filter { it.airing.start <= now }.sortedBy { it.channel.number }.take(30)
         // Each show once, at its next time (its page lists the others): a studio on every two hours fills no list.
         val later = coming.filter { it.airing.start > now }.distinctBy { it.airing.title.lowercase() + if (it in matches) it.channel.family else "" }.take(40)
         // Aired, and still there: a channel with catch-up, within the days it keeps.
-        val again = hits(db.channels().searchAirings(q, now - 7 * DAY, now, exclude, true, 400))
+        val again = hits(airings(now - 7 * DAY, now, true, 400))
             .filter { h -> h.airing.stop <= now && h.channel.archive &&
                 h.airing.start > now - (h.channel.copies.maxOf { it.archiveDays }.takeIf { it > 0 } ?: 2) * DAY }
             .distinctBy { it.airing.title.lowercase() }.take(30)
@@ -64,18 +69,10 @@ class LiveSearch(private val db: AppDatabase, private val live: LiveChannels, pr
 
     companion object {
         private const val DAY = 86_400_000L
-        private val split = Regex("""[^\p{L}\p{N}]+""")
-        private val marks = Regex("""\p{M}+""")
 
-        fun fold(s: String): String = marks.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
-
-        /** What was typed, as words to find: lower case, accents off, punctuation gone. */
-        fun words(text: String): List<String> = fold(text).split(split).filter { it.isNotEmpty() }
-
-        /** Each word found in [haystack] (already folded), as the start of a word or a whole number. */
-        fun all(words: List<String>, haystack: String): Boolean {
-            val parts = haystack.split(split)
-            return words.all { w -> parts.any { it.startsWith(w) } || (w.length >= 4 && haystack.contains(w)) }
-        }
+        /** How search reads text: see [SearchText]. */
+        fun fold(s: String): String = SearchText.fold(s)
+        fun words(text: String): List<String> = SearchText.words(text)
+        fun all(words: List<String>, haystack: String): Boolean = SearchText.all(words, haystack)
     }
 }

@@ -18,7 +18,7 @@ import {
   type TitleRow, type TrendEntity, type CollectionEntity, titleDefaults,
 } from './Entities'
 import { HAS_BACKDROP, HAS_PLOT, HAS_POSTER, HAS_TMDB_POSTER, bare, textOf, whole, type TitleLite } from './TitleTexts'
-import { ProgrammeTable, asciiLower, likeMatch, likePattern, scan, smallest, substrChars } from './Table'
+import { ProgrammeTable, asciiLower, globMatcher, likeMatch, likePattern, scan, smallest, substrChars } from './Table'
 
 // ---- the title query that Catalog.kt builds as SQL -------------------------------------------------
 
@@ -43,6 +43,8 @@ export interface TitleSelect {
   maxYear?: number | null
   minRating?: number
   text?: string | null
+  /** name GLOB ? ([SearchText.glob]). */
+  name?: string | null
   sort?: SortName
   limit?: number
   offset?: number
@@ -301,7 +303,8 @@ export class CatalogDao {
       }, slicer)
       return (await this.db.texts.fill(first.concat(rest).slice(offset, offset + limit))).map(toRow)
     }
-    const list = this.ordered(q.sort ?? 'NEW', q.dutchFirst ?? true)
+    // A name asked for: ORDER BY lang, rating DESC.
+    const list = q.name !== null && q.name !== undefined ? this.ordered('TEXT', false) : this.ordered(q.sort ?? 'NEW', q.dutchFirst ?? true)
     const out: TitleLite[] = []
     let skipped = 0
     for (let i = 0; i < list.length && out.length < limit; i++) {
@@ -456,6 +459,7 @@ function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
   const flags = q.flags ?? 0
   const minRating = q.minRating ?? 0
   const pattern = q.text !== null && q.text !== undefined ? likePattern(q.text) : null
+  const named = q.name !== null && q.name !== undefined ? globMatcher(q.name) : null
   return (t) => {
     if (q.kind !== null && q.kind !== undefined && t.kind !== q.kind) return false
     if (all !== 0 && bitAnd(t.genres, all) !== all) return false
@@ -470,6 +474,7 @@ function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
     if (minRating > 0 && t.rating < minRating) return false
     if (q.sort === 'TOP' && t.topRank <= 0) return false
     if (pattern !== null && !likeMatch(asciiLower(t.search), pattern)) return false
+    if (named !== null && !named(t.name)) return false
     return true
   }
 }
@@ -799,10 +804,20 @@ export class ChannelDao {
    * channel's name (that of any copy: "NPO 1 4K"), from [from] to [to], soonest first ([latest]: latest first).
    * Once per channel and time.
    */
-  async searchAirings(q: string, from: number, to: number, exclude: number, latest: boolean, limit: number): Promise<Airing[]> {
-    await this.db.guide()
+  searchAirings(q: string, from: number, to: number, exclude: number, latest: boolean, limit: number): Promise<Airing[]> {
     const pattern = likePattern(q)
-    const like = (v: string | null) => v !== null && likeMatch(asciiLower(v), pattern)
+    return this.airingsWith((v) => likeMatch(asciiLower(v), pattern), from, to, exclude, latest, limit)
+  }
+
+  // The same with GLOB :glob in place of LIKE '%' || :q || '%'
+  /** The same for text in another alphabet than A to Z, with a pattern of [SearchText.glob]. */
+  searchAiringsGlob(glob: string, from: number, to: number, exclude: number, latest: boolean, limit: number): Promise<Airing[]> {
+    return this.airingsWith(globMatcher(glob), from, to, exclude, latest, limit)
+  }
+
+  private async airingsWith(test: (v: string) => boolean, from: number, to: number, exclude: number, latest: boolean, limit: number): Promise<Airing[]> {
+    await this.db.guide()
+    const like = (v: string | null) => v !== null && test(v)
     const named = new Set<string>()
     this.db.channelTable.values().forEach((c) => {
       if (like(c.name)) named.add(familyOf(c))

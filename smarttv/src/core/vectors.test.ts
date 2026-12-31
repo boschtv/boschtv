@@ -2,6 +2,7 @@
 // app/src/test/java/nl/boschtv/tv/VectorsExport.kt). The TypeScript must give the same answer for each.
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { Alphabet } from './Alphabet'
 import { Cameras, RaceTeam } from './Cameras'
 import { ChannelCopies } from './ChannelCopies'
 import { ChannelKinds } from './ChannelKind'
@@ -14,6 +15,7 @@ import { GuideGenre } from './GuideGenre'
 import { JsonObj } from './Json'
 import { KEnum } from './Kt'
 import { Language } from './Language'
+import { SearchText } from './SearchText'
 import { SportTitles } from './SportTitles'
 import { SubCandidate, SubtitlePick } from './SubtitlePick'
 import { SubtitleCheck } from './SubtitleCheck'
@@ -56,9 +58,19 @@ const profile = (p: any): ProviderProfile => new ProviderProfile(p.labelsLanguag
 const copy = (c: any): EpisodeCopy => new EpisodeCopy(c.listing, c.id, c.container, c.kbps)
 const track = (t: any): TrackInfo => new TrackInfo(t.language, t.name, t.forced, t.hearingImpaired)
 const cand = (c: any): SubCandidate => new SubCandidate(c.fileId, c.language, c.release, c.fps, c.downloads, c.trusted, c.hearingImpaired, c.machine, c.foreignOnly)
+const alphabet = (name: string): Alphabet => Alphabet.entries.find((a) => a.name === name) as Alphabet
 const quality = (q: any) => ChannelCopies.quality(q.name)
 
 const fns: Record<string, (a: any[]) => unknown> = {
+  // Alphabet, SearchText
+  'Alphabet.keys': (a) => { const it = alphabet(a[0]); return [it.label, it.rtl, it.first, it.rows] },
+  'Alphabet.speech': (a) => alphabet(a[0]).speech(prefs(a[1])),
+  'Alphabet.offered': (a) => Alphabet.offered(prefs(a[0])),
+  'Alphabet.chosen': (a) => Alphabet.chosen(a[0], Alphabet.offered(prefs(a[1]))),
+  'SearchText.fold': (a) => SearchText.fold(a[0]),
+  'SearchText.words': (a) => SearchText.words(a[0]),
+  'SearchText.glob': (a) => SearchText.glob(a[0]),
+  'SearchText.all': (a) => SearchText.all(a[0], a[1]),
   // Text
   'Tags.of': (a) => Tags.of(a[0]),
   'Tags.strip': (a) => Tags.strip(a[0]),

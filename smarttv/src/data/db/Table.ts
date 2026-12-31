@@ -384,6 +384,23 @@ export function likePattern(q: string, before = true, after = true): string {
   return (before ? '%' : '') + asciiLower(q) + (after ? '%' : '')
 }
 
+/**
+ * `value GLOB pattern` of SQLite for the patterns of [SearchText.glob]: `*` at both ends, `[...]` classes, `*` between.
+ * Each run of classes is looked for after the one before it, so a long name costs one pass.
+ */
+export function globMatcher(pattern: string): (value: string) => boolean {
+  const runs = pattern.split('*').filter((it) => it !== '').map((it) => new RegExp(it, 'g'))
+  return (value) => {
+    let at = 0
+    for (const run of runs) {
+      run.lastIndex = at
+      if (!run.test(value)) return false
+      at = run.lastIndex
+    }
+    return true
+  }
+}
+
 /** SQLite's `substr(x, 1, n)`: the first [n] characters (code points, not UTF-16 units). */
 export function substrChars(s: string | null, n: number): string | null {
   if (s === null) return null
