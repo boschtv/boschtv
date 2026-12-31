@@ -1215,6 +1215,11 @@ private fun InfoPanel(s: LiveState, unknownKey: String?) {
             st?.audio?.let { add(Texts.get(R.string.sound) to it) }
             if (st != null) add(Texts.get(R.string.buffer) to Texts.get(R.string.seconds_n, (st.buffered / 1000).toInt()))
             if (st != null && st.stalls > 0) add(Texts.get(R.string.stalls) to "${st.stalls}")
+            st?.cause?.let { add(Texts.get(R.string.stopped_last) to Texts.get(when (it) {
+                StopCause.NOTHING_CAME -> R.string.stopped_nothing
+                StopCause.TOO_SLOW -> R.string.stopped_slow
+                StopCause.SOUND_STOPPED -> R.string.stopped_sound
+            })) }
             unknownKey?.let { add(Texts.get(R.string.last_unknown_key) to it) }
         }
         items(lines) { (k, v) ->

@@ -417,6 +417,11 @@
     <string name="buffer">Tampon</string>
     <string name="seconds_n">%1$d s</string>
     <string name="stalls">Coupures</string>
+    <string name="stopped_last">Dernier arrêt</string>
+    <string name="stopped_nothing">Le fournisseur n\'envoyait plus rien</string>
+    <string name="stopped_slow">Le fournisseur envoyait trop lentement</string>
+    <string name="stopped_sound">Le son n\'arrivait plus</string>
+    <string name="sound_gone">Cette chaîne n\'envoie pas de son pour le moment</string>
     <string name="last_unknown_key">Touche inconnue</string>
     <string name="more_actions">Rappel, garder, suivre</string>
     <string name="watch_now">Regarder maintenant</string>
