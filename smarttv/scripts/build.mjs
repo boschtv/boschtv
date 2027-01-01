@@ -11,7 +11,7 @@ import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from 'nod
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
-const ALL = ['web', 'webos', 'tizen', 'vidaa', 'desktop', 'phone']
+const ALL = ['web', 'webos', 'tizen', 'vidaa', 'titanos', 'desktop', 'phone']
 const wanted = process.argv.slice(2)
 const platforms = wanted.length > 0 ? wanted : ALL
 for (const p of platforms) {

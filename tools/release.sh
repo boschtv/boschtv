@@ -5,7 +5,7 @@
 #   tools/release.sh 2.3.0 "…" --dry-run              build and write dist/, publish nothing
 #   tools/release.sh 2.3.0 "…" --own-logos            also put your own logo files (app/src/main/assets/icons)
 #                                                     in the public app; by default releases use TMDB's logos only
-#   tools/release.sh 2.3.0 "…" --android-only         leave the LG, Samsung and VIDAA packages out. Only for a
+#   tools/release.sh 2.3.0 "…" --android-only         leave the LG, Samsung, VIDAA and Titan OS packages out. Only for a
 #                                                     Google TV fix that cannot wait: until the next full release
 #                                                     the download links in docs/install/ lead nowhere.
 #
@@ -19,7 +19,7 @@
 #
 # The same release carries the app for the other TVs (smarttv/, one shared app), built from the same
 # version: boschtv-lg.ipk, boschtv-samsung.wgt (not signed: a Samsung TV takes only what its owner signed
-# for it) and boschtv-vidaa.zip, and the desktop app (smarttv/platforms/desktop): boschtv-mac-apple-silicon.dmg,
+# for it), boschtv-vidaa.zip and boschtv-titanos.zip, and the desktop app (smarttv/platforms/desktop): boschtv-mac-apple-silicon.dmg,
 # boschtv-mac-intel.dmg, boschtv-windows.exe, boschtv-linux.AppImage and boschtv-linux.deb. Their names never
 # change, so
 #   https://github.com/<repo>/releases/latest/download/boschtv-lg.ipk
@@ -87,10 +87,10 @@ echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/
 # The other TVs. Checked like the Android app is (its unit tests ran above), then one package per TV.
 TVS=()
 DESKTOP=(boschtv-mac-apple-silicon.dmg boschtv-mac-intel.dmg boschtv-windows.exe boschtv-linux.AppImage boschtv-linux.deb)
-rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
+rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip dist/boschtv-titanos.zip
 for f in "${DESKTOP[@]}"; do rm -f "dist/$f"; done
 if [ -z "$ONLY" ]; then
-    echo "Building the LG, Samsung, VIDAA and desktop packages…"
+    echo "Building the LG, Samsung, VIDAA, Titan OS and desktop packages…"
     # Node on a Mac does not always know the system's certificates; npm then cannot download anything.
     if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f /etc/ssl/cert.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem; fi
     for d in smarttv smarttv/platforms/webos smarttv/platforms/vidaa smarttv/platforms/desktop; do
@@ -99,14 +99,14 @@ if [ -z "$ONLY" ]; then
     done
     # The old-TV check comes last: it then reads the built code too.
     (cd smarttv && npm run gen && npm run typecheck && npm test && npm run package -- release && npm run lint)
-    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip "${DESKTOP[@]}"; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
+    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip boschtv-titanos.zip "${DESKTOP[@]}"; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
     # The list LG's Homebrew Channel reads (docs/install/lg.md): commit docs/install/lg.json with
     # version.properties, then TVs that added the list offer this version.
     python3 tools/lg-homebrew.py "$NAME" dist/boschtv-lg.ipk "$REPO"
     TVS+=("dist/boschtv-lg.manifest.json")
     echo "dist/ ready: $(for f in "${TVS[@]}"; do printf '%s (%s) ' "${f#dist/}" "$(du -h "$f" | cut -f1)"; done)"
 else
-    echo "Leaving the LG, Samsung, VIDAA and desktop packages out of this release (--android-only)."
+    echo "Leaving the LG, Samsung, VIDAA, Titan OS and desktop packages out of this release (--android-only)."
 fi
 
 if [ "$DRY" = "--dry-run" ]; then echo "Dry run: nothing published."; exit 0; fi
@@ -119,6 +119,7 @@ if [ -z "$ONLY" ]; then BODY="$BODY
 - LG (webOS): \`boschtv-lg.ipk\`, or add \`https://boschtv.github.io/boschtv/lg.json\` in Homebrew Channel on the TV
 - Samsung (Tizen): \`boschtv-samsung.wgt\`, to sign for your own TV before installing
 - Hisense and other VIDAA TVs: \`boschtv-vidaa.zip\`
+- Philips, JVC and Sharp TVs with Titan OS: \`boschtv-titanos.zip\`, files for a web host
 - Mac: \`boschtv-mac-apple-silicon.dmg\` (M chip) or \`boschtv-mac-intel.dmg\`
 - Windows: \`boschtv-windows.exe\`
 - Linux: \`boschtv-linux.AppImage\`, or \`boschtv-linux.deb\` for Debian and Ubuntu

@@ -1,6 +1,6 @@
 # The first day with a real TV
 
-Nothing of the smart TV app has run on a real LG, Samsung or VIDAA TV. Everything in
+Nothing of the smart TV app has run on a real LG, Samsung, VIDAA or Titan OS TV. Everything in
 [../../FEATURES.md](../../FEATURES.md) marked 🟡 was run on a laptop only: in Chrome, in LG's and Samsung's
 simulators, and in old Chromium versions in a container, and compared with the Android app. This page is
 what to try first, in order, so the first ten minutes answer the questions that can end the project on
@@ -12,7 +12,8 @@ the mark in `FEATURES.md` (the first time a feature really works on a TV, that T
 A TV's own README has the longer list: "Only a real TV can prove" in `../platforms/<name>/README.md`.
 
 To get the app on the TV, follow the install guide first:
-[LG](../../docs/install/lg.md), [Samsung](../../docs/install/samsung.md), [VIDAA](../../docs/install/vidaa.md).
+[LG](../../docs/install/lg.md), [Samsung](../../docs/install/samsung.md), [VIDAA](../../docs/install/vidaa.md),
+[Titan OS](../../docs/install/titanos.md).
 
 ## LG webOS
 
@@ -142,13 +143,34 @@ without a helper that this project does not have. Read `../platforms/vidaa/READM
   speed on a 1 GB chip, and whether the saved data survives. Decides whether the app is usable.
 - [ ] **7. Text and pictures.** Same as LG item 9.
 
+## Titan OS (Philips, JVC, Sharp)
+
+Needs a TV with the DevView app and access to it from the Partner Portal. If item 1 fails, stop: the app
+cannot work there without a helper that this project does not have. Read `../platforms/titanos/README.md` first.
+
+- [ ] **1. Can a page call a provider?** Do: open the app's address in DevView and log in, once with the
+  page on an HTTP address and once on HTTPS. Look at: does the login pass, and does a channel play. Decides:
+  the make-or-break question, and whether the app may be hosted over HTTPS.
+- [ ] **2. The keys.** Do: open `probe/index.html` from the same host and press every key, on a Philips and
+  on a JVC or Sharp if there is one. Look at: Back (8 or 461), channel up and down (33 and 34). Decides the
+  key table in `src/platform/titanos.ts`.
+- [ ] **3. Leaving.** Do: press Back twice on Home. Look at: does the TV go to its own home screen. Titan OS
+  asks for a question before leaving; the app says "Press Back again", as on Google TV.
+- [ ] **4. Video and sound.** Do: a channel in H.264 and one in H.265, as MPEG-TS and as HLS; a film in MP4
+  and one in MKV; AC3, E-AC3 and DTS sound; several sound tracks; 4K and HDR. Look at: MKV and DTS are not on
+  Titan OS's list, and H.265 in MPEG-TS only as part of HLS.
+- [ ] **5. What the TV says it is.** Do: read the version page in the app and the user agent in the probe.
+  Look at: model, 4K and HDR against what the TV is. Decides `readAgent` in `src/platform/titanos.ts`.
+- [ ] **6. Previews, memory and data.** Same as VIDAA item 6.
+- [ ] **7. Text and pictures.** Same as LG item 9.
+
 ## On every TV
 
 Whatever the TV, also check these once the first questions are answered:
 
 - [ ] The film player: Play, pause, skip, "Skip intro", the next-episode card at the credits, and that the
   position is saved (leave and come back: "Continue").
-- [ ] Speed (LG and VIDAA): the Speed button is hidden there until this is known. Play a film at 1.5 times
+- [ ] Speed (LG, VIDAA and Titan OS): the Speed button is hidden there until this is known. Play a film at 1.5 times
   (`playbackRate` on the video element, from the inspector) and listen: if the sound plays along at that
   speed, pass `speeds: SPEEDS` (the five speeds of the Android app, from `MseEngine.ts`) where
   `platform/webos.ts` makes its `Html5Engine`, and the button shows. On Samsung

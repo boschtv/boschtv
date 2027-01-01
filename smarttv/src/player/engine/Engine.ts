@@ -11,7 +11,7 @@
  *   onRenderedFirstFrame                               → engine.renderedFirstFrame (a SharedFlow)
  *   PlayerView.resizeMode, Surface size                → engine.setPictureSize(…), the host element
  *
- * Three engines implement it: Html5Engine (a plain <video>, LG webOS and VIDAA), AvplayEngine (Samsung's
+ * Three engines implement it: Html5Engine (a plain <video>, LG webOS, VIDAA and Titan OS), AvplayEngine (Samsung's
  * webapis.avplay) and MseEngine (hls.js and mpegts.js in a desktop browser). What one of them cannot do
  * is in its [Capabilities], so a screen hides an option instead of offering one that fails.
  */

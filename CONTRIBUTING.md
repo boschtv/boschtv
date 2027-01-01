@@ -168,8 +168,8 @@ tools/release.sh 2.4.0 "What's new (shown in the app)"
 
 This raises `versionCode` in `version.properties`, builds and tests, and publishes `boschtv.apk` and
 `update.json` as a GitHub release. Installed copies compare `versionCode` and offer the update.
-The same release carries the packages for LG, Samsung and VIDAA TVs (`boschtv-lg.ipk`,
-`boschtv-samsung.wgt`, `boschtv-vidaa.zip`), built from `smarttv/` by the same script; that part needs
+The same release carries the packages for LG, Samsung, VIDAA and Titan OS TVs (`boschtv-lg.ipk`,
+`boschtv-samsung.wgt`, `boschtv-vidaa.zip`, `boschtv-titanos.zip`), built from `smarttv/` by the same script; that part needs
 Node.js and Python (see `smarttv/README.md`, "Releases"). `--dry-run` builds everything and publishes
 nothing.
 
@@ -200,9 +200,9 @@ The app's texts are in `app/src/main/res/values/strings.xml` (English). To add a
 
 ## 10. The smart TV app
 
-The app for LG, Samsung and VIDAA TVs is in `smarttv/`: one TypeScript web app that mirrors the Android
+The app for LG, Samsung, VIDAA and Titan OS TVs is in `smarttv/`: one TypeScript web app that mirrors the Android
 code file by file. A change to the Android app usually needs the same change there. It has never run on
-a real LG, Samsung or VIDAA TV.
+a real LG, Samsung, VIDAA or Titan OS TV.
 
 Check a change in `smarttv/` with:
 

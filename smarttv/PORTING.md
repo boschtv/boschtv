@@ -1,6 +1,6 @@
 # How the smart TV app mirrors the Android app
 
-`smarttv/` is one TypeScript app for LG webOS, Samsung Tizen and VIDAA. It is a port of the Android TV
+`smarttv/` is one TypeScript app for LG webOS, Samsung Tizen, VIDAA and Titan OS. It is a port of the Android TV
 app in `app/`, kept so close to it that every change in a Kotlin file has one obvious place here. That
 is what keeps two codebases maintainable: same structure, same names, shared resources, shared tests.
 
@@ -180,13 +180,13 @@ Three things are ported in another shape:
   version is `platform.selfUpdate`: on LG the app's service (`platforms/webos/service/update.js`) downloads
   the package and hands it to the TV's installer, as Homebrew Channel does; when the TV refuses, the window
   offers Homebrew Channel. On Samsung it only says a new version is out (a Samsung TV takes only a package
-  its owner signed). A browser and VIDAA do not look. None of it was tried on a real TV.
+  its owner signed). A browser, VIDAA and Titan OS do not look. None of it was tried on a real TV.
 
 - **Signing in from a phone.** `setup/SetupServer.kt` is `src/setup/SetupServer.ts`, with its rules as
   plain functions (a request in, a response out). The socket belongs to the TV, through
   `platform.phoneSetup`. On LG, the app's own Node.js service (`platforms/webos/service/setup.js`)
   listens on port 8765 while a screen asks for it and passes each request to the page. A browser and
-  VIDAA cannot listen at all; Samsung would need a Tizen web service, which has not been tried. There
+  VIDAA and Titan OS cannot listen at all; Samsung would need a Tizen web service, which has not been tried. There
   the screen shows what Android shows without a network address: no QR card.
 - **Voice search.** Android's microphone key starts the TV's speech recognizer; the web app draws the
   same key in the same place, and pressing it opens the TV's own on-screen keyboard on the search text
@@ -526,7 +526,7 @@ the whole TV guide at once, which is what the Android app has after its first mi
     npm test            unit tests (npm run test:watch: again at every change)
     npm run typecheck
     npm run lint        old-TV check (lint:compat) and the folder rule (lint:layers); each runs alone too
-    npm run build -- <web|webos|tizen|vidaa>      dist/<platform>/ (every platform when none is named)
-    npm run package -- <webos|tizen|vidaa>        the file that TV installs, in dist/
+    npm run build -- <web|webos|tizen|vidaa|titanos>      dist/<platform>/ (every platform when none is named)
+    npm run package -- <webos|tizen|vidaa|titanos>        the file that TV installs, in dist/
     npm run package -- release                    the three files a release carries, in dist/release/
     npm run e2e         the built app in a real browser, driven with the remote's keys

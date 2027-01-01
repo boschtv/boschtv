@@ -3,10 +3,12 @@
 //   npm run package -- webos      dist/nl.boschtv.tv_<version>_all.ipk   (app + provider relay service)
 //   npm run package -- tizen      dist/BoschTV-tizen-<version>.wgt       (signed with the local profile)
 //   npm run package -- vidaa      dist/vidaa-hosting.zip                 (static files to put on a host)
+//   npm run package -- titanos    dist/titanos-hosting.zip               (the same, for Titan OS)
 //   npm run package -- desktop    dist/desktop-release/: the Mac, Windows and Linux apps
 //                                   (platforms/desktop/scripts/package.mjs; needs `npm ci` there)
 //   npm run package -- release    all of them, as the files a release carries, in dist/release/:
 //                                   boschtv-lg.ipk, boschtv-samsung.wgt (not signed), boschtv-vidaa.zip,
+//                                   boschtv-titanos.zip,
 //                                   and the desktop apps (DESKTOP below; they are made on a Mac only:
 //                                   add --no-desktop to leave them out, as CI's Linux job does)
 //   add --no-build to wrap the dist/<platform> that is already there
@@ -35,13 +37,13 @@ const build = !args.includes('--no-build')
 const withDesktop = !args.includes('--no-desktop')
 
 /** A string that only that platform's shell contains: another platform's bundle must not have it. */
-const MARKERS = { webos: 'nl.boschtv.tv.relay', tizen: 'tvinputdevice', vidaa: 'Hisense_GetModelName', desktop: 'boschtv-relay://transcode/' }
+const MARKERS = { webos: 'nl.boschtv.tv.relay', tizen: 'tvinputdevice', vidaa: 'Hisense_GetModelName', titanos: 'SmartTvA_API', desktop: 'boschtv-relay://transcode/' }
 
 /** The desktop apps platforms/desktop/scripts/package.mjs makes, by the names a release gives them. */
 const DESKTOP = ['boschtv-mac-apple-silicon.dmg', 'boschtv-mac-intel.dmg', 'boschtv-windows.exe', 'boschtv-linux.AppImage', 'boschtv-linux.deb']
 
 if (!what || !(what in MARKERS || what === 'release')) {
-  console.error('Usage: npm run package -- webos|tizen|vidaa|desktop|release [--no-build] [--unsigned] [--no-desktop]')
+  console.error('Usage: npm run package -- webos|tizen|vidaa|titanos|desktop|release [--no-build] [--unsigned] [--no-desktop]')
   process.exit(1)
 }
 
@@ -67,7 +69,7 @@ function packageFile(platform, unsigned) {
   if (platform === 'webos') return join(out, `nl.boschtv.tv_${version}_all.ipk`)
   if (platform === 'tizen') return join(out, `BoschTV-tizen-${version}${unsigned ? '-unsigned' : ''}.wgt`)
   if (platform === 'desktop') return join(out, 'desktop-release')
-  return join(out, 'vidaa-hosting.zip')
+  return join(out, `${platform}-hosting.zip`)
 }
 
 /** Builds [platform], checks the bundle, wraps it and lists what is inside. Returns the package's path. */
@@ -171,6 +173,7 @@ if (what === 'release') {
     ['webos', 'boschtv-lg.ipk'],
     ['tizen', 'boschtv-samsung.wgt'],
     ['vidaa', 'boschtv-vidaa.zip'],
+    ['titanos', 'boschtv-titanos.zip'],
   ]
   const release = join(out, 'release')
   rmSync(release, { recursive: true, force: true })

@@ -11,7 +11,7 @@ const root = path.resolve(here, '..', '..')
 const file = path.join(root, 'FEATURES.md')
 const checkOnly = process.argv.includes('--check')
 
-const PLATFORMS = ['Google TV', 'LG webOS', 'Samsung Tizen', 'VIDAA', 'Desktop']
+const PLATFORMS = ['Google TV', 'LG webOS', 'Samsung Tizen', 'VIDAA', 'Titan OS', 'Desktop']
 const MARKS = ['✅', '🟡', '⬜', '➖']
 const START = '<!-- progress:start -->'
 const END = '<!-- progress:end -->'
