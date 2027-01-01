@@ -6,7 +6,7 @@
   top: 0;
   z-index: 4;
   padding: var(--phone-top) var(--phone-edge) 10px;
-  background: linear-gradient(var(--ink-bg) 82%, rgba(10, 10, 36, 0));
+  background: linear-gradient(var(--ink-bg) 82%, rgba(10, 13, 34, 0));
 }
 
 .field {

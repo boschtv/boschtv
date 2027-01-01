@@ -92,7 +92,7 @@ function createWindow() {
     minHeight: 360,
     title: 'BoschTV',
     // The page's own background (src/global.css), so a new window does not flash white.
-    backgroundColor: '#0a0a24',
+    backgroundColor: '#0a0d22',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

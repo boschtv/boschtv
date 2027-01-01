@@ -5,7 +5,7 @@
   top: 0;
   width: 960dp;
   height: 540dp;
-  background: #0a0a24;
+  background: #0a0d22;
 }
 
 .fill {
@@ -27,7 +27,7 @@
   font-weight: 700;
   display: flex;
   align-items: center;
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .grid {
@@ -75,7 +75,7 @@
   bottom: 16dp;
   padding: 6dp 12dp;
   border-radius: 8dp;
-  background: rgba(31, 30, 90, 0.96);
-  color: #c3c8e0;
+  background: rgba(30, 39, 92, 0.96);
+  color: #c4c8e6;
   font-size: 12sp;
 }

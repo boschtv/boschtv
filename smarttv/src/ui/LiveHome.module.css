@@ -314,7 +314,7 @@
   color: var(--ink-text);
 }
 
-/* The NOW / time chip on a poster: labelSmall white, 6 dp corners, LiveRed or 0xD90A0A24, 6 x 2 dp. */
+/* The NOW / time chip on a poster: labelSmall white, 6 dp corners, LiveRed or 0xD90A0D22, 6 x 2 dp. */
 .chip {
   position: absolute;
   left: 6dp;
@@ -322,7 +322,7 @@
   color: #ffffff;
   border-radius: 6dp;
   padding: 2dp 6dp;
-  background: rgba(10, 10, 36, 0.851);
+  background: rgba(10, 13, 34, 0.851);
   white-space: nowrap;
 }
 
@@ -451,13 +451,13 @@
   max-width: 220dp;
 }
 
-/* 10 dp corners, 0xCC0A0A24, 10 x 6 dp, spacedBy(10). */
+/* 10 dp corners, 0xCC0A0D22, 10 x 6 dp, spacedBy(10). */
 .matchBand {
   display: flex;
   flex-direction: row;
   align-items: center;
   border-radius: 10dp;
-  background: rgba(10, 10, 36, 0.8);
+  background: rgba(10, 13, 34, 0.8);
   padding: 6dp 10dp;
 }
 
@@ -489,13 +489,13 @@
   line-height: 16sp;
 }
 
-/* OverTag: labelLarge white on 0xD90A0A24, 6 dp corners, 8 x 3 dp. */
+/* OverTag: labelLarge white on 0xD90A0D22, 6 dp corners, 8 x 3 dp. */
 .overTag {
   display: inline-block;
   color: #ffffff;
   border-radius: 6dp;
   padding: 3dp 8dp;
-  background: rgba(10, 10, 36, 0.851);
+  background: rgba(10, 13, 34, 0.851);
   white-space: nowrap;
 }
 
@@ -506,7 +506,7 @@
   top: 40dp;
   color: var(--ink-text);
   border-radius: 16dp;
-  background: rgba(10, 10, 36, 0.85);
+  background: rgba(10, 13, 34, 0.85);
   padding: 8dp 24dp;
 }
 

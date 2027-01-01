@@ -123,7 +123,7 @@ test('typing: Next goes on typing in the next field, Done closes, the cursor sho
   await page.waitForTimeout(500)
   await press(page, 'ArrowUp', 3)
   // The field with the remote has the white border and Compose's cursor (2 dp, as tall as the line).
-  expect(await field(page, 0).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(242, 245, 252)')
+  expect(await field(page, 0).evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(241, 240, 255)')
   const caret = (await field(page, 0).locator('span[aria-hidden] > span').boundingBox())!
   expect(caret.width).toBe(4)
   expect(caret.height).toBeCloseTo(44.2, 0)

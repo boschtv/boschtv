@@ -54,10 +54,10 @@ export function QrCode(p: { text: string; size: number; padding: number; corner:
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
-    // Kotlin's qrBitmap: 0xFF0A0A24 for dark, white for light.
+    // Kotlin's qrBitmap: 0xFF0A0D22 for dark, white for light.
     ctx.fillStyle = '#FFFFFF'
     ctx.fillRect(0, 0, n, n)
-    ctx.fillStyle = '#0A0A24'
+    ctx.fillStyle = '#0A0D22'
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (grid.rows[y]![x]) ctx.fillRect(x, y, 1, 1)
   }, [p.text, n, grid])
   const inner = p.size - 2 * p.padding

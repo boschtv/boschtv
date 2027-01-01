@@ -7,13 +7,13 @@
 @property --phone-page {
   syntax: '<color>';
   inherits: true;
-  initial-value: #0a0a24;
+  initial-value: #0a0d22;
 }
 
 @property --phone-under {
   syntax: '<color>';
   inherits: true;
-  initial-value: #0a0a24;
+  initial-value: #0a0d22;
 }
 
 :root {

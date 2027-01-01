@@ -48,7 +48,7 @@ export const Avatars = (() => {
   const emoji: string[] = ([] as string[]).concat(...groups)
 
   const gradients: Array<[string, string]> = [
-    ['#2979FF', '#7C4DFF'], // royal blue to violet, the app's own
+    ['#3B6CFF', '#7C4DFF'], // blue to violet, the app's own
     ['#FF4081', '#FF9100'], // pink to orange
     ['#00BFA5', '#00B0FF'], // teal to sky
     ['#FFC400', '#FF6D00'], // gold to orange

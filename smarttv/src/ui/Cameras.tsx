@@ -43,7 +43,7 @@ export function cameraIcon(kind: CameraKind): Sym {
 }
 
 /** `Ink.Muted`, for what mixes it with other colours. */
-const MUTED = '#9096b5'
+const MUTED = '#9098b8'
 
 /** How long the panel stays after a camera was picked and no key follows: long enough to pick another one. */
 const STAY_MS = 5_000

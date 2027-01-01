@@ -22,7 +22,7 @@
   flex: 0.4 1 0;
   min-height: 0;
   position: relative;
-  background: linear-gradient(to right, #0a0a24 0%, rgba(10, 10, 36, 0.92) 50%, rgba(10, 10, 36, 0) 80%);
+  background: linear-gradient(to right, #0a0d22 0%, rgba(10, 13, 34, 0.92) 50%, rgba(10, 13, 34, 0) 80%);
 }
 
 /* Row(fillMaxWidth(0.66f).padding(start = 48.dp, top = 30.dp), spacedBy(20.dp)) */
@@ -131,7 +131,7 @@
   top: 34dp;
   bottom: 0;
   width: 1dp;
-  background: rgba(42, 41, 96, 0.6);
+  background: rgba(42, 52, 104, 0.6);
 }
 
 /* The 34 dp line with the list's name and the times. */
@@ -221,7 +221,7 @@
   border-radius: 10dp;
   display: flex;
   align-items: center;
-  background: rgba(21, 20, 63, 0.55);
+  background: rgba(20, 26, 64, 0.55);
 }
 
 .channelCellOn {
@@ -275,7 +275,7 @@
   width: 100%;
   height: 100%;
   border-radius: 10dp;
-  background: rgba(21, 20, 63, 0.35);
+  background: rgba(20, 26, 64, 0.35);
 }
 
 .noGuide {
@@ -307,7 +307,7 @@
 }
 
 .block.gone {
-  background: rgba(21, 20, 63, 0.5);
+  background: rgba(20, 26, 64, 0.5);
   color: var(--ink-muted);
 }
 
@@ -329,7 +329,7 @@
 }
 
 .block.sel .blockTime {
-  color: rgba(10, 10, 36, 0.7);
+  color: rgba(10, 13, 34, 0.7);
 }
 
 /* padding(horizontal = 8.dp, vertical = 5.dp).fillMaxWidth().height(3.dp), round */
@@ -360,7 +360,7 @@
   align-items: center;
   padding: 4dp 6dp;
   border-radius: 999dp;
-  background: rgba(21, 20, 63, 0.95);
+  background: rgba(20, 26, 64, 0.95);
 }
 
 .strip > * + * {

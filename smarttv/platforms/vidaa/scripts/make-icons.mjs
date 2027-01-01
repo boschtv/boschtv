@@ -18,7 +18,7 @@ const paths = [...xml.matchAll(/<path\s([^>]*?)\/>/gs)].map((m) => {
 const logo = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">${paths.join('')}</svg>`;
 const out = path.resolve(here, '../icons');
 fs.mkdirSync(out, { recursive: true });
-const bg = '#11103C'; // the app's dark background (Android banner)
+const bg = '#141A40'; // the app's dark background (Android banner)
 async function onBg(w, h, mark, file) {
   const m = await sharp(Buffer.from(logo(mark))).png().toBuffer();
   await sharp({ create: { width: w, height: h, channels: 3, background: bg } }).composite([{ input: m, gravity: 'center' }]).png().toFile(path.join(out, file));

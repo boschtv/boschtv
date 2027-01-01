@@ -30,7 +30,7 @@ function HomeBench(p: { kind: number | null; service: Service | null }): JSX.Ele
   return (
     <div style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', background: 'var(--ink-bg)' }}>
       <HomeScreen kind={p.kind} service={p.service} nav={benchNav} focus={focus} />
-      <div data-bench-log="" style={{ position: 'absolute', right: 16, bottom: 8, color: '#C3C8E0', font: '20px monospace' }} />
+      <div data-bench-log="" style={{ position: 'absolute', right: 16, bottom: 8, color: '#C4C8E6', font: '20px monospace' }} />
     </div>
   )
 }
