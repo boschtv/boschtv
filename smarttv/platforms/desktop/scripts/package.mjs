@@ -73,7 +73,7 @@ function settings(b, exe) {
   return {
     appId: 'nl.boschtv.desktop',
     productName: 'BoschTV',
-    copyright: 'BoschTV contributors, MIT licence',
+    copyright: 'BoschTV contributors, GPL-3.0 licence',
     extraMetadata: { version, homepage: 'https://github.com/boschtv/boschtv', author: 'BoschTV contributors' },
     directories: { output: join(work, `${b.os}-${b.arch}`), buildResources: 'icons' },
     files: ['main.js', 'relay.js', 'transcode.js', 'preload.js', 'package.json'],

@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -91,10 +92,10 @@ import nl.boschtv.tv.ui.languageName
 import nl.boschtv.tv.ui.vector
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
-enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH, NOTICES, CAMERAS }
+enum class LivePanel { NONE, CHANNELS, SETTINGS, INFO, GUIDE, MATCH, MOMENTS, SEARCH, NOTICES, CAMERAS, OTHERS }
 
 /** The settings panel's pages: its main list, and the list each line opens. */
-enum class SettingsPage { MAIN, CHANNEL, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
+enum class SettingsPage { MAIN, VERSION, SOUND, SUBTITLES, SIZE, SLEEP }
 
 /** One clip on the box: what it is ("⚽ 23' Pavlidis · AZ – Sturm Graz") and its file. */
 data class ClipItem(val label: String, val file: java.io.File)
@@ -654,6 +655,7 @@ class LiveActivity : ComponentActivity() {
                 val racing = on?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.F1 }
                 ui.cameras = s.current?.let { ch -> runCatching { c.live.cameras(ch, race = racing != null, broadcast = s.broadcast, showing = racing?.versions.orEmpty().map { it.channel }) }.getOrNull() }
                 if (ui.cameras == null && ui.panel == LivePanel.CAMERAS) close()
+                if (ui.panel == LivePanel.OTHERS && !s.refused && others().isEmpty()) close()
                 // Said once, the first time there are any: OK opens them.
                 if (ui.cameras != null && !camerasSaid && s.broadcast == null && ui.panel == LivePanel.NONE && ui.note == null) {
                     camerasSaid = true
@@ -730,14 +732,25 @@ class LiveActivity : ComponentActivity() {
                 delay(5_000)
             }
         }
+        // Refused by the provider: straight to where else it can be seen. A moment later, as opening the channel again clears it.
+        LaunchedEffect(s.refused) {
+            if (!s.refused) return@LaunchedEffect
+            delay(400)
+            if (ui.panel == LivePanel.NONE && ui.actions == null && ui.clipShow == null) open(LivePanel.OTHERS)
+        }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Picture(player)
+            // The last picture of the channel before would look like the one that was refused.
+            if (s.refused) Box(Modifier.fillMaxSize().background(Color.Black))
             Subtitles(player)
             // Also between the attempts at a channel that does not start: it is still being tried.
             if ((s.buffering || !s.started) && s.problem == null && s.elsewhere == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
             s.problem?.let {
                 Text(it, style = MaterialTheme.typography.headlineMedium, color = Ink.Text,
-                    modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(24.dp))
+                    // Next to the other channels, which open by themselves when the provider refuses this one.
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).then(if (ui.panel == LivePanel.OTHERS) Modifier.padding(start = 48.dp, end = 420.dp) else Modifier.widthIn(max = 800.dp))
+                        .clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(24.dp))
             }
             if (ui.digits.isNotEmpty()) Text(ui.digits, style = MaterialTheme.typography.displayLarge, color = Ink.Text,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(40.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Bg.copy(alpha = 0.85f)).padding(horizontal = 24.dp, vertical = 8.dp))
@@ -753,7 +766,7 @@ class LiveActivity : ComponentActivity() {
             // Notes at the top: the subtitles are at the bottom. Also while a panel is open (a goal is not
             // missed because the stats are up), then on the side the panel leaves free.
             ui.note?.let { n ->
-                val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS)
+                val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS, LivePanel.OTHERS)
                 val at = Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd)
                 when {
                     n.alert == null -> NoteCard(n, at)
@@ -784,6 +797,8 @@ class LiveActivity : ComponentActivity() {
                 modifier = Modifier.align(Alignment.CenterEnd)) {
                 ui.cameras?.let { set -> nl.boschtv.tv.ui.CamerasPanel(set, ui.race, s.current?.family, onPick = { camera(it) }, onDone = { if (ui.panel == LivePanel.CAMERAS) close() }) }
             }
+            AnimatedVisibility(ui.panel == LivePanel.OTHERS, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd)) { OthersPanel() }
             AnimatedVisibility(ui.panel == LivePanel.INFO, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd)) { InfoPanel(s, ui.unknownKey) }
             AnimatedVisibility(ui.panel == LivePanel.MATCH, enter = slideInHorizontally { it / 3 } + fadeIn(), exit = slideOutHorizontally { it / 3 } + fadeOut(),
@@ -891,22 +906,62 @@ class LiveActivity : ComponentActivity() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
-                    // or colour keys. What you use most comes first: the guide and the channels, then what fits
-                    // the moment (back to live, from the start, the match), settings last.
-                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
-                    IconAction(Sym.List, stringResource(R.string.channels), { open(LivePanel.CHANNELS) }, plain = true)
-                    IconAction(Sym.Search, stringResource(R.string.search), { open(LivePanel.SEARCH) }, plain = true)
+                    // or colour keys. What fits the moment comes first: back to live, the match with its other
+                    // channels and moments, from the start; then the guide and the channels (search is in there), settings last.
+                    if (s.refused) IconAction(Sym.Replay, stringResource(R.string.download_again), { again() }, plain = true)
                     if (s.behind || s.replay != null) IconAction(Sym.LiveTv, stringResource(R.string.to_live), { ui.bar = false; session.goLive(); showBanner() }, plain = true)
-                    if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
-                    ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
                     ui.match?.let { IconAction(Sym.Leaderboard, stringResource(R.string.match_stats), { open(LivePanel.MATCH) }, plain = true) }
                     if (ui.match == null && ui.race != null) IconAction(Sym.Leaderboard, stringResource(R.string.race_standings), { open(LivePanel.MATCH) }, plain = true)
                     if (ui.match == null && ui.race == null && ui.tournament != null) IconAction(Sym.Leaderboard, stringResource(R.string.tournament_panel), { open(LivePanel.MATCH) }, plain = true)
                     if (ui.cameras != null) IconAction(Sym.Videocam, stringResource(R.string.cameras), { open(LivePanel.CAMERAS) }, plain = true)
+                    if (others().isNotEmpty()) IconAction(Sym.SwapHoriz, stringResource(R.string.others_button), { open(LivePanel.OTHERS) }, plain = true)
                     if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
+                    ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
+                    if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
+                    IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
+                    IconAction(Sym.List, stringResource(R.string.channels), { open(LivePanel.CHANNELS) }, plain = true)
                     if (p != null) IconAction(Sym.Info, stringResource(R.string.about_programme), { ui.bar = false; ui.actions = ch to p }, plain = true)
                     IconAction(Sym.Settings, stringResource(R.string.settings), { open(LivePanel.SETTINGS) }, plain = true)
                 }
+            }
+        }
+    }
+
+    /** The other channels with what is on this one, the ones that only may have it last. A race has its cameras for that. */
+    private fun others(): List<LiveSport.Version> =
+        if (ui.cameras != null) emptyList() else s.current?.family.let { f -> ui.event?.channelsNow(f).orEmpty().filter { it.channel.family != f } }
+
+    /** Asks the provider once more for the channel it refused. */
+    private fun again() { close(); ui.bar = false; session.tryAgain() }
+
+    @Composable
+    private fun ChannelRow(v: LiveSport.Version, modifier: Modifier) = ChoiceRow(v.name, false, { close(); session.tune(v.channel, immediate = true); showBanner() },
+        modifier, detail = listOfNotNull(languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
+
+    /** Where else the match can be seen: another country, another commentary. Also what a refused channel opens with. */
+    @Composable
+    private fun OthersPanel() {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+        val (maybe, sure) = others().partition { it.guess }
+        val start = (sure + maybe).firstOrNull()
+        fun at(v: LiveSport.Version) = if (v === start) Modifier.focusRequester(first) else Modifier
+        val race = ui.event?.event?.sport == nl.boschtv.tv.data.sport.Sport.F1
+        LazyColumn(
+            Modifier.floatingPanel(360.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            item {
+                if (start == null) PanelHeader(s.current?.name.orEmpty(), s.programmes.getOrNull(0)?.title)
+                else PanelHeader(Texts.get(if (race) R.string.other_channels else R.string.others_title), ui.event?.event?.title)
+            }
+            items(sure) { v -> ChannelRow(v, at(v)) }
+            if (maybe.isNotEmpty()) {
+                item { PanelSection(Texts.get(R.string.channel_unsure)) }
+                items(maybe) { v -> ChannelRow(v, at(v)) }
+            }
+            if (s.refused) item {
+                ChoiceRow(Texts.get(R.string.download_again), false, { again() }, (if (start == null) Modifier.focusRequester(first) else Modifier).padding(top = if (start == null) 0.dp else 8.dp), icon = Sym.Replay.vector())
             }
         }
     }
@@ -921,8 +976,6 @@ class LiveActivity : ComponentActivity() {
         val alertsOn by c.alerts.on.collectAsState()
         // The same match or tournament on other channels: another country, another commentary.
         val showing = ui.event?.channelsNow(ch?.family).orEmpty()
-        @Composable fun ChannelRow(v: nl.boschtv.tv.data.sport.LiveSport.Version, modifier: Modifier) = ChoiceRow(v.name, v.channel.family == ch?.family, { close(); if (v.channel.family != ch?.family) session.tune(v.channel, immediate = true); showBanner() },
-            modifier, detail = listOfNotNull(languageName(v.language)?.trim('(', ')'), "${hm(v.start)} – ${hm(v.stop)}").joinToString(" · "))
         LazyColumn(
             Modifier.floatingPanel(360.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -935,7 +988,6 @@ class LiveActivity : ComponentActivity() {
                     title(Texts.get(R.string.settings), Sym.Settings)
                     class Line(val label: String, val icon: Sym, val value: String? = null, val toggle: Boolean? = null, val back: FocusRequester? = null, val go: () -> Unit)
                     val rows = buildList {
-                        if (showing.isNotEmpty()) add(Line(Texts.get(R.string.channel_line), Sym.LiveTv, ch?.name) { ui.page = SettingsPage.CHANNEL })
                         if (s.versions.size > 1) add(Line(Texts.get(R.string.version), Sym.Hd, s.version?.label) { ui.page = SettingsPage.VERSION })
                         add(Line(Texts.get(R.string.sound), Sym.Audio, s.audio.firstOrNull { it.selected }?.label) { ui.page = SettingsPage.SOUND })
                         add(Line(Texts.get(R.string.subtitles), Sym.Subtitles, s.text.firstOrNull { it.selected }?.label ?: Texts.get(R.string.off)) { ui.page = SettingsPage.SUBTITLES })
@@ -956,10 +1008,6 @@ class LiveActivity : ComponentActivity() {
                         ChoiceRow(l.label, false, l.go, (if (i == 0) Modifier.focusRequester(first) else Modifier).then(l.back?.let { Modifier.focusRequester(it) } ?: Modifier), icon = l.icon.vector(l.toggle == true),
                             value = l.value, toggle = l.toggle, opens = l.toggle == null)
                     }
-                }
-                SettingsPage.CHANNEL -> {
-                    title(Texts.get(R.string.channel_line), Sym.LiveTv)
-                    items(showing) { v -> ChannelRow(v, if (v.channel.family == ch?.family) Modifier.focusRequester(first) else Modifier) }
                 }
                 SettingsPage.VERSION -> {
                     title(Texts.get(R.string.version), Sym.Hd)

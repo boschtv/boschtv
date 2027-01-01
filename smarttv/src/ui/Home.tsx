@@ -453,7 +453,7 @@ export function useHeroAhead(): (row: HomeRow, card: Card) => void {
         const big = n.backdrop ?? n.poster
         if (big != null) later(big)
         // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-        if (n.logo != null && n.logo.trim() !== '') later(sized(n.logo, 'original')!)
+        if (n.logo != null && n.logo.trim() !== '') later(sized(n.logo, 'w780')!)
       }
     })
   })

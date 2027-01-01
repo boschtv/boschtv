@@ -117,7 +117,7 @@ export interface LiveIntent {
   replayStart?: number
 }
 
-type PanelName = 'NONE' | 'CHANNELS' | 'SETTINGS' | 'INFO' | 'GUIDE' | 'MATCH' | 'MOMENTS' | 'SEARCH' | 'NOTICES' | 'CAMERAS'
+type PanelName = 'NONE' | 'CHANNELS' | 'SETTINGS' | 'INFO' | 'GUIDE' | 'MATCH' | 'MOMENTS' | 'SEARCH' | 'NOTICES' | 'CAMERAS' | 'OTHERS'
 
 /** What is over the picture right now. Only one of the panels is open at a time. */
 export class LivePanel extends KEnum<PanelName> {
@@ -131,19 +131,19 @@ export class LivePanel extends KEnum<PanelName> {
   static readonly SEARCH = new LivePanel('SEARCH', 7)
   static readonly NOTICES = new LivePanel('NOTICES', 8)
   static readonly CAMERAS = new LivePanel('CAMERAS', 9)
+  static readonly OTHERS = new LivePanel('OTHERS', 10)
 }
 
-type PageName = 'MAIN' | 'CHANNEL' | 'VERSION' | 'SOUND' | 'SUBTITLES' | 'SIZE' | 'SLEEP'
+type PageName = 'MAIN' | 'VERSION' | 'SOUND' | 'SUBTITLES' | 'SIZE' | 'SLEEP'
 
 /** The settings panel's pages: its main list, and the list each line opens. */
 export class SettingsPage extends KEnum<PageName> {
   static readonly MAIN = new SettingsPage('MAIN', 0)
-  static readonly CHANNEL = new SettingsPage('CHANNEL', 1)
-  static readonly VERSION = new SettingsPage('VERSION', 2)
-  static readonly SOUND = new SettingsPage('SOUND', 3)
-  static readonly SUBTITLES = new SettingsPage('SUBTITLES', 4)
-  static readonly SIZE = new SettingsPage('SIZE', 5)
-  static readonly SLEEP = new SettingsPage('SLEEP', 6)
+  static readonly VERSION = new SettingsPage('VERSION', 1)
+  static readonly SOUND = new SettingsPage('SOUND', 2)
+  static readonly SUBTITLES = new SettingsPage('SUBTITLES', 3)
+  static readonly SIZE = new SettingsPage('SIZE', 4)
+  static readonly SLEEP = new SettingsPage('SLEEP', 5)
 }
 
 let nextId = 1
@@ -604,6 +604,20 @@ export class LiveActivity extends Activity<LiveIntent> {
     const i = list.findIndex((it) => it.family === on)
     this.session.tune(list[((((i < 0 ? 0 : i + delta) % list.length) + list.length) % list.length) as number] as LiveChannel)
     this.showBanner()
+  }
+
+  /** The other channels with what is on this one, the ones that only may have it last. A race has its cameras for that. */
+  others(): LiveSport.Version[] {
+    if (this.ui.cameras.value !== null) return []
+    const family = this.session.state.current.value?.family ?? null
+    return (this.ui.event.value?.channelsNow(family) ?? []).filter((it) => it.channel.family !== family)
+  }
+
+  /** Asks the provider once more for the channel it refused. */
+  again(): void {
+    this.close()
+    this.ui.bar.value = false
+    this.session.tryAgain()
   }
 
   /** Shows a camera of the race in place of the broadcast; [ch] can be a broadcast itself, the same one or another. */
@@ -1115,7 +1129,7 @@ export class LiveActivity extends Activity<LiveIntent> {
 const MODES: Record<string, PictureMode> = { ORIGINAL: 'fit', WIDE: 'wide', STANDARD: 'standard', STRETCH: 'fill', ZOOM: 'zoom' }
 
 /** The panels on the right: a note then goes on the left, the side they leave free. */
-const RIGHT_PANELS: ReadonlyArray<LivePanel> = [LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS]
+const RIGHT_PANELS: ReadonlyArray<LivePanel> = [LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS, LivePanel.OTHERS]
 
 /** Slides in from a third of its width on the left (slideInHorizontally { -it / 3 } + fadeIn), and out again. */
 const FROM_LEFT = ' ' + css.slideLeft
@@ -1132,6 +1146,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   const buffering = useFlow(s.buffering)
   const started = useFlow(s.started)
   const problem = useFlow(s.problem)
+  const refused = useFlow(s.refused)
   const elsewhere = useFlow(s.elsewhere)
   const clip = useFlow(s.clip)
   const size = useFlow(s.size)
@@ -1166,6 +1181,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       const racing = m !== null && m.event.sport === Sport.F1 ? m : null
       ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, racing !== null, s.broadcast.value, racing !== null ? racing.versions.map((it) => it.channel) : []))) : null
       if (ui.cameras.value === null && ui.panel.value === LivePanel.CAMERAS) a.close()
+      if (ui.panel.value === LivePanel.OTHERS && !s.refused.value && a.others().length === 0) a.close()
       // Said once, the first time there are any: OK opens them.
       if (ui.cameras.value !== null && !a.camerasSaid && s.broadcast.value === null && ui.panel.value === LivePanel.NONE && ui.note.value === null) {
         a.camerasSaid = true
@@ -1186,6 +1202,12 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       await sc.delay(c.sport.settled ? 60_000 : 10_000)
     }
   }, [family])
+  // Refused by the provider: straight to where else it can be seen. A moment later, as opening the channel again clears it.
+  useLaunched(async (sc) => {
+    if (!refused) return
+    await sc.delay(400)
+    if (ui.panel.value === LivePanel.NONE && ui.actions.value === null && ui.clipShow.value === null) a.open(LivePanel.OTHERS)
+  }, [refused])
   // The Moments list, once a minute (today's scoreboard is fetched once a minute anyway). A goal or red
   // card that is new gets a short note; nothing is fetched or stopped for it.
   useLaunched(async (sc) => {
@@ -1290,6 +1312,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked(), hide: () => a.pointerHides() })}
     >
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
+      {/* The last picture of the channel before would look like the one that was refused. */}
+      {refused ? <div className={css.blank} /> : null}
       <Subtitles player={player} />
       {/* Also between the attempts at a channel that does not start: it is still being tried. */}
       {(buffering || !started) && problem === null && elsewhere === null && panel !== LivePanel.GUIDE ? (
@@ -1300,7 +1324,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       <AlertPanelHost />
       {elsewhere !== null ? <WatchingElsewhere shown={elsewhere} title={current?.name ?? ''} onHere={() => a.watchHere()} onStop={() => a.finish()} /> : null}
       {problem !== null ? (
-        <div className={css.center}>
+        // Next to the other channels, which open by themselves when the provider refuses this one.
+        <div className={css.center} style={panel === LivePanel.OTHERS ? { paddingLeft: px(48), paddingRight: px(420) } : undefined}>
           <div className={'text-headlineMedium lines ' + css.problem} data-testid="live-problem">
             {problem}
           </div>
@@ -1347,6 +1372,9 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
             }}
           />
         ) : null}
+      </AnimatedVisibility>
+      <AnimatedVisibility visible={panel === LivePanel.OTHERS} className={css.centerEnd + FROM_RIGHT}>
+        <OthersPanel a={a} />
       </AnimatedVisibility>
       <AnimatedVisibility visible={panel === LivePanel.MOMENTS} className={css.centerEnd}>
         <MomentsPanel
@@ -1500,6 +1528,9 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const broadcast = useFlow(s.broadcast)
   const moments = useFlow(ui.moments)
   const repeatAt = useFlow(ui.repeatAt)
+  const refused = useFlow(s.refused)
+  useFlow(ui.event)
+  const others = a.others()
   const play = useFocusRequester()
   useLaunched(async (sc) => {
     await sc.delay(80)
@@ -1567,11 +1598,9 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
         </div>
         <div className={css.barActions}>
           {/* Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
-              or colour keys. What you use most comes first: the guide and the channels, then what fits
-              the moment (back to live, from the start, the match), settings last. */}
-          <IconAction icon="Calendar" label={t('tv_guide')} onClick={() => a.open(LivePanel.GUIDE)} plain />
-          <IconAction icon="List" label={t('channels')} onClick={() => a.open(LivePanel.CHANNELS)} plain />
-          <IconAction icon="Search" label={t('search')} onClick={() => a.open(LivePanel.SEARCH)} plain />
+              or colour keys. What fits the moment comes first: back to live, the match with its other
+              channels and moments, from the start; then the guide and the channels (search is in there), settings last. */}
+          {refused ? <IconAction icon="Replay" label={t('download_again')} onClick={() => a.again()} plain /> : null}
           {behind || replay !== null ? (
             <IconAction
               icon="LiveTv"
@@ -1584,6 +1613,13 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
               plain
             />
           ) : null}
+          {match !== null ? <IconAction icon="Leaderboard" label={t('match_stats')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
+          {match === null && race !== null ? <IconAction icon="Leaderboard" label={t('race_standings')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
+          {match === null && race === null && tournament !== null ? <IconAction icon="Leaderboard" label={t('tournament_panel')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
+          {cameras !== null ? <IconAction icon="Videocam" label={t('cameras')} onClick={() => a.open(LivePanel.CAMERAS)} plain /> : null}
+          {others.length > 0 ? <IconAction icon="SwapHoriz" label={t('others_button')} onClick={() => a.open(LivePanel.OTHERS)} plain /> : null}
+          {moments.length > 0 ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
+          {match !== null ? <AlertBell key_={MatchAlerts.key(match.event)} until={MatchAlerts.until(match.event)} event={match.event} plain /> : null}
           {ch.archive && pr !== null && replay?.start !== pr.start ? (
             <IconAction
               icon="Replay"
@@ -1595,12 +1631,8 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
               plain
             />
           ) : null}
-          {match !== null ? <AlertBell key_={MatchAlerts.key(match.event)} until={MatchAlerts.until(match.event)} event={match.event} plain /> : null}
-          {match !== null ? <IconAction icon="Leaderboard" label={t('match_stats')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
-          {match === null && race !== null ? <IconAction icon="Leaderboard" label={t('race_standings')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
-          {match === null && race === null && tournament !== null ? <IconAction icon="Leaderboard" label={t('tournament_panel')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
-          {cameras !== null ? <IconAction icon="Videocam" label={t('cameras')} onClick={() => a.open(LivePanel.CAMERAS)} plain /> : null}
-          {moments.length > 0 ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
+          <IconAction icon="Calendar" label={t('tv_guide')} onClick={() => a.open(LivePanel.GUIDE)} plain />
+          <IconAction icon="List" label={t('channels')} onClick={() => a.open(LivePanel.CHANNELS)} plain />
           {pr !== null ? (
             <IconAction
               icon="Info"
@@ -1630,6 +1662,70 @@ class Line {
     /** Gets the remote back from the panel it opens. */
     readonly back: FocusRequester | null = null,
   ) {}
+}
+
+/** Its commentary and when the match is on there. */
+export function otherChannelDetail(v: LiveSport.Version): string {
+  return [languageName(v.language)?.replace(/^[()]+|[()]+$/g, '') ?? null, `${hm(v.start)} – ${hm(v.stop)}`].filter((x) => x !== null).join(' · ')
+}
+
+function OtherChannel(p: { a: LiveActivity; v: LiveSport.Version; requester?: FocusRequester }): JSX.Element {
+  const { a, v } = p
+  return (
+    <ChoiceRow
+      text={v.name}
+      selected={false}
+      onClick={() => {
+        a.close()
+        a.session.tune(v.channel, true)
+        a.showBanner()
+      }}
+      focus={p.requester ? { requester: p.requester } : undefined}
+      detail={otherChannelDetail(v)}
+    />
+  )
+}
+
+/** Where else the match can be seen: another country, another commentary. Also what a refused channel opens with. */
+function OthersPanel(p: { a: LiveActivity }): JSX.Element {
+  const a = p.a
+  const s = a.session.state
+  const first = useFocusRequester()
+  useLaunched(async (sc) => {
+    await sc.delay(80)
+    first.requestFocus()
+  }, [])
+  const event = useFlow(a.ui.event)
+  const current = useFlow(s.current)
+  const programmes = useFlow(s.programmes)
+  const refused = useFlow(s.refused)
+  useFlow(a.ui.cameras)
+  const all = a.others()
+  const sure = all.filter((it) => !it.guess)
+  const maybe = all.filter((it) => it.guess)
+  const start = sure[0] ?? maybe[0] ?? null
+  const row = (v: LiveSport.Version) => <OtherChannel key={v.channel.family} a={a} v={v} requester={v === start ? first : undefined} />
+  return (
+    <FocusGroup className={floatingPanel + ' ' + css.settingsPanel} focus={floatingPanelFocus} data-testid="live-others">
+      <VerticalScroll className={css.panelScroll} margin={18}>
+        <div className={css.settingsLines}>
+        {start === null ? (
+          <PanelHeader title={current?.name ?? ''} subtitle={programmes[0]?.title} />
+        ) : (
+          <PanelHeader title={t(event?.event.sport === Sport.F1 ? 'other_channels' : 'others_title')} subtitle={event?.event.title} />
+        )}
+        {sure.map(row)}
+        {maybe.length > 0 ? <PanelSection text={t('channel_unsure')} /> : null}
+        {maybe.map(row)}
+        {refused ? (
+          <div style={start === null ? undefined : { paddingTop: px(8) }}>
+            <ChoiceRow text={t('download_again')} selected={false} onClick={() => a.again()} focus={start === null ? { requester: first } : undefined} icon="Replay" />
+          </div>
+        ) : null}
+        </div>
+      </VerticalScroll>
+    </FocusGroup>
+  )
 }
 
 /** Settings for what is on screen, in the film player's panel: each line shows what is set and opens its list. */
@@ -1663,26 +1759,10 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
   const req = (yes: boolean) => (yes ? { requester: first } : undefined)
   // The same match or tournament on other channels: another country, another commentary.
   const showing = event?.channelsNow(ch?.family ?? null) ?? []
-  const channelRow = (v: LiveSport.Version, focus: boolean) =>
-    rows.push(
-      <ChoiceRow
-        key={'c' + v.channel.family}
-        text={v.name}
-        selected={v.channel.family === ch?.family}
-        onClick={() => {
-          a.close()
-          if (v.channel.family !== ch?.family) session.tune(v.channel, true)
-          a.showBanner()
-        }}
-        focus={req(focus)}
-        detail={[languageName(v.language)?.replace(/^[()]+|[()]+$/g, '') ?? null, `${hm(v.start)} – ${hm(v.stop)}`].filter((x) => x !== null).join(' · ')}
-      />,
-    )
   switch (page) {
     case SettingsPage.MAIN: {
       title(t('settings'))
       const lines: Line[] = []
-      if (showing.length > 0) lines.push(new Line(t('channel_line'), 'LiveTv', ch?.name ?? null, null, () => (ui.page.value = SettingsPage.CHANNEL)))
       if (versions.length > 1) lines.push(new Line(t('version'), 'Hd', version?.label ?? null, null, () => (ui.page.value = SettingsPage.VERSION)))
       lines.push(new Line(t('sound'), 'Audio', firstOrNull(audio, (it) => it.selected)?.label ?? null, null, () => (ui.page.value = SettingsPage.SOUND)))
       lines.push(new Line(t('subtitles'), 'Subtitles', firstOrNull(text, (it) => it.selected)?.label ?? t('off'), null, () => (ui.page.value = SettingsPage.SUBTITLES)))
@@ -1709,10 +1789,6 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
       )
       break
     }
-    case SettingsPage.CHANNEL:
-      title(t('channel_line'))
-      showing.forEach((v) => channelRow(v, v.channel.family === ch?.family))
-      break
     case SettingsPage.VERSION:
       title(t('version'))
       versions.forEach((v, i) => {
@@ -1761,7 +1837,7 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
       // Another language is often another channel, not another track of this one.
       if (showing.length > 0) {
         rows.push(<PanelSection key="others" text={t('other_channels')} />)
-        showing.filter((v) => v.channel.family !== ch?.family).forEach((v) => channelRow(v, false))
+        showing.filter((v) => v.channel.family !== ch?.family).forEach((v) => rows.push(<OtherChannel key={'c' + v.channel.family} a={a} v={v} />))
       }
       break
     case SettingsPage.SUBTITLES:

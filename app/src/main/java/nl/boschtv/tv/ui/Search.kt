@@ -237,10 +237,13 @@ private fun SearchField(text: String, typing: Boolean, service: Service?, modifi
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Sym.Search.vector(), null, Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
+            // Where the next letter comes: with nothing typed that is before the hint, not after it.
+            val caret = @Composable { m: Modifier -> Box(m.size(1.5.dp, 20.dp).background(if (focused) Ink.Bg else Ink.AccentSoft)) }
+            if (typing && text.isEmpty()) caret(Modifier.padding(end = 2.dp))
             Text(text.ifEmpty { hint }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = if (text.isEmpty()) TextOverflow.Ellipsis else TextOverflow.StartEllipsis,
                 color = when { focused -> Ink.Bg; text.isEmpty() -> Ink.Muted; else -> Ink.Text }, modifier = Modifier.weight(1f, fill = !typing))
-            if (typing) Box(Modifier.padding(start = 2.dp).size(1.5.dp, 20.dp).background(if (focused) Ink.Bg else Ink.AccentSoft))
-            else Icon(Sym.Keyboard.vector(), null, Modifier.padding(start = 10.dp).size(20.dp), tint = if (focused) Ink.Bg else Ink.Muted)
+            if (typing && text.isNotEmpty()) caret(Modifier.padding(start = 2.dp))
+            if (!typing) Icon(Sym.Keyboard.vector(), null, Modifier.padding(start = 10.dp).size(20.dp), tint = if (focused) Ink.Bg else Ink.Muted)
         }
     }
 }

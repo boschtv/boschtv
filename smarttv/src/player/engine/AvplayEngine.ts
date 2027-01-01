@@ -716,7 +716,7 @@ export class AvplayEngine implements Engine {
     // The same failure told twice (onerrormsg, then onerror): the retry is already on its way.
     if (this.retryTimer !== null) return
     this.teardown()
-    const wait = this.item ? this.retry.next(e) : null
+    const wait = this.item ? this.retry.next(e, this.item.live) : null
     if (wait === null) {
       this.f.fail(e)
       return

@@ -80,6 +80,25 @@ const notTheMatchWords = [
 /** What guides write with a match shown again. */
 const againWords = ['rerun', 'repeat', 'rediffusion', 'redifusion', 'repeticion', 'wdh', 'as live', 'delayed', 'relive', 'throwback']
 
+/** Shows about football, by their title: what their description names is talked about, not shown. */
+const talkTitles = [
+  'show', 'news', 'nieuws', 'journaal', 'tonight', 'today', 'this week', 'weekly', 'debate', 'podcast', 'countdown', 'build up',
+  'press conference', 'persconferentie', 'pressekonferenz', 'conference de presse', 'rueda de prensa', 'special', 'story',
+  'match of the day', 'soccer saturday', 'super sunday matchday',
+]
+
+/** A description with one of these is of a summary, a talk show or another team of the same clubs. */
+const notLiveWords = [
+  'highlights', 'hoogtepunten', 'samenvatting', 'samenvattingen', 'zusammenfassung', 'resumen', 'resume', 'temps forts', 'sintesi', 'ozet',
+  'ozeti', 'look ahead', 'looks ahead', 'looking ahead', 'look back', 'looks back', 'looking back', 'preview', 'previews', 'vooruitblik',
+  'blikt vooruit', 'terugblik', 'blikt terug', 'voorbeschouwing', 'nabeschouwing', 'reaction to', 'reacts to', 'discuss', 'discusses',
+  'women', 'womens', 'vrouwen', 'frauen', 'feminin', 'feminine', 'femenino', 'femminile', 'kadin', 'kadinlar', 'u17', 'u18', 'u19', 'u21',
+  'u23',
+]
+
+/** How many channels that may show a match are offered next to the ones that do. */
+const MAYBE = 8
+
 const sides = /\s(-|–|vs\.?|v)\s/
 const races = /\b(race|grand prix|gp)\b/i
 
@@ -135,6 +154,8 @@ class Programme {
   readonly words: Set<string>
   private about: boolean | null = null
   private sport: SportKind | null | undefined = undefined
+  private toldWords: Set<string> | null = null
+  private leaves: boolean | null = null
 
   constructor(readonly item: GuideItem) {
     this.text = ' ' + Names.fold([item.title, item.subtitle].filter((s): s is string => s !== null).join(' ')) + ' '
@@ -159,6 +180,35 @@ class Programme {
         !notTheMatchCategories.some((it) => category.indexOf(it) >= 0)
     }
     return this.about
+  }
+
+  private get description(): string {
+    return ' ' + Names.fold((this.item.description ?? '').slice(0, 200)) + ' '
+  }
+
+  get told(): Set<string> {
+    if (this.toldWords === null) this.toldWords = new Set(this.description.split(' ').filter((w) => w.length > 0))
+    return this.toldWords
+  }
+
+  /**
+   * Whether its description may say which football match this is: long enough, no show about matches or another
+   * sport by its title, and a title that does not say itself who plays.
+   */
+  get leavesItToTheDescription(): boolean {
+    if (this.leaves === null) {
+      const item = this.item
+      this.leaves = item.description !== null && trim(item.description).length > 0 && minutesOf(item) >= 40 && this.aboutTheMatch &&
+        (this.kind === null || this.kind === SportKind.FOOTBALL) &&
+        !saysWho.test([item.title, item.subtitle].filter((s) => s !== null).join(' ')) &&
+        !talkTitles.concat(againWords, switchWords).some((it) => this.has(it)) && this.toldLive()
+    }
+    return this.leaves
+  }
+
+  private toldLive(): boolean {
+    const text = this.description
+    return !notLiveWords.concat(againWords).some((it) => text.indexOf(' ' + it + ' ') >= 0)
   }
 }
 
@@ -236,9 +286,28 @@ function containsAll(words: Set<string>, parts: string[]): boolean {
  * so "Arsenal FC" is Arsenal), or a word only that club has ("Dortmund" for Borussia Dortmund).
  */
 function named(team: Team, p: Programme, strict: boolean = false): boolean {
+  return namedIn(team, p.words, strict)
+}
+
+function namedIn(team: Team, words: Set<string>, strict: boolean): boolean {
   const club = wordsOf(team)
-  if (club.names.some((it) => containsAll(p.words, it))) return true
-  return !strict && club.onlyIts.some((it) => p.words.has(it))
+  if (club.names.some((it) => containsAll(words, it))) return true
+  return !strict && club.onlyIts.some((it) => words.has(it))
+}
+
+/**
+ * A football match only the description names: Sky Sports has "Friday Night Football" with "Leeds United play host to
+ * Everton at Elland Road" below it. Both clubs have to be there, and the programme has to be on for a good part of it.
+ */
+function told(e: SportEvent, p: Programme): boolean {
+  if (e.sport !== Sport.SOCCER || e.home === null || e.away === null) return false
+  if (!onTime(e, p.item) || p.item.start < e.start - 180 * MIN || p.item.stop < e.start + 60 * MIN) return false
+  return p.leavesItToTheDescription && namedIn(e.home, p.told, false) && namedIn(e.away, p.told, false)
+}
+
+/** Whether the programme shows [e], by its title or else by its description, when that is about no other match of [events]. */
+function shows(e: SportEvent, p: Programme, alone: boolean, events: SportEvent[]): boolean {
+  return matchesProgramme(e, p, alone) || (told(e, p) && !events.some((o) => o.id !== e.id && told(o, p)))
 }
 
 /** Team.names and Team.onlyIts. Kept: every programme of the guide is held against them. */
@@ -395,14 +464,15 @@ export const MatchFinder = {
     const near = guide.filter(during(events)).map((it) => new Programme(it))
     events.forEach((e) => {
       const alone = onlyOne(events, e)
-      const found = channelsOf(e, near.filter((it) => matchesProgramme(e, it, alone)), language, then)
+      const found = channelsOf(e, near.filter((it) => shows(e, it, alone, events)), language, then)
       if (found.length > 0) out.set(e.id, found)
     })
     return out
   },
 
   /**
-   * [find], and [round] for the matches it did not find, in short turns. A guide has tens of thousands of
+   * [find], and [round] for the matches it did not find, in short turns. A match that was found has after its
+   * channels the ones that only name its league, as a guess: one of them may show it too, in another language. A guide has tens of thousands of
    * programmes; in one go that held up the remote for seconds on a TV, every minute. Kotlin does it on
    * Dispatchers.Default.
    */
@@ -412,7 +482,7 @@ export const MatchFinder = {
     const near = await slice.map(await slice.filter(guide, during(events)), (it) => new Programme(it))
     for (const e of events) {
       const alone = onlyOne(events, e)
-      const found = channelsOf(e, await slice.filter(near, (it) => matchesProgramme(e, it, alone)), language, then)
+      const found = channelsOf(e, await slice.filter(near, (it) => shows(e, it, alone, events)), language, then)
       if (found.length > 0) out.set(e.id, found)
     }
     const guesses = new Map<string, EventVersion[]>()
@@ -421,12 +491,17 @@ export const MatchFinder = {
       const all = guessesOf(e, events, near, out, language, then)
       if (all.length > 0) guesses.set(e.id, all)
     }
+    for (const e of events.filter((it) => it.sport === Sport.SOCCER && out.has(it.id))) {
+      if (slice.due()) await slice.rest()
+      guesses.set(e.id, out.get(e.id)!.concat(guessesOf(e, events, near, out, language, then).filter((it) => !it.switching).slice(0, MAYBE)))
+    }
     guesses.forEach((v, id) => out.set(id, v))
     return out
   },
 
   matches(event: SportEvent, item: GuideItem, alone: boolean = true): boolean {
-    return matchesProgramme(event, new Programme(item), alone)
+    const p = new Programme(item)
+    return matchesProgramme(event, p, alone) || told(event, p)
   },
 
   /**

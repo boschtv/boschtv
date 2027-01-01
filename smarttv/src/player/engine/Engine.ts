@@ -94,6 +94,11 @@ export function maybeRefused(e: PlayerError): boolean {
   return e.kind === 'network' || e.kind === 'timeout' || e.kind === 'unknown'
 }
 
+/** The provider has the channel but does not give it on this line. Other statuses are of a line in use (458, 509) or a server in trouble. */
+export function refuses(e: PlayerError): boolean {
+  return e.kind === 'http' && (e.status === 401 || e.status === 403 || e.status === 407)
+}
+
 /** LiveSession.undecodable: errors after which the next copy is tried at once instead of retrying. */
 export function undecodable(e: PlayerError | null): boolean {
   return e !== null && (e.kind === 'decoder' || e.kind === 'format')
@@ -112,6 +117,8 @@ export function undecodable(e: PlayerError | null): boolean {
  * The engines keep to this, so the session's own counts and delays mean what they mean on Android.
  */
 export const LOAD_RETRIES = 12
+/** A channel has its own ladder of attempts (LiveSession): more here, and a dead one is asked for every second without end. */
+export const LIVE_LOAD_RETRIES = 3
 
 /** The wait before the retry after the [errorCount]th failed load in a row (1 for the first). */
 export function loadRetryDelayMs(errorCount: number): number {
@@ -137,8 +144,9 @@ export class LoadRetry {
     this.errors = 0
   }
 
-  next(e: PlayerError): number | null {
-    if (!retriedByLoader(e) || this.errors >= LOAD_RETRIES) return null
+  /** [live]: a channel. One the provider refuses is for LiveSession to ask again, sparingly. */
+  next(e: PlayerError, live: boolean = false): number | null {
+    if (!retriedByLoader(e) || (live && refuses(e)) || this.errors >= (live ? LIVE_LOAD_RETRIES : LOAD_RETRIES)) return null
     this.errors++
     return loadRetryDelayMs(this.errors)
   }

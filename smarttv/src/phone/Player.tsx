@@ -18,7 +18,7 @@ import { dragArea, PINCHED, SKIPPED } from './gestures'
 import { useSideways } from './Hero'
 import { FILM_MOVES_TO, followFilm } from './underFilm'
 import { firstPicture, Icon, PhoneIcon, SheetLine, SheetSection, SheetView, TopPicture } from './parts'
-import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveSportPanel, useSport } from './LivePanels'
+import { LiveChannelsPanel, LiveGuidePanel, LiveMenu, LiveTracksPanel, LiveVersionsPanel, PicturePanel, type LivePanelName, LiveCamerasPanel, LiveMomentsPanel, LiveOthersPanel, LiveSportPanel, useSport } from './LivePanels'
 import { ElsewhereSheet, EpisodesPanel, SpeedPanel, TracksPanel, VersionsPanel, VodMenu, type VodPanel } from './PlayerPanels'
 import css from './Player.module.css'
 
@@ -545,7 +545,7 @@ function VodControls(p: { activity: PlayerActivity; big: boolean; setBig: (big: 
 }
 
 /** The TV's panels the phone has its own of. */
-const OWN_PANELS: readonly LivePanel[] = [LivePanel.GUIDE, LivePanel.CHANNELS, LivePanel.MATCH, LivePanel.CAMERAS, LivePanel.MOMENTS]
+const OWN_PANELS: readonly LivePanel[] = [LivePanel.GUIDE, LivePanel.CHANNELS, LivePanel.MATCH, LivePanel.CAMERAS, LivePanel.OTHERS, LivePanel.MOMENTS]
 
 /**
  * Live TV, small and big: the phone's own controls, as the film's: play and pause in the middle with 30 seconds
@@ -595,6 +595,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
     else if (tvPanel === LivePanel.CHANNELS) show('channels')
     else if (tvPanel === LivePanel.MATCH) show('sport')
     else if (tvPanel === LivePanel.CAMERAS) show('cameras')
+    else if (tvPanel === LivePanel.OTHERS) show('others')
     else if (tvPanel === LivePanel.MOMENTS) show('moments')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tvPanel])
@@ -667,6 +668,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
             <>
               {sport.label !== null ? <Action icon={<Icon sym="Leaderboard" size={24} />} label={sport.label} onTap={() => show('sport')} testId="action-sport" /> : null}
               {sport.cameras !== null ? <Action icon={<Icon sym="Videocam" size={24} />} label={t('cameras')} onTap={() => show('cameras')} testId="action-cameras" /> : null}
+              {sport.others.length > 0 ? <Action icon={<Icon sym="SwapHoriz" size={24} />} label={t('others_button')} onTap={() => show('others')} testId="action-others" /> : null}
               {sport.moments.length > 0 ? <Action icon={<Icon sym="History" size={24} />} label={t('moments')} onTap={() => show('moments')} testId="action-moments" /> : null}
               <Action icon={<Icon sym="Calendar" size={24} />} label={t('tv_guide')} onTap={() => show('guide')} testId="action-guide" />
               <Action icon={<Icon sym="List" size={24} />} label={t('all_channels')} onTap={() => show('channels')} testId="action-channels" />
@@ -683,6 +685,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
       {panel === 'tracks' ? <LiveTracksPanel big={big} onClose={closePanel} /> : null}
       {panel === 'sport' ? <LiveSportPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'cameras' ? <LiveCamerasPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
+      {panel === 'others' ? <LiveOthersPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'moments' ? <LiveMomentsPanel activity={p.activity} big={big} onClose={closePanel} /> : null}
       {panel === 'picture' ? <PicturePanel big={big} onClose={closePanel} /> : null}
       {panel === 'versions' ? <LiveVersionsPanel big={big} onClose={closePanel} /> : null}

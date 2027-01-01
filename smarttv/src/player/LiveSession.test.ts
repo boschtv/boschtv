@@ -424,6 +424,91 @@ describe('LiveSession', () => {
     expect(opened().length - before).toBeLessThanOrEqual(3)
   })
 
+  const refused: PlayerError = { kind: 'http', status: 403, message: 'refused' }
+
+  /** Every address is refused as soon as it is asked for, for [seconds]. */
+  const refuseAll = async (seconds: number, e: PlayerError = refused) => {
+    let answered = opened().length - 1
+    for (let i = 0; i < seconds; i++) {
+      if (opened().length > answered) {
+        answered = opened().length
+        engine.fail(e)
+      }
+      await run(1000)
+    }
+  }
+
+  it('aRefusedChannelIsLeftAloneAfterAFewTriesUntilTheViewerAsks', async () => {
+    await refuseAll(15)
+    expect(session.state.refused.value).toBe(true)
+    expect(session.state.problem.value).toBe(t('channel_refused'))
+    const asked = opened().length
+    expect(asked).toBeLessThanOrEqual(5)
+    expect(opened().some((it) => it.includes('/2.'))).toBe(true) // the other version was tried too
+    await run(10 * 60_000)
+    expect(opened().length).toBe(asked)
+    session.tryAgain()
+    expect(session.state.refused.value).toBe(false)
+    expect(session.state.problem.value).toBeNull()
+    await run(100)
+    expect(opened().length).toBe(asked + 1)
+    expect(opened()[asked]).toContain('/1.')
+    engine.state('ready')
+    expect(session.state.refused.value).toBe(false)
+  })
+
+  it('anotherChannelStartsAfreshAfterARefusedOne', async () => {
+    await refuseAll(15)
+    session.tune(B, true)
+    expect(session.state.refused.value).toBe(false)
+    expect(session.state.problem.value).toBeNull()
+    await run(100)
+    expect(opened()[opened().length - 1]).toContain('/3.')
+  })
+
+  it('aChannelThatIsMissingIsStillTriedForLonger', async () => {
+    await refuseAll(15, { kind: 'http', status: 404, message: 'missing' })
+    expect(session.state.refused.value).toBe(false)
+  })
+
+  /** Three freezes: the app moves to the lighter version by itself. */
+  const movesDown = async () => {
+    for (let i = 0; i < 3; i++) await freezesAfter(1)
+    expect(session.state.version.value?.copy.id).toBe(2)
+    engine.state('ready')
+  }
+
+  it('reopenedLaterAChannelTheAppMadeLighterStartsOnItsSharpestAgain', async () => {
+    await movesDown()
+    await session.start(1)
+    expect(session.state.version.value?.copy.id).toBe(2) // just now: it would only freeze again
+    await run(125_000)
+    await session.start(1)
+    await run(100)
+    expect(session.state.version.value?.copy.id).toBe(1)
+    expect(opened()[opened().length - 1]).toContain('/1.')
+  })
+
+  it('aStreamThatWasClosedComesBackOnItsSharpestVersion', async () => {
+    await movesDown()
+    session.detach(host)
+    await run(60_000)
+    session.attach(host)
+    await run(400)
+    expect(session.state.version.value?.copy.id).toBe(1)
+  })
+
+  it('aVersionTheViewerPickedStays', async () => {
+    const hd = session.state.versions.value.find((it) => it.copy.id === 2)!
+    session.chooseVersion(hd)
+    await run(400)
+    engine.state('ready')
+    await run(300_000)
+    await session.start(1)
+    await run(100)
+    expect(session.state.version.value?.copy.id).toBe(2)
+  })
+
   it('aStreamThatNeverSendsAnythingMovesOnToo', async () => {
     for (let i = 0; i < 3; i++) await run(15_000 + 2700)
     expect(session.state.version.value?.copy.id).toBe(2)

@@ -788,7 +788,7 @@ export class Html5Engine implements Engine {
 
   private report(e: PlayerError, retry: boolean): void {
     const item = this.item
-    const wait = retry && item && this.prepared ? this.retry.next(e) : null
+    const wait = retry && item && this.prepared ? this.retry.next(e, item.live) : null
     if (wait === null || !item) {
       this.f.fail(e)
       return

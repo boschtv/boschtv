@@ -125,7 +125,7 @@
     <string name="app_language_hint">Yalnızca menüler. Filmler ve altyazılar kendi dillerinde kalır.</string>
     <string name="app">Uygulama</string>
     <string name="version">Sürüm</string>
-    <string name="open_source">Açık kaynak (MIT) · github.com/boschtv/boschtv · kullanılan yazılımların lisansları orada listelenir.</string>
+    <string name="open_source">Açık kaynak (GPL-3.0) · github.com/boschtv/boschtv · kullanılan yazılımların lisansları orada listelenir.</string>
     <string name="tmdb_credit">TMDB API\'sini kullanır, ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. Yayın servisi verileri: JustWatch. Atlama süreleri: TheIntroDB ve IntroDB. Bölüm tarihleri: TMDB ve TVmaze (CC BY-SA).</string>
     <string name="update_to">%1$s sürümüne güncelle</string>
     <string name="check_updates">Güncellemeleri denetle</string>
@@ -173,6 +173,7 @@
     <string name="starts_at">Bu program henüz başlamadı: %1$s</string>
     <string name="replay_failed">Bu program için tekrar izleme çalışmıyor</string>
     <string name="channel_down">Bu kanal şu anda çalışmıyor</string>
+    <string name="channel_refused">Sağlayıcın bu kanalı şu anda açmıyor</string>
     <string name="from_start_banner">Baştan  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 saniye atla  ·  OK duraklat  ·  Geri = canlı</string>
     <string name="up_next">Sıradaki  %1$s  %2$s</string>
@@ -523,7 +524,8 @@
     <string name="points_short">%1$d puan</string>
     <string name="race_fastest">En hızlı tur</string>
     <string name="race_climber">En çok sıra kazanan</string>
-    <string name="channel_line">Kanal</string>
+    <string name="others_button">Diğer kanallar</string>
+    <string name="others_title">Bu maçı veren diğer kanallar</string>
     <string name="other_channels">Şu kanallarda da var</string>
     <string name="fight_night">Dövüş gecesi</string>
     <string name="row_calendar">Dizilerinizin yeni bölümleri</string>
@@ -737,7 +739,7 @@
     <string name="favorite_channel">Favori kanal</string>
     <string name="all_seasons">Tüm sezonlar</string>
     <plurals name="n_episodes"><item quantity="one">%d bölüm</item><item quantity="other">%d bölüm</item></plurals>
-    <string name="channel_unsure">Kanal belirsiz</string>
+    <string name="channel_unsure">Bu maçı verebilir</string>
     <string name="channel_unsure_long">TV rehberin yalnızca ligi gösteriyor, bu maçı değil. Bu kanallardan birinde olabilir ya da yalnızca rehberi olmayan bir kanalda.</string>
     <string name="switching_show">Tüm maçlar arasında geçiş</string>
     <string name="no_clip_unsure">Bu maçın hangi kanalda olduğu bilinmiyor, bu yüzden tekrar izlenemiyor</string>

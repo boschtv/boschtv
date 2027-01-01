@@ -80,6 +80,11 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
     if (await s.guard(orDefault(false, () => c.trends.lookUpOne(key)))) {
       tt = (await s.guard(c.catalog.title(key))) ?? tt
       setTitle(tt)
+      // Its page was read while it went by another film's name: read again ([Trends.lookUpOne]).
+      if (tt?.detailAt === 0) {
+        tt = (await s.guard(c.catalog.detail(key))) ?? tt
+        setTitle(tt)
+      }
     }
     setEpisodes(await s.guard(c.catalog.episodes(key)))
     setLoading(false)

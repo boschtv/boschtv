@@ -304,6 +304,9 @@ private fun answered(e: Throwable): Int? =
 /** The same for one failed load of a film or channel, which the player tries again by itself. */
 fun maybeRefused(e: IOException): Boolean = answered(e)?.let { it != 404 && it != 416 } ?: (e is HttpDataSource.HttpDataSourceException)
 
+/** The provider has the channel but does not give it on this line. Other statuses are of a line in use (458, 509) or a server in trouble. */
+fun refuses(e: Throwable): Boolean = answered(e).let { it == 401 || it == 403 || it == 407 }
+
 /** Tells of every load of the picture that the provider did not give (Playback.player tries it 12 times more). */
 class LoadFailures(private val refused: () -> Unit) : AnalyticsListener {
     override fun onLoadError(at: AnalyticsListener.EventTime, load: LoadEventInfo, data: MediaLoadData, error: IOException, canceled: Boolean) {

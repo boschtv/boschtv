@@ -4,7 +4,7 @@ import { sorted } from '../../kit/collections'
 import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
 import { EventVersion, GuideItem, MatchFinder } from './MatchFinder'
-import { SessionKind, SportEvent } from './Model'
+import { EventState, SessionKind, Sport, SportEvent, Team } from './Model'
 
 const cl = EspnParser.soccer(fixture('champions-league.json'))
 const byId = (list: SportEvent[], id: string) => list.find((it) => it.id === id)!
@@ -23,6 +23,7 @@ interface ItemOptions {
   key?: string
   category?: string | null
   day?: string
+  description?: string | null
 }
 
 function item(title: string, o: ItemOptions = {}): GuideItem {
@@ -31,7 +32,7 @@ function item(title: string, o: ItemOptions = {}): GuideItem {
   const start = at(`${day}T${o.from ?? '19:55'}:00Z`)
   let stop = at(`${day}T${o.to ?? '22:05'}:00Z`)
   if (stop <= start) stop += 24 * 3600_000
-  return new GuideItem(o.key ?? channel, channel, o.country !== undefined ? o.country : 'NL', start, stop, title, o.subtitle ?? null, null, o.category !== undefined ? o.category : 'Sport')
+  return new GuideItem(o.key ?? channel, channel, o.country !== undefined ? o.country : 'NL', start, stop, title, o.subtitle ?? null, o.description ?? null, o.category !== undefined ? o.category : 'Sport')
 }
 
 const yes = (e: SportEvent, i: GuideItem) => expect(MatchFinder.matches(e, i), `${i.title} | ${i.subtitle}`).toBe(true)
@@ -186,7 +187,51 @@ describe('MatchFinderTest', () => {
     no(race, item('UEFA Champions League', { subtitle: 'Arsenal - Real Madrid', from: '12:30', to: '15:00', day: '2026-12-06' }))
   })
 
-  it('in turns finds exactly what one go finds, guesses too', async () => {
+  // The Friday evening of 2027-01-01 as Sky Sports and Play Sports had it in the guide (times in UTC).
+  const league = { from: '19:30', to: '22:30', day: '2027-01-01', country: 'UK', category: null }
+  const leeds = new SportEvent(
+    'leeds', Sport.SOCCER, 'eng.1', 'Premier League', at('2027-01-01T20:00:00Z'), at('2027-01-01T22:00:00Z'), EventState.LIVE, "20'",
+    new Team('357', 'Leeds United', 'Leeds', 'LEE', [], null, null), new Team('368', 'Everton', 'Everton', 'EVE', [], null, null),
+  )
+  const host = 'Leeds United play host to Everton at Elland Road in the Premier League.'
+
+  it('aMatchOnlyTheDescriptionNames', () => {
+    yes(leeds, item('Friday Night Football', { ...league, description: host }))
+    yes(leeds, item('Live FNF', { ...league, description: 'Leeds United v Everton (Kick-off 8.00pm). Coverage from Elland Road.' }))
+    // Not a word of who plays.
+    no(leeds, item('Premier League', { ...league, description: 'Vanuit Elland Road in Leeds.' }))
+    no(leeds, item('Friday Night Football', { ...league, description: 'Everton travel to Elland Road.' }))
+  })
+
+  it('aDescriptionThatIsNotOfTheMatchItself', () => {
+    no(leeds, item('Friday Night Football', { ...league, description: 'Highlights of Leeds United v Everton.' }))
+    no(leeds, item('The Football Show', { ...league, description: host }))
+    no(leeds, item('Sky Sports News', { ...league, description: host }))
+    no(leeds, item('Women’s Football', { ...league, description: 'Leeds United Women v Everton Women.' }))
+    // Another match by its title, too short, over before it is well on its way, and a repeat at night.
+    no(leeds, item('Arsenal v Chelsea', { ...league, description: 'After Leeds United v Everton, more football.' }))
+    no(leeds, item('Friday Night Football', { ...league, from: '19:55', to: '20:25', description: host }))
+    no(leeds, item('Friday Night Football', { ...league, from: '18:00', to: '20:30', description: host }))
+    no(leeds, item('Friday Night Football', { ...league, from: '23:30', to: '01:30', description: host }))
+  })
+
+  it('aDescriptionWithTwoMatchesIsOfNeither', () => {
+    const both = item('Football', { ...league, day: '2026-12-09', from: '19:30', to: '22:30', description: 'Arsenal v Real Madrid and Borussia Dortmund v Internazionale.' })
+    expect(MatchFinder.find([arsenal, dortmund], [both]).size).toBe(0)
+    expect(MatchFinder.find([arsenal], [both]).size).toBe(1)
+  })
+
+  it('theOtherChannelsOfItsLeagueComeAfterTheOnesThatShowIt', async () => {
+    const guide = [
+      item('Premier League', { ...league, channel: 'Play Sports 1', country: 'BE', description: 'Vanuit Elland Road in Leeds.' }),
+      item('Friday Night Football', { ...league, channel: 'Sky Sports Main Event', description: host }),
+      item('Premier League samenvatting', { ...league, channel: 'Play Sports 2', country: 'BE' }),
+    ]
+    const found = (await MatchFinder.inTurns([leeds], guide, 'nl', [])).get('leeds')!
+    expect(found.map((it) => [it.channelName, it.guess])).toEqual([['Sky Sports Main Event', false], ['Play Sports 1', true]])
+  })
+
+  it('in turns finds what one go finds, guesses too', async () => {
     const shows = [
       item('UEFA Champions League', { subtitle: 'Arsenal - Real Madrid', channel: 'One', key: '1' }),
       item('Arsenal / Real Madrid', { subtitle: null, channel: 'Two', key: '2', country: 'UK' }),
@@ -195,7 +240,11 @@ describe('MatchFinderTest', () => {
     ]
     const named = MatchFinder.find(cl, shows, 'nl', [])
     const whole = new Map([...named, ...MatchFinder.round(cl, shows, named, 'nl', [])])
-    expect(await MatchFinder.inTurns(cl, shows, 'nl', [])).toEqual(whole)
+    const turns = await MatchFinder.inTurns(cl, shows, 'nl', [])
+    // Next to a match that was found, its league's channels are a guess.
+    named.forEach((v, id) => expect(turns.get(id)!.slice(0, v.length)).toEqual(v))
+    expect(turns.get(arsenal.id)!.slice(named.get(arsenal.id)!.length).map((it) => [it.channelName, it.guess])).toEqual([['Three', true]])
+    expect(new Map([...turns].map(([id, v]) => [id, v.slice(0, whole.get(id)!.length)]))).toEqual(whole)
     expect(whole.size).toBeGreaterThan(0)
   })
 

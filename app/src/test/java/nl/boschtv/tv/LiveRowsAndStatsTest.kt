@@ -115,10 +115,12 @@ class LiveRowsAndStatsTest {
             LiveSport.Version(channel(2), "nl-BE", 10 * min, 90 * min), LiveSport.Version(channel(3), "nl-BE", 60 * min, 200 * min),
             LiveSport.Version(channel(4), "nl-BE", 0, 100 * min, guess = true))) }
         fun on(family: String?, at: Long) = m.channelsNow(family, at * min).map { it.channel.family }
-        assertEquals(listOf("0/c1", "0/c2"), on("0/c1", 50))
-        assertEquals(listOf("0/c1", "0/c3"), on("0/c1", 95))
+        // The channel that may have it comes last.
+        assertEquals(listOf("0/c1", "0/c2", "0/c4"), on("0/c1", 50))
+        assertEquals(listOf("0/c1", "0/c3", "0/c4"), on("0/c1", 95))
         // The only one on air, and a channel that shows something else.
-        assertEquals(emptyList<String>(), on("0/c1", 5))
+        assertEquals(listOf("0/c1", "0/c4"), on("0/c1", 5))
+        assertEquals(emptyList<String>(), m.copy(versions = m.versions.filter { !it.guess }).channelsNow("0/c1", 5 * min))
         assertEquals(emptyList<String>(), on("0/c9", 50))
         assertEquals(emptyList<String>(), on(null, 50))
     }

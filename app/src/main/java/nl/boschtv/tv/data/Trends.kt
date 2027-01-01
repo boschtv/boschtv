@@ -362,6 +362,8 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
     }
 
     private val TMDB_FRESH_MS = 30L * 24 * 3600_000
+    /** One TMDB had nothing for, or whose answer was for another name than the provider's: both can be put right any day. */
+    private val TMDB_NOTHING_MS = 3600_000L
     /** Before each question to TVmaze, which allows 20 in ten seconds. */
     private val MAZE_PAUSE_MS = 1000L
 
@@ -371,10 +373,15 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val t = db.catalog().title(key) ?: return@withContext false
         // Asked before, in this language, and (for a film) with its running time: nothing new to get.
         // Asked again after a month: TMDB's best voted picture (and description, poster) can change.
-        val fresh = maxOf(prefs.tmdbRulesAt(), System.currentTimeMillis() - TMDB_FRESH_MS)
+        val nothing = t.tmdbAt > 0 && tmdbKey.find(key) != null && t.tBackdrop == null && t.lPlot == null && (t.tRuntime ?: 0) == 0 && t.tCard.isNullOrEmpty()
+        val fresh = maxOf(prefs.tmdbRulesAt(), System.currentTimeMillis() - if (nothing) TMDB_NOTHING_MS else TMDB_FRESH_MS)
         if (t.tmdbAt >= fresh && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null) && t.tCard != null) return@withContext false
         val found = fetch(key) ?: return@withContext false
-        store(listOf(found)) > 0
+        val answered = found.backdrop != null || found.plot != null || found.runtime > 0
+        // It went by another film's name until now: what the provider's page said then is about that one. Also
+        // without a catalog update, which takes a provider that answers.
+        if (nothing && answered) db.catalog().forgetDetail(listOf(key))
+        store(listOf(found)) > 0 && (answered || !nothing)
     }
 
     /**

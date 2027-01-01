@@ -28,6 +28,20 @@
   max-width: 640px;
 }
 
+/* A channel the provider refuses: why the list is there, and to ask for it once more. */
+.refused {
+  margin: 0 12px 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.again {
+  margin-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 8px;
+}
+
 /* The guide as a page: its bar at the top, the guide filling the rest (it scrolls itself, both ways). */
 .page {
   position: absolute;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AvplayEngine, avError, httpStatusIn, readAvTracks } from './AvplayEngine'
-import { TIME_UNSET } from './Engine'
+import { LIVE_LOAD_RETRIES, TIME_UNSET } from './Engine'
 import { FakeAvplay } from './FakeAvplay'
 
 const FILM = { uri: 'http://host/movie/u/p/1.mkv', live: false }
@@ -187,7 +187,7 @@ describe('AvplayEngine', () => {
   it('retries a prepare that gets no answer; a refused format is reported at once', () => {
     engine.setMediaItem(LIVE)
     engine.prepare()
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < LIVE_LOAD_RETRIES; i++) {
       vi.advanceTimersByTime(20_000)
       expect(engine.playbackState.value).toBe('buffering')
       vi.advanceTimersByTime(900)

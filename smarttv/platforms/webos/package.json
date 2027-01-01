@@ -2,7 +2,7 @@
   "name": "boschtv-webos-shell",
   "private": true,
   "description": "LG webOS TV shell for the shared BoschTV smart TV app: packaging, Simulator and TV tooling.",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "scripts": {
     "setup": "bash scripts/setup.sh",
     "package": "bash scripts/package.sh",

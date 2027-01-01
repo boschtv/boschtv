@@ -4,7 +4,8 @@ import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { useFlow } from '../kit/hooks'
 import { LiveSport } from '../data/sport/LiveSport'
-import type { LiveActivity } from '../player/LiveActivity'
+import { Sport } from '../data/sport/Model'
+import { otherChannelDetail, type LiveActivity } from '../player/LiveActivity'
 import { PictureSize } from '../player/LiveSession'
 import { Playback } from '../player/Playback'
 import type { TrackOption } from '../player/PlayerActivity'
@@ -24,7 +25,7 @@ import css from './LivePanels.module.css'
  */
 
 /** A subject of live TV's choices. 'menu': the list of subjects (only small, where there is no row of buttons). */
-export type LivePanelName = 'menu' | 'guide' | 'channels' | 'tracks' | 'picture' | 'versions' | 'sport' | 'cameras' | 'moments'
+export type LivePanelName = 'menu' | 'guide' | 'channels' | 'tracks' | 'picture' | 'versions' | 'sport' | 'cameras' | 'others' | 'moments'
 
 /** The guide's programme as the Live TV page's airings are: what its page and the TV's tap rules take. */
 export function airingOf(ch: LiveChannel, p: ProgrammeEntity): Airing {
@@ -66,6 +67,7 @@ export function LiveMenu(p: { activity: LiveActivity; show: (panel: LivePanelNam
     <SheetView title={t('settings')} onClose={p.onClose} testId="phone-options-sheet">
       {sport.label !== null ? <SheetLine icon="Leaderboard" label={sport.label} on={null} onTap={() => p.show('sport')} testId="menu-sport" /> : null}
       {sport.cameras !== null ? <SheetLine icon="Videocam" label={t('cameras')} on={null} onTap={() => p.show('cameras')} testId="menu-cameras" /> : null}
+      {sport.others.length > 0 ? <SheetLine icon="SwapHoriz" label={t('others_button')} on={null} onTap={() => p.show('others')} testId="menu-others" /> : null}
       {sport.moments.length > 0 ? <SheetLine icon="History" label={t('moments')} on={null} onTap={() => p.show('moments')} testId="menu-moments" /> : null}
       <SheetLine icon="Calendar" label={t('tv_guide')} on={null} onTap={() => p.show('guide')} testId="menu-guide" />
       <SheetLine icon="List" label={t('all_channels')} on={null} onTap={() => p.show('channels')} testId="menu-channels" />
@@ -267,8 +269,11 @@ export function useSport(a: LiveActivity) {
   const tournament = useFlow(a.ui.tournament)
   const cameras = useFlow(a.ui.cameras)
   const moments = useFlow(a.ui.moments)
+  const event = useFlow(a.ui.event)
+  useFlow(a.session.state.current)
+  const others = a.others()
   const label = match !== null ? t('match_stats') : race !== null ? t('race_standings') : tournament !== null ? t('tournament_panel') : null
-  return { match, race, tournament, cameras, moments, label }
+  return { match, race, tournament, cameras, moments, event, others, label }
 }
 
 /** The match, the race or the tournament on this channel. */
@@ -320,6 +325,45 @@ export function LiveCamerasPanel(p: { activity: LiveActivity; big: boolean; onCl
             p.onClose()
           }}
         />
+      </div>
+    </PanelFrame>
+  )
+}
+
+/** Where else the match can be seen: another country, another commentary. Also what a refused channel opens with. */
+export function LiveOthersPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element {
+  const a = p.activity
+  const { event, others } = useSport(a)
+  const current = useFlow(a.session.state.current)
+  const refused = useFlow(a.session.state.refused)
+  const maybe = others.filter((it) => it.guess)
+  const line = (v: LiveSport.Version) => (
+    <Line
+      key={v.channel.family}
+      big={p.big}
+      label={v.name}
+      detail={otherChannelDetail(v)}
+      on={false}
+      testId="option-other"
+      onTap={() => {
+        p.onClose()
+        a.session.tune(v.channel, true)
+      }}
+    />
+  )
+  const title = others.length === 0 ? (current?.name ?? '') : t(event?.event.sport === Sport.F1 ? 'other_channels' : 'others_title')
+  return (
+    <PanelFrame big={p.big} title={title} onClose={p.onClose} testId="phone-others">
+      <div className={p.big ? css.list : undefined}>
+        {refused ? <p className={css.refused}>{t('channel_refused')}</p> : null}
+        {others.filter((it) => !it.guess).map(line)}
+        {maybe.length > 0 ? <Section big={p.big} title={t('channel_unsure')} /> : null}
+        {maybe.map(line)}
+        {refused ? (
+          <div className={others.length > 0 ? css.again : undefined}>
+            <SheetLine icon="Replay" label={t('download_again')} on={false} testId="option-again" onTap={() => a.again()} />
+          </div>
+        ) : null}
       </div>
     </PanelFrame>
   )

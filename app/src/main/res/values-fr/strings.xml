@@ -125,7 +125,7 @@
     <string name="app_language_hint">Seulement les menus. Films et sous-titres gardent vos langues.</string>
     <string name="app">Application</string>
     <string name="version">Version</string>
-    <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · les licences des logiciels utilisés y figurent.</string>
+    <string name="open_source">Open source (GPL-3.0) · github.com/boschtv/boschtv · les licences des logiciels utilisés y figurent.</string>
     <string name="tmdb_credit">Utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB. Données sur les services de streaming : JustWatch. Repères d\'intro et de récap : TheIntroDB et IntroDB. Dates des épisodes : TMDB et TVmaze (CC BY-SA).</string>
     <string name="update_to">Mettre à jour vers %1$s</string>
     <string name="check_updates">Rechercher des mises à jour</string>
@@ -173,6 +173,7 @@
     <string name="starts_at">Ne commence qu\'à %1$s</string>
     <string name="replay_failed">Le replay ne fonctionne pas pour ce programme</string>
     <string name="channel_down">Cette chaîne ne fonctionne pas pour le moment</string>
+    <string name="channel_refused">Ton fournisseur ne donne pas accès à cette chaîne pour le moment</string>
     <string name="from_start_banner">Depuis le début  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ sauter 30 secondes  ·  OK pause  ·  Retour = direct</string>
     <string name="up_next">Ensuite  %1$s  %2$s</string>
@@ -523,7 +524,8 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Meilleur tour</string>
     <string name="race_climber">Plus de places gagnées</string>
-    <string name="channel_line">Chaîne</string>
+    <string name="others_button">Autres chaînes</string>
+    <string name="others_title">Autres chaînes avec ce match</string>
     <string name="other_channels">Aussi sur ces chaînes</string>
     <string name="fight_night">Soirée de combats</string>
     <string name="row_calendar">Nouveaux épisodes de vos séries</string>
@@ -737,7 +739,7 @@
     <string name="favorite_channel">Chaîne favorite</string>
     <string name="all_seasons">Toutes les saisons</string>
     <plurals name="n_episodes"><item quantity="one">%d épisode</item><item quantity="other">%d épisodes</item></plurals>
-    <string name="channel_unsure">Chaîne incertaine</string>
+    <string name="channel_unsure">Diffuse peut-être ce match</string>
     <string name="channel_unsure_long">Ton guide indique seulement le championnat, pas ce match. Il peut être sur l\'une de ces chaînes, ou seulement sur une chaîne sans guide.</string>
     <string name="switching_show">Multiplex de tous les matchs</string>
     <string name="no_clip_unsure">On ne sait pas quelle chaîne diffuse ce match, il ne peut donc pas être revu</string>

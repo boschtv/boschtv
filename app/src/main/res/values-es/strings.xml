@@ -125,7 +125,7 @@
     <string name="app_language_hint">Solo los menús. Películas y subtítulos conservan tus idiomas.</string>
     <string name="app">App</string>
     <string name="version">Versión</string>
-    <string name="open_source">Código abierto (MIT) · github.com/boschtv/boschtv · allí están las licencias del software utilizado.</string>
+    <string name="open_source">Código abierto (GPL-3.0) · github.com/boschtv/boschtv · allí están las licencias del software utilizado.</string>
     <string name="tmdb_credit">Usa la API de TMDB, pero no está avalada ni certificada por TMDB. Datos de servicios de streaming: JustWatch. Tiempos de salto: TheIntroDB e IntroDB. Fechas de episodios: TMDB y TVmaze (CC BY-SA).</string>
     <string name="update_to">Actualizar a %1$s</string>
     <string name="check_updates">Buscar actualizaciones</string>
@@ -173,6 +173,7 @@
     <string name="starts_at">Esto empieza a las %1$s</string>
     <string name="replay_failed">Este programa no se puede volver a ver</string>
     <string name="channel_down">Este canal no funciona ahora mismo</string>
+    <string name="channel_refused">Tu proveedor no da acceso a este canal ahora mismo</string>
     <string name="from_start_banner">Desde el principio  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ saltar 30 segundos  ·  OK pausa  ·  Atrás = directo</string>
     <string name="up_next">Después  %1$s  %2$s</string>
@@ -523,7 +524,8 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Vuelta rápida</string>
     <string name="race_climber">Más puestos ganados</string>
-    <string name="channel_line">Canal</string>
+    <string name="others_button">Otros canales</string>
+    <string name="others_title">Otros canales con este partido</string>
     <string name="other_channels">También en estos canales</string>
     <string name="fight_night">Noche de combates</string>
     <string name="row_calendar">Episodios nuevos de tus series</string>
@@ -737,7 +739,7 @@
     <string name="favorite_channel">Canal favorito</string>
     <string name="all_seasons">Todas las temporadas</string>
     <plurals name="n_episodes"><item quantity="one">%d episodio</item><item quantity="other">%d episodios</item></plurals>
-    <string name="channel_unsure">Canal no seguro</string>
+    <string name="channel_unsure">Quizá con este partido</string>
     <string name="channel_unsure_long">Tu guía solo indica la liga, no este partido. Puede estar en uno de estos canales o solo en un canal sin guía.</string>
     <string name="switching_show">Salta entre todos los partidos</string>
     <string name="no_clip_unsure">No se sabe qué canal emite este partido, así que no se puede repetir</string>
