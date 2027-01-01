@@ -14,9 +14,10 @@ internal interface Listed {
  * Finds films listed under another film's TMDB number: "Avengers: Endgame Encore" with that of "Avengers:
  * Doomsday". As one film with two files, one device would play the one and another device the other.
  *
- * A different name alone is no reason: "Binnenstebuiten 2" and "Inside Out 2" are one film. The list itself has
- * to have the film under another number: the one this is an edition of ("Avengers: Endgame"), or one of the very
- * same name and year while this number's other names are from other years.
+ * A different name alone is no reason: "Binnenstebuiten 2" and "Inside Out 2" are one film. An edition of a film
+ * none of the number's other names is ("Avengers: Endgame Encore") is in the wrong place. Otherwise the list itself
+ * has to have the film under another number: the one this is an edition of, or one of the very same name and year
+ * while this number's other names are from other years.
  *
  * Every film is offered to [suspect] first and then to [see]; [found] gives the ones that are in the wrong place.
  */
@@ -33,7 +34,8 @@ internal class WrongNumbers<T : Listed> {
         val plain = plain(words)
         val year = film.year
         if (plain.size < words.size && others.none { Titles.words(it.name) == plain }) {
-            want(plain, Suspect(film, others, anyYear = true))
+            val named = others.filter { o -> Titles.words(o.name).let { plain(it).size == it.size } }
+            want(plain, Suspect(film, others, anyYear = true).also { it.sure = named.isNotEmpty() && named.none { o -> Titles.sameTitle(plain.joinToString(" "), listOf(o.name)) } })
         } else if (year != null && others.any { !same(it, film) } && others.all { o -> same(o, film) || o.year?.let { abs(it - year) > 1 } == true }) {
             want(words, Suspect(film, others, anyYear = false))
         }
@@ -61,12 +63,15 @@ internal class WrongNumbers<T : Listed> {
 
     /** "avengers endgame encore" without what only says which edition it is; as it was when nothing else is left. */
     private fun plain(words: List<String>): List<String> {
-        val end = words.dropLastWhile { it in EDITIONS || it == "edition" || it == "version" }
+        val end = words.dropLastWhile { it in EDITIONS || it in BESIDE || year.matches(it) }
         return if (end.isNotEmpty() && words.drop(end.size).any { it in EDITIONS }) end else words
     }
 
     private companion object {
         val EDITIONS = setOf("encore", "extended", "remastered", "imax", "uncut", "unrated")
+        /** What can stand beside those: "Extended Cut", "Encore Re-Release 2026". */
+        val BESIDE = setOf("edition", "version", "cut", "re", "release")
+        val year = Regex("(19|20)\\d\\d")
         val editionWord = Regex(EDITIONS.joinToString("|"), RegexOption.IGNORE_CASE)
     }
 }

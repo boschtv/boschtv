@@ -15,15 +15,18 @@ interface Suspect<T> {
 }
 
 const EDITIONS = ['encore', 'extended', 'remastered', 'imax', 'uncut', 'unrated']
+/** What can stand beside those: "Extended Cut", "Encore Re-Release 2026". */
+const BESIDE = ['edition', 'version', 'cut', 're', 'release']
 const editionWord = new RegExp(EDITIONS.join('|'), 'i')
 
 /**
  * Finds films listed under another film's TMDB number: "Avengers: Endgame Encore" with that of "Avengers:
  * Doomsday". As one film with two files, one device would play the one and another device the other.
  *
- * A different name alone is no reason: "Binnenstebuiten 2" and "Inside Out 2" are one film. The list itself has
- * to have the film under another number: the one this is an edition of ("Avengers: Endgame"), or one of the very
- * same name and year while this number's other names are from other years.
+ * A different name alone is no reason: "Binnenstebuiten 2" and "Inside Out 2" are one film. An edition of a film
+ * none of the number's other names is ("Avengers: Endgame Encore") is in the wrong place. Otherwise the list itself
+ * has to have the film under another number: the one this is an edition of, or one of the very same name and year
+ * while this number's other names are from other years.
  *
  * Every film is offered to [suspect] first and then to [see]; [found] gives the ones that are in the wrong place.
  */
@@ -41,7 +44,11 @@ export class WrongNumbers<T extends Listed> {
     const without = plain(words)
     const year = film.year
     if (without.length < words.length && !others.some((o) => equal(Titles.words(o.name), without))) {
-      this.want(without, { film, others, anyYear: true, sure: false })
+      const named = others.filter((o) => {
+        const w = Titles.words(o.name)
+        return plain(w).length === w.length
+      })
+      this.want(without, { film, others, anyYear: true, sure: named.length > 0 && !named.some((o) => Titles.sameTitle(without.join(' '), [o.name])) })
     } else if (
       year !== null && others.some((o) => !same(o, film)) &&
       others.every((o) => same(o, film) || (o.year !== null && Math.abs(o.year - year) > 1))
@@ -101,7 +108,7 @@ function plain(words: string[]): string[] {
   while (end > 0) {
     const w = words[end - 1] as string
     if (EDITIONS.indexOf(w) >= 0) edition = true
-    else if (w !== 'edition' && w !== 'version') break
+    else if (BESIDE.indexOf(w) < 0 && !/^(19|20)\d\d$/.test(w)) break
     end--
   }
   return end > 0 && edition ? words.slice(0, end) : words

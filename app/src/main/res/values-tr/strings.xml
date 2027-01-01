@@ -801,6 +801,7 @@
     <string name="devices_who_later">Siz seçene kadar hiçbir şey paylaşılmaz. Bunu daha sonra Ayarlar\'da, Cihazlarınız bölümünde de yapabilirsiniz.</string>
     <string name="sort_match">En iyi eşleşme</string>
     <string name="search_field">Başlık, kanal veya program</string>
+    <string name="search_press_ok">Yazmak için OK tuşuna bas</string>
     <string name="and_list">%1$s ve %2$s</string>
     <string name="text_in">%2$s içinde “%1$s”</string>
     <string name="any">Hepsi</string>

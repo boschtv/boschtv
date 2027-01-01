@@ -36,6 +36,7 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     Hd(R.drawable.sym_hd, R.drawable.sym_hd_fill),
     History(R.drawable.sym_history, R.drawable.sym_history_fill),
     Info(R.drawable.sym_info, R.drawable.sym_info_fill),
+    Keyboard(R.drawable.sym_keyboard, R.drawable.sym_keyboard_fill),
     Kind(R.drawable.sym_category, R.drawable.sym_category_fill),
     Leaderboard(R.drawable.sym_leaderboard, R.drawable.sym_leaderboard_fill),
     List(R.drawable.sym_format_list_bulleted, R.drawable.sym_format_list_bulleted_fill),

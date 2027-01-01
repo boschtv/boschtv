@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 7L
+const val CATALOG_FORMAT = 8L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -62,7 +62,7 @@ sealed interface SyncState {
 
 /** A film/series while it is being merged across provider categories. */
 private class Candidate(
-    override var key: String, val kind: Int, var sourceId: Long, override var name: String, override val year: Int?,
+    override var key: String, val kind: Int, var sourceId: Long, override var name: String, override var year: Int?,
     var poster: String?, var container: String?, var addedTs: Long, var rating: Double, var lang: Int,
     var genres: Long, var services: Long, var flags: Int, var topRank: Int,
     var dubbed: Boolean, var quality: String?, var plot: String?, var backdrop: String?,
@@ -497,11 +497,15 @@ class SyncManager(
             val rest = names[key].orEmpty().filter { it !in strays }
             if (rest.isEmpty()) out.remove(key) else out[key] = rest.reduce(::join).also { it.parted = true }
             for (s in strays) {
+                // "Avengers Endgame Encore 2026" is the same film as "Avengers: Endgame Encore (2026)".
+                if (s.year == null) endYear.find(s.name)?.let { m -> s.name = m.groupValues[1]; s.year = m.groupValues[2].toInt() }
                 s.key = "m:n:${Titles.fold(s.name)}:${s.year ?: 0}"
                 out[s.key] = out[s.key]?.let { join(it, s) } ?: s
             }
         }
     }
+
+    private val endYear = Regex("^(.+?)\\s+((?:19|20)\\d{2})$")
 
     /** [merge] for two that may both have copies already. */
     private fun join(a: Candidate, b: Candidate): Candidate {

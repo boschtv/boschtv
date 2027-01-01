@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,10 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +77,8 @@ private val LEFT_W = 248.dp
 /** Five posters beside them. */
 private val FOUND_W = 104.dp
 private val GAP = 16.dp
+/** Genres beside each other. */
+private const val GENRES_WIDE = 3
 /** How many live channels and programmes stand above the films before "Show all". */
 private const val LIVE_FIRST = 4
 
@@ -126,8 +131,15 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: Service? = null, kids
     LaunchedEffect(found) { if (toFirst && found != null) { toFirst = false; goTo(if (found!!.total > 0) firstFound else field) } }
 
     val popular by produceState(emptyList<Card>(), service, kids) { value = runCatching { c.recommender.popular(service?.bit ?: 0L, kids) }.getOrDefault(emptyList()) }
-    val genres by produceState(emptyList<Genre>(), service, kids) {
-        value = runCatching { c.catalog.genreCounts(Wanted(services = service?.bit ?: 0L, kids = kids)).keys.sortedBy { it.title() } }.getOrDefault(emptyList())
+    val genres by produceState(emptyList<GenreTile>(), service, kids) {
+        val here = service?.bit ?: 0L
+        val some = runCatching { c.catalog.genreCounts(Wanted(services = here, kids = kids)).keys }.getOrDefault(emptySet())
+        val all = some.map { GenreTile(it.title(), it.bit, null) } + Mix.entries.filter { it.a in some && it.b in some }.map { GenreTile(it.title(), it.bits, null) }
+        val names = java.text.Collator.getInstance()
+        value = all.sortedWith { a, b -> names.compare(a.name, b.name) }
+        // The names stand at once, the pictures come in after them.
+        val art = runCatching { c.recommender.genreArt(value.map { it.bits }, here, kids) }.getOrDefault(emptyMap())
+        value = value.map { GenreTile(it.name, it.bits, art[it.bits]) }
     }
 
     // The page takes on the colour of the poster the remote is on, as the home screen does with its picture.
@@ -215,19 +227,20 @@ private enum class Line(val label: Int, val icon: Sym) {
     }
 }
 
-/** What is typed. White with the remote on it; OK opens the keyboard under it. */
+/** What is typed. White with the remote on it, and it says what OK does: open the keyboard under it. */
 @Composable
 private fun SearchField(text: String, typing: Boolean, service: Service?, modifier: Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val hint = if (service != null) stringResource(R.string.search_in, service.label) else stringResource(R.string.search_field)
+    val hint = if (focused && !typing) stringResource(R.string.search_press_ok) else if (service != null) stringResource(R.string.search_in, service.label) else stringResource(R.string.search_field)
     Tile(onClick, modifier.fillMaxWidth().height(44.dp).then(if (typing && !focused) Modifier.border(1.5.dp, Ink.AccentSoft, Shape) else Modifier).onFocusChanged { focused = it.isFocused },
         scale = 1f, ring = false, color = Ink.Surface, focusedColor = Ink.Text, focusedContent = Ink.Bg) {
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Sym.Search.vector(), null, Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
             Text(text.ifEmpty { hint }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = if (text.isEmpty()) TextOverflow.Ellipsis else TextOverflow.StartEllipsis,
-                color = when { focused -> Ink.Bg; text.isEmpty() -> Ink.Muted; else -> Ink.Text }, modifier = Modifier.weight(1f, fill = false))
+                color = when { focused -> Ink.Bg; text.isEmpty() -> Ink.Muted; else -> Ink.Text }, modifier = Modifier.weight(1f, fill = !typing))
             if (typing) Box(Modifier.padding(start = 2.dp).size(1.5.dp, 20.dp).background(if (focused) Ink.Bg else Ink.AccentSoft))
+            else Icon(Sym.Keyboard.vector(), null, Modifier.padding(start = 10.dp).size(20.dp), tint = if (focused) Ink.Bg else Ink.Muted)
         }
     }
 }
@@ -240,8 +253,11 @@ private fun Heading(text: String, count: String? = null, modifier: Modifier = Mo
     if (count != null) Text(count, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(start = 12.dp, bottom = 3.dp))
 }
 
+/** One genre, or two that go together ([Mix]): its name, which titles are meant, and a picture of one of them. */
+private class GenreTile(val name: String, val bits: Long, val art: String?)
+
 /** Nothing asked yet: what is popular, and every genre. */
-private fun LazyGridScope.start(popular: List<Card>, genres: List<Genre>, nav: Nav, onArt: (String?) -> Unit, onGenres: (Long) -> Unit) {
+private fun LazyGridScope.start(popular: List<Card>, genres: List<GenreTile>, nav: Nav, onArt: (String?) -> Unit, onGenres: (Long) -> Unit) {
     if (popular.isNotEmpty()) {
         item("popular", span = whole) { Heading(stringResource(R.string.popular_now)) }
         item("popular-row", span = whole) {
@@ -250,25 +266,33 @@ private fun LazyGridScope.start(popular: List<Card>, genres: List<Genre>, nav: N
             }
         }
     }
-    fun tiles(key: String, label: Int, all: List<Pair<String, Long>>) {
-        if (all.isEmpty()) return
-        item(key, span = whole) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium, color = Ink.Soft, modifier = Modifier.padding(top = 8.dp)) }
-        item("$key-tiles", span = whole) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (line in all.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((name, bits) in line) Tile({ onGenres(bits) }, Modifier.weight(1f).height(40.dp), scale = 1f, ring = false, focusedColor = Ink.Text, focusedContent = Ink.Bg) {
-                        Box(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+    if (genres.isEmpty()) return
+    item("genres", span = whole) { Heading(stringResource(R.string.filter_genres), modifier = Modifier.padding(top = 8.dp)) }
+    val lines = genres.chunked(GENRES_WIDE)
+    items(lines.size, key = { "genres-${lines[it].first().bits}" }, span = { GridItemSpan(maxLineSpan) }) { i ->
+        Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
+            for (g in lines[i]) GenreCard(g, Modifier.weight(1f), { onArt(g.art) }) { onGenres(g.bits) }
+            repeat(GENRES_WIDE - lines[i].size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    tiles("genres", R.string.filter_genres, genres.map { it.title() to it.bit })
-    if (genres.isNotEmpty()) tiles("mixes", R.string.filter_mixes, Mix.entries.filter { it.a in genres && it.b in genres }.map { it.title() to it.bits })
 }
+
+/** A genre on its picture, which runs out of the tile's own colour from the name to the right. */
+@Composable
+private fun GenreCard(g: GenreTile, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+    Tile(onClick, modifier.height(64.dp).focusRing(true), onFocus = onFocus, scale = 1f, ring = false, focusedColor = Ink.Surface) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+            if (g.art != null) AsyncImage(sized(g.art, "w300"), null, contentScale = ContentScale.Crop, modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.72f).drawWithContent {
+                drawContent()
+                drawRect(genreShade)
+            })
+            TileEdge()
+            Text(g.name, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 14.dp).fillMaxWidth(0.72f))
+        }
+    }
+}
+
+private val genreShade = Brush.horizontalGradient(0f to Ink.Surface, 0.45f to Ink.Surface.copy(alpha = 0.6f), 1f to Ink.Surface.copy(alpha = 0.2f))
 
 /** The titles, five in a row; more of them come in before the last ones are reached. */
 private fun LazyGridScope.titles(f: Found, nav: Nav, first: FocusRequester, onArt: (String?) -> Unit, onMore: (Found) -> Unit) {

@@ -118,6 +118,16 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         return catalog.cards(TitleQuery(services = services, genresAll = if (kids) Genre.KIDS.bit else 0L, sort = Sort.TOP, dutchFirst = false, limit = limit))
     }
 
+    /** A picture for each of these genres and mixes, from what is popular and else from the best of that genre. */
+    suspend fun genreArt(bits: List<Long>, services: Long, kids: Boolean): Map<Long, String> {
+        val art = genreArt(bits, popular(services, kids, limit = 400))
+        val used = art.values.toHashSet()
+        return art + bits.filter { it !in art }.mapNotNull { b ->
+            val best = catalog.find(Wanted(genres = b, services = services, kids = kids, sort = Sort.RATING), 40)
+            best.firstOrNull { !it.backdrop.isNullOrBlank() && used.add(it.backdrop) }?.let { b to it.backdrop!! }
+        }
+    }
+
     /**
      * The film series this profile is in the middle of: a film of it was watched in the last month and another
      * part is still to see. Without that month one film seen long ago kept its row for ever. One row per series, all its films this line has in order of release, most recently watched
@@ -516,4 +526,12 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             }
             .sortedByDescending { it.second }.map { it.first }.take(60).toList()
     }
+}
+
+/** A picture for each of these genres and mixes, each of another title. The mixes choose first: fewer titles are both. */
+internal fun genreArt(bits: List<Long>, cards: List<Card>): Map<Long, String> {
+    val used = HashSet<String>()
+    return bits.sortedByDescending { it.countOneBits() }.mapNotNull { b ->
+        cards.firstOrNull { it.genres and b == b && !it.backdrop.isNullOrBlank() && it.backdrop !in used }?.let { used += it.backdrop!!; b to it.backdrop }
+    }.toMap()
 }

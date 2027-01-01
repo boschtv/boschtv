@@ -23,6 +23,16 @@ describe('WrongNumbers', () => {
     expect(strays(endgame, encore)).toEqual(['Avengers: Endgame Encore 2026'])
   })
 
+  it('also without that other film in the list', () => {
+    expect(strays(doomsday, encore)).toEqual(['Avengers: Endgame Encore 2026'])
+    expect(strays(encore, doomsday)).toEqual(['Avengers: Endgame Encore 2026'])
+    for (const name of ['Avengers Endgame Encore 2026', 'Avengers: Endgame - Encore Re-Release', 'Avengers: Endgame Extended Cut']) {
+      expect(strays(doomsday, film(1003596, name, null))).toEqual([`${name} null`])
+    }
+    const edition = film(1003596, 'Avengers: Endgame Encore Edition', 2026)
+    expect(strays(encore, doomsday, edition)).toEqual(['Avengers: Endgame Encore 2026', 'Avengers: Endgame Encore Edition 2026'])
+  })
+
   it('the same name and year under another number', () => {
     const there = film(1003596, 'Avengers: Endgame', 2019)
     expect(strays(endgame, doomsday, there)).toEqual(['Avengers: Endgame 2019'])
@@ -42,8 +52,11 @@ describe('WrongNumbers', () => {
   it('an edition of the film itself stays', () => {
     expect(strays(endgame, film(299534, 'Avengers: Endgame Extended Edition', 2019))).toEqual([])
     expect(strays(film(1, 'Encore', 1951), film(2, 'Uncut Gems', 2019), film(3, 'Gems', 2000))).toEqual([])
-    // Nothing in the list says it is another film.
-    expect(strays(doomsday, encore)).toEqual([])
+    // Nothing else goes by this number, or only other editions of it: nothing says it is another film.
+    expect(strays(encore)).toEqual([])
+    expect(strays(encore, film(1003596, 'Avengers: Endgame Extended Cut', 2019))).toEqual([])
+    // Beside a translation there is one name that is the film's own.
+    expect(strays(film(1, 'Dune 2 IMAX', 2024), film(1, 'Dune Part 2', 2024), film(1, 'Çöl Gezegeni 2', 2024))).toEqual([])
   })
 
   it('names that are all another film’s are left alone', () => {

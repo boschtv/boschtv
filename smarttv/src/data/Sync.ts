@@ -29,7 +29,7 @@ import { COPY, MAIN, SAME } from './Catalog'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 7
+export const CATALOG_FORMAT = 8
 
 export class SyncIdle {
   readonly kind = 'idle'
@@ -99,7 +99,7 @@ class Candidate {
     readonly kind: number,
     public sourceId: number,
     public name: string,
-    readonly year: number | null,
+    public year: number | null,
     public poster: string | null,
     public container: string | null,
     public addedTs: number,
@@ -682,6 +682,12 @@ export class SyncManager {
       out.set(key, film)
     }
     for (const s of strays) {
+      // "Avengers Endgame Encore 2026" is the same film as "Avengers: Endgame Encore (2026)".
+      const end = s.year === null ? /^(.+?)\s+((?:19|20)\d{2})$/.exec(s.name) : null
+      if (end) {
+        s.name = end[1] as string
+        s.year = Number(end[2])
+      }
       s.key = `m:n:${Titles.fold(s.name)}:${s.year ?? 0}`
       const there = out.get(s.key)
       out.set(s.key, there ? this.join(there, s) : s)

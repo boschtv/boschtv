@@ -801,6 +801,7 @@
     <string name="devices_who_later">Rien n\'est partagé avant votre choix. Vous pouvez aussi le faire plus tard dans Paramètres, sous Vos appareils.</string>
     <string name="sort_match">Meilleur résultat</string>
     <string name="search_field">Titre, chaîne ou émission</string>
+    <string name="search_press_ok">Appuyez sur OK pour écrire</string>
     <string name="and_list">%1$s et %2$s</string>
     <string name="text_in">« %1$s » dans %2$s</string>
     <string name="any">Tous</string>
