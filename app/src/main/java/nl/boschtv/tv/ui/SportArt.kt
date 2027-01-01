@@ -228,11 +228,12 @@ fun KindArt(kind: SportKind) {
     }
 }
 
-/** One of the cards on the tile of all sports ([FanTile]): the sport's colours and its sign. */
+/** One of the cards on the tile of all sports ([FanTile]): the sport's colours, the lines of its field and its sign. */
 @Composable
 internal fun SportCard(kind: SportKind) {
     Box(Modifier.fillMaxSize().background(look(kind)), contentAlignment = Alignment.Center) {
-        Icon(signOf(kind).vector(true), null, Modifier.size(50.dp), tint = Color.White)
+        FieldLines(kind)
+        Icon(signOf(kind).vector(true), null, Modifier.size(34.dp), tint = Color.White)
     }
 }
 

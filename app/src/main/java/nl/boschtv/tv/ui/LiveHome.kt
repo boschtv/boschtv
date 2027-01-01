@@ -1129,7 +1129,7 @@ private val SLIM_H = 56.dp
 @Composable
 private fun Shortcut(item: ShortcutTile, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
     if (item.sports) return FanTile(Texts.get(R.string.all_sports), if (item.count > 0) Texts.get(R.string.count_today, item.count) else null, item.kinds.size,
-        sportsLook(item.kinds), onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onFocus) { SportCard(item.kinds[it]) }
+        sportsLook(item.kinds), onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onFocus, open = true) { SportCard(item.kinds[it]) }
     val (icon, name, line) = when {
         item.search -> Triple(Sym.Search, R.string.search_live_title, R.string.search_shortcut_line)
         item.clubs -> Triple(Sym.StarOutline, R.string.clubs, R.string.clubs_shortcut_line)

@@ -1812,7 +1812,7 @@ export function shortcutOf(item: ShortcutTile): { sym: Sym; name: string; line: 
 
 /** What is on the tile of all sports, on the TV and on the phone. */
 export function SportsFan({ item }: { item: ShortcutTile }): JSX.Element {
-  return <Fan name={t('all_sports')} line={item.count > 0 ? t('count_today', item.count) : null} look={sportsLook(item.kinds)} cards={item.kinds.map((k) => <SportCard key={k.name} kind={k} />)} />
+  return <Fan open name={t('all_sports')} line={item.count > 0 ? t('count_today', item.count) : null} look={sportsLook(item.kinds)} cards={item.kinds.map((k) => <SportCard key={k.name} kind={k} />)} />
 }
 
 /** A way into the guide, all channels, a search or your sports: a slim button with an icon, its name and a short line. All sports: the tile at the end of its row, with the sports of today. */

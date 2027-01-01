@@ -7,7 +7,8 @@
  *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
- *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture
+ *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture;
+ *                          ?fan=1: the tile of all sports
  */
 import type { ReactNode } from 'react'
 import type { AppContainer } from '../App'
@@ -21,9 +22,11 @@ import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { Tournament } from '../data/sport/Tournament'
+import { DP } from '../kit/stage'
 import type { Benches } from '../workbench'
 import { ClubsPanel } from './ClubsPanel'
 import { LocalContainer } from './Components'
+import { type ShortcutTile, SportsFan } from './LiveHome'
 import { phoneFrame } from './phoneFrame'
 import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
@@ -118,6 +121,18 @@ export const benches: Benches = {
     if (wide) {
       const night = new Tournament('x', 'x', wide, null, [], [])
       return <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 760 }}><SportWide event={new SportEvent('x', Sport.TOURNAMENT, 'x', 'x', 0, 0, EventState.PRE, '', null, null, null, night)} /></div>
+    }
+    if (params.get('fan')) {
+      const fans = [0, 3, 6, 9, 12, 15].map((i) => SportKind.entries.slice(i, i + 3)).concat([[SportKind.DARTS, SportKind.FOOTBALL]])
+      return (
+        <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>
+          {fans.map((kinds, i) => (
+            <div key={i} data-testid="sports-fan" style={{ display: 'inline-block', width: 236 * DP, height: 133 * DP, margin: 12, borderRadius: 14 * DP, overflow: 'hidden' }}>
+              <SportsFan item={{ kinds, count: i } as unknown as ShortcutTile} />
+            </div>
+          ))}
+        </div>
+      )
     }
     return (
       <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>

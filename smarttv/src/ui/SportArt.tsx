@@ -207,11 +207,12 @@ export function KindArt(p: { kind: SportKind }): JSX.Element {
   )
 }
 
-/** One of the cards on the tile of all sports (Fan): the sport's colours and its sign. */
+/** One of the cards on the tile of all sports (Fan): the sport's colours, the lines of its field and its sign. */
 export function SportCard(p: { kind: SportKind }): JSX.Element {
   return (
     <div className={css.card} data-kind={p.kind.name} style={{ background: look(p.kind) }}>
-      <SymIcon sym={signOf(p.kind)} filled size={50} />
+      <FieldLines kind={p.kind} />
+      <SymIcon sym={signOf(p.kind)} filled size={34} className={css.cardSign} />
     </div>
   )
 }

@@ -914,11 +914,32 @@
   transform: rotate(-6deg);
 }
 
+/* Smaller cards, further apart: every sign is seen. */
+.fanOpen .fanCard {
+  top: 25dp;
+  width: 48dp;
+  height: 72dp;
+}
+
+.fanOpen .fanCard:nth-last-child(3) {
+  right: 53dp;
+  top: 29.5dp;
+}
+
+.fanOpen .fanCard:nth-last-child(4) {
+  right: 93dp;
+  top: 34dp;
+}
+
 .fanText {
   position: absolute;
   left: 12dp;
   bottom: 11dp;
   width: 98dp;
+}
+
+.fanOpen .fanText {
+  width: 84dp;
 }
 
 .fanLine {

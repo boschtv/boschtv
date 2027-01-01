@@ -173,6 +173,23 @@ test('clubs: a club is followed, and its alerts stay off until they are switched
   expect(errors).toEqual([])
 })
 
+test('the tile of all sports shows the sign of every card', async ({ page }) => {
+  await page.goto('/#bench/sport-art?fan=1')
+  const fan = page.getByTestId('sports-fan').first()
+  const signs = fan.locator('[data-kind] > svg:last-child')
+  await expect(signs).toHaveCount(3)
+  // The sign itself is what lies on top in its middle and near its sides: no card in front covers it.
+  const seen = await signs.evaluateAll((all) => all.map((svg) => {
+    const r = svg.getBoundingClientRect()
+    return [0.2, 0.5, 0.8].every((at) => {
+      const top = document.elementFromPoint(r.left + r.width * at, r.top + r.height / 2)
+      return svg.parentElement !== null && svg.parentElement.contains(top)
+    })
+  }))
+  expect(seen).toEqual([true, true, true])
+  await page.screenshot({ path: SHOTS + 'sports-fan.png' })
+})
+
 test('every sport has its own design, with its sign and the lines of its field', async ({ page }) => {
   await page.goto('/#bench/sport-art')
   const tiles = page.getByTestId('art-kind')
