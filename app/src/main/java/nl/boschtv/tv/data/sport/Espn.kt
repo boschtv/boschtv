@@ -80,13 +80,39 @@ class Espn(http: OkHttpClient) {
 
     /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
     suspend fun teams(league: League): List<Team> = withContext(Dispatchers.IO) {
-        cached("$SITE/${league.path.ifEmpty { "soccer/${league.code}" }}/teams?limit=200", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
+        cached("$SITE/${path(league)}/teams?limit=200", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
     }
 
-    /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */
-    suspend fun table(league: String): List<TableRow> = withContext(Dispatchers.IO) {
-        cached("$CORE/soccer/$league/standings", { 15 * MINUTE }) { EspnParser.table(it) }.orEmpty()
+    /**
+     * The tables of [league]; empty for a cup without one or when ESPN can't be reached. A table of years ago, which ESPN
+     * still gives for leagues it no longer keeps up, is none.
+     */
+    suspend fun tables(league: League): List<TableGroup> = withContext(Dispatchers.IO) {
+        // By half of the country: without it American football comes in eight small tables.
+        val level = if (league.kind in HALVES) "?level=2" else ""
+        cached("$CORE/${path(league)}/standings$level", { 15 * MINUTE }) { EspnParser.tables(it) }.orEmpty()
+            .filter { (it.season ?: 0) >= LocalDate.now().year - 1 }
     }
+
+    /** The round [league] is playing now, or else the next one. */
+    suspend fun round(league: League): List<SportEvent> = withContext(Dispatchers.IO) {
+        cached("$SITE/${path(league)}/scoreboard", ::eventsTtl) { matches(it, league) }.orEmpty()
+    }
+
+    /** What [league] played lately and plays soon: the months around [today], or the days for one that plays every day. */
+    suspend fun matches(league: League, today: LocalDate = LocalDate.now()): List<SportEvent> = withContext(Dispatchers.IO) {
+        val asked = if (league.daily) (-3L..3L).map { today.plusDays(it).format(DateTimeFormatter.BASIC_ISO_DATE) }
+        else (-1L..1L).map { today.plusMonths(it).format(DateTimeFormatter.ofPattern("yyyyMM")) }
+        coroutineScope {
+            asked.map { d -> async { cached("$SITE/${path(league)}/scoreboard?dates=$d&limit=200", ::eventsTtl) { matches(it, league) } } }
+                .awaitAll().flatMap { it.orEmpty() }.distinctBy { it.id }.sortedBy { it.start }
+        }
+    }
+
+    private fun matches(root: JsonObj, league: League): List<SportEvent> =
+        if (league.kind == SportKind.FOOTBALL) EspnParser.soccer(root, league) else EspnParser.other(root, league)
+
+    private fun path(league: League): String = league.path.ifEmpty { "soccer/${league.code}" }
 
     suspend fun f1Standings(): F1Standings? = withContext(Dispatchers.IO) {
         cached("$CORE/racing/f1/standings", { 6 * HOUR }) { EspnParser.f1Standings(it).takeIf { s -> s.drivers.isNotEmpty() } }
@@ -126,5 +152,6 @@ class Espn(http: OkHttpClient) {
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
         const val LIVE = MINUTE
+        val HALVES = setOf(SportKind.BASKETBALL, SportKind.AMERICAN_FOOTBALL, SportKind.ICE_HOCKEY)
     }
 }

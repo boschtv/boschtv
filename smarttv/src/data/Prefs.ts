@@ -100,6 +100,8 @@ const K = {
   PROFILE: 'profile',
   SLEEP_CHECK: 'sleep_check',
   SPORT_FOLLOWS: 'sport_follows',
+  /** The leagues switched on or off for the Stats page, per profile; see StatsLeagues. */
+  STATS_LEAGUES: 'stats_leagues',
   /** The alphabet each profile last typed with: "3:PERSIAN,1:LATIN". */
   KEYBOARDS: 'keyboards',
   HIDE_SCORES: 'hide_scores',
@@ -451,6 +453,14 @@ export class Prefs {
 
   async saveSportFollows(v: string): Promise<void> {
     await this.edit((p) => p.setStr(K.SPORT_FOLLOWS, v))
+  }
+
+  async statsLeagues(): Promise<string> {
+    return this.data.value.str(K.STATS_LEAGUES) ?? ''
+  }
+
+  async saveStatsLeagues(v: string): Promise<void> {
+    await this.edit((p) => p.setStr(K.STATS_LEAGUES, v))
   }
 
   /** The provider server's time zone for catch-up addresses; null when the provider does not say. */

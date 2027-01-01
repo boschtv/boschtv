@@ -915,4 +915,34 @@
     <string name="duration_h">%1$d h</string>
     <plurals name="screens_at_once"><item quantity="one">%d screen at once</item><item quantity="other">%d screens at once</item></plurals>
     <plurals name="n_days"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
+    <!-- The Stats page of live TV: a row per sport, and all of one league -->
+    <string name="sport_stats">Stats</string>
+    <string name="sport_stats_shortcut_line">Standings and results</string>
+    <string name="sport_stats_choose">Choose leagues</string>
+    <string name="sport_stats_choose_line">What you see on the Stats page</string>
+    <string name="sport_stats_n_on">%1$d of %2$d on</string>
+    <string name="sport_stats_netherlands">Netherlands</string>
+    <string name="sport_stats_europe">Europe</string>
+    <string name="sport_stats_countries">Other countries</string>
+    <string name="sport_stats_follow">You follow %1$s</string>
+    <string name="sport_stats_following">You follow this</string>
+    <string name="sport_stats_table">Standings</string>
+    <string name="sport_stats_results">Results</string>
+    <string name="sport_stats_coming">Upcoming matches</string>
+    <string name="sport_stats_next_round">Next round</string>
+    <string name="sport_stats_next">Next: %1$s</string>
+    <string name="sport_stats_played">Played</string>
+    <string name="sport_stats_goals">Goals</string>
+    <string name="sport_stats_points">Points</string>
+    <string name="sport_stats_won">Won</string>
+    <string name="sport_stats_lost">Lost</string>
+    <string name="sport_stats_tied">Tied</string>
+    <string name="sport_stats_won_lost">Won – lost</string>
+    <string name="sport_stats_round">round %1$d</string>
+    <string name="sport_stats_drivers">Drivers</string>
+    <string name="sport_stats_teams">Teams</string>
+    <string name="sport_stats_next_race">Next race</string>
+    <string name="sport_stats_last_race">Last race</string>
+    <string name="sport_stats_final">Final standings</string>
+    <string name="sport_stats_nothing">Nothing to show right now</string>
 </resources>

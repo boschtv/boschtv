@@ -115,6 +115,9 @@ test('OK on tiles calls the right starter', async ({ page }) => {
   expect(await focusedKey(page)).toBe('s/guide')
   await page.keyboard.press('Enter')
   await expect.poll(() => calls(page)).toEqual([expect.stringMatching(/^live (\d+|null) guide$/)])
+  // The stats come second, the channels third.
+  await page.keyboard.press('ArrowRight')
+  expect(await focusedKey(page)).toBe('s/stats')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await calls(page))[1]).toMatch(/^live (\d+|null) channels$/)
@@ -126,9 +129,22 @@ test('OK on tiles calls the right starter', async ({ page }) => {
   await expect.poll(async () => (await calls(page)).slice(-1)[0]).toMatch(/^live \d+$/)
 })
 
+test('the stats shortcut opens the Stats page, Back returns to its button', async ({ page }) => {
+  await openLive(page)
+  await goToRow(page, 'browse')
+  await page.keyboard.press('ArrowRight')
+  expect(await focusedKey(page)).toBe('s/stats')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('sport-stats')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('sport-stats')).toHaveCount(0)
+  await expect.poll(() => focusedKey(page)).toBe('s/stats')
+})
+
 test('the search shortcut opens live search over the page, Back closes it', async ({ page }) => {
   await openLive(page)
   await goToRow(page, 'browse')
+  await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   expect(await focusedKey(page)).toBe('s/search')

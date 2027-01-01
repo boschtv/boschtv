@@ -145,9 +145,18 @@ data class TableRow(
     val goalsAgainst: Int,
     val points: Int,
     val note: String?,
+    val teamId: String = "",
+    /** Lost after extra time, which ice hockey counts apart. */
+    val lostLate: Int = 0,
 ) {
     val goalDifference: Int get() = goalsFor - goalsAgainst
 }
+
+/**
+ * One table of a competition: most have one, American leagues one for each half of the country ([short]: "East").
+ * [season] is ESPN's year for it, [seasonName] how it is written ("2026–27").
+ */
+data class TableGroup(val name: String, val short: String, val season: Int?, val seasonName: String?, val rows: List<TableRow>)
 
 /** A driver or a team in the championship. [abbreviation] is the three-letter code ("VER"), when ESPN has one. */
 data class Standing(val rank: Int, val name: String, val abbreviation: String?, val points: Int)
@@ -159,6 +168,9 @@ data class F1Standings(val drivers: List<Standing>, val constructors: List<Stand
  * not football. [art] is where its logo is, with % for the version; null for one without a logo that can be read.
  */
 data class League(val code: String, val name: String, val path: String = "", val kind: SportKind = SportKind.FOOTBALL, val minutes: Int = 120, val art: String? = null) {
+    /** Plays nearly every day: a month of it is too much to ask for at once. */
+    val daily: Boolean get() = kind == SportKind.BASKETBALL || kind == SportKind.ICE_HOCKEY
+
     /** Its logo, small; [dark]: the version for a dark background. */
     fun logo(dark: Boolean): String? = art?.let { "https://a.espncdn.com/combiner/i?img=/${it.replace("%", if (dark) "500-dark" else "500")}&w=96&h=96&transparent=true" }
 }

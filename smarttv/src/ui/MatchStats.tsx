@@ -153,7 +153,7 @@ function MatchList(p: {
     20,
     <div className={css.head}>
       {e.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
-      <div className={'text-labelLarge ' + css.league}>{[e.leagueName, m.best.name].join(' · ').toUpperCase()}</div>
+      <div className={'text-labelLarge ' + css.league}>{[e.leagueName, m.versions[0]?.name].filter((it) => it !== undefined).join(' · ').toUpperCase()}</div>
     </div>,
   )
   add(

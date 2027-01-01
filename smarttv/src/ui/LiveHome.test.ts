@@ -177,6 +177,7 @@ describe('tile keys', () => {
     expect(new ShortcutTile(false).key).toBe('s/channels')
     expect(new ShortcutTile(false, true).key).toBe('s/search')
     expect(new ShortcutTile(false, false, false, true).key).toBe('s/sports')
+    expect(new ShortcutTile(false, false, false, false, true).key).toBe('s/stats')
     expect(new MatchTile(match(EventState.PRE, [])).key).toBe('m/1')
   })
 

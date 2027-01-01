@@ -109,7 +109,7 @@ function useLiveTaps(live: LiveRows): {
     // The phone's own search looks through live TV too.
     else if (tap.kind === 'search') nav.setTab('search')
     // The guide and the channel list are pages: nothing plays (the line has one stream) until a tap there.
-    else nav.open({ kind: tap.kind })
+    else if (tap.kind !== 'stats') nav.open({ kind: tap.kind })
   }
   const sheets = (
       <>
@@ -259,7 +259,8 @@ export function LiveRow(p: {
   return (
     <div className={css.row + (row.id === 'browse' ? ' ' + css.slimRow : '')} data-testid={'live-row-' + row.id}>
       <Row title={row.title}>
-        {row.items.map((it) =>
+        {/* The Stats page is only on the TV so far. */}
+        {row.items.filter((it) => !(it instanceof ShortcutTile && it.stats)).map((it) =>
           row.posters && it instanceof ProgrammeTile ? (
             <FilmPoster key={it.key} item={it} onTap={p.onTap} onHold={p.onHold} />
           ) : it instanceof ShortcutTile ? (

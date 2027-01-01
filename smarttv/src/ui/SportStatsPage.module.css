@@ -1,0 +1,417 @@
+/* SportStatsPage.kt: small(size, weight) is that size with a line 4 sp higher. */
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--ink-bg);
+}
+
+.title {
+  flex-shrink: 0;
+  padding: 30dp 48dp 6dp;
+  color: var(--ink-text);
+}
+
+.rows {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+}
+
+.row {
+  width: 100%;
+  padding-bottom: 10dp;
+}
+
+.rowTitle {
+  display: flex;
+  align-items: center;
+  height: 26dp;
+  padding-left: 48dp;
+}
+
+.rowTitleText {
+  overflow: hidden;
+  color: var(--ink-text);
+  font-size: 15sp;
+  white-space: nowrap;
+}
+
+.rowCards {
+  padding-top: 8dp;
+}
+
+.cards {
+  width: 100%;
+  height: 171dp;
+  margin: -6dp 0;
+}
+
+/* ---- a card ------------------------------------------------------------------------------------ */
+
+.card {
+  display: block;
+  width: 233dp;
+  height: 159dp;
+}
+
+.cardIn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 11dp 14dp;
+  color: var(--ink-text);
+}
+
+.edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1dp solid rgba(255, 255, 255, 0.08);
+  border-radius: 14dp;
+}
+
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 26dp;
+  margin-bottom: 4dp;
+}
+
+.name {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding-left: 8dp;
+  overflow: hidden;
+  font-size: 14sp;
+  font-weight: 600;
+  line-height: 18sp;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.line {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 25dp;
+  font-size: 12sp;
+  line-height: 16sp;
+}
+
+.rank {
+  flex-shrink: 0;
+  width: 17dp;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.logo {
+  flex-shrink: 0;
+  width: 18dp;
+  height: 18dp;
+}
+
+.team {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 0 6dp 0 8dp;
+  overflow: hidden;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team.mine {
+  font-weight: 700;
+}
+
+.figure {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.sides {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding-right: 6dp;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.said {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+  white-space: nowrap;
+}
+
+.nothing {
+  color: var(--ink-muted);
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+}
+
+.room {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.foot {
+  display: flex;
+  flex-shrink: 0;
+  padding-top: 5dp;
+  border-top: 1dp solid rgba(255, 255, 255, 0.08);
+  color: var(--ink-muted);
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+}
+
+.footText {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.footEnd {
+  flex-shrink: 0;
+  white-space: pre;
+}
+
+/* ---- choose leagues ---------------------------------------------------------------------------- */
+
+.choose {
+  display: block;
+  width: 129dp;
+  height: 159dp;
+}
+
+.chooseIn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 8dp;
+}
+
+.chooseName {
+  width: 100%;
+  margin-top: 10dp;
+  color: var(--ink-text);
+  font-size: 14sp;
+  font-weight: 500;
+  line-height: 18sp;
+  text-align: center;
+}
+
+.chooseCount {
+  margin-top: 3dp;
+  color: var(--ink-muted);
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+  white-space: nowrap;
+}
+
+.panel {
+  position: relative;
+  width: 400dp;
+}
+
+.panelList {
+  max-height: 482dp;
+}
+
+/* ---- darts ------------------------------------------------------------------------------------- */
+
+.darts {
+  display: block;
+  height: 160dp;
+  margin: 0 48dp;
+}
+
+.dartsIn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 14dp;
+  background: linear-gradient(100deg, #0d5a41, #11202c);
+  color: var(--ink-text);
+}
+
+.dartsHead {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 28dp;
+  white-space: nowrap;
+}
+
+.dartsName {
+  font-size: 18sp;
+  font-weight: 600;
+  line-height: 22sp;
+}
+
+.dartsWhen {
+  padding-left: 12dp;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+}
+
+.bouts {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  padding-top: 8dp;
+}
+
+.bout {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8dp;
+  border-radius: 10dp;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.bout + .bout {
+  margin-left: 10dp;
+}
+
+.between {
+  flex: 1 1 0%;
+  min-width: 0;
+  text-align: center;
+}
+
+.sets {
+  font-size: 16sp;
+  font-weight: 700;
+  line-height: 20sp;
+  white-space: nowrap;
+}
+
+.state {
+  color: var(--ink-soft);
+  font-size: 10sp;
+  font-weight: 500;
+  line-height: 14sp;
+}
+
+.thrower {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  width: 62dp;
+}
+
+.thrower.lost {
+  opacity: 0.5;
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46dp;
+  height: 46dp;
+  border-radius: 50%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.photo {
+  width: 46dp;
+  height: 46dp;
+}
+
+.initial {
+  color: var(--ink-soft);
+  font-size: 18sp;
+  font-weight: 700;
+  line-height: 22sp;
+}
+
+.last {
+  max-width: 62dp;
+  margin-top: 4dp;
+  overflow: hidden;
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- Formula 1 --------------------------------------------------------------------------------- */
+
+.teamDot {
+  flex-shrink: 0;
+  width: 10dp;
+  height: 10dp;
+  margin: 0 4dp;
+  border-radius: 50%;
+}
+
+.prix {
+  margin-top: 4dp;
+  font-size: 17sp;
+  font-weight: 600;
+  line-height: 21sp;
+}
+
+.circuit {
+  margin-top: 3dp;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.raceDay {
+  margin-top: 4dp;
+  font-size: 13sp;
+  font-weight: 600;
+  line-height: 17sp;
+  white-space: nowrap;
+}

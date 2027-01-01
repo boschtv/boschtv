@@ -4,7 +4,7 @@ import { Http, HttpError } from '../../kit/http'
 import { Espn } from './Espn'
 import { EspnParser } from './EspnParser'
 import { fixture } from './Fixtures'
-import { EventState, Sport } from './Model'
+import { EventState, Leagues, Sport } from './Model'
 
 const NOW = Date.parse('2026-12-09T20:53:00Z')
 
@@ -84,7 +84,7 @@ describe('Espn', () => {
     const { http } = fakeHttp(() => 'oops')
     const espn = new Espn(http)
     await expect(espn.events(new Date(NOW))).rejects.toThrow()
-    expect(await espn.table('ned.1')).toEqual([])
+    expect(await espn.tables(Leagues.of('ned.1')!)).toEqual([])
     expect(await espn.f1Standings()).toBeNull()
   })
 
@@ -103,7 +103,7 @@ describe('Espn', () => {
   it('tablesAndStandingsComeFromTheV2Path', async () => {
     const { http, urls } = fakeHttp((u) => (u.indexOf('racing') >= 0 ? fixture('f1-standings.json').map : fixture('eredivisie-table.json').map))
     const espn = new Espn(http)
-    expect((await espn.table('ned.1')).length).toBe(18)
+    expect((await espn.tables(Leagues.of('ned.1')!))[0]!.rows.length).toBe(18)
     expect((await espn.f1Standings())!.drivers[0]!.name).toBe('Kimi Antonelli')
     expect(urls).toEqual(['https://site.api.espn.com/apis/v2/sports/soccer/ned.1/standings', 'https://site.api.espn.com/apis/v2/sports/racing/f1/standings'])
   })

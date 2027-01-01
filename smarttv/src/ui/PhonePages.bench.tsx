@@ -22,7 +22,7 @@ export const benches: Benches = {
     return (
       <div style={{ position: 'absolute', left: 96, top: 96, display: 'flex', gap: 32 }}>
         {[[FOOTBALL, DARTS, TENNIS], [DARTS, FOOTBALL], [TENNIS]].map((kinds, i) => (
-          <div key={i} style={{ width: 472, height: 266, borderRadius: 28, overflow: 'hidden' }}><SportsFan item={new ShortcutTile(false, false, false, true, kinds, kinds.length * 5)} /></div>
+          <div key={i} style={{ width: 472, height: 266, borderRadius: 28, overflow: 'hidden' }}><SportsFan item={new ShortcutTile(false, false, false, true, false, kinds, kinds.length * 5)} /></div>
         ))}
       </div>
     )
@@ -54,7 +54,7 @@ export const benches: Benches = {
     if (__PLATFORM__ !== 'phone') return null
     const { LiveRow } = await import('../phone/Live')
     const { FOOTBALL, DARTS, TENNIS } = SportKind
-    const rows = [[FOOTBALL, DARTS, TENNIS], [DARTS, FOOTBALL], [TENNIS]].map((kinds) => new LiveRowData('sport', t('live_sport'), [new ShortcutTile(false, false, false, true, kinds, kinds.length * 5)]))
+    const rows = [[FOOTBALL, DARTS, TENNIS], [DARTS, FOOTBALL], [TENNIS]].map((kinds) => new LiveRowData('sport', t('live_sport'), [new ShortcutTile(false, false, false, true, false, kinds, kinds.length * 5)]))
     return phoneFrame(c, <div style={{ paddingTop: 60 }}>{rows.map((row, i) => <LiveRow key={i} row={row} favorites={new Set()} repeats={[]} onTap={() => {}} onHold={() => {}} />)}</div>)
   },
   /** A club that is followed on the page of clubs, and a button that opens the alerts of a match. */

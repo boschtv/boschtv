@@ -5,7 +5,7 @@ import { containsIgnoreCase, isBlank, substringBefore } from '../../kit/strings'
 import { Formation } from './Formation'
 import {
   Driver, EventState, F1Session, F1Standings, Goal, League, Leagues, LineUp, MatchStats, Moment, MomentKind, Player, RedCard,
-  SessionKind, SideStats, Sport, SportEvent, SportKind, Standing, TableRow, Team,
+  SessionKind, SideStats, Sport, SportEvent, SportKind, Standing, TableGroup, TableRow, Team,
 } from './Model'
 import { Names } from './Names'
 import { Bout, Session, Side, Stage, Tournament } from './Tournament'
@@ -293,6 +293,31 @@ function lineUp(root: JsonObj, where: string, moments: Moment[]): LineUp | null 
  * Reads ESPN's JSON into our model. Kept apart from the network so tests can feed it recorded answers.
  * ESPN's API is unofficial: anything missing or odd is skipped rather than thrown.
  */
+const YEARS = /^\d{4}(-\d{2})?/
+
+/** Every sport has its own words for the same columns, and American leagues a seed for a place. */
+function tableRows(group: JsonObj): TableRow[] {
+  return sortedBy(mapNotNull(objs(group.obj('standings')?.list('entries') ?? []), (e) => {
+    const t = e.obj('team')
+    if (t === null) return null
+    const st = stats(e)
+    const n = (key: string, other: string = key): number => st.get(key) ?? st.get(other) ?? 0
+    const won = n('wins', 'gamesWon')
+    const drawn = n('ties', 'gamesDrawn')
+    const lost = n('losses', 'gamesLost')
+    const late = n('otLosses')
+    const rank = st.get('rank') ?? st.get('playoffSeed') ?? null
+    const team = t.str('displayName')
+    if (rank === null || team === null) return null
+    return new TableRow(
+      rank, team, t.str('shortDisplayName') ?? team, orEmpty(t.str('abbreviation')),
+      firstObj(t.list('logos'))?.str('href') ?? null,
+      st.get('gamesPlayed') ?? won + drawn + lost + late, won, drawn, lost, n('pointsFor'), n('pointsAgainst'), n('points'),
+      e.obj('note')?.str('description') ?? null, orEmpty(t.str('id')), late,
+    )
+  }), (it) => it.rank)
+}
+
 export const EspnParser = {
   /** A soccer scoreboard: one event per match. Postponed and cancelled matches are left out. */
   soccer(root: JsonObj, league: League | null = null): SportEvent[] {
@@ -452,24 +477,15 @@ export const EspnParser = {
     return sortedBy(found.filter((it) => !isBlank(it.id)), (it) => it.name)
   },
 
-  /** A league table (the first group when the competition has several). */
-  table(root: JsonObj): TableRow[] {
-    const group = firstObj(root.list('children')) ?? root
-    return sortedBy(mapNotNull(objs(group.obj('standings')?.list('entries') ?? []), (e) => {
-      const t = e.obj('team')
-      if (t === null) return null
-      const st = stats(e)
-      const n = (key: string): number => st.get(key) ?? 0
-      const rank = st.get('rank') ?? null
-      const team = t.str('displayName')
-      if (rank === null || team === null) return null
-      return new TableRow(
-        rank, team, t.str('shortDisplayName') ?? team, orEmpty(t.str('abbreviation')),
-        firstObj(t.list('logos'))?.str('href') ?? null,
-        n('gamesPlayed'), n('wins'), n('ties'), n('losses'), n('pointsFor'), n('pointsAgainst'), n('points'),
-        e.obj('note')?.str('description') ?? null,
-      )
-    }), (it) => it.rank)
+  /** The tables of a competition, in ESPN's order; empty for a cup without one. */
+  tables(root: JsonObj): TableGroup[] {
+    const groups = objs(root.list('children'))
+    return (groups.length > 0 ? groups : [root]).map((g) => {
+      const s = g.obj('standings')
+      const name = orEmpty(g.str('name'))
+      const years = YEARS.exec(orEmpty(s?.str('seasonDisplayName')))
+      return new TableGroup(name, g.str('abbreviation') ?? name, s?.int('season') ?? null, years === null ? null : years[0].replace('-', '–'), tableRows(g))
+    }).filter((it) => it.rows.length > 0)
   },
 
   f1Standings(root: JsonObj): F1Standings {

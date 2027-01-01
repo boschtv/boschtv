@@ -372,17 +372,19 @@ val CalendarLook: Brush = Brush.linearGradient(listOf(Color(0xFF2C2C38), Color(0
 
 /**
  * The tile at the end of a row of wide tiles that leads to more of it (Episode calendar, All sports): its name, a few
- * words below it ([line]), and a small fan of what is in there. The first [card] lies in front.
+ * words below it ([line]), and a small fan of what is in there. The first [card] lies in front. [open]: smaller cards,
+ * further apart, where the sign on each one has to be seen.
  */
 @Composable
-fun FanTile(name: String, line: String?, cards: Int, look: Brush, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, card: @Composable (Int) -> Unit) {
+fun FanTile(name: String, line: String?, cards: Int, look: Brush, onClick: () -> Unit, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, open: Boolean = false, card: @Composable (Int) -> Unit) {
     Tile(onClick, modifier, onFocus = onFocus, scale = 1f, ring = false) {
         Box(Modifier.fillMaxSize().background(look)) {
             for (i in minOf(cards, FAN) - 1 downTo 0) {
-                Box(Modifier.align(Alignment.TopEnd).offset(x = (-13 - i * 22).dp, y = (17.5f + i * 4.5f).dp).size(65.dp, 97.5.dp)
+                Box(Modifier.align(Alignment.TopEnd).offset(x = (-13 - i * (if (open) 40 else 22)).dp, y = ((if (open) 25f else 17.5f) + i * 4.5f).dp)
+                    .size(if (open) 48.dp else 65.dp, if (open) 72.dp else 97.5.dp)
                     .graphicsLayer { rotationZ = 6f - i * 6f; shadowElevation = 8.dp.toPx(); shape = RoundedCornerShape(7.dp); clip = true }) { card(i) }
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 11.dp).width(98.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 11.dp).width(if (open) 84.dp else 98.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = Ink.Text)
                 if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFFC4C8E6), modifier = Modifier.padding(top = 2.dp))
             }

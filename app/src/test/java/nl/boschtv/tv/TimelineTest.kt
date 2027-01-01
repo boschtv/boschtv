@@ -2,12 +2,14 @@ package nl.boschtv.tv
 
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.player.TimelineUi
+import nl.boschtv.tv.player.dayLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 
 /** The strip of days and the lists of channels under the TV guide. */
 class TimelineTest {
@@ -56,5 +58,18 @@ class TimelineTest {
         assertEquals(null, g.nextList(1))
         g.leaveStrips()
         assertFalse(g.onDays || g.onLists)
+    }
+
+    @Test fun `a day within a week goes by its name, one further off by its date`() {
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            assertEquals("", dayLabel(at(27, 23, 59), now))
+            assertEquals("Wednesday ", dayLabel(at(30, 12, 0), now))
+            assertEquals("Monday ", dayLabel(at(21, 12, 0), now))
+            assertEquals("Sun 20 Dec ", dayLabel(at(20, 12, 0), now))
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 }

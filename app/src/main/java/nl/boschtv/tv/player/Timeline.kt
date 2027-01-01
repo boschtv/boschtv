@@ -191,19 +191,23 @@ private val zone = ZoneId.systemDefault()
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
 fun hm(ms: Long): String = HM.format(Instant.ofEpochMilli(ms).atZone(zone))
 
-/** "20:30", "Tomorrow 20:30", "Friday 20:30". */
+/** "20:30", "Tomorrow 20:30", "Friday 20:30", "Fri 12 Mar 20:30". */
 fun dayTime(ms: Long): String = dayLabel(ms).trim().let { if (it.isEmpty()) hm(ms) else "$it ${hm(ms)}" }
 
-/** "" for today, "Tomorrow ", otherwise the day's name: goes in front of a time. */
+/** "Fri 8 Jan". */
+fun shortDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE d MMM", nl.boschtv.tv.ui.AppLanguage.locale)).replace(".", "")
+
+/** "" for today, "Tomorrow ", the day's name within a week, otherwise its date: goes in front of a time. */
 fun dayLabel(ms: Long, now: Long = System.currentTimeMillis()): String {
     val d = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-    val today = LocalDate.now(zone)
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     // The space is added here: Android drops a trailing space from a string in the resources.
     return when (d) {
         today -> ""
         today.plusDays(1) -> Texts.get(R.string.tomorrow).trim() + " "
         today.minusDays(1) -> Texts.get(R.string.yesterday).trim() + " "
-        else -> d.dayOfWeek.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale).replaceFirstChar(Char::uppercase) + " "
+        in today.minusDays(6)..today.plusDays(6) -> d.dayOfWeek.getDisplayName(TextStyle.FULL, nl.boschtv.tv.ui.AppLanguage.locale).replaceFirstChar(Char::uppercase) + " "
+        else -> shortDate(d).replaceFirstChar(Char::uppercase) + " "
     }
 }
 

@@ -224,25 +224,38 @@ object EspnParser {
         root.list("sports").firstOrNull().asObj()?.list("leagues")?.firstOrNull().asObj()?.list("teams").orEmpty()
             .mapNotNull { it.asObj()?.let { t -> team(t, EventState.PRE, Sport.SOCCER) } }.filter { it.id.isNotBlank() }.sortedBy { it.name }
 
-    /** A league table (the first group when the competition has several). */
-    fun table(root: JsonObj): List<TableRow> {
-        val group = root.list("children").firstOrNull().asObj() ?: root
-        return group.obj("standings")?.list("entries").orEmpty().mapNotNull { it.asObj() }.mapNotNull { e ->
+    /** The tables of a competition, in ESPN's order; empty for a cup without one. */
+    fun tables(root: JsonObj): List<TableGroup> = root.list("children").mapNotNull { it.asObj() }.ifEmpty { listOf(root) }
+        .map { g ->
+            val s = g.obj("standings")
+            val name = g.str("name").orEmpty()
+            TableGroup(name, g.str("abbreviation") ?: name, s?.int("season"), s?.str("seasonDisplayName")?.let { YEARS.find(it) }?.value?.replace('-', '–'), rows(g))
+        }.filter { it.rows.isNotEmpty() }
+
+    private val YEARS = Regex("^\\d{4}(-\\d{2})?")
+
+    /** Every sport has its own words for the same columns, and American leagues a seed for a place. */
+    private fun rows(group: JsonObj): List<TableRow> =
+        group.obj("standings")?.list("entries").orEmpty().mapNotNull { it.asObj() }.mapNotNull { e ->
             val t = e.obj("team") ?: return@mapNotNull null
             val stats = stats(e)
-            fun n(key: String) = stats[key] ?: 0
+            fun n(vararg keys: String) = keys.firstNotNullOfOrNull { stats[it] } ?: 0
+            val won = n("wins", "gamesWon")
+            val drawn = n("ties", "gamesDrawn")
+            val lost = n("losses", "gamesLost")
+            val late = n("otLosses")
             TableRow(
-                rank = stats["rank"] ?: return@mapNotNull null,
+                rank = stats["rank"] ?: stats["playoffSeed"] ?: return@mapNotNull null,
                 team = t.str("displayName") ?: return@mapNotNull null,
                 shortName = t.str("shortDisplayName") ?: t.str("displayName")!!,
                 abbreviation = t.str("abbreviation").orEmpty(),
                 logo = t.list("logos").firstOrNull().asObj()?.str("href"),
-                played = n("gamesPlayed"), won = n("wins"), drawn = n("ties"), lost = n("losses"),
+                played = stats["gamesPlayed"] ?: (won + drawn + lost + late), won = won, drawn = drawn, lost = lost,
                 goalsFor = n("pointsFor"), goalsAgainst = n("pointsAgainst"), points = n("points"),
                 note = e.obj("note")?.str("description"),
+                teamId = t.str("id").orEmpty(), lostLate = late,
             )
         }.sortedBy { it.rank }
-    }
 
     fun f1Standings(root: JsonObj): F1Standings {
         val groups = root.list("children").mapNotNull { it.asObj() }

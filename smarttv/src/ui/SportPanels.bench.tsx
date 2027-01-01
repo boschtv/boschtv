@@ -7,7 +7,9 @@
  *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
- *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture
+ *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen)
+ *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture;
+ *                          ?fan=1: the tile of all sports
  */
 import type { ReactNode } from 'react'
 import type { AppContainer } from '../App'
@@ -18,16 +20,21 @@ import { fixture } from '../data/sport/Fixtures'
 import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
 import { LiveSport } from '../data/sport/LiveSport'
-import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
+import { EventState, type League, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
+import { Follows, follow } from '../data/sport/Follows'
 import { RaceBoard } from '../data/sport/RaceBoard'
-import { Tournament } from '../data/sport/Tournament'
+import { Bout, Session, Side, Stage, Tournament } from '../data/sport/Tournament'
+import { MutableStateFlow } from '../kit/flow'
+import { DP } from '../kit/stage'
 import type { Benches } from '../workbench'
 import { ClubsPanel } from './ClubsPanel'
 import { LocalContainer } from './Components'
+import { type ShortcutTile, SportsFan } from './LiveHome'
 import { phoneFrame } from './phoneFrame'
 import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
-import { KindArt, signOf, SportWide } from './SportArt'
+import { SportStatsPage } from './SportStatsPage'
+import { KindArt, signOf, SportArt, SportWide } from './SportArt'
 import { SymIcon } from './Sym'
 import { TournamentPanel } from './TournamentPanel'
 import { WeekendPanel } from './WeekendPanel'
@@ -62,7 +69,44 @@ async function onPhone(c: AppContainer, m: LiveSport.Match): Promise<ReactNode> 
 
 const versions = (chs: LiveChannel[], e: SportEvent, n: number) => chs.slice(0, n).map((ch) => new LiveSport.Version(ch, null, e.start, e.end))
 
+const TABLES: { [code: string]: string } = { nba: 'nba', nfl: 'nfl', nhl: 'nhl', 'rugby.prem': 'rugby-prem', 'rugby.top14': 'rugby-top14' }
+
+/** The recorded table of [l]; the football leagues all have the Eredivisie's. */
+const tablesOf = (l: League) => EspnParser.tables(fixture((TABLES[l.code] ?? 'eredivisie') + '-table.json'))
+
+/** What [l] played and plays, made up from the clubs of its table: one result a day back, one on now and one a day on. */
+function roundOf(l: League): SportEvent[] {
+  const rows = tablesOf(l)[0]?.rows ?? []
+  const day = new Date()
+  day.setHours(20, 0, 0, 0)
+  const team = (i: number, score: number | null) => new Team(rows[i]!.teamId, rows[i]!.team, rows[i]!.shortName, rows[i]!.abbreviation, [], rows[i]!.logo, score)
+  return [-9, -3, -2, -1, 0, 1, 2, 4, 8, 15].filter((_, i) => i * 2 + 1 < rows.length).map((d, i) => {
+    const start = day.getTime() + d * 24 * HOUR
+    const state = d < 0 ? EventState.DONE : d === 0 ? EventState.LIVE : EventState.PRE
+    return new SportEvent(l.code + i, Sport.SOCCER, l.code, l.name, start, start + 2 * HOUR, state, d === 0 ? "61'" : '', team(i * 2, d > 0 ? null : 3 - (i % 3)), team(i * 2 + 1, d > 0 ? null : i % 2))
+  })
+}
+
 export const benches: Benches = {
+  'sport-stats': async (params, c) => {
+    const now = Date.parse('2027-01-01T15:50:00Z')
+    const all = EspnParser.f1(fixture('f1-abu-dhabi.json')).map((it) => it.copy({ state: EventState.PRE, start: it.start + 95 * 24 * HOUR, end: it.end + 95 * 24 * HOUR }))
+    const fake = withSport(c, {
+      tables: async (l: League) => tablesOf(l),
+      round: async (l: League) => roundOf(l),
+      matches: async (l: League) => roundOf(l),
+      worlds: async () => DartsParser.worlds(2027, quarters, now, now - 5 * 60_000),
+      race: async () => new RaceBoard(all, EspnParser.f1Standings(fixture('f1-standings.json')), Date.now()),
+      leaguesOf: async () => new Map(),
+    })
+    if (params.get('follow') === '1') {
+      const psv = tablesOf({ code: 'ned.1' } as League)[0]!.rows.find((it) => it.team.indexOf('PSV') >= 0)!
+      const mine = [follow(1, Follows.key(SportKind.FOOTBALL, new Team(psv.teamId, psv.team, psv.shortName, psv.abbreviation, [], psv.logo, null)), psv.team, psv.logo)]
+      Object.defineProperty(fake, 'follows', { value: { mine: new MutableStateFlow(mine) } })
+    }
+    return over(fake, <SportStatsPage onBack={() => log('back')} />)
+  },
+
   'line-ups': async (params, c) => {
     const chs = (await c.live.snapshot()).all
     const now = Date.now()
@@ -118,6 +162,34 @@ export const benches: Benches = {
     if (wide) {
       const night = new Tournament('x', 'x', wide, null, [], [])
       return <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 760 }}><SportWide event={new SportEvent('x', Sport.TOURNAMENT, 'x', 'x', 0, 0, EventState.PRE, '', null, null, null, night)} /></div>
+    }
+    if (params.get('posters')) {
+      const names: [SportKind, string, string][] = [[SportKind.DARTS, 'Luke Littler', 'Rob Cross'], [SportKind.TENNIS, 'Carlos Alcaraz', 'Jannik Sinner'], [SportKind.FIGHTING, 'Islam Makhachev', 'Ilia Topuria']]
+      return (
+        <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>
+          {names.map(([kind, one, two]) => {
+            const bout = new Bout('b', Stage.FINAL, 1, Date.now(), EventState.LIVE, new Side(one), new Side(two))
+            const t = new Tournament('x', 'x', kind, null, [], [new Session(Date.now(), Date.now() + 3_600_000, [bout])])
+            return (
+              <div key={kind.name} style={{ position: 'relative', display: 'inline-block', width: 236 * DP, height: 133 * DP, margin: 12, borderRadius: 14 * DP, overflow: 'hidden' }}>
+                <SportArt event={new SportEvent('x', Sport.TOURNAMENT, 'x', 'x', 0, 0, EventState.LIVE, '', null, null, null, t)} picture={null} />
+              </div>
+            )
+          })}
+        </div>
+      )
+    }
+    if (params.get('fan')) {
+      const fans = [0, 3, 6, 9, 12, 15].map((i) => SportKind.entries.slice(i, i + 3)).concat([[SportKind.DARTS, SportKind.FOOTBALL]])
+      return (
+        <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>
+          {fans.map((kinds, i) => (
+            <div key={i} data-testid="sports-fan" style={{ display: 'inline-block', width: 236 * DP, height: 133 * DP, margin: 12, borderRadius: 14 * DP, overflow: 'hidden' }}>
+              <SportsFan item={{ kinds, count: i } as unknown as ShortcutTile} />
+            </div>
+          ))}
+        </div>
+      )
     }
     return (
       <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>

@@ -277,11 +277,12 @@ export function fanFaces(cards: readonly Card[]): Card[] {
 
 /**
  * On the tile at the end of a row of wide tiles that leads to more of it (Episode calendar, All sports): its name, a
- * few words below it ([line]), and a small fan of what is in there. The first card lies in front.
+ * few words below it ([line]), and a small fan of what is in there. The first card lies in front. [open]: smaller cards,
+ * further apart, where the sign on each one has to be seen.
  */
-export function Fan(p: { name: string; line: string | null; look: string; cards: readonly ReactNode[] }): JSX.Element {
+export function Fan(p: { name: string; line: string | null; look: string; cards: readonly ReactNode[]; open?: boolean }): JSX.Element {
   return (
-    <div className={css.fan} style={{ background: p.look }}>
+    <div className={p.open === true ? css.fan + ' ' + css.fanOpen : css.fan} style={{ background: p.look }}>
       {p.cards.slice(0, FAN).map((card, i) => <div key={i} className={css.fanCard}>{card}</div>).reverse()}
       <div className={css.fanText}>
         <div className="text-titleMedium">{p.name}</div>

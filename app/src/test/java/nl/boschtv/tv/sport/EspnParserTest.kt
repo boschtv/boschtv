@@ -83,7 +83,7 @@ class EspnParserTest {
     }
 
     @Test fun eredivisieTable() {
-        val t = EspnParser.table(fixture("eredivisie-table.json"))
+        val t = EspnParser.tables(fixture("eredivisie-table.json")).single().rows
         assertEquals(18, t.size)
         assertEquals((1..18).toList(), t.map { it.rank })
         val psv = t.first()
@@ -92,6 +92,24 @@ class EspnParserTest {
         assertEquals(listOf(15, 11, 2, 2, 50, 17, 33, 35), listOf(psv.played, psv.won, psv.drawn, psv.lost, psv.goalsFor, psv.goalsAgainst, psv.goalDifference, psv.points))
         assertEquals("Champions League", psv.note)
         assertEquals("Ajax Amsterdam", t[1].team)
+    }
+
+    @Test fun tablesOfOtherSports() {
+        val nba = EspnParser.tables(fixture("nba-table.json"))
+        assertEquals(listOf("East", "West"), nba.map { it.short })
+        assertEquals(listOf("Eastern Conference", "2026–27", 2027), nba[0].let { listOf(it.name, it.seasonName, it.season) })
+        // ESPN gives them in no order: the seed is the place.
+        assertEquals(nba[0].rows.map { it.rank }.sorted(), nba[0].rows.map { it.rank })
+        assertTrue(nba[0].rows.all { it.played == it.won + it.lost && it.played > 0 })
+        val hurricanes = EspnParser.tables(fixture("nhl-table.json"))[0].rows.first { it.teamId == "7" }
+        assertEquals(listOf(40, 31, 6, 3, 65), hurricanes.run { listOf(played, won, lost, lostLate, points) })
+        val bills = EspnParser.tables(fixture("nfl-table.json"))[0].rows.first { it.teamId == "2" }
+        assertEquals(listOf(15, 13, 2, 0), bills.run { listOf(played, won, lost, drawn) })
+        val prem = EspnParser.tables(fixture("rugby-prem-table.json")).single()
+        assertEquals("2026–27", prem.seasonName)
+        assertEquals(listOf(1, 8, 6, 0, 2, 32), prem.rows.first().run { listOf(rank, played, won, drawn, lost, points) })
+        // A league ESPN no longer keeps up gives the table of years ago.
+        assertEquals(2023, EspnParser.tables(fixture("rugby-top14-table.json")).single().season)
     }
 
     @Test fun matchSummary() {
@@ -185,7 +203,7 @@ class EspnParserTest {
     @Test fun nonsenseGivesNothing() {
         assertTrue(EspnParser.soccer(JsonObj(mapOf("events" to "oops"))).isEmpty())
         assertTrue(EspnParser.f1(JsonObj(emptyMap())).isEmpty())
-        assertTrue(EspnParser.table(JsonObj(emptyMap())).isEmpty())
+        assertTrue(EspnParser.tables(JsonObj(emptyMap())).isEmpty())
         assertNull(EspnParser.summary(JsonObj(emptyMap())))
     }
 }

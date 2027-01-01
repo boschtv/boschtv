@@ -199,7 +199,7 @@ private fun SlimHeader(match: LiveSport.Match, t: Tournament) {
 }
 
 /** As the tile of the tournament, [nl.boschtv.tv.data.sport.SportTile.look]. */
-private val HeaderGreen = Brush.linearGradient(listOf(Color(0xFF0D5A41), Color(0xFF11202C)))
+internal val HeaderGreen = Brush.linearGradient(listOf(Color(0xFF0D5A41), Color(0xFF11202C)))
 
 private fun dayOf(ms: Long): String = DateTimeFormatter.ofPattern("d MMM", AppLanguage.locale).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 

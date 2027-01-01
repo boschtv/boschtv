@@ -1,9 +1,9 @@
 import { JsonObj, asObj } from '../../core/Json'
-import { distinctBy } from '../../kit/collections'
+import { distinctBy, sortedBy } from '../../kit/collections'
 import { Http } from '../../kit/http'
 import { orNull } from '../../kit/scope'
 import { EspnParser } from './EspnParser'
-import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableRow, Team } from './Model'
+import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
 import type { Tournament } from './Tournament'
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports'
@@ -45,6 +45,16 @@ class Semaphore {
 function basicIsoDate(d: Date): string {
   const p = (n: number, w: number) => String(n).padStart(w, '0')
   return p(d.getFullYear(), 4) + p(d.getMonth() + 1, 2) + p(d.getDate(), 2)
+}
+
+const HALVES = [SportKind.BASKETBALL, SportKind.AMERICAN_FOOTBALL, SportKind.ICE_HOCKEY]
+
+function pathOf(league: League): string {
+  return league.path.length > 0 ? league.path : `soccer/${league.code}`
+}
+
+function matches(root: JsonObj, league: League): SportEvent[] {
+  return league.kind === SportKind.FOOTBALL ? EspnParser.soccer(root, league) : EspnParser.other(root, league)
 }
 
 /** Short while a match is on or about to start, so the score keeps up; long when nothing will change. */
@@ -123,16 +133,38 @@ export class Espn {
 
   /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
   async teams(league: League): Promise<Team[]> {
-    const path = league.path.length > 0 ? league.path : `soccer/${league.code}`
-    return (await this.cached(`${SITE}/${path}/teams?limit=200`, () => 24 * HOUR, (it) => {
+    return (await this.cached(`${SITE}/${pathOf(league)}/teams?limit=200`, () => 24 * HOUR, (it) => {
       const teams = EspnParser.teams(it)
       return teams.length > 0 ? teams : null
     })) ?? []
   }
 
-  /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */
-  async table(league: string): Promise<TableRow[]> {
-    return (await this.cached(`${CORE}/soccer/${league}/standings`, () => 15 * MINUTE, (it) => EspnParser.table(it))) ?? []
+  /**
+   * The tables of [league]; empty for a cup without one or when ESPN can't be reached. A table of years ago, which ESPN
+   * still gives for leagues it no longer keeps up, is none.
+   */
+  async tables(league: League): Promise<TableGroup[]> {
+    // By half of the country: without it American football comes in eight small tables.
+    const level = HALVES.indexOf(league.kind) >= 0 ? '?level=2' : ''
+    const all = (await this.cached(`${CORE}/${pathOf(league)}/standings${level}`, () => 15 * MINUTE, (it) => EspnParser.tables(it))) ?? []
+    return all.filter((it) => (it.season ?? 0) >= new Date().getFullYear() - 1)
+  }
+
+  /** The round [league] is playing now, or else the next one. */
+  async round(league: League): Promise<SportEvent[]> {
+    return (await this.cached(`${SITE}/${pathOf(league)}/scoreboard`, eventsTtl, (it) => matches(it, league))) ?? []
+  }
+
+  /** What [league] played lately and plays soon: the months around [today], or the days for one that plays every day. */
+  async matches(league: League, today: Date = new Date()): Promise<SportEvent[]> {
+    const [y, m, d] = [today.getFullYear(), today.getMonth(), today.getDate()]
+    const asked = league.daily
+      ? [-3, -2, -1, 0, 1, 2, 3].map((n) => basicIsoDate(new Date(y, m, d + n)))
+      : [-1, 0, 1].map((n) => basicIsoDate(new Date(y, m + n, 1)).slice(0, 6))
+    const all: SportEvent[] = []
+    ;(await Promise.all(asked.map((it) => this.cached(`${SITE}/${pathOf(league)}/scoreboard?dates=${it}&limit=200`, eventsTtl, (root) => matches(root, league)))))
+      .forEach((list) => (list ?? []).forEach((e) => all.push(e)))
+    return sortedBy(distinctBy(all, (it) => it.id), (it) => it.start)
   }
 
   async f1Standings(): Promise<F1Standings | null> {

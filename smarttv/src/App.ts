@@ -57,6 +57,7 @@ import { LiveSport } from './data/sport/LiveSport'
 import { MatchAlerts } from './data/sport/MatchAlerts'
 import { Darts } from './data/sport/Darts'
 import { Follows } from './data/sport/Follows'
+import { StatsLeagues } from './data/sport/StatsLeagues'
 import { Scores } from './data/sport/Scores'
 import { CATALOG_FORMAT, SyncFailed, SyncManager } from './data/Sync'
 import { Trends } from './data/Trends'
@@ -115,6 +116,7 @@ export class AppContainer {
   readonly liveLibrary: LiveLibrary
   readonly liveArt: LiveArt
   readonly follows: Follows
+  readonly statsLeagues: StatsLeagues
   readonly sport: LiveSport
   readonly alerts: MatchAlerts
   readonly notices: Notices
@@ -169,6 +171,7 @@ export class AppContainer {
     this.liveLibrary = new LiveLibrary(user, this.profiles)
     this.liveArt = new LiveArt(this.catalog, this.trends)
     this.follows = new Follows(prefs, this.profiles)
+    this.statsLeagues = new StatsLeagues(prefs, this.profiles)
     this.sport = new LiveSport(new Espn(http), new F1Api(http), new Darts(http), db, this.live, prefs, () => this.follows.mine.value)
     this.alerts = new MatchAlerts(this.sport, prefs, this.scope, this.follows.mine)
     this.alerts.airingName = async (family, start) => {
@@ -546,6 +549,7 @@ export const App = {
     Scores.hide.value = c.prefs.hideScores.value
     c.scope.invokeOnCancel(c.prefs.hideScores.subscribe((it) => { Scores.hide.value = it }))
     c.follows.start()
+    c.statsLeagues.start()
     c.alerts.start()
     c.reminders.start()
     c.notices.start()

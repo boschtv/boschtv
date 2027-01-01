@@ -914,4 +914,34 @@
     <string name="duration_h">%1$d sa</string>
     <plurals name="screens_at_once"><item quantity="one">Aynı anda %d ekran</item><item quantity="other">Aynı anda %d ekran</item></plurals>
     <plurals name="n_days"><item quantity="one">%d gün</item><item quantity="other">%d gün</item></plurals>
+    <!-- The Stats page of live TV: a row per sport, and all of one league -->
+    <string name="sport_stats">İstatistikler</string>
+    <string name="sport_stats_shortcut_line">Puan durumu ve sonuçlar</string>
+    <string name="sport_stats_choose">Lig seç</string>
+    <string name="sport_stats_choose_line">İstatistikler sayfasında gördükleriniz</string>
+    <string name="sport_stats_n_on">%2$d ligden %1$d açık</string>
+    <string name="sport_stats_netherlands">Hollanda</string>
+    <string name="sport_stats_europe">Avrupa</string>
+    <string name="sport_stats_countries">Diğer ülkeler</string>
+    <string name="sport_stats_follow">%1$s takipte</string>
+    <string name="sport_stats_following">Takip ediyorsunuz</string>
+    <string name="sport_stats_table">Puan durumu</string>
+    <string name="sport_stats_results">Sonuçlar</string>
+    <string name="sport_stats_coming">Yaklaşan maçlar</string>
+    <string name="sport_stats_next_round">Sonraki hafta</string>
+    <string name="sport_stats_next">Sıradaki: %1$s</string>
+    <string name="sport_stats_played">Oynanan</string>
+    <string name="sport_stats_goals">Averaj</string>
+    <string name="sport_stats_points">Puan</string>
+    <string name="sport_stats_won">Galibiyet</string>
+    <string name="sport_stats_lost">Mağlubiyet</string>
+    <string name="sport_stats_tied">Beraberlik</string>
+    <string name="sport_stats_won_lost">Galibiyet – mağlubiyet</string>
+    <string name="sport_stats_round">%1$d. hafta</string>
+    <string name="sport_stats_drivers">Pilotlar</string>
+    <string name="sport_stats_teams">Takımlar</string>
+    <string name="sport_stats_next_race">Sonraki yarış</string>
+    <string name="sport_stats_last_race">Son yarış</string>
+    <string name="sport_stats_final">Sezon sonu sıralaması</string>
+    <string name="sport_stats_nothing">Şu anda gösterilecek bir şey yok</string>
 </resources>
