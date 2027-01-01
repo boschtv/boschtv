@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BoschTV: a free TV app for your IPTV subscription</title>
+<meta name="description" content="Your films, series, live TV and sport in one free app. It works with the IPTV subscription you already have, on Google TV, LG, Samsung, Mac, Windows and Linux.">
+<meta name="theme-color" content="#0a0d22">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BoschTV: a free TV app for your IPTV subscription">
+<meta property="og:description" content="Free and open source. For Google TV, LG, Samsung, Mac, Windows and Linux.">
+<meta property="og:url" content="https://boschtv.github.io/boschtv/">
+<meta property="og:image" content="https://boschtv.github.io/boschtv/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://boschtv.github.io/boschtv/">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo-180.png">
+<link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="page.js" defer></script>
+<script src="site.js" defer></script>
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to the text</a>
+
+<div class="art" aria-hidden="true">
+  <picture class="wall"><source media="(max-width: 899px)" srcset="img/top-wall-phone-1000.webp" width="1000" height="1125"><img src="img/top-wall-2400.webp" srcset="img/top-wall-1200.webp 1200w, img/top-wall-2400.webp 2400w" sizes="max(100vw, 1500px)" width="2400" height="1380" alt=""></picture>
+  <picture class="logo"><source media="(max-width: 899px)" srcset="img/top-logo-phone-1000.webp" width="1000" height="1125"><img src="img/top-logo-2400.webp" srcset="img/top-logo-1200.webp 1200w, img/top-logo-2400.webp 2400w" sizes="max(100vw, 1500px)" width="2400" height="1380" alt=""></picture>
+</div>
+
+<header class="bar wrap">
+  <a class="brand" href="./"><img src="logo.svg" alt="" width="36" height="36">BoschTV</a>
+  <nav aria-label="Page">
+    <a href="#features">What it does</a>
+    <a href="#sport">Sport</a>
+    <a href="#questions">Questions</a>
+    <a class="pill small" href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero wrap">
+  <div class="intro">
+    <h1><span>Turn your IPTV</span> <span>into a real</span> <span>streaming app</span></h1>
+    <p class="lede">Your films, series, live TV and sport in one free app. BoschTV works with the IPTV subscription you already have.</p>
+    <p class="actions">
+      <a class="pill" href="#google-tv">Install on your TV</a>
+      <a class="pill quiet" href="#computer">For your computer</a>
+    </p>
+    <p class="runs">For Google TV, LG, Samsung, Mac, Windows and Linux. Without ads.</p>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="tv">
+      <div class="screen" id="screen">
+        <img src="img/home-sprite-fright-1600.webp" srcset="img/home-sprite-fright-800.webp 800w, img/home-sprite-fright-1600.webp 1600w" sizes="(min-width: 1240px) 1030px, (min-width: 900px) calc(100vw - 270px), 100vw" width="1600" height="900" alt="BoschTV's Home screen with the film Sprite Fright selected and a row of recently added films.">
+      </div>
+    </div>
+
+    <div class="remote" role="group" aria-label="Remote control for the TV picture">
+      <div class="pad">
+        <button type="button" data-key="up" aria-label="Up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+        <button type="button" data-key="left" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+        <button type="button" data-key="ok" class="ok">OK</button>
+        <button type="button" data-key="right" aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button type="button" data-key="down" aria-label="Down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+      <div class="keys">
+        <button type="button" data-key="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+        <button type="button" data-key="home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19h-5v-5H9v5H4z"/></svg></button>
+        <button type="button" data-key="live" class="word">Live TV</button>
+        <button type="button" data-key="guide" class="word">TV guide</button>
+      </div>
+    </div>
+    <p class="hint" id="hint" role="status">Real screens from the app, showing open films. Try the remote.</p>
+  </div>
+</section>
+
+<section class="wrap bring">
+  <h2>You need your own subscription</h2>
+  <div>
+    <p class="big">BoschTV is only a player. It comes with no channels, films or series.</p>
+    <p>You log in with the three things your IPTV provider gave you: a server address, a username and a password. This project does not sell, recommend or link to any provider, so please use it with a subscription that is allowed to show what it shows.</p>
+  </div>
+</section>
+
+<section class="wrap tidy" id="features">
+  <div class="head">
+    <h2>Every film listed once</h2>
+    <p>Providers often list the same film many times, for every language and quality. BoschTV shows it once and plays the sharpest version in your language. You can still choose another version yourself.</p>
+  </div>
+  <div class="before">
+    <h3>Your provider's list</h3>
+    <ul>
+      <li>|NL| Sintel (2010) 4K</li>
+      <li>EN - Sintel 2010 FHD</li>
+      <li>VOD | DE: Sintel [Multi-Sub]</li>
+      <li>4K-EN | SINTEL HEVC</li>
+      <li>FR: Sintel (2010) VOSTFR</li>
+      <li>Sintel_2010_HD | TR</li>
+    </ul>
+  </div>
+  <figure class="after">
+    <img src="img/film-sintel-1600.webp" srcset="img/film-sintel-800.webp 800w, img/film-sintel-1600.webp 1600w" sizes="(min-width: 900px) 780px, 100vw" width="1600" height="900" loading="lazy" alt="The page of the film Sintel in BoschTV: picture, description, a Play button and more films like it.">
+  </figure>
+</section>
+
+<section class="live">
+  <div class="wrap">
+    <div class="head">
+      <h2>Live TV with a full guide</h2>
+      <p>It starts on the channel you watched last. Up and down zap, right opens the guide.</p>
+    </div>
+    <img src="img/guide-1600.webp" srcset="img/guide-800.webp 800w, img/guide-1600.webp 1600w" sizes="(min-width: 1240px) 1192px, 100vw" width="1600" height="900" loading="lazy" alt="The TV guide in BoschTV: channels from top to bottom, programmes along a timeline, and the channel playing above it.">
+    <p class="under">Missed the start? Watch a programme from its beginning, or days later, if your provider keeps it. Pause live TV, and keep your favourite channels together.</p>
+  </div>
+</section>
+
+<section class="wrap sport" id="sport">
+  <div class="head">
+    <h2>Sport, with the score and the channel</h2>
+    <p>Sport today shows the matches and races that are on your own channels. Pick one and you are watching. If several channels show it, the one in your language comes first.</p>
+  </div>
+  <img src="img/sport-today-1600.webp" srcset="img/sport-today-800.webp 800w, img/sport-today-1600.webp 1600w" sizes="(min-width: 1240px) 1160px, 100vw" width="1600" height="743" loading="lazy" alt="Sport today in BoschTV: a live football match with its score on top, and a row with two live matches, a Grand Prix and a cup match.">
+  <div class="match">
+    <div>
+      <h3>All about the match</h3>
+      <p>Goals, possession, shots and cards, next to the match you are watching. And the line-ups on the pitch: who plays where, who scored and who came off.</p>
+    </div>
+    <img src="img/sport-match-908.webp" srcset="img/sport-match-540.webp 540w, img/sport-match-908.webp 908w" sizes="(min-width: 1240px) 370px, (min-width: 700px) 33vw, 100vw" width="908" height="954" loading="lazy" alt="A football match in BoschTV: the score, who scored, and statistics such as possession and shots.">
+    <img src="img/sport-lineup-908.webp" srcset="img/sport-lineup-540.webp 540w, img/sport-lineup-908.webp 908w" sizes="(min-width: 1240px) 370px, (min-width: 700px) 33vw, 100vw" width="908" height="954" loading="lazy" alt="The line-up of a football team, drawn on a pitch with shirt numbers and names.">
+  </div>
+
+  <div class="head part" id="alerts">
+    <h3>Get a message when they score</h3>
+    <p>Switch on alerts for a match and you hear about the kick-off, every goal, a red card and the end, also in the middle of a film. One press takes you there.</p>
+  </div>
+  <div class="alerts">
+    <img src="img/sport-alert-1000.webp" srcset="img/sport-alert-560.webp 560w, img/sport-alert-1000.webp 1000w" sizes="(min-width: 1240px) 740px, (min-width: 700px) 64vw, 100vw" width="1000" height="562" loading="lazy" alt="A message in the corner of a film: a goal, the new score, and a button to watch it again.">
+    <img src="img/sport-notifications-708.webp" srcset="img/sport-notifications-420.webp 420w, img/sport-notifications-708.webp 708w" sizes="(min-width: 1240px) 400px, (min-width: 700px) 34vw, 100vw" width="708" height="954" loading="lazy" alt="The list of notifications: two matches and a reminder that are switched on, and the latest messages.">
+  </div>
+  <dl class="facts">
+    <div><dt>Follow your clubs and drivers</dt><dd>Their matches and races come first in Sport today.</dd></div>
+    <div><dt>Reminders</dt><dd>Get a message when a programme is about to start.</dd></div>
+    <div><dt>Only what you choose</dt><dd>Alerts are off until you switch them on. They come while BoschTV is open.</dd></div>
+  </dl>
+
+  <div class="head part" id="tournaments">
+    <h3>Follow a whole tournament</h3>
+    <p>A darts or tennis tournament is one tile: every channel that shows it, who plays now and who is next. Results stay hidden until you ask for them. For darts you also get the draw and the averages.</p>
+  </div>
+  <div class="cards three">
+    <figure><img src="img/sport-draw-908.webp" srcset="img/sport-draw-540.webp 540w, img/sport-draw-908.webp 908w" sizes="(min-width: 1240px) 370px, (min-width: 700px) 33vw, 100vw" width="908" height="954" loading="lazy" alt="The draw of a darts tournament, from the quarter-finals to the final."><figcaption><h3>The draw</h3><p>From the quarter-finals to the final, with the scores so far.</p></figcaption></figure>
+    <figure><img src="img/sport-player-908.webp" srcset="img/sport-player-540.webp 540w, img/sport-player-908.webp 908w" sizes="(min-width: 1240px) 370px, (min-width: 700px) 33vw, 100vw" width="908" height="954" loading="lazy" alt="Two darts players compared: their averages round by round, and their sets in this tournament."><figcaption><h3>Player against player</h3><p>Averages round by round, sets won and the best finishes.</p></figcaption></figure>
+    <figure><img src="img/sport-averages-908.webp" srcset="img/sport-averages-540.webp 540w, img/sport-averages-908.webp 908w" sizes="(min-width: 1240px) 370px, (min-width: 700px) 33vw, 100vw" width="908" height="954" loading="lazy" alt="A list of the darts players with the best averages of the tournament."><figcaption><h3>The best averages</h3><p>See who throws best over the whole tournament.</p></figcaption></figure>
+  </div>
+
+  <div class="match race">
+    <img src="img/sport-race-908.webp" srcset="img/sport-race-540.webp 540w, img/sport-race-908.webp 908w" sizes="(min-width: 1240px) 550px, (min-width: 700px) 48vw, 100vw" width="908" height="884" loading="lazy" alt="A Grand Prix weekend in BoschTV: the live race, the circuit, the standings, and the practice sessions and qualifying to watch again.">
+    <div>
+      <h3>The whole Grand Prix weekend</h3>
+      <p>Practice, qualifying and the race in one place, with the standings. If your provider has them, also the driver cameras and the track map.</p>
+      <p>A fight night works the same way, with the full fight card.</p>
+    </div>
+  </div>
+  <p class="under">On channels with catch-up you can also watch today's goals and cards again. The clubs, players, tournament and race in these pictures are made up.</p>
+</section>
+
+<section class="wrap more">
+  <h2>Find something to watch</h2>
+  <div class="cards two">
+    <figure><img src="img/more-episodes-910.webp" srcset="img/more-episodes-640.webp 640w, img/more-episodes-910.webp 910w" sizes="(min-width: 1240px) 570px, (min-width: 700px) 48vw, 100vw" width="910" height="512" loading="lazy" alt="A row of new episodes: one is ready today, the next comes tomorrow."><figcaption><h3>New episodes of your series</h3><p>See what is ready and what comes tomorrow. The next episode starts by itself.</p></figcaption></figure>
+    <figure><img src="img/more-series-1200.webp" srcset="img/more-series-640.webp 640w, img/more-series-1200.webp 1200w" sizes="(min-width: 1240px) 570px, (min-width: 700px) 48vw, 100vw" width="1200" height="675" loading="lazy" alt="The page of the series Pioneer One with its first season and episodes."><figcaption><h3>Everything about a series</h3><p>Seasons, episodes, cast and rating. Skip the intro with one press, where the times are known.</p></figcaption></figure>
+    <figure><img src="img/more-search-1200.webp" srcset="img/more-search-640.webp 640w, img/more-search-1200.webp 1200w" sizes="(min-width: 1240px) 570px, (min-width: 700px) 48vw, 100vw" width="1200" height="675" loading="lazy" alt="Search in BoschTV: after two letters it shows four live channels and two films."><figcaption><h3>Found after a few letters</h3><p>Type or speak. Channels, films and series come up together, and it looks through the TV guide too.</p></figcaption></figure>
+    <figure><img src="img/more-genres-1200.webp" srcset="img/more-genres-640.webp 640w, img/more-genres-1200.webp 1200w" sizes="(min-width: 1240px) 570px, (min-width: 700px) 48vw, 100vw" width="1200" height="675" loading="lazy" alt="The Search page before typing: popular films, a list of genres, and choices for type, genre, year and order."><figcaption><h3>No title in mind?</h3><p>Look through what is popular, or choose a genre and a year on the same page.</p></figcaption></figure>
+  </div>
+  <dl>
+    <div><dt>Continue watching</dt><dd>Go on where you stopped, also on another TV if you switch that on.</dd></div>
+    <div><dt>Subtitles in your language</dt><dd>If a film has none, BoschTV looks for them online.</dd></div>
+    <div><dt>Suggestions</dt><dd>Rows that follow your taste, and that you can correct.</dd></div>
+    <div><dt>Profiles</dt><dd>Everyone their own list. A kids profile shows only children's titles.</dd></div>
+    <div><dt>Six languages</dt><dd>Menus in English, Dutch, German, French, Spanish and Turkish.</dd></div>
+    <div><dt>More than one provider</dt><dd>Add a second subscription and keep your history.</dd></div>
+  </dl>
+</section>
+
+<section class="wrap install" id="install">
+  <h2>Install it on your TV or computer</h2>
+
+  <div class="picker" id="picker">
+    <a href="#google-tv"><span class="marks" aria-hidden="true"><img src="logos/googletv.svg" alt="" width="162" height="28"></span><strong>Google TV</strong><span>Chromecast, Sony, Philips, TCL</span></a>
+    <a href="#lg"><span class="marks" aria-hidden="true"><img src="logos/lg.svg" alt="" width="105" height="48"></span><strong>LG</strong><span>From about 2018</span></a>
+    <a href="#samsung"><span class="marks" aria-hidden="true"><img src="logos/samsung.svg" alt="" width="144" height="22"></span><strong>Samsung</strong><span>From 2019</span></a>
+    <a href="#computer"><span class="marks" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><img src="logos/windows.svg" alt="" width="34" height="34"><img src="logos/linux.svg" alt="" width="34" height="40"></span><strong>Computer</strong><span>Mac, Windows, Linux</span></a>
+  </div>
+
+  <section class="panel" id="google-tv" aria-labelledby="t-google-tv">
+    <div class="code">
+      <h3 id="t-google-tv">On Google TV, this number is all you need</h3>
+      <p class="digits" aria-label="9 3 7 9 7 3 6">9379736</p>
+      <p>Type it in the free app <strong>Downloader</strong> and it fetches the newest BoschTV. About 10 minutes, with just the remote.</p>
+    </div>
+    <div>
+      <ol class="steps">
+        <li>On the TV, open the Play Store and install <b>Downloader</b> (by AFTVnews).</li>
+        <li>Go to <b>Settings</b>, <b>System</b>, <b>About</b>. Press OK seven times on <b>Android TV OS build</b>.</li>
+        <li>Go to <b>Settings</b>, <b>Apps</b>, <b>Security &amp; restrictions</b>, <b>Unknown sources</b>. Switch on <b>Downloader</b>.</li>
+        <li>Open Downloader, type <b>9379736</b>, press <b>Go</b>, then <b>Install</b>.</li>
+        <li>Open BoschTV. Log in with the remote, or scan the QR code and type it on your phone.</li>
+      </ol>
+      <p><a class="pill quiet" href="install/google-tv/">The full Google TV guide</a></p>
+      <p class="fine">After this the app tells you when there is a new version.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="lg" aria-labelledby="t-lg">
+    <div>
+      <h3 id="t-lg">LG, with a computer the first time</h3>
+      <p>About 30 minutes. You need a free LG developer account and a computer on the same network, once.</p>
+      <p>LG removes apps installed this way when the TV's developer session runs out. Open LG's Developer Mode app now and then and press <b>Extend</b>.</p>
+    </div>
+    <div>
+      <ol class="steps">
+        <li>On the TV, install LG's <b>Developer Mode</b> app, sign in, and switch on <b>Dev Mode Status</b> and <b>Key Server</b>.</li>
+        <li>On the computer, install <a href="https://github.com/webosbrew/dev-manager-desktop/releases/latest">webOS Dev Manager</a>, add your TV and install <b>Homebrew Channel</b> from its list.</li>
+        <li>On the TV, open Homebrew Channel, <b>Settings</b>, <b>Add repository</b>, and type <code>https://boschtv.github.io/boschtv/lg.json</code></li>
+        <li>Choose <b>BoschTV</b> in the list and press <b>Install</b>.</li>
+      </ol>
+      <p><a class="pill quiet" href="install/lg/">The full LG guide</a></p>
+    </div>
+  </section>
+
+  <section class="panel" id="samsung" aria-labelledby="t-samsung">
+    <div>
+      <h3 id="t-samsung">Samsung, with a computer or phone to help</h3>
+      <p>About 30 minutes. You need a free Samsung account, and a computer or phone on the same network.</p>
+      <p>Samsung says apps installed this way can disappear when the TV is switched off. Then you install it again.</p>
+    </div>
+    <div>
+      <ol class="steps">
+        <li>On your computer or phone, install <a href="https://github.com/Apps2Samsung/Apps2Samsung/releases/latest">Apps2Samsung</a> and download <a href="https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt">BoschTV for Samsung</a>.</li>
+        <li>On the TV, open <b>Apps</b>, <b>App Settings</b> and type <b>12345</b>. Switch on <b>Developer mode</b>, enter the IP address of your computer or phone, and restart the TV.</li>
+        <li>In Apps2Samsung, pick your TV and the file you downloaded, and press <b>Install</b>. It asks you to sign in to Samsung once.</li>
+        <li>Open BoschTV from the TV's apps and log in with the remote.</li>
+      </ol>
+      <p><a class="pill quiet" href="install/samsung/">The full Samsung guide</a></p>
+    </div>
+  </section>
+
+  <section class="panel" id="computer" aria-labelledby="t-computer">
+    <div>
+      <h3 id="t-computer">The same app in a window</h3>
+      <p>About 5 minutes, with your mouse and keyboard. For macOS 12 or newer, Windows 10 or 11, and 64-bit Linux.</p>
+      <p>Your computer will warn you the first time, because the app has no paid certificate. On a Mac, choose <b>Open Anyway</b> in System Settings, Privacy &amp; Security. On Windows, choose <b>More info</b>, then <b>Run anyway</b>.</p>
+    </div>
+    <div>
+      <ul class="files">
+        <li><a href="https://github.com/boschtv/boschtv/releases/latest/download/boschtv-mac-apple-silicon.dmg"><strong>Mac with an M chip</strong><span>M1 and newer, .dmg</span></a></li>
+        <li><a href="https://github.com/boschtv/boschtv/releases/latest/download/boschtv-mac-intel.dmg"><strong>Mac with Intel</strong><span>.dmg</span></a></li>
+        <li><a href="https://github.com/boschtv/boschtv/releases/latest/download/boschtv-windows.exe"><strong>Windows</strong><span>10 and 11, .exe</span></a></li>
+        <li><a href="https://github.com/boschtv/boschtv/releases/latest/download/boschtv-linux.deb"><strong>Ubuntu, Debian, Mint</strong><span>.deb</span></a></li>
+        <li><a href="https://github.com/boschtv/boschtv/releases/latest/download/boschtv-linux.AppImage"><strong>Other Linux</strong><span>.AppImage</span></a></li>
+      </ul>
+      <p><a class="pill quiet" href="install/desktop/">The full computer guide</a></p>
+    </div>
+  </section>
+</section>
+
+<section class="wrap questions" id="questions">
+  <h2>Questions</h2>
+  <div>
+    <details>
+      <summary>Does it come with channels or films?</summary>
+      <p>No. BoschTV only plays the subscription you already have. We do not sell subscriptions and cannot recommend one. If a website sells channels under the name BoschTV, it is not ours.</p>
+    </details>
+    <details>
+      <summary>Does it work with my provider?</summary>
+      <p>Almost certainly, if your provider gave you a server address, a username and a password. Providers often call this an Xtream Codes login.</p>
+    </details>
+    <details>
+      <summary>I only got a link (M3U). Does that work?</summary>
+      <p>Yes, if your username and password are in the link, and they usually are. On Google TV and LG, scan the QR code on the login screen and paste the link on your phone. On Samsung or a computer, copy the three parts from the link yourself: the server address is everything up to the first single slash, and the other two come after <b>username=</b> and <b>password=</b>. A list without a login does not work.</p>
+    </details>
+    <details>
+      <summary>What does it cost?</summary>
+      <p>Nothing. There are no ads and you do not need to make an account. You only pay your own provider.</p>
+    </details>
+    <details>
+      <summary>Can I use it on more than one TV?</summary>
+      <p>Yes, on as many as you like. How many can play at the same time is up to your provider, and with many subscriptions that is one. You can let your devices share your history, so you go on where you stopped on another TV.</p>
+    </details>
+    <details>
+      <summary>Why does my TV or computer show a warning?</summary>
+      <p>Because BoschTV does not come from an app store. Every app from outside the store gets that warning. The download comes straight from the project's own page, and the code is public, so anyone can check it.</p>
+    </details>
+    <details>
+      <summary>Is my login private?</summary>
+      <p>Yes. Your username and password stay on your device and are only used to log in to your provider. Your history stays there too, unless you choose to share it between your devices. Then it is encrypted before it is stored on BoschTV's server.</p>
+    </details>
+    <details>
+      <summary>Where does the TV guide come from?</summary>
+      <p>From your provider. BoschTV adds a free guide by itself for the channels it recognises, so you do not have to set anything up. A channel that is in neither shows no programmes.</p>
+    </details>
+    <details>
+      <summary>Can I record?</summary>
+      <p>No. You can pause live TV, and if your provider keeps programmes you can watch them back later.</p>
+    </details>
+    <details>
+      <summary>Is there an app for my phone?</summary>
+      <p>Not yet. We are working on it.</p>
+    </details>
+    <details>
+      <summary>A channel stops or does not play. Why?</summary>
+      <p>If it is only that channel, it is usually the provider: choose another version in the player's settings, or try again later. If nothing plays, check your internet, and whether another device is using the same subscription.</p>
+    </details>
+    <details>
+      <summary>It does not work. What now?</summary>
+      <p>Look in the <a href="#install">install guide</a> for your TV first: it lists the common problems. Still stuck? <a href="https://github.com/boschtv/boschtv/issues/new/choose">Send us a message on GitHub</a> (you need a free account there). Tell us which TV you have and what you see. Never include your username or password.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p class="brand"><img src="logo.svg" alt="" width="28" height="28">BoschTV</p>
+  <p class="links"><a href="https://github.com/boschtv/boschtv">Source code</a> <a href="https://github.com/boschtv/boschtv/releases">What's new</a> <a href="https://github.com/boschtv/boschtv/blob/main/LICENSE">MIT licence</a> <a href="credits/">Credits</a></p>
+</footer>
+</body>
+</html>

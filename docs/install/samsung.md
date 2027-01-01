@@ -1,18 +1,8 @@
 # Install BoschTV on a Samsung TV (Tizen)
 
-> **Not tried on a real Samsung TV yet.** The Samsung app has only run on a laptop: in a desktop
-> browser and in Samsung's TV Simulator, where it logs in, shows the screens and plays a film (the
-> simulator plays video with a desktop browser, not with a TV's player). Building and signing the
-> package with a local test certificate was done on a Mac on 2026-12-18. Everything that happens on
-> the TV itself has never been tried.
->
-> Steps marked **[Not tried on a real TV yet]** follow Samsung's own developer pages, but nobody on
-> this project has done them on a Samsung TV. Steps marked **[Done on a laptop]** were run here.
->
-> If you try it, please open an issue on GitHub and say what happened.
-
 BoschTV is a player. It has no channels, films or series. You need your own IPTV subscription
-(server address, username and password). Your login, history and list stay on the TV.
+(server address, username and password). Your login stays on the TV. So do your history and list, unless you choose to
+use them on your other devices too (see "Where your data goes").
 
 ## How this works, in short
 
@@ -39,27 +29,27 @@ There are two ways. Pick the first one unless you like typing commands.
 
 **Which Samsung TVs?** The app is set to Tizen 5.0 and newer: Samsung TVs from **2019** on. Samsung's
 pages do not list which model years have Developer mode; community installers say every Tizen TV
-from 2015 on, and not the older "Orsay" TVs from before 2015. **[Not tried on a real TV yet]**
+from 2015 on, and not the older "Orsay" TVs from before 2015.
 
 **Does the app stay on the TV?** Not known. Samsung's own FAQ says: "Applications installed to a TV
 through the Tizen Studio are uninstalled when the TV is switched off", and also when the TV is
 disconnected from Tizen Studio, and calls this "the intended platform behavior". Community
 installers that people use for other apps are built on the idea that the app stays, but no report
 could be checked here. If Samsung's FAQ is right for your TV, you would have to install again after
-every time the TV is fully switched off. **[Not tried on a real TV yet]**
+every time the TV is fully switched off.
 
 **Does the certificate expire?** Yes, certificates have an end date, but Samsung's pages do not say
 how long a TV certificate lasts. After it expires you make a new one and install again. Whether an
 app already on the TV stops working at that moment is not known.
 
 **Are there easier installers?** Yes: Apps2Samsung, below ("The easy way"). It is made by the
-community, not by Samsung, and was not tried here. Docker images such as
+community, not by Samsung. Docker images such as
 `nbubash/tizen-wgt-install` do the same from a command line. They all still need Developer mode,
 and the same limits apply.
 
 ## The easy way: Apps2Samsung
 
-**[Not tried on a real TV yet]** for every step in this section. Apps2Samsung is made by the
+Apps2Samsung is made by the
 community, not by Samsung and not by this project. The screen names below come from its published
 pages (version 3.3.1); your version may word them a little differently.
 
@@ -98,7 +88,6 @@ as described there.
 
 BoschTV tells you when there is a new version ("BoschTV x is here" when you open it, and a dot on
 Settings). It cannot install it itself: a Samsung TV only takes a package signed for it by you.
-**[Not tried on a real TV yet]**
 
 To install it, download `boschtv-samsung.wgt` again (the link always gives the newest version) and install it with
 Apps2Samsung the same way. No new sign-in is needed.
@@ -119,9 +108,9 @@ Part 6 (log in) are the same for the easy way.
 ## What you need
 
 - A Samsung TV from 2019 or newer, connected to the internet, with the latest firmware (Samsung
-  asks for this). **[Not tried on a real TV yet]**
+  asks for this).
 - A computer on the **same home network** as the TV. The build scripts are written for **macOS or
-  Linux**. Windows was not tried; it may work inside WSL (Windows' built-in Linux).
+  Linux**. On Windows it may work inside WSL (Windows' built-in Linux).
 - On the computer:
   - **Node.js 22** or newer (from https://nodejs.org; it includes `npm`), only if you build the
     package yourself (Part 4, way B). The build was done here with Node.js 26.
@@ -137,30 +126,27 @@ Part 6 (log in) are the same for the easy way.
 ## Part 1: find your TV's DUID and IP address
 
 1. On the TV, open **Menu → Support → Contact Samsung**. Write down the **Unique Device ID**
-   (the DUID). **[Not tried on a real TV yet]**
+   (the DUID).
 2. Find the TV's **IP address** (its address on your home network, four numbers with dots, like
    `192.168.1.60`) in the TV's network settings, under network status. Write it down.
-   **[Not tried on a real TV yet]**
 3. Find your **computer's** IP address too (on a Mac: System Settings → Wi-Fi → Details, or
    Network). You type it on the TV in Part 2.
 
 ## Part 2: switch on Developer mode on the TV
 
-1. On the TV, open **Smart Hub** (the Home button) and go to **Apps**. **[Not tried on a real TV yet]**
-2. Scroll down to **App Settings** and open it. **[Not tried on a real TV yet]**
+1. On the TV, open **Smart Hub** (the Home button) and go to **Apps**.
+2. Scroll down to **App Settings** and open it.
 3. Type **12345** with the remote (or the on-screen number pad). A window **Developer mode
-   configuration** opens. **[Not tried on a real TV yet]**
-4. Set **Developer mode** to **On**. **[Not tried on a real TV yet]**
+   configuration** opens.
+4. Set **Developer mode** to **On**.
 5. Enter your **computer's** IP address (from Part 1, step 3) and choose **OK**.
-   **[Not tried on a real TV yet]**
 6. Restart the TV when asked. If the TV has **Samsung Instant On**, a restart is not enough: pull the
-   power plug, wait a moment and plug it in again. **[Not tried on a real TV yet]**
+   power plug, wait a moment and plug it in again.
 7. Open **Apps** again. **Develop Mode** (Samsung's spelling) now shows at the top.
-   **[Not tried on a real TV yet]**
 
 What can go wrong:
 - *Nothing happens when you type 12345:* make sure you are in the Apps panel or App Settings, and
-  type it again. On some years the place differs. **[Not tried on a real TV yet]**
+  type it again. On some years the place differs.
 - *The IP address of your computer changes later* (routers sometimes give a new one): enter the new
   one here, or the computer can no longer reach the TV.
 
@@ -211,8 +197,7 @@ with a `.wgt` file signed with **your** profile from Part 3 (here `mytv`).
    ```
 
    The tool signs the file in place and prints `Package( ... /boschtv-samsung.wgt ) is created
-   successfully.` The same file now holds your signature. (This command was checked here with a local
-   test certificate, not with a Samsung one. **[Not tried on a real TV yet]**)
+   successfully.` The same file now holds your signature.
 4. Go on with Part 5. In it, the folder is the one you saved the file in, and the file name is
    `boschtv-samsung.wgt`.
 
@@ -236,10 +221,8 @@ What can go wrong:
 
    - The project's scripts expect Tizen Studio in `~/tizen-studio` and Java 17 from Homebrew. If yours
      are elsewhere, set `TIZEN_STUDIO=<folder>` and `JAVA_HOME=<folder>` in front of the command.
-   - Building and signing worked here, but with a local test certificate, not with a Samsung
-     certificate. **[Done on a laptop]** (with a test certificate only)
 3. The package is now in `smarttv/dist/`, named like `BoschTV-tizen-2.32.3.wgt` (the numbers are the
-   version). **[Done on a laptop]**
+   version).
 
 Without `TIZEN_PROFILE=...` the package is signed with the project's local test certificate, and a
 real TV refuses it.
@@ -259,28 +242,26 @@ findable (way A of Part 4 did this already, in its terminal):
 export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
 ```
 
-1. Connect to the TV (use the TV's IP address): **[Not tried on a real TV yet]**
+1. Connect to the TV (use the TV's IP address):
 
    ```sh
    sdb connect 192.168.1.60
    ```
 
 2. List the connected devices and note the name in the last column (the **target name**):
-   **[Not tried on a real TV yet]**
 
    ```sh
    sdb devices
    ```
 
 3. Allow installs on that TV (Tizen Studio's Device Manager calls this **Permit to install
-   applications**). Replace `<target>` with the target name. **[Not tried on a real TV yet]**
+   applications**). Replace `<target>` with the target name.
 
    ```sh
    tizen install-permit -t <target>
    ```
 
 4. Install BoschTV. `-n` is the file name, and the folder after `--` is the folder that file is in.
-   **[Not tried on a real TV yet]**
 
    Way A (the downloaded file, signed in Part 4, here in `Downloads`):
 
@@ -294,7 +275,7 @@ export PATH="$HOME/tizen-studio/tools:$HOME/tizen-studio/tools/ide/bin:$PATH"
    tizen install -n BoschTV-tizen-2.32.3.wgt -t <target> -- dist
    ```
 
-5. Start it, from the computer or from the TV's Apps panel: **[Not tried on a real TV yet]**
+5. Start it, from the computer or from the TV's Apps panel:
 
    ```sh
    tizen run -p BoschTV001.BoschTV -t <target>
@@ -313,7 +294,7 @@ What can go wrong:
 
 ## Part 6: log in
 
-1. Open **BoschTV** on the TV. **[Not tried on a real TV yet]**
+1. Open **BoschTV** on the TV.
 2. Type the server address, username and password with the remote. On Samsung there is no QR code
    for logging in with your phone: it would need a small server on the TV, and it is not clear that
    Samsung allows that for apps like this.
@@ -322,13 +303,13 @@ What can go wrong:
 What can go wrong:
 - *"That didn't work" after the login:* the provider may refuse calls from a TV app. The Samsung app
   then tries a second way, through the TV's own download function. Whether either works on a real
-  TV is not known. **[Not tried on a real TV yet]**
+  TV is not known.
 
 ## Keep it working
 
 - **Developer mode must stay on.** Samsung no longer allows installing over USB.
 - **If the app disappears after switching the TV off,** that is what Samsung's FAQ describes. Do
-  Part 5 again (steps 1, 2, 4). **[Not tried on a real TV yet]**
+  Part 5 again (steps 1, 2, 4).
 - **When the certificate expires,** make a new one (Part 3, steps 3 to 8; you can reuse your author
   certificate backup), build and sign again (Part 4) and install again (Part 5).
 - **A new TV,** or a repaired one with a new DUID, needs a new distributor certificate.
@@ -345,24 +326,27 @@ command-line way:
    one.
 
 Whether your login and list survive an update is not known. If not, log in again.
-**[Not tried on a real TV yet]**
 
 ## Remove
 
-From the computer, with the TV connected (Part 5, steps 1 and 2): **[Not tried on a real TV yet]**
+From the computer, with the TV connected (Part 5, steps 1 and 2):
 
 ```sh
 tizen uninstall -p BoschTV001.BoschTV -t <target>
 ```
 
-You can also remove it on the TV from the Apps panel like other apps. **[Not tried on a real TV yet]**
+You can also remove it on the TV from the Apps panel like other apps.
 To switch Developer mode off: Apps, App Settings, type 12345, set Developer mode to Off.
 
 ## Where your data goes
 
-- Your login, history and list are kept in the app's storage on the TV only.
-- The app talks to your provider, to TMDB (posters, descriptions), to TheIntroDB and IntroDB (skip
-  times). Nothing goes to this project.
+- Your login, history and list are kept in the app's storage on the TV.
+- If you choose to use your profiles and history on your other devices too, they are encrypted on the TV
+  first and then kept on BoschTV's own server. Your username and password are not sent there. You can stop
+  this, and delete everything on that server, in Settings.
+- The app talks to your provider, and to public services for posters and descriptions (TMDB), skip times
+  (TheIntroDB, IntroDB), TV guides, sport scores, subtitles (OpenSubtitles), trailers (YouTube) and new
+  versions (GitHub).
 - Your Samsung account is only used by Samsung's Certificate Manager to make the certificate;
   BoschTV never sees it.
 

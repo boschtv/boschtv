@@ -1,0 +1,51 @@
+# Puts the website (website/, with the guides from docs/install/) on GitHub Pages: https://boschtv.github.io/boschtv/
+# The site carries docs/install/lg.json too, the list LG's Homebrew Channel reads: people type its address with a TV
+# remote, and https://boschtv.github.io/boschtv/lg.json is a lot shorter than the raw file's. A deploy replaces
+# everything, so the two always go together. A release PR that brings a new lg.json also brings the new version number.
+# The raw address keeps working (the app itself and TVs that added it before read that one).
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: [website/**, docs/install/**, .github/workflows/website.yml]
+  pull_request:
+    paths: [website/**, docs/install/**, .github/workflows/website.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  site: # not "build": that is the app's check, which main asks for
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npm test
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/dist
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://boschtv.github.io/boschtv/
+    steps:
+      - uses: actions/deploy-pages@v5

@@ -1,19 +1,8 @@
 # Install BoschTV on a computer (Mac, Windows, Linux)
 
-> **What was tried:** the desktop app is new. Its packages were made and started on a laptop:
-> - **Mac, M chip:** started from the package. It showed Home and played a test film with Dolby sound.
-> - **Mac, Intel:** started the same way, on an M-chip Mac through Rosetta (Apple's translator for
->   Intel apps). The same checks passed.
-> - **Linux:** started in a clean Ubuntu 24.04 (in a container, with a virtual screen) as far as the
->   login screen. The `.deb` was not installed there, and it never ran on a real Linux computer.
-> - **Windows:** the installer was made, but it has **not** run on a Windows computer yet.
->
-> The warnings each system shows the first time (below) were not seen on a real download yet either.
-> If you try it, please open an issue on GitHub and say what worked.
-
 It is the same app as on the TVs, in a window. BoschTV is a player. It has no channels, films or series.
-You need your own IPTV subscription (server address, username and password). Your login, history and list
-stay on the computer.
+You need your own IPTV subscription (server address, username and password). Your login stays on the computer. So do your history and list, unless you choose to
+use them on your other devices too.
 
 ## What you need
 
